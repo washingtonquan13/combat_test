@@ -99,11 +99,13 @@ pattern shake
 
 // The ostinato alone - plucked from the first note, as the original is,
 // with the synth under it opening - and one held D over it.
+// The held notes are slurred (~), each running into the next with no
+// swell: the original's bowed pad is one unbroken, level line.
 section intro bars:8
   bass.figure dyn:mp..mf feel:tight
     | figure*4 |
   lead dyn:pp..mp
-    | d5:16^ | [d5 f5]:16^ |
+    | d5:16~ | [d5 f5]:16~ |
 
 // The roots and the choir arrive; the held D becomes D F, then D F A.
 section rise bars:12
@@ -114,7 +116,7 @@ section rise bars:12
   pad dyn:p..mp
     | [d3 f3 a3 d4]:16 | [e3 g3 c4]:16 | [d3 f3 bb3]:8 [d3 f3 bb3 d4]:8 |
   lead dyn:mp
-    | d5:16 | [d5 f5]:16 | [d5 f5 a5]:16^ |
+    | d5:16~ | [d5 f5]:16~ | [d5 f5 a5]:16 |
   fx dyn:p..mp
     | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 |
     | shake*4 |
