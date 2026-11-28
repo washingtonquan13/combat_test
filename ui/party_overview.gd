@@ -17,9 +17,10 @@ extends UIScreen
 ## derive it by reading FlagManager directly, the same world state
 ## dialogue already writes to via DialogueChoice.sets_flag/DialogueEffect.
 ##
-## Opens showing whichever unit is currently active
-## (PlayerInteractionState.get_active_unit()), toggled by the
-## open_party_overview action (C).
+## Toggled by the open_party_overview action (C). Opens on the member to
+## look at (_member_to_show), which is not the unit that may act: a downed
+## ally, or anyone during an enemy turn, is still worth reading. The sheet
+## belongs to the party; the selection only picks the page it opens on.
 ##
 ## The Inventory tab's party rail (one button per PartyManager.members,
 ## demons excluded) and Q/E switch the shown member without closing:
@@ -235,17 +236,36 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not UIStack.can_open():
 		return
 
-	var unit: Unit = PlayerInteractionState.get_active_unit()
+	var unit := _member_to_show()
 	if unit:
 		open_for(unit)
 	elif OS.is_debug_build():
-		# No active Unit at all means the overworld (see
-		# PlayerInteractionState) — the one place Alignment is actually
-		# the tab worth landing on, since it's also the only tab here
-		# that has anything to show with no live Unit to open on.
+		# No live member at all means the overworld, which spawns no
+		# party Units (WorldManager.spawns_party()) — the one place
+		# Alignment is the tab worth landing on, since it's the only tab
+		# here that has anything to show with no live Unit to open on.
 		_alignment_panel.refresh()
 		open()
 		_show_tab("alignment")
+
+
+## The selected member (whether or not they can act), else the one last
+## shown, else the leader, else the first member. Null only when no party
+## Unit is alive in this world. Not get_active_unit(): that asks who may
+## act right now, and is null on an enemy turn or with the selection on a
+## downed ally — the cases where looking at the sheet matters most.
+func _member_to_show() -> Unit:
+	var members: Array[Unit] = PartyManager.members
+	for unit in SelectionManager.selected_units:
+		# is_commandable() keeps a selected demon or summon (not in
+		# members) opening its own sheet, as it always has.
+		if is_instance_valid(unit) and (unit in members or unit.is_commandable()):
+			return unit
+	if is_instance_valid(_unit) and _unit in members:
+		return _unit
+	if is_instance_valid(PartyManager.leader) and PartyManager.leader in members:
+		return PartyManager.leader
+	return members[0] if not members.is_empty() else null
 
 
 ## Lets StashPanel borrow the party's shared Inventory node while a chest
