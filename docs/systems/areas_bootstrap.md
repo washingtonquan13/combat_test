@@ -10,7 +10,7 @@
 
 WorldManager internals (residency, focus, teardown) are documented in world.md.
 
-**The overworld map (11-18).** `data/areas/overworld.tres` points at `world/morrow_overworld.tscn`, a grey-box written by `tools/blockout/morrow_overworld.py` (seeded; rerun it rather than hand-editing the scene). The map is 1.6 km square:
+**The overworld map (11-18).** `data/areas/overworld.tres` points at `world/morrow_overworld.tscn`. Since 11-28 that scene is **hand-owned**: it inherits `world/morrow/morrow_generated.tscn`, the grey-box written by `tools/blockout/morrow_overworld.py` (seeded; rerun the generator, never hand-edit the generated scene), and adds a `Places` node for everything placed by hand. Regenerating cannot touch `Places`. `HAND_ZONES` in `tools/blockout/morrow_layout.py` lists the ground kept for hand work: the stages put no buildings, trees or rocks there and the terrain stage levels it. First zone: `TownGate` (x 580-708, z -64-64, astride the east highway, ground at y 10.47). `morrow_terrain.gd`, `morrow_city.gd` and `morrow_forest.gd` are `@tool`, so the editor shows the ground, city and forest. See overworld_kit.md. The map is 1.6 km square:
 - **Districts** (nested squares, smallest wins in `overworld.gd` `_district_at`): Downtown Morrow, Morrow Outskirts, Greywood.
 - **Doors** (`SpawnPoints/*`, AreaExit children): CathedralSteps → cathedral_of_shadows, ArenaGate → test_arena, MarketHall → test_area_2, OldDocks → test_area_3, OldQuarry → goblin_quarry (in a Greywood clearing).
 - **SafeSpot:** the inn just east of the square, an instance of `world/inn_rest_spot.tscn` (a blue corona in the doors' shader, `rest_spot.gd`): stand in it and press interact for a free full rest. Owned by the rest system (rest.md).

@@ -35,6 +35,34 @@ RIDGE_HALF_WIDTH = 200.0
 RIVER = [(-540.0, -1030.0), (-470.0, -560.0), (-395.0, -170.0), (-455.0, 160.0),
          (-375.0, 520.0), (-430.0, 1030.0)]
 
+# Ground that is composed by hand in the Godot editor (the Places node of
+# world/morrow_overworld.tscn): name, corners (x, z), and whether the
+# ground inside is levelled to one height. The stages keep their buildings,
+# trees and rocks out of a zone; roads and the ground paint still cross it.
+HAND_ZONES = [
+    # The rebuilt town's gate, astride the east highway past the last houses.
+    ("TownGate", [(580.0, -64.0), (708.0, -64.0), (708.0, 64.0), (580.0, 64.0)], True),
+]
+
+
+def in_hand_zone(x, z, margin=0.0):
+    """True inside any hand zone, or within margin metres of one's bounds."""
+    for _, pts, _ in HAND_ZONES:
+        xs, zs = [p[0] for p in pts], [p[1] for p in pts]
+        if min(xs) - margin <= x <= max(xs) + margin and min(zs) - margin <= z <= max(zs) + margin:
+            inside = False
+            if margin > 0.0:
+                return True
+            j = len(pts) - 1
+            for i in range(len(pts)):
+                (xi, zi), (xj, zj) = pts[i], pts[j]
+                if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
+                    inside = not inside
+                j = i
+            if inside:
+                return True
+    return False
+
 
 def street_lines():
     n = int(DOWNTOWN // STREET)

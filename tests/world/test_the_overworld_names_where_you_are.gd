@@ -10,8 +10,9 @@ extends AiTestCase
 ## picked a district. The label lives in MainRoot, which tests do not
 ## load, so the same nodes are built here with its script.
 ##
-## The districts are world/morrow_overworld.tscn's Districts node, written
-## by tools/blockout/morrow_overworld.py: nested squares, smallest wins.
+## The districts are the Districts node world/morrow_overworld.tscn inherits
+## from world/morrow/morrow_generated.tscn, written by
+## tools/blockout/morrow_overworld.py: nested squares, smallest wins.
 
 const HOME := &"test_arena"
 const OVERWORLD := &"overworld"

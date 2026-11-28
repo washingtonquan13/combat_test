@@ -1,3 +1,4 @@
+@tool
 class_name MorrowForest
 extends Node3D
 ## The Morrow overworld's trees: the goblin quarry's generated firs and

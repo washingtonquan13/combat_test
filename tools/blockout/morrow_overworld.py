@@ -1,4 +1,4 @@
-"""Writes world/morrow_overworld.tscn: the grey-box overworld that replaced
+"""Writes world/morrow/morrow_generated.tscn: the grey-box overworld that replaced
 the New Orleans map. One compact downtown (Morrow) on a street grid round
 a central square, a ring of low outskirts, and the Greywood wilderness out
 to the map's edge, with a dirt road west to the Old Quarry.
@@ -11,8 +11,11 @@ the same map.
 
     python tools/blockout/morrow_overworld.py
 
-Hand edits to the .tscn are lost on the next run; move a door or a
-district by changing the tables below instead.
+Hand edits to that .tscn are lost on the next run; move a door or a
+district by changing the tables below instead. Hand-placed work lives in
+world/morrow_overworld.tscn, which inherits the generated scene and is never
+written here: put it under that scene's Places node. Nothing generated
+stands inside morrow_layout.HAND_ZONES.
 """
 import json
 import math
@@ -26,11 +29,11 @@ from scipy import ndimage
 from shapely.geometry import Point, Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from morrow_layout import (DOOR_SCALE, DOORS, DOWNTOWN, HALF, INN_HOUSE, LAKE, OUTSKIRTS,  # noqa: E402
+from morrow_layout import (in_hand_zone, DOOR_SCALE, DOORS, DOWNTOWN, HALF, INN_HOUSE, LAKE, OUTSKIRTS,  # noqa: E402
                            QUARRY_CLEARING, RIVER, ROAD, SAFE_SPOT, START)
 from morrow_terrain import OUT as STAGES, Terrain, polyline  # noqa: E402
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "..", "world", "morrow_overworld.tscn")
+OUT = os.path.join(os.path.dirname(__file__), "..", "..", "world", "morrow", "morrow_generated.tscn")
 SEED = 7
 TEX = "res://assets/level/"
 
@@ -208,7 +211,9 @@ CLEAR = clearance()
 
 def clear_of_roads(x, z, margin):
     """Margin metres or more from every road and building, and clear of the
-    doors, the quarry, the lake and the river."""
+    doors, the quarry, the lake, the river and the hand zones."""
+    if in_hand_zone(x, z, margin):
+        return False
     i, j = int(round(x - ground.x0)), int(round(z - ground.x0))
     if not (0 <= i < CLEAR.shape[1] and 0 <= j < CLEAR.shape[0]) or CLEAR[j, i] < margin:
         return False

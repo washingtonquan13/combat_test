@@ -1,3 +1,4 @@
+@tool
 class_name MorrowTerrain
 extends Node3D
 ## The Morrow overworld's ground, built on load from the heights stage 1

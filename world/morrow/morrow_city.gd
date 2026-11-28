@@ -1,3 +1,4 @@
+@tool
 class_name MorrowCity
 extends Node3D
 ## The Morrow overworld's buildings, built on load from the lots stage 3

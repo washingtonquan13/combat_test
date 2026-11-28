@@ -31,7 +31,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from morrow_layout import (DOORS, DOWNTOWN, HALF, INN_HOUSE, LAKE, OUTSKIRTS, QUARRY_CLEARING, RIDGE,  # noqa: E402
+from morrow_layout import (HAND_ZONES, DOORS, DOWNTOWN, HALF, INN_HOUSE, LAKE, OUTSKIRTS, QUARRY_CLEARING, RIDGE,  # noqa: E402
                            RIDGE_HALF_WIDTH, RIDGE_HEIGHT, RIVER, ROAD, SAFE_SPOT, SQUARE, START)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -303,6 +303,18 @@ def build_heights():
         level = float(h[dp < pr].mean())
         w = 1.0 - smoothstep(pr, pr + blend, dp)
         h = h + (level - h) * w
+
+    # Hand zones that ask for it: level inside, blended out over 40 m.
+    for _, pts, flat in HAND_ZONES:
+        if not flat:
+            continue
+        n = h.shape[0]
+        img = Image.new("1", (n, n), 1)
+        ImageDraw.Draw(img).polygon([((px - X0) / CELL, (pz - X0) / CELL) for px, pz in pts], fill=0)
+        outside = np.asarray(img)
+        dz = ndimage.distance_transform_edt(outside) * CELL
+        level = float(h[~outside].mean())
+        h = h + (level - h) * (1.0 - smoothstep(0.0, 40.0, dz))
 
     return x, z, h, river, lake, roads, bridges
 

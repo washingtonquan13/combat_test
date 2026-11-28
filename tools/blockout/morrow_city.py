@@ -47,7 +47,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from morrow_layout import (DOORS, DOWNTOWN, HALF, INN_HOUSE, LAKE, OUTSKIRTS, QUARRY_CLEARING, RIVER,  # noqa: E402
+from morrow_layout import (HAND_ZONES, DOORS, DOWNTOWN, HALF, INN_HOUSE, LAKE, OUTSKIRTS, QUARRY_CLEARING, RIVER,  # noqa: E402
                            SAFE_SPOT, SQUARE, ROAD)
 from morrow_terrain import BUILD, OUT, X0, Terrain, square_radius  # noqa: E402
 
@@ -248,6 +248,7 @@ def reserved_ground():
     keep += [Point(d).buffer(DOOR_CLEAR) for _, _, d, _ in DOORS]
     ix, iz = SAFE_SPOT[0] + INN_HOUSE[0], SAFE_SPOT[1] + INN_HOUSE[1]
     keep.append(box(ix - 14, iz - 12, ix + 14, iz + 12))
+    keep += [Polygon(pts).buffer(6.0) for _, pts, _ in HAND_ZONES]
     return shapely.union_all(keep)
 
 
