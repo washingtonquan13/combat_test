@@ -1,9 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://systems/terminal_system/terminal.tscn" id="1_term"]
 [ext_resource type="Resource" path="res://data/terminal/shelter_exam.tres" id="2_exam"]
 [ext_resource type="Script" path="res://systems/terminal_system/terminal_menu.gd" id="3_menu"]
 [ext_resource type="Script" path="res://systems/terminal_system/terminal_entry.gd" id="4_entry"]
+[ext_resource type="Script" path="res://systems/terminal_system/terminal_hack.gd" id="5_hack"]
 
 [sub_resource type="Resource" id="entry_exam"]
 script = ExtResource("4_entry")
@@ -17,11 +18,26 @@ page = "EVERY APPLICANT FOR RESIDENCE SITS THE ENTRANCE EXAMINATION ONCE. THE RE
 
 ANSWER EACH QUESTION WITH THE ARROW KEYS AND ENTER, A CLICK, OR THE LETTER BESIDE THE ANSWER. LEAVING THE TERMINAL BEFORE THE LAST ANSWER VOIDS THE ATTEMPT."
 
+[sub_resource type="Resource" id="staff_lock"]
+script = ExtResource("5_hack")
+resource_local_to_scene = true
+flag = "exam_terminal/staff_notes"
+
+[sub_resource type="Resource" id="entry_staff"]
+script = ExtResource("4_entry")
+label = "STAFF ONLY: EXAMINER NOTES"
+hack = SubResource("staff_lock")
+page = "EXAMINER NOTES  //  RESTRICTED
+
+THE PASS MARK IS NOT FIXED. IT MOVES WITH THE SHELTER'S NEEDS FOR THE MONTH. WHEN BEDS ARE SHORT, IT RISES.
+
+DO NOT DISCUSS THE MARK WITH APPLICANTS."
+
 [sub_resource type="Resource" id="menu_root"]
 script = ExtResource("3_menu")
 intro = "SHELTER ADMISSIONS
 APPLICANT, IDENTIFY YOURSELF AT THE DESK AFTER COMPLETION."
-entries = Array[ExtResource("4_entry")]([SubResource("entry_exam"), SubResource("entry_about")])
+entries = Array[ExtResource("4_entry")]([SubResource("entry_exam"), SubResource("entry_about"), SubResource("entry_staff")])
 
 [node name="ExamTerminal" instance=ExtResource("1_term")]
 header = "SHELTER  //  ENTRANCE EXAMINATION"

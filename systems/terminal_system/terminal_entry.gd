@@ -1,8 +1,9 @@
 class_name TerminalEntry
 extends Resource
 ## One line of a TerminalMenu. Opening it does the first of these that is
-## set: runs exam, goes down into submenu, or shows page. Setting more than
-## one is an authoring error; the others are ignored.
+## set: runs exam, goes down into submenu, or shows page (behind hack, if
+## that is set). Setting more than one is an authoring error; the others
+## are ignored.
 
 @export var label: String = ""
 ## A page of text, in BBCode (a log entry, a memo).
@@ -15,6 +16,10 @@ extends Resource
 @export var sets_flag: String = ""
 ## Only listed while this flag is set (a password found, a door unlocked).
 @export var requires_flag: String = ""
+## A password lock on this entry alone: opening it brings up the memory
+## dump to hack (as Terminal.hack does for the whole screen), and once it
+## is broken the entry opens as normal. sets_flag waits for the break.
+@export var hack: TerminalHack = null
 
 
 func is_shown() -> bool:

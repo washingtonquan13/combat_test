@@ -130,6 +130,9 @@ var _hidden: Array[Node3D] = []
 const HACK_RESULT_HOLD := 1.4
 ## The footer while hacking.
 const HACK_FOOTER := "[ARROWS / MOUSE] MOVE    [ENTER] TRY    [ESC / TAB] LOG OFF"
+## The footer while hacking an entry's own lock (TerminalEntry.hack), where
+## Tab goes back to the menu.
+const ENTRY_HACK_FOOTER := "[ARROWS / MOUSE] MOVE    [ENTER] TRY    [TAB] BACK    [ESC] LOG OFF"
 
 ## How near (m, across the floor) to the view's path a unit must stand to
 ## be hidden: the hero walks up to the screen and would fill the shot.
@@ -312,23 +315,31 @@ func _show_hidden() -> void:
 
 
 func _show_content() -> void:
-	_levels = [_hack_level() if hack and not hack.is_hacked() else {"menu": menu, "selected": 0}]
+	_levels = [_hack_level(hack) if hack and not hack.is_hacked() else {"menu": menu, "selected": 0}]
 	_show_level()
 	disturb(BURST_LARGE, VHOLD_ROLLS)
 
 
-## The top level for a terminal still under password: the dump to hack,
-## or a page saying why not (locked out for good, or skill too low).
-func _hack_level() -> Dictionary:
-	if hack.is_locked():
+## The level for a lock still unbroken (the terminal's own, or an entry's):
+## the dump to hack, or a page saying why not (locked out for good, or
+## skill too low). An entry's level also carries the entry, as "for".
+func _hack_level(lock: TerminalHack, for_entry: TerminalEntry = null) -> Dictionary:
+	var level := _hack_gate(lock)
+	if for_entry:
+		level["for"] = for_entry
+	return level
+
+
+func _hack_gate(lock: TerminalHack) -> Dictionary:
+	if lock.is_locked():
 		return {"notice": "TERMINAL LOCKED\n\n[color=%s]TOO MANY FAILED LOGINS. THIS STATION NO LONGER ACCEPTS PASSWORDS.[/color]" % TerminalExamRun.DIM}
-	if not hack.can_try(_user):
+	if not lock.can_try(_user):
 		var skill := TerminalHack.skill_of(_user)
 		SystemLog.print("%s can't hack this terminal: a %s lock needs Hacking %d%s." % [
-				_user.name if _user else "Nobody", hack.tier_name().to_lower(), hack.required_skill(),
+				_user.name if _user else "Nobody", lock.tier_name().to_lower(), lock.required_skill(),
 				" (they have %d)" % skill if skill >= 0 else ""])
-		return {"notice": "PASSWORD REQUIRED\n\n[color=%s]SECURITY LEVEL: %s. OVERRIDE BEYOND YOUR SKILL.[/color]" % [TerminalExamRun.DIM, hack.tier_name().to_upper()]}
-	return {"hack": TerminalHackRun.new(hack, hack.word_count(_user), hack_seed)}
+		return {"notice": "PASSWORD REQUIRED\n\n[color=%s]SECURITY LEVEL: %s. OVERRIDE BEYOND YOUR SKILL.[/color]" % [TerminalExamRun.DIM, lock.tier_name().to_upper()]}
+	return {"hack": TerminalHackRun.new(lock, lock.word_count(_user), hack_seed)}
 
 
 ## Draws the level on top of _levels. Entries a flag hides are worked out
@@ -339,10 +350,11 @@ func _show_level() -> void:
 	_hack_run = null
 	if level.has("hack"):
 		_hack_run = level.hack
-		_page.show_hack(header, _hack_run, HACK_FOOTER)
+		_page.show_hack(header, _hack_run, ENTRY_HACK_FOOTER if level.has("for") else HACK_FOOTER)
 		return
 	if level.has("notice"):
-		_page.show_page(header, level.notice, "[ENTER / TAB / ESC] LOG OFF", PackedStringArray([RETURN_LINE]))
+		var keys := "[ENTER / TAB / ESC] LOG OFF" if _levels.size() == 1 else "[ENTER / TAB] BACK    [ESC] LOG OFF"
+		_page.show_page(header, level.notice, keys, PackedStringArray([RETURN_LINE]))
 		return
 	if level.has("menu"):
 		var at: TerminalMenu = level.menu
@@ -390,7 +402,17 @@ func _activate(index: int) -> void:
 		_back()
 
 
+## Opens entry, or its lock's dump first while that is unbroken.
 func _open(entry: TerminalEntry) -> void:
+	if entry.hack and not entry.hack.is_hacked():
+		_levels.append(_hack_level(entry.hack, entry))
+		_show_level()
+		disturb(BURST_SMALL)
+		return
+	_enter(entry)
+
+
+func _enter(entry: TerminalEntry) -> void:
 	if not entry.sets_flag.is_empty():
 		FlagManager.set_flag(entry.sets_flag)
 	if entry.exam:
@@ -587,11 +609,12 @@ func _hack_input(event: InputEvent) -> bool:
 	var grid := _page.hack_grid()
 	if grid == null:
 		return false
-	if event.is_action_pressed("ui_cancel") or _is_key(event, [KEY_TAB, KEY_BACKSPACE]):
+	if event.is_action_pressed("ui_cancel"):
 		step_away()
 		return true
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		step_away()
+	# Back: to the menu from an entry's lock, off the terminal from its own.
+	if _is_key(event, [KEY_TAB, KEY_BACKSPACE]) 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		_back()
 		return true
 	if _hack_run.stage != TerminalHackRun.Stage.PLAYING:
 		return event is InputEventKey or event is InputEventMouseButton
@@ -622,8 +645,9 @@ func _hack_input(event: InputEvent) -> bool:
 	return false
 
 
-## Tries what is at dump cell i. A break opens the menu and a lockout shows
-## the locked page, each after HACK_RESULT_HOLD with the dump still up.
+## Tries what is at dump cell i. A break opens the menu (or the locked
+## entry) and a lockout shows the locked page, each after HACK_RESULT_HOLD
+## with the dump still up.
 func _hack_pick(i: int) -> void:
 	var run := _hack_run
 	if not run.pick(i):
@@ -633,12 +657,21 @@ func _hack_pick(i: int) -> void:
 		disturb(BURST_SMALL * 0.5)
 		return
 	disturb(BURST_SMALL)
-	_page.set_footer("[ESC / TAB] LOG OFF")
+	var for_entry: TerminalEntry = _levels.back().get("for")
+	_page.set_footer("[ESC] LOG OFF" if for_entry else "[ESC / TAB] LOG OFF")
 	await get_tree().create_timer(HACK_RESULT_HOLD).timeout
 	# Still here, at this same sitting.
 	if active != self or _levels.is_empty() or not _levels.back().has("hack") or _levels.back().hack != run:
 		return
-	_levels = [{"menu": menu, "selected": 0} if run.stage == TerminalHackRun.Stage.GRANTED else _hack_level()]
+	if for_entry == null:
+		_levels = [{"menu": menu, "selected": 0} if run.stage == TerminalHackRun.Stage.GRANTED else _hack_level(hack)]
+	else:
+		_levels.pop_back()
+		if run.stage == TerminalHackRun.Stage.GRANTED:
+			_enter(for_entry)
+			disturb(BURST_LARGE, VHOLD_ROLLS)
+			return
+		_levels.append(_hack_level(for_entry.hack, for_entry))
 	_show_level()
 	disturb(BURST_LARGE, VHOLD_ROLLS)
 
