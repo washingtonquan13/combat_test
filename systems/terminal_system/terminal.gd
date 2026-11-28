@@ -31,6 +31,10 @@ static var active: Terminal = null
 ## the answers are menu lines, and A-I / 1-9 pick one too. Logging off or
 ## going back mid-exam voids the attempt.
 @export var menu: TerminalMenu = null
+## A password lock (TerminalHack): until it is broken, sitting down brings
+## up its memory dump to hack instead of the menu. Arrows or the mouse move
+## the cursor over it, Enter or a click tries what is under it.
+@export var hack: TerminalHack = null
 ## Shown on the glass when nobody is using it.
 @export var idle_text: String = "> READY_"
 ## The page's typeface (see TerminalScreen.Face).
@@ -108,6 +112,12 @@ var _came_from: Camera3D = null
 var _overlay: UIScreen = null
 var _leaving := false
 var _exam_run: TerminalExamRun = null
+var _hack_run: TerminalHackRun = null
+## Who sat down: the hacker. The party leader when use() is given nobody.
+var _user: Unit = null
+## A fixed dump for a recording (TerminalHackRun's rng_seed); -1 draws a
+## fresh one each sitting.
+var hack_seed := -1
 ## Where the player is in the menus: each level is {menu, selected} for a
 ## menu, {entry, run} for an open page or exam. The last is on screen.
 var _levels: Array[Dictionary] = []
@@ -115,6 +125,11 @@ var _on_combat := _on_combat_started
 ## Units hidden because they stand where the view comes in; shown again on
 ## release.
 var _hidden: Array[Node3D] = []
+
+## How long ACCESS / LOCKED stays on the dump before the next page.
+const HACK_RESULT_HOLD := 1.4
+## The footer while hacking.
+const HACK_FOOTER := "[ARROWS / MOUSE] MOVE    [ENTER] TRY    [ESC / TAB] LOG OFF"
 
 ## How near (m, across the floor) to the view's path a unit must stand to
 ## be hidden: the hero walks up to the screen and would fill the shot.
@@ -245,10 +260,11 @@ func can_use() -> bool:
 			and UIStack.can_open()
 
 
-func use() -> void:
+func use(user: Unit = null) -> void:
 	if not can_use():
 		return
 	active = self
+	_user = user if user else PartyManager.leader
 	_came_from = get_viewport().get_camera_3d()
 	_camera = Camera3D.new()
 	_camera.name = "TerminalView"
@@ -296,9 +312,23 @@ func _show_hidden() -> void:
 
 
 func _show_content() -> void:
-	_levels = [{"menu": menu, "selected": 0}]
+	_levels = [_hack_level() if hack and not hack.is_hacked() else {"menu": menu, "selected": 0}]
 	_show_level()
 	disturb(BURST_LARGE, VHOLD_ROLLS)
+
+
+## The top level for a terminal still under password: the dump to hack,
+## or a page saying why not (locked out for good, or skill too low).
+func _hack_level() -> Dictionary:
+	if hack.is_locked():
+		return {"notice": "TERMINAL LOCKED\n\n[color=%s]TOO MANY FAILED LOGINS. THIS STATION NO LONGER ACCEPTS PASSWORDS.[/color]" % TerminalExamRun.DIM}
+	if not hack.can_try(_user):
+		var skill := TerminalHack.skill_of(_user)
+		SystemLog.print("%s can't hack this terminal: a %s lock needs Hacking %d%s." % [
+				_user.name if _user else "Nobody", hack.tier_name().to_lower(), hack.required_skill(),
+				" (they have %d)" % skill if skill >= 0 else ""])
+		return {"notice": "PASSWORD REQUIRED\n\n[color=%s]SECURITY LEVEL: %s. OVERRIDE BEYOND YOUR SKILL.[/color]" % [TerminalExamRun.DIM, hack.tier_name().to_upper()]}
+	return {"hack": TerminalHackRun.new(hack, hack.word_count(_user), hack_seed)}
 
 
 ## Draws the level on top of _levels. Entries a flag hides are worked out
@@ -306,6 +336,14 @@ func _show_content() -> void:
 func _show_level() -> void:
 	var level: Dictionary = _levels.back()
 	_exam_run = null
+	_hack_run = null
+	if level.has("hack"):
+		_hack_run = level.hack
+		_page.show_hack(header, _hack_run, HACK_FOOTER)
+		return
+	if level.has("notice"):
+		_page.show_page(header, level.notice, "[ENTER / TAB / ESC] LOG OFF", PackedStringArray([RETURN_LINE]))
+		return
 	if level.has("menu"):
 		var at: TerminalMenu = level.menu
 		var labels := PackedStringArray()
@@ -401,7 +439,9 @@ func _release() -> void:
 		_camera.queue_free()
 	_camera = null
 	_came_from = null
+	_user = null
 	_exam_run = null
+	_hack_run = null
 	_levels.clear()
 	_show_hidden()
 	_leaving = false
@@ -448,6 +488,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _exam_run and _exam_key(event):
 		get_viewport().set_input_as_handled()
+		return
+	if _hack_run:
+		if _hack_input(event):
+			get_viewport().set_input_as_handled()
 		return
 	# Still gliding in: nothing on the glass to pick yet.
 	if _levels.is_empty():
@@ -509,23 +553,94 @@ static func _is_key(event: InputEvent, keys: Array) -> bool:
 	return key != null and key.pressed and not key.echo and key.keycode in keys
 
 
-## The menu line under the mouse, or -1: the mouse ray meets the glass,
-## and the point is bent the way crt_screen.gdshader bends the picture.
+## The menu line under the mouse, or -1.
 func _item_under_mouse() -> int:
-	if not is_instance_valid(_camera) or _page.item_count() == 0:
+	if _page.item_count() == 0:
 		return -1
+	var at: Variant = _mouse_on_page()
+	return _page.item_at(at) if at != null else -1
+
+
+## Where the mouse is on the page (the screen viewport's pixels), or null:
+## the mouse ray meets the glass, and the point is bent the way
+## crt_screen.gdshader bends the picture.
+func _mouse_on_page() -> Variant:
+	if not is_instance_valid(_camera):
+		return null
 	var mouse := get_viewport().get_mouse_position()
 	var plane := Plane(_glass.global_basis.z.normalized(), _glass.global_position)
 	var hit: Variant = plane.intersects_ray(_camera.project_ray_origin(mouse), _camera.project_ray_normal(mouse))
 	if hit == null:
-		return -1
+		return null
 	var local: Vector3 = _glass.global_transform.affine_inverse() * (hit as Vector3)
 	var quad := (_glass.mesh as QuadMesh).size
 	var uv := Vector2(local.x / quad.x + 0.5, 0.5 - local.y / quad.y)
 	var curvature: float = _glass_material.get_shader_parameter("curvature")
 	var c := uv * 2.0 - Vector2.ONE
 	c *= 1.0 + curvature * c.dot(c) * 0.5
-	return _page.item_at((c * 0.5 + Vector2(0.5, 0.5)) * Vector2(_viewport.size))
+	return (c * 0.5 + Vector2(0.5, 0.5)) * Vector2(_viewport.size)
+
+
+## Input on the dump. Walking away (Escape, Tab, a right click) drops the
+## sitting: the next one is a new dump. True if the event was used.
+func _hack_input(event: InputEvent) -> bool:
+	var grid := _page.hack_grid()
+	if grid == null:
+		return false
+	if event.is_action_pressed("ui_cancel") or _is_key(event, [KEY_TAB, KEY_BACKSPACE]):
+		step_away()
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		step_away()
+		return true
+	if _hack_run.stage != TerminalHackRun.Stage.PLAYING:
+		return event is InputEventKey or event is InputEventMouseButton
+	if event is InputEventMouseMotion:
+		var at: Variant = _mouse_on_page()
+		var i := grid.index_at(at) if at != null else -1
+		if i >= 0:
+			grid.set_cursor(i)
+		return false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if grid.finish_typing():
+			return true
+		var at: Variant = _mouse_on_page()
+		var i := grid.index_at(at) if at != null else -1
+		if i >= 0:
+			grid.set_cursor(i)
+			_hack_pick(i)
+		return true
+	if event.is_action_pressed("ui_accept") or _is_key(event, [KEY_KP_ENTER]):
+		if not grid.finish_typing():
+			_hack_pick(grid.cursor)
+		return true
+	for dir: Array in [["ui_left", Vector2i.LEFT], ["ui_right", Vector2i.RIGHT], ["ui_up", Vector2i.UP], ["ui_down", Vector2i.DOWN]]:
+		if event.is_action_pressed(dir[0], true):
+			if not grid.finish_typing():
+				grid.move(dir[1])
+			return true
+	return false
+
+
+## Tries what is at dump cell i. A break opens the menu and a lockout shows
+## the locked page, each after HACK_RESULT_HOLD with the dump still up.
+func _hack_pick(i: int) -> void:
+	var run := _hack_run
+	if not run.pick(i):
+		return
+	_page.hack_grid().refresh()
+	if run.stage == TerminalHackRun.Stage.PLAYING:
+		disturb(BURST_SMALL * 0.5)
+		return
+	disturb(BURST_SMALL)
+	_page.set_footer("[ESC / TAB] LOG OFF")
+	await get_tree().create_timer(HACK_RESULT_HOLD).timeout
+	# Still here, at this same sitting.
+	if active != self or _levels.is_empty() or not _levels.back().has("hack") or _levels.back().hack != run:
+		return
+	_levels = [{"menu": menu, "selected": 0} if run.stage == TerminalHackRun.Stage.GRANTED else _hack_level()]
+	_show_level()
+	disturb(BURST_LARGE, VHOLD_ROLLS)
 
 
 ## A letter or number answers the question up (Enter on the highlighted

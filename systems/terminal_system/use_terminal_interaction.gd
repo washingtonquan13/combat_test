@@ -7,5 +7,5 @@ func is_available(_actor: Unit, target) -> bool:
 	return target is Terminal and (target as Terminal).can_use()
 
 
-func execute(_actor: Unit, target) -> void:
-	(target as Terminal).use()
+func execute(actor: Unit, target) -> void:
+	(target as Terminal).use(actor)

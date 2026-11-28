@@ -16,4 +16,4 @@ controlling_attribute = "IQ"
 difficulty_level = -2
 defaults = Array[ExtResource("2_default")]([SubResource("Resource_default")])
 learned_only = false
-description = "Getting into a terminal or a machine that was never meant to let you in. Nothing uses it yet."
+description = "Getting into a terminal or a machine that was never meant to let you in. Terminal password locks need it."

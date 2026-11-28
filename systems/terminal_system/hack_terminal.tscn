@@ -1,0 +1,34 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://systems/terminal_system/terminal.tscn" id="1_term"]
+[ext_resource type="Script" path="res://systems/terminal_system/terminal_hack.gd" id="2_hack"]
+[ext_resource type="Script" path="res://systems/terminal_system/terminal_menu.gd" id="3_menu"]
+[ext_resource type="Script" path="res://systems/terminal_system/terminal_entry.gd" id="4_entry"]
+
+[sub_resource type="Resource" id="hack_lock"]
+script = ExtResource("2_hack")
+resource_local_to_scene = true
+tier = 2
+
+[sub_resource type="Resource" id="entry_log"]
+script = ExtResource("4_entry")
+label = "STOREROOM MANIFEST"
+page = "RATIONS, SEALED: 40 CASES. WATER CHITS: 212. FILTER CARTRIDGES: 6, ALL SPOKEN FOR.
+
+THE NIGHT SHIFT KEEPS TAKING CASES OUT THE BACK. IF THE COUNT IS SHORT AGAIN I AM CHANGING THE PASSWORD AND NOT TELLING ANYONE."
+
+[sub_resource type="Resource" id="entry_door"]
+script = ExtResource("4_entry")
+label = "NOTE TO SELF"
+page = "THE PASSWORD IS STILL ON THE CARD UNDER THE KEYBOARD. MOVE IT."
+
+[sub_resource type="Resource" id="menu_root"]
+script = ExtResource("3_menu")
+intro = "QUARTERMASTER STATION
+AUTHORISED STAFF ONLY."
+entries = Array[ExtResource("4_entry")]([SubResource("entry_log"), SubResource("entry_door")])
+
+[node name="HackTerminal" instance=ExtResource("1_term")]
+header = "SHELTER  //  QUARTERMASTER"
+menu = SubResource("menu_root")
+hack = SubResource("hack_lock")

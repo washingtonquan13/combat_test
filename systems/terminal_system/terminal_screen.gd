@@ -54,6 +54,8 @@ var _header: Label
 var _body: RichTextLabel
 var _body_frame: Control
 var _footer: Label
+## The hacking dump, shown in the body's place by show_hack().
+var _grid: TerminalHackGrid
 var _typing := false
 var _scroll_to := 0.0
 var _scroll_at := 0.0
@@ -90,6 +92,7 @@ func set_face(face: Face) -> void:
 	_body.add_theme_font_override("normal_font", _font)
 	_body.add_theme_font_override("bold_font", _font)
 	_fit_body_to_lines()
+	_grid.setup(_font, _px(FONT_SIZE), line_height(), _scale)
 
 
 ## One line of body text, in this viewport's pixels.
@@ -135,6 +138,12 @@ func _ready() -> void:
 	# The page scrolls by key and wheel, not a visible bar.
 	_body.get_v_scroll_bar().modulate.a = 0.0
 	_body_frame.add_child(_body)
+	_grid = TerminalHackGrid.new()
+	_grid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grid.visible = false
+	_grid.setup(_font, _px(FONT_SIZE), line_height(), _scale)
+	_body_frame.add_child(_grid)
 	box.add_child(_rule())
 	_footer = _label(DIM)
 	_footer.text = DEFAULT_FOOTER
@@ -165,6 +174,8 @@ func show_page(header: String, text: String, footer: String = "",
 		items := PackedStringArray(), selected := 0) -> void:
 	_header.text = header
 	_footer.text = footer if not footer.is_empty() else DEFAULT_FOOTER
+	_grid.visible = false
+	_body.visible = true
 	_text = text
 	_items = items
 	_selected = clampi(selected, 0, items.size() - 1) if not items.is_empty() else -1
@@ -175,6 +186,31 @@ func show_page(header: String, text: String, footer: String = "",
 	_scroll_at = 0.0
 	scroll_velocity = 0.0
 	_typing = true
+
+
+## Shows run's dump (TerminalHackGrid) in the body's place and types it
+## out. show_page() puts the body back.
+func show_hack(header: String, run: TerminalHackRun, footer: String) -> void:
+	_header.text = header
+	_footer.text = footer
+	_text = ""
+	_items = PackedStringArray()
+	_selected = -1
+	_render()
+	_typing = false
+	_body.visible = false
+	_grid.visible = true
+	_grid.show_run(run)
+
+
+## Changes the hint line without retyping the page.
+func set_footer(footer: String) -> void:
+	_footer.text = footer
+
+
+## The hacking dump while show_hack() has it up, or null.
+func hack_grid() -> TerminalHackGrid:
+	return _grid if _grid.visible else null
 
 
 ## Moves the highlight to menu line index, keeping what has been typed,
@@ -262,13 +298,24 @@ func _scroll_into_view(index: int) -> void:
 	_scroll_to = clampf(_scroll_to, 0.0, maxf(0.0, bar.max_value - bar.page))
 
 
-## The page's text without its BBCode.
+## The page's text without its BBCode (with the hacking dump up, its
+## status lines, rows and log, for checks).
 func page_text() -> String:
+	if _grid.visible and _grid.run:
+		var run := _grid.run
+		var lines := run.status_lines()
+		for r in TerminalHackRun.ROWS * TerminalHackRun.COLUMNS:
+			lines.append(run.address(r) + " " + "".join(run.cells.slice(r * TerminalHackRun.ROW_LENGTH, (r + 1) * TerminalHackRun.ROW_LENGTH)))
+		lines.append_array(run.log_lines)
+		return "
+".join(lines)
 	return _body.get_parsed_text()
 
 
 ## Shows the whole page at once (a click or key while it is still typing).
 func finish_typing() -> bool:
+	if _grid.visible:
+		return _grid.finish_typing()
 	if not _typing:
 		return false
 	_typing = false
