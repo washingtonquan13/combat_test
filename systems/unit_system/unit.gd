@@ -2092,6 +2092,7 @@ func _bind_character(c: Character) -> void:
 	# Character tells a change of its ability lists; Unit still coalesces
 	# them into one deferred loadout_changed, as before.
 	c.loadout_changed.connect(_queue_loadout_changed)
+	c.equipment_changed.connect(_relay_equipment_changed)
 
 
 func _relay_stat_changed(id: StringName) -> void:
@@ -2100,6 +2101,10 @@ func _relay_stat_changed(id: StringName) -> void:
 
 func _relay_pool_changed(id: StringName, current: int, maximum: int) -> void:
 	pool_changed.emit(self, id, current, maximum)
+
+
+func _relay_equipment_changed() -> void:
+	equipment_changed.emit(self)
 
 
 var _injury_profile: InjuryProfile

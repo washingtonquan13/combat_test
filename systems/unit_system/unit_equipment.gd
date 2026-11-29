@@ -15,20 +15,20 @@ extends RefCounted
 ## the editor — a typed enum key can't drift out of sync with the scene
 ## the way a hand-matched string could.
 ##
-## Takes owner: Unit because equip()/unequip() call back into
-## register_stat_modifier()/unregister_stat_modifier() — same
-## composition shape as UnitCombat/UnitMovement, unlike UnitStats
-## (which never needs to reach into Unit at all).
+## Takes owner: Character because equip()/unequip() put their stat
+## modifiers on its stats, and a change is told through its
+## equipment_changed (Unit relays it). Needs no body, so a member
+## travelling the overworld can still be equipped.
 
-var _owner: Unit
+var _owner: Character
 var _equipped: Dictionary = {}  # EquipSlot.Slot -> ItemInstance
 
 
-func _init(owner: Unit) -> void:
+func _init(owner: Character) -> void:
 	_owner = owner
 	# ST sets Basic Lift and HT/DX set Move, so any stat change can move
 	# the numbers; the encumbrance modifiers' own registration is skipped.
-	owner.stat_changed.connect(func(_unit: Unit, _id: StringName) -> void: _update_encumbrance())
+	owner.stat_changed.connect(func(_id: StringName) -> void: _update_encumbrance())
 
 
 func get_item(slot_key: EquipSlot.Slot) -> ItemInstance:
@@ -107,14 +107,14 @@ func _register(slot_key: EquipSlot.Slot) -> void:
 	if not _is_shield(item) or slot_key == _counted_shield():
 		granted = item.stat_modifiers()
 	for modifier in granted:
-		_owner.register_stat_modifier(modifier, item.display_name())
+		_owner.stats().add_modifier(modifier, item.display_name())
 	_registered[slot_key] = granted
 
 
 func _unregister(slot_key: EquipSlot.Slot) -> void:
 	var item: ItemInstance = _equipped[slot_key]
 	for modifier in _registered.get(slot_key, []):
-		_owner.unregister_stat_modifier(modifier, item.display_name())
+		_owner.stats().remove_modifier(modifier, item.display_name())
 	_registered.erase(slot_key)
 
 
@@ -122,7 +122,7 @@ func _refresh(slot_key: EquipSlot.Slot) -> void:
 	_unregister(slot_key)
 	_register(slot_key)
 	_resync_shields()
-	_owner.equipment_changed.emit(_owner)
+	_owner.equipment_changed.emit()
 
 
 ## One shield counts, whichever set holds it: a shield in each set's off
@@ -184,7 +184,7 @@ func worn_weight() -> float:
 ## ST x ST / 5, rounded once it reaches 10 (B15). Read before Exhausted's
 ## halving: tiredness doesn't change what a body can lift.
 func basic_lift() -> float:
-	var st: float = _owner.get_stat_unhalved(StatIds.ST)
+	var st: float = _owner.stats().get_unhalved(StatIds.ST)
 	var lift: float = st * st / 5.0
 	return roundf(lift) if lift >= 10.0 else lift
 
@@ -229,7 +229,7 @@ func _update_encumbrance() -> void:
 		return
 	_updating_encumbrance = true
 	var level: int = encumbrance_level()
-	var move: int = floori(_owner.get_stat_unhalved(StatIds.MOVE))
+	var move: int = floori(_owner.stats().get_unhalved(StatIds.MOVE))
 	for modifier in _encumbrance_modifiers:
 		if modifier.stat_name == StatIds.MOVE:
 			move -= modifier.amount
@@ -243,7 +243,7 @@ func _update_encumbrance() -> void:
 		current[modifier.stat_name] = modifier.amount
 	if wanted != current or (level > 0 and source != _encumbrance_source):
 		for modifier in _encumbrance_modifiers:
-			_owner.unregister_stat_modifier(modifier, _encumbrance_source)
+			_owner.stats().remove_modifier(modifier, _encumbrance_source)
 		_encumbrance_modifiers.clear()
 		_encumbrance_source = source
 		for id in wanted:
@@ -252,5 +252,5 @@ func _update_encumbrance() -> void:
 				modifier.stat_name = id
 				modifier.amount = wanted[id]
 				_encumbrance_modifiers.append(modifier)
-				_owner.register_stat_modifier(modifier, source)
+				_owner.stats().add_modifier(modifier, source)
 	_updating_encumbrance = false

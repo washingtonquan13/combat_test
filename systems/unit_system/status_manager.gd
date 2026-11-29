@@ -1,8 +1,8 @@
 class_name StatusManager
 extends RefCounted
 ## Tracks and resolves every status effect currently active on ONE unit.
-## Owned by that Unit (see Unit._status_manager), instantiated once per
-## unit — Unit exposes a small public API (apply_status/remove_status/
+## Owned by that unit's Character (see Character.statuses()), so it lives
+## with or without a body — Unit exposes a small public API (apply_status/remove_status/
 ## has_status/etc.) that just forwards here, same reasoning as
 ## PathAvoidance being a separate file for movement's own subsystem
 ## rather than that logic living directly in unit.gd.
@@ -18,7 +18,7 @@ signal status_applied(effect: StatusEffect, active_status: ActiveStatus)
 signal status_removed(effect: StatusEffect)
 signal status_ticked(effect: StatusEffect, active_status: ActiveStatus)
 
-var _owner: Unit
+var _owner: Character
 var active: Array[ActiveStatus] = []
 ## Above 0 while apply/remove/load_state are partway through a status —
 ## listed but its modifiers not all on, or the reverse. A stat change
@@ -28,7 +28,13 @@ var active: Array[ActiveStatus] = []
 var busy: int = 0
 
 
-func _init(owner: Unit) -> void:
+## Stat modifiers go on the Character's stats, body or not. Every other
+## hook (on_apply, on_turn_start, soften_fall, the to-hit modifiers...)
+## is about a body standing in a world: each is handed the bound Unit,
+## and is skipped while there is none — a member travelling the
+## overworld, whose temporary statuses were stripped while their body
+## still stood (see WorldManager._disembody).
+func _init(owner: Character) -> void:
 	_owner = owner
 
 
@@ -87,9 +93,9 @@ func _set_stat_modifiers(effect: StatusEffect, on: bool) -> void:
 	for behavior in effect.behaviors:
 		if behavior is StatModifierBehavior:
 			if on:
-				_owner.register_stat_modifier(behavior, effect.status_name)
+				_owner.stats().add_modifier(behavior, effect.status_name)
 			else:
-				_owner.unregister_stat_modifier(behavior, effect.status_name)
+				_owner.stats().remove_modifier(behavior, effect.status_name)
 
 
 func apply(effect: StatusEffect) -> void:
@@ -120,9 +126,10 @@ func apply(effect: StatusEffect) -> void:
 	busy += 1
 	active.append(new_active)
 	for behavior in effect.behaviors:
-		behavior.on_apply(_owner, new_active)
+		if _owner.body:
+			behavior.on_apply(_owner.body, new_active)
 		if behavior is StatModifierBehavior:
-			_owner.register_stat_modifier(behavior, effect.status_name)
+			_owner.stats().add_modifier(behavior, effect.status_name)
 	busy -= 1
 	status_applied.emit(effect, new_active)
 
@@ -135,8 +142,9 @@ func add_permanent(effect: StatusEffect) -> void:
 	status.permanent = true
 	busy += 1
 	active.append(status)
-	for behavior in effect.behaviors:
-		behavior.on_apply(_owner, status)
+	if _owner.body:
+		for behavior in effect.behaviors:
+			behavior.on_apply(_owner.body, status)
 	_set_stat_modifiers(effect, true)
 	busy -= 1
 
@@ -176,9 +184,10 @@ func remove(effect: StatusEffect, voluntary: bool = false) -> void:
 	busy += 1
 	active.erase(existing)
 	for behavior in effect.behaviors:
-		behavior.on_remove(_owner, existing, voluntary)
+		if _owner.body:
+			behavior.on_remove(_owner.body, existing, voluntary)
 		if behavior is StatModifierBehavior:
-			_owner.unregister_stat_modifier(behavior, effect.status_name)
+			_owner.stats().remove_modifier(behavior, effect.status_name)
 	busy -= 1
 	if not existing.permanent:
 		status_removed.emit(effect)
@@ -188,10 +197,10 @@ func remove(effect: StatusEffect, voluntary: bool = false) -> void:
 ## of its behaviors' on_contact.
 func contact(effect: StatusEffect) -> void:
 	var existing: ActiveStatus = _find(effect)
-	if not existing:
+	if not existing or _owner.body == null:
 		return
 	for behavior in effect.behaviors:
-		behavior.on_contact(_owner, existing)
+		behavior.on_contact(_owner.body, existing)
 
 
 func has(effect: StatusEffect) -> bool:
@@ -223,9 +232,11 @@ func _find(effect: StatusEffect) -> ActiveStatus:
 ## final tick (one last Bleeding hit, say) on the turn it runs out,
 ## rather than silently skipping it.
 func tick_turn_start() -> void:
+	if _owner.body == null:
+		return
 	for a in active.duplicate():
 		for behavior in a.effect.behaviors:
-			behavior.on_turn_start(_owner, a)
+			behavior.on_turn_start(_owner.body, a)
 		if a.permanent:
 			continue
 		status_ticked.emit(a.effect, a)
@@ -261,9 +272,11 @@ func prevents_movement() -> bool:
 ## Notifies every active status's behaviors that this unit took damage —
 ## lets e.g. RemoveOnDamageBehavior react (waking from Sleep).
 func notify_damage_taken(amount: int, critical: bool = false) -> void:
+	if _owner.body == null:
+		return
 	for a in active.duplicate():
 		for behavior in a.effect.behaviors:
-			behavior.on_damage_taken(_owner, amount, a, critical)
+			behavior.on_damage_taken(_owner.body, amount, a, critical)
 
 
 ## Whether ANY active status grants this unit flight right now — see
@@ -323,9 +336,11 @@ func ignored_fall_distance() -> float:
 
 ## See StatusBehavior.soften_fall.
 func soften_fall(damage: int) -> int:
+	if _owner.body == null:
+		return damage
 	for a in active:
 		for behavior in a.effect.behaviors:
-			damage = behavior.soften_fall(_owner, damage)
+			damage = behavior.soften_fall(_owner.body, damage)
 	return damage
 
 
@@ -352,9 +367,11 @@ func skill_bonus(skill: Skill) -> int:
 ## StatusBehavior.modify_incoming_attack_to_hit.
 func incoming_attack_to_hit_modifier(attacker: Unit, ability: Ability) -> int:
 	var total: int = 0
+	if _owner.body == null:
+		return total
 	for a in active:
 		for behavior in a.effect.behaviors:
-			total += behavior.modify_incoming_attack_to_hit(_owner, attacker, ability)
+			total += behavior.modify_incoming_attack_to_hit(_owner.body, attacker, ability)
 	return total
 
 
@@ -363,7 +380,9 @@ func incoming_attack_to_hit_modifier(attacker: Unit, ability: Ability) -> int:
 ## StatusBehavior.modify_outgoing_attack_to_hit.
 func outgoing_attack_to_hit_modifier(target, ability: Ability) -> int:
 	var total: int = 0
+	if _owner.body == null:
+		return total
 	for a in active:
 		for behavior in a.effect.behaviors:
-			total += behavior.modify_outgoing_attack_to_hit(_owner, target, ability)
+			total += behavior.modify_outgoing_attack_to_hit(_owner.body, target, ability)
 	return total

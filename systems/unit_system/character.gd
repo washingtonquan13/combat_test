@@ -27,12 +27,15 @@ signal pool_changed(id: StringName, current: int, maximum: int)
 ## One of the ability lists was assigned (abilities, natural_attacks,
 ## custom_slots). Unit coalesces it into its deferred loadout_changed.
 signal loadout_changed
+## Something equipped or unequipped, or an equipped item changed — see
+## UnitEquipment. Unit relays it as its own equipment_changed.
+signal equipment_changed
 
 ## The Unit this Character is bound to, set and cleared only by
-## Unit._bind_character. Transitional while abilities and toggles still
-## live on Unit: StatusManager's hooks, UnitAdvantages' ability grants and
-## UnitEquipment's modifier registration and equipment_changed emit are
-## handed the body, so all three are built only once it is set.
+## Unit._bind_character; null while the character has no body.
+## StatusManager hands it to status hooks and skips them without one.
+## Transitional while toggles still live on Unit: UnitAdvantages' ability
+## grants are handed the body, so it is built only once one is set.
 var body: Unit
 
 var _stats: UnitStats
@@ -93,8 +96,7 @@ func stats() -> UnitStats:
 
 func statuses() -> StatusManager:
 	if _statuses == null:
-		assert(body != null, "Character: statuses() before a body is bound")
-		_statuses = StatusManager.new(body)
+		_statuses = StatusManager.new(self)
 	return _statuses
 
 
@@ -120,12 +122,10 @@ func skills() -> UnitSkills:
 	return _skills
 
 
-## What is equipped in which EquipSlot. Still handed the body: it
-## registers its stat modifiers and emits equipment_changed through it.
+## What is equipped in which EquipSlot. Needs no body.
 func equipment() -> UnitEquipment:
 	if _equipment == null:
-		assert(body != null, "Character: equipment() before a body is bound")
-		_equipment = UnitEquipment.new(body)
+		_equipment = UnitEquipment.new(self)
 	return _equipment
 
 
