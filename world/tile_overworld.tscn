@@ -1,0 +1,267 @@
+[gd_scene load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://world/overworld.gd" id="1_ow"]
+[ext_resource type="PackedScene" path="res://systems/camera_system/overworld_camera.tscn" id="2_cam"]
+[ext_resource type="PackedScene" uid="uid://b826s0f7pql2r" path="res://world/overworld_door.tscn" id="3_door"]
+[ext_resource type="Script" uid="uid://d1ity5hrprjde" path="res://systems/world_system/area_exit.gd" id="4_exit"]
+[ext_resource type="Script" path="res://world/overworld_district.gd" id="5_district"]
+[ext_resource type="PackedScene" path="res://world/inn_rest_spot.tscn" id="6_rest"]
+[ext_resource type="Script" path="res://world/encounter_group.gd" id="7_group"]
+[ext_resource type="Resource" path="res://data/encounters/goblin_pair.tres" id="8_goblin_pair"]
+[ext_resource type="Resource" path="res://data/encounters/wolf_pack.tres" id="9_wolf_pack"]
+[ext_resource type="Resource" path="res://data/encounters/goblin_band.tres" id="10_goblin_band"]
+[ext_resource type="Resource" path="res://data/encounters/hobgoblin_patrol.tres" id="11_hobgoblin"]
+[ext_resource type="Resource" path="res://data/encounters/giant_spider.tres" id="12_spider"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/land.scn" id="13_land"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/roads.tscn" id="14_roads"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/apron.tscn" id="15_apron"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/river.scn" id="16_river"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/trees.scn" id="17_trees"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/growth.tscn" id="18_growth"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/buildings.tscn" id="19_buildings"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/rubble.tscn" id="20_rubble"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/sites.tscn" id="21_sites"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/site_rubble.tscn" id="22_site_rubble"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/tile_world/town.tscn" id="23_town"]
+[ext_resource type="PackedScene" path="res://world/overworld_npc.tscn" id="24_npc"]
+[ext_resource type="Resource" path="res://data/units/npcs/placeholder.tres" id="25_placeholder"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
+sky_top_color = Color(0.2, 0.21, 0.33, 1)
+sky_horizon_color = Color(0.62, 0.42, 0.4, 1)
+ground_bottom_color = Color(0.2, 0.17, 0.18, 1)
+ground_horizon_color = Color(0.36, 0.3, 0.36, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("SkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.52, 0.74, 1)
+ambient_light_energy = 0.75
+tonemap_mode = 2
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 4.0
+ssao_intensity = 2.0
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.05
+glow_hdr_threshold = 1.1
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.33, 0.29, 0.36, 1)
+fog_density = 0.85
+fog_depth_begin = 120.0
+fog_depth_end = 520.0
+
+[sub_resource type="BoxShape3D" id="Edge_NS"]
+size = Vector3(3220, 300, 10)
+
+[sub_resource type="BoxShape3D" id="Edge_EW"]
+size = Vector3(10, 300, 3220)
+
+[node name="TileOverworld" type="Node3D"]
+script = ExtResource("1_ow")
+avatar_speed_scale = 8.0
+avatar_icon_scale = 5.0
+deck_cutaway_radius = 0.0
+editor_description = "The overworld, hand-owned. The pieces are the tile world tools/overworld_kit/build_tile_world.py writes to assets/level/overworld_kit/tile_world/; a rebuild replaces the pieces, never this scene. Doors, districts, spawn and the rest spot are placed here by hand."
+
+[node name="Ground" type="Node3D" parent="."]
+editor_description = "What random encounters may stand on (overworld_encounters.gd _spawn_spot): the land and the roads. Buildings, town, sites, rubble, river and trees stay outside."
+
+[node name="Land" parent="Ground" instance=ExtResource("13_land")]
+editor_description = "The goblin quarry's ground over the whole map with the roads painted in (tools/overworld_kit/make_tile_dressing.gd from tile_world/dressing.bin)."
+
+[node name="Roads" parent="Ground" instance=ExtResource("14_roads")]
+
+[node name="Apron" parent="Ground" instance=ExtResource("15_apron")]
+
+[node name="River" parent="." instance=ExtResource("16_river")]
+editor_description = "The goblin quarry's water over every wet cell, and the river on past the map's edge (make_tile_dressing.gd)."
+
+[node name="Trees" parent="." instance=ExtResource("17_trees")]
+editor_description = "The goblin quarry's trees in 200 m chunks: whole model near, lowest leaf LOD further, a cone furthest (make_tile_dressing.gd)."
+
+[node name="Growth" parent="." instance=ExtResource("18_growth")]
+
+[node name="Collision" parent="Growth"]
+disabled = true
+
+[node name="Buildings" parent="." instance=ExtResource("19_buildings")]
+
+[node name="Rubble" parent="." instance=ExtResource("20_rubble")]
+
+[node name="Sites" parent="." instance=ExtResource("21_sites")]
+
+[node name="SiteRubble" parent="." instance=ExtResource("22_site_rubble")]
+
+[node name="Town" parent="." instance=ExtResource("23_town")]
+
+[node name="TownLamp" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1000, 18.429, 1000)
+light_color = Color(1, 0.66, 0.32, 1)
+light_energy = 5.0
+omni_range = 100.0
+omni_attenuation = 1.4
+
+[node name="Edge" type="StaticBody3D" parent="."]
+
+[node name="North" type="CollisionShape3D" parent="Edge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 50, -1605)
+shape = SubResource("Edge_NS")
+
+[node name="South" type="CollisionShape3D" parent="Edge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 50, 1605)
+shape = SubResource("Edge_NS")
+
+[node name="West" type="CollisionShape3D" parent="Edge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1605, 50, 0)
+shape = SubResource("Edge_EW")
+
+[node name="East" type="CollisionShape3D" parent="Edge"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1605, 50, 0)
+shape = SubResource("Edge_EW")
+
+[node name="Inn" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1043, 4.1, 1043.9)
+
+[node name="SafeSpot" parent="Inn" instance=ExtResource("6_rest")]
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="Start" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1003.5, 4.97, 998)
+
+[node name="MarketHall" parent="SpawnPoints" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -979.5, 4.1, 978.1)
+
+[node name="AreaExit" type="Node" parent="SpawnPoints/MarketHall"]
+script = ExtResource("4_exit")
+target_area = &"test_area_2"
+
+[node name="ArenaGate" parent="SpawnPoints" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 979.3, 10.67, 922.7)
+
+[node name="AreaExit" type="Node" parent="SpawnPoints/ArenaGate"]
+script = ExtResource("4_exit")
+target_area = &"test_arena"
+
+[node name="CathedralSteps" parent="SpawnPoints" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -201, 6, -603.9)
+
+[node name="AreaExit" type="Node" parent="SpawnPoints/CathedralSteps"]
+script = ExtResource("4_exit")
+target_area = &"cathedral_of_shadows"
+
+[node name="OldDocks" parent="SpawnPoints" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 258, -1.03, 1000)
+
+[node name="AreaExit" type="Node" parent="SpawnPoints/OldDocks"]
+script = ExtResource("4_exit")
+target_area = &"test_area_3"
+
+[node name="OldQuarry" parent="SpawnPoints" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 607.2, 6.07, -973)
+
+[node name="AreaExit" type="Node" parent="SpawnPoints/OldQuarry"]
+script = ExtResource("4_exit")
+target_area = &"goblin_quarry"
+
+[node name="Npcs" type="Node3D" parent="."]
+
+[node name="Placeholder" parent="Npcs" instance=ExtResource("24_npc")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 621.2, 7.145, -973)
+definition = ExtResource("25_placeholder")
+
+[node name="OverworldCamera" parent="." instance=ExtResource("2_cam")]
+height = 138.564
+distance = 80.0
+pitch_degrees = 60.0
+min_distance = 40.0
+max_distance = 130.0
+zoom_step = 12.0
+tactical_range = 1400.0
+tactical_min_range = 1000.0
+tactical_max_range = 1800.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.615661, -0.485094, 0.620885, 0, 0.788011, 0.615661, -0.788011, -0.378996, 0.485094, 0, 0, 0)
+light_color = Color(1, 0.86, 0.7, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_blur = 1.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0
+
+[node name="Districts" type="Node3D" parent="."]
+
+[node name="WalledTown" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("5_district")
+display_name = "Walled Town"
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/WalledTown"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-1100, 900, -900, 900, -900, 1100, -1100, 1100)
+
+[node name="Ruins" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("5_district")
+display_name = "The Ruins"
+danger = 0.000667
+encounters = Array[ExtResource("7_group")]([ExtResource("8_goblin_pair")])
+battle_area = &"battle_downtown"
+encounter_limit = 2
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/Ruins"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-400, -800, 800, -800, 800, 400, -400, 400)
+
+[node name="RuinEdge" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("5_district")
+display_name = "Ruin Edge"
+danger = 0.001667
+encounters = Array[ExtResource("7_group")]([ExtResource("8_goblin_pair"), ExtResource("9_wolf_pack"), ExtResource("10_goblin_band")])
+battle_area = &"battle_outskirts"
+encounter_limit = 4
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/RuinEdge"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-800, -1200, 1200, -1200, 1200, 800, -800, 800)
+
+[node name="Wilds" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("5_district")
+display_name = "The Wilds"
+danger = 0.003333
+encounters = Array[ExtResource("7_group")]([ExtResource("9_wolf_pack"), ExtResource("10_goblin_band"), ExtResource("11_hobgoblin"), ExtResource("12_spider")])
+battle_area = &"battle_greywood"
+encounter_limit = 6
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/Wilds"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-1600, -1600, 1600, -1600, 1600, 1600, -1600, 1600)
