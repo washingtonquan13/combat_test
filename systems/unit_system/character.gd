@@ -74,6 +74,14 @@ var injury_preset: InjuryPreset
 var missing_locations: Array[HitLocation] = []
 var injury_divisor: float = 1.0
 
+## Which weapon set is in hand (0 set I, 1 set II) — see
+## Unit.set_active_weapon_set, which writes it and draws the weapons.
+var active_weapon_set: int = 0
+
+## The UnitDefinition this character was built from. Unit.definition
+## forwards here; its setter still does the cascade.
+var definition: UnitDefinition
+
 
 func stats() -> UnitStats:
 	if _stats == null:

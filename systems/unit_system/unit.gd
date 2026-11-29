@@ -19,46 +19,48 @@ extends CharacterBody3D
 ## fights for whoever fielded it, and re-summoning isn't free healing —
 ## see that file's own comment).
 @export var definition: UnitDefinition = null:
+	get:
+		return _character().definition
 	set(value):
-		definition = value
-		if definition:
+		_character().definition = value
+		if value:
 			# A body is adopted in _enter_tree, so a definition arriving
 			# after that point brings one nothing will ever read. It fails
 			# SILENTLY — a bodiless unit still walks, fights and dies — so
 			# it says so here instead. Assign the definition before
 			# add_child(), the way debug_spawn_panel and PartyManager do.
-			if _model_adopted and (definition.model_scene or definition.look) and not Engine.is_editor_hint():
+			if _model_adopted and (value.model_scene or value.look) and not Engine.is_editor_hint():
 				push_warning(("Unit '%s': definition assigned after it entered the tree, " +
 					"so its body was never adopted. Set definition before add_child().") % name)
-			display_name = definition.display_name
-			portrait_texture = definition.portrait_texture
-			faction = definition.faction
+			display_name = value.display_name
+			portrait_texture = value.portrait_texture
+			faction = value.faction
 			# Advantages come off first, for a unit changing species, and
 			# go on after the ability list they add to. Stats are last so
 			# pools fill to a maximum that counts them.
 			_unit_advantages().clear()
-			abilities = definition.abilities
-			_unit_advantages().add_all(definition.advantages)
-			_unit_stats().reset(definition.stats)
-			natural_attacks = definition.natural_attacks
-			body_plan = definition.body_plan
-			injury_preset = definition.injury_preset
-			missing_locations = definition.missing_locations
-			injury_divisor = definition.injury_divisor
+			abilities = value.abilities
+			_unit_advantages().add_all(value.advantages)
+			_unit_stats().reset(value.stats)
+			natural_attacks = value.natural_attacks
+			body_plan = value.body_plan
+			injury_preset = value.injury_preset
+			missing_locations = value.missing_locations
+			injury_divisor = value.injury_divisor
 			# Resolved, not raw: a species normally names an AiArchetype
 			# and leaves ai_behaviors empty — see UnitDefinition.
-			ai_behaviors = definition.resolved_ai_behaviors()
-			ai_smartness = definition.resolved_ai_smartness()
-			negotiable = definition.negotiable
-			vision_cone_degrees = definition.vision_cone_degrees
-			max_sight_range = definition.max_sight_range
-			proximity_radius = definition.proximity_radius
-			dark_vision = definition.dark_vision
-			alignment = definition.alignment
-			tendency = definition.tendency
-			move_speed = definition.move_speed
-			selected_color = definition.selected_color
-			dialogue_options = definition.dialogue_options
+			ai_behaviors = value.resolved_ai_behaviors()
+			ai_smartness = value.resolved_ai_smartness()
+			negotiable = value.negotiable
+			vision_cone_degrees = value.vision_cone_degrees
+			max_sight_range = value.max_sight_range
+			proximity_radius = value.proximity_radius
+			dark_vision = value.dark_vision
+			alignment = value.alignment
+			tendency = value.tendency
+			move_speed = value.move_speed
+			selected_color = value.selected_color
+			dialogue_options = value.dialogue_options
 ## The name shown to the player — combat log, character sheet, dialogue,
 ## negotiation. Deliberately separate from this node's own scene-tree
 ## .name: that's Godot's own structural identifier (what a $NodePath
@@ -2171,7 +2173,11 @@ func unequip_item(slot_key: EquipSlot.Slot) -> ItemInstance:
 ## hold. Both sets' attacks stay in combat_abilities(); this says which one
 ## is in hand, which default_ability() attacks with, and which one using
 ## the other's attack swaps away from. Write through set_active_weapon_set.
-var active_weapon_set: int = 0
+var active_weapon_set: int:
+	get:
+		return _character().active_weapon_set
+	set(value):
+		_character().active_weapon_set = value
 ## True: both sets on the back and hip, nothing in hand. Units start
 ## sheathed; joining a fight draws, leaving one sheathes (see encounter's
 ## setter), and swapping sets or using a weapon attack draws. Write
