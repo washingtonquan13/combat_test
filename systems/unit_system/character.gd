@@ -24,6 +24,9 @@ extends Node
 
 signal stat_changed(id: StringName)
 signal pool_changed(id: StringName, current: int, maximum: int)
+## One of the ability lists was assigned (abilities, natural_attacks,
+## custom_slots). Unit coalesces it into its deferred loadout_changed.
+signal loadout_changed
 
 ## The Unit this Character is bound to, set and cleared only by
 ## Unit._bind_character. Transitional while abilities and toggles still
@@ -49,6 +52,27 @@ var tendency: int = 0
 var display_name: String = ""
 var faction: StringName = &"player"
 var portrait_texture: Texture2D
+
+## What this character can do — see the Unit exports of the same names,
+## which forward here, for how each is written (assign, never in place).
+var abilities: Array[Ability] = []:
+	set(value):
+		abilities = value
+		loadout_changed.emit()
+var natural_attacks: Array[AttackRow] = []:
+	set(value):
+		natural_attacks = value
+		loadout_changed.emit()
+var custom_slots: Array[Ability] = [null, null, null, null, null, null]:
+	set(value):
+		custom_slots = value
+		loadout_changed.emit()
+
+## Anatomy and Injury Tolerance — see Unit.injury_profile().
+var body_plan: BodyPlan
+var injury_preset: InjuryPreset
+var missing_locations: Array[HitLocation] = []
+var injury_divisor: float = 1.0
 
 
 func stats() -> UnitStats:

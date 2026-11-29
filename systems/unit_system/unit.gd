@@ -279,22 +279,40 @@ const LOW_POOL_STATUSES: Dictionary[StringName, StatusEffect] = {
 ## UnitDefinition the array came from — the definition setter hands over
 ## its own array, not a copy.
 @export var abilities: Array[Ability] = []:
+	get:
+		return _character().abilities
 	set(value):
-		abilities = value
-		_queue_loadout_changed()
+		_character().abilities = value
 ## This body's own attacks (claws, teeth) — see UnitDefinition.
 ## natural_attacks and combat_abilities(). Written like abilities: assign
 ## or set_natural_attacks, never in place.
 @export var natural_attacks: Array[AttackRow] = []:
+	get:
+		return _character().natural_attacks
 	set(value):
-		natural_attacks = value
-		_queue_loadout_changed()
+		_character().natural_attacks = value
 ## This body's anatomy and Injury Tolerance — see UnitDefinition.body_plan
 ## and injury_profile().
-@export var body_plan: BodyPlan
-@export var injury_preset: InjuryPreset
-@export var missing_locations: Array[HitLocation] = []
-@export var injury_divisor: float = 1.0
+@export var body_plan: BodyPlan:
+	get:
+		return _character().body_plan
+	set(value):
+		_character().body_plan = value
+@export var injury_preset: InjuryPreset:
+	get:
+		return _character().injury_preset
+	set(value):
+		_character().injury_preset = value
+@export var missing_locations: Array[HitLocation] = []:
+	get:
+		return _character().missing_locations
+	set(value):
+		_character().missing_locations = value
+@export var injury_divisor: float = 1.0:
+	get:
+		return _character().injury_divisor
+	set(value):
+		_character().injury_divisor = value
 ## Composable AI decision rules, tried in order — see AiBehavior. Empty
 ## (every unit today) falls back to CombatAI's original hardcoded
 ## nearest-hostile/default_ability baseline, so no existing content
@@ -318,9 +336,10 @@ const LOW_POOL_STATUSES: Dictionary[StringName, StatusEffect] = {
 ## Written like abilities: assign, set_custom_slots or set_custom_slot,
 ## never by index in place.
 @export var custom_slots: Array[Ability] = [null, null, null, null, null, null]:
+	get:
+		return _character().custom_slots
 	set(value):
-		custom_slots = value
-		_queue_loadout_changed()
+		_character().custom_slots = value
 ## Which unit summoned this one, or null if it wasn't summoned at all —
 ## set by SummonEffect.apply() at creation time (occasionally hand-set
 ## in the Inspector too, for a scripted encounter that wants a boss to
@@ -2068,6 +2087,9 @@ func _bind_character(c: Character) -> void:
 	c.body = self
 	c.stat_changed.connect(_relay_stat_changed)
 	c.pool_changed.connect(_relay_pool_changed)
+	# Character tells a change of its ability lists; Unit still coalesces
+	# them into one deferred loadout_changed, as before.
+	c.loadout_changed.connect(_queue_loadout_changed)
 
 
 func _relay_stat_changed(id: StringName) -> void:
