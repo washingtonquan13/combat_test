@@ -94,19 +94,14 @@ const ENTER_HOLD := 0.15
 @export var hostile_color: Color = Color(0.95, 0.06, 0.04)
 @export var hostile_spin_degrees: float = 240.0
 
-@export_group("Alignment Color")
-## The whole icon takes its leader's place on the alignment grid: Law to
-## Chaos picks the hue (blue to red), Light to Dark its brightness (pale
-## and warm to deep and violet). Nine colours, row by row from the top:
-## Light Law, Light Neutral, Light Chaos, then Neutral, then Dark.
-@export var grid_colors: Array[Color] = [
-	Color(0.3, 0.72, 1.0), Color(1.0, 0.76, 0.18), Color(1.0, 0.42, 0.2),
-	Color(0.1, 0.3, 0.92), Color(0.45, 0.52, 0.42), Color(0.82, 0.08, 0.05),
-	Color(0.12, 0.06, 0.42), Color(0.2, 0.05, 0.28), Color(0.32, 0.0, 0.06),
-]
-## How fast the colour slides to a new alignment, per second; it fades
-## rather than snapping when the leader changes.
-@export var color_blend_rate: float = 3.0
+@export_group("Color")
+## The party's icon is one colour, the classic map-marker blue, whatever
+## the leader's alignment. Alignment reads from the spin alone (see this
+## file's header): a colour that shifted with it was one more thing to
+## decode, and changing colours got confusing quickly. Red stays the
+## chasers' colour, so colour only ever says who an icon is, never what
+## they believe.
+@export var party_color: Color = Color(0.12, 0.38, 1.0)
 ## The edge glow's pulse: how deep it dips and how fast, for a leader
 ## near the centre of the grid and for one out at a corner.
 @export var pulse_depth_mild: float = 0.25
@@ -125,7 +120,6 @@ var _view_scale := 1.0
 var _shrink := 1.0
 var _entering := false
 @onready var _body: GeometryInstance3D = $SpinPivot/person_icon_v4/geometry_0
-var _color := Color(-1, -1, -1)
 
 
 func _physics_process(delta: float) -> void:
@@ -236,20 +230,15 @@ func _apply_alignment_spin(delta: float) -> void:
 	_spin_pivot.rotate_y(direction_sign * deg_to_rad(speed_degrees) * delta)
 
 
-## Colours the icon by its leader's alignment, through per-instance shader
-## parameters so two avatars of a split party each keep their own.
-func _apply_alignment_color(delta: float) -> void:
+## Colours the icon party_color, and sets the edge glow's pulse from how
+## far its leader sits from the centre of the alignment grid. Both go
+## through per-instance shader parameters, so two avatars of a split
+## party each keep their own pulse.
+func _apply_alignment_color(_delta: float) -> void:
 	var alignment: int = PartyManager.leader_alignment()
 	var tendency: int = PartyManager.leader_tendency()
-	var column: int = 1 - UnitAlignment.category_for(alignment)
-	var row: int = 1 - UnitAlignment.category_for(tendency)
-	var target: Color = grid_colors[row * 3 + column]
 	var extremity: float = maxf(_extremity(alignment), _extremity(tendency))
-	if _color.r < 0.0:
-		_color = target
-	else:
-		_color = _color.lerp(target, clampf(color_blend_rate * delta, 0.0, 1.0))
-	_body.set_instance_shader_parameter(&"body_color", Vector3(_color.r, _color.g, _color.b))
+	_body.set_instance_shader_parameter(&"body_color", Vector3(party_color.r, party_color.g, party_color.b))
 	_body.set_instance_shader_parameter(&"pulse_depth", lerpf(pulse_depth_mild, pulse_depth_extreme, extremity))
 	_body.set_instance_shader_parameter(&"pulse_rate", lerpf(pulse_rate_mild, pulse_rate_extreme, extremity))
 
