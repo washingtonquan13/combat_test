@@ -56,6 +56,7 @@ It is NOT responsible for:
 - **Signals out**
   - `world_loading(scene)` (:82), listened to by:
     - cinematic_director.gd:79 (aborts the cutscene)
+    - conversations.gd `_ready` (`abort()` ends a running conversation)
     - interact_prompt.gd:41
     - area_label.gd:27
     - party_panel.gd:114
@@ -96,6 +97,7 @@ It is NOT responsible for:
 - **Order inside `_leave_focused`:** close_all (:381) runs BEFORE `_focused = null` (:394). StashManager's persist relies on this (see W6).
 - **Many worlds can be resident; one is focused.** Unfocused worlds keep processing (resident_world.gd:83-85). Every caller of `current_area()` that means "my area" encodes the old "one world" assumption. **STALE** in unit_death.gd:68 (W3) and fragile in stash_manager.gd:74 (W6).
 - **COMBAT does not block travel** unless a traveller is fighting (:258-272). Leaving a fight in progress is allowed (`can_switch_focus` :1051-1056). That is what breaks the old "one fight, in the focused world" assumption.
+- **The map holds still while input is taken.** A conversation (or stash) on the overworld freezes the avatars, chaser steering, spawn rolls and catches (overworld_avatar.gd, overworld_encounters.gd `_physics_process`), and `travel_area`'s refused path ends in `load_world`'s own `can_travel` refusal, so nothing travels under a talk. `Conversations.abort()` ends a running conversation on `world_loading` (DLG-1).
 - **AreaDatabase requires a working directory scan.** In an exported build it cannot see `.remap` files (W5).
 
 ## Lifecycle
@@ -123,6 +125,7 @@ It is NOT responsible for:
   Then SaveManager rebuilds the other areas and the saved area last, each through `_enter_world(..., REBUILD)`.
 - **Combat start/end:** no direct hook. The resident stays earned while an encounter runs (resident_world.gd:58-66). `WorldContext.dispose` finishes its encounters (world_context.gd:88-107).
 - **Dialogue / cutscene:** travel is refused by `can_transition` (game_mode.gd:155). A cutscene aborts on `world_loading` (cinematic_director.gd:79).
+- **Overworld NPCs** (owner: OverworldNpc, world/overworld_npc.gd, 2026-11-29): someone standing on the map at an authored spot, drawn as the party's person icon in green, at the avatar's size (overworld.gd `_scale_npcs`). Offered through the interact prompt to the active avatar in range, as OverworldDoor is. `activate()` builds the cast from Characters only (the NPC's own, built once from `definition` and kept as a child; the travelling group's for the party, keyed as TalkInteraction keys them) and begins a conversation with `presentation = &"map_talk"`, which MapTalkPanel draws (ui.md). No camera, stand-ins or staging. Refused while the avatar is entering a door or input is taken. The one placed so far is The Placeholder by the goblin_quarry door in world/tile_overworld.tscn (data/units/npcs/placeholder.tres, data/dialogue/placeholder.dlg, in-dev jokes). Limits: nobody on the map reacts to the talk; NPCs are not saved and have no state of their own beyond flags their tree sets.
 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |

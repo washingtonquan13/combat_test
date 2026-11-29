@@ -1,0 +1,49 @@
+// The Placeholder: stands by the old quarry and knows exactly what kind of game this is.
+
+== hub
+npc: Oh! A player. Sorry, I wasn't told anyone would actually walk this far yet.  #line:fe8299
+npc: I'm the Placeholder. Green means friendly. It also means nobody has picked my colour properly.  #line:03564b
+-> menu
+
+
+== menu
+npc: Anyway. Ask me anything. I have about six lines.  #line:cc818e
+* Who are you supposed to be?  #line:4b7584
+    -> who
+* What's in the quarry?  #line:54003c
+    -> quarry
+* [check Perception] Something about this world feels unfinished.  #line:f23ec8
+    success -> seams
+    failure -> seams_missed
+* [Chaotic] I could just walk through you, you know.  #line:7c44cd
+    -> clip
+* See you in the full release.  #line:8efdc1
+
+
+== who
+npc: Officially? Nobody. I'm a test of whether people can stand on the map and talk.  #line:c2b562
+npc: If you're reading this, it works. Somebody owes somebody a drink.  #line:b0015a
+npc: I had a backstory once. It was three words long and one of them was "TODO".  #line:610bf3
+-> menu
+
+
+== quarry
+npc: Goblins, mostly. They've been in there since before the art pass.  #line:72b10d
+npc: Some of them are wearing armour that was generated this week. Be gentle with the seams.  #line:34a945
+-> menu
+
+
+== seams
+npc: You noticed. Look closely at the cliffs and half of them are grey boxes. It's called blockout. It's a whole thing.  #line:2fe818
+npc: The other half are real cliffs. Nobody will tell me which half I'm standing on.  #line:f4d297
+-> menu
+
+
+== seams_missed
+npc: Unfinished? Everything here is exactly as intended. Version zero point something.  #line:07c9c4
+-> menu
+
+
+== clip
+npc: Please don't. My collision is a sphere and I'm very self-conscious about it.  #line:ad4c04
+-> menu

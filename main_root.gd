@@ -58,6 +58,12 @@ func _ready() -> void:
 	# above, because that one does have a transform and has to ride into
 	# whichever viewport is being looked at.
 	add_child(DialogueStaging.new())
+	# The talk band for a conversation on the map (presentation map_talk).
+	# Added in code so MainRoot.tscn stays as it is; placed just after the
+	# NegotiationPanel so the dice popup still draws over it.
+	var map_talk: Control = preload("res://ui/map_talk_panel.tscn").instantiate()
+	$CanvasLayer.add_child(map_talk)
+	$CanvasLayer.move_child(map_talk, $CanvasLayer/NegotiationPanel.get_index() + 1)
 
 	# The TACTICAL HUD subtree, not the CanvasLayer — see
 	# UIStack.register_hud()'s own header for why that distinction is

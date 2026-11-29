@@ -94,6 +94,7 @@ func _ready() -> void:
 	encounters.overworld = self
 	add_child(encounters)
 	sync_avatars()
+	_scale_npcs()
 	_camera.snap_to_target()
 
 
@@ -162,7 +163,19 @@ func _apply_view_scale(f: float) -> void:
 	for avatar in _avatars.values():
 		if is_instance_valid(avatar):
 			avatar.set_view_scale(_icon_view_scale())
+	_scale_npcs()
 
+
+
+## The NPCs standing on this map (OverworldNpc) are drawn at the avatar's
+## size, and follow the view the same way.
+func _scale_npcs() -> void:
+	for node in get_tree().get_nodes_in_group(OverworldNpc.GROUP):
+		var npc := node as OverworldNpc
+		if npc == null or not is_ancestor_of(npc):
+			continue
+		npc.icon_scale = avatar_icon_scale
+		npc.set_view_scale(_icon_view_scale())
 
 
 ## What the avatar's icon is scaled by for the current view: the camera's
