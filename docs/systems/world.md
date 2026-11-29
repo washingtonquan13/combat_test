@@ -8,7 +8,7 @@ This system loads, hosts, focuses and tears down area worlds. Each world gets it
 
 It is NOT responsible for:
 - the save file format: SaveManager
-- party membership: PartyManager owns that; this system only calls capture/embody
+- party membership: PartyManager owns that; this system only calls hold/merge_in_area/embody
 - the mode precedence: GameMode
 - the combat lifecycle: Encounters are held by WorldContext but owned by CombatManager
 
@@ -75,7 +75,7 @@ It is NOT responsible for:
 
 ## Depends on
 - PartyManager (and how it is called):
-  - `capture` (world_manager.gd:408)
+  - `hold` (the Character handover in `_disembody`; see party.md, Lifecycle)
   - `split_off` (:436)
   - `merge_in_area` / `embody` (:470-499)
 - GameMode: `can_transition` (:261, :1054), `current_mode` (:270, :325)
@@ -111,6 +111,7 @@ It is NOT responsible for:
      - retires unearned worlds (:758-759)
      - emits `world_loaded` (:760)
   4. waits 3 settle frames (:181), then uncovers
+- **Party handover:** `_disembody` deselects each leaving unit (SelectionManager keeps no-longer-valid units otherwise), releases its Character to PartyManager and frees the body. `_embody_into` absorbs the travelling group into whoever is already in the destination by name: a resident world stays mounted after it is left, so `merge_in_area` alone would leave the travellers behind as an embodied group with stranded bodies.
 - **Save:** WorldManager writes nothing itself. SaveManager reads `current_area` and the encounter aggregation.
 - **Load / new game:** `discard_worlds` (:334) → `_tear_down_worlds` (:343-364):
   - emits `world_loading(null)`

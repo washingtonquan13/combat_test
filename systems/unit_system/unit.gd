@@ -35,18 +35,7 @@ extends CharacterBody3D
 			# The character half (names, abilities, advantages, stats,
 			# anatomy, alignment): see Character.apply_definition.
 			_character().apply_definition(value)
-			# Resolved, not raw: a species normally names an AiArchetype
-			# and leaves ai_behaviors empty — see UnitDefinition.
-			ai_behaviors = value.resolved_ai_behaviors()
-			ai_smartness = value.resolved_ai_smartness()
-			negotiable = value.negotiable
-			vision_cone_degrees = value.vision_cone_degrees
-			max_sight_range = value.max_sight_range
-			proximity_radius = value.proximity_radius
-			dark_vision = value.dark_vision
-			move_speed = value.move_speed
-			selected_color = value.selected_color
-			dialogue_options = value.dialogue_options
+			_apply_body_definition(value)
 ## The name shown to the player — combat log, character sheet, dialogue,
 ## negotiation. Deliberately separate from this node's own scene-tree
 ## .name: that's Godot's own structural identifier (what a $NodePath
@@ -1008,14 +997,13 @@ func _ready() -> void:
 	_selection.hover_ended.connect(func(): hover_ended.emit(self))
 	_selection.selected.connect(func(): selected.emit(self))
 	_selection.deselected.connect(func(): deselected.emit(self))
-	_status_manager.status_applied.connect(func(effect, _active): status_applied.emit(self, effect))
-	_status_manager.status_removed.connect(func(effect): status_removed.emit(self, effect))
-	_status_manager.status_applied.connect(func(_effect, _active): _on_flight_maybe_changed())
-	_status_manager.status_removed.connect(func(_effect): _on_flight_maybe_changed())
-	_status_manager.status_ticked.connect(func(effect, _active): status_ticked.emit(self, effect))
+	# Named methods, not lambdas, so _unbind_character can take them off
+	# again when the Character leaves for the overworld. Same order as
+	# the lambdas they replace: relay, flight, low-pool.
+	_status_manager.status_applied.connect(_on_status_applied)
+	_status_manager.status_removed.connect(_on_status_removed)
+	_status_manager.status_ticked.connect(_on_status_ticked)
 	pool_changed.connect(func(_unit, _id, _current, _maximum): _update_low_pool_statuses())
-	_status_manager.status_applied.connect(func(_effect, _active): _update_low_pool_statuses())
-	_status_manager.status_removed.connect(func(_effect): _update_low_pool_statuses())
 	_update_low_pool_statuses()
 	# The body's capsule (radius 0.25) is too thin to aim at, so hovering
 	# and clicking both aim at a fatter PickArea cylinder. Both belong to
@@ -2048,18 +2036,29 @@ func _unit_stats() -> UnitStats:
 	return _stats
 
 
-## This unit's rules side — see character.gd. Read-only from outside:
-## the body binds a Character, it doesn't get one handed in mid-life.
+## This unit's rules side — see character.gd. Handed over only through
+## release_character / adopt_character; null on a released body.
 var character: Character:
 	get: return _character()
 
 var _char: Character = null
 
+## Set by release_character: this body gave its Character away and is
+## about to be freed. Work it deferred while it still had one (a loadout
+## refresh, the weapon and wearable refreshes from their _ready) checks
+## this and stands down, and no new empty Character is built for it.
+var _released: bool = false
+
+
+## Whether this body has handed its Character over (see _released).
+func is_released() -> bool:
+	return _released
+
 
 ## Lazy for the same reason as _unit_stats: the definition setter runs
 ## before _ready, and the Character holds what it writes.
 func _character() -> Character:
-	if _char == null:
+	if _char == null and not _released:
 		var made := Character.new()
 		made.name = "Character"
 		add_child(made)
@@ -2084,6 +2083,125 @@ func _bind_character(c: Character) -> void:
 
 func _relay_toggles_changed() -> void:
 	toggles_changed.emit(self)
+
+
+func _on_status_applied(effect: StatusEffect, _active: ActiveStatus) -> void:
+	status_applied.emit(self, effect)
+	_on_flight_maybe_changed()
+	_update_low_pool_statuses()
+
+
+func _on_status_removed(effect: StatusEffect) -> void:
+	status_removed.emit(self, effect)
+	_on_flight_maybe_changed()
+	_update_low_pool_statuses()
+
+
+func _on_status_ticked(effect: StatusEffect, _active: ActiveStatus) -> void:
+	status_ticked.emit(self, effect)
+
+
+## The one place a Character is detached: every relay and status handler
+## off, and every cached component dropped, so nothing on this body can
+## reach the Character after it has gone.
+func _unbind_character() -> void:
+	var c: Character = _char
+	if c == null:
+		return
+	for pair in [[c.stat_changed, _relay_stat_changed], [c.pool_changed, _relay_pool_changed],
+			[c.loadout_changed, _queue_loadout_changed], [c.equipment_changed, _relay_equipment_changed],
+			[c.toggles_changed, _relay_toggles_changed]]:
+		if (pair[0] as Signal).is_connected(pair[1]):
+			(pair[0] as Signal).disconnect(pair[1])
+	var manager: StatusManager = c.statuses()
+	for pair in [[manager.status_applied, _on_status_applied], [manager.status_removed, _on_status_removed],
+			[manager.status_ticked, _on_status_ticked]]:
+		if (pair[0] as Signal).is_connected(pair[1]):
+			(pair[0] as Signal).disconnect(pair[1])
+	c.body = null
+	_char = null
+	_stats = null
+	_equipment = null
+	_alignment = null
+	_skills = null
+	_status_manager = null
+	_advantages = null
+
+
+## Hands this body's Character over, for a member leaving for the
+## overworld: the same node, items and stats, with no body. The body's own
+## fields ride along in body_state (see Character). Temporary statuses come
+## off after the unbind, so their hooks see no body (StatusManager skips
+## them) — a member arriving on the overworld is not poisoned, as before.
+## The body is left with nothing; free it next.
+func release_character() -> Character:
+	var c: Character = _character()
+	# Named now if it never was: the body is about to go, and the id is
+	# what a save and Progression know this member by.
+	if persistent_id == &"":
+		persistent_id = Unit.generate_persistent_id()
+	c.body_state["id"] = persistent_id
+	c.body_state["move_speed"] = move_speed
+	c.body_state["selected_color"] = selected_color
+	c.body_state["hover_color"] = hover_color
+	_unbind_character()
+	_released = true
+	c.statuses().clear_temporary()
+	remove_child(c)
+	return c
+
+
+## Takes a travelling Character as this body's own, before add_child — the
+## other half of release_character. Whatever Character the scene built for
+## itself while instantiating is freed. The definition's body half (AI,
+## senses, colours) is written again for the adopted definition, then the
+## body_state the Character carried wins over it, as a record did.
+##
+## Not re-run: a permanent status's on_apply hook (it ran on the first
+## body and is not replayed). Stat modifiers are on the Character and
+## need no replay.
+func adopt_character(c: Character) -> void:
+	if _char == c:
+		return
+	if _char != null:
+		var old: Character = _char
+		_unbind_character()
+		remove_child(old)
+		old.free()
+	if c.get_parent():
+		c.get_parent().remove_child(c)
+	c.name = "Character"
+	add_child(c)
+	_released = false
+	_bind_character(c)
+	if c.definition:
+		_apply_body_definition(c.definition)
+	var state: Dictionary = c.body_state
+	if state.get("id", &"") != &"":
+		persistent_id = state["id"]
+	if state.has("move_speed"):
+		move_speed = state["move_speed"]
+	if state.has("selected_color"):
+		selected_color = state["selected_color"]
+	if state.has("hover_color"):
+		hover_color = state["hover_color"]
+
+
+## The body half of the definition cascade: what a UnitDefinition says
+## about how this one moves, sees and thinks, which a Character has no
+## use for. Resolved, not raw: a species normally names an AiArchetype
+## and leaves ai_behaviors empty — see UnitDefinition.
+func _apply_body_definition(value: UnitDefinition) -> void:
+	ai_behaviors = value.resolved_ai_behaviors()
+	ai_smartness = value.resolved_ai_smartness()
+	negotiable = value.negotiable
+	vision_cone_degrees = value.vision_cone_degrees
+	max_sight_range = value.max_sight_range
+	proximity_radius = value.proximity_radius
+	dark_vision = value.dark_vision
+	move_speed = value.move_speed
+	selected_color = value.selected_color
+	dialogue_options = value.dialogue_options
 
 
 ## The sheet side of combat: see CharacterCombatMath.
@@ -2270,6 +2388,8 @@ func _queue_loadout_changed() -> void:
 
 func _emit_loadout_changed() -> void:
 	_loadout_queued = false
+	if _released:
+		return
 	loadout_changed.emit(self)
 
 

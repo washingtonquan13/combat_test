@@ -22,9 +22,9 @@ extends Node
 ## Unit.summoned_by/owned_demon — "who's in the party right now" is a
 ## question about live nodes. What fully DESCRIBES a party member as data
 ## is a separate, cleanly separable question, answered by PartyMemberData
-## (see that file) — capture()/clear_members()/spawn_party() below are the
-## bridge between the two, and are what make WorldManager's replace-only
-## world loading possible without losing the party.
+## (see that file) — record_of()/adopt_record() below are the bridge
+## between the two, and only a save crosses it. Travel hands the
+## Character itself between bodies (WorldManager._disembody, embody()).
 
 const UNIT_SCENE: PackedScene = preload("res://systems/unit_system/unit.tscn")
 
@@ -76,11 +76,10 @@ var leader: Unit = null
 ## like the overworld's single controllable avatar. members/leader are a
 ## live PROJECTION of this into real nodes for whichever world is
 ## currently spawning them; roster is what actually endures across a
-## world swap. capture() writes here, spawn_party() reads from here.
-## Same derivation as members, over the serializable form. capture() is
-## what refreshes it against whatever is actually live; SaveManager reads
-## it afterwards. Mutating what this returns does nothing - load_state()
-## and capture() write through to the groups.
+## world swap. Same derivation as members, over the serializable form,
+## built fresh on every read (PartyGroup.records). Mutating what this
+## returns does nothing - load_state() and add_record() write through to
+## the groups.
 var roster: Array[PartyMemberData]:
 	get:
 		var out: Array[PartyMemberData] = []
@@ -218,8 +217,8 @@ func prune_groups() -> void:
 		active_group = groups[0]
 
 
-## Everyone in the party, in whichever form their group is currently
-## in: live Units for an embodied group, records for an abstract one.
+## Everyone in the party, in whichever form each is currently in: live
+## Units for an embodied group, Characters (no body) for an abstract one.
 ##
 ## Untyped on purpose — it is deliberately a mix, and which of the two
 ## a group contributes is a property of where that group is standing,
@@ -229,12 +228,11 @@ func prune_groups() -> void:
 func everyone() -> Array:
 	var out: Array = []
 	for group in groups:
-		if group.embodied:
-			for unit in group.live_units():
-				out.append(unit)
-		else:
-			for record in group.records:
-				out.append(record)
+		for unit in group.live_units():
+			out.append(unit)
+		for c in group.characters:
+			if is_instance_valid(c):
+				out.append(c)
 	return out
 
 
@@ -280,7 +278,7 @@ func remove_member(unit: Unit) -> void:
 
 
 func _on_member_died(unit: Unit) -> void:
-	fallen.append(_capture_one(unit))
+	fallen.append(record_of(unit.character))
 	remove_member(unit)
 	_check_defeat.call_deferred()
 
@@ -296,7 +294,7 @@ func _on_member_downed_changed(unit: Unit) -> void:
 func is_defeated() -> bool:
 	for group in groups:
 		if not group.embodied:
-			if not group.records.is_empty():
+			if not group.characters.is_empty():
 				return false
 			continue
 		for unit in group.units:
@@ -460,10 +458,8 @@ func is_leader(unit: Unit) -> bool:
 func leader_alignment() -> int:
 	if leader:
 		return leader.alignment
-	for record in roster:
-		if record.is_leader:
-			return record.alignment
-	return 0
+	var c: Character = _abstract_leader()
+	return c.alignment if c else 0
 
 
 ## The leader's Light/Dark tendency, read the same two ways as
@@ -471,84 +467,131 @@ func leader_alignment() -> int:
 func leader_tendency() -> int:
 	if leader:
 		return leader.tendency
-	for record in roster:
-		if record.is_leader:
-			return record.tendency
-	return 0
+	var c: Character = _abstract_leader()
+	return c.tendency if c else 0
 
 
-## Writes alignment to WHICHEVER of the live leader Unit / roster record
-## currently exist, so a debug-set value holds across the next world
-## transition either direction instead of being silently overwritten by
-## capture()/spawn_party()'s own alignment fields. Not gated on
+## Writes alignment to WHICHEVER of the live leader Unit / bodiless leader
+## Character currently exists — one object either way, so the value
+## travels with it. Not gated on
 ## OS.is_debug_build() here — that belongs to the caller (the debug
 ## panel); this is just a plain setter mirroring leader_alignment()'s own
 ## dual read path.
 func set_leader_alignment(value: int) -> void:
 	if leader:
 		leader.alignment = value
-	for record in roster:
-		if record.is_leader:
-			record.alignment = value
+	var c: Character = _abstract_leader()
+	if c:
+		c.alignment = value
 
 
-## --- World reload (capture/spawn) ---
-## The pair that makes replace-only world loading possible without losing
-## the party — see WorldManager.load_world(), the sole caller of both
-## halves. Sequencing matters: clear_members() must run WHILE the outgoing
-## Units are still valid (before the old world is freed); spawn_party()
-## runs once the new world exists. Neither half is safe to call out of
-## that order.
-
-## Snapshots every current party member into roster — see
-## PartyMemberData's own header for exactly what is and isn't captured.
-## Must be called before clear_members()/the old world being freed, since
-## it reads directly off the live Unit nodes.
-##
-## Guarded on members not being empty: leaving a world that never spawned
-## the party in the first place (the overworld, e.g. — see
-## WorldManager.spawns_party()) would otherwise silently overwrite
-## roster with an empty capture and lose the party for real. members
-## being empty there is expected, not "the party left" — roster already
-## correctly remembers who's actually in it from the last world that DID
-## spawn them.
-func capture() -> void:
-	if members.is_empty():
-		return
-	# Per group, so a split party serializes as a split party rather than
-	# as one flat list that has forgotten where anybody was.
+## The leader while nobody has a body: the Character whose last body led.
+func _abstract_leader() -> Character:
 	for group in groups:
-		if not group.embodied:
-			continue
-		group.records.clear()
-		for unit in group.live_units():
-			group.records.append(_capture_one(unit))
+		for c in group.characters:
+			if is_instance_valid(c) and c.body_state.get("is_leader", false):
+				return c
+	return null
 
 
-func _capture_one(unit: Unit) -> PartyMemberData:
-	# The rules side is the Character's own (Character.to_record); what's
-	# added here is the body's.
-	var data: PartyMemberData = unit.character.to_record()
-	# The id travels with the record, so a captured-and-respawned member
-	# is still the same person to anything that wrote their name down.
-	# Minted here, on first capture, for a member who arrived without one
-	# (an area's authored bootstrap party) — the record is what will carry
-	# it from now on, which is what makes it stable in a way a scene unit's
-	# generated id could never be.
-	if unit.persistent_id == &"":
-		unit.persistent_id = Unit.generate_persistent_id()
-	data.id = unit.persistent_id
-	data.move_speed = unit.move_speed
-	data.is_leader = is_leader(unit)
-	data.selected_color = unit.selected_color
-	data.hover_color = unit.hover_color
+## --- Bodies and records ---
+## A member is one Character for the whole game. In an area it is a Unit's
+## child; on the overworld it waits under the holder node below, held by
+## its group (WorldManager._disembody hands it over, embody() gives it a
+## new body). Records are made from it on demand and only for saving.
+
+## Where Characters with no body live, so they stay in the tree's care
+## (and are freed) without being in any world. Never in the "units" group.
+var _holder: Node = null
+
+
+func _character_holder() -> Node:
+	if not is_instance_valid(_holder):
+		_holder = Node.new()
+		_holder.name = "Characters"
+		add_child(_holder)
+	return _holder
+
+
+## Gives every live member an id, which is what SaveManager's transform
+## table is keyed by. An area's authored bootstrap party arrives without
+## one; from here the record carries it.
+func assign_ids() -> void:
+	for unit in members:
+		if unit.persistent_id == &"":
+			unit.persistent_id = Unit.generate_persistent_id()
+
+
+## A fresh snapshot of one member. The rules side is the Character's own
+## (Character.to_record); the body's fields come from the body if it has
+## one, else from what its last body left in body_state. The id travels
+## with the record, so a respawned member is still the same person to
+## anything that wrote their name down.
+func record_of(c: Character) -> PartyMemberData:
+	var data: PartyMemberData = c.to_record()
+	var unit: Unit = c.body
+	if unit:
+		if unit.persistent_id == &"":
+			unit.persistent_id = Unit.generate_persistent_id()
+		data.id = unit.persistent_id
+		data.move_speed = unit.move_speed
+		data.is_leader = is_leader(unit)
+		data.selected_color = unit.selected_color
+		data.hover_color = unit.hover_color
+	else:
+		var state: Dictionary = c.body_state
+		data.id = state.get("id", &"")
+		data.move_speed = state.get("move_speed", data.move_speed)
+		data.is_leader = state.get("is_leader", false)
+		data.selected_color = state.get("selected_color", data.selected_color)
+		data.hover_color = state.get("hover_color", data.hover_color)
 	return data
 
 
-## Disconnects every current member's died signal and empties the roster
-## — the "let go of the old roster" half of a world reload, called while
-## the outgoing Units are still valid enough to safely disconnect from
-## (right before WorldManager frees the world housing them). Deliberately
+## Kept for callers that still say capture: record_of a unit's Character.
+func _capture_one(unit: Unit) -> PartyMemberData:
+	return record_of(unit.character)
+
+
+## A bodiless Character made from a record, under the holder. The record's
+## body fields go into body_state for the body it will get.
+func adopt_record(record: PartyMemberData) -> Character:
+	var c := Character.new()
+	_character_holder().add_child(c)
+	c.from_record(record)
+	c.body_state = {
+		"id": record.id,
+		"move_speed": record.move_speed,
+		"selected_color": record.selected_color,
+		"hover_color": record.hover_color,
+		"is_leader": record.is_leader,
+	}
+	return c
+
+
+## Parks a Character with no body under the holder.
+func hold(c: Character) -> void:
+	if c.get_parent():
+		c.get_parent().remove_child(c)
+	_character_holder().add_child(c)
+
+
+## Frees every bodiless Character: what load_state replaces.
+func _free_held() -> void:
+	for group in groups:
+		group.characters.clear()
+	if is_instance_valid(_holder):
+		for child in _holder.get_children():
+			_holder.remove_child(child)
+			child.free()
+
+
+## Disconnects every current member's died signal and lets go of the live
+## Units — called while they are still valid enough to safely disconnect
+## from (right before whoever owns their world frees it). Each Unit keeps
+## its own Character and goes with its world; no copy is left behind, so a
+## member is never both a body and a bodiless Character. (Travel hands the
+## real Character over instead: WorldManager._disembody.) Deliberately
 ## does not emit member_removed/leader_changed: nothing needs to react to
 ## an incremental teardown here, since every listener is about to see a
 ## whole new world via WorldManager's own world_loaded signal instead.
@@ -603,17 +646,9 @@ func _register_persistence() -> void:
 
 
 ## --- Save/load ---
-## See SaveManager, the sole caller of both. Operates on roster, not
-## members/leader directly — capture() (called first, below) is what
-## keeps roster current against whatever's actually live right now, the
-## same refresh a world transition already triggers.
-
-## capture() first: roster is only ever refreshed on a world transition
-## (see that method's own header), so without this a save taken mid-area
-## would serialize STALE data — the roster as of the last transition, not
-## this session's actual HP/equipment/position changes. Correctly a
-## no-op in the overworld (capture()'s own members-empty guard), where
-## roster is already the party's only representation.
+## See SaveManager, the sole caller of both. group.records is built fresh
+## from every member on each read, so a save mid-area writes this
+## session's HP and equipment, not the last transition's.
 ## GROUPS, not one flat list. A flat list cannot say where anybody is,
 ## so saving a split party and loading it reunited everyone in one
 ## place — nobody lost, but where they were standing gone.
@@ -622,8 +657,6 @@ func _register_persistence() -> void:
 ## this build stays readable by anything that only knows the old shape
 ## (the save LISTING reads meta only, but the symmetry is cheap).
 func save_state() -> Dictionary:
-	capture()
-
 	var group_entries: Array = []
 	var flat: Array[Dictionary] = []
 	for group in groups:
@@ -712,6 +745,7 @@ func _save_one(record: PartyMemberData) -> Dictionary:
 ## destination area actually exists, same as an ordinary world
 ## transition.
 func load_state(state: Dictionary) -> void:
+	_free_held()
 	groups.clear()
 	active_group = null
 	fallen.clear()
@@ -727,7 +761,7 @@ func load_state(state: Dictionary) -> void:
 		var restored := PartyGroup.new()
 		restored.abstract_area_id = StringName(state.get("area_id", ""))
 		for entry in state.get("members", []):
-			restored.records.append(_load_one(entry))
+			restored.add_record(_load_one(entry))
 		groups.append(restored)
 		active_group = restored
 		return
@@ -741,7 +775,7 @@ func load_state(state: Dictionary) -> void:
 		group.embodied = false
 		group.overworld_position = entry.get("overworld_position", Vector3.ZERO)
 		for member in entry.get("members", []):
-			group.records.append(_load_one(member))
+			group.add_record(_load_one(member))
 		groups.append(group)
 
 	if groups.is_empty():
@@ -830,62 +864,34 @@ func _load_one(entry: Dictionary) -> PartyMemberData:
 ## individually progressed (HP after damage, a trained skill)
 ## always wins over the species baseline it started from.
 func spawn_member(record: PartyMemberData, world: Node, spawn_point: Node3D) -> Unit:
+	# The definition cascade first, then the record on top of it, so an
+	# explicitly recorded stat still wins over the species default — the
+	# same order this has always used (Character.from_record).
+	return spawn_body(adopt_record(record), world, spawn_point)
+
+
+## A new body for a Character that has none, in `world` at spawn_point.
+## definition.unit_scene if it has a species (a recruited demon or
+## authored companion), plain unit.tscn otherwise (a character-creation
+## leader has no species template at all).
+##
+## The Character goes in BEFORE add_child. Unit._enter_tree is what adopts
+## the model a definition names, so a definition arriving afterwards hands
+## over a model nothing will ever read — and every party member restored
+## from a roster once came back with no mesh at all. Invisible, through
+## world travel, every save load, and every reload of the same area, and
+## nothing reported it: a bodiless unit walks and fights normally.
+func spawn_body(c: Character, world: Node, spawn_point: Node3D) -> Unit:
 	var scene: PackedScene = UNIT_SCENE
-	if record.definition and record.definition.unit_scene:
-		scene = record.definition.unit_scene
-
+	if c.definition and c.definition.unit_scene:
+		scene = c.definition.unit_scene
 	var unit: Unit = scene.instantiate()
-	# BEFORE add_child. Unit._enter_tree is what adopts the body a
-	# definition names, so assigning it afterwards hands over a body
-	# nothing will ever read — and every party member restored from a
-	# roster came back with no mesh at all. Invisible, through world
-	# travel, every save load, and every reload of the same area, and
-	# nothing reported it: a bodiless unit walks and fights normally.
-	if record.definition:
-		unit.definition = record.definition
-
+	unit.adopt_character(c)
 	world.add_child(unit)
 	unit.global_transform = spawn_point.global_transform
-
-	# Stamped after add_child, so it wins over the one _ready generates
-	# for a unit that arrived without any. A record built before ids
-	# existed adopts whatever its unit was given.
-	if record.id == &"":
-		record.id = unit.persistent_id
-	else:
-		unit.persistent_id = record.id
-
-	# The record's own values go on after the definition cascade above,
-	# so an explicitly recorded stat still wins over the species default
-	# — the same order this has always used. The rules side is the
-	# Character's (Character.apply_record, stats last); the body's own
-	# fields follow.
-	unit.character.apply_record(record)
-	unit.move_speed = record.move_speed
-	unit.selected_color = record.selected_color
-	unit.hover_color = record.hover_color
 	return unit
 
 
-## Spawns every roster record into world and rebuilds members/leader
-## against the freshly-instantiated Units — the counterpart to capture().
-## Must run after clear_members() (old roster already let go) and after
-## world actually exists in the tree.
-##
-## Every record lands at spawn_point first (spawn_member's own existing
-## contract — test_arena.gd's chargen-leader bootstrap call relies on
-## that exact single-point behavior too, so it's left unchanged). Every
-## NON-leader record is then nudged onto FormationPlanner's own ring
-## offset around that same point and snapped to the nearest real standing
-## cell via NavigationGrid.nearest_valid_point() — without the offset,
-## every member spawns exactly coincident (a real shipped bug: the
-## physics solver's depenetration shoves some of them airborne, and
-## before unit_movement.gd's own gravity fix they'd stay there forever,
-## with no support cell for NavigationGrid to path across); without the
-## snap, raw trig can land a follower inside a wall or off a ledge just
-## as easily as on solid ground. The leader keeps the party's true
-## landing point exactly, unmoved — it's the one position every door/
-## spawn marker was actually authored at.
 ## Makes every member of this group exist as a Unit in `world`.
 ##
 ## The distinction that used to drive this — relocate an EMBODIED group,
@@ -897,43 +903,25 @@ func spawn_member(record: PartyMemberData, world: Node, spawn_point: Node3D) -> 
 ## units and silently dropped everyone else — no Unit, so no portrait,
 ## nothing selectable, and nothing to find them by.
 ##
-## Correlated by id, which is what Phase 1 of the save work made
-## possible: a record whose id matches a live unit is that unit.
-func embody(group: PartyGroup, world: Node, spawn_point: Node3D) -> void:
+## No correlation needed: a member is either a live unit or a bodiless
+## Character, never both, so the Characters are exactly who is missing.
+##
+## `staying` are members already standing in this world (the group the
+## travellers were absorbed into): they keep their places.
+func embody(group: PartyGroup, world: Node, spawn_point: Node3D, staying: Array[Unit] = []) -> void:
 	if group == null or not is_instance_valid(world):
 		return
 
-	var live: Array[Unit] = group.live_units()
-	var embodied_ids: Dictionary = {}
-	for unit in live:
-		embodied_ids[unit.persistent_id] = true
-
-	var missing: Array[PartyMemberData] = []
-	for record in group.records:
-		# An un-named record cannot be correlated, so it is only built when
-		# nobody in this group is embodied at all — otherwise it might be a
-		# second copy of somebody already standing here.
-		if record.id == &"":
-			if live.is_empty():
-				missing.append(record)
-			continue
-		if not embodied_ids.has(record.id):
-			missing.append(record)
-
 	group.embodied = true
+	_give_bodies(group, world, spawn_point, false)
 
-	for record in missing:
-		var unit: Unit = spawn_member(record, world, spawn_point)
-		if not group.units.has(unit):
-			group.units.append(unit)
-		add_member(unit, group)
-		if record.is_leader:
-			set_leader(unit)
-
-	# Everyone together, so the landing ring is built around the whole
-	# group rather than around whichever half happened to already exist.
+	# Every arrival together, so the landing ring is built around the
+	# whole arriving party rather than around whichever half happened to
+	# already exist.
 	if spawn_point:
-		relocate(group.live_units(), world, spawn_point)
+		var arriving: Array[Unit] = group.live_units().filter(
+			func(u: Unit) -> bool: return not staying.has(u))
+		relocate(arriving, world, spawn_point)
 
 
 ## Kept as the whole-party form for any caller that means "the party"
@@ -944,24 +932,33 @@ func spawn_party(world: Node, spawn_point: Node3D) -> void:
 	spawn_group(active(), world, spawn_point)
 
 
-## Builds this group's records into live Units in `world`. The group
-## becomes embodied; its records stay as the last serialized snapshot
-## until capture() refreshes them.
+## Gives this group's bodiless members live Units in `world`, laid out
+## on the landing ring. The group becomes embodied.
 func spawn_group(group: PartyGroup, world: Node, spawn_point: Node3D) -> void:
-	var followers: Array[PartyMemberData] = []
-	for record in group.records:
-		if not record.is_leader:
-			followers.append(record)
-
-	group.units.clear()
 	group.embodied = true
-	for record in group.records:
-		var unit: Unit = spawn_member(record, world, spawn_point)
-		place_at_landing(unit, spawn_point,
-			-1 if record.is_leader else followers.find(record), followers.size())
-		group.units.append(unit)
+	_give_bodies(group, world, spawn_point, true)
+
+
+## One body per bodiless Character in the group, each the same Character
+## it travelled as. `place` lays them on the landing ring (spawn_group);
+## otherwise they land on the point and embody's relocate spreads them.
+func _give_bodies(group: PartyGroup, world: Node, spawn_point: Node3D, place: bool) -> void:
+	var waiting: Array[Character] = []
+	for c in group.characters:
+		if is_instance_valid(c):
+			waiting.append(c)
+	group.characters.clear()
+	var followers: Array[Character] = waiting.filter(
+		func(c: Character) -> bool: return not c.body_state.get("is_leader", false))
+	for c in waiting:
+		var leads: bool = c.body_state.get("is_leader", false)
+		var unit: Unit = spawn_body(c, world, spawn_point)
+		if place:
+			place_at_landing(unit, spawn_point, -1 if leads else followers.find(c), followers.size())
+		if not group.units.has(unit):
+			group.units.append(unit)
 		add_member(unit, group)
-		if record.is_leader:
+		if leads:
 			set_leader(unit)
 
 

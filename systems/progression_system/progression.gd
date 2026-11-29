@@ -111,9 +111,17 @@ func _grant_level_to_party() -> void:
 		points_changed.emit(id)
 
 
-## A Unit's persistent_id (minted if it has none yet, as PartyManager
-## does on capture) or a PartyMemberData's id.
+## A Unit's persistent_id (minted if it has none yet, as
+## PartyManager.assign_ids does), a Character's (its body's, or the one
+## its last body left), or a PartyMemberData's id.
 func member_id(member: Object) -> StringName:
+	if member is Character:
+		var c := member as Character
+		if c.body:
+			return member_id(c.body)
+		if c.body_state.get("id", &"") == &"":
+			c.body_state["id"] = Unit.generate_persistent_id()
+		return c.body_state["id"]
 	if member is Unit:
 		var unit := member as Unit
 		if unit.persistent_id == &"":

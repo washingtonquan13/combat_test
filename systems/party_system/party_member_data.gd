@@ -1,27 +1,29 @@
 class_name PartyMemberData
 extends Resource
-## A data-only snapshot of one party member — everything about a live
-## Unit that isn't recoverable from a UnitDefinition, captured so a whole
-## world can be freed and reloaded without losing the party. See
-## PartyManager.capture()/spawn_into(), the only writer/reader of this
-## shape.
+## A data-only snapshot of one party member — everything about a
+## Character that isn't recoverable from a UnitDefinition. The SAVE
+## format: Character.to_record()/from_record() (through
+## PartyManager.record_of/adopt_record) write and read it; character
+## creation and the starting party build one to adopt.
+## Travel does not use it — the Character itself is handed between bodies
+## (Unit.release_character/adopt_character).
 ##
 ## definition is nullable: present for a recruited demon or an authored
 ## companion (a real species template — see UnitDefinition's own header),
 ## null for a character-creation leader, who is genuinely individual, not
-## an instance of a shared species. spawn_into() branches on this exactly
-## once, at the point it decides which scene to instantiate and whether
-## the definition-cascade setter fires at all.
+## an instance of a shared species. Character.from_record() and
+## PartyManager.spawn_body() branch on this: which scene to instantiate,
+## and whether the definition cascade runs at all.
 ##
-## Deliberately NOT captured: active status effects (every status in this
+## Deliberately NOT recorded: active status effects (every status in this
 ## project is turn-duration combat state, and world travel only ever
 ## happens out of combat — see WorldManager.can_travel()) and world
 ## position (a saved position from a different level is meaningless, and
 ## could spawn the party inside geometry; a loaded world's own named spawn
-## point is what actually places the party — see PartyManager.spawn_into).
+## point is what actually places the party — see PartyManager.embody).
 
 ## Stable identity, carried onto the spawned Unit as its
-## persistent_id and back off it on capture.
+## persistent_id and back off it in PartyManager.record_of.
 ##
 ## Generated ONCE, then saved and never regenerated — a turn order, or
 ## anything else written down about a unit, is only meaningful if the
@@ -80,6 +82,6 @@ extends Resource
 @export var skills: Array[PartySkillRecord] = []
 
 ## EquipSlot.Slot (int) -> ItemInstance — a snapshot copy of what was
-## worn, sockets and runes included; PartyManager.spawn_into() equips a
+## worn, sockets and runes included; Character.from_record() equips a
 ## fresh copy of each, so the record is never the live item.
 @export var equipment: Dictionary = {}

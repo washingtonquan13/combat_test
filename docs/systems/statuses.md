@@ -44,6 +44,7 @@ Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .
 - `MeleeEnemyTargeting`/`RangedEnemyTargeting` type checks — `prone_behavior.gd:23-26`.
 - `SystemLog`/`LogFormat` — `heal_over_time_behavior.gd:22`, `death_rolls_behavior.gd`.
 - Turn ticking comes only from `Encounter` (`encounter.gd:488` -> `unit.gd:1147`).
+- `clear_temporary()` removes every non-permanent status. `Unit.release_character()` calls it after unbinding a party member's body for travel, so their stat modifiers come off the Character and their body hooks are skipped (the body is freed next); permanent ones travel with the Character.
 
 ## Assumptions and invariants
 - Status identity is Resource identity: `_find` compares `a.effect == effect` (`status_manager.gd:117-121`). Every caller must hold the SAME instance (e.g. Cure and Weaken both ext_resource `weakened.tres`, `cure.tres:6`, `weaken.tres:6`). A duplicated/reloaded copy is a different status.
@@ -71,6 +72,7 @@ Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .
 | 5 | `DespawnOnExpire` / `ForceLandOnExpire` run on any removal, not only expiry (a future Cure of Summoned would despawn the summon) | `despawn_on_expire_behavior.gd:14-15`; `summon_duration.tres` lacks `curable=false` | NEW |
 | 6 | `downed.tres` has no `uid=` in its header (other 4 do); it is only referenced by path (`unit_combat.gd:609`) | `data/statuses/downed.tres:1` | NEW (minor); review 11-15: still open |
 | 7 | `StatModifierBehavior` ignores stacks | `status_manager.gd:83-84` | NEW (latent; no STACK data); review 11-15: still open, see U14 |
+| 8 | A permanent status that travels on a Character keeps its stat modifiers, but its `on_apply` does not re-run against the new body after `adopt_character`; a body-side effect it set up (none today) would be missing after travel | `status_manager.gd` `clear_temporary`, `unit.gd` `adopt_character` | KNOWN LIMIT (character-split 3b) |
 
 ### Review 2026-11-15 (HEAD 14cb4ad9)
 | id | Issue | Evidence | Cause | Sustainable fix | Root | Size | Status |

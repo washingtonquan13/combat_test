@@ -62,11 +62,11 @@ func run() -> void:
 	_record.display_name = "Someone Far Away"
 	_away = PartyGroup.new()
 	_away.abstract_area_id = AWAY
-	_away.records.append(_record)
+	var away_member: Character = _away.add_record(_record)
 	PartyManager.groups.append(_away)
 
-	_panel._add_data_slot(_record)
-	var row: Node = _panel._core_rows.get(_record)
+	_panel._add_data_slot(away_member)
+	var row: Node = _panel._core_rows.get(away_member)
 	if not is_instance_valid(row) or row.get_child_count() == 0:
 		check("SETUP: the record got a row", false)
 		_restore()
@@ -90,6 +90,9 @@ func run() -> void:
 
 func _restore() -> void:
 	if is_instance_valid(_away):
+		for c in _away.characters:
+			if is_instance_valid(c):
+				c.queue_free()
 		PartyManager.groups.erase(_away)
 	if is_instance_valid(_panel):
 		_panel.queue_free()

@@ -83,12 +83,12 @@ func _an_id_survives_capture_and_respawn() -> void:
 		"given an id that a world rebuild would not reproduce")
 
 	PartyManager.add_member(unit)
-	# Capture is where a party member is first named: the RECORD carries the
-	# id from then on, which is what makes it survive a world being rebuilt.
-	PartyManager.capture()
+	# assign_ids is where a party member is first named: the record carries
+	# the id from then on, which is what makes it survive a world rebuild.
+	PartyManager.assign_ids()
 	var original: StringName = unit.persistent_id
-	check("capture names a member who arrived without one",
-		original != &"", "still unaddressable after capture")
+	check("assign_ids names a member who arrived without one",
+		original != &"", "still unaddressable after assign_ids")
 
 	var record: PartyMemberData = null
 	for candidate in PartyManager.roster:
@@ -192,10 +192,10 @@ func _a_split_party_round_trips() -> void:
 	check("SETUP: the party really is split", before_groups == 2,
 		"%d group(s)" % before_groups)
 
-	# capture() first: a party member has no id until then (ids are minted
-	# for records, not for every unit), so reading them before would key
-	# everybody on the empty string and collapse them into one entry.
-	PartyManager.capture()
+	# assign_ids() first: a party member has no id until then, so reading
+	# them before would key everybody on the empty string and collapse them
+	# into one entry.
+	PartyManager.assign_ids()
 	var expected: Dictionary = {}
 	for group in PartyManager.groups:
 		for record in group.records:
@@ -250,7 +250,7 @@ func _a_fight_resumes_where_it_was_left() -> void:
 
 	WorldManager.load_area(HOME)
 	await get_tree().process_frame
-	PartyManager.capture()
+	PartyManager.assign_ids()
 
 	var ally: Unit = null
 	for unit in PartyManager.members:

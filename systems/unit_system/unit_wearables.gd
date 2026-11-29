@@ -24,7 +24,7 @@ func _ready() -> void:
 
 ## Puts on the body whatever the Unit has equipped.
 func refresh() -> void:
-	if not is_instance_valid(unit):
+	if not is_instance_valid(unit) or unit.is_released():
 		return
 	var body := unit.get_node_or_null("CharacterModel") as CharacterModel
 	var look: Node = null

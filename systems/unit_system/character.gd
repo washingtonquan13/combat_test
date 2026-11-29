@@ -35,9 +35,18 @@ signal equipment_changed
 signal toggles_changed
 
 ## The Unit this Character is bound to, set and cleared only by
-## Unit._bind_character; null while the character has no body.
+## Unit._bind_character/_unbind_character; null while the character has
+## no body.
 ## StatusManager hands it to status hooks and skips them without one.
 var body: Unit
+
+## What the last body knew about itself that a record carries and the
+## sheet doesn't: id, move_speed, selected_color, hover_color, is_leader.
+## Written by Unit.release_character and PartyManager.adopt_record, read
+## back by Unit.adopt_character. Plain data, so a member travelling the
+## overworld keeps them without a body to hold them. Not a persistent_id
+## property on purpose: AreaState treats any node with one as an entity.
+var body_state: Dictionary = {}
 
 var _stats: UnitStats
 var _statuses: StatusManager
@@ -193,7 +202,7 @@ func apply_definition(value: UnitDefinition) -> void:
 # --- Records ---------------------------------------------------------
 # PartyMemberData stays the save format; these are its two edges on the
 # rules side. The body's own fields (id, move speed, colours, leader)
-# are the caller's: see PartyManager._capture_one and spawn_member.
+# are the caller's: see PartyManager.record_of and adopt_record.
 
 ## Everything about this character a UnitDefinition can't give back.
 ## Equipment is copied: the record is a snapshot, not the live items.

@@ -63,7 +63,7 @@ All autoload registrants call `register` from `_register_persistence`, deferred 
   - `can_rebuild` (:752)
   - encounter aggregation (:356)
 - GameMode: `current_mode` in `can_save` (:292-302), which allows only EXPLORATION, OVERWORLD and COMBAT
-- PartyManager: `capture` (:324); `pending_leader` and `clear_members` in new_game
+- PartyManager: `assign_ids` (:333); `pending_leader` and `clear_members` in new_game
 - CombatManager: `restore_combat` (:834-847)
 - AbilityManager: `disarm`. SelectionManager: deselect. SystemLog: `clear_log` (new_game :540-638)
 - SceneTree group `party_overview` (:763)
@@ -79,7 +79,7 @@ All autoload registrants call `register` from `_register_persistence`, deferred 
 - **Boot:** connects `world_loaded` (:281). Registrants arrive deferred.
 - **Save** (:309-364):
   1. refuse unless `can_save` and a current area exists
-  2. `PartyManager.capture`; since the baseline `save()` also calls `WorldManager.record_area_states()` (save_manager.gd:338) so the area you are standing in is saved as it is now, not as it was when last left (35c5bc9c). That call writes into FlagManager and must stay above the `flags` section write (:370). Area autosaves (`AREA_AUTOSAVE`/`FIGHT_AUTOSAVE` :111-112, `autosave` :702-704) are slot saves requested from signals and skipped when `can_save()` is false.
+  2. `PartyManager.assign_ids` (records are built fresh by `PartyGroup.records` when the party section is written); since the baseline `save()` also calls `WorldManager.record_area_states()` (save_manager.gd:338) so the area you are standing in is saved as it is now, not as it was when last left (35c5bc9c). That call writes into FlagManager and must stay above the `flags` section write (:370). Area autosaves (`AREA_AUTOSAVE`/`FIGHT_AUTOSAVE` :111-112, `autosave` :702-704) are slot saves requested from signals and skipped when `can_save()` is false.
   3. build the path from the integer unix time (:328-329)
   4. write meta (:332-336)
   5. write world (:343-344)

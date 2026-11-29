@@ -9,9 +9,9 @@ extends Node
 ## suspended world never actually stopped participating in global systems
 ## (groups, autoload signals, PartyManager's own roster), so "two worlds
 ## alive at once" was a correctness hazard, not just a memory one. What
-## made a real free-and-reload safe is PartyMemberData (see PartyManager's
-## own capture()/clear_members()/spawn_party() trio) — nothing the party
-## owns lives inside the world being freed anymore.
+## made a real free-and-reload safe is the Character (see _disembody and
+## PartyManager.embody) — nothing the party owns lives inside the world
+## being freed anymore.
 ##
 ## A "world" is a 3D environment ONLY — test_arena.tscn today, a future
 ## overworld/fusion room, and (when there's art for one) a non-interactive
@@ -306,14 +306,9 @@ func _any_traveller_fighting(travellers: Array[Unit]) -> bool:
 	return false
 
 
-## Frees whatever world is currently loaded, WITHOUT capturing it into
-## PartyManager.roster first — the one caller that needs this is
-## SaveManager.load_file(): roster is about to be overwritten by the
-## save file's own data one line later, so capturing the (about to be
-## discarded) live world first would just be immediately undone. Every
-## ordinary area transition still goes through load_world(), which calls
-## the same teardown with capture_party=true — this does not change that
-## path at all.
+## Frees every loaded world. Each group's members hand their Characters
+## over first (_disembody), so the party outlives its worlds; ordinary
+## travel never comes here, it goes through load_world().
 ##
 ## No-op (returns true) when nothing is loaded — the main menu, e.g.
 ## Refused exactly like load_world() when the player may not currently
@@ -345,9 +340,6 @@ func discard_worlds() -> bool:
 ## settled before this is reached and is never re-asked here.
 func _tear_down_worlds() -> bool:
 	world_loading.emit(null)
-	# false: SaveManager is about to overwrite roster from the save file,
-	# so refreshing it from the world being discarded is work undone one
-	# line later.
 	# Every group, not just the active one: SaveManager is about to
 	# replace the whole game state, and a party scattered across three
 	# areas is part of what it is replacing.
@@ -371,10 +363,6 @@ func _tear_down_worlds() -> bool:
 ## world survives. Splitting those two apart is the whole of this rung:
 ## leaving used to mean freeing, and now it means the world carries on
 ## without an audience.
-##
-## capture_party controls only whether PartyManager.capture() runs first —
-## SaveManager.load_file() is about to overwrite the roster anyway (see
-## unload()). Everything else happens either way.
 func _leave_focused() -> void:
 	if not _focused:
 		return
@@ -397,8 +385,10 @@ func _leave_focused() -> void:
 	_focused = null
 
 
-## Folds one group down to records and frees its Units. The party stops
-## having positions for these people.
+## Takes each Unit's Character out of it, parks it with the group, and
+## frees the Unit. The party stops having positions for these people, but
+## they are the same Characters (items, stats) when embody() gives them
+## new bodies.
 ##
 ## Only for a world with no place for Units - the overworld and its
 ## avatar (spawns_party() -> false). Per GROUP, not per party: an
@@ -406,9 +396,6 @@ func _leave_focused() -> void:
 ## split unreachable, because every route in this game passes through
 ## the overworld and so every route reunited the party.
 func _disembody(group: PartyGroup) -> void:
-	# Refreshes records against whatever is actually live, for this
-	# group and every other embodied one - see PartyManager.capture().
-	PartyManager.capture()
 	_dismiss_fielded_demons(group)
 
 	var leaving: Array[Unit] = group.live_units()
@@ -417,16 +404,28 @@ func _disembody(group: PartyGroup) -> void:
 	for unit in leaving:
 		if not is_instance_valid(unit):
 			continue
-		if unit == PartyManager.leader:
+		var led: bool = unit == PartyManager.leader
+		if led:
 			PartyManager.leader = null
 		if unit.died.is_connected(PartyManager._on_member_died):
 			unit.died.disconnect(PartyManager._on_member_died)
+		if unit.downed_changed.is_connected(PartyManager._on_member_downed_changed):
+			unit.downed_changed.disconnect(PartyManager._on_member_downed_changed)
 		# Out of the group first: a half-freed unit still answering group
 		# queries is a shape of bug the suite has caught repeatedly.
 		if unit.is_in_group("units"):
 			unit.remove_from_group("units")
+		# And out of the selection while it still has a Character: nothing
+		# drops a unit from that list when it leaves, so a later
+		# deselect_all would light a released body and read stats it no
+		# longer has.
+		SelectionManager.deselect(unit)
 		if unit.get_parent():
 			unit.get_parent().remove_child(unit)
+		var c: Character = unit.release_character()
+		c.body_state["is_leader"] = led
+		PartyManager.hold(c)
+		group.characters.append(c)
 		unit.queue_free()
 
 
@@ -493,13 +492,22 @@ func _embody_into(resident: ResidentWorld, group: PartyGroup) -> void:
 	# at this moment its members are still standing in the world they are
 	# leaving, so deriving would merge them with whoever is back there.
 	var arrived: PartyGroup = PartyManager.merge_in_area(resident.area_id())
+	var staying: Array[Unit] = []
 	if arrived == null:
 		arrived = group
+	elif arrived != group:
+		staying = arrived.live_units()
+		# The travellers themselves, by name: they are still standing in
+		# the world they left, so the area lookup above can only find
+		# whoever was here already. Left out, they would stay behind as an
+		# embodied group whose bodies nothing ever moves.
+		arrived.absorb(group)
 	PartyManager.active_group = arrived
+	PartyManager.prune_groups()
 
 	var spawn_point: Node3D = _resolve_spawn_point(world, _pending_spawn_point_name)
 
-	PartyManager.embody(arrived, world, spawn_point)
+	PartyManager.embody(arrived, world, spawn_point, staying)
 
 ## Frees a world that has nothing left worth preserving — see
 ## ResidentWorld.is_earned for what counts. Safe to call with null, and
@@ -1013,7 +1021,7 @@ func context_for(node: Node) -> WorldContext:
 ## deliberately never touches it), so that old idiom was silently
 ## parenting every one of those outside the world they actually belong
 ## to: they'd survive a world swap, be invisible to load_world()'s own
-## teardown (capture/clear/free), and never get freed or recaptured.
+## teardown, and never get freed.
 func spawn_parent() -> Node:
 	return _focused.world if _focused else _scene_root
 
@@ -1215,7 +1223,7 @@ func is_area_resident(area_id: StringName) -> bool:
 ## standing in the world at the moment it unloads doesn't leave
 ## DemonRoster thinking it's still out. A summoned demon is never a
 ## PartyManager member (add_member() refuses anything with summoned_by
-## set), so capture()/clear_members() above never see it at all — this is
+## set), so _disembody/clear_members() never see it at all — this is
 ## the separate cleanup that actually has to happen for it.
 ## Only this group's demons. Before groups there was one party and so
 ## one answer; now dismissing every fielded demon in the game because

@@ -32,8 +32,9 @@ var busy: int = 0
 ## hook (on_apply, on_turn_start, soften_fall, the to-hit modifiers...)
 ## is about a body standing in a world: each is handed the bound Unit,
 ## and is skipped while there is none — a member travelling the
-## overworld, whose temporary statuses were stripped while their body
-## still stood (see WorldManager._disembody).
+## overworld, whose temporary statuses were stripped as their body
+## gave the Character up, after the unbind, so their body hooks did not
+## run (see Unit.release_character).
 func _init(owner: Character) -> void:
 	_owner = owner
 
@@ -191,6 +192,15 @@ func remove(effect: StatusEffect, voluntary: bool = false) -> void:
 	busy -= 1
 	if not existing.permanent:
 		status_removed.emit(effect)
+
+
+## Takes off everything that isn't part of who the character is: what a
+## member loses on leaving an area for the overworld, where nothing ticks
+## (see Unit.release_character). Permanent statuses (advantages) stay.
+func clear_temporary() -> void:
+	for status in active.duplicate():
+		if not status.permanent:
+			remove(status.effect)
 
 
 ## A surface just put effect on the unit by their getting into it: each

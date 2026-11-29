@@ -327,12 +327,10 @@ func save(save_name: String, slot: String = "") -> bool:
 		push_warning("SaveManager.save refused: no area currently loaded.")
 		return false
 
-	# Before anything is written. capture() is what MINTS a party member an
-	# id (see PartyManager._capture_one), and the transform table below is
-	# keyed by id — captured first, every key would be the empty string and
-	# every position would collapse onto a single entry. save_state() calls
-	# it again harmlessly; what matters is that it has happened by now.
-	PartyManager.capture()
+	# Before anything is written. The transform table below is keyed by a
+	# party member's id; without one minted first, every key would be the
+	# empty string and every position would collapse onto a single entry.
+	PartyManager.assign_ids()
 	# Also before anything is written: AreaState lives in FlagManager's
 	# section, so the worlds still loaded have to be recorded into it first.
 	WorldManager.record_area_states()
@@ -382,13 +380,10 @@ func save(save_name: String, slot: String = "") -> bool:
 
 
 ## Load order matters, and is the whole reason the restore path has its
-## own WorldManager entry points. An ordinary load_world() calls
-## PartyManager.capture() on whatever world it is REPLACING, which would
-## immediately overwrite the roster this function is about to inject from
-## the save file with a fresh (and wrong) capture of the OLD world.
-## discard_worlds() frees everything without capturing, so by the time
-## PartyManager.load_state() runs there is nothing left to capture over
-## it.
+## own WorldManager entry points. discard_worlds() hands every group's
+## Characters over and frees every world first, so by the time
+## PartyManager.load_state() replaces those Characters from the save file
+## there is no live world left to disagree with it.
 ##
 ## The restore entry points also ask a different permission question than
 ## travel does — can_rebuild() rather than can_travel(). That is not a
@@ -396,7 +391,7 @@ func save(save_name: String, slot: String = "") -> bool:
 ## because a fight restored into the first area rebuilt then refused every
 ## rebuild after it. See WorldManager.can_rebuild().
 ##
-## Sequence: discard_worlds (no capture) -> inject state into every system
+## Sequence: discard_worlds -> inject state into every system
 ## -> rebuild_area per area, focused one last -> apply saved positions as
 ## each world arrives. "As each world arrives" is safe because every world
 ## built this way announces itself as WorldManager.Entry.REBUILD, so
@@ -541,9 +536,9 @@ func _perform_load(path: String) -> String:
 ## That absence was the bug. Starting a game was a pure screen change
 ## (`close(); push(character_creation)`), so there was no new-game
 ## operation ANYWHERE, and a second New Game resumed the first: Esc → main
-## menu runs WorldManager.unload(), whose teardown calls
-## PartyManager.capture() and folds the live party into group.records, and
-## nothing ever cleared what that wrote. The starting-area bootstrap guards
+## menu runs WorldManager.unload(), whose teardown folds the live party
+## into bodiless Characters held by the groups, and nothing ever cleared
+## them. The starting-area bootstrap guards
 ## on roster.is_empty(), so it early-returned, pending_leader was never
 ## consumed, and the OLD party was respawned around the OLD flags and the
 ## OLD dead enemies.
@@ -566,10 +561,10 @@ func new_game() -> bool:
 		return false
 
 	# WORLDS FIRST. Not a preference — the teardown WRITES to the party.
-	# _tear_down_worlds() calls _disembody() on every group, and _disembody()
-	# opens with PartyManager.capture(), which folds the live party straight
-	# back into group.records. Empty the party first and tear down second
-	# and that capture lands on the far side of the wipe, restoring the old
+	# _tear_down_worlds() calls _disembody() on every group, which folds the
+	# live party straight back into the groups as bodiless Characters.
+	# Empty the party first and tear down second and that fold lands on the
+	# far side of the wipe, restoring the old
 	# party into the roster this function just cleared: precisely the defect
 	# being fixed, reintroduced one step later. discard_worlds() rather than
 	# unload() for the same reason a load uses it — this is not the player

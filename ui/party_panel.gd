@@ -79,13 +79,13 @@ extends VBoxContainer
 
 @onready var _core_container: VBoxContainer = $CoreContainer
 
-## Keyed by Unit for a spawned world, or by PartyMemberData for a world
+## Keyed by Unit for a spawned world, or by Character for a world
 ## that deliberately doesn't spawn the party (the overworld — see
 ## PartyManager.roster/WorldManager.spawns_party()). Untyped Dictionary,
 ## so both key shapes coexist without incident; a given row is always
 ## exactly one or the other, never both, since a world either spawns the
 ## party or it doesn't.
-var _core_rows: Dictionary = {}  # (Unit | PartyMemberData) -> HBoxContainer
+var _core_rows: Dictionary = {}  # (Unit | Character) -> HBoxContainer
 var _summon_fans: Dictionary = {}  # Unit (summoner) -> HBoxContainer (its fan, inside its own row) -- live units only
 var _summon_chips: Dictionary = {}  # Unit (summon) -> the unit_portrait Button instance in its summoner's fan
 ## The dialogue whose speaker the marker follows, and how many of its
@@ -236,7 +236,7 @@ func _sync_rows() -> void:
 	_mark_absent_members()
 
 
-## Untyped key: a row is keyed by a Unit or by a PartyMemberData, and
+## Untyped key: a row is keyed by a Unit or by a Character, and
 ## _remove_core_slot only accepts the first.
 func _drop_row(key) -> void:
 	if key not in _core_rows:
@@ -340,10 +340,11 @@ func _sort_rows() -> void:
 		_core_container.move_child(_core_rows[leader], 0)
 		return
 
-	for record in PartyManager.roster:
-		if record.is_leader and record in _core_rows:
-			_core_container.move_child(_core_rows[record], 0)
-			return
+	for group in PartyManager.groups:
+		for c in group.characters:
+			if c.body_state.get("is_leader", false) and c in _core_rows:
+				_core_container.move_child(_core_rows[c], 0)
+				return
 
 
 func _add_core_slot(unit: Unit) -> void:
@@ -374,25 +375,25 @@ func _add_core_slot(unit: Unit) -> void:
 		unit.ability_used.connect(_on_core_unit_ability_used)
 
 
-## Data-only counterpart to _add_core_slot() — a portrait rendered from a
-## captured PartyMemberData record instead of a live Unit (see
-## _on_world_loaded). No summon fan: nothing can be summoned by a unit
+## Data-only counterpart to _add_core_slot() — a portrait for a member
+## with no body, keyed by their Character and drawn from a record of it
+## (see _on_world_loaded). No summon fan: nothing can be summoned by a unit
 ## that doesn't currently exist as a real Unit at all.
-func _add_data_slot(record: PartyMemberData) -> void:
-	if not slot_scene or record in _core_rows:
+func _add_data_slot(c: Character) -> void:
+	if not slot_scene or c in _core_rows:
 		return
 
 	var row := HBoxContainer.new()
 	_core_container.add_child(row)
 
 	var portrait: Button = slot_scene.instantiate()
-	portrait.data = record
+	portrait.data = PartyManager.record_of(c)
 	# The route back to a member with no Unit anywhere to click.
-	portrait.group = _group_holding(record)
+	portrait.group = _group_holding(c)
 	row.add_child(portrait)
 	portrait.set_fit_scale(core_portrait_scale)
 
-	_core_rows[record] = row
+	_core_rows[c] = row
 
 
 ## A core unit's own death is not listened to directly — every unit that
@@ -481,10 +482,10 @@ func _mark_record_row(key, area: AreaDefinition) -> void:
 		or group.current_area_id() != area.id)
 
 
-## Which group currently holds this record. Records live in exactly one
-## group, so the first match is the answer.
-func _group_holding(record: PartyMemberData) -> PartyGroup:
+## Which group currently holds this bodiless member. A Character is in
+## exactly one group, so the first match is the answer.
+func _group_holding(c: Character) -> PartyGroup:
 	for group in PartyManager.groups:
-		if group.records.has(record):
+		if group.characters.has(c):
 			return group
 	return null

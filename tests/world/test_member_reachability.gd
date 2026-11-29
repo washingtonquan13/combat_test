@@ -74,12 +74,12 @@ func _every_member_is_reachable(situation: String) -> void:
 			group = PartyManager.group_of(unit)
 			who = unit.display_name
 		else:
-			var record: PartyMemberData = entry as PartyMemberData
-			if record == null:
+			var c: Character = entry as Character
+			if c == null:
 				unnamed += 1
 				continue
-			who = record.display_name
-			group = _group_holding(record)
+			who = c.display_name
+			group = _group_holding(c)
 
 		var result: int = WorldManager.reveal(unit, group)
 
@@ -101,7 +101,7 @@ func _every_member_is_reachable(situation: String) -> void:
 	check("every member is reachable, %s" % situation,
 		unreachable.is_empty(), ", ".join(unreachable))
 	check("and every member is nameable, %s" % situation,
-		unnamed == 0, "%d entry(s) are neither a unit nor a record" % unnamed)
+		unnamed == 0, "%d entry(s) are neither a unit nor a character" % unnamed)
 
 
 ## A conversation, negotiation, loot screen or context menu — something
@@ -120,9 +120,9 @@ func _a_modal_is_open() -> bool:
 	return true
 
 
-func _group_holding(record: PartyMemberData) -> PartyGroup:
+func _group_holding(c: Character) -> PartyGroup:
 	for group in PartyManager.groups:
-		if group.records.has(record):
+		if group.characters.has(c):
 			return group
 	return null
 

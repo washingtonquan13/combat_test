@@ -41,6 +41,10 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
+	# A body that handed its Character over (left for the overworld) is
+	# about to be freed; the refresh deferred from _ready has nothing to read.
+	if not is_instance_valid(unit) or unit.is_released():
+		return
 	visible = unit.is_downed()
 	set_process(visible)
 	if not visible:

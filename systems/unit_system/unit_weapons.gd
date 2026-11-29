@@ -85,7 +85,7 @@ func stance() -> StringName:
 
 ## Rebuilds what's in the hands and on the body from the Unit's state.
 func refresh() -> void:
-	if not is_instance_valid(unit):
+	if not is_instance_valid(unit) or unit.is_released():
 		return
 	drawn = unit.active_weapon_set
 	var body := unit.get_node_or_null("CharacterModel") as CharacterModel

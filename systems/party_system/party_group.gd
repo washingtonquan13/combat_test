@@ -10,17 +10,17 @@ extends RefCounted
 ## EMBODIED or ABSTRACT, and which one is a property of where the group is
 ## rather than of the group itself. In an ordinary area its members are
 ## live Units standing in the world. In a world with no place for Units —
-## the overworld and its avatar (spawns_party() -> false) — they collapse
-## to PartyMemberData and the group is drawn as one avatar. The conversion
-## is wholesale in both directions, which is why members need no stable
-## identity for any of this to work: nothing ever has to match a record
-## back up with a Unit.
+## the overworld and its avatar (spawns_party() -> false) — each Unit
+## hands over its Character (see Unit.release_character) and the group is
+## drawn as one avatar. The same Character nodes come back in a new body
+## on arrival (PartyManager.embody), so items and stats are the same
+## objects across travel, not copies.
 ##
-## `records` is also the SERIALIZABLE form, so it is refreshed for an
-## embodied group too (see PartyManager.capture, which SaveManager calls
-## before writing). Only `embodied` says which of the two is currently the
-## truth — an empty `units` does not, since a wiped-out group is still
-## embodied, just dead.
+## `records` is the SERIALIZABLE form, built on every read from whoever is
+## in the group, bodied or not (PartyManager.record_of). Read-only: append
+## through add_record. Only `embodied` says which form is the truth — an
+## empty `units` does not, since a wiped-out group is still embodied, just
+## dead.
 
 ## The LAST KNOWN area, and meaningful ONLY while this group is
 ## abstract. The empty name means "nowhere yet", which is the state
@@ -60,7 +60,31 @@ func current_area_id() -> StringName:
 var embodied: bool = false
 
 var units: Array[Unit] = []
-var records: Array[PartyMemberData] = []
+
+## Members with no body: a Character under PartyManager's holder node.
+## Normally only for an abstract group; an embodied one holds some for
+## the moment between absorbing an abstract group and embody().
+var characters: Array[Character] = []
+
+## Everyone as a fresh PartyMemberData, units first. Building it is the
+## only way to get one, so a save can never write a stale snapshot.
+var records: Array[PartyMemberData]:
+	get:
+		var out: Array[PartyMemberData] = []
+		for unit in live_units():
+			out.append(PartyManager.record_of(unit.character))
+		for c in characters:
+			if is_instance_valid(c):
+				out.append(PartyManager.record_of(c))
+		return out
+
+
+## A member from a record (a save, character creation, a test), as a
+## Character with no body.
+func add_record(record: PartyMemberData) -> Character:
+	var c: Character = PartyManager.adopt_record(record)
+	characters.append(c)
+	return c
 
 ## Where this group's avatar stands while abstract. Meaningless otherwise —
 ## an embodied group's position is its Units' own, individually.
@@ -69,7 +93,7 @@ var overworld_position: Vector3 = Vector3.ZERO
 
 ## How many people are in this group, whichever form it is currently in.
 func size() -> int:
-	return live_units().size() if embodied else records.size()
+	return live_units().size() + characters.size()
 
 
 func is_empty() -> bool:
@@ -112,8 +136,8 @@ func absorb(other: PartyGroup) -> void:
 	for unit in other.units:
 		if is_instance_valid(unit) and not units.has(unit):
 			units.append(unit)
-	for record in other.records:
-		if not records.has(record):
-			records.append(record)
+	for c in other.characters:
+		if is_instance_valid(c) and not characters.has(c):
+			characters.append(c)
 	other.units.clear()
-	other.records.clear()
+	other.characters.clear()
