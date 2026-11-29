@@ -2,7 +2,8 @@ class_name Character
 extends Node
 ## The rules side of a unit: who someone is on paper, apart from the body
 ## that stands in a world. A container of the same components a Unit
-## always had (UnitStats, StatusManager, UnitAdvantages, UnitSkills so far; the
+## always had (UnitStats, StatusManager, UnitAdvantages, UnitSkills, UnitEquipment
+## so far; the
 ## others move here one at a time) and
 ## the wiring between them, nothing else: no rules live in this file.
 ##
@@ -26,14 +27,16 @@ signal pool_changed(id: StringName, current: int, maximum: int)
 
 ## The Unit this Character is bound to, set and cleared only by
 ## Unit._bind_character. Transitional while abilities and toggles still
-## live on Unit: StatusManager's hooks and UnitAdvantages' ability grants
-## are handed the body, so both are built only once it is set.
+## live on Unit: StatusManager's hooks, UnitAdvantages' ability grants and
+## UnitEquipment's modifier registration and equipment_changed emit are
+## handed the body, so all three are built only once it is set.
 var body: Unit
 
 var _stats: UnitStats
 var _statuses: StatusManager
 var _advantages: UnitAdvantages
 var _skills: UnitSkills
+var _equipment: UnitEquipment
 
 
 func stats() -> UnitStats:
@@ -71,3 +74,12 @@ func skills() -> UnitSkills:
 	if _skills == null:
 		_skills = UnitSkills.new(get_node("Skills"))
 	return _skills
+
+
+## What is equipped in which EquipSlot. Still handed the body: it
+## registers its stat modifiers and emits equipment_changed through it.
+func equipment() -> UnitEquipment:
+	if _equipment == null:
+		assert(body != null, "Character: equipment() before a body is bound")
+		_equipment = UnitEquipment.new(body)
+	return _equipment

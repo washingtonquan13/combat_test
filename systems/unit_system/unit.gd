@@ -958,7 +958,7 @@ func _ready() -> void:
 	add_child(_selection)
 	_movement = UnitMovement.new(self)
 	_unit_combat()  # a definition's advantages may have built it
-	_equipment = UnitEquipment.new(self)
+	_equipment = _character().equipment()
 	_alignment = UnitAlignment.new(self)
 	_skills = _character().skills()
 	_death = UnitDeath.new(self)
