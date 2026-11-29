@@ -2317,6 +2317,11 @@ func dodge_target() -> int:
 	return _combat.dodge_target()
 
 
+## See UnitCombat.defense_against().
+func defense_against(target: Unit, ability: Ability) -> Dictionary:
+	return _combat.defense_against(target, ability)
+
+
 ## See UnitCombat.parry_target().
 func parry_target(attacker: Unit = null) -> int:
 	return _combat.parry_target(attacker)

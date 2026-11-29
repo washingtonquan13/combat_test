@@ -83,13 +83,13 @@ func _aimed_attacks() -> void:
 func _deceptive_attack() -> void:
 	var swing: Ability = _attack("Swing")
 	var skill: int = _hero.to_hit_target(_dummy, swing)
-	var defense: int = _hero._combat.defense_against(_dummy, swing).target
+	var defense: int = _hero.defense_against(_dummy, swing).target
 	_say("Deceptive Attack: each level is -2 to your skill, -1 to their defense")
 	await _wait(3.0)
 	_hero.set_toggled(UnitCombat.DECEPTIVE_ATTACK, true)
 	_hero.set_toggle_level(UnitCombat.DECEPTIVE_ATTACK, 2)
 	var feint_skill: int = _hero.to_hit_target(_dummy, swing)
-	var feint_defense: int = _hero._combat.defense_against(_dummy, swing).target
+	var feint_defense: int = _hero.defense_against(_dummy, swing).target
 	_say("Level 2: skill %d -> %d, their defense %d -> %d" % [skill, feint_skill, defense, feint_defense])
 	_check("level 2 is -4 to hit and -2 to defend", feint_skill == skill - 4 and feint_defense == defense - 2)
 	await _wait(3.5)

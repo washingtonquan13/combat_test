@@ -36,7 +36,7 @@ func run() -> void:
 	# Straight into a second unit's StatusManager, past the pool rule, so
 	# only load_state can have put the halving there.
 	var loaded: Unit = spawn_unit(&"enemy", 10, 10, 10, [melee()], Vector3(3.0, 0.0, 0.0))
-	loaded._status_manager.load_state(unit._status_manager.save_state())
+	loaded.character.statuses().load_state(unit.character.statuses().save_state())
 	check("a loaded Bloodied keeps its halving",
 		loaded.has_status(bloodied) and loaded.get_stat(StatIds.DODGE) == 4,
 		"Dodge %d" % loaded.get_stat(StatIds.DODGE))

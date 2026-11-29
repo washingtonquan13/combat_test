@@ -26,7 +26,7 @@ func run() -> void:
 
 	var shield := ItemInstance.new(load("res://data/items/wooden_shield.tres"))
 	defender.equip_item(EquipSlot.Slot.SET_1_OFF_HAND, shield)
-	check("a shield's DB raises Dodge too", defender._combat.dodge_target() == 10)
+	check("a shield's DB raises Dodge too", defender.dodge_target() == 10)
 	check("a shield blocks a ranged hit",
 		defender.best_defense(attacker, ranged()) == {"kind": &"block", "target": 11})
 	defender.spend_defense(&"block")

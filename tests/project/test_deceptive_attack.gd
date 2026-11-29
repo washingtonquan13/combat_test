@@ -15,11 +15,11 @@ func run() -> void:
 	var attack: Ability = attacker.abilities[0]
 
 	var skill: int = attacker.to_hit_target(target, attack)
-	var defense: int = attacker._combat.defense_against(target, attack).target
+	var defense: int = attacker.defense_against(target, attack).target
 	attacker.set_toggled(deceptive, true)
 	attacker.set_toggle_level(deceptive, 3)
 	check("level 3 is -6 to skill and -3 to defense",
-		attacker.to_hit_target(target, attack) == skill - 6 and attacker._combat.defense_against(target, attack).target == defense - 3)
+		attacker.to_hit_target(target, attack) == skill - 6 and attacker.defense_against(target, attack).target == defense - 3)
 	attacker.set_toggled(deceptive, false)
 	check("off keeps the level and costs nothing",
 		attacker.toggle_level(deceptive) == 3 and attacker.deceptive_level() == 0 and attacker.to_hit_target(target, attack) == skill)
