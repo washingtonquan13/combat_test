@@ -937,7 +937,7 @@ static func _scaled_shape(shape: Shape3D, size: float) -> Shape3D:
 
 func _ready() -> void:
 	if _status_manager == null:  # a definition's advantages may have built it
-		_status_manager = StatusManager.new(self)
+		_status_manager = _character().statuses()
 	_action_state = UnitActionState.new(self)
 	_facing = UnitFacing.new(self)
 	# A real child Node, not a RefCounted field like its neighbours — see
@@ -2001,9 +2001,8 @@ var _advantages: UnitAdvantages
 ## manager with it: the definition setter runs before _ready.
 func _unit_advantages() -> UnitAdvantages:
 	if _advantages == null:
-		if _status_manager == null:
-			_status_manager = StatusManager.new(self)
-		_advantages = UnitAdvantages.new(self, _status_manager)
+		_advantages = _character().advantages()
+		_status_manager = _character().statuses()
 	return _advantages
 
 
@@ -2045,6 +2044,7 @@ func _character() -> Character:
 ## every listener of the Unit signals unchanged.
 func _bind_character(c: Character) -> void:
 	_char = c
+	c.body = self
 	c.stat_changed.connect(_relay_stat_changed)
 	c.pool_changed.connect(_relay_pool_changed)
 

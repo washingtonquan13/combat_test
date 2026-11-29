@@ -2,7 +2,8 @@ class_name Character
 extends Node
 ## The rules side of a unit: who someone is on paper, apart from the body
 ## that stands in a world. A container of the same components a Unit
-## always had (UnitStats first; the others move here one at a time) and
+## always had (UnitStats, StatusManager, UnitAdvantages so far; the others move
+## here one at a time) and
 ## the wiring between them, nothing else: no rules live in this file.
 ##
 ## A Unit owns one, as a child named "Character", and forwards its own
@@ -23,7 +24,15 @@ extends Node
 signal stat_changed(id: StringName)
 signal pool_changed(id: StringName, current: int, maximum: int)
 
+## The Unit this Character is bound to, set and cleared only by
+## Unit._bind_character. Transitional while abilities and toggles still
+## live on Unit: StatusManager's hooks and UnitAdvantages' ability grants
+## are handed the body, so both are built only once it is set.
+var body: Unit
+
 var _stats: UnitStats
+var _statuses: StatusManager
+var _advantages: UnitAdvantages
 
 
 func stats() -> UnitStats:
@@ -32,3 +41,16 @@ func stats() -> UnitStats:
 		_stats.stat_changed.connect(stat_changed.emit)
 		_stats.pool_changed.connect(pool_changed.emit)
 	return _stats
+
+
+func statuses() -> StatusManager:
+	if _statuses == null:
+		assert(body != null, "Character: statuses() before a body is bound")
+		_statuses = StatusManager.new(body)
+	return _statuses
+
+
+func advantages() -> UnitAdvantages:
+	if _advantages == null:
+		_advantages = UnitAdvantages.new(body, statuses(), self)
+	return _advantages

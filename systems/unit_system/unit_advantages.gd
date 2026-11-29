@@ -17,12 +17,14 @@ var _container: Node
 var _statuses: Dictionary = {}  # AdvantageInstance -> StatusEffect
 
 
-func _init(owner: Unit, status_manager: StatusManager) -> void:
+## `holder` is the node the "Advantages" child goes under: the owner's
+## Character (character.gd), so the instances live with the rules side.
+func _init(owner: Unit, status_manager: StatusManager, holder: Node) -> void:
 	_owner = owner
 	_status_manager = status_manager
 	_container = Node.new()
 	_container.name = "Advantages"
-	owner.add_child(_container)
+	holder.add_child(_container)
 
 
 func get_all() -> Array[AdvantageInstance]:
