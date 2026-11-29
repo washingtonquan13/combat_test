@@ -10,6 +10,7 @@ tempo: 120
 meter: 4/4
 key: d minor
 order: [a b]
+level: background
 
 pattern melody
   | c5:7_. g#4:1 | a4:8_ |

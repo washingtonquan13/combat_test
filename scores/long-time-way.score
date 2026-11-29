@@ -86,6 +86,7 @@ tempo: 120
 meter: 4/4
 key: d minor
 order: intro rise turn theme open [theme2 theme3] home end
+level: background
 
 // The figure the whole piece rests on: the ostinato's two bars, which
 // alternate for all eighty bars of the original. Each section says only

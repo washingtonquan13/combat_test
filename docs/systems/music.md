@@ -18,6 +18,8 @@
   - resume positions
 - **SfxCue and SfxLayer** are fire-and-forget layered one-shot sounds. They are data on abilities, statuses, surfaces and cinematic beats (sfx_cue.gd:1-14; ability.gd:117, 139; status_effect.gd:36-94; surface.gd:82-84; sound_beat.gd:13).
 
+- **Loudness.** Each score's trim is data in `scores/loudness.json`, read by the addon's `SfzLoudness` when a score starts. A score's `level:` header sets the loudness it is measured to: `foreground` (default) is -16 LUFS, for battle music; `background` is -22, for exploration music, which sits under the world. The exploration scores (sealed-ward-lament, decadence, long-time-way, quarry-wastes) are background. The trims are measured in sfpp_test by `tools/loudness_fix.py` and copied here; this project has no copy of that tool.
+
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|

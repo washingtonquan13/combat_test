@@ -24,6 +24,7 @@ tempo: 54
 meter: 4/4
 key: c minor
 order: intro [dust ruin hollow] out
+level: background
 
 pattern heart
   | frame_low:1 frame_low_muted:1. r:2 |

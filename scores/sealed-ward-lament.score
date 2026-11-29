@@ -26,6 +26,7 @@ tempo: 132
 meter: 4/4
 key: d minor
 order: intro [riff verse rite break reprise] out
+level: background
 
 pattern descent
   | d2:0.5! d2:0.25+ d2:0.25 r:0.25 d2:0.25+ a2:0.25 d2:0.25 f2:0.5! d2:0.25+ c2:0.25 d2:0.25 r:0.25 a1:0.25+ d2:0.25/ |
