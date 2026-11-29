@@ -2,8 +2,8 @@ class_name Character
 extends Node
 ## The rules side of a unit: who someone is on paper, apart from the body
 ## that stands in a world. A container of the same components a Unit
-## always had (UnitStats, StatusManager, UnitAdvantages, UnitSkills, UnitEquipment
-## so far; the
+## always had (UnitStats, StatusManager, UnitAdvantages, UnitSkills, UnitEquipment,
+## UnitAlignment and the alignment totals so far; the
 ## others move here one at a time) and
 ## the wiring between them, nothing else: no rules live in this file.
 ##
@@ -37,6 +37,12 @@ var _statuses: StatusManager
 var _advantages: UnitAdvantages
 var _skills: UnitSkills
 var _equipment: UnitEquipment
+var _alignment: UnitAlignment
+
+## The two alignment axes' running totals — see Unit.alignment, which
+## forwards here, and UnitAlignment for what they mean.
+var alignment: int = 0
+var tendency: int = 0
 
 
 func stats() -> UnitStats:
@@ -83,3 +89,10 @@ func equipment() -> UnitEquipment:
 		assert(body != null, "Character: equipment() before a body is bound")
 		_equipment = UnitEquipment.new(body)
 	return _equipment
+
+
+## Categorises and shifts alignment/tendency. Needs no body.
+func alignment_rules() -> UnitAlignment:
+	if _alignment == null:
+		_alignment = UnitAlignment.new(self)
+	return _alignment

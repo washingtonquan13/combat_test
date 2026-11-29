@@ -1,12 +1,12 @@
 class_name UnitAlignment
 extends RefCounted
-## Categorizes and applies shifts to this unit's alignment/tendency axes
-## — see Unit.alignment/Unit.tendency for the two raw running totals,
-## which stay on Unit itself (@export, authored/inspected per-unit).
-## Pure logic over those owner-held fields, same shape as UnitFacing —
-## owns no state of its own.
+## Categorizes and applies shifts to a character's alignment/tendency axes
+## — see Character.alignment/tendency for the two raw running totals
+## (Unit.alignment/tendency forward there, still @export, authored and
+## inspected per-unit). Pure logic over those owner-held fields, same
+## shape as UnitFacing — owns no state of its own.
 
-var _owner: Unit
+var _owner: Character
 
 ## How far from 0 counts as "still neutral" on EITHER axis — kept wide
 ## relative to a single shift (see ALIGNMENT_SHIFT_AMOUNT) so leaving
@@ -18,7 +18,7 @@ const ALIGNMENT_NEUTRAL_THRESHOLD: int = 25
 const ALIGNMENT_SHIFT_AMOUNT: int = 10
 
 
-func _init(owner: Unit) -> void:
+func _init(owner: Character) -> void:
 	_owner = owner
 
 

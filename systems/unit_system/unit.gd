@@ -130,9 +130,19 @@ var has_died: bool = false
 ## is authored per-CHOICE, this is the unit's own running total).
 ## Chaos-Neutral-Law on this one; see tendency below for Dark-Neutral-
 ## Light. Positive = Law, negative = Chaos, matching apply_alignment_tag.
-@export var alignment: int = 0
+## Held by the Character; these exports forward to it, so authored scenes
+## and the inspector are unchanged.
+@export var alignment: int = 0:
+	get:
+		return _character().alignment
+	set(value):
+		_character().alignment = value
 ## Dark-Neutral-Light. Positive = Light, negative = Dark.
-@export var tendency: int = 0
+@export var tendency: int = 0:
+	get:
+		return _character().tendency
+	set(value):
+		_character().tendency = value
 
 @export_group("Movement")
 ## Real-time speed (world units/sec) while executing a move order. Distinct
@@ -959,7 +969,7 @@ func _ready() -> void:
 	_movement = UnitMovement.new(self)
 	_unit_combat()  # a definition's advantages may have built it
 	_equipment = _character().equipment()
-	_alignment = UnitAlignment.new(self)
+	_alignment = _character().alignment_rules()
 	_skills = _character().skills()
 	_death = UnitDeath.new(self)
 	_awareness = UnitAwareness.new(self)
