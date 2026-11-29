@@ -2017,11 +2017,44 @@ func _unit_combat() -> UnitCombat:
 
 func _unit_stats() -> UnitStats:
 	if _stats == null:
-		_stats = UnitStats.new(self)
-		_stats.stat_changed.connect(func(id: StringName) -> void: stat_changed.emit(self, id))
-		_stats.pool_changed.connect(func(id: StringName, current: int, maximum: int) -> void:
-			pool_changed.emit(self, id, current, maximum))
+		_stats = _character().stats()
 	return _stats
+
+
+## This unit's rules side — see character.gd. Read-only from outside:
+## the body binds a Character, it doesn't get one handed in mid-life.
+var character: Character:
+	get: return _character()
+
+var _char: Character = null
+
+
+## Lazy for the same reason as _unit_stats: the definition setter runs
+## before _ready, and the Character holds what it writes.
+func _character() -> Character:
+	if _char == null:
+		var made := Character.new()
+		made.name = "Character"
+		add_child(made)
+		_bind_character(made)
+	return _char
+
+
+## The one place a Character is attached to this body. Its signals carry
+## no body, so each is relayed here with this unit prepended, keeping
+## every listener of the Unit signals unchanged.
+func _bind_character(c: Character) -> void:
+	_char = c
+	c.stat_changed.connect(_relay_stat_changed)
+	c.pool_changed.connect(_relay_pool_changed)
+
+
+func _relay_stat_changed(id: StringName) -> void:
+	stat_changed.emit(self, id)
+
+
+func _relay_pool_changed(id: StringName, current: int, maximum: int) -> void:
+	pool_changed.emit(self, id, current, maximum)
 
 
 var _injury_profile: InjuryProfile

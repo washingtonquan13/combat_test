@@ -4,7 +4,7 @@
 **Autoloads owned:** none.
 
 ## Purpose
-What stats exist and how a derived stat is computed, as data: one `StatDefinition` .tres per stat, read by `StatDatabase`. Each Unit holds its own numbers in a `Stats` node of `StatInstance` children, one per stat, built by `UnitStats`. Adding a stat is dropping in a file; changing a formula is editing a file. NOT responsible for: what statuses or gear do (they register `StatModifierBehavior`s through Unit), point-buy costs (`PointBuyTable`, referenced from a definition's `point_buy`), or Downed/death rules (unit_combat.gd).
+What stats exist and how a derived stat is computed, as data: one `StatDefinition` .tres per stat, read by `StatDatabase`. Each character holds its own numbers in a `Stats` node of `StatInstance` children, one per stat, built by `UnitStats`. UnitStats belongs to the unit's `Character` (character.gd, the body-free rules side; unit.md), so the `Stats` node sits at `<Unit>/Character/Stats`. Adding a stat is dropping in a file; changing a formula is editing a file. NOT responsible for: what statuses or gear do (they register `StatModifierBehavior`s through Unit), point-buy costs (`PointBuyTable`, referenced from a definition's `point_buy`), or Downed/death rules (unit_combat.gd).
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
@@ -35,7 +35,7 @@ What stats exist and how a derived stat is computed, as data: one `StatDefinitio
 - Startup validation fails loudly, by name: a formula that does not parse, names an unknown stat, does not evaluate to a number at all-10s, or forms a cycle; a duplicate id; an empty directory. A bad stat then reads 0 — loud, not silent.
 - Pools are capped at their maximum on write and never floored (HP below 0 is Downed, down to -5×HP).
 - `from_dict` merges what is present and skips unknown ids (a removed stat must not break saves), but each unknown id logs one `push_error` per unit (unit_stats.gd:189-193, U7); `reset` (the definition setter) is a full overwrite, so a re-assigned species keeps nothing of the old one.
-- UnitStats is built lazily by `Unit._unit_stats()`, not in `_ready`, because the `definition` setter writes stats while the scene is still instantiating.
+- UnitStats is built lazily by `Character.stats()` (reached through `Unit._unit_stats()`), not in `_ready`, because the `definition` setter writes stats while the scene is still instantiating. The Character itself is built lazily by `Unit._character()` for the same reason.
 - Saves from before the conversion (`hp`/`fp` keys, per-field party/demon records) do not restore stats — no converter, by decision.
 
 ## Lifecycle
