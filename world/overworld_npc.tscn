@@ -1,14 +1,20 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://world/overworld_npc.gd" id="1_npc"]
 [ext_resource type="PackedScene" uid="uid://3u6rr0f1cnr0" path="res://person_icon_v3.glb" id="2_icon"]
 [ext_resource type="Shader" uid="uid://cv040jxlddpgd" path="res://world/overworld_avatar.gdshader" id="3_body"]
+[ext_resource type="Shader" path="res://world/overworld_icon_xray.gdshader" id="4_xray"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_talk"]
 radius = 7.0
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_xray"]
+render_priority = 0
+shader = ExtResource("4_xray")
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_body"]
 render_priority = 0
+next_pass = SubResource("ShaderMaterial_xray")
 shader = ExtResource("3_body")
 shader_parameter/rim_glow = 1.3
 shader_parameter/rim_power = 3.0
