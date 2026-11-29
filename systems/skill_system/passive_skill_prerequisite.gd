@@ -49,7 +49,7 @@ func _check(unit: Unit, rng: RandomNumberGenerator) -> bool:
 	if FlagManager.has_flag(flag_name):
 		return FlagManager.get_flag(flag_name)
 
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(unit, skill_name)
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(unit.character, skill_name)
 	var passed: bool = result.can_use_skill and unit.roll_vs(result.skill_level, rng).success
 	FlagManager.set_flag(flag_name, passed)
 	return passed

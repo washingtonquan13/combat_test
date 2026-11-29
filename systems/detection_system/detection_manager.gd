@@ -273,7 +273,7 @@ func _hears_disturbance(observer: Unit, subject: Unit) -> bool:
 ## The whole hook for a future sneaking pass: today every unit returns its
 ## plain Stealth level, and a Hide action would simply raise it.
 func _stealth_of(subject: Unit) -> int:
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(subject, "Stealth")
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(subject.character, "Stealth")
 	if not result.can_use_skill:
 		return 0
 	# Relative to an average skill, so a merely competent sneak is neutral

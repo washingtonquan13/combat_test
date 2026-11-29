@@ -2,7 +2,11 @@
 class_name Inventory
 extends Control
 
-const ITEM_SCENE: PackedScene = preload("res://systems/inventory_system/item.tscn")
+## A path, loaded when used, not a preload: item.tscn's script reaches
+## ItemInstance -> AttackRow -> Character -> ... -> EquipSlot/Inventory
+## while it compiles, so a preload here closes a cycle and the scene
+## loads empty ("node count is 0").
+const ITEM_SCENE_PATH := "res://systems/inventory_system/item.tscn"
 
 @onready var scroll_container: ScrollContainer = $ScrollContainer
 @onready var ghost_preview: ColorRect = $ScrollContainer/ItemLayer/GhostPreview
@@ -287,7 +291,7 @@ func get_container() -> ItemContainer:
 	return _container
 
 func _on_item_added(instance: ItemInstance) -> void:
-	var item: Item = ITEM_SCENE.instantiate()
+	var item: Item = (load(ITEM_SCENE_PATH) as PackedScene).instantiate()
 	item.instance = instance
 	item.container = _container
 	item.layout = Item.LayoutMode.GRID

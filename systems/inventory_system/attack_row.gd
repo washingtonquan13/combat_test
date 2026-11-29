@@ -86,7 +86,7 @@ enum DamageBase { SWING, THRUST, FIXED }
 @export var cast_vfx: VfxEffect
 
 
-func roll(attacker: Unit, is_critical: bool) -> int:
+func roll(attacker: Character, is_critical: bool) -> int:
 	match damage_base:
 		DamageBase.FIXED:
 			if is_critical:
@@ -97,26 +97,26 @@ func roll(attacker: Unit, is_critical: bool) -> int:
 			return total + fixed_dice_bonus
 		_:
 			var st_type := _st_type()
-			return attacker.max_damage(st_type, damage_bonus, weapon_st) if is_critical \
-				else attacker.roll_damage(st_type, damage_bonus, weapon_st)
+			return attacker.combat_math().max_damage(st_type, damage_bonus, weapon_st) if is_critical \
+				else attacker.combat_math().roll_damage(st_type, damage_bonus, weapon_st)
 
 
 ## Mirrors roll() without rolling — see AbilityEffect.expected_damage.
-func expected_damage(attacker: Unit, target: Unit = null, location: HitLocation = null) -> float:
+func expected_damage(attacker: Character, target: Unit = null, location: HitLocation = null) -> float:
 	if damage_base == DamageBase.FIXED:
 		return DamageResolver.expected_injury(fixed_dice_count, fixed_dice_sides, fixed_dice_bonus, target, wound_type, armor_divisor, false, location)
-	return attacker.expected_damage(_st_type(), damage_bonus, target, wound_type, armor_divisor, location, weapon_st)
+	return attacker.combat_math().expected_damage(_st_type(), damage_bonus, target, wound_type, armor_divisor, location, weapon_st)
 
 
 ## "sw+2 cutting" / "1d6+0 crushing", for tooltips.
-func describe_damage(attacker: Unit = null) -> String:
+func describe_damage(attacker: Character = null) -> String:
 	var dice: String
 	if damage_base == DamageBase.FIXED:
 		dice = "%dd%d" % [fixed_dice_count, fixed_dice_sides]
 		if fixed_dice_bonus != 0:
 			dice += "%+d" % fixed_dice_bonus
 	elif attacker:
-		dice = attacker.describe_damage(_st_type(), damage_bonus, weapon_st)
+		dice = attacker.combat_math().describe_damage(_st_type(), damage_bonus, weapon_st)
 	else:
 		dice = ("sw" if damage_base == DamageBase.SWING else "thr") + ("%+d" % damage_bonus if damage_bonus != 0 else "")
 	return "%s %s" % [dice, DamageResolver.describe(wound_type, armor_divisor)]

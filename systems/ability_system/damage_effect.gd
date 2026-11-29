@@ -54,7 +54,7 @@ func expected_damage(_attacker: Unit, target: Unit = null, location: HitLocation
 	return DamageResolver.expected_injury(dice_count, dice_sides, dice_bonus, target, wound_type, armor_divisor, false, location)
 
 
-func located_wound_type(_attacker: Unit) -> int:
+func located_wound_type(_attacker: Character) -> int:
 	return wound_type
 
 

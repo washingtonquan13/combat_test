@@ -12,5 +12,5 @@ extends PrerequisiteRule
 
 
 func is_satisfied(unit: Unit) -> bool:
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(unit, skill_name)
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(unit.character, skill_name)
 	return result.can_use_skill and result.skill_level >= min_value

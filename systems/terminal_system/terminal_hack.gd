@@ -47,7 +47,7 @@ var _locked := false
 static func skill_of(hacker: Unit) -> int:
 	if hacker == null:
 		return -1
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(hacker, SKILL)
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(hacker.character, SKILL)
 	return result.skill_level if result.can_use_skill else -1
 
 

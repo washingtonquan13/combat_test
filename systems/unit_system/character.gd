@@ -3,7 +3,7 @@ extends Node
 ## The rules side of a unit: who someone is on paper, apart from the body
 ## that stands in a world. A container of the same components a Unit
 ## always had (UnitStats, StatusManager, UnitAdvantages, UnitSkills, UnitEquipment,
-## UnitAlignment and the alignment totals so far; the
+## UnitAlignment, CharacterCombatMath and the alignment totals so far; the
 ## others move here one at a time) and
 ## the wiring between them, nothing else: no rules live in this file.
 ##
@@ -30,6 +30,9 @@ signal loadout_changed
 ## Something equipped or unequipped, or an equipped item changed — see
 ## UnitEquipment. Unit relays it as its own equipment_changed.
 signal equipment_changed
+## A toggle switched or its level changed: see CharacterCombatMath.
+## Unit relays it as its own toggles_changed.
+signal toggles_changed
 
 ## The Unit this Character is bound to, set and cleared only by
 ## Unit._bind_character; null while the character has no body.
@@ -44,6 +47,7 @@ var _advantages: UnitAdvantages
 var _skills: UnitSkills
 var _equipment: UnitEquipment
 var _alignment: UnitAlignment
+var _combat_math: CharacterCombatMath
 
 ## The two alignment axes' running totals — see Unit.alignment, which
 ## forwards here, and UnitAlignment for what they mean.
@@ -134,3 +138,11 @@ func alignment_rules() -> UnitAlignment:
 	if _alignment == null:
 		_alignment = UnitAlignment.new(self)
 	return _alignment
+
+
+## The sheet side of combat: damage, attacks, toggles, defenses. Needs no
+## body.
+func combat_math() -> CharacterCombatMath:
+	if _combat_math == null:
+		_combat_math = CharacterCombatMath.new(self)
+	return _combat_math

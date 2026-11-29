@@ -60,7 +60,7 @@ func expected_damage(_attacker: Unit, _target: Unit = null, _location: HitLocati
 ## The wound type this effect's damage would take at a hit location
 ## (UnitCombat.hit_location_for), or -1 for an effect that is not aimed:
 ## no damage, or damage that spreads (an area, damage over time).
-func located_wound_type(_attacker: Unit) -> int:
+func located_wound_type(_attacker: Character) -> int:
 	return -1
 
 

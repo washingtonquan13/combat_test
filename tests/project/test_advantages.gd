@@ -80,9 +80,9 @@ func _test_charismatic() -> void:
 	var plain: Unit = spawn_unit(&"player", 10, 10, 10, [melee()], Vector3.ZERO)
 	var hero: Unit = spawn_unit(&"player", 10, 10, 10, [melee()], Vector3(2, 0, 0))
 	hero.set_advantage_level(AdvantageDatabase.find(&"charismatic"), 2)
-	var gain: int = SkillCalculator.get_skill_level(hero, "Persuasion").skill_level - SkillCalculator.get_skill_level(plain, "Persuasion").skill_level
+	var gain: int = SkillCalculator.get_skill_level(hero.character, "Persuasion").skill_level - SkillCalculator.get_skill_level(plain.character, "Persuasion").skill_level
 	check("Charismatic adds to Persuasion", gain == 2, str(gain))
-	check("and not to Stealth", SkillCalculator.get_skill_level(hero, "Stealth").skill_level == SkillCalculator.get_skill_level(plain, "Stealth").skill_level)
+	check("and not to Stealth", SkillCalculator.get_skill_level(hero.character, "Stealth").skill_level == SkillCalculator.get_skill_level(plain.character, "Stealth").skill_level)
 
 
 func _test_super_jump() -> void:

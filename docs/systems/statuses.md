@@ -30,7 +30,7 @@ Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .
 
 ## Derived / cached state
 - Stat modifiers from `StatModifierBehavior` are registered on the unit's StatInstances (stats.md) on apply (`status_manager.gd:83-84`) and unregistered on remove (`:103-104`). This registry is a second truth for "is Shield active"; `load_state` rebuilds `active` without re-registering (issue 3).
-- `UnitCombat._downed_status` static cache of `downed.tres` (`unit_combat.gd:605-610`); `CRIT_FAIL_PENALTY` preload (`unit_combat.gd:32`).
+- `UnitCombat._downed_status` static cache of `downed.tres` (`unit_combat.gd:605-610`); `CRIT_FAIL_PENALTY_PATH` (`unit_combat.gd`), loaded when used, not preloaded: the status's StatusBehavior script reaches Unit -> Character -> CharacterCombatMath -> UnitCombat while it compiles, so a preload closes a cycle and the .tres fails to load.
 
 ## Public surface
 - **Resistance** (committed in 82eb3dc7): `resisted_by` (a stat id, editor-suggested via `@tool` `_validate_property`) and `resistance_modifier` on StatusEffect. ApplyStatusEffect, AreaApplyStatusEffect and surfaces call `Unit.inflict_status`, which rolls it (unit.md, Resistance); a resisted single-target status returns `resisted_status`. Resisted: Sleep (HT, sleep_dart.tres inline), Weakened (HT), Slipped (DX, grease.tres inline). Not resisted: buffs, Burning, Off-Balance, rule statuses.

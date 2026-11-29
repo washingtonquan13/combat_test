@@ -23,7 +23,7 @@ Three representations of "a unit's skills" that must be copied by hand:
 
 ## Public surface
 - **Calls in**
-  - `SkillCalculator.get_skill_level(unit, name)` — `unit_combat.gd:178` ("Basic Attack" = to-hit), `detection_manager.gd:268` ("Stealth"), `conversation.gd:339,351`, `quick_contest_choice.gd:25`, `ui/party_overview.gd:325`, `skill_prerequisite.gd:15`, `passive_skill_prerequisite.gd:49`.
+  - `SkillCalculator.get_skill_level(character, name)` takes a `Character`, not a Unit, so a skill reads the same with no body; Unit callers pass `unit.character`. Callers: `CharacterCombatMath.attack_skill` ("Basic Attack" = to-hit), `detection_manager.gd` ("Stealth"), `conversation.gd`, `quick_contest_choice.gd`, `lock.gd`, `terminal_hack.gd`, `ui/party_overview.gd`, `skill_prerequisite.gd`, `passive_skill_prerequisite.gd`.
   - `SkillDatabase.find(name)` — `skill_calculator.gd:36`, `party_manager.gd:668`, `character_creation.gd:434`. `get_all()` — UI lists.
   - `PrerequisiteRule.is_satisfied(unit)` / `is_satisfied_in(conversation)` — `conversation.gd:371` (choice prerequisites).
 - **Signals out:** none. **Signals in:** none.

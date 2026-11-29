@@ -440,7 +440,7 @@ func _refresh_skill_list(unit: Unit) -> void:
 		return
 
 	for skill in skills:
-		var result: SkillCheckResult = SkillCalculator.get_skill_level(unit, skill.skill_data.skill_name)
+		var result: SkillCheckResult = SkillCalculator.get_skill_level(unit.character, skill.skill_data.skill_name)
 
 		var row := HBoxContainer.new()
 		var name_label := Label.new()

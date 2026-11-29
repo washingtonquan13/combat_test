@@ -587,11 +587,11 @@ func pin_volatile(lo: int, hi: int, amount: int) -> int:
 
 ## What a skill check would roll against, before assist.
 func skill_target(unit: Unit, skill_name: String) -> int:
-	return SkillCalculator.get_skill_level(unit, skill_name).skill_level
+	return SkillCalculator.get_skill_level(unit.character, skill_name).skill_level
 
 
 func can_attempt(unit: Unit, skill_name: String) -> bool:
-	return SkillCalculator.get_skill_level(unit, skill_name).can_use_skill
+	return SkillCalculator.get_skill_level(unit.character, skill_name).can_use_skill
 
 
 # --- Dice ----------------------------------------------------------

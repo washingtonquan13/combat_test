@@ -22,7 +22,7 @@ func _resolve_next_node_id(c: Conversation) -> String:
 	var actor: Unit = c.cast.get("player") as Unit
 	var npc: Unit = c.cast.get("npc") as Unit
 	var check: Dictionary = c.check_target(skill_name)
-	var npc_result: SkillCheckResult = SkillCalculator.get_skill_level(npc, npc_skill_name)
+	var npc_result: SkillCheckResult = SkillCalculator.get_skill_level(npc.character, npc_skill_name)
 
 	# An NPC with no way to use their side's skill still gets a real
 	# roll against target 0 rather than auto-losing — a natural 3 or 4

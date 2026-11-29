@@ -15,7 +15,7 @@ func run() -> void:
 		27: ["3d-1", "5d+1"], 100: ["11d", "13d"], 120: ["13d", "15d"],
 	}
 	for st in rows:
-		var got: Array = [_dice(UnitCombat._thrust_dice(st)), _dice(UnitCombat._swing_dice(st))]
+		var got: Array = [_dice(CharacterCombatMath._thrust_dice(st)), _dice(CharacterCombatMath._swing_dice(st))]
 		check("ST %d is %s/%s" % [st, rows[st][0], rows[st][1]], got == rows[st], "got %s" % [got])
 
 	var brawler: Unit = spawn_unit(&"player", 14, 10, 10, [melee()], Vector3.ZERO)
@@ -62,7 +62,7 @@ func run() -> void:
 	check("a sword offers swing and thrust", names.call(fighter) == ["Swing", "Thrust"], "got %s" % [names.call(fighter)])
 	check("the same row is the same ability each time", fighter.combat_abilities()[1] == fighter.combat_abilities()[1])
 	var thrust: Ability = fighter.combat_abilities()[1]
-	check("the thrust row impales", thrust.effects[0].located_wound_type(fighter) == DamageResolver.WoundType.IMPALING)
+	check("the thrust row impales", thrust.effects[0].located_wound_type(fighter.character) == DamageResolver.WoundType.IMPALING)
 	var beast: Unit = spawn_demon("beast", Vector3(8, 0, 0))
 	check("a beast bites and claws", names.call(beast) == ["Bite", "Claws"], "got %s" % [names.call(beast)])
 
@@ -148,7 +148,7 @@ func run() -> void:
 	pistol.fire(6)
 	check("an empty pistol is out of ammo", gun.out_of_ammo(fighter) and pistol.fire(3) == 0)
 	check("Reload fills it", fighter.reload_all() == 1 and fighter.shots_left(gun) == 9)
-	check("RoF 3 is +0, 10 is +2", UnitCombat._rof_bonus(3) == 0 and UnitCombat._rof_bonus(10) == 2)
+	check("RoF 3 is +0, 10 is +2", CharacterCombatMath._rof_bonus(3) == 0 and CharacterCombatMath._rof_bonus(10) == 2)
 	# A pistol in each set: each attack reads its own magazine.
 	fighter.unequip_item(main)
 	var first_pistol := ItemInstance.new(load("res://data/items/pistol.tres"))

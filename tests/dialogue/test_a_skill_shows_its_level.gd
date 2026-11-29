@@ -56,7 +56,7 @@ func run() -> void:
 	trained_choice.skill_name = "Stealth"
 	trained_choice.text = "Sneak past."
 
-	var trained_calc: SkillCheckResult = SkillCalculator.get_skill_level(actor, "Stealth")
+	var trained_calc: SkillCheckResult = SkillCalculator.get_skill_level(actor.character, "Stealth")
 	check("SETUP: SkillCalculator actually trained Stealth (is_trained)",
 		trained_calc.is_trained,
 		"is_trained is false — the SkillInstance never got wired to the unit")
@@ -89,7 +89,7 @@ func run() -> void:
 	untrained_choice.skill_name = "Acrobatics"
 	untrained_choice.text = "Vault the railing."
 
-	var untrained_calc: SkillCheckResult = SkillCalculator.get_skill_level(actor, "Acrobatics")
+	var untrained_calc: SkillCheckResult = SkillCalculator.get_skill_level(actor.character, "Acrobatics")
 	check("SETUP: the unit never trained Acrobatics",
 		not untrained_calc.is_trained,
 		"is_trained is true — this case is testing the wrong skill")
@@ -130,7 +130,7 @@ func run() -> void:
 	impossible_choice.skill_name = "Nonexistent Skill Xyzzy"
 	impossible_choice.text = "Attempt the impossible."
 
-	var impossible_calc: SkillCheckResult = SkillCalculator.get_skill_level(actor, "Nonexistent Skill Xyzzy")
+	var impossible_calc: SkillCheckResult = SkillCalculator.get_skill_level(actor.character, "Nonexistent Skill Xyzzy")
 	check("SETUP: the nonexistent skill really has no data to resolve",
 		not impossible_calc.can_use_skill and not impossible_calc.attemptable,
 		"can_use=%s attemptable=%s — SkillDatabase found something unexpected" % [

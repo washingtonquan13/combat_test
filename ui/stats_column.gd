@@ -176,7 +176,7 @@ func _refresh_attacks(unit: Unit) -> void:
 				gear = effect
 		if not gear or not gear.row:
 			continue
-		var detail: String = "%s · %d" % [gear.row.describe_damage(unit), unit.to_hit_target(null, ability)]
+		var detail: String = "%s · %d" % [gear.row.describe_damage(unit.character), unit.to_hit_target(null, ability)]
 		if gear.row.kind == AttackRow.Kind.RANGED:
 			detail += " · %s/%s" % [StatDefinition.format(gear.row.half_damage_range), StatDefinition.format(gear.row.max_range)]
 		_attack_list.add_child(_row(ability.ability_name, detail))

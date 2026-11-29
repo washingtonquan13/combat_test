@@ -28,7 +28,9 @@ const MAX_DEFAULT_DEPTH: int = 1
 const RULE_OF_20_CAP: int = 20
 
 
-static func get_skill_level(unit: Unit, skill_name: String, depth: int = 0) -> SkillCheckResult:
+## Takes the Character, not the Unit: a skill level is the sheet's, so
+## it reads the same for a member travelling the overworld with no body.
+static func get_skill_level(unit: Character, skill_name: String, depth: int = 0) -> SkillCheckResult:
 	if depth > MAX_DEFAULT_DEPTH:
 		return SkillCheckResult.new(0, false)
 
@@ -39,7 +41,7 @@ static func get_skill_level(unit: Unit, skill_name: String, depth: int = 0) -> S
 
 	var trained_level: int = 0
 	if instance:
-		trained_level = instance.get_relative_skill_level(unit.get_attribute_value(skill_data.controlling_attribute))
+		trained_level = instance.get_relative_skill_level(floori(unit.stats().get_value(skill_data.controlling_attribute)))
 
 	# Seeded at trained_level (0 if unlearned) rather than an out-of-band
 	# sentinel — a default only ever raises this, so "no default found"
@@ -72,7 +74,7 @@ static func get_skill_level(unit: Unit, skill_name: String, depth: int = 0) -> S
 	# Only on the skill actually asked about: a bonus picked up partway down
 	# a default chain would count toward some other skill.
 	if depth == 0 and attemptable:
-		best_level += unit.skill_bonus(skill_data)
+		best_level += unit.statuses().skill_bonus(skill_data)
 	return SkillCheckResult.new(best_level, is_usable, instance != null, attemptable)
 
 
@@ -83,18 +85,18 @@ static func get_skill_level(unit: Unit, skill_name: String, depth: int = 0) -> S
 ## NavigationGrid.nearest_valid_point already uses elsewhere in this
 ## project for "did this specific query turn up something," not a new
 ## convention invented for this file.
-static func _resolve_default_source(unit: Unit, rule: DefaultRule, depth: int) -> Dictionary:
+static func _resolve_default_source(unit: Character, rule: DefaultRule, depth: int) -> Dictionary:
 	match rule.source_type:
 		DefaultRule.SourceType.ATTRIBUTE:
-			return {"found": true, "value": unit.get_attribute_value(rule.source_name)}
+			return {"found": true, "value": floori(unit.stats().get_value(rule.source_name))}
 		DefaultRule.SourceType.SKILL:
 			var result: SkillCheckResult = get_skill_level(unit, rule.source_name, depth + 1)
 			return {"found": result.can_use_skill, "value": result.skill_level}
 	return {"found": false, "value": 0}
 
 
-static func _find_instance(unit: Unit, skill_name: String) -> SkillInstance:
-	for instance in unit.get_skills():
+static func _find_instance(unit: Character, skill_name: String) -> SkillInstance:
+	for instance in unit.skills().get_skills():
 		if instance.skill_data.skill_name == skill_name:
 			return instance
 	return null

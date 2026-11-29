@@ -610,8 +610,8 @@ func _check_skill_check_rows_show_a_number() -> void:
 	# — rather than any placeholder. If choice_row.gd or DialogueFormat
 	# ever show a DIFFERENT number than what SkillCalculator actually
 	# computed, this is the check that catches it.
-	var trained_level: int = SkillCalculator.get_skill_level(trained_actor, "Persuasion").skill_level
-	var untrained_level: int = SkillCalculator.get_skill_level(untrained_actor, "Persuasion").skill_level
+	var trained_level: int = SkillCalculator.get_skill_level(trained_actor.character, "Persuasion").skill_level
+	var untrained_level: int = SkillCalculator.get_skill_level(untrained_actor.character, "Persuasion").skill_level
 
 	var single_choice: Array[DialogueChoice] = [choice]
 

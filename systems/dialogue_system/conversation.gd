@@ -344,7 +344,7 @@ func find_assisting_companion(skill_name: String) -> Unit:
 		if token == "player" or token == "npc":
 			continue
 		var companion: Unit = cast[token] as Unit
-		if is_instance_valid(companion) and SkillCalculator.get_skill_level(companion, skill_name).can_use_skill:
+		if is_instance_valid(companion) and SkillCalculator.get_skill_level(companion.character, skill_name).can_use_skill:
 			return companion
 	return null
 
@@ -356,7 +356,7 @@ func check_target(skill_name: String) -> Dictionary:
 	var actor: Unit = cast.get("player") as Unit
 	if not is_instance_valid(actor):
 		return {"result": null, "target": 0, "assistant": null}
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(actor, skill_name)
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(actor.character, skill_name)
 	var assistant: Unit = find_assisting_companion(skill_name)
 	return {
 		"result": result,

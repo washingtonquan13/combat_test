@@ -42,10 +42,10 @@ func _run() -> void:
 	await _wait(2.0)
 	_check("both sets on the hotbar", _names() == ["Swing", "Thrust", "Shield Bash", "Shoot"])
 	var shoot: Ability = _attack("Shoot")
-	var row: AttackRow = shoot.effects[0].row_for(_hero)
+	var row: AttackRow = shoot.effects[0].row_for(_hero.character)
 	_say("Longbow: %s from its own ST 11 (hero ST %d), Acc +3, ½D 20, Max 40"
-		% [row.describe_damage(_hero), floori(_hero.get_stat(StatIds.ST))])
-	_check("bow rolls from its own ST", row.describe_damage(_hero).begins_with("1d+1"))
+		% [row.describe_damage(_hero.character), floori(_hero.get_stat(StatIds.ST))])
+	_check("bow rolls from its own ST", row.describe_damage(_hero.character).begins_with("1d+1"))
 	await _wait(3.0)
 	await _fire(shoot, near, "Shoot the near dummy (8)")
 	var near_expected: float = shoot.effects[0].expected_damage(_hero, near)

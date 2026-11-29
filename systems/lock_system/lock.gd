@@ -55,7 +55,7 @@ static func find_on(node: Node) -> Lock:
 
 ## The picker's Lockpicking, or -1 if they can't use the skill at all.
 static func skill_of(picker: Unit) -> int:
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(picker, SKILL)
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(picker.character, SKILL)
 	return result.skill_level if result.can_use_skill else -1
 
 

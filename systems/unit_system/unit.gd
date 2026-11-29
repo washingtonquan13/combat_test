@@ -2093,6 +2093,16 @@ func _bind_character(c: Character) -> void:
 	# them into one deferred loadout_changed, as before.
 	c.loadout_changed.connect(_queue_loadout_changed)
 	c.equipment_changed.connect(_relay_equipment_changed)
+	c.toggles_changed.connect(_relay_toggles_changed)
+
+
+func _relay_toggles_changed() -> void:
+	toggles_changed.emit(self)
+
+
+## The sheet side of combat: see CharacterCombatMath.
+func _math() -> CharacterCombatMath:
+	return _character().combat_math()
 
 
 func _relay_stat_changed(id: StringName) -> void:
@@ -2217,7 +2227,7 @@ func set_weapons_sheathed(value: bool) -> void:
 
 ## See UnitCombat.weapon_set_of().
 func weapon_set_of(ability: Ability) -> int:
-	return _combat.weapon_set_of(ability) if _combat else -1
+	return _math().weapon_set_of(ability)
 
 
 func set_abilities(value: Array[Ability]) -> void:
@@ -2289,12 +2299,12 @@ func _emit_loadout_changed() -> void:
 
 ## See UnitCombat.combat_abilities().
 func combat_abilities() -> Array[Ability]:
-	return _combat.combat_abilities()
+	return _math().combat_abilities()
 
 
 ## See UnitCombat.attack_rows().
 func attack_rows(kind: AttackRow.Kind) -> Array[AttackRow]:
-	return _combat.attack_rows(kind)
+	return _math().attack_rows(kind)
 
 
 ## See UnitCombat.attack_hits().
@@ -2304,22 +2314,22 @@ func attack_hits() -> int:
 
 ## See UnitCombat.shots_left().
 func shots_left(ability: Ability) -> int:
-	return _combat.shots_left(ability)
+	return _math().shots_left(ability)
 
 
 ## See UnitCombat.reload_all().
 func reload_all() -> int:
-	return _combat.reload_all()
+	return _math().reload_all()
 
 
 ## See UnitCombat.block_target().
 func block_target() -> int:
-	return _combat.block_target()
+	return _math().block_target()
 
 
 ## See UnitCombat.dodge_target().
 func dodge_target() -> int:
-	return _combat.dodge_target()
+	return _math().dodge_target()
 
 
 ## See UnitCombat.defense_against().
@@ -2329,26 +2339,26 @@ func defense_against(target: Unit, ability: Ability) -> Dictionary:
 
 ## See UnitCombat.parry_target().
 func parry_target(attacker: Unit = null) -> int:
-	return _combat.parry_target(attacker)
+	return _math().parry_target(attacker.character if attacker else null, _unit_combat().parries)
 
 
 ## See UnitCombat.dodge_parts() and its siblings — the defenses'
 ## breakdowns for the character sheet's tooltips.
 func dodge_parts() -> Array[Dictionary]:
-	return _combat.dodge_parts()
+	return _math().dodge_parts()
 
 
 func parry_parts(attacker: Unit = null) -> Array[Dictionary]:
-	return _combat.parry_parts(attacker)
+	return _math().parry_parts(attacker.character if attacker else null, _unit_combat().parries)
 
 
 func block_parts() -> Array[Dictionary]:
-	return _combat.block_parts()
+	return _math().block_parts()
 
 
 ## See UnitCombat.holds_shield().
 func holds_shield() -> bool:
-	return _combat.holds_shield()
+	return _math().holds_shield()
 
 
 func alignment_category() -> int:
@@ -2405,7 +2415,7 @@ func roll_vs(target_number: int, rng: RandomNumberGenerator = null) -> Dictionar
 
 
 func attack_skill() -> int:
-	return _combat.attack_skill()
+	return _math().attack_skill()
 
 
 ## See UnitCombat.hit_chance / to_hit_target / can_dodge.
@@ -2434,7 +2444,7 @@ func status_land_chance(effect: StatusEffect, source: Unit) -> float:
 
 
 func default_ability() -> Ability:
-	return _combat.default_ability()
+	return _math().default_ability()
 
 
 ## ST-derived swing/thrust damage — see UnitCombat.roll_damage/
@@ -2442,58 +2452,58 @@ func default_ability() -> Ability:
 ## flat addition (an ability's authored bonus, or an equipped weapon's
 ## damage_bonus) — pass 0 for this unit's bare capability.
 func roll_damage(damage_type: UnitCombat.DamageType, bonus: int, st: int = 0) -> int:
-	return _combat.roll_damage(damage_type, bonus, st)
+	return _math().roll_damage(damage_type, bonus, st)
 
 
 func describe_damage(damage_type: UnitCombat.DamageType, bonus: int, st: int = 0) -> String:
-	return _combat.describe_damage(damage_type, bonus, st)
+	return _math().describe_damage(damage_type, bonus, st)
 
 
 func max_damage(damage_type: UnitCombat.DamageType, bonus: int, st: int = 0) -> int:
-	return _combat.max_damage(damage_type, bonus, st)
+	return _math().max_damage(damage_type, bonus, st)
 
 
 ## Expected value of roll_damage() without rolling — see UnitCombat.
 ## expected_damage's own doc comment (AiScorer's reason for existing).
 func expected_damage(damage_type: UnitCombat.DamageType, bonus: int, target: Unit = null, wound_type: DamageResolver.WoundType = DamageResolver.WoundType.CRUSHING, armor_divisor: float = 1.0, location: HitLocation = null, st: int = 0) -> float:
-	return _combat.expected_damage(damage_type, bonus, target, wound_type, armor_divisor, location, st)
+	return _math().expected_damage(damage_type, bonus, target, wound_type, armor_divisor, location, st)
 
 
 ## See UnitCombat's Toggles section.
 func is_toggled(toggle: Ability) -> bool:
-	return _unit_combat().is_toggled(toggle)
+	return _math().is_toggled(toggle)
 
 
 func set_toggled(toggle: Ability, on: bool) -> void:
-	_unit_combat().set_toggled(toggle, on)
+	_math().set_toggled(toggle, on)
 
 
 func aim() -> Ability:
-	return _combat.aim()
+	return _math().aim()
 
 
 func set_aim(toggle: Ability, notify: bool = true) -> void:
-	_combat.set_aim(toggle, notify)
+	_math().set_aim(toggle, notify)
 
 
 func hit_location_for(ability: Ability) -> HitLocation:
-	return _combat.hit_location_for(ability)
+	return _math().hit_location_for(ability)
 
 
 func toggle_level(toggle: Ability) -> int:
-	return _combat.toggle_level(toggle)
+	return _math().toggle_level(toggle)
 
 
 func set_toggle_level(toggle: Ability, level: int) -> void:
-	_combat.set_toggle_level(toggle, level)
+	_math().set_toggle_level(toggle, level)
 
 
 func deceptive_level() -> int:
-	return _combat.deceptive_level()
+	return _math().deceptive_level()
 
 
 func set_deceptive_level(level: int, notify: bool = true) -> void:
-	_combat.set_deceptive_level(level, notify)
+	_math().set_deceptive_level(level, notify)
 
 
 ## Also a coroutine now, same as UnitCombat.use_ability() — it has to
