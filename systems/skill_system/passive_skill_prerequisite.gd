@@ -35,22 +35,22 @@ const SCRIPT_WORDS: PackedStringArray = ["passive"]
 @export var flag_name: String = ""
 
 
-func is_satisfied(unit: Unit) -> bool:
-	return _check(unit, null)
+func is_satisfied(character: Character) -> bool:
+	return _check(character, null)
 
 
 ## Inside a conversation the roll uses that conversation's own dice, so a
 ## test that pins the seed pins this roll too.
 func is_satisfied_in(c: Conversation) -> bool:
-	return _check(c.cast.get("player") as Unit, c.rng)
+	return _check(c.character_of("player"), c.rng)
 
 
-func _check(unit: Unit, rng: RandomNumberGenerator) -> bool:
+func _check(character: Character, rng: RandomNumberGenerator) -> bool:
 	if FlagManager.has_flag(flag_name):
 		return FlagManager.get_flag(flag_name)
 
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(unit.character, skill_name)
-	var passed: bool = result.can_use_skill and unit.roll_vs(result.skill_level, rng).success
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(character, skill_name)
+	var passed: bool = result.can_use_skill and SuccessRoll.roll_vs(result.skill_level, rng).success
 	FlagManager.set_flag(flag_name, passed)
 	return passed
 

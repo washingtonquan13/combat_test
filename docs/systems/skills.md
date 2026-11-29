@@ -4,7 +4,7 @@
 **Autoloads owned:** none.
 
 ## Purpose
-GURPS-style skills: a shared `Skill` definition (controlling attribute, difficulty, defaults, learned_only) (`skill.gd:14-33`), a per-unit `SkillInstance` Node holding levels purchased (`skill_instance.gd:22-32`), and a stateless `SkillCalculator` that returns the effective level with defaults and the Rule of 20 (`skill_calculator.gd:31-72`). `PrerequisiteRule` and subclasses are the boolean condition language reused by dialogue/negotiation (`prerequisite_rule.gd:17-28`). NOT responsible for: rolling (`Unit.roll_vs`), character-creation point buys (`character_creation.gd`), dialogue check flow (`conversation.gd:339-371`), saving (PartyManager).
+GURPS-style skills: a shared `Skill` definition (controlling attribute, difficulty, defaults, learned_only) (`skill.gd:14-33`), a per-unit `SkillInstance` Node holding levels purchased (`skill_instance.gd:22-32`), and a stateless `SkillCalculator` that returns the effective level with defaults and the Rule of 20 (`skill_calculator.gd:31-72`). `PrerequisiteRule` and subclasses are the boolean condition language reused by dialogue/negotiation (`prerequisite_rule.gd:17-28`). NOT responsible for: rolling (`SuccessRoll.roll_vs`), character-creation point buys (`character_creation.gd`), dialogue check flow (`conversation.gd:339-371`), saving (PartyManager).
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
@@ -18,18 +18,18 @@ GURPS-style skills: a shared `Skill` definition (controlling attribute, difficul
 Three representations of "a unit's skills" that must be copied by hand:
 - `SkillInstance` nodes (runtime truth, `unit_skills.gd:30-35`);
 - `PartyMemberData.skills` (`party_member_data.gd:86`), captured from instances at `party_manager.gd:396-400` and re-spawned into instances at `party_manager.gd:745-750`;
-- `UnitDefinition.skills`, materialized into instances only when the Character's `Skills` node is empty (`unit.gd:1067-1084`).
+- `UnitDefinition.skills`, materialized into instances once the Character enters the tree (`Character._apply_definition_skills`, armed by `apply_definition`), only when its `Skills` node is still empty, so scene-authored SkillInstances win. `Character.apply_record` clears the node first, so a record's skills replace the definition's.
 - `SkillDatabase._catalog` caches the folder scan (`skill_database.gd:51-57`).
 
 ## Public surface
 - **Calls in**
   - `SkillCalculator.get_skill_level(character, name)` takes a `Character`, not a Unit, so a skill reads the same with no body; Unit callers pass `unit.character`. Callers: `CharacterCombatMath.attack_skill` ("Basic Attack" = to-hit), `detection_manager.gd` ("Stealth"), `conversation.gd`, `quick_contest_choice.gd`, `lock.gd`, `terminal_hack.gd`, `ui/party_overview.gd`, `skill_prerequisite.gd`, `passive_skill_prerequisite.gd`.
   - `SkillDatabase.find(name)` — `skill_calculator.gd:36`, `party_manager.gd:668`, `character_creation.gd:434`. `get_all()` — UI lists.
-  - `PrerequisiteRule.is_satisfied(unit)` / `is_satisfied_in(conversation)` — `conversation.gd:371` (choice prerequisites).
+  - `PrerequisiteRule.is_satisfied(character: Character)` / `is_satisfied_in(conversation)` (conversation callers resolve cast tokens through `Conversation.character_of`, which takes a Unit or a bodiless Character) — `conversation.gd:371` (choice prerequisites).
 - **Signals out:** none. **Signals in:** none.
 
 ## Depends on
-- `Unit.get_attribute_value` (`skill_calculator.gd:42,85`, `attribute_prerequisite.gd:11`), `Unit.get_skills` (`skill_calculator.gd:93`), `Unit.roll_vs` (`passive_skill_prerequisite.gd:50`), `alignment_category/tendency_category` (`alignment_prerequisite.gd:30`).
+- `Character.stats().get_value` (`skill_calculator.gd:44,91`, `attribute_prerequisite.gd:18`), `Character.skills()` (`skill_calculator.gd`), the static `SuccessRoll.roll_vs` (`passive_skill_prerequisite.gd:53`; `Unit.roll_vs` only forwards to it), `Character.alignment_rules()` (`alignment_prerequisite.gd`). No prerequisite needs a body.
 - `FlagManager` — `flag_prerequisite.gd:22`, `passive_skill_prerequisite.gd:46-51`.
 - `CurrencyManager.has_gold` — `gold_prerequisite.gd:16`, `negotiated_gold_prerequisite.gd:19`.
 - `Conversation.cast/vars/rng` — `prerequisite_rule.gd:28`, `mood_prerequisite.gd:21`, `passive_skill_prerequisite.gd:42`.
@@ -44,7 +44,7 @@ Three representations of "a unit's skills" that must be copied by hand:
 - A passive check is rolled once and then frozen in a flag forever (`passive_skill_prerequisite.gd:46-51`); an empty `flag_name` would make every such check share the key `""`.
 
 ## Lifecycle
-- `SkillInstance` nodes are created with the unit scene, from `UnitDefinition.skills` (`unit.gd:1067-1084`), or from a party record at spawn (`party_manager.gd:745-750`); freed with the unit.
+- `SkillInstance` nodes are created with the unit scene, from `UnitDefinition.skills` (`Character.apply_definition`), or from a party record at spawn (`party_manager.gd:745-750`); freed with the unit.
 - Save: party members only, by name (`party_manager.gd:513-518`). Load: `SkillDatabase.find(skill_name)`, unknown names silently skipped (`party_manager.gd:668-670`, no warning, unlike abilities at `:654`). Non-party units are rebuilt from their definition.
 - No behavior on combat start/end, travel, cutscene. Dialogue reads skills through prerequisites/checks only.
 

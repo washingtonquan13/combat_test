@@ -13,7 +13,13 @@ extends DialogueEffect
 
 
 func apply(c: Conversation) -> void:
-	(c.cast.get("player") as Unit).take_damage(amount)
+	# Damage lands on a body. A talk on the map has none, so nothing is
+	# paid there; authored map trees should not offer this cost.
+	var actor: Unit = c.cast.get("player") as Unit
+	if actor == null:
+		push_warning("SacrificeHpEffect: no body to take damage (a talk on the map?)")
+		return
+	actor.take_damage(amount)
 
 
 func cost_tag(_c: Conversation) -> String:

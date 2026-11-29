@@ -95,6 +95,9 @@ var active_weapon_set: int = 0
 ## The UnitDefinition this character was built from. Unit.definition
 ## forwards here; its setter still does the cascade.
 var definition: UnitDefinition
+## Set by apply_definition, cleared once its skills are handed out. See
+## _apply_definition_skills.
+var _definition_skills_pending: bool = false
 
 
 ## The name to show: the authored one, else the body's node name, the
@@ -205,6 +208,46 @@ func apply_definition(value: UnitDefinition) -> void:
 	injury_divisor = value.injury_divisor
 	alignment = value.alignment
 	tendency = value.tendency
+	_definition_skills_pending = true
+	if is_inside_tree():
+		_apply_definition_skills()
+
+
+## The definition's skills wait until this character is in the tree. A
+## scene authors SkillInstance children after the definition setter has
+## already run, and those authored ones win, as do a restored record's.
+## Only onto a character with none: a
+## species change keeps what was trained.
+func _ready() -> void:
+	_apply_definition_skills()
+
+
+func _apply_definition_skills() -> void:
+	if not _definition_skills_pending or definition == null:
+		return
+	_definition_skills_pending = false
+	if not skills().get_skills().is_empty():
+		return
+	for record in definition.skills:
+		if record == null or record.skill == null:
+			continue
+		var instance := SkillInstance.new()
+		instance.skill_data = record.skill
+		instance.levels_purchased = record.levels_purchased
+		get_node("Skills").add_child(instance)
+
+
+## The name a conversation's cast and a .dlg's [present ...] call this
+## character by: the definition's id, else its file's basename, else the
+## display name. Body-free, so a companion is the same token whether it
+## is standing in an area or travelling on the map.
+func token() -> String:
+	if definition:
+		if definition.id != "":
+			return definition.id
+		if definition.resource_path != "":
+			return definition.resource_path.get_file().get_basename()
+	return get_display_name()
 
 
 # --- Records ---------------------------------------------------------
@@ -264,6 +307,11 @@ func apply_record(record: PartyMemberData) -> void:
 	abilities = record.abilities.duplicate()
 	custom_slots = record.custom_slots.duplicate()
 	active_weapon_set = clampi(record.active_weapon_set, 0, EquipSlot.WEAPON_SETS.size() - 1)
+	# The record's skills replace the definition's, never add to them.
+	var home: Node = get_node("Skills")
+	for old in home.get_children():
+		home.remove_child(old)
+		old.queue_free()
 	for skill_record in record.skills:
 		var instance := SkillInstance.new()
 		instance.skill_data = skill_record.skill

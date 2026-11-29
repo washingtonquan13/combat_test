@@ -18,6 +18,10 @@ extends DialogueEffect
 func apply(c: Conversation) -> void:
 	var actor: Unit = c.cast.get("player") as Unit
 	var target: Unit = c.cast.get("npc") as Unit
+	# A fight needs bodies on a battlefield; a talk on the map has neither.
+	if actor == null or target == null:
+		push_warning("TriggerCombatEffect: the cast has no bodies (a talk on the map?)")
+		return
 	# Same escalation FactionRelations expects any provoked hostility to
 	# go through (see UnitCombat._maybe_trigger_combat) — without this,
 	# the two combatants would share a turn_order for this fight but

@@ -11,6 +11,6 @@ extends PrerequisiteRule
 @export var min_value: int
 
 
-func is_satisfied(unit: Unit) -> bool:
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(unit.character, skill_name)
+func is_satisfied(character: Character) -> bool:
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(character, skill_name)
 	return result.can_use_skill and result.skill_level >= min_value

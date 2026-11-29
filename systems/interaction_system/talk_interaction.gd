@@ -52,24 +52,25 @@ func execute(actor: Unit, target) -> void:
 ## "player"/"npc" stay reserved exactly as before — every existing
 ## dialogue tree already keys on those two tokens, and actor is always
 ## the one initiating, unit_target always who they clicked. Beyond that,
-## every OTHER present party member gets added under their own unit
-## name (party_panel.gd's own is_player_controlled()+summoned_by==null
-## filter for "core roster", so a summoned creature never gets treated
-## as a conversation participant) — this is the entire fix for the
-## two-token-only gap named in dialogue_system_bg3_gap_analysis.md.
-## Conversation.cast is just a generic String->Unit dict; nothing about
-## it enforces exactly two entries. So a dialogue author can write
-## DialogueNode.speaker (or a future companion-reaction choice) as an
-## exact unit name, e.g. "ElfRanger", and DialogueStaging/
-## dialogue_overlay.gd resolve it for free — both look tokens up via
-## cast.get(token) generically, keyed
-## by actual node name rather than a synthetic index so it stays legible
-## to whoever's authoring the .tres and stable across roster changes.
+## every OTHER present party member gets added under their Character's
+## token (Character.token: the definition id, e.g. "elf_ranger"), using
+## party_panel.gd's own is_player_controlled()+summoned_by==null filter
+## for "core roster", so a summoned creature never gets treated as a
+## conversation participant. Conversation.cast is a generic token dict;
+## nothing about it enforces exactly two entries. So a dialogue author
+## can write DialogueNode.speaker or a [present ...] gate as that token,
+## and DialogueStaging/dialogue_overlay.gd resolve it for free. The token
+## is body-free, so the same name works for a companion travelling on
+## the map. Two members built from one definition would share a token;
+## the second keeps its node name instead.
 func _build_participants(actor: Unit, unit_target: Unit) -> Dictionary:
 	var participants: Dictionary = {"player": actor, "npc": unit_target}
 	if PartyManager.leader:
 		participants["leader"] = PartyManager.leader
 	for unit in UnitQuery.core_party_units(actor.get_tree()):
 		if unit != actor:
-			participants[unit.name] = unit
+			var key: String = unit.character.token()
+			if participants.has(key):
+				key = String(unit.name)
+			participants[key] = unit
 	return participants

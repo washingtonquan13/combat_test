@@ -85,7 +85,7 @@ func _check_waits() -> void:
 	d.clear_events()
 	_start(true)
 	check("setup: Persuasion can be attempted by a blank unit", d.can_attempt(ada, "Persuasion"))
-	check("a present companion who can use the skill assists", d.assistant_for("Persuasion") == cato)
+	check("a present companion who can use the skill assists", d.assistant_for("Persuasion") == cato.character)
 	var target: int = d.skill_target(ada, "Persuasion") + d.assist_bonus()
 	check("the assist is a flat +1", d.assist_bonus() == 1)
 

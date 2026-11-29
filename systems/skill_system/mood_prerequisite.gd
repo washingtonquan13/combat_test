@@ -13,7 +13,7 @@ extends PrerequisiteRule
 @export var minimum_mood: int = 0
 
 
-func is_satisfied(_unit: Unit) -> bool:
+func is_satisfied(_character: Character) -> bool:
 	return false
 
 

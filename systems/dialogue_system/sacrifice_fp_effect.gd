@@ -15,6 +15,9 @@ func apply(c: Conversation) -> void:
 	if amount <= 0:
 		return
 	var actor: Unit = c.cast.get("player") as Unit
+	if actor == null:
+		push_warning("SacrificeFpEffect: no body to spend FP (a talk on the map?)")
+		return
 	actor.set_pool(StatIds.FP, maxi(actor.get_pool(StatIds.FP) - amount, 0))
 	SystemLog.print("%s spends %d FP." % [LogFormat.unit_name(actor), amount])
 

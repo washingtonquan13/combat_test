@@ -12,5 +12,5 @@ extends PrerequisiteRule
 @export var minimum_amount: int = 0
 
 
-func is_satisfied(_unit: Unit) -> bool:
+func is_satisfied(_character: Character) -> bool:
 	return CurrencyManager.has_gold(minimum_amount)

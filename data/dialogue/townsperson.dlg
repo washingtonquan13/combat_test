@@ -17,7 +17,6 @@ npc: What did you want to know?  #neutral  #line:4a272e
 
 
 == quest_intro
-before: [present DwarfFighter] -> quest_intro_dwarf_reaction
 npc: You mean the raids.  #frown  #line:d3c313
 npc: Bandits. Deserters and debtors off the trade road, mostly. Quick and mean.  #line:123bd0
 npc: But someone's pulled them together now. A captain, they call him. Hard man, giving the orders.  #close  #line:4fc078
@@ -31,11 +30,6 @@ npc: It's gotten worse these past few months.  #line:f508e8
     -> hub
 * [Dark] Rough. But that's not really my problem.  #line:eec54c
     -> hub
-
-
-== quest_intro_dwarf_reaction
-DwarfFighter: Whatever's got her this rattled, we should hear her out.  #frown  #line:f2dd1e
--> quest_intro
 
 
 == quest_details

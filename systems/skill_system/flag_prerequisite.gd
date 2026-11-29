@@ -21,7 +21,7 @@ const SCRIPT_WORDS: PackedStringArray = ["flag", "noflag"]
 @export var requires_absent: bool = false
 
 
-func is_satisfied(_unit: Unit) -> bool:
+func is_satisfied(_character: Character) -> bool:
 	var flag_set: bool = FlagManager.has_flag(flag_name)
 	return not flag_set if requires_absent else flag_set
 

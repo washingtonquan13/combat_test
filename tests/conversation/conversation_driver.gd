@@ -626,8 +626,9 @@ func dice_waiting() -> bool:
 	return _dice_open > 0
 
 
-## The companion a check would take the assist bonus from, or null.
-func assistant_for(skill_name: String) -> Unit:
+## The companion a check would take the assist bonus from, or null: the
+## Character, whose body is the Unit when they are standing in the area.
+func assistant_for(skill_name: String) -> Character:
 	var c: Conversation = Conversations.current
 	return c.find_assisting_companion(skill_name) if c else null
 

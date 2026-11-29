@@ -183,9 +183,9 @@ extends Resource
 ## already a Resource, and already what a party snapshot round-trips. Two
 ## shapes for one fact is how they drift.
 ##
-## Applied in Unit._ready rather than in the definition cascade, because a
-## SkillInstance has to be reparented by UnitSkills and that does not exist
-## until _ready. See Unit._apply_definition_skills.
+## Applied by Character.apply_definition, and only to a character with no
+## skills yet; a record restored on top (Character.apply_record) replaces
+## them.
 @export var skills: Array[PartySkillRecord] = []
 
 @export_group("Negotiation")
@@ -206,10 +206,14 @@ extends Resource
 ## Unit.resolve_dialogue_root(), the pattern this mirrors exactly,
 ## including being asked in the conversation the root is for.
 func resolve_negotiation_root(c: Conversation) -> DialogueNode:
-	for option in negotiation_options:
-		if not option.prerequisite or option.prerequisite.is_satisfied_in(c):
-			return option.node_in(NegotiateInteraction.CONVERSATIONS_DIR)
-	return null
+	return DialogueRootOption.first_in(negotiation_options, c, NegotiateInteraction.CONVERSATIONS_DIR)
+
+
+## First dialogue_options entry that applies in c, null if none does: the
+## definition's own answer, for a character with no body to have copied
+## the options onto (a body answers through Unit.resolve_dialogue_root).
+func resolve_dialogue_root(c: Conversation) -> DialogueNode:
+	return DialogueRootOption.first_in(dialogue_options, c, Conversation.DIALOGUE_DIR)
 
 
 ## This species' full behavior list — the archetype's behaviors first,

@@ -6,5 +6,5 @@ extends PrerequisiteRule
 @export var gear_data: GearItem
 
 
-func is_satisfied(_unit: Unit) -> bool:
+func is_satisfied(_character: Character) -> bool:
 	return PartyManager.inventory.has(gear_data)

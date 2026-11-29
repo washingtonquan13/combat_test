@@ -26,7 +26,19 @@ extends DialogueChoice
 
 func _resolve_next_node_id(c: Conversation) -> String:
 	if returns_to_root:
-		var npc: Unit = c.cast.get("npc") as Unit
-		var root: DialogueNode = npc.resolve_dialogue_root(c) if is_instance_valid(npc) else null
+		var root: DialogueNode = _root_of_npc(c)
 		return root.id if root else ""
 	return next_node_id
+
+
+## The NPC's current root: a body answers from its own dialogue_options
+## (which a scene may author per unit), a bodiless Character on the map
+## from its definition's.
+static func _root_of_npc(c: Conversation) -> DialogueNode:
+	var npc: Variant = c.cast.get("npc")
+	if npc is Unit and is_instance_valid(npc):
+		return (npc as Unit).resolve_dialogue_root(c)
+	var character: Character = c.character_of("npc")
+	if character and character.definition:
+		return character.definition.resolve_dialogue_root(c)
+	return null

@@ -19,10 +19,9 @@ extends DialogueChoice
 
 
 func _resolve_next_node_id(c: Conversation) -> String:
-	var actor: Unit = c.cast.get("player") as Unit
-	var npc: Unit = c.cast.get("npc") as Unit
+	var npc: Character = c.character_of("npc")
 	var check: Dictionary = c.check_target(skill_name)
-	var npc_result: SkillCheckResult = SkillCalculator.get_skill_level(npc.character, npc_skill_name)
+	var npc_result: SkillCheckResult = SkillCalculator.get_skill_level(npc, npc_skill_name)
 
 	# An NPC with no way to use their side's skill still gets a real
 	# roll against target 0 rather than auto-losing — a natural 3 or 4
@@ -35,8 +34,8 @@ func _resolve_next_node_id(c: Conversation) -> String:
 	# opposed check doesn't reveal the NPC's roll visually any more than an
 	# attack roll reveals an enemy's exact defenses; their result still
 	# fully counts, just via the text readout below, not the dice).
-	var actor_roll: Dictionary = actor.roll_vs(check.target, c.rng)
-	var npc_roll: Dictionary = npc.roll_vs(npc_target, c.rng)
+	var actor_roll: Dictionary = SuccessRoll.roll_vs(check.target, c.rng)
+	var npc_roll: Dictionary = SuccessRoll.roll_vs(npc_target, c.rng)
 	await c.show(&"dice", {"skill": skill_name, "roll": actor_roll})
 	if c.ended:
 		return ""

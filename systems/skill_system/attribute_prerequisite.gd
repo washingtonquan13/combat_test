@@ -14,5 +14,5 @@ func _validate_property(property: Dictionary) -> void:
 		StatDatabase.suggest_ids(property)
 
 
-func is_satisfied(unit: Unit) -> bool:
-	return unit.get_attribute_value(attribute_name) >= min_value
+func is_satisfied(character: Character) -> bool:
+	return floori(character.stats().get_value(attribute_name)) >= min_value

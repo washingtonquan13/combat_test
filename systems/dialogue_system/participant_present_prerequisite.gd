@@ -2,8 +2,8 @@ class_name ParticipantPresentPrerequisite
 extends PrerequisiteRule
 ## Requires a specific participant to be present in the CURRENT
 ## conversation — see Conversation.cast, which talk_interaction.gd
-## populates with every present party member keyed by their own unit
-## name (see _build_participants). Gates a
+## populates with every present party member keyed by their Character's
+## token, the definition id (see _build_participants). Gates a
 ## companion-specific line/reaction on "is so-and-so actually here to
 ## react to this," e.g. banter that only makes sense with a given party
 ## composition.
@@ -30,7 +30,7 @@ const SCRIPT_WORDS: PackedStringArray = ["present"]
 @export var participant_token: String = ""
 
 
-func is_satisfied(_unit: Unit) -> bool:
+func is_satisfied(_character: Character) -> bool:
 	return false
 
 
@@ -38,9 +38,9 @@ func is_satisfied_in(c: Conversation) -> bool:
 	return c.cast.has(participant_token)
 
 
-## "present DwarfFighter"
+## "present elf_ranger"
 func read_script(_word: String, args: PackedStringArray, _where: String) -> String:
 	if args.size() != 1:
-		return "'present' is followed by one participant, like 'present DwarfFighter'."
+		return "'present' is followed by one participant, like 'present elf_ranger'."
 	participant_token = args[0]
 	return ""

@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ##     // The townsperson. Node ids are "<file name>_<node name>".
 ##     == quest_intro
-##     before: [present DwarfFighter] -> quest_intro_dwarf_reaction
+##     before: [present elf_ranger] -> quest_intro_ranger_reaction
 ##     npc: You mean the raids.
 ##     npc: Goblins, mostly. Small bands, quick and mean.      #close
 ##     ~ She looks away.

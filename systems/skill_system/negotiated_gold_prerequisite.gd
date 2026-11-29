@@ -15,7 +15,7 @@ extends PrerequisiteRule
 const SCRIPT_WORDS: PackedStringArray = ["can_pay_gold"]
 
 
-func is_satisfied(_unit: Unit) -> bool:
+func is_satisfied(_character: Character) -> bool:
 	return false
 
 

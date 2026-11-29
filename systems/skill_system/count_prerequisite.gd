@@ -15,11 +15,11 @@ extends PrerequisiteRule
 @export var subrules: Array[PrerequisiteRule] = []
 
 
-func is_satisfied(unit: Unit) -> bool:
+func is_satisfied(character: Character) -> bool:
 	var needed: int = subrules.size() if required_count < 0 else required_count
 	var satisfied: int = 0
 	for rule in subrules:
-		if rule.is_satisfied(unit):
+		if rule.is_satisfied(character):
 			satisfied += 1
 			if satisfied >= needed:
 				return true

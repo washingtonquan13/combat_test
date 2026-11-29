@@ -125,7 +125,7 @@ static func skill_verdict(roll: Dictionary) -> String:
 ## wants them colored. roll is the full SuccessRoll.roll_vs() Dictionary,
 ## so a critical success/failure is named rather than dropped. assistant
 ## is whoever's assist bonus applied, credited by name.
-static func skill_result(skill_name: String, roll: Dictionary, assistant: Unit = null) -> String:
+static func skill_result(skill_name: String, roll: Dictionary, assistant: Character = null) -> String:
 	var assist_note: String = " (%s helped)" % assistant.get_display_name() if assistant else ""
 	return "%s at a %s check%s — rolled %d vs target %d" % [
 		skill_verdict(roll), skill_name, assist_note, roll.roll, roll.target

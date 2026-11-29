@@ -1,7 +1,7 @@
 class_name SkillCheckChoice
 extends DialogueChoice
 ## A response gated behind a skill roll — resolves via the real skill
-## system (SkillCalculator + Unit.roll_vs) instead of the old GURPS-
+## system (SkillCalculator + SuccessRoll) instead of the old GURPS-
 ## project version's hardcoded trait dictionary, which was never wired
 ## to an actual character at all.
 ##
@@ -22,18 +22,17 @@ extends DialogueChoice
 
 
 func _resolve_next_node_id(c: Conversation) -> String:
-	var actor: Unit = c.cast.get("player") as Unit
 	var check: Dictionary = c.check_target(skill_name)
 	var result: SkillCheckResult = check.result
 	if result == null or not result.can_use_skill:
 		c.record("", "(%s has no way to attempt this.)" % skill_name)
 		return failure_node_id
 
-	var assistant: Unit = check.assistant
+	var assistant: Character = check.assistant
 	# The roll is fully decided right here, on the conversation's own dice,
 	# before anything is shown — the dice presenter only ever plays back a
 	# result that's already final, never determines one.
-	var roll: Dictionary = actor.roll_vs(check.target, c.rng)
+	var roll: Dictionary = SuccessRoll.roll_vs(check.target, c.rng)
 	await c.show(&"dice", {"skill": skill_name, "roll": roll})
 	if c.ended:
 		return ""

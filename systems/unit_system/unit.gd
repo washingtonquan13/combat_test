@@ -990,8 +990,6 @@ func _ready() -> void:
 	if not _pending_state.is_empty():
 		_apply_pending_state()
 
-	_apply_definition_skills()
-
 	_action_state.became_idle.connect(func(): became_idle.emit())
 	_selection.hover_started.connect(func(): hover_started.emit(self))
 	_selection.hover_ended.connect(func(): hover_ended.emit(self))
@@ -1150,10 +1148,7 @@ func get_interactions(actor: Unit) -> Array[InteractionOption]:
 ## the live conversation — the one shared resolver both need, so neither
 ## can ever disagree about which conversation phase is current.
 func resolve_dialogue_root(c: Conversation) -> DialogueNode:
-	for option in dialogue_options:
-		if not option.prerequisite or option.prerequisite.is_satisfied_in(c):
-			return option.node_in(Conversation.DIALOGUE_DIR)
-	return null
+	return DialogueRootOption.first_in(dialogue_options, c, Conversation.DIALOGUE_DIR)
 
 
 ## Delegates to FactionRelations — see that autoload for the actual
@@ -1445,22 +1440,9 @@ func notify_movement_idle_check() -> void:
 
 ## Called by CombatManager when this unit's turn begins. Refills the move
 ## budget from the `move` stat and clears the attack flag.
-## Gives this unit the skills its definition lists, once the machinery
-## that can hold them exists.
-##
-## Not part of the definition cascade, and it cannot be: a SkillInstance is
-## a NODE that UnitSkills reparents, and UnitSkills is built in _ready —
-## while the cascade runs the moment `definition` is assigned, usually on a
-## unit that is not in the tree yet.
-##
-## Skipped entirely when the unit already has skills of its own. During the
-## migration away from hand-placed party members, a scene can still author
-## SkillInstance children directly (test_arena's wizard has three), and a
-## definition listing the same ones would hand her a second copy of each
-## rather than replacing them. The scene wins while it still has an
-## opinion; when those nodes go, the definition is all that is left.
-## Equips the items its definition lists, once UnitEquipment exists. Like
-## skills, not part of the definition cascade (that runs before _ready).
+## Equips the items its definition lists, once UnitEquipment exists. Not
+## part of the definition cascade (that runs before _ready); skills are,
+## see Character.apply_definition.
 ## A slot already filled (a save, a scene) is left alone.
 func _apply_definition_equipment() -> void:
 	if definition == null:
@@ -1483,25 +1465,6 @@ func _set_holds_anything(weapon_set: int) -> bool:
 		if get_equipped_item(hand) != null:
 			return true
 	return false
-
-
-func _apply_definition_skills() -> void:
-	if definition == null or definition.skills.is_empty():
-		return
-
-	if not _character().skills().get_skills().is_empty():
-		return
-
-	for record in definition.skills:
-		if record == null or record.skill == null:
-			continue
-		var instance := SkillInstance.new()
-		instance.skill_data = record.skill
-		instance.levels_purchased = record.levels_purchased
-		# Parented before add_skill, which reparents it — the same order
-		# PartyManager.spawn_member uses, and for the same reason.
-		add_child(instance)
-		add_skill(instance)
 
 
 ## Meters this unit can cover in one turn: Basic Move, or Air Move while

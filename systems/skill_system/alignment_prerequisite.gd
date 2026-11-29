@@ -26,6 +26,7 @@ enum Axis { ALIGNMENT, TENDENCY }
 @export_range(-1, 1, 1) var required_category: int = 0
 
 
-func is_satisfied(unit: Unit) -> bool:
-	var category: int = unit.alignment_category() if axis == Axis.ALIGNMENT else unit.tendency_category()
+func is_satisfied(character: Character) -> bool:
+	var rules: UnitAlignment = character.alignment_rules()
+	var category: int = rules.alignment_category() if axis == Axis.ALIGNMENT else rules.tendency_category()
 	return category == required_category

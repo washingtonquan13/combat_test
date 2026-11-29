@@ -27,3 +27,15 @@ func node_in(dir: String) -> DialogueNode:
 	if root or root_id == "":
 		return root
 	return Conversation.index_for(dir).find_node(root_id)
+
+
+## The node the first option in `options` opens on whose prerequisite is
+## satisfied in c (or that has none), null if none applies. The one loop
+## behind Unit.resolve_dialogue_root and UnitDefinition's dialogue and
+## negotiation resolvers, so they can never disagree about which phase is
+## current.
+static func first_in(options: Array[DialogueRootOption], c: Conversation, dir: String) -> DialogueNode:
+	for option in options:
+		if not option.prerequisite or option.prerequisite.is_satisfied_in(c):
+			return option.node_in(dir)
+	return null

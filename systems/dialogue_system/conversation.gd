@@ -50,9 +50,11 @@ const ASSIST_BONUS: int = 1
 
 const DIALOGUE_DIR: String = "res://data/dialogue"
 
-## Speaker token ("player", "npc", a companion's name) -> Unit. What a
-## DialogueNode.speaker resolves through, and what effects and
-## prerequisites read their actor from.
+## Speaker token ("player", "npc", a companion's Character.token()) -> a
+## Unit in an area, or a bodiless Character on the overworld map. What a
+## DialogueNode.speaker resolves through. Rules (prerequisites, checks,
+## alignment) read it through character_of(), which takes either; only the
+## 3D presenters, which run for &"dialogue" alone, read Units out of it.
 var cast: Dictionary = {}
 ## This conversation's variables — mood, pardon, gold, anything content
 ## wants. They die with the conversation, so nothing leaks between
@@ -290,8 +292,8 @@ func format(text: String) -> String:
 func record(speaker_token: String, text: String, extras: Dictionary = {}) -> void:
 	var speaker_name: String = ""
 	if speaker_token != "":
-		var unit: Unit = cast.get(speaker_token) as Unit
-		speaker_name = unit.get_display_name() if is_instance_valid(unit) else speaker_token.capitalize()
+		var speaker: Character = character_of(speaker_token)
+		speaker_name = speaker.get_display_name() if speaker else speaker_token.capitalize()
 	var entry: Dictionary = {
 		"speaker": speaker_token,
 		"name": speaker_name,
@@ -337,27 +339,47 @@ func detach(kind: StringName, presenter: Object) -> void:
 
 ## Present companion (or null) who can use skill_name — the assist half of
 ## a skill check. "player"/"npc" are the actor and the one being addressed,
-## not an ally offering to help. First qualifying companion wins;
-## ASSIST_BONUS doesn't stack.
-func find_assisting_companion(skill_name: String) -> Unit:
+## not an ally offering to help. The actor is skipped under every token it
+## is cast as: "leader" is often the player themself, and a member never
+## assists their own roll. First qualifying companion wins; ASSIST_BONUS
+## doesn't stack.
+func find_assisting_companion(skill_name: String) -> Character:
+	var actor: Character = character_of("player")
+	var addressed: Character = character_of("npc")
 	for token in cast:
 		if token == "player" or token == "npc":
 			continue
-		var companion: Unit = cast[token] as Unit
-		if is_instance_valid(companion) and SkillCalculator.get_skill_level(companion.character, skill_name).can_use_skill:
+		var companion: Character = character_of(token)
+		if companion == actor or companion == addressed:
+			continue
+		if companion and SkillCalculator.get_skill_level(companion, skill_name).can_use_skill:
 			return companion
 	return null
+
+
+## The rules side of whoever token names: a Unit's own Character, or the
+## Character itself when the cast holds one with no body (a talk on the
+## overworld map). Null for a token not in the cast or a freed member.
+## The one way rules read the cast, so a conversation with bodies and one
+## without are asked the same questions.
+func character_of(token: String) -> Character:
+	var member: Variant = cast.get(token)
+	if not is_instance_valid(member):
+		return null
+	if member is Unit:
+		return (member as Unit).character
+	return member as Character
 
 
 ## The acting unit's roll target for skill_name, assist included, plus the
 ## SkillCheckResult and who assisted — shared by the preview and by
 ## SkillCheckChoice/QuickContestChoice's actual roll.
 func check_target(skill_name: String) -> Dictionary:
-	var actor: Unit = cast.get("player") as Unit
-	if not is_instance_valid(actor):
+	var actor: Character = character_of("player")
+	if actor == null:
 		return {"result": null, "target": 0, "assistant": null}
-	var result: SkillCheckResult = SkillCalculator.get_skill_level(actor.character, skill_name)
-	var assistant: Unit = find_assisting_companion(skill_name)
+	var result: SkillCheckResult = SkillCalculator.get_skill_level(actor, skill_name)
+	var assistant: Character = find_assisting_companion(skill_name)
 	return {
 		"result": result,
 		"target": result.skill_level + (ASSIST_BONUS if assistant else 0),
@@ -466,7 +488,7 @@ func _check_preview(choice: DialogueChoice) -> Dictionary:
 			"attemptable": false, "is_trained": false, "assistant": ""}
 	var check: Dictionary = check_target(skill)
 	var result: SkillCheckResult = check.result
-	var assistant: Unit = check.assistant
+	var assistant: Character = check.assistant
 	return {
 		"skill": skill,
 		"hidden": false,

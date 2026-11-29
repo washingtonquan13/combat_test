@@ -53,13 +53,14 @@ extends Resource
 @export var effects: Array[DialogueEffect] = []
 
 
-## c is the conversation this choice was picked in. The acting unit is
+## c is the conversation this choice was picked in. The one acting is
 ## c.cast.player (the player-controlled participant); the one addressed is
-## c.cast.npc. Returns the id of the node to show next, "" for none.
+## c.cast.npc. Either may be a Unit or a bodiless Character (see
+## Conversation.character_of). Returns the id of the node to show next, "" for none.
 func resolve(c: Conversation) -> String:
-	var actor: Unit = c.cast.get("player") as Unit
-	if alignment_name != "":
-		actor.apply_alignment_tag(alignment_name)
+	var actor: Character = c.character_of("player")
+	if alignment_name != "" and actor:
+		actor.alignment_rules().apply_alignment_tag(alignment_name)
 		# Plain text plus a styling hint, not BBCode: the log and the
 		# SystemLog echo color the "(Lawful)" part themselves (see
 		# DialogueFormat.entry_bbcode).
@@ -75,7 +76,8 @@ func resolve(c: Conversation) -> String:
 		# is synchronous, so is_alive() already reflects the real result.
 		if c.ended:
 			return ""
-		if c.dead_end_effect != null and is_instance_valid(actor) and not actor.is_alive():
+		# Only a body can die; a Character on the map has none to lose.
+		if c.dead_end_effect != null and actor and is_instance_valid(actor.body) and not actor.body.is_alive():
 			c.dead_end_effect.apply(c)
 			return ""
 	if dialogue_line != "":
