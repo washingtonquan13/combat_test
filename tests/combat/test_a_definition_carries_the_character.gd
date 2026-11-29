@@ -111,7 +111,7 @@ func _the_scene_still_wins_while_it_has_an_opinion() -> void:
 	var authored := SkillInstance.new()
 	authored.skill_data = skill
 	authored.levels_purchased = 2
-	unit.get_node("Skills").add_child(authored)
+	unit.character.get_node("Skills").add_child(authored)
 
 	_root.add_child(unit)
 	_units.append(unit)

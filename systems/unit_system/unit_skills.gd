@@ -5,25 +5,21 @@ extends RefCounted
 ## Skills node in the unit's scene, never a slot for every skill that
 ## exists in the game, only the ones actually trained.
 ##
-## Takes over the $Skills reference at construction rather than via its
-## own @onready — Godot resolves a node's children before the node's
-## own _ready() runs, so this is safe to read the instant this
-## component is constructed, same guarantee Unit's own @onready relied
-## on before this moved.
+## Handed its Skills node at construction by the Character that owns
+## both (character.gd), which builds that node itself, so it exists
+## whether or not the character has a body or is in the tree.
 ##
 ## First component to own a scene-tree child directly — UnitEquipment
 ## deliberately leaves reparenting to EquipSlot instead. Private:
-## nothing outside Unit should reach into this directly — the original
+## nothing outside Unit and Character should reach into this directly — the original
 ## design's bug was exactly that, external code finding the container by
 ## a hardcoded get_node("Skills") string path.
 
-var _owner: Unit
 var _container: Node
 
 
-func _init(owner: Unit) -> void:
-	_owner = owner
-	_container = owner.get_node("Skills")
+func _init(container: Node) -> void:
+	_container = container
 
 
 ## Every SkillInstance this unit has actually trained.

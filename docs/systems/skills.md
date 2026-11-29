@@ -10,7 +10,7 @@ GURPS-style skills: a shared `Skill` definition (controlling attribute, difficul
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
 | Skill definitions | `data/skills/*.tres`, schema `skill.gd:21-33` | Static; referenced by `skill_name` |
-| Unit's trained skills + levels | `SkillInstance` children of the unit's `Skills` node (`unit_skills.gd:26-35`, `skill_instance.gd:22,28`) | Party members only: `skills: [{skill_name, levels_purchased}]` (`party_manager.gd:513-518`) |
+| Unit's trained skills + levels | `SkillInstance` children of the `Skills` node the unit's Character builds in `_init` (`<Unit>/Character/Skills`, character.gd; no longer authored in unit.tscn), held by `UnitSkills` (`unit_skills.gd`, `skill_instance.gd:22,28`) | Party members only: `skills: [{skill_name, levels_purchased}]` (`party_manager.gd:513-518`) |
 | Authored NPC/demon skills | `UnitDefinition.skills: Array[PartySkillRecord]` (`unit_definition.gd:161`) | Static data |
 | Passive check results | FlagManager flag named by `PassiveSkillPrerequisite.flag_name` (`passive_skill_prerequisite.gd:46-51`) | Via FlagManager |
 
@@ -18,7 +18,7 @@ GURPS-style skills: a shared `Skill` definition (controlling attribute, difficul
 Three representations of "a unit's skills" that must be copied by hand:
 - `SkillInstance` nodes (runtime truth, `unit_skills.gd:30-35`);
 - `PartyMemberData.skills` (`party_member_data.gd:86`), captured from instances at `party_manager.gd:396-400` and re-spawned into instances at `party_manager.gd:745-750`;
-- `UnitDefinition.skills`, materialized into instances only when the scene's `Skills` node is empty (`unit.gd:1067-1084`).
+- `UnitDefinition.skills`, materialized into instances only when the Character's `Skills` node is empty (`unit.gd:1067-1084`).
 - `SkillDatabase._catalog` caches the folder scan (`skill_database.gd:51-57`).
 
 ## Public surface

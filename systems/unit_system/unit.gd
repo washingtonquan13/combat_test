@@ -960,7 +960,7 @@ func _ready() -> void:
 	_unit_combat()  # a definition's advantages may have built it
 	_equipment = UnitEquipment.new(self)
 	_alignment = UnitAlignment.new(self)
-	_skills = UnitSkills.new(self)
+	_skills = _character().skills()
 	_death = UnitDeath.new(self)
 	_awareness = UnitAwareness.new(self)
 	# Relayed rather than replaced — external code (CombatManager's
@@ -1472,8 +1472,7 @@ func _apply_definition_skills() -> void:
 	if definition == null or definition.skills.is_empty():
 		return
 
-	var home: Node = get_node_or_null("Skills")
-	if home == null or home.get_child_count() > 0:
+	if not _character().skills().get_skills().is_empty():
 		return
 
 	for record in definition.skills:

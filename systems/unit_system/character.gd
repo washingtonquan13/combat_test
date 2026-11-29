@@ -2,8 +2,8 @@ class_name Character
 extends Node
 ## The rules side of a unit: who someone is on paper, apart from the body
 ## that stands in a world. A container of the same components a Unit
-## always had (UnitStats, StatusManager, UnitAdvantages so far; the others move
-## here one at a time) and
+## always had (UnitStats, StatusManager, UnitAdvantages, UnitSkills so far; the
+## others move here one at a time) and
 ## the wiring between them, nothing else: no rules live in this file.
 ##
 ## A Unit owns one, as a child named "Character", and forwards its own
@@ -33,6 +33,7 @@ var body: Unit
 var _stats: UnitStats
 var _statuses: StatusManager
 var _advantages: UnitAdvantages
+var _skills: UnitSkills
 
 
 func stats() -> UnitStats:
@@ -54,3 +55,19 @@ func advantages() -> UnitAdvantages:
 	if _advantages == null:
 		_advantages = UnitAdvantages.new(body, statuses(), self)
 	return _advantages
+
+
+## The "Skills" node exists from construction (not authored in unit.tscn
+## any more), so a skill can be parented under it before anything else
+## is built, and a Character with no body has one too.
+func _init() -> void:
+	var home := Node.new()
+	home.name = "Skills"
+	add_child(home)
+
+
+## The trained skills, as SkillInstance children of the "Skills" node.
+func skills() -> UnitSkills:
+	if _skills == null:
+		_skills = UnitSkills.new(get_node("Skills"))
+	return _skills
