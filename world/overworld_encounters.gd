@@ -91,7 +91,9 @@ func chaser() -> OverworldAvatar:
 
 func _physics_process(_delta: float) -> void:
 	var avatar: OverworldAvatar = overworld._active_avatar() if overworld else null
-	if avatar == null or WorldManager.current_world() != overworld or avatar.is_entering():
+	# Held input (a talk on the map) stops steering, spawn rolls and
+	# catches in one place: nothing on the map moves under a conversation.
+	if avatar == null or WorldManager.current_world() != overworld or avatar.is_entering() 			or GameMode.input_is_taken():
 		_has_last = false
 		return
 	if chaser():

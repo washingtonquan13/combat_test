@@ -46,8 +46,8 @@ Neither one gates 3D input; that is CameraDirector.has_control (camera_director.
     - camera_director.gd:58
     - overworld_camera.gd:79, :95
   - `can_transition`: world_manager.gd:261, :1054
-  - `input_is_taken`: conversations.gd:52, stash_manager.gd:24-27. `input_is_taken` also counts `Terminal.active` and `LockpickScreen.active`. Terminal.can_use and LockpickScreen.begin ask for EXPLORATION instead, which is stricter.
-  - `mode_changed.connect`: unit_selection.gd:104, area_label.gd:29
+  - `input_is_taken`: conversations.gd:52, stash_manager.gd:24-27; the map holds still on it: overworld_avatar.gd `_physics_process` (WASD and chaser steer) and `_on_input_event` (group switch), overworld_encounters.gd `_physics_process` (steering, spawn rolls, catches). `input_is_taken` also counts `Terminal.active` and `LockpickScreen.active`. Terminal.can_use and LockpickScreen.begin ask for EXPLORATION instead, which is stricter.
+  - `mode_changed.connect`: unit_selection.gd:104, area_label.gd:29, interact_prompt.gd `_ready` (hides the prompt outside OVERWORLD; `interact` is also ignored outside OVERWORLD, asked live). The overworld camera stops following outside OVERWORLD (overworld_camera.gd:79, :95), harmless while the avatar is frozen.
 - **Calls in (UIStack)**
   - registration: main_root.gd:60-83
   - `close_all`: world_manager.gd:381, :884

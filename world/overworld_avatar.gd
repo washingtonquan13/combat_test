@@ -124,9 +124,13 @@ var _entering := false
 
 func _physics_process(delta: float) -> void:
 	# An inactive avatar still falls and still spins — it is standing
-	# somewhere, not paused — it just is not being driven.
+	# somewhere, not paused — it just is not being driven. Nor is any
+	# avatar while something holds the player's input (a talk on the map):
+	# the map holds still under it, chasers included, whose steer is left
+	# at its last value when OverworldEncounters stops for the same reason.
+	var held: bool = GameMode.input_is_taken()
 	var input_dir := Vector2.ZERO
-	if not active or _entering:
+	if not active or _entering or held:
 		input_dir = Vector2.ZERO
 	else:
 		if Input.is_action_pressed("camera_pan_forward"):
@@ -140,7 +144,7 @@ func _physics_process(delta: float) -> void:
 	input_dir = input_dir.normalized()
 
 	if hostile:
-		walk(Vector3.ZERO if _entering else steer, delta)
+		walk(Vector3.ZERO if _entering or held else steer, delta)
 		if not _entering:
 			_spin_pivot.rotate_y(deg_to_rad(hostile_spin_degrees) * delta)
 		_apply_hostile_color()
@@ -365,7 +369,7 @@ func _set_shrink(v: float) -> void:
 ## portrait to click.
 func _on_input_event(_camera: Node, event: InputEvent, _position: Vector3,
 		_normal: Vector3, _shape_idx: int) -> void:
-	if not event.is_action_pressed("left_click") or group == null:
+	if not event.is_action_pressed("left_click") or group == null or GameMode.input_is_taken():
 		return
 	PartyManager.active_group = group
 	var overworld: Node = get_parent()

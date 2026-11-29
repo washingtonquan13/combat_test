@@ -40,6 +40,10 @@ func _ready() -> void:
 	# trusting every candidate to unregister itself first.
 	WorldManager.world_loading.connect(_on_world_loading)
 	WorldManager.world_focused.connect(_on_world_focused)
+	# The prompt only shows in OVERWORLD, and a talk or a loot screen
+	# changes the mode without any candidate registering or leaving, so
+	# the mode itself has to refresh it.
+	GameMode.mode_changed.connect(func(_mode: GameMode.Mode) -> void: _refresh())
 
 
 func register(candidate: Node, text: String) -> void:
@@ -56,7 +60,10 @@ func unregister(candidate: Node) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _candidates.is_empty() or not event.is_action_pressed("interact"):
+	# Asked now, not from the last mode_changed: the mode can change
+	# within the frame (a conversation begun this frame) before the
+	# signal has caught up.
+	if _candidates.is_empty() or not event.is_action_pressed("interact") 			or GameMode.current_mode() != GameMode.Mode.OVERWORLD:
 		return
 	var candidate: Node = _candidates.back()
 	if is_instance_valid(candidate) and candidate.has_method("activate"):

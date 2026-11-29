@@ -37,6 +37,21 @@ var _linted: Dictionary = {}
 ## trees live where.
 func _ready() -> void:
 	lint(Conversation.DIALOGUE_DIR)
+	# The world a conversation is standing in is about to go: a load, a
+	# new game, or travel tearing it down. Without this nothing ends the
+	# conversation from outside, and everything that waits on `ended`
+	# (stand-ins, the stills camera, the wheel, music) stays up over the
+	# next world.
+	WorldManager.world_loading.connect(func(_scene: PackedScene) -> void: abort())
+	SaveManager.new_game_started.connect(abort)
+
+
+## Ends the running conversation from outside, as &"aborted". Nothing in
+## the tree it was walking runs: no choice resolves and no effect fires.
+## Safe to call with nothing running.
+func abort() -> void:
+	if current:
+		current.end(&"aborted")
 
 
 ## Starts c, or refuses (returning false) when there is nothing to show or
