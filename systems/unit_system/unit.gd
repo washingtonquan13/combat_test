@@ -32,21 +32,9 @@ extends CharacterBody3D
 			if _model_adopted and (value.model_scene or value.look) and not Engine.is_editor_hint():
 				push_warning(("Unit '%s': definition assigned after it entered the tree, " +
 					"so its body was never adopted. Set definition before add_child().") % name)
-			display_name = value.display_name
-			portrait_texture = value.portrait_texture
-			faction = value.faction
-			# Advantages come off first, for a unit changing species, and
-			# go on after the ability list they add to. Stats are last so
-			# pools fill to a maximum that counts them.
-			_unit_advantages().clear()
-			abilities = value.abilities
-			_unit_advantages().add_all(value.advantages)
-			_unit_stats().reset(value.stats)
-			natural_attacks = value.natural_attacks
-			body_plan = value.body_plan
-			injury_preset = value.injury_preset
-			missing_locations = value.missing_locations
-			injury_divisor = value.injury_divisor
+			# The character half (names, abilities, advantages, stats,
+			# anatomy, alignment): see Character.apply_definition.
+			_character().apply_definition(value)
 			# Resolved, not raw: a species normally names an AiArchetype
 			# and leaves ai_behaviors empty — see UnitDefinition.
 			ai_behaviors = value.resolved_ai_behaviors()
@@ -56,8 +44,6 @@ extends CharacterBody3D
 			max_sight_range = value.max_sight_range
 			proximity_radius = value.proximity_radius
 			dark_vision = value.dark_vision
-			alignment = value.alignment
-			tendency = value.tendency
 			move_speed = value.move_speed
 			selected_color = value.selected_color
 			dialogue_options = value.dialogue_options
@@ -2234,24 +2220,14 @@ func set_abilities(value: Array[Ability]) -> void:
 	abilities = value
 
 
-## Appends to a fresh copy, never in place — see abilities.
+## See Character.add_ability.
 func add_ability(ability: Ability) -> void:
-	var next: Array[Ability] = abilities.duplicate()
-	next.append(ability)
-	abilities = next
+	_character().add_ability(ability)
 
 
-## Removes the first occurrence, from a fresh copy. Returns whether it
-## was there.
+## See Character.remove_ability.
 func remove_ability(ability: Ability) -> bool:
-	if not abilities.has(ability):
-		return false
-	if ability.is_toggle:
-		set_toggled(ability, false)
-	var next: Array[Ability] = abilities.duplicate()
-	next.erase(ability)
-	abilities = next
-	return true
+	return _character().remove_ability(ability)
 
 
 func set_natural_attacks(value: Array[AttackRow]) -> void:

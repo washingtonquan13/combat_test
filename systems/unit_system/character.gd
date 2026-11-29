@@ -37,8 +37,6 @@ signal toggles_changed
 ## The Unit this Character is bound to, set and cleared only by
 ## Unit._bind_character; null while the character has no body.
 ## StatusManager hands it to status hooks and skips them without one.
-## Transitional while toggles still live on Unit: UnitAdvantages' ability
-## grants are handed the body, so it is built only once one is set.
 var body: Unit
 
 var _stats: UnitStats
@@ -106,7 +104,7 @@ func statuses() -> StatusManager:
 
 func advantages() -> UnitAdvantages:
 	if _advantages == null:
-		_advantages = UnitAdvantages.new(body, statuses(), self)
+		_advantages = UnitAdvantages.new(self, statuses(), self)
 	return _advantages
 
 
@@ -146,3 +144,116 @@ func combat_math() -> CharacterCombatMath:
 	if _combat_math == null:
 		_combat_math = CharacterCombatMath.new(self)
 	return _combat_math
+
+
+## Appends to a fresh copy, never in place — see Unit.abilities.
+func add_ability(ability: Ability) -> void:
+	var next: Array[Ability] = abilities.duplicate()
+	next.append(ability)
+	abilities = next
+
+
+## Removes the first occurrence, from a fresh copy, switching a toggle
+## off first. Returns whether it was there.
+func remove_ability(ability: Ability) -> bool:
+	if not abilities.has(ability):
+		return false
+	if ability.is_toggle:
+		combat_math().set_toggled(ability, false)
+	var next: Array[Ability] = abilities.duplicate()
+	next.erase(ability)
+	abilities = next
+	return true
+
+
+## The character half of Unit.definition's cascade: everything a
+## UnitDefinition says about who someone is on paper. Unit's setter calls
+## this, then writes the body half (AI, senses, movement, colours).
+## Advantages come off first, for a unit changing species, and go on
+## after the ability list they add to. Stats are last so pools fill to a
+## maximum that counts them.
+func apply_definition(value: UnitDefinition) -> void:
+	definition = value
+	display_name = value.display_name
+	portrait_texture = value.portrait_texture
+	faction = value.faction
+	advantages().clear()
+	abilities = value.abilities
+	advantages().add_all(value.advantages)
+	stats().reset(value.stats)
+	natural_attacks = value.natural_attacks
+	body_plan = value.body_plan
+	injury_preset = value.injury_preset
+	missing_locations = value.missing_locations
+	injury_divisor = value.injury_divisor
+	alignment = value.alignment
+	tendency = value.tendency
+
+
+# --- Records ---------------------------------------------------------
+# PartyMemberData stays the save format; these are its two edges on the
+# rules side. The body's own fields (id, move speed, colours, leader)
+# are the caller's: see PartyManager._capture_one and spawn_member.
+
+## Everything about this character a UnitDefinition can't give back.
+## Equipment is copied: the record is a snapshot, not the live items.
+func to_record() -> PartyMemberData:
+	var data := PartyMemberData.new()
+	data.definition = definition
+	data.display_name = display_name
+	data.portrait_texture = portrait_texture
+	data.faction = faction
+	data.stats = stats().to_dict()
+	data.advantages = advantages().to_dict()
+	data.alignment = alignment
+	data.tendency = tendency
+	data.abilities = abilities.duplicate()
+	data.custom_slots = custom_slots.duplicate()
+	data.active_weapon_set = active_weapon_set
+	for skill_instance in skills().get_skills():
+		var record := PartySkillRecord.new()
+		record.skill = skill_instance.skill_data
+		record.levels_purchased = skill_instance.levels_purchased
+		data.skills.append(record)
+	for slot in equipment().equipped_slots():
+		var item: ItemInstance = equipment().get_item(slot)
+		if item and item.gear_data:
+			data.equipment[slot] = item.copy()
+	return data
+
+
+## A whole character from a record, for one with no body: the
+## definition's cascade first, then the record on top of it.
+func from_record(record: PartyMemberData) -> void:
+	if record.definition:
+		apply_definition(record.definition)
+	apply_record(record)
+
+
+## The record on top of whatever the definition cascade already set, so
+## anything individually progressed (HP after damage, a trained skill)
+## wins over the species baseline. Equipment is copied in.
+func apply_record(record: PartyMemberData) -> void:
+	display_name = record.display_name
+	portrait_texture = record.portrait_texture
+	faction = record.faction
+	alignment = record.alignment
+	tendency = record.tendency
+	# Before the ability list: the record's list already holds what these
+	# grant, and it has the last word. Empty on a record from before
+	# advantages saved, which keeps the definition's.
+	if not record.advantages.is_empty():
+		advantages().from_dict(record.advantages)
+	abilities = record.abilities.duplicate()
+	custom_slots = record.custom_slots.duplicate()
+	active_weapon_set = clampi(record.active_weapon_set, 0, EquipSlot.WEAPON_SETS.size() - 1)
+	for skill_record in record.skills:
+		var instance := SkillInstance.new()
+		instance.skill_data = skill_record.skill
+		instance.levels_purchased = skill_record.levels_purchased
+		get_node("Skills").add_child(instance)
+	for slot in record.equipment:
+		equipment().equip(slot, record.equipment[slot].copy())
+	# Last, so a pool is capped by a maximum that counts gear and
+	# advantages. One dict, every stat.
+	stats().from_dict(record.stats)

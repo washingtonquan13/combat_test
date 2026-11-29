@@ -7,11 +7,14 @@ extends RefCounted
 ## never saved: this list is what saves, and the statuses are rebuilt from
 ## it (StatusManager.add_permanent).
 ##
-## Built lazily by Unit, as UnitStats is: the definition setter writes
+## Built lazily by its Character, as UnitStats is: the definition setter writes
 ## advantages while the scene is still being instantiated, so a behavior's
 ## on_apply can run before the unit is in the tree.
 
-var _owner: Unit
+## The Character, not the body: an advantage grants abilities and
+## switches toggles, both of which are on the sheet, so a member with no
+## body can gain one too.
+var _owner: Character
 var _status_manager: StatusManager
 var _container: Node
 var _statuses: Dictionary = {}  # AdvantageInstance -> StatusEffect
@@ -19,7 +22,7 @@ var _statuses: Dictionary = {}  # AdvantageInstance -> StatusEffect
 
 ## `holder` is the node the "Advantages" child goes under: the owner's
 ## Character (character.gd), so the instances live with the rules side.
-func _init(owner: Unit, status_manager: StatusManager, holder: Node) -> void:
+func _init(owner: Character, status_manager: StatusManager, holder: Node) -> void:
 	_owner = owner
 	_status_manager = status_manager
 	_container = Node.new()
@@ -59,7 +62,7 @@ func set_level(advantage: Advantage, level: int) -> void:
 				_owner.add_ability(ability)
 				instance.granted.append(ability)
 			if ability.on_when_granted:
-				_owner.set_toggled(ability, true)
+				_owner.combat_math().set_toggled(ability, true)
 	elif instance.level == target:
 		return
 	else:

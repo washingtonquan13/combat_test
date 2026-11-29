@@ -22,7 +22,7 @@ Owns who is in the player's party, how it is split into groups (embodied in a wo
 ## Derived / cached state
 - `members` and `roster` are derived getters over groups (party_manager.gd:55-62, :75-80) — no separate list to drift.
 - `PartyGroup.current_area_id` derived from `WorldManager.area_of` (party_group.gd:48-56), but `abstract_area_id` (:40) is a stored copy used while abstract.
-- `PartyMemberData` is a snapshot of a Unit taken by `_capture_one` (party_manager.gd:360-407). Whenever a group is abstract the record is the truth; anything `_capture_one` does not copy (statuses, buffs, move_remaining, inventory) is lost — see issue 2.
+- `PartyMemberData` is a snapshot of a Unit taken by `_capture_one`: the rules side by `Character.to_record()`, the body side (id, move speed, colours, leader) by `_capture_one` itself; `spawn_member` restores in reverse through `Character.apply_record()` after the definition cascade (see unit.md, Character). Whenever a group is abstract the record is the truth; anything `_capture_one` does not copy (statuses, buffs, move_remaining, inventory) is lost — see issue 2.
 - `ui/party_panel.gd` keeps rows built from member signals (party_panel.gd:111-113) and resyncs on world load (:303-306).
 
 ## Public surface

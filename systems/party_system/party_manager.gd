@@ -526,7 +526,9 @@ func capture() -> void:
 
 
 func _capture_one(unit: Unit) -> PartyMemberData:
-	var data := PartyMemberData.new()
+	# The rules side is the Character's own (Character.to_record); what's
+	# added here is the body's.
+	var data: PartyMemberData = unit.character.to_record()
 	# The id travels with the record, so a captured-and-respawned member
 	# is still the same person to anything that wrote their name down.
 	# Minted here, on first capture, for a member who arrived without one
@@ -536,33 +538,10 @@ func _capture_one(unit: Unit) -> PartyMemberData:
 	if unit.persistent_id == &"":
 		unit.persistent_id = Unit.generate_persistent_id()
 	data.id = unit.persistent_id
-	data.definition = unit.definition
-	data.display_name = unit.display_name
-	data.portrait_texture = unit.portrait_texture
-	data.faction = unit.faction
-	data.stats = unit.stats_to_dict()
-	data.advantages = unit.advantages_to_dict()
 	data.move_speed = unit.move_speed
-	data.alignment = unit.alignment
-	data.tendency = unit.tendency
-	data.abilities = unit.abilities.duplicate()
-	data.custom_slots = unit.custom_slots.duplicate()
-	data.active_weapon_set = unit.active_weapon_set
 	data.is_leader = is_leader(unit)
 	data.selected_color = unit.selected_color
 	data.hover_color = unit.hover_color
-
-	for skill_instance in unit.get_skills():
-		var record := PartySkillRecord.new()
-		record.skill = skill_instance.skill_data
-		record.levels_purchased = skill_instance.levels_purchased
-		data.skills.append(record)
-
-	for slot in unit.get_equipped_slots():
-		var item: ItemInstance = unit.get_equipped_item(slot)
-		if item and item.gear_data:
-			data.equipment[slot] = item.copy()
-
 	return data
 
 
@@ -876,40 +855,15 @@ func spawn_member(record: PartyMemberData, world: Node, spawn_point: Node3D) -> 
 	else:
 		unit.persistent_id = record.id
 
-	# The record's own values are applied after the definition cascade
-	# above, so an explicitly recorded stat still wins over the species
-	# default — which is the same order this has always used.
-	unit.display_name = record.display_name
-	unit.portrait_texture = record.portrait_texture
-	unit.faction = record.faction
+	# The record's own values go on after the definition cascade above,
+	# so an explicitly recorded stat still wins over the species default
+	# — the same order this has always used. The rules side is the
+	# Character's (Character.apply_record, stats last); the body's own
+	# fields follow.
+	unit.character.apply_record(record)
 	unit.move_speed = record.move_speed
-	unit.alignment = record.alignment
-	unit.tendency = record.tendency
-	# Before the ability list: the record's list already holds what these
-	# grant, and it has the last word.
-	if not record.advantages.is_empty():
-		unit.advantages_from_dict(record.advantages)
-	unit.set_abilities(record.abilities.duplicate())
-	unit.set_custom_slots(record.custom_slots.duplicate())
-	unit.set_active_weapon_set(record.active_weapon_set, false)
 	unit.selected_color = record.selected_color
 	unit.hover_color = record.hover_color
-
-	for skill_record in record.skills:
-		var instance := SkillInstance.new()
-		instance.skill_data = skill_record.skill
-		instance.levels_purchased = skill_record.levels_purchased
-		world.add_child(instance)  # needs a parent before add_skill's reparent() call
-		unit.add_skill(instance)
-
-	for slot in record.equipment:
-		unit.equip_item(slot, record.equipment[slot].copy())
-
-	# Last, so a pool is capped by a maximum that counts gear and
-	# advantages. One dict, every stat — a stat added to res://data/stats/
-	# travels with the record without anyone listing it here.
-	unit.stats_from_dict(record.stats)
-
 	return unit
 
 
