@@ -69,7 +69,11 @@ extends CharacterBody3D
 ## content keeps working unchanged — see get_display_name() below,
 ## which is what every player-facing consumer should call instead of
 ## reading .name (or this field) directly.
-@export var display_name: String = ""
+@export var display_name: String = "":
+	get:
+		return _character().display_name
+	set(value):
+		_character().display_name = value
 
 ## Stable authored identity for area persistence — see AreaState. Empty
 ## means "not persistent," which is the correct default for most units
@@ -236,7 +240,11 @@ var has_died: bool = false
 ## Units with a different faction than the acting unit are valid attack
 ## targets when clicked during that unit's turn; same-faction clicks still
 ## select as normal (see ClickRouter.click_unit / is_hostile_to).
-@export var faction: StringName = &"player"
+@export var faction: StringName = &"player":
+	get:
+		return _character().faction
+	set(value):
+		_character().faction = value
 ## The canonical "this is the player's own side" tag — named here so
 ## is_player_controlled() and anything else that cares "is this MY unit"
 ## (LogFormat's coloring, e.g.) reference one constant instead of
@@ -418,7 +426,11 @@ const LOW_POOL_STATUSES: Dictionary[StringName, StatusEffect] = {
 ## anywhere else in UI that wants a picture for this unit. Optional —
 ## leave unset and assign the TextureRect's texture directly in the
 ## editor instead, if you'd rather not route it through Unit.
-@export var portrait_texture: Texture2D
+@export var portrait_texture: Texture2D:
+	get:
+		return _character().portrait_texture
+	set(value):
+		_character().portrait_texture = value
 
 signal hover_started(unit: Unit)
 signal hover_ended(unit: Unit)

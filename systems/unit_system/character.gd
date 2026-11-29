@@ -44,6 +44,12 @@ var _alignment: UnitAlignment
 var alignment: int = 0
 var tendency: int = 0
 
+## Who this is to the player and to the world — see Unit.display_name,
+## Unit.faction and Unit.portrait_texture, which forward here.
+var display_name: String = ""
+var faction: StringName = &"player"
+var portrait_texture: Texture2D
+
 
 func stats() -> UnitStats:
 	if _stats == null:
