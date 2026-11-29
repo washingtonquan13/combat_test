@@ -20,15 +20,15 @@ func run() -> void:
 	var sheet := PartyOverview.new()
 
 	SelectionManager.selected_units = [] as Array[Unit]
-	check("nothing selected: the first member", sheet._member_to_show() == a)
+	check("nothing selected: the first member", sheet._member_to_show() == a.character)
 
 	b.apply_status(UnitCombat.downed_status())
 	SelectionManager.selected_units = [b] as Array[Unit]
-	check("a downed ally selected: that ally", sheet._member_to_show() == b)
+	check("a downed ally selected: that ally", sheet._member_to_show() == b.character)
 
 	SelectionManager.selected_units = [] as Array[Unit]
-	sheet._unit = b
-	check("nothing selected: the one last shown", sheet._member_to_show() == b)
+	sheet._shown = b.character
+	check("nothing selected: the one last shown", sheet._member_to_show() == b.character)
 
 	sheet.free()
 	SelectionManager.selected_units = saved_selection

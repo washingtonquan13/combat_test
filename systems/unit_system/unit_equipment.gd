@@ -3,8 +3,8 @@ extends RefCounted
 ## Owns which ItemInstance is equipped in which of this unit's EquipSlots — the
 ## per-unit storage that lets the SAME 16 EquipSlot nodes in
 ## party_overview.tscn show a different loadout depending on which
-## unit's sheet is open (see party_overview.gd's open_for(), which
-## rebuilds the slots' widgets from whichever unit is shown).
+## member's sheet is open (see party_overview.gd's show_character() /
+## _swap_equipment(), which point the slots at whichever Character is shown).
 ##
 ## Keyed by EquipSlot.Slot — a real, typed per-slot identity distinct
 ## from GearItem.SlotType (which only answers "what kind of item fits
@@ -72,12 +72,31 @@ func equipped_slots() -> Array:
 ## job, this is just the per-unit bookkeeping of what's currently worn.
 ## A rune socketed into it while worn re-registers (_refresh).
 func equip(slot_key: EquipSlot.Slot, item: ItemInstance) -> void:
+	_put(slot_key, item)
+	_resync_shields()
+	_update_encumbrance()
+	_owner.equipment_changed.emit()
+
+
+## A whole loadout at once (a record being applied): every slot in
+## `loadout` (EquipSlot.Slot -> ItemInstance) is worn, with NO
+## equipment_changed. The caller emits once when the rest of what it is
+## applying (stats above all) is in, so no listener reads new gear
+## against old stats.
+func equip_all(loadout: Dictionary) -> void:
+	if loadout.is_empty():
+		return
+	for slot_key in loadout:
+		_put(slot_key, loadout[slot_key])
+	_resync_shields()
+	_update_encumbrance()
+
+
+func _put(slot_key: EquipSlot.Slot, item: ItemInstance) -> void:
 	_equipped[slot_key] = item
 	_register(slot_key)
 	_watchers[slot_key] = _refresh.bind(slot_key)
 	item.modifiers_changed.connect(_watchers[slot_key])
-	_resync_shields()
-	_update_encumbrance()
 
 
 ## Clears slot_key and reverts every stat modifier the previously-equipped
@@ -92,6 +111,7 @@ func unequip(slot_key: EquipSlot.Slot) -> ItemInstance:
 	_equipped.erase(slot_key)
 	_resync_shields()
 	_update_encumbrance()
+	_owner.equipment_changed.emit()
 	return item
 
 

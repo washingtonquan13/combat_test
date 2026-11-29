@@ -1546,12 +1546,7 @@ func _on_flight_maybe_changed() -> void:
 
 ## Whether any of this unit's abilities can put it in the air.
 func can_fly() -> bool:
-	for ability in abilities:
-		if ability:
-			for effect in ability.effects:
-				if effect is GrantFlightEffect:
-					return true
-	return false
+	return GrantFlightEffect.granted_by(abilities)
 
 
 ## --- Status effects — thin forwarding API over _status_manager, see
@@ -1623,11 +1618,7 @@ func has_status(effect: StatusEffect) -> bool:
 
 ## Every status on this unit now, in the order they landed.
 func active_statuses() -> Array[StatusEffect]:
-	var out: Array[StatusEffect] = []
-	for active in _status_manager.active:
-		if not active.permanent:
-			out.append(active.effect)
-	return out
+	return _status_manager.temporary_effects()
 
 
 ## 0 when the status isn't active.
@@ -2271,15 +2262,14 @@ func weight_allows(slot_key: EquipSlot.Slot, item: ItemInstance) -> bool:
 	return _equipment.weight_allows(slot_key, item)
 
 
+## UnitEquipment tells the change; equipment_changed comes through the
+## Character relay, once.
 func equip_item(slot_key: EquipSlot.Slot, item: ItemInstance) -> void:
 	_equipment.equip(slot_key, item)
-	equipment_changed.emit(self)
 
 
 func unequip_item(slot_key: EquipSlot.Slot) -> ItemInstance:
-	var item: ItemInstance = _equipment.unequip(slot_key)
-	equipment_changed.emit(self)
-	return item
+	return _equipment.unequip(slot_key)
 
 
 # --- Loadout ---------------------------------------------------------

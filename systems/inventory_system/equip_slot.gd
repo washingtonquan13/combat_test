@@ -64,23 +64,25 @@ static func is_off_hand(hand: int) -> bool:
 		empty_icon = value
 		_refresh_empty_icon()
 
-## Which unit this slot currently represents — assigned by
-## party_overview.gd's open_for(), not per-instance in the .tscn (all 16
-## slots are shared UI, re-pointed at whichever unit's sheet is open).
-## equip()/unequip() only touch the unit's stat modifiers/storage when
-## this is set; display_item()/clear_display() below never do, regardless.
-@export var unit: Unit:
+## Which member this slot currently represents — assigned by
+## party_overview.gd's _swap_equipment(), not per-instance in the .tscn
+## (all 16 slots are shared UI, re-pointed at whichever member's sheet is
+## open). A Character, not a Unit: a member on the overworld has no body
+## and is still equipped here. equip()/unequip() only touch its stat
+## modifiers/storage when this is set; display_item()/clear_display()
+## below never do, regardless.
+@export var character: Character:
 	set(value):
-		if unit and unit.equipment_changed.is_connected(_on_equipment_changed):
-			unit.equipment_changed.disconnect(_on_equipment_changed)
-		unit = value
-		if unit:
-			unit.equipment_changed.connect(_on_equipment_changed)
+		if character and character.equipment_changed.is_connected(_on_equipment_changed):
+			character.equipment_changed.disconnect(_on_equipment_changed)
+		character = value
+		if character:
+			character.equipment_changed.connect(_on_equipment_changed)
 		_refresh_ghost()
 
-## The widget showing whatever unit has in this slot — a view only,
+## The widget showing whatever character has in this slot — a view only,
 ## built by display_instance() and freed by clear_display(). What's worn
-## lives on the unit (UnitEquipment), as an ItemInstance.
+## lives on the Character (UnitEquipment), as an ItemInstance.
 var equipped_item: Item = null
 
 ## An off-hand slot's faded copy of the two-handed weapon in its main
@@ -123,30 +125,30 @@ func _on_mouse_exited() -> void:
 	ghost_preview.visible = false
 
 ## Real equip — a drag-and-drop or the context menu's Equip. Shows the
-## instance AND registers it on unit (if set), stat modifiers included.
-## party_overview.gd's unit-switch swap deliberately does NOT call this —
+## instance AND registers it on character (if set), stat modifiers
+## included. party_overview.gd's member switch deliberately does NOT call this —
 ## see display_instance() below.
 func equip(instance: ItemInstance) -> void:
 	if equipped_item:
 		unequip()
 	display_instance(instance)
-	if unit:
-		unit.equip_item(slot, instance)
+	if character:
+		character.equipment().equip(slot, instance)
 
 
-## Real unequip — counterpart to equip(). Reverts unit's stat modifiers
-## before clearing the display.
+## Real unequip — counterpart to equip(). Reverts character's stat
+## modifiers before clearing the display.
 func unequip() -> void:
-	if unit and equipped_item:
-		unit.unequip_item(slot)
+	if character and equipped_item:
+		character.equipment().unequip(slot)
 	clear_display()
 
 
 ## Pure visual placement, no stat/storage side effects — builds a widget
 ## for instance with no idea whether it's a NEW equip or just showing
-## something already equipped on unit. party_overview.gd's unit switch
-## uses this (paired with clear_display()): the instance is already
-## registered on its unit, nothing needs registering again just because
+## something already equipped on character. party_overview.gd's member
+## switch uses this (paired with clear_display()): the instance is already
+## registered on its member, nothing needs registering again just because
 ## it's visible again.
 func display_instance(instance: ItemInstance) -> void:
 	clear_display()
@@ -175,16 +177,16 @@ func clear_display() -> void:
 	_refresh_ghost()
 
 
-func _on_equipment_changed(_unit: Unit) -> void:
+func _on_equipment_changed() -> void:
 	_refresh_ghost()
 
 
 func _refresh_ghost() -> void:
 	var weapon: ItemInstance = null
-	if unit and not equipped_item and is_node_ready():
+	if character and not equipped_item and is_node_ready():
 		var main = UnitEquipment.OFF_HAND_OF.find_key(slot)
 		if main != null:
-			var held: ItemInstance = unit.get_equipped_item(main)
+			var held: ItemInstance = character.equipment().get_item(main)
 			if UnitEquipment.is_two_handed(held):
 				weapon = held
 	if not weapon:
@@ -224,11 +226,12 @@ func accepts_item(item: Item) -> bool:
 	return accepts(item.instance)
 
 ## Identified, fits this slot's type (GearItem.fits: a one-handed weapon
-## fits the off hand too) and, on a unit, its other hand allows it and
-## it keeps the unit under 10 x Basic Lift. An unidentified item can't
+## fits the off hand too) and, on a member, its other hand allows it and
+## it keeps them under 10 x Basic Lift. An unidentified item can't
 ## be worn until a scroll identifies it.
 func accepts(instance: ItemInstance) -> bool:
 	if instance == null or not instance.identified or instance.gear_data == null \
 			or not instance.gear_data.fits(slot_type):
 		return false
-	return unit == null or (unit.hands_allow(slot, instance) and unit.weight_allows(slot, instance))
+	return character == null or (character.equipment().hands_allow(slot, instance) \
+			and character.equipment().weight_allows(slot, instance))

@@ -22,21 +22,28 @@ extends UIScreen
 ## ally, or anyone during an enemy turn, is still worth reading. The sheet
 ## belongs to the party; the selection only picks the page it opens on.
 ##
-## The Inventory tab's party rail (one button per PartyManager.members,
-## demons excluded) and Q/E switch the shown member without closing:
-## show_unit() re-points everything, and _swap_equipment() below re-points
-## the 16 shared EquipSlots at the incoming unit and rebuilds their widgets
-## from what it wears (equipment persists per unit, see UnitEquipment).
+## Every page is a Character, not a Unit, so the sheet works the same on
+## the overworld, where a travelling group has no bodies: equipping,
+## levelling up and the debug ability grant all write to the Character,
+## and its body (if any) follows through the Character's signals.
+## open_for(unit)/show_unit(unit) remain for callers holding a Unit.
+##
+## The Inventory tab's party rail (one button per member of every group,
+## PartyManager.everyone(), so a split party shows both halves; demons
+## excluded) and Q/E switch the shown member without closing:
+## show_character() re-points everything, and _swap_equipment() below
+## re-points the 16 shared EquipSlots at the incoming member and rebuilds
+## their widgets from what they wear (see UnitEquipment).
 ## The bag is the party's, so it stays; its All/Gear/Use/Runes buttons
 ## only dim what doesn't match (Inventory.set_filter).
 ##
 ## Alignment display: AlignmentTitle shows the category label (the same
 ## Chaos/Neutral/Law x Dark/Neutral/Light categories Unit itself owns,
 ## via alignment_category()/tendency_category()) and AlignmentGrid (see
-## alignment_grid.gd) plots a dot at the unit's exact raw alignment/
+## alignment_grid.gd) plots a dot at the member's exact raw alignment/
 ## tendency position underneath it — continuous position, discrete title.
 ##
-## Skills are real — one row per Unit.get_skills() entry, level computed
+## Skills are real — one row per UnitSkills.get_skills() entry, level computed
 ## through SkillCalculator (the exact same resolution a dialogue skill
 ## check would use, so this can never disagree with what a real check
 ## rolls against). Built dynamically each refresh, same "rebuild rather
@@ -163,7 +170,8 @@ var _grantable_abilities: Array[Ability] = []
 @onready var _quest_detail_title: Label = %DetailTitle
 @onready var _quest_detail_list: VBoxContainer = %DetailList
 
-var _unit: Unit = null
+## The member on the page.
+var _shown: Character = null
 ## _quest_list's items are just text/index — this is the actual Quest
 ## each row refers to, index-for-index, so a click on row i can look up
 ## _journal_quests[i] without QuestDatabase needing to expose "the Nth
@@ -219,7 +227,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# The cameras leave Q/E alone while this is open (UIStack.can_open()).
-	if UIStack.is_open(self) and _unit:
+	if UIStack.is_open(self) and _shown:
 		var step := -1 if event.is_action_pressed("camera_rotate_left") else 				(1 if event.is_action_pressed("camera_rotate_right") else 0)
 		if step != 0:
 			_cycle_member(step)
@@ -236,47 +244,64 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not UIStack.can_open():
 		return
 
-	var unit := _member_to_show()
-	if unit:
-		open_for(unit)
-	elif OS.is_debug_build():
-		# No live member at all means the overworld, which spawns no
-		# party Units (WorldManager.spawns_party()) — the one place
-		# Alignment is the tab worth landing on, since it's the only tab
-		# here that has anything to show with no live Unit to open on.
-		_alignment_panel.refresh()
-		open()
-		_show_tab("alignment")
+	var member := _member_to_show()
+	if member:
+		open_for_character(member)
 
 
 ## The selected member (whether or not they can act), else the one last
-## shown, else the leader, else the first member. Null only when no party
-## Unit is alive in this world. Not get_active_unit(): that asks who may
-## act right now, and is null on an enemy turn or with the selection on a
-## downed ally — the cases where looking at the sheet matters most.
-func _member_to_show() -> Unit:
-	var members: Array[Unit] = PartyManager.members
+## shown, else the leader, else the active group's first, else anyone.
+## Null only with no party at all. Not get_active_unit(): that asks who
+## may act right now, and is null on an enemy turn or with the selection
+## on a downed ally — the cases where looking at the sheet matters most.
+## On the overworld nothing is selected and there are no bodies, so this
+## lands on the travelling group's first Character.
+func _member_to_show() -> Character:
+	var members: Array[Character] = _members()
 	for unit in SelectionManager.selected_units:
 		# is_commandable() keeps a selected demon or summon (not in
 		# members) opening its own sheet, as it always has.
-		if is_instance_valid(unit) and (unit in members or unit.is_commandable()):
-			return unit
-	if is_instance_valid(_unit) and _unit in members:
-		return _unit
-	if is_instance_valid(PartyManager.leader) and PartyManager.leader in members:
-		return PartyManager.leader
+		if is_instance_valid(unit) and (unit.character in members or unit.is_commandable()):
+			return unit.character
+	if is_instance_valid(_shown) and _shown in members:
+		return _shown
+	var leader: Unit = PartyManager.leader
+	if is_instance_valid(leader) and leader.character in members:
+		return leader.character
+	# active_group read, not active(): that one MAKES a group when there
+	# is none, and opening a sheet must not add a party group.
+	var group: PartyGroup = PartyManager.active_group
+	if group != null and group in PartyManager.groups:
+		for unit in group.live_units():
+			return unit.character
+		for c in group.characters:
+			if is_instance_valid(c):
+				return c
 	return members[0] if not members.is_empty() else null
+
+
+## Every member of every group as a Character, bodies or not, in the
+## order the rail shows them.
+func _members() -> Array[Character]:
+	var out: Array[Character] = []
+	for member in PartyManager.everyone():
+		var c: Character = member.character if member is Unit else member
+		if c != null:
+			out.append(c)
+	return out
 
 
 ## Lets StashPanel borrow the party's shared Inventory node while a chest
 ## is open (see stash_panel.gd) — reparented out and back rather than a
 ## second Inventory instance, so there's only ever one real set of items.
 ## Equipping, or socketing a rune into something worn, changes the
-## shown unit's stats while the sheet is open.
-func _on_equipment_changed(unit: Unit) -> void:
-	_inventory_stats.refresh(unit)
-	_encumbrance_bar.refresh(unit)
-	_character_stats.refresh(unit)
+## shown member's stats while the sheet is open.
+func _on_equipment_changed() -> void:
+	if not is_instance_valid(_shown):
+		return
+	_inventory_stats.refresh(_shown)
+	_encumbrance_bar.refresh(_shown)
+	_character_stats.refresh(_shown)
 
 
 func get_inventory() -> Inventory:
@@ -290,29 +315,44 @@ func get_inventory_slot() -> VBoxContainer:
 
 
 func open_for(unit: Unit) -> void:
-	show_unit(unit)
+	open_for_character(unit.character)
+
+
+func open_for_character(member: Character) -> void:
+	show_character(member)
 	_refresh_party_rail()
 	open()
 	_show_tab("inventory")
 
 
-## Points every tab at unit, staying on whichever tab is showing.
 func show_unit(unit: Unit) -> void:
-	_swap_equipment(unit)
-	if is_instance_valid(_unit) and _unit.equipment_changed.is_connected(_on_equipment_changed):
-		_unit.equipment_changed.disconnect(_on_equipment_changed)
-	_unit = unit
-	unit.equipment_changed.connect(_on_equipment_changed)
-	_inventory_stats.refresh(unit)
-	_encumbrance_bar.refresh(unit)
-	_character_stats.refresh(unit)
-	_portrait.texture = unit.portrait_texture
-	_refresh_alignment_grid(unit)
-	_refresh_skill_list(unit)
-	_refresh_ability_list(unit)
+	show_character(unit.character)
+
+
+## Points every tab at member, staying on whichever tab is showing.
+func show_character(member: Character) -> void:
+	_swap_equipment(member)
+	if is_instance_valid(_shown) and _shown.equipment_changed.is_connected(_on_equipment_changed):
+		_shown.equipment_changed.disconnect(_on_equipment_changed)
+	_shown = member
+	member.equipment_changed.connect(_on_equipment_changed)
+	_inventory_stats.refresh(member)
+	_encumbrance_bar.refresh(member)
+	_character_stats.refresh(member)
+	_portrait.texture = member.portrait_texture
+	_refresh_alignment_grid(member)
+	_refresh_skill_list(member)
+	_refresh_ability_list(member)
 	_refresh_journal_list()
 	_demon_panel.refresh()
-	_spawn_panel.refresh()
+	# The spawn panel works on bodies in this world; with none there is
+	# nothing for it to do.
+	var spawn_usable: bool = OS.is_debug_build() and member.body != null
+	%TabSpawn.visible = spawn_usable
+	if spawn_usable:
+		_spawn_panel.refresh()
+	elif _spawn_panel.visible:
+		_show_tab("inventory")
 	_music_panel.refresh()
 	_alignment_panel.refresh()
 	_highlight_rail()
@@ -320,11 +360,11 @@ func show_unit(unit: Unit) -> void:
 
 ## Next (step 1) or previous (-1) party member, wrapping.
 func _cycle_member(step: int) -> void:
-	var members: Array[Unit] = PartyManager.members
+	var members: Array[Character] = _members()
 	if members.is_empty():
 		return
-	var index := members.find(_unit)
-	show_unit(members[posmod(index + step, members.size())])
+	var index := members.find(_shown)
+	show_character(members[posmod(index + step, members.size())])
 
 
 ## Rebuilt on open and when the party changes; a switch only moves the
@@ -334,7 +374,7 @@ func _refresh_party_rail() -> void:
 	for child in _party_list.get_children():
 		_party_list.remove_child(child)
 		child.queue_free()
-	for member in PartyManager.members:
+	for member in _members():
 		_party_list.add_child(_rail_button(member))
 	_highlight_rail()
 
@@ -342,11 +382,11 @@ func _refresh_party_rail() -> void:
 func _highlight_rail() -> void:
 	for button in _party_list.get_children():
 		var frame: StyleBoxFlat = button.get_theme_stylebox("normal")
-		frame.border_color = RAIL_SHOWN if button.get_meta("unit") == _unit else RAIL_OTHER
+		frame.border_color = RAIL_SHOWN if button.get_meta("character") == _shown else RAIL_OTHER
 
 
-## Portrait and name, an HP bar under it, gold-framed for the shown unit.
-func _rail_button(member: Unit) -> Button:
+## Portrait and name, an HP bar under it, gold-framed for the shown member.
+func _rail_button(member: Character) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = RAIL_BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
@@ -357,8 +397,8 @@ func _rail_button(member: Unit) -> Button:
 	frame.set_border_width_all(2)
 	for state in ["normal", "hover", "pressed", "focus"]:
 		button.add_theme_stylebox_override(state, frame)
-	button.set_meta("unit", member)
-	button.pressed.connect(show_unit.bind(member))
+	button.set_meta("character", member)
+	button.pressed.connect(show_character.bind(member))
 
 	var art := TextureRect.new()
 	art.texture = member.portrait_texture
@@ -379,29 +419,29 @@ func _rail_button(member: Unit) -> Button:
 	button.add_child(name_label)
 	name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 4)
 
-	var max_hp: float = member.get_stat(StatIds.HP)
+	var max_hp: float = member.stats().get_value(StatIds.HP)
 	var hp := ColorRect.new()
 	hp.color = RAIL_HP
 	hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(hp)
 	hp.anchor_top = 1.0
 	hp.anchor_bottom = 1.0
-	hp.anchor_right = clampf(member.get_pool(StatIds.HP) / max_hp, 0.0, 1.0) if max_hp > 0 else 0.0
+	hp.anchor_right = clampf(member.stats().get_current(StatIds.HP) / max_hp, 0.0, 1.0) if max_hp > 0 else 0.0
 	hp.offset_top = 3
 	hp.offset_bottom = 7
 	return button
 
 
-## Re-points the 16 shared EquipSlots at unit and shows what it wears —
-## via EquipSlot.display_instance()/clear_display(), the visual-only pair,
-## NOT equip()/unequip(), so nothing gets re-registered or reverted just
-## because it became visible/invisible. The worn instances live on each
-## unit (UnitEquipment); the widgets are rebuilt every time.
-func _swap_equipment(unit: Unit) -> void:
+## Re-points the 16 shared EquipSlots at member and shows what they wear
+## — via EquipSlot.display_instance()/clear_display(), the visual-only
+## pair, NOT equip()/unequip(), so nothing gets re-registered or reverted
+## just because it became visible/invisible. The worn instances live on
+## each Character (UnitEquipment); the widgets are rebuilt every time.
+func _swap_equipment(member: Character) -> void:
 	for slot in _equip_slots:
 		slot.clear_display()
-		slot.unit = unit
-		slot.display_instance(unit.get_equipped_item(slot.slot))
+		slot.character = member
+		slot.display_instance(member.equipment().get_item(slot.slot))
 
 
 ## Opens this screen already showing one tab, for a caller that knows
@@ -421,17 +461,18 @@ func _show_tab(tab_name: String) -> void:
 		_tab_buttons[key].disabled = (key == tab_name)
 
 
-func _refresh_alignment_grid(unit: Unit) -> void:
-	var category: Vector2i = Vector2i(unit.alignment_category(), unit.tendency_category())
+func _refresh_alignment_grid(member: Character) -> void:
+	var rules: UnitAlignment = member.alignment_rules()
+	var category: Vector2i = Vector2i(rules.alignment_category(), rules.tendency_category())
 	_alignment_title.text = _ALIGNMENT_TITLES.get(category, "True Neutral")
-	_alignment_grid.set_alignment(unit.alignment, unit.tendency)
+	_alignment_grid.set_alignment(member.alignment, member.tendency)
 
 
-func _refresh_skill_list(unit: Unit) -> void:
+func _refresh_skill_list(member: Character) -> void:
 	for child in _skill_list.get_children():
 		child.queue_free()
 
-	var skills: Array[SkillInstance] = unit.get_skills()
+	var skills: Array[SkillInstance] = member.skills().get_skills()
 	if skills.is_empty():
 		var empty_label := Label.new()
 		empty_label.modulate = Color(1, 1, 1, 0.5)
@@ -440,7 +481,7 @@ func _refresh_skill_list(unit: Unit) -> void:
 		return
 
 	for skill in skills:
-		var result: SkillCheckResult = SkillCalculator.get_skill_level(unit.character, skill.skill_data.skill_name)
+		var result: SkillCheckResult = SkillCalculator.get_skill_level(member, skill.skill_data.skill_name)
 
 		var row := HBoxContainer.new()
 		var name_label := Label.new()
@@ -458,9 +499,9 @@ func _refresh_skill_list(unit: Unit) -> void:
 
 ## Both stat columns draw the party's XP bar and LEVEL UP under it.
 func _on_progression_changed() -> void:
-	if is_instance_valid(_unit):
-		_inventory_stats.refresh(_unit)
-		_character_stats.refresh(_unit)
+	if is_instance_valid(_shown):
+		_inventory_stats.refresh(_shown)
+		_character_stats.refresh(_shown)
 
 
 ## The level-up screen opens over the world, not over this one, so this
@@ -468,36 +509,36 @@ func _on_progression_changed() -> void:
 ## ("Not during a fight.") brings this back, on the same tab, with the
 ## reason where the points were.
 func _on_level_up_pressed() -> void:
-	var unit: Unit = _unit
+	var member: Character = _shown
 	var tab: String = "character" if %CharacterPanel.visible else "inventory"
 	close()
-	var why: String = Progression.open_level_up(unit)
+	var why: String = Progression.open_level_up(member)
 	if not why.is_empty():
-		open_for(unit)
+		open_for_character(member)
 		_show_tab(tab)
 		_inventory_stats.show_level_up_refusal(why)
 		_character_stats.show_level_up_refusal(why)
 
 
-func _refresh_ability_list(unit: Unit) -> void:
+func _refresh_ability_list(member: Character) -> void:
 	for child in _ability_list.get_children():
 		child.queue_free()
 
-	if unit.abilities.is_empty():
+	if member.abilities.is_empty():
 		var empty_label := Label.new()
 		empty_label.modulate = Color(1, 1, 1, 0.5)
 		empty_label.text = "No abilities."
 		_ability_list.add_child(empty_label)
 		return
 
-	for ability in unit.abilities:
+	for ability in member.abilities:
 		var label := Label.new()
 		label.text = ability.ability_name if ability else "(unknown)"
 		_ability_list.add_child(label)
 
 
-## Appends to the unit's own abilities array — every unit's ability list
-## is already a plain per-instance Array[Ability] (see Unit.abilities),
+## Appends to the member's own abilities array — every ability list is
+## already a plain per-instance Array[Ability] (see Character.abilities),
 ## so "grant an ability" needs nothing more than this; there's no
 ## separate registration step the way summoning/skills have. Refreshes
 ## the read-only list above immediately so the grant is visible without
@@ -505,13 +546,13 @@ func _refresh_ability_list(unit: Unit) -> void:
 ## immediately observable" standard DemonCompendiumPanel's own grant
 ## button already holds itself to.
 func _on_grant_ability_pressed() -> void:
-	if not _unit:
+	if not _shown:
 		return
 	var selected: PackedInt32Array = _grant_ability_list.get_selected_items()
 	if selected.is_empty():
 		return
-	_unit.add_ability(_grantable_abilities[selected[0]])
-	_refresh_ability_list(_unit)
+	_shown.add_ability(_grantable_abilities[selected[0]])
+	_refresh_ability_list(_shown)
 
 
 ## Unlike _refresh_skill_list/_refresh_alignment_grid, takes no unit — a

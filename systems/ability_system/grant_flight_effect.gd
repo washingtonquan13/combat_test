@@ -92,5 +92,16 @@ func lift_target_y(unit: Unit) -> float:
 	return UnitMovement.clamp_flight_altitude(lift.y, lift, unit)
 
 
+## Whether any of these abilities lets its owner take off: what the
+## sheet's Air Move and Unit.can_fly read, body or not.
+static func granted_by(abilities: Array) -> bool:
+	for ability in abilities:
+		if ability:
+			for effect in ability.effects:
+				if effect is GrantFlightEffect:
+					return true
+	return false
+
+
 func describe() -> String:
 	return "Grants flight"

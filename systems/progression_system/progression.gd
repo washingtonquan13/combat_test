@@ -166,13 +166,15 @@ func _points_of(id: StringName) -> Dictionary:
 
 # --- Level-up screen ------------------------------------------------------
 
-## Opens character creation in level-up mode for `unit`. Returns why not,
-## or "" when it opened.
-func open_level_up(unit: Unit) -> String:
+## Opens character creation in level-up mode for `member` (a Unit or its
+## Character; a member on the overworld has only the latter). Returns why
+## not, or "" when it opened.
+func open_level_up(member: Object) -> String:
 	var screen: Node = get_tree().get_first_node_in_group(&"character_creation")
 	if screen == null or not screen.has_method("open_level_up"):
 		return "No character screen."
-	return screen.open_level_up(unit)
+	var c: Character = (member as Unit).character if member is Unit else member as Character
+	return screen.open_level_up(c)
 
 
 # --- Save ---------------------------------------------------------------

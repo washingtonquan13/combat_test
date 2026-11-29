@@ -57,7 +57,7 @@ extends UIScreen
 ## point_pool. Origin, Portrait and the name are fixed by then and
 ## hidden; an Abilities tab appears instead — the ONLY place abilities
 ## are bought (a new character starts with just the basics). Confirm
-## writes onto the live Unit and hands back what was spent; whatever was
+## writes onto the member's Character (body or not) and hands back what was spent; whatever was
 ## not spent stays with Progression for next time. Back cancels and
 ## changes nothing. The mode ends when the screen closes.
 
@@ -133,11 +133,11 @@ var _portrait_buttons: Dictionary = {}  # String (res:// path) -> Button, for se
 var _selected_portrait_path: String = ""
 
 ## Level-up mode: the member being levelled, or null when creating.
-var _level_up_unit: Unit = null
+var _level_up_member: Character = null
 ## Each row's value when the screen opened — the floor of its "-".
 var _floor_attributes: Dictionary = {}  # String -> int
 var _floor_skills: Dictionary = {}  # String -> int
-## Progression.unspent(_level_up_unit), read once on open.
+## Progression.unspent(_level_up_member), read once on open.
 var _points: Dictionary = {}
 var _picked_abilities: Array[Ability] = []
 var _ability_boxes: Dictionary = {}  # Ability -> CheckBox
@@ -195,9 +195,9 @@ func _ready() -> void:
 ## ASSIGNS state; never connects a signal or creates a node — those are
 ## _ready()'s job, exactly once.
 func reset() -> void:
-	if not is_instance_valid(_level_up_unit):
-		_level_up_unit = null
-	var levelling: bool = _level_up_unit != null
+	if not is_instance_valid(_level_up_member):
+		_level_up_member = null
+	var levelling: bool = _level_up_member != null
 	_tabs.set_tab_hidden(TAB_ORIGIN, levelling)
 	_tabs.set_tab_hidden(TAB_PORTRAIT, levelling)
 	_tabs.set_tab_hidden(TAB_ABILITIES, not levelling)
@@ -246,7 +246,7 @@ func _reset_create() -> void:
 ## its current value. The ability list is rebuilt here, not in _ready,
 ## because what is left to learn depends on who is levelling.
 func _reset_level_up() -> void:
-	var unit: Unit = _level_up_unit
+	var unit: Character = _level_up_member
 	_points = Progression.unspent(unit)
 	_title.text = "LEVEL UP  —  %s  (Level %d)" % [unit.get_display_name(), Progression.level]
 	_name_edit.text = unit.get_display_name()
@@ -254,7 +254,7 @@ func _reset_level_up() -> void:
 	_portrait_placeholder.visible = unit.portrait_texture == null
 
 	for id in _attribute_ids:
-		var value: int = unit.get_base_stat(StringName(id))
+		var value: int = unit.stats().get_base(StringName(id))
 		_attribute_values[id] = value
 		_floor_attributes[id] = value
 
@@ -287,39 +287,42 @@ func _reset_level_up() -> void:
 
 
 ## skill name -> SkillInstance.
-func _known_skills(unit: Unit) -> Dictionary:
+func _known_skills(unit: Character) -> Dictionary:
 	var known: Dictionary = {}
-	for instance in unit.get_skills():
+	for instance in unit.skills().get_skills():
 		if instance.skill_data != null:
 			known[instance.skill_data.skill_name] = instance
 	return known
 
 
-func _knows_ability(unit: Unit, ability: Ability) -> bool:
+func _knows_ability(unit: Character, ability: Ability) -> bool:
 	for owned in unit.abilities:
 		if owned != null and owned.ability_name == ability.ability_name:
 			return true
 	return false
 
 
-## Level-up mode on `unit`. Returns why it could not open, or "" when it
-## did. The state is set BEFORE open(): opening is what runs reset().
-func open_level_up(unit: Unit) -> String:
+## Level-up mode on `unit`, a member's Character: on the overworld it has
+## no body and levels all the same. Returns why it could not open, or ""
+## when it did. The state is set BEFORE open(): opening is what runs
+## reset(). Only that member's own body being in a running fight refuses.
+func open_level_up(unit: Character) -> String:
 	if not is_instance_valid(unit):
 		return "No one to level up."
-	if unit.encounter != null and unit.encounter.is_running:
+	var body: Unit = unit.body
+	if is_instance_valid(body) and body.encounter != null and body.encounter.is_running:
 		return "Not during a fight."
 	if not Progression.has_unspent(unit):
 		return "%s has no points to spend." % unit.get_display_name()
 	if visible or not UIStack.can_open():
 		return "Close the open screen first."
-	_level_up_unit = unit
+	_level_up_member = unit
 	open()
 	return ""
 
 
 func is_levelling_up() -> bool:
-	return _level_up_unit != null
+	return _level_up_member != null
 
 
 func _on_visibility_changed() -> void:
@@ -328,11 +331,11 @@ func _on_visibility_changed() -> void:
 	else:
 		# Whatever closed it, the next open is a new character unless
 		# open_level_up says otherwise.
-		_level_up_unit = null
+		_level_up_member = null
 
 
 func _on_new_game_started() -> void:
-	_level_up_unit = null
+	_level_up_member = null
 	reset()
 
 
@@ -416,7 +419,7 @@ func _highest(table: PointBuyTable, floors: Dictionary, key: String) -> int:
 ## Levelling: what the member has unspent less what this visit raised —
 ## the cost of each row now over its cost at the floor.
 func _remaining(table: PointBuyTable, values: Dictionary, floors: Dictionary, pool: StringName) -> int:
-	if _level_up_unit == null:
+	if _level_up_member == null:
 		return table.points_remaining(values)
 	return int(_points.get(pool, 0)) - _spent(table, values, floors)
 
@@ -431,7 +434,7 @@ func _spent(table: PointBuyTable, values: Dictionary, floors: Dictionary) -> int
 ## What raising a row from one value to another costs. Creating: the
 ## table's price difference. Levelling: plain points, 1 per +1.
 func _step_cost(table: PointBuyTable, from: int, to: int) -> int:
-	if _level_up_unit != null:
+	if _level_up_member != null:
 		return to - from
 	return table.cost_for(to) - table.cost_for(from)
 
@@ -439,7 +442,7 @@ func _step_cost(table: PointBuyTable, from: int, to: int) -> int:
 ## A row's price column. Creating: what the value costs from the
 ## table. Levelling: how much this visit has raised it, if anything.
 func _cost_text(table: PointBuyTable, floors: Dictionary, key: String, value: int) -> String:
-	if _level_up_unit == null:
+	if _level_up_member == null:
 		return "cost %d" % table.cost_for(value)
 	var raised: int = value - int(floors.get(key, value))
 	return "+%d" % raised if raised > 0 else ""
@@ -512,7 +515,7 @@ func _refresh_abilities() -> void:
 		box.set_pressed_no_signal(ability in _picked_abilities)
 		box.disabled = left <= 0 and not box.button_pressed
 	_abilities_header.text = "ABILITIES  —  Picks remaining: %d" % left
-	if _level_up_unit != null and _ability_boxes.is_empty():
+	if _level_up_member != null and _ability_boxes.is_empty():
 		_abilities_header.text += "  (nothing left to learn)"
 	_update_confirm_state()
 
@@ -574,7 +577,7 @@ func _on_portrait_selected(path: String) -> void:
 ## Also writes the sheet's checklist, from the same four conditions, so
 ## a disabled BEGIN ADVENTURE always says what it is waiting for.
 func _update_confirm_state() -> void:
-	if _level_up_unit != null:
+	if _level_up_member != null:
 		_update_level_up_confirm_state()
 		return
 	var name_given: bool = not _name_edit.text.strip_edges().is_empty()
@@ -616,7 +619,7 @@ func _on_name_text_changed(_new_text: String) -> void:
 func _on_confirm_pressed() -> void:
 	if _confirm_button.disabled:
 		return
-	if _level_up_unit != null:
+	if _level_up_member != null:
 		_confirm_level_up()
 		return
 
@@ -685,12 +688,13 @@ func _on_confirm_pressed() -> void:
 	WorldManager.travel_area(&"goblin_quarry")
 
 
-## Writes the visit onto the live Unit — PartyManager captures it from
-## there like any other change — and hands Progression what was spent.
+## Writes the visit onto the member's Character — a body, if it has one,
+## reads it from there like any other change — and hands Progression what
+## was spent.
 ## Raising a pool's maximum raises its current value by the same amount
 ## (more ST is more HP now, not after a rest); nothing is ever lowered.
 func _confirm_level_up() -> void:
-	var unit: Unit = _level_up_unit
+	var unit: Character = _level_up_member
 	if not is_instance_valid(unit):
 		close()
 		return
@@ -703,14 +707,14 @@ func _confirm_level_up() -> void:
 	var pool_maxes: Dictionary = {}
 	for definition in StatDatabase.get_all():
 		if definition.is_pool:
-			pool_maxes[definition.id] = floori(unit.get_stat(definition.id))
+			pool_maxes[definition.id] = floori(unit.stats().get_value(definition.id))
 	for id in _attribute_ids:
 		if _attribute_values[id] != _floor_attributes[id]:
-			unit.set_base_stat(StringName(id), _attribute_values[id])
+			unit.stats().set_base(StringName(id), _attribute_values[id])
 	for pool_id in pool_maxes:
-		var gained: int = floori(unit.get_stat(pool_id)) - pool_maxes[pool_id]
+		var gained: int = floori(unit.stats().get_value(pool_id)) - pool_maxes[pool_id]
 		if gained > 0:
-			unit.set_pool(pool_id, unit.get_pool(pool_id) + gained)
+			unit.stats().set_current(pool_id, unit.stats().get_current(pool_id) + gained)
 
 	var known: Dictionary = _known_skills(unit)
 	for skill_name in _skill_values:
@@ -727,7 +731,7 @@ func _confirm_level_up() -> void:
 		instance.skill_data = skill
 		instance.levels_purchased = value + 1  # see _on_confirm_pressed's +1
 		add_child(instance)  # add_skill reparents, so it needs a parent first
-		unit.add_skill(instance)
+		unit.skills().add_skill(instance)
 
 	for ability in _picked_abilities:
 		unit.add_ability(ability)
@@ -741,7 +745,7 @@ func _confirm_level_up() -> void:
 ## character the UI itself could not. Starts from reset() so it is
 ## deterministic regardless of what was typed before.
 func _on_auto_fill_pressed() -> void:
-	_level_up_unit = null
+	_level_up_member = null
 	reset()
 	_name_edit.text = QUICK_CREATE_NAME
 	if not _portrait_buttons.is_empty():
@@ -786,7 +790,7 @@ func _on_quick_create_pressed() -> void:
 
 
 func _on_back_pressed() -> void:
-	if _level_up_unit != null:
+	if _level_up_member != null:
 		close()  # cancel: nothing was written
 		return
 	# close() first: with no world loaded the mode is read off which front

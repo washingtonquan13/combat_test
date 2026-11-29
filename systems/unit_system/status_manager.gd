@@ -203,6 +203,16 @@ func clear_temporary() -> void:
 			remove(status.effect)
 
 
+## What is on the member now and will wear off (the sheet's conditions):
+## every active effect but the permanent ones advantages grant.
+func temporary_effects() -> Array[StatusEffect]:
+	var out: Array[StatusEffect] = []
+	for status in active:
+		if not status.permanent:
+			out.append(status.effect)
+	return out
+
+
 ## A surface just put effect on the unit by their getting into it: each
 ## of its behaviors' on_contact.
 func contact(effect: StatusEffect) -> void:

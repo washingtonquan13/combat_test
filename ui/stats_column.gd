@@ -6,12 +6,16 @@ extends MarginContainer
 ## needed" precedent rather than two copies of the same onready refs
 ## silently drifting out of sync with each other).
 ##
-## The party's level and XP (with LEVEL UP under it while this unit has
+## The party's level and XP (with LEVEL UP under it while this member has
 ## points to spend, so the button is wherever the bar is), HP/FP, ST/DX/IQ/HT/Will/Per, Basic Speed, Move (with Air Move for a
-## unit that can fly), Thrust/Swing; the active defenses and DR; every
-## attack the unit has now, both weapon sets at once since both are
+## member that can fly), Thrust/Swing; the active defenses and DR; every
+## attack the member has now, both weapon sets at once since both are
 ## always live; its advantages; and its conditions. Hovering a number shows how it is
 ## reached (stat_tip.gd), so the sheet itself carries no footnotes.
+##
+## Reads a Character, so a member travelling the overworld (no body) has
+## the same sheet. With a body, Parry counts this turn's parries and an
+## attack's number its statuses, as the body's own targets do.
 
 @onready var _name_label: Label = %NameLabel
 @onready var _hp_value: Label = %HPValue
@@ -50,43 +54,43 @@ func _ready() -> void:
 	%LevelUpButton.pressed.connect(level_up_requested.emit)
 
 
-func refresh(unit: Unit) -> void:
-	_name_label.text = unit.get_display_name()
+func refresh(c: Character) -> void:
+	_name_label.text = c.get_display_name()
 
-	_hp_value.text = "%d / %d" % [unit.get_pool(StatIds.HP), unit.get_stat(StatIds.HP)]
-	_hp_fill.anchor_right = _fraction(unit.get_pool(StatIds.HP), floori(unit.get_stat(StatIds.HP)))
-	_fp_value.text = "%d / %d" % [unit.get_pool(StatIds.FP), unit.get_stat(StatIds.FP)]
-	_fp_fill.anchor_right = _fraction(unit.get_pool(StatIds.FP), floori(unit.get_stat(StatIds.FP)))
+	_hp_value.text = "%d / %d" % [c.stats().get_current(StatIds.HP), c.stats().get_value(StatIds.HP)]
+	_hp_fill.anchor_right = _fraction(c.stats().get_current(StatIds.HP), floori(c.stats().get_value(StatIds.HP)))
+	_fp_value.text = "%d / %d" % [c.stats().get_current(StatIds.FP), c.stats().get_value(StatIds.FP)]
+	_fp_fill.anchor_right = _fraction(c.stats().get_current(StatIds.FP), floori(c.stats().get_value(StatIds.FP)))
 	_refresh_xp()
-	_refresh_level_up(unit)
+	_refresh_level_up(c)
 
-	_st_value.text = StatDefinition.format(unit.get_stat(StatIds.ST))
-	_dx_value.text = StatDefinition.format(unit.get_stat(StatIds.DX))
-	_iq_value.text = StatDefinition.format(unit.get_stat(StatIds.IQ))
-	_ht_value.text = StatDefinition.format(unit.get_stat(StatIds.HT))
-	_will_value.text = StatDefinition.format(unit.get_stat(StatIds.WILL))
-	_per_value.text = StatDefinition.format(unit.get_stat(StatIds.PER))
+	_st_value.text = StatDefinition.format(c.stats().get_value(StatIds.ST))
+	_dx_value.text = StatDefinition.format(c.stats().get_value(StatIds.DX))
+	_iq_value.text = StatDefinition.format(c.stats().get_value(StatIds.IQ))
+	_ht_value.text = StatDefinition.format(c.stats().get_value(StatIds.HT))
+	_will_value.text = StatDefinition.format(c.stats().get_value(StatIds.WILL))
+	_per_value.text = StatDefinition.format(c.stats().get_value(StatIds.PER))
 
-	_dr_value.text = StatDefinition.format(unit.get_stat(StatIds.DR))
-	_move_value.text = StatDefinition.format(unit.get_stat(StatIds.MOVE))
-	if unit.can_fly():
-		_move_value.text += ", Air %s" % StatDefinition.format(unit.get_stat(StatIds.AIR_MOVE))
+	_dr_value.text = StatDefinition.format(c.stats().get_value(StatIds.DR))
+	_move_value.text = StatDefinition.format(c.stats().get_value(StatIds.MOVE))
+	if GrantFlightEffect.granted_by(c.abilities):
+		_move_value.text += ", Air %s" % StatDefinition.format(c.stats().get_value(StatIds.AIR_MOVE))
 
-	_thrust_value.text = unit.describe_damage(UnitCombat.DamageType.THRUST, 0)
-	_swing_value.text = unit.describe_damage(UnitCombat.DamageType.SWING, 0)
-	_basic_speed_value.text = "%.2f" % unit.get_stat(StatIds.BASIC_SPEED)
+	_thrust_value.text = c.combat_math().describe_damage(UnitCombat.DamageType.THRUST, 0)
+	_swing_value.text = c.combat_math().describe_damage(UnitCombat.DamageType.SWING, 0)
+	_basic_speed_value.text = "%.2f" % c.stats().get_value(StatIds.BASIC_SPEED)
 
-	_dodge_value.text = str(unit.dodge_target())
-	_parry_value.text = str(unit.parry_target())
-	_block_value.text = str(unit.block_target()) if unit.holds_shield() else "–"
+	_dodge_value.text = str(c.combat_math().dodge_target())
+	_parry_value.text = str(_parry(c))
+	_block_value.text = str(c.combat_math().block_target()) if c.combat_math().holds_shield() else "–"
 
-	_refresh_tips(unit)
-	_refresh_attacks(unit)
-	_refresh_advantages(unit)
-	_refresh_conditions(unit)
+	_refresh_tips(c)
+	_refresh_attacks(c)
+	_refresh_advantages(c)
+	_refresh_conditions(c)
 
 
-## The party's XP, not this unit's: WotR-style, everyone shares one total
+## The party's XP, not this member's: WotR-style, everyone shares one total
 ## and one level (see Progression). Full at the level cap.
 func _refresh_xp() -> void:
 	var into: Vector2i = Progression.progress()
@@ -101,14 +105,14 @@ func _refresh_xp() -> void:
 		_set_tip(_xp_value, "Party XP %d\nThe highest level there is." % Progression.xp)
 
 
-## LEVEL UP while this unit has points left, with what is left to spend.
+## LEVEL UP while this member has points left, with what is left to spend.
 ## The only way in: levelling happens in this menu, never from a prompt
 ## over the world.
-func _refresh_level_up(unit: Unit) -> void:
-	_level_up_row.visible = Progression.has_unspent(unit)
+func _refresh_level_up(c: Character) -> void:
+	_level_up_row.visible = Progression.has_unspent(c)
 	if not _level_up_row.visible:
 		return
-	var points: Dictionary = Progression.unspent(unit)
+	var points: Dictionary = Progression.unspent(c)
 	var parts: PackedStringArray = []
 	for entry in [[Progression.ATTRIBUTES, "attribute"], [Progression.SKILLS, "skill"],
 			[Progression.ABILITIES, "ability"]]:
@@ -126,29 +130,29 @@ func show_level_up_refusal(why: String) -> void:
 
 ## Every hover breakdown. A stat's comes from its own parts; the
 ## defenses' from UnitCombat's, which the defense targets are built from.
-func _refresh_tips(unit: Unit) -> void:
+func _refresh_tips(c: Character) -> void:
 	for pair in [[_hp_value, StatIds.HP], [_fp_value, StatIds.FP], [_st_value, StatIds.ST],
 			[_dx_value, StatIds.DX], [_iq_value, StatIds.IQ], [_ht_value, StatIds.HT],
 			[_will_value, StatIds.WILL], [_per_value, StatIds.PER], [_basic_speed_value, StatIds.BASIC_SPEED],
 			[_move_value, StatIds.MOVE], [_dr_value, StatIds.DR]]:
-		_set_tip(pair[0], _stat_tip(unit, pair[1]))
-	_set_tip(_dodge_value, StatTip.tip_text("Dodge %d" % unit.dodge_target(),
-			StatDatabase.find(StatIds.DODGE).description, unit.dodge_parts()))
-	_set_tip(_parry_value, StatTip.tip_text("Parry %d" % unit.parry_target(),
+		_set_tip(pair[0], _stat_tip(c, pair[1]))
+	_set_tip(_dodge_value, StatTip.tip_text("Dodge %d" % c.combat_math().dodge_target(),
+			StatDatabase.find(StatIds.DODGE).description, c.combat_math().dodge_parts()))
+	_set_tip(_parry_value, StatTip.tip_text("Parry %d" % _parry(c),
 			"Against a melee attack: half the attack skill, plus 3. The sheet assumes an armed foe.",
-			unit.parry_parts()))
-	if unit.holds_shield():
-		_set_tip(_block_value, StatTip.tip_text("Block %d" % unit.block_target(),
-				"With a shield, once a turn: half the attack skill, plus 3.", unit.block_parts()))
+			_parry_parts(c)))
+	if c.combat_math().holds_shield():
+		_set_tip(_block_value, StatTip.tip_text("Block %d" % c.combat_math().block_target(),
+				"With a shield, once a turn: half the attack skill, plus 3.", c.combat_math().block_parts()))
 	else:
 		_set_tip(_block_value, "Block
 Needs a shield in the melee set.")
 
 
-func _stat_tip(unit: Unit, id: StringName) -> String:
+func _stat_tip(c: Character, id: StringName) -> String:
 	var definition := StatDatabase.find(id)
-	return StatTip.tip_text("%s %s" % [definition.display_name, StatDefinition.format(unit.get_stat(id))],
-			definition.description, unit.stat_breakdown(id))
+	return StatTip.tip_text("%s %s" % [definition.display_name, StatDefinition.format(c.stats().get_value(id))],
+			definition.description, c.stats().breakdown(id))
 
 
 ## On the hover target the value belongs to: a defense tile, the HP/FP
@@ -166,17 +170,17 @@ func _set_tip(value_label: Label, text: String) -> void:
 ## One row per weapon attack: name, damage, the number to roll against
 ## (no target, so no range or SM), and ½D/Max for a ranged one. Abilities
 ## with no attack row behind them (Reload) are not attacks.
-func _refresh_attacks(unit: Unit) -> void:
+func _refresh_attacks(c: Character) -> void:
 	for child in _attack_list.get_children():
 		child.queue_free()
-	for ability in unit.combat_abilities():
+	for ability in c.combat_math().combat_abilities():
 		var gear: GearDamageEffect = null
 		for effect in ability.effects:
 			if effect is GearDamageEffect:
 				gear = effect
 		if not gear or not gear.row:
 			continue
-		var detail: String = "%s · %d" % [gear.row.describe_damage(unit.character), unit.to_hit_target(null, ability)]
+		var detail: String = "%s · %d" % [gear.row.describe_damage(c), _to_hit(c, ability)]
 		if gear.row.kind == AttackRow.Kind.RANGED:
 			detail += " · %s/%s" % [StatDefinition.format(gear.row.half_damage_range), StatDefinition.format(gear.row.max_range)]
 		_attack_list.add_child(_row(ability.ability_name, detail))
@@ -189,10 +193,10 @@ func _refresh_attacks(unit: Unit) -> void:
 
 ## One chip each, with its level where it has levels; hovering says what
 ## it does.
-func _refresh_advantages(unit: Unit) -> void:
+func _refresh_advantages(c: Character) -> void:
 	for child in _advantage_list.get_children():
 		child.queue_free()
-	var held: Array[AdvantageInstance] = unit.get_advantages()
+	var held: Array[AdvantageInstance] = c.advantages().get_all()
 	if held.is_empty():
 		var none := Label.new()
 		none.text = "None"
@@ -209,10 +213,10 @@ func _refresh_advantages(unit: Unit) -> void:
 		_advantage_list.add_child(chip)
 
 
-func _refresh_conditions(unit: Unit) -> void:
+func _refresh_conditions(c: Character) -> void:
 	for child in _condition_list.get_children():
 		child.queue_free()
-	var statuses: Array[StatusEffect] = unit.active_statuses()
+	var statuses: Array[StatusEffect] = c.statuses().temporary_effects()
 	if statuses.is_empty():
 		var none := Label.new()
 		none.text = "None"
@@ -222,6 +226,22 @@ func _refresh_conditions(unit: Unit) -> void:
 		var chip := Label.new()
 		chip.text = status.status_name
 		_condition_list.add_child(chip)
+
+
+## Parry counts the parries a body has made this turn; a member with no
+## body has made none.
+func _parry(c: Character) -> int:
+	return c.body.parry_target() if c.body else c.combat_math().parry_target(null)
+
+
+func _parry_parts(c: Character) -> Array[Dictionary]:
+	return c.body.parry_parts() if c.body else c.combat_math().parry_parts(null)
+
+
+## The number to roll with no target. A body adds its statuses' to-hit
+## modifiers; without one there are none to add.
+func _to_hit(c: Character, ability: Ability) -> int:
+	return c.body.to_hit_target(null, ability) if c.body else c.combat_math().base_to_hit(ability)
 
 
 func _row(left: String, right: String) -> HBoxContainer:

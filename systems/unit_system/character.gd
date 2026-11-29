@@ -97,6 +97,14 @@ var active_weapon_set: int = 0
 var definition: UnitDefinition
 
 
+## The name to show: the authored one, else the body's node name, the
+## same fallback Unit.get_display_name has.
+func get_display_name() -> String:
+	if display_name != "":
+		return display_name
+	return String(body.name) if body else "Unnamed"
+
+
 func stats() -> UnitStats:
 	if _stats == null:
 		_stats = UnitStats.new(self)
@@ -261,8 +269,14 @@ func apply_record(record: PartyMemberData) -> void:
 		instance.skill_data = skill_record.skill
 		instance.levels_purchased = skill_record.levels_purchased
 		get_node("Skills").add_child(instance)
+	var loadout := {}
 	for slot in record.equipment:
-		equipment().equip(slot, record.equipment[slot].copy())
+		loadout[slot] = record.equipment[slot].copy()
+	equipment().equip_all(loadout)
 	# Last, so a pool is capped by a maximum that counts gear and
 	# advantages. One dict, every stat.
 	stats().from_dict(record.stats)
+	# The loadout went in quietly; say so once, now the stats it is read
+	# against are in too.
+	if not loadout.is_empty():
+		equipment_changed.emit()

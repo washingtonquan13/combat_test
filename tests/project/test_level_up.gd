@@ -37,13 +37,13 @@ func run() -> void:
 	var st: float = hero.get_base_stat(StatIds.ST)
 	var hp_max: float = hero.get_stat(StatIds.HP)
 	var hp_before: float = hero.get_pool(StatIds.HP)
-	var why: String = screen.open_level_up(hero)
+	var why: String = screen.open_level_up(hero.character)
 	check("the level-up screen opens", why.is_empty(), why)
 	check("levelling spends plain points, +1 for 1 however high",
 		screen._step_cost(screen.ATTRIBUTE_TABLE, 15, 16) == 1, str(screen._step_cost(screen.ATTRIBUTE_TABLE, 15, 16)))
 	var learnable: Ability = null
 	for ability in AbilityDatabase.get_all():
-		if table.is_learnable(ability) and not screen._knows_ability(hero, ability):
+		if table.is_learnable(ability) and not screen._knows_ability(hero.character, ability):
 			learnable = ability
 			break
 	screen._attribute_values[String(StatIds.ST)] = int(st) + 1
@@ -54,7 +54,7 @@ func run() -> void:
 	check("the HP the higher max adds is there to use",
 		hero.get_pool(StatIds.HP) - hp_before == hero.get_stat(StatIds.HP) - hp_max,
 		"hp %s -> %s, max %s -> %s" % [hp_before, hero.get_pool(StatIds.HP), hp_max, hero.get_stat(StatIds.HP)])
-	check("the picked ability was learned", learnable != null and screen._knows_ability(hero, learnable))
+	check("the picked ability was learned", learnable != null and screen._knows_ability(hero.character, learnable))
 	check("the spent points are gone, the rest carry over",
 		Progression.unspent(hero)[Progression.ABILITIES] == table.ability_picks - 1
 		and Progression.unspent(hero)[Progression.SKILLS] == table.skill_points)
