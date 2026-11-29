@@ -1,0 +1,205 @@
+{
+  "format": 2,
+  "id": "wastes",
+  "name": "Wastes",
+  "description": "A bleak, wide ensemble for ruined places: a breathing supersaw drone and a semitone cluster under a sub, a far-off piano and a synthesized bell in a long hall, low string swells and a formant breath, a rubbed wine glass played an octave below where it was recorded and a bowed vibraphone for long singing tones, and two kits used as distance - the industrial kit's clanks, anvils and reverse cymbals as machinery somewhere off in the dark, the ritual kit's gong scrapes and boom as the ground itself.",
+  "buses": {
+    "keys": {
+      "space": "hall",
+      "wet": 0.48,
+      "predelay": 60.0
+    },
+    "bass": {
+      "space": "hall",
+      "wet": 0.12,
+      "predelay": 20.0
+    },
+    "pad": {
+      "space": "hall",
+      "wet": 0.4,
+      "predelay": 40.0
+    },
+    "perc": {
+      "space": "hall",
+      "wet": 0.45,
+      "predelay": 30.0
+    }
+  },
+  "parts": {
+    "drone": {
+      "family": "pad",
+      "layers": [
+        {
+          "instrument": "homebuilt/drone-saw",
+          "name": "drone"
+        }
+      ],
+      "range": [
+        24,
+        84
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": -23.0
+    },
+    "cluster": {
+      "family": "pad",
+      "layers": [
+        {
+          "instrument": "homebuilt/drone-cluster",
+          "name": "cluster"
+        }
+      ],
+      "range": [
+        24,
+        84
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": -26.0
+    },
+    "sub": {
+      "family": "bass",
+      "layers": [
+        {
+          "instrument": "synth/drift-sub",
+          "name": "sub"
+        }
+      ],
+      "range": [
+        12,
+        48
+      ],
+      "voices": 4,
+      "gain_source": "guessed",
+      "gain_db": 10.0
+    },
+    "piano": {
+      "family": "keys",
+      "layers": [
+        {
+          "instrument": "salamander.piano/grand",
+          "name": "piano"
+        }
+      ],
+      "range": [
+        36,
+        84
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": 12.0
+    },
+    "toll": {
+      "family": "bells",
+      "bus": "keys",
+      "layers": [
+        {
+          "instrument": "homebuilt/toll",
+          "name": "toll"
+        }
+      ],
+      "range": [
+        36,
+        84
+      ],
+      "voices": 8,
+      "gain_source": "guessed",
+      "gain_db": -6.0
+    },
+    "strings": {
+      "family": "strings",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "vpo/strings-section",
+          "name": "strings",
+          "gain_db": -5.0,
+          "gain_source": "guessed"
+        }
+      ],
+      "range": [
+        36,
+        72
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": 12.0
+    },
+    "breath": {
+      "family": "choir",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "synth/vox-pad",
+          "name": "breath"
+        }
+      ],
+      "range": [
+        48,
+        72
+      ],
+      "voices": 8,
+      "gain_source": "guessed",
+      "gain_db": 3.0
+    },
+    "glass": {
+      "family": "pad",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "vcsl/wastes-glass",
+          "name": "glass"
+        }
+      ],
+      "range": [
+        62,
+        75
+      ],
+      "voices": 8,
+      "gain_source": "guessed",
+      "gain_db": 7.0
+    },
+    "vibes": {
+      "family": "bells",
+      "bus": "keys",
+      "layers": [
+        {
+          "instrument": "vcsl/vibes-bowed",
+          "name": "vibes"
+        }
+      ],
+      "range": [
+        57,
+        89
+      ],
+      "voices": 8,
+      "gain_source": "guessed",
+      "gain_db": 10.0
+    },
+    "metal": {
+      "family": "perc",
+      "layers": [
+        {
+          "instrument": "vcsl/wastes-metal",
+          "name": "metal"
+        }
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": -2.5
+    },
+    "ritual": {
+      "family": "perc",
+      "layers": [
+        {
+          "instrument": "vcsl/ritual-kit",
+          "name": "ritual"
+        }
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": 0.0
+    }
+  }
+}

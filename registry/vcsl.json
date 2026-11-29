@@ -67,6 +67,55 @@
         "bell_3": 74,
         "finger_cymbal": 80
       }
+    },
+    "wastes-metal": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/vcsl/wastes-metal.sfz"
+        }
+      ],
+      "range": [
+        36,
+        53
+      ],
+      "drums": {
+        "brake_soft": 36,
+        "brake_hammer": 37,
+        "brake_bowed": 38,
+        "brake_low": 39,
+        "pipe_low": 40,
+        "brake_hang": 41,
+        "cym_bow": 44,
+        "cym_bow_2": 45,
+        "cym_swell": 46,
+        "cym_swell_long": 47,
+        "cym_scrape": 48,
+        "cym_soft": 49,
+        "gong_far": 52,
+        "gong_scrape": 53
+      }
+    },
+    "wastes-glass": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/vcsl/wastes-glass.sfz"
+        }
+      ],
+      "range": [
+        62,
+        75
+      ]
+    },
+    "vibes-bowed": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/vcsl/Idiophones/Struck Idiophones/Vibraphone - Bowed.sfz"
+        }
+      ],
+      "range": [
+        57,
+        89
+      ]
     }
   }
 }

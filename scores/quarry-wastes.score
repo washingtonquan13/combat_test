@@ -1,0 +1,135 @@
+// Quarry Wastes - a second exploration piece for the goblin quarry, on the
+// Wastes ensemble. Original: bleak post-apocalyptic ambience in general,
+// not any existing soundtrack. Hearthwild stays on disk as the other one.
+//
+// Harmony. A C pedal that never lets go - drone on C and G, the sub on C -
+// with the flat second, D flat, as the one colour. Over the pedal the
+// middle section moves Ab - Fm - Db - Gsus, so the drone is always half
+// wrong against what moves above it. Nothing cadences.
+//
+// Layers. Each section adds or takes away:
+//   dust    drone, sub, a lonely piano line, a bowed vibraphone, machinery far off.
+//   ruin    low string swells, the cluster, a breath and a low glass on top,
+//           more metal.
+//   hollow  thins out again: a bell, the piano's fragment, the vibraphone
+//           and glass once each, the ground.
+// Intensity adds on top of whatever section is playing:
+//   1       a slow heartbeat on the low frame drum, the cluster always.
+//   2       a machine pulse - a low struck pipe and a brake drum on every bar.
+
+title: Quarry Wastes
+ensemble: wastes
+parts: drone:pad cluster:pad sub:bass piano:keys toll:bells strings breath:choir glass:pad vibes:bells metal:perc ritual:perc
+tempo: 54
+meter: 4/4
+key: c minor
+order: intro [dust ruin hollow] out
+
+pattern heart
+  | frame_low:1 frame_low_muted:1. r:2 |
+pattern machine
+  | pipe_low:1. r:1.5 brake_soft:0.5. r:1 |
+
+section intro bars:4
+  drone dyn:pp..p
+    | [c2 g2]:16^ |
+  sub dyn:pp..p
+    | c1:16 |
+  ritual.ground dyn:p
+    | gong_scrape:4. | r:8 | boom:4. |
+  metal.far dyn:p
+    | r:8 | r:3 brake_soft:1. | cym_swell:4. |
+  toll dyn:p
+    | r:4 | c4:4. | r:8 |
+  ritual.heart dyn:pp layer:1..
+    | heart*4 |
+  cluster.dread dyn:pp layer:1..
+    | c3:16^ |
+  metal.machine dyn:p layer:2..
+    | machine*4 |
+
+section dust bars:8
+  drone dyn:p
+    | [c2 g2]:16 | [c2 g2]:16 |
+  sub dyn:p
+    | c1:8 | ab0:8 | db1:8 | c1:8 |
+  piano dyn:p feel:loose
+    | r:2 g4:2_ | eb4:3 r:1 | r:1 d4:1 db4:2 | c4:4 |
+    | r:4 | r:2 ab4:1 g4:1 | f4:2 eb4:1 db4:1 | c4:4 |
+  vibes dyn:pp
+    | r:8 | c4:8 | r:8 | db4:6 r:2 |
+  metal.far dyn:p
+    | r:3 brake_soft:1. | r:4 | r:4 | r:2 brake_bowed:2. |
+    | r:4 | r:1.5 brake_soft:2.5. | r:4 | cym_swell:4. |
+  ritual.ground dyn:p
+    | gong_scrape:4. | r:12 | boom:4. | r:12 |
+  ritual.heart dyn:pp layer:1..
+    | heart*8 |
+  cluster.dread dyn:pp layer:1..
+    | c3:16^ | c3:16^ |
+  metal.machine dyn:p layer:2..
+    | machine*8 |
+
+section ruin bars:8
+  drone dyn:p..mp
+    | [c2 g2]:16 | [c2 g2]:16 |
+  cluster.dread dyn:pp..p
+    | c3:16^ | db3:16^ |
+  sub dyn:p
+    | ab0:8 | f0:8 | db1:8 | g0:8 |
+  strings dyn:pp..p
+    | [ab2 c3 eb3]:8^ | [f2 ab2 c3]:8^ | [db3 f3 ab3]:8^ | [g2 c3 d3]:8^ |
+  breath dyn:pp
+    | r:8 | [eb4 g4]:8^ | r:8 | [d4 g4]:8^ |
+  glass dyn:pp
+    | r:4 eb4:4 | ab4:8 | r:2 f4:6 | g4:8 |
+  piano dyn:p feel:loose
+    | r:4 | eb4:2 d4:2 | r:4 | c4:3 r:1 |
+    | r:4 | ab3:2 g3:2 | r:2 b3:2 | c4:4 |
+  metal.far dyn:p..mp
+    | r:1 brake_low:3. | cym_bow:4. | r:3 brake_hang:1. | r:4 |
+    | r:2 brake_soft:2. | r:2.5 brake_hammer:1.5. | r:4 | gong_scrape:4. |
+  ritual.ground dyn:p
+    | boom:4. | r:12 | gong_2:4. | r:12 |
+  ritual.heart dyn:pp layer:1..
+    | heart*8 |
+  metal.machine dyn:p layer:2..
+    | machine*8 |
+
+section hollow bars:8
+  drone dyn:p..pp
+    | [c2 g2]:16 | [c2 g2]:16 |
+  sub dyn:pp
+    | c1:16 | c1:16 |
+  toll dyn:p
+    | c4:4. | r:12 | g3:4. | r:12 |
+  strings dyn:pp
+    | r:16 | [c3 g3]:16^ |
+  vibes dyn:pp
+    | r:4 eb4:8 r:4 | r:16 |
+  glass dyn:pp
+    | r:16 | r:4 g4:8 r:4 |
+  piano dyn:pp feel:loose
+    | r:4 | r:2 g4:2 | eb4:2 r:2 | r:4 |
+    | r:4 | r:2 db4:2 | c4:4 | r:4 |
+  metal.far dyn:pp
+    | r:4 | gong_far:4. | r:4 | r:4 |
+    | r:2 brake_low:2. | r:4 | cym_bow_2:4. | cym_swell_long:4. |
+  ritual.ground dyn:p
+    | gong_scrape:4. | r:12 | r:16 |
+  ritual.heart dyn:pp layer:1..
+    | heart*8 |
+  cluster.dread dyn:pp layer:1..
+    | c3:16^ | c3:16^ |
+  metal.machine dyn:p layer:2..
+    | machine*8 |
+
+section out bars:4
+  drone dyn:p..pp
+    | [c2 g2]:16 |
+  sub dyn:pp
+    | c1:16 |
+  piano dyn:pp
+    | c4:4 | r:12 |
+  ritual.ground dyn:p
+    | gong:4. | r:12 |
