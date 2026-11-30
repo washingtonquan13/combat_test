@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="Shop" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://systems/shop_system/shop.gd" id="1_shop"]
+[ext_resource type="Resource" path="res://data/items/camp_supplies.tres" id="2_sup"]
+[ext_resource type="Resource" path="res://data/items/healing_potion.tres" id="3_heal"]
+[ext_resource type="Resource" path="res://data/items/identify_scroll.tres" id="4_id"]
+[ext_resource type="Resource" path="res://data/items/lock_pick.tres" id="5_pick"]
+[ext_resource type="Resource" path="res://data/items/throwing_axe.tres" id="6_axe"]
+[ext_resource type="Resource" path="res://data/items/sweater.tres" id="7_sweater"]
+[ext_resource type="Resource" path="res://data/items/leather_helmet.tres" id="8_helm"]
+
+[resource]
+script = ExtResource("1_shop")
+id = &"townsperson"
+display_name = "Townsperson"
+stock = Dictionary[Resource, int]({
+ExtResource("2_sup"): 8,
+ExtResource("3_heal"): 3,
+ExtResource("4_id"): 2,
+ExtResource("5_pick"): 3,
+ExtResource("6_axe"): 2,
+ExtResource("7_sweater"): 1,
+ExtResource("8_helm"): 1
+})
+gold = 150

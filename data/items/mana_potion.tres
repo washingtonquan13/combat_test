@@ -7,6 +7,7 @@
 script = ExtResource("1_def")
 id = &"mana_potion"
 item_name = "Mana Potion"
+value = 15
 icon = ExtResource("2_icon")
 width = 1
 height = 1

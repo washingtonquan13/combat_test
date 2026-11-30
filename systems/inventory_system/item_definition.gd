@@ -20,6 +20,9 @@ extends Resource
 
 @export var id: StringName = &""
 @export var item_name: String = "Unnamed Item"
+## What one is worth in gold, before a merchant's rate (see Shop). 0: it
+## can't be sold.
+@export var value: int = 0
 @export var icon: Texture2D
 @export var width: int = 1
 @export var height: int = 1

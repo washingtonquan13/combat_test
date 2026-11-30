@@ -7,5 +7,6 @@
 script = ExtResource("1_scroll")
 id = &"identify_scroll"
 item_name = "Scroll of Identify"
+value = 10
 icon = ExtResource("2_icon")
 maximum_stack_count = 99

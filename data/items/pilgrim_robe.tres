@@ -28,6 +28,7 @@ is_shield = false
 wearable = SubResource("Resource_wear")
 id = &"pilgrim_robe"
 item_name = "Pilgrim's Robe"
+value = 12
 icon = ExtResource("2_icon")
 width = 2
 height = 3

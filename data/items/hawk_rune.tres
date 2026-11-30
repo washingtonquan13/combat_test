@@ -31,6 +31,7 @@ on_weapon = SubResource("Resource_weapon")
 on_armor = SubResource("Resource_armor")
 id = &"hawk_rune"
 item_name = "Hawk Rune"
+value = 30
 icon = ExtResource("4_icon")
 width = 1
 height = 1

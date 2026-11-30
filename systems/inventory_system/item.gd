@@ -122,8 +122,23 @@ func _notification(what: int) -> void:
 			modulate.a = 1.0
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		open_context_menu()
+	if not (event is InputEventMouseButton):
+		return
+	var grid := owning_inventory()
+	if event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		if grid == null or grid.allow_use:
+			open_context_menu()
+	elif not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not is_being_dragged:
+		if grid:
+			grid.item_clicked.emit(self, event.shift_pressed)
+
+
+## The grid this widget sits in, or null in an equip slot or out of one.
+func owning_inventory() -> Inventory:
+	var layer := get_parent() as InventoryGridLayer
+	if layer == null or layer.get_parent() == null:
+		return null
+	return layer.get_parent().get_parent() as Inventory
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	var preview := TextureRect.new()
@@ -180,7 +195,15 @@ func _show_sockets() -> void:
 ## for a new socket — uses one of it on this copy. Anything else falls
 ## through to the grid under this widget, as a move.
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
-	return data is Item and data != self and instance != null and data.instance != null 		and data.definition.can_apply_to(instance)
+	return data is Item and data != self and instance != null and data.instance != null \
+			and _usable_where(self) and _usable_where(data) \
+			and data.definition.can_apply_to(instance)
+
+
+## False for an item in a grid where nothing may be used (a merchant's).
+static func _usable_where(item: Item) -> bool:
+	var grid := item.owning_inventory()
+	return grid == null or grid.allow_use
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
@@ -212,6 +235,10 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	var tooltip: Control = tooltip_scene.instantiate()
 	if instance and tooltip.has_method("show_item"):
 		tooltip.ready.connect(tooltip.show_item.bind(instance))
+		var grid := owning_inventory()
+		var note: String = grid.tooltip_note.call(instance) if grid and grid.tooltip_note.is_valid() else ""
+		if note != "" and tooltip.has_method("add_note"):
+			tooltip.ready.connect(tooltip.add_note.bind(note))
 	elif tooltip.has_method("set_text"):
 		tooltip.ready.connect(tooltip.set_text.bind(for_text))
 	return tooltip

@@ -31,7 +31,12 @@ const CAMP_FLAG := "rest/camp"
 ## Set by a made Cook roll or an inn's meal, eaten at the next fight's
 ## start (eat_before): Well Fed through it.
 const FED_FLAG := "rest/fed"
-const WELL_FED: StatusEffect = preload("res://data/statuses/well_fed.tres")
+## How many whole nights the party has slept: a merchant restocks when
+## this has moved on since they last traded (Shop.current).
+const NIGHTS_FLAG := "rest/nights"
+## Loaded when eaten, not preloaded: the status scripts reach back to Rest
+## (through Unit), and a preload here closes that loop.
+const WELL_FED_PATH := "res://data/statuses/well_fed.tres"
 
 ## Where each member stood when camp was made (Unit -> Transform3D), to
 ## put them back on breaking it. Not saved: a load at camp breaks it to
@@ -185,6 +190,7 @@ static func sleep(bed: Bed, night: Night, rng: RandomNumberGenerator = null) -> 
 	if not result.interrupted and not result.spotted:
 		_fill_demons()
 		OverworldEncounters.clear_all()
+		FlagManager.set_flag(NIGHTS_FLAG, int(FlagManager.get_flag(NIGHTS_FLAG, 0)) + 1)
 	if result.spotted:
 		SystemLog.print("The watch rouses the camp: something comes through the dark.")
 	elif result.interrupted:
@@ -214,7 +220,7 @@ static func eat_before(turn_order: Array[Unit]) -> void:
 		return
 	FlagManager.clear_flag(FED_FLAG)
 	for unit in eaters:
-		unit.apply_status(WELL_FED)
+		unit.apply_status(load(WELL_FED_PATH))
 
 
 ## Benched demons are not at the fire, and rest whole on any full night.

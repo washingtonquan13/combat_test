@@ -59,6 +59,7 @@ extends Node
 enum Mode {
 	MAIN_MENU, CHARACTER_CREATION, EXPLORATION, OVERWORLD, FACILITY,
 	COMBAT, DIALOGUE, NEGOTIATION, LOOTING, CUTSCENE, TERMINAL, LOCKPICKING,
+	TRADING,
 }
 
 ## Emitted when a recompute finds a different answer than last time. Kept
@@ -86,9 +87,11 @@ var _last_emitted: Mode = Mode.MAIN_MENU
 ## the screen, which is the point of it holding the screen.
 ##
 ## Among the rest the order barely matters: a conversation, a stash, a
-## terminal (Terminal.active) and a lock being picked (LockpickScreen.active) all ask input_is_taken() before they open,
-## so at most one of them is ever active. Whether a conversation reads as DIALOGUE or NEGOTIATION
-## is the conversation's own presentation, not a second manager. COMBAT is
+## terminal (Terminal.active), a lock being picked (LockpickScreen.active)
+## and a trade (ShopScreen.active) all ask input_is_taken() before they
+## open, so at most one of them is ever active. Whether a conversation
+## reads as DIALOGUE or NEGOTIATION is the conversation's own
+## presentation, not a second manager. COMBAT is
 ## asked LAST of the overlays because it is the one that genuinely
 ## coexists with them — negotiating mid-fight means NEGOTIATION, with the
 ## fight still running underneath.
@@ -104,6 +107,8 @@ func current_mode() -> Mode:
 		return Mode.TERMINAL
 	if LockpickScreen.active != null:
 		return Mode.LOCKPICKING
+	if ShopScreen.active != null:
+		return Mode.TRADING
 	if CombatManager.a_watched_fight_is_running():
 		return Mode.COMBAT
 	return base_mode()
@@ -134,7 +139,7 @@ func current_mode() -> Mode:
 ## the conversation it is staging from starting.
 func input_is_taken() -> bool:
 	return Conversations.current != null or StashManager.is_active() or Terminal.active != null \
-			or LockpickScreen.active != null
+			or LockpickScreen.active != null or ShopScreen.active != null
 
 
 func base_mode() -> Mode:

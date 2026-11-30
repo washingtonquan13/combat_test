@@ -52,6 +52,7 @@ is_shield = false
 weapon_data = SubResource("Resource_weapon")
 id = &"rifle"
 item_name = "Assault Rifle"
+value = 180
 icon = ExtResource("2_icon")
 width = 2
 height = 4

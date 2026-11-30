@@ -18,6 +18,7 @@ stat_modifiers = Array[ExtResource("3_statmod")]([SubResource("Resource_statmod"
 is_shield = false
 id = &"leather_helmet"
 item_name = "Leather Helmet"
+value = 12
 icon = ExtResource("2_icon")
 width = 2
 height = 2

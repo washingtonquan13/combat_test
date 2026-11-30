@@ -52,6 +52,7 @@ is_shield = false
 weapon_data = SubResource("Resource_weapon")
 id = &"longbow"
 item_name = "Longbow"
+value = 50
 icon = ExtResource("2_icon")
 width = 1
 height = 4

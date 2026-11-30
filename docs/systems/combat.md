@@ -46,7 +46,7 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
     - `any_combat_running` (120-127)
     - `a_watched_fight_is_running` (437-443)
 - **Signals out**
-  - Encounter-local signals (encounter.gd:61-79). CombatManager also emits two named signals: `round_started_in(encounter, n)` (combat_manager.gd:58; surfaces age from it) and `encounter_finished(encounter, faction)` (:62; only Progression listens): `combat_started`, `turn_started`, `turn_ended`, `combat_ended`, `round_started`, `phase_changed`, `unit_joined_combat`, `unit_left_combat`.
+  - Encounter-local signals (encounter.gd:61-79). CombatManager also emits three named signals: `round_started_in(encounter, n)` (combat_manager.gd:58; surfaces age from it), `encounter_finished(encounter, faction)` (:62; only Progression listens), and `combat_starting()` (when the party enters a fight: before one is built around it and autosaved, or as a party member joins a running one in `add_unit_to_combat`; ShopScreen closes on it, so the autosave isn't refused and no trade is open mid-fight): `combat_started`, `turn_started`, `turn_ended`, `combat_ended`, `round_started`, `phase_changed`, `unit_joined_combat`, `unit_left_combat`.
   - CombatManager relays them through `_relay` (combat_manager.gd:35-42, 360-383):
     - `turn_started` from **every** encounter (362-365) reaches:
       - CombatAI (combat_ai.gd:39)

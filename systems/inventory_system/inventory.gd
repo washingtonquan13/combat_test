@@ -45,6 +45,22 @@ const ITEM_SCENE_PATH := "res://systems/inventory_system/item.tscn"
 		scrollbar_thickness = value
 		_update_sizes()
 
+## A plain left click on an item here (no drag); whole_stack when Shift
+## was held. Nothing listens but the trade screen (ShopScreen), which
+## moves items between its grids by click.
+signal item_clicked(item: Item, whole_stack: bool)
+
+## What this grid takes: an instance it returns false for can't be
+## dropped here. Every grid takes anything but the trade screen's, which
+## keep the merchant's goods and the party's apart.
+var accepts: Callable = func(_i: ItemInstance) -> bool: return true
+## False: items here can't be used on each other (a rune, an awl) or
+## right-clicked. The trade screen's merchant and offer grids.
+var allow_use: bool = true
+## Text added to each item's tooltip here (ItemInstance -> String, "" for
+## none), or unset. The trade screen's prices.
+var tooltip_note: Callable
+
 func _ready() -> void:
 	set_physics_process(false)
 	scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -166,6 +182,8 @@ func _autoscroll_toward_mouse(item: Item, delta: float) -> void:
 		scroll_container.scroll_vertical += int(strength * scroll_speed * delta)
 
 func can_place_item(item: Item, grid_position: Vector2i) -> bool:
+	if item.instance and not accepts.call(item.instance):
+		return false
 	if not can_place_item_logical(item, grid_position):
 		return false
 

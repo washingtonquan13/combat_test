@@ -18,6 +18,7 @@ is_shield = false
 wearable = SubResource("Resource_wear")
 id = &"work_belt"
 item_name = "Work Belt"
+value = 3
 icon = ExtResource("2_icon")
 width = 2
 height = 1

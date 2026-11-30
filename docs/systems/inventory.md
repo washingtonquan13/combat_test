@@ -27,6 +27,8 @@ A shared grid inventory (10x13), equipment slots per unit, area stashes, and gol
 
 ## Public surface
 - **Calls in:** `ItemContainer.add/place/remove/has/consume/sort` on `PartyManager.inventory` from give_item_effect.gd, sacrifice_item_effect.gd, item_owned_prerequisite.gd, stash_panel.gd (take-all). Widget side: `Inventory.bind(container)` :227 (party_overview binds the party bag), `request_item_drop` :193, `auto_place_item` :206, `sort_items` :213; `EquipSlot.equip/unequip/display_instance`. `party_overview.open_for`. `StashManager.open_stash` :26-32 / `close_stash` :44-57. `CurrencyManager.add_gold` :64, `spend_gold` :73, `has_gold` :81 (DemonCompendium, negotiation).
+- **Trade-screen hooks on `Inventory`** (only ShopScreen sets them, shop.md): `accepts` (a Callable on ItemInstance; `can_place_item` refuses an instance it rejects), `allow_use` (false: no right-click menu and no item-on-item use such as runes), `tooltip_note` (a Callable returning extra tooltip text, shown with `ItemTooltip.add_note`), and the signal `item_clicked(item, whole_stack)` (a left click with no drag; Shift for the whole stack).
+- **`ItemDefinition.value`:** gold worth of one copy before a merchant's rate and the rarity multiplier (shop.md). 0: it can't be sold.
 - **Signals out:** `ItemContainer.item_added/item_removed/item_moved` (item_container.gd:12-14); `ItemInstance.changed`; StashManager signals (stash_manager.gd:13-14); `gold_changed` (currency_manager.gd:16) → party_overview gold label.
 - **Signals in:** Inventory listens to its bound container; Item listens to its instance.
 

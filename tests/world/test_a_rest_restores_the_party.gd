@@ -54,7 +54,7 @@ func run() -> void:
 	check("a fight without the party leaves the meal", FlagManager.get_flag(Rest.FED_FLAG, false))
 	Rest.eat_before([a] as Array[Unit])
 	check("the party's next fight eats it: Well Fed",
-		a.has_status(Rest.WELL_FED) and not FlagManager.get_flag(Rest.FED_FLAG, false))
+		a.has_status(load(Rest.WELL_FED_PATH)) and not FlagManager.get_flag(Rest.FED_FLAG, false))
 	check("and the wilds fill again", OverworldEncounters.cleared_in("TestWilds") == 0)
 	check("with no gold left for one, the inn refuses", Rest.sleep_blocked(inn) != "")
 

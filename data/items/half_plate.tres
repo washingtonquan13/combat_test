@@ -20,6 +20,7 @@ is_shield = false
 wearable = ExtResource("4_wear")
 id = &"half_plate"
 item_name = "Half-Plate"
+value = 200
 icon = ExtResource("2_icon")
 width = 2
 height = 3

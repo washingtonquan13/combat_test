@@ -33,6 +33,10 @@ extends Node
 ## encounters exist. Anything that genuinely needs to know WHICH fight can
 ## take the encounter from the unit involved.
 signal combat_started(turn_order: Array[Unit])
+## Before the party enters a fight: one built around it (then autosaved),
+## or a running one a member joins. A screen that has no place in a fight
+## and would refuse the save (a trade, ShopScreen) closes on this.
+signal combat_starting()
 signal turn_started(unit: Unit)
 signal turn_ended(unit: Unit)
 signal combat_ended(winning_faction: StringName)
@@ -145,6 +149,7 @@ func start_combat(combatants: Array[Unit], skip_first_action_for: Unit = null) -
 	# Before anything changes, so Retry on the game over screen puts the
 	# party back just before this fight.
 	if _involves_player(combatants):
+		combat_starting.emit()
 		SaveManager.autosave(SaveManager.FIGHT_AUTOSAVE, "Autosave: fight")
 
 	var encounter := Encounter.new()
@@ -230,6 +235,8 @@ func add_unit_to_combat(unit: Unit, after_unit: Unit = null, encounter: Encounte
 	if not _shares_world_with(unit, target):
 		push_warning("CombatManager.add_unit_to_combat refused: %s is not in that fight's world." % unit.name)
 		return
+	if unit.is_player_controlled():
+		combat_starting.emit()
 	target.add_unit(unit, after_unit)
 	# A fight can BECOME the player's after it started — walking into an
 	# NPC scrap is a supported way to join one (see DetectionManager). The

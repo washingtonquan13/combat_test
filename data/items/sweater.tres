@@ -18,6 +18,7 @@ is_shield = false
 wearable = SubResource("Resource_wear")
 id = &"sweater"
 item_name = "Sweater"
+value = 4
 icon = ExtResource("2_icon")
 width = 2
 height = 3

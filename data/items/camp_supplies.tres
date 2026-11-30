@@ -7,6 +7,7 @@
 script = ExtResource("1_def")
 id = &"camp_supplies"
 item_name = "Camp Supplies"
+value = 4
 icon = ExtResource("2_icon")
 width = 1
 height = 1

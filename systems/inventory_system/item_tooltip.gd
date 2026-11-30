@@ -55,6 +55,11 @@ func show_item(item: ItemInstance) -> void:
 		_add("%s: %s" % [rune.item_name, modifier.label if modifier else "—"], Color(0.9, 0.75, 0.35))
 
 
+## A line the grid it's hovered in adds under the rest (a price).
+func add_note(text: String) -> void:
+	_add(text, Color(0.85, 0.66, 0.27))
+
+
 ## What a tooltip with no item to show (a hand-placed Item) falls back to.
 func set_text(text: String) -> void:
 	_name.text = text

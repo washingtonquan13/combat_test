@@ -37,6 +37,7 @@ Owns resting: where a night is slept, what each member does with it, what it res
 |---|---|---|
 | The camp under way: `{from, supplied, ambush, rested}` | rest.gd `CAMP_FLAG` | yes, flag `rest/camp` |
 | The meal waiting for the next fight | rest.gd `FED_FLAG` | yes, flag `rest/fed` |
+| How many whole nights have been slept (a merchant restocks after one, shop.md) | rest.gd `NIGHTS_FLAG`, raised in `sleep` | yes, flag `rest/nights` |
 | Where each member stood when camp was made | rest.gd `_stood` | no (REST-4) |
 | The jobs picked for a night | night.gd `jobs` | no (lives as long as the screen) |
 
@@ -51,6 +52,7 @@ Supplies are ordinary items in `PartyManager.inventory`; gold is CurrencyManager
 - **NightScreen:** `begin(bed) -> bool`.
 - **Camp:** `ambush_now(ambush)`.
 - **Calls out to a world:** `rest_ambush() -> Dictionary` (`{group, district}` or `{}`) on the world being left, if it has one (overworld.gd).
+- **Read by Shop:** `NIGHTS_FLAG`, so a merchant restocks after a whole night (shop.md `Shop.current`).
 - **Signals:** none. Results go to the SystemLog.
 
 ## Depends on
@@ -77,7 +79,7 @@ RestKey lives as long as MainRoot. A NightScreen lives from Sleep until Sleep, C
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
 | REST-1 | Feedback is the SystemLog only; there is no other sign a night was slept. | rest.gd `sleep` | NEW |
-| REST-2 | Supplies can only be got from the starting gift; nothing sells or drops them yet. | starting_party.gd | NEW |
+| REST-2 | ~~Supplies can only be got from the starting gift; nothing sells or drops them yet.~~ SOLVED: the townsperson sells them (data/shops/townsperson.tres, shop.md). | starting_party.gd | FIXED |
 | REST-3 | Camp made from an exploration area is never ambushed: only the overworld has `rest_ambush()`. | rest.gd `plan_camp` | NEW |
 | REST-4 | Where members stood is not saved; a load at camp breaks it to the area's ordinary arrival point. | rest.gd `_stood` | NEW |
 | REST-5 | A bed is right-click Sleep only; a left-click on it does nothing. | bed.gd | NEW |

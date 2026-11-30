@@ -30,6 +30,7 @@ is_shield = false
 wearable = SubResource("Resource_wear")
 id = &"ranger_garb"
 item_name = "Ranger's Garb"
+value = 40
 icon = ExtResource("2_icon")
 width = 2
 height = 3

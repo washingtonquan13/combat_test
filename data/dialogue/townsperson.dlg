@@ -13,6 +13,8 @@ npc: What did you want to know?  #neutral  #line:4a272e
     -> people
 * What's day-to-day life like for you?  #line:867ae2
     -> life
+* Got anything to trade?  #line:8d3496
+    trade townsperson
 * I should get going. Take care.  #line:b30da7
 
 
@@ -113,6 +115,8 @@ npc: I don't have the words for what you did for this town.  #close  #line:e45c0
     -> resolved_hub
 * Is it really over?  #line:57af74
     -> resolved_reassurance
+* Got anything to trade?  #line:2a21f7
+    trade townsperson
 * Take care of yourself.  #line:951d41
 
 

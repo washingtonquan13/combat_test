@@ -29,8 +29,9 @@ Neither one gates 3D input; that is CameraDirector.has_control (camera_director.
   3. LOOTING (StashManager.is_active)
   4. TERMINAL (`Terminal.active`, a static on the prop class, systems/terminal_system/terminal.gd)
   5. LOCKPICKING (`LockpickScreen.active`, systems/lock_system/lockpick_screen.gd)
-  6. COMBAT (`CombatManager.a_watched_fight_is_running`, which counts only fights in the focused world involving the player, combat_manager.gd:437-443)
-  7. `base_mode()`
+  6. TRADING (`ShopScreen.active`, systems/shop_system/shop_screen.gd)
+  7. COMBAT (`CombatManager.a_watched_fight_is_running`, which counts only fights in the focused world involving the player, combat_manager.gd:437-443)
+  8. `base_mode()`
 - **`base_mode()`** (:133-139) checks, in order:
   1. focused world's `get_base_mode()`
   2. else the `character_creation` screen being open
@@ -46,7 +47,7 @@ Neither one gates 3D input; that is CameraDirector.has_control (camera_director.
     - camera_director.gd:58
     - overworld_camera.gd:79, :95
   - `can_transition`: world_manager.gd:261, :1054
-  - `input_is_taken`: conversations.gd:52, stash_manager.gd:24-27; the map holds still on it: overworld_avatar.gd `_physics_process` (WASD and chaser steer) and `_on_input_event` (group switch), overworld_encounters.gd `_physics_process` (steering, spawn rolls, catches). `input_is_taken` also counts `Terminal.active` and `LockpickScreen.active`. Terminal.can_use and LockpickScreen.begin ask for EXPLORATION instead, which is stricter.
+  - `input_is_taken`: conversations.gd:52, stash_manager.gd:24-27; the map holds still on it: overworld_avatar.gd `_physics_process` (WASD and chaser steer) and `_on_input_event` (group switch), overworld_encounters.gd `_physics_process` (steering, spawn rolls, catches). `input_is_taken` also counts `Terminal.active`, `LockpickScreen.active` and `ShopScreen.active`. Terminal.can_use and LockpickScreen.begin ask for EXPLORATION instead, which is stricter.
   - `mode_changed.connect`: unit_selection.gd:104, area_label.gd:29, interact_prompt.gd `_ready` (hides the prompt outside OVERWORLD; `interact` is also ignored outside OVERWORLD, asked live). The overworld camera stops following outside OVERWORLD (overworld_camera.gd:79, :95), harmless while the avatar is frozen.
 - **Calls in (UIStack)**
   - registration: main_root.gd:60-83
@@ -61,7 +62,7 @@ Neither one gates 3D input; that is CameraDirector.has_control (camera_director.
 - **Signals in:** none. GameMode polls in `_process`; UIStack handles `ui_cancel` in `_unhandled_input` (:136).
 
 ## Depends on
-- GameMode reads CinematicDirector, Conversations.current, StashManager, Terminal.active, LockpickScreen.active, CombatManager, WorldManager.current_world and UIStack.is_open (game_mode.gd:95-161).
+- GameMode reads CinematicDirector, Conversations.current, StashManager, Terminal.active, LockpickScreen.active, ShopScreen.active, CombatManager, WorldManager.current_world and UIStack.is_open (game_mode.gd:95-161).
 - UIStack reads the `esc_menu` group from the SceneTree (ui_stack.gd:142).
 
 ## Assumptions and invariants

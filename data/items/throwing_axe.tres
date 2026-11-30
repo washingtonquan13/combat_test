@@ -75,6 +75,7 @@ is_shield = false
 weapon_data = SubResource("Resource_weapon")
 id = &"throwing_axe"
 item_name = "Throwing Axe"
+value = 10
 icon = ExtResource("2_icon")
 width = 1
 height = 2

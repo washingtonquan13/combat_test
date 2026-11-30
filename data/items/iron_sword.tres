@@ -73,6 +73,7 @@ is_shield = false
 weapon_data = SubResource("Resource_weapon")
 id = &"iron_sword"
 item_name = "Iron Sword"
+value = 40
 icon = ExtResource("2_icon")
 width = 2
 height = 3

@@ -20,6 +20,7 @@ is_shield = false
 wearable = ExtResource("4_wear")
 id = &"leather_armor"
 item_name = "Leather Armour"
+value = 30
 icon = ExtResource("2_icon")
 width = 2
 height = 3

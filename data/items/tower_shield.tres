@@ -34,6 +34,7 @@ stat_modifiers = Array[ExtResource("3_statmod")]([SubResource("Resource_statmod"
 weapon_data = SubResource("Resource_weapon")
 id = &"tower_shield"
 item_name = "Tower Shield"
+value = 60
 icon = ExtResource("2_icon")
 width = 2
 height = 4
