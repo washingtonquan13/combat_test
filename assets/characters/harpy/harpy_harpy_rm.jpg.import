@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtdwbdh43rqu2"
-path="res://.godot/imported/harpy_material_baseColor.png-aba5685a4184e327daac6ea27718a326.ctex"
+uid="uid://bnuhx6mb7kry8"
+path="res://.godot/imported/harpy_harpy_rm.jpg-afe704fcbb6a8bde14d59d84227dee48.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "35e97aec74e453ee21f16f89d8b5f78e"
+"md5": "2b0ac3a5786980dfde7c207e13ac52cf"
 }
 
 [deps]
 
-source_file="res://assets/characters/harpy/harpy_material_baseColor.png"
-dest_files=["res://.godot/imported/harpy_material_baseColor.png-aba5685a4184e327daac6ea27718a326.ctex"]
+source_file="res://assets/characters/harpy/harpy_harpy_rm.jpg"
+dest_files=["res://.godot/imported/harpy_harpy_rm.jpg-afe704fcbb6a8bde14d59d84227dee48.ctex"]
 
 [params]
 

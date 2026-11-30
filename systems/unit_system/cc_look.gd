@@ -24,12 +24,15 @@ extends Node
 ## Which fit of a Wearable this body takes (Wearable.meshes): one per CC
 ## base, &"cc_male" or &"cc_female".
 @export var body_type: StringName
-## A body worn in place of the base's own skin: a creature welded onto this
+## A body worn in place of the base's own skin: a creature rigged to this
 ## CC base in Blender (the harpy, assets/characters/harpy/), its meshes
 ## skinned to CC's bones and bound by CCWear like a garment's, bones the
 ## base lacks (feathers) added. The base's body mesh and underwear are hidden;
-## its eyes and teeth stay. Null keeps the base's skin.
+## its eyes and teeth stay unless skin_has_head. Null keeps the base's skin.
 @export var skin_scene: PackedScene
+## The skin brings its own head (face, eyes, mouth, as the harpy does): every
+## mesh of the base is hidden, its eyes, teeth, tongue and tear meshes too.
+@export var skin_has_head := false
 
 const HAIR_META := &"cc_hair"
 const SKIN_META := &"cc_skin_scene"
@@ -131,9 +134,12 @@ func _ready() -> void:
 		if base:
 			base.visible = false
 		# The base's underwear is part of its own skin: the creature's
-		# replaces it, so it never shows on her.
+		# replaces it, so it never shows on her. A skin with its own head
+		# replaces the base's eyes and mouth as well.
 		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-			if String(mesh.name).to_lower() in UNDERWEAR:
+			if mesh.has_meta(SKIN_META) or mesh == base:
+				continue
+			if (skin_has_head and mesh.skin != null) or String(mesh.name).to_lower() in UNDERWEAR:
 				mesh.visible = false
 				mesh.set_meta(SKIN_META, false)
 	CCMaterials.fix_shape_tangents(body)
