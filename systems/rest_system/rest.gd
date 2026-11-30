@@ -1,22 +1,24 @@
 class_name Rest
 extends RefCounted
-## Resting, owned by the rest system (see docs/systems/rest.md). Two
-## kinds, and nothing about the party's state gates either: whoever is
-## alive is rested, the Downed included.
+## Resting, owned by the rest system (see docs/systems/rest.md). A rest
+## is a night slept in a bed (Bed, right-click Sleep), with a job for
+## each member picked first (NightScreen; the rules are Night's). Nothing
+## about the party's state gates it: whoever is alive sleeps, the Downed
+## included.
 ##
-## At an inn (the plate on Morrow's square, rest_spot.gd): free, restores
-## everything, never ambushed. The party stays where it is.
+## Two places to sleep:
+## - The inn, an area entered from the overworld (world/inn.tscn): a bed
+##   costs gold (Bed.price), the meal is served, never ambushed.
+## - Camp, anywhere else, with R (rest_key.gd): the party makes camp, the
+##   screen goes black and the camp area loads (camp.gd). A SUPPLIES is
+##   spent if the party has one; without, the night is a hungry one.
+##   Where the world being left has a say in whether the camp is found
+##   (duck-typed rest_ambush(); the overworld's rolls the district's
+##   danger, see overworld.gd), the ambush comes in the night, and only a
+##   watch sees it first. One night per camp; R again breaks camp, and
+##   the party is back where it made it.
 ##
-## Anywhere else, with R (rest_key.gd): the party makes camp. The screen
-## goes black and the camp area loads (camp.gd), where the rest is taken:
-## everything back if the party had a SUPPLIES to spend, half without.
-## Where the world being left has a say in whether the camp is found
-## (duck-typed rest_ambush(); the overworld's rolls the district's
-## danger, see overworld.gd), the ambush walks into the camp after the
-## rest, or before it with Camp.ambush_interrupts. R again breaks camp,
-## and the party is back where it made it.
-##
-## Both repopulate the overworld's cleared encounters
+## A whole night repopulates the overworld's cleared encounters
 ## (OverworldEncounters.clear_all). There is no clock.
 
 const SUPPLIES: ItemDefinition = preload("res://data/items/camp_supplies.tres")
@@ -26,8 +28,10 @@ const CAMP_AREA := &"camp"
 ## "ambush": {"group", "district"} or {}, "rested": bool}. A flag, so a
 ## save made at camp, or Retry on an ambush there, comes back to it.
 const CAMP_FLAG := "rest/camp"
-## What a rest without supplies gives back, of each pool's maximum.
-const UNSUPPLIED_FRACTION := 0.5
+## Set by a made Cook roll or an inn's meal, eaten at the next fight's
+## start (eat_before): Well Fed through it.
+const FED_FLAG := "rest/fed"
+const WELL_FED: StatusEffect = preload("res://data/statuses/well_fed.tres")
 
 ## Where each member stood when camp was made (Unit -> Transform3D), to
 ## put them back on breaking it. Not saved: a load at camp breaks it to
@@ -37,7 +41,7 @@ static var _stood: Dictionary = {}
 
 ## Why a rest can't be taken now, or "" when it can.
 static func blocked_reason() -> String:
-	if CombatManager.any_combat_running():
+	if CombatManager.any_combat_running() or not OverworldEncounters.pending().is_empty():
 		return "You can't rest with enemies near."
 	var mode := GameMode.current_mode()
 	if mode != GameMode.Mode.EXPLORATION and mode != GameMode.Mode.OVERWORLD:
@@ -51,18 +55,6 @@ static func rest_key() -> void:
 		break_camp()
 	else:
 		make_camp()
-
-
-## Free and whole, where the party stands. True when taken.
-static func inn_rest() -> bool:
-	var reason := blocked_reason()
-	if reason != "":
-		SystemLog.print(reason)
-		return false
-	restore(1.0)
-	OverworldEncounters.clear_all()
-	SystemLog.print("The party sleeps at the inn, and wakes whole.")
-	return true
 
 
 ## Spends the supplies, rolls the ambush and writes CAMP_FLAG; the
@@ -105,7 +97,8 @@ static func make_camp() -> void:
 
 ## Back to where camp was made, standing where they stood.
 static func break_camp() -> void:
-	if CombatManager.any_combat_running():
+	# A pending fight is one walking in (Camp.ambush_now): it is met first.
+	if CombatManager.any_combat_running() or not OverworldEncounters.pending().is_empty():
 		SystemLog.print("You can't break camp with enemies near.")
 		return
 	var plan := camp()
@@ -133,41 +126,102 @@ static func has_supplies_spent() -> bool:
 	return bool(camp().get("supplied", false))
 
 
-## The night's rest at camp, once: what the supplies bought, then the
-## cleared encounters back. camp.gd calls it.
-static func rest_at_camp() -> void:
+## Why a night can't be slept in bed now, or "" when it can.
+static func sleep_blocked(bed: Bed) -> String:
+	var reason := blocked_reason()
+	if reason != "":
+		return reason
+	if bed.kind == Bed.INN:
+		if not CurrencyManager.has_gold(bed.price):
+			return "A bed here costs %d gold." % bed.price
+		return ""
 	var plan := camp()
-	if plan.is_empty() or plan.get("rested", false):
-		return
-	plan.rested = true
-	FlagManager.set_flag(CAMP_FLAG, plan)
-	var supplied := bool(plan.get("supplied", false))
-	restore(1.0 if supplied else UNSUPPLIED_FRACTION)
-	OverworldEncounters.clear_all()
-	SystemLog.print("The party rests through the night, and wakes whole." if supplied else
-		"The party rests, hungry, and wakes half-mended.")
+	if plan.is_empty():
+		return "Make camp first (R)."
+	if plan.get("rested", false):
+		return "The night is spent. Press R to break camp."
+	return ""
 
 
-## Gives every living member back `fraction` of each pool's maximum, up
-## to full; the Downed are picked up by it (heal() does that once HP
-## rises). A whole rest fills the benched demons too.
-static func restore(fraction: float) -> void:
+## The night a bed offers the living party, every member asleep: an inn
+## bed, or a bedroll at camp, hungry with no supplies spent, with the
+## ambush the camp was found by still to come.
+static func night_in(bed: Bed) -> Night:
+	var living: Array[Unit] = []
 	for unit in PartyManager.members:
-		if not is_instance_valid(unit) or not unit.is_alive():
-			continue
-		# Whole is to the top, from however far below 0 the Downed are.
-		var top := floori(unit.get_stat(StatIds.HP))
-		var missing := top - unit.get_pool(StatIds.HP)
-		if missing > 0:
-			unit.heal(missing if fraction >= 1.0 else mini(missing, ceili(top * fraction)))
-		top = floori(unit.get_stat(StatIds.FP))
-		missing = top - unit.get_pool(StatIds.FP)
-		if missing > 0:
-			unit.restore_pool(StatIds.FP, missing if fraction >= 1.0 else mini(missing, ceili(top * fraction)))
-	if fraction >= 1.0:
-		for demon in DemonRoster.all_owned():
-			if not demon.is_dead and not DemonRoster.is_fielded(demon):
-				demon.fill_pools()
+		if is_instance_valid(unit) and unit.is_alive():
+			living.append(unit)
+	if bed.kind == Bed.INN:
+		return Night.new(living, &"inn")
+	var plan := camp()
+	return Night.new(living, &"camp" if plan.get("supplied", false) else &"hungry",
+		not (plan.get("ambush", {}) as Dictionary).is_empty())
+
+
+## Sleeps the night out in bed, with the jobs night holds. Pays for an
+## inn bed, rolls the night (Night.resolve), and sets the meal (FED_FLAG).
+## At camp the night is the camp's one, and an ambush comes into it: seen
+## by the watch, the night is to be slept again once it is beaten; unseen,
+## after the cut-short night. A whole night (not cut short) brings the
+## cleared encounters back and fills the benched demons. True when slept.
+static func sleep(bed: Bed, night: Night, rng: RandomNumberGenerator = null) -> bool:
+	var reason := sleep_blocked(bed)
+	if reason != "":
+		SystemLog.print(reason)
+		return false
+	if bed.kind == Bed.INN and bed.price > 0:
+		CurrencyManager.spend_gold(bed.price)
+	var result := night.resolve(rng)
+	for line: String in result.lines:
+		SystemLog.print(line)
+	if result.fed:
+		FlagManager.set_flag(FED_FLAG, true)
+	var plan := camp()
+	var ambush: Dictionary = plan.get("ambush", {}) if bed.kind != Bed.INN else {}
+	if not plan.is_empty() and bed.kind != Bed.INN:
+		plan.ambush = {}
+		plan.rested = not result.spotted
+		FlagManager.set_flag(CAMP_FLAG, plan)
+	if not result.interrupted and not result.spotted:
+		_fill_demons()
+		OverworldEncounters.clear_all()
+	if result.spotted:
+		SystemLog.print("The watch rouses the camp: something comes through the dark.")
+	elif result.interrupted:
+		SystemLog.print("The night is torn open: the camp is set upon.")
+	elif bed.kind == Bed.INN:
+		SystemLog.print("The party sleeps at the inn, and wakes to a hot breakfast.")
+	else:
+		SystemLog.print("The night passes quietly.")
+	if not ambush.is_empty():
+		var world := WorldManager.current_world()
+		if world is Camp:
+			(world as Camp).ambush_now(ambush)
+	return true
+
+
+## The cook's meal, taken into the party's next fight: Well Fed on every
+## member in it, and the meal is eaten. rest_key.gd calls it.
+static func eat_before(turn_order: Array[Unit]) -> void:
+	if not FlagManager.get_flag(FED_FLAG, false):
+		return
+	var eaters: Array[Unit] = []
+	for unit in turn_order:
+		if unit in PartyManager.members and unit.is_alive():
+			eaters.append(unit)
+	# A fight the party isn't in leaves the meal waiting.
+	if eaters.is_empty():
+		return
+	FlagManager.clear_flag(FED_FLAG)
+	for unit in eaters:
+		unit.apply_status(WELL_FED)
+
+
+## Benched demons are not at the fire, and rest whole on any full night.
+static func _fill_demons() -> void:
+	for demon in DemonRoster.all_owned():
+		if not demon.is_dead and not DemonRoster.is_fielded(demon):
+			demon.fill_pools()
 
 
 static func has_supplies() -> bool:

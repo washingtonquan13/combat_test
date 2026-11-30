@@ -1,0 +1,27 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://systems/rest_system/bed.gd" id="1_bed"]
+[ext_resource type="Resource" path="res://data/interactions/sleep.tres" id="2_sleep"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="3_opt"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_bedroll"]
+albedo_color = Color(0.42, 0.33, 0.22, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_bedroll"]
+material = SubResource("Mat_bedroll")
+size = Vector3(0.9, 0.15, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bedroll"]
+size = Vector3(0.9, 0.3, 2)
+
+[node name="Bed" type="StaticBody3D"]
+script = ExtResource("1_bed")
+interactions = Array[ExtResource("3_opt")]([ExtResource("2_sleep")])
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_bedroll")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 0)
+shape = SubResource("BoxShape3D_bedroll")

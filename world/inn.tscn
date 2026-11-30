@@ -1,0 +1,144 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://systems/world_system/game_area.gd" id="1_area"]
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_block"]
+[ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="3_cam"]
+[ext_resource type="Environment" path="res://world/combat_environment.tres" id="4_env"]
+[ext_resource type="PackedScene" path="res://systems/rest_system/bed.tscn" id="5_bed"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/interactable_prop.tscn" id="6_prop"]
+[ext_resource type="Script" path="res://systems/interaction_system/interaction_option.gd" id="7_iopt"]
+[ext_resource type="Resource" path="res://data/interactions/travel.tres" id="8_travel"]
+[ext_resource type="Script" path="res://systems/world_system/area_exit.gd" id="9_exit"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_fire"]
+albedo_color = Color(1, 0.45, 0.1, 1)
+emission_enabled = true
+emission = Color(1, 0.4, 0.08, 1)
+emission_energy_multiplier = 2.0
+
+[node name="Inn" type="Node3D"]
+script = ExtResource("1_area")
+
+[node name="LevelGeometry" type="Node3D" parent="."]
+
+[node name="Floor" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+size = Vector3(16, 1, 12)
+
+[node name="WallNorth" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -6.2)
+size = Vector3(16.8, 3, 0.4)
+
+[node name="WallWest" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 2, 0)
+size = Vector3(0.4, 3, 12.4)
+
+[node name="WallEast" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 2, 0)
+size = Vector3(0.4, 3, 12.4)
+
+[node name="WallSouthL" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.75, 1, 6.2)
+size = Vector3(6.5, 1, 0.4)
+
+[node name="WallSouthR" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 1, 6.2)
+size = Vector3(6.5, 1, 0.4)
+
+[node name="Bar" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 1, 1.5)
+size = Vector3(0.8, 1, 5)
+
+[node name="Hearth" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 1.25, 1)
+size = Vector3(0.8, 1.5, 2.4)
+
+[node name="Table0" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.9, 1.5)
+size = Vector3(1.4, 0.8, 1.4)
+
+[node name="Table1" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.9, 2.5)
+size = Vector3(1.4, 0.8, 1.4)
+
+[node name="BedFrame0" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.75, -4.8)
+size = Vector3(1.1, 0.5, 2.2)
+
+[node name="BedFrame1" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0.75, -4.8)
+size = Vector3(1.1, 0.5, 2.2)
+
+[node name="BedFrame2" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 0.75, -4.8)
+size = Vector3(1.1, 0.5, 2.2)
+
+[node name="BedFrame3" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.75, -4.8)
+size = Vector3(1.1, 0.5, 2.2)
+
+[node name="Bed0" parent="." instance=ExtResource("5_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 1.075, -4.8)
+kind = "inn"
+price = 10
+
+[node name="Bed1" parent="." instance=ExtResource("5_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 1.075, -4.8)
+kind = "inn"
+price = 10
+
+[node name="Bed2" parent="." instance=ExtResource("5_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 1.075, -4.8)
+kind = "inn"
+price = 10
+
+[node name="Bed3" parent="." instance=ExtResource("5_bed")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.075, -4.8)
+kind = "inn"
+price = 10
+
+[node name="Embers" type="CSGBox3D" parent="LevelGeometry/Hearth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, -0.55, 0)
+size = Vector3(0.5, 0.3, 1.4)
+material = SubResource("Mat_fire")
+
+[node name="HearthLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 1.6, 1)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 2.5
+omni_range = 12.0
+shadow_enabled = true
+
+[node name="LampLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2.8, -1)
+light_color = Color(1, 0.75, 0.45, 1)
+light_energy = 1.5
+omni_range = 10.0
+
+[node name="StreetDoor" parent="." instance=ExtResource("6_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 6.6)
+interactions = Array[ExtResource("7_iopt")]([ExtResource("8_travel")])
+
+[node name="AreaExit" type="Node" parent="StreetDoor" node_paths=PackedStringArray("arrival_point")]
+script = ExtResource("9_exit")
+target_area = &"overworld"
+arrival_point = NodePath("../ArrivalPoint")
+
+[node name="ArrivalPoint" type="Marker3D" parent="StreetDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -2.5)
+
+[node name="PartySpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 3.5)
+
+[node name="CRPGCamera" parent="." instance=ExtResource("3_cam")]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 10, 12)
+max_pan_radius = 12
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("4_env")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 0, 10, 0)
+light_color = Color(0.55, 0.62, 0.85, 1)
+light_energy = 0.3
+shadow_enabled = true

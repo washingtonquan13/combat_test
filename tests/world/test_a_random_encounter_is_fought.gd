@@ -149,8 +149,9 @@ func _battle() -> bool:
 	return true
 
 
-## A camp found in the night: the rest is taken, then the fight walks in,
-## and won, the party is still at camp. See docs/systems/rest.md.
+## A camp found in the night: nothing on arrival; the night slept at a
+## bedroll with nobody on watch, then the fight walks in, and won, the
+## party is still at camp. See docs/systems/rest.md.
 func _camp() -> void:
 	var members: Array[Unit] = []
 	for unit in PartyManager.members:
@@ -168,8 +169,12 @@ func _camp() -> void:
 	camp.ambush_delay = 0.05
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check("the night's rest is taken on arrival", hurt.get_pool(StatIds.HP) == floori(hurt.get_stat(StatIds.HP)),
-		"%d" % hurt.get_pool(StatIds.HP))
+	check("arriving takes no rest", hurt.get_pool(StatIds.HP) == 1, "%d" % hurt.get_pool(StatIds.HP))
+	var bed := Bed.new()
+	check("a bedroll is slept in", Rest.sleep(bed, Rest.night_in(bed)))
+	bed.free()
+	check("and the unwatched night is cut short", hurt.get_pool(StatIds.HP) > 1
+		and hurt.get_pool(StatIds.HP) < floori(hurt.get_stat(StatIds.HP)), "%d" % hurt.get_pool(StatIds.HP))
 	await get_tree().create_timer(0.3).timeout
 	var encounter: Encounter = camp._encounter
 	check("then the ambush walks in", encounter != null)

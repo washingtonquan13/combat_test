@@ -1,11 +1,10 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://world/overworld.gd" id="1_ow"]
 [ext_resource type="PackedScene" path="res://systems/camera_system/overworld_camera.tscn" id="2_cam"]
 [ext_resource type="PackedScene" uid="uid://b826s0f7pql2r" path="res://world/overworld_door.tscn" id="3_door"]
 [ext_resource type="Script" uid="uid://d1ity5hrprjde" path="res://systems/world_system/area_exit.gd" id="4_exit"]
 [ext_resource type="Script" path="res://world/overworld_district.gd" id="5_district"]
-[ext_resource type="PackedScene" path="res://world/inn_rest_spot.tscn" id="6_rest"]
 [ext_resource type="Script" path="res://world/encounter_group.gd" id="7_group"]
 [ext_resource type="Resource" path="res://data/encounters/goblin_pair.tres" id="8_goblin_pair"]
 [ext_resource type="Resource" path="res://data/encounters/wolf_pack.tres" id="9_wolf_pack"]
@@ -129,7 +128,12 @@ shape = SubResource("Edge_EW")
 [node name="Inn" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1043, 4.1, 1043.9)
 
-[node name="SafeSpot" parent="Inn" instance=ExtResource("6_rest")]
+[node name="Door" parent="Inn" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
+
+[node name="AreaExit" type="Node" parent="Inn/Door"]
+script = ExtResource("4_exit")
+target_area = &"inn"
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 
