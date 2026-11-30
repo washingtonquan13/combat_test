@@ -15,6 +15,16 @@ extends Node
 ## encounter_limit fights; after that it is quiet until a rest clears
 ## the count (clear_all()).
 ##
+## Distances here are in the party's own metres: a map that runs its
+## avatars avatar_speed_scale times faster (overworld.gd) stretches every
+## one of them, and the danger roll, by the same factor, so a chase takes
+## the same time on every map. The spawn is also kept inside the fog, so
+## the red avatar grows where it can be seen.
+##
+## A chaser goes through buildings, rubble and walls (the map has no
+## navmesh, and a straight line into a wall stops dead); it gives up when
+## the party reaches a district where nothing is ever fought.
+##
 ## What is being fought lives in FlagManager (PENDING_FLAG), not here, so
 ## the fight's own autosave, and Retry from the game over screen, bring
 ## the same enemies back.
@@ -24,13 +34,16 @@ const PENDING_FLAG := "encounter/pending"
 ## Fights won in a district, by its node name, since the last rest.
 const CLEARED_PREFIX := "encounter/cleared/"
 
-## How far off a red avatar appears, in metres.
+## How far off a red avatar appears, in party metres. Never past
+## spawn_fog_fraction of the way to where the fog begins.
 @export var spawn_distance: float = 45.0
+@export_range(0.1, 1.0) var spawn_fog_fraction: float = 0.85
 ## Past this far away, it gives up.
 @export var leash_distance: float = 130.0
 ## Its pace, as a fraction of the party's.
 @export var chase_speed: float = 0.85
-## How close it has to get to catch you, centre to centre.
+## How close it has to get to catch you, centre to centre, at icon
+## scale 1; it grows with the map's avatar_icon_scale.
 @export var contact_distance: float = 5.0
 ## Metres walked after arriving before the first roll.
 @export var grace_metres: float = 120.0
@@ -49,14 +62,14 @@ var _grace := 0.0
 func _ready() -> void:
 	rng.randomize()
 	WorldManager.world_focused.connect(_on_world_focused)
-	_grace = grace_metres
+	_grace = grace_metres * _map_scale()
 
 
 func _on_world_focused(world: Node) -> void:
 	if world != overworld:
 		_drop_chaser()
 		return
-	_grace = grace_metres
+	_grace = grace_metres * _map_scale()
 	_has_last = false
 
 
@@ -89,6 +102,34 @@ func chaser() -> OverworldAvatar:
 	return _chaser if is_instance_valid(_chaser) else null
 
 
+## Map metres per party metre: the overworld's avatar_speed_scale.
+func _map_scale() -> float:
+	var k: Variant = overworld.get(&"avatar_speed_scale") if overworld else null
+	return maxf(float(k), 0.01) if k != null else 1.0
+
+
+func _icon_scale() -> float:
+	var k: Variant = overworld.get(&"avatar_icon_scale") if overworld else null
+	return maxf(float(k), 0.01) if k != null else 1.0
+
+
+## spawn_distance on this map, pulled in to stay in front of the fog.
+func spawn_metres() -> float:
+	var d := spawn_distance * _map_scale()
+	var env: WorldEnvironment = overworld.get_node_or_null(^"WorldEnvironment") if overworld else null
+	if env and env.environment and env.environment.fog_enabled and env.environment.fog_depth_begin > 0.0:
+		d = minf(d, env.environment.fog_depth_begin * spawn_fog_fraction)
+	return d
+
+
+func leash_metres() -> float:
+	return maxf(leash_distance * _map_scale(), spawn_metres() * 1.5)
+
+
+func contact_metres() -> float:
+	return contact_distance * _icon_scale()
+
+
 func _physics_process(_delta: float) -> void:
 	var avatar: OverworldAvatar = overworld._active_avatar() if overworld else null
 	# Held input (a talk on the map) stops steering, spawn rolls and
@@ -109,9 +150,11 @@ func _physics_process(_delta: float) -> void:
 	if _grace > 0.0:
 		_grace -= walked
 		return
+	# One roll per party metre, however far a map's metre stretches.
+	var metre := _map_scale()
 	_metre += walked
-	while _metre >= 1.0:
-		_metre -= 1.0
+	while _metre >= metre:
+		_metre -= metre
 		var district: OverworldDistrict = overworld._district_at(avatar.global_position)
 		if can_fight(district) and rng.randf() < district.danger:
 			_metre = 0.0
@@ -131,7 +174,7 @@ func can_fight(district: OverworldDistrict) -> bool:
 func start(district: OverworldDistrict, avatar: OverworldAvatar) -> bool:
 	if chaser() or not can_fight(district):
 		return false
-	var at := _spawn_spot(avatar.global_position)
+	var at := _spawn_spot(avatar.global_position, spawn_metres())
 	if at == Vector3.INF:
 		return false
 	_chaser = overworld.AVATAR_SCENE.instantiate()
@@ -145,6 +188,8 @@ func start(district: OverworldDistrict, avatar: OverworldAvatar) -> bool:
 	_chaser.set_view_scale(overworld._icon_view_scale())
 	_chaser.add_collision_exception_with(avatar)
 	avatar.add_collision_exception_with(_chaser)
+	for body in _obstacles():
+		_chaser.add_collision_exception_with(body)
 	_chaser.appear()
 	return true
 
@@ -157,9 +202,9 @@ func _chase(avatar: OverworldAvatar) -> void:
 	var to := avatar.global_position - _chaser.global_position
 	to.y = 0.0
 	var gap := to.length()
-	if gap <= contact_distance:
+	if gap <= contact_metres():
 		_catch(avatar)
-	elif gap >= leash_distance:
+	elif gap >= leash_metres() or _is_safe(overworld._district_at(avatar.global_position)):
 		var gone := _chaser
 		_chaser = null
 		gone.vanish(gone.queue_free)
@@ -200,10 +245,31 @@ func _pick(table: Array[EncounterGroup]) -> int:
 	return table.size() - 1
 
 
-## Open ground spawn_distance from `from`, in plain view: the first of a
+## Somewhere nothing is fought: the party is out of reach there.
+func _is_safe(district: OverworldDistrict) -> bool:
+	return district != null and district.danger <= 0.0
+
+
+## Everything a chaser walks through: every body on the map but the
+## ground it stands on and the map's edge.
+func _obstacles() -> Array[PhysicsBody3D]:
+	var out: Array[PhysicsBody3D] = []
+	var keep: Array[Node] = [overworld.get_node_or_null(^"Ground"), overworld.get_node_or_null(^"Edge")]
+	var stack: Array[Node] = [overworld]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node in keep or node is OverworldAvatar:
+			continue
+		if node is StaticBody3D:
+			out.append(node)
+		stack.append_array(node.get_children())
+	return out
+
+
+## Open ground `distance` from `from`, in plain view: the first of a
 ## ring of directions, starting somewhere random, whose drop ray lands on
 ## the floor rather than on a roof, a tree or a rock.
-func _spawn_spot(from: Vector3) -> Vector3:
+func _spawn_spot(from: Vector3, distance: float) -> Vector3:
 	var ground: Node = overworld.get_node_or_null(^"Ground")
 	if ground == null:
 		return Vector3.INF
@@ -211,7 +277,7 @@ func _spawn_spot(from: Vector3) -> Vector3:
 	var first := rng.randf() * TAU
 	for i in 12:
 		var angle := first + TAU * i / 12.0
-		var p := from + Vector3(cos(angle), 0.0, sin(angle)) * spawn_distance
+		var p := from + Vector3(cos(angle), 0.0, sin(angle)) * distance
 		var query := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 300.0, p + Vector3.DOWN * 50.0)
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty() and (hit.collider == ground or ground.is_ancestor_of(hit.collider)):
