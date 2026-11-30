@@ -15,9 +15,10 @@ extends SkeletonModifier3D
 ## behind the one before it, so the tip trails the stroke and the wing bends
 ## on the way up and whips out straight on the way down. The wings sweep
 ## forward on the downstroke and back on the upstroke, the hand pitches on
-## the upstroke to slip the air, the talons lie straight along the wing,
-## and the hips heave up as the wings come down. Angles are in the chest's frame, so a pitched or rolling clip still
-## carries the wings with it.
+## the upstroke to slip the air, and the hips heave up as the wings come
+## down. Angles are in the chest's frame, so a pitched or rolling clip still
+## carries the wings with it. The talons are skinned rigid to the hand, so
+## the fingers the clips curl move nothing on her.
 
 ## Beats per second.
 @export var beats_per_second: float = 1.4
@@ -59,8 +60,6 @@ var _hips := -1
 ## rest basis in the chest's rest frame.
 var _bones := {}
 var _rest_in_chest := {}
-## The talons (every bone under a hand but the feathers), held at rest.
-var _talons: Array[int] = []
 
 
 func _ready() -> void:
@@ -98,9 +97,6 @@ func _process_modification() -> void:
 	var chest := skeleton.get_bone_global_pose(_chest)
 	for side in _bones:
 		_beat(skeleton, chest, side, 1.0 if side == "Left" else -1.0)
-	# The clips curl the fingers as hands; on a wing they are talons and lie along it.
-	for b in _talons:
-		skeleton.set_bone_pose_rotation(b, skeleton.get_bone_rest(b).basis.get_rotation_quaternion())
 	if _hips >= 0 and heave != 0.0:
 		# Highest just after the bottom of the downstroke (half a beat).
 		var up := heave * 0.5 * (1.0 - cos(TAU * (_phase - 0.05)))
@@ -155,13 +151,6 @@ func _find_bones(skeleton: Skeleton3D) -> bool:
 			rests.append(chest_rest.inverse() * skeleton.get_bone_global_rest(b).basis.orthonormalized())
 		_bones[side] = bones
 		_rest_in_chest[side] = rests
-		var stack: Array[int] = []
-		stack.append_array(skeleton.get_bone_children(bones[-1]))
-		while not stack.is_empty():
-			var b: int = stack.pop_back()
-			if not skeleton.get_bone_name(b).begins_with("Feather"):
-				_talons.append(b)
-				stack.append_array(skeleton.get_bone_children(b))
 	return true
 
 
