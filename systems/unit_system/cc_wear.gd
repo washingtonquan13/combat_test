@@ -72,7 +72,7 @@ static func attach(character: Node3D, garment: PackedScene) -> Array[Node3D]:
 			push_warning("CCWear: %s shares too few bones with the body." % g.name)
 			continue
 		var m := similarity(from, to)
-		for name in _add_springs(bs, g, m, body_bind, unrename):
+		for name in _add_bones(bs, g, m, body_bind, unrename):
 			if not springs.has(name):
 				springs.append(name)
 		var skin := Skin.new()
@@ -114,11 +114,12 @@ static func _mesh_to_skeleton(bs: Skeleton3D, body_bind: Dictionary, unrename: D
 	return global_rest(bs, waist) * (body_bind["CC_Base_Waist"] as Transform3D)
 
 
-## Adds the garment mesh g's cloth bones the skeleton lacks, at the rest its
-## binds give them (carried by m into body mesh space), under their parents
-## in the garment's armature. A bone's Y runs down its chain, as in Blender.
-## Returns the names of every cloth bone g binds.
-static func _add_springs(bs: Skeleton3D, g: MeshInstance3D, m: Transform3D,
+## Adds the bones g binds that the skeleton lacks (cloth bones, a harpy's
+## feathers), at the rest its binds give them (carried by m into body mesh
+## space), under their parents in the garment's armature. A bone's Y runs
+## down its chain, as in Blender. Returns the names of every cloth bone g
+## binds: the ones the spring simulator swings.
+static func _add_bones(bs: Skeleton3D, g: MeshInstance3D, m: Transform3D,
 		body_bind: Dictionary, unrename: Dictionary) -> PackedStringArray:
 	var names := PackedStringArray()
 	var bind := {}
@@ -126,12 +127,13 @@ static func _add_springs(bs: Skeleton3D, g: MeshInstance3D, m: Transform3D,
 		var name := String(g.skin.get_bind_name(b))
 		if name.begins_with(SPRING_PREFIX):
 			names.append(name)
+		if not body_bind.has(name) and bs.find_bone(unrename.get(name, name)) < 0:
 			bind[name] = g.skin.get_bind_pose(b)
-	if names.is_empty():
+	if bind.is_empty():
 		return names
 	var gs := g.get_node_or_null(g.skeleton) as Skeleton3D
 	if gs == null:
-		push_warning("CCWear: %s has cloth bones but no skeleton." % g.name)
+		push_warning("CCWear: %s brings bones but no skeleton." % g.name)
 		return PackedStringArray()
 	var to_skel := _mesh_to_skeleton(bs, body_bind, unrename)
 	# The garment skeleton lists parents before children.
@@ -142,7 +144,7 @@ static func _add_springs(bs: Skeleton3D, g: MeshInstance3D, m: Transform3D,
 		var pname := gs.get_bone_name(gs.get_bone_parent(gb)) if gs.get_bone_parent(gb) >= 0 else ""
 		var parent := bs.find_bone(unrename.get(pname, pname))
 		if parent < 0:
-			push_warning("CCWear: no parent %s for cloth bone %s." % [pname, name])
+			push_warning("CCWear: no parent %s for bone %s." % [pname, name])
 			continue
 		var at := to_skel * m * (bind[name] as Transform3D).affine_inverse()
 		var rest := Transform3D(at.basis.orthonormalized(), at.origin)

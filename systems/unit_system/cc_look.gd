@@ -24,8 +24,16 @@ extends Node
 ## Which fit of a Wearable this body takes (Wearable.meshes): one per CC
 ## base, &"cc_male" or &"cc_female".
 @export var body_type: StringName
+## A body worn in place of the base's own skin: a creature welded onto this
+## CC base in Blender (the harpy, assets/characters/harpy/), its meshes
+## skinned to CC's bones and bound by CCWear like a garment's, bones the
+## base lacks (feathers) added. The base's body mesh and underwear are hidden;
+## its eyes and teeth stay. Null keeps the base's skin.
+@export var skin_scene: PackedScene
 
 const HAIR_META := &"cc_hair"
+const SKIN_META := &"cc_skin_scene"
+const UNDERWEAR: PackedStringArray = ["boxers", "bra", "underwear_bottoms"]
 
 ## What wear() put on.
 var _worn: Array[Node3D] = []
@@ -76,7 +84,8 @@ func _hide_under(character: Node3D, bones: Array[StringName]) -> void:
 			mask[i / 32] |= 1 << (i % 32)
 	body.set_instance_shader_parameter(&"hidden_binds", mask)
 	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", false, false):
-		if mesh != body and mesh.skin != null and not _worn.has(mesh) and not mesh.has_meta(HAIR_META):
+		if mesh != body and mesh.skin != null and not _worn.has(mesh) and not mesh.has_meta(HAIR_META) \
+				and not mesh.has_meta(SKIN_META):
 			mesh.visible = hidden.is_empty() or _hidden_share(mesh, hidden, skeleton) < 0.5
 
 
@@ -115,11 +124,23 @@ func _ready() -> void:
 	if body == null:
 		push_warning("CCLook: no Body beside it.")
 		return
+	if skin_scene and not _has_meta_mesh(body, SKIN_META):
+		var base := CCMaterials._body(body)
+		for mesh in CCWear.attach(get_parent(), skin_scene):
+			mesh.set_meta(SKIN_META, true)
+		if base:
+			base.visible = false
+		# The base's underwear is part of its own skin: the creature's
+		# replaces it, so it never shows on her.
+		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+			if String(mesh.name).to_lower() in UNDERWEAR:
+				mesh.visible = false
+				mesh.set_meta(SKIN_META, false)
 	CCMaterials.fix_shape_tangents(body)
 	CCMaterials.apply(body, body_json)
 	if preset == null:
 		return
-	if preset.hair_scene != "" and not _has_hair(body):
+	if preset.hair_scene != "" and not _has_meta_mesh(body, HAIR_META):
 		var hair := CCMaterials.attach_hair(body, preset.hair_scene, preset.hair_json())
 		if hair:
 			hair.set_meta(HAIR_META, true)
@@ -127,8 +148,8 @@ func _ready() -> void:
 	CCMaterials.set_hair_color(body, preset.hair_color)
 
 
-func _has_hair(body: Node) -> bool:
+func _has_meta_mesh(body: Node, meta: StringName) -> bool:
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
-		if mesh.has_meta(HAIR_META):
+		if mesh.has_meta(meta):
 			return true
 	return false
