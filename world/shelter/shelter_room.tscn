@@ -30,12 +30,12 @@ texture_filter = 0
 script = ExtResource("1_room")
 
 [node name="WallWest" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2, 3.4)
-size = Vector3(0.3, 3, 6.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2, 4.65)
+size = Vector3(0.3, 3, 9.0)
 
 [node name="WallEast" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 2, 3.4)
-size = Vector3(0.3, 3, 6.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 2, 4.65)
+size = Vector3(0.3, 3, 9.0)
 
 [node name="WallFrontW" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 2, 0)
@@ -46,15 +46,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 2, 0)
 size = Vector3(3.1, 3, 0.3)
 
 [node name="Bed" parent="." instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0.75, 5.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0.75, 7.95)
 size = Vector3(1, 0.5, 2.1)
 
 [node name="Pillow" parent="." instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 1.075, 6.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 1.075, 8.65)
 size = Vector3(0.8, 0.15, 0.4)
 
 [node name="Chair" parent="." instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 0.725, 4.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 0.725, 6.8)
 size = Vector3(0.5, 0.45, 0.5)
 
 [node name="MeshInstance3D" parent="Bed" index="0"]
@@ -70,7 +70,7 @@ material_override = SubResource("Mat_wood")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 
 [node name="Light" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 3.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 4.65)
 light_energy = 1.2
-omni_range = 7
+omni_range = 8.5
 shadow_enabled = true

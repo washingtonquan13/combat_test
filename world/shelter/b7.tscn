@@ -14,45 +14,45 @@
 
 [node name="Floor" parent="LevelGeometry" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.15)
-size = Vector3(51, 1, 18.9)
+size = Vector3(51, 1, 24.9)
 
 [node name="WallNorth" parent="LevelGeometry" index="1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -10.45)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -13.45)
 size = Vector3(51, 3, 0.3)
 
 [node name="WallSouth" parent="LevelGeometry" index="2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 8.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 11.15)
 size = Vector3(51, 3, 0.3)
 
 [node name="WallWest" parent="LevelGeometry" index="3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.35, 2, -1.15)
-size = Vector3(0.3, 3, 18.6)
+size = Vector3(0.3, 3, 24.6)
 
 [node name="WallEast" parent="LevelGeometry" index="4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.35, 2, -1.15)
-size = Vector3(0.3, 3, 18.6)
+size = Vector3(0.3, 3, 24.6)
 
 [node name="Ceiling" parent="LevelGeometry" index="5"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -1.15)
-size = Vector3(51, 0.2, 18.9)
+size = Vector3(51, 0.2, 24.9)
 
 [node name="Elevator" parent="." index="1"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.5, -10.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.5, -13.1)
 
 [node name="FloorSign" parent="." index="2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 2.6, -10.28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 2.6, -13.28)
 text = "B7"
 
 [node name="LightWest" parent="." index="3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.4, 3, -1.15)
-omni_range = 11.0
+omni_range = 13.0
 
 [node name="LightEast" parent="." index="4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 3, -1.15)
-omni_range = 11.0
+omni_range = 13.0
 
 [node name="PartySpawnPoint" parent="." index="5"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.5, 4.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.5, 6.0)
 
 [node name="CRPGCamera" parent="." index="6"]
 max_pan_radius = 27.0
@@ -64,55 +64,55 @@ omni_range = 11
 shadow_enabled = true
 
 [node name="HomeSouthWest" parent="." instance=ExtResource("15_home")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.4, 0, 1.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.4, 0, 1.85)
 
 [node name="Door" parent="HomeSouthWest"]
 persistent_id = &"shelter_b7_home_sw_door"
 
 [node name="PlayerRoom" parent="." instance=ExtResource("14_room")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0, 1.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0, 1.85)
 
 [node name="Door" parent="PlayerRoom"]
 persistent_id = &"shelter_room_door"
 
 [node name="RoomPc" parent="PlayerRoom" instance=ExtResource("12_pc")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.15, 0.5, 3.6)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.15, 0.5, 5.5)
 
 [node name="NeighbourRoom" parent="." instance=ExtResource("14_room")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0, 1.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0, 1.85)
 
 [node name="Door" parent="NeighbourRoom"]
 persistent_id = &"shelter_b7_neighbour_door"
 
 [node name="NeighbourPc" parent="NeighbourRoom" instance=ExtResource("13_npc")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.15, 0.5, 3.6)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.15, 0.5, 5.5)
 
 [node name="HomeSouthEast" parent="." instance=ExtResource("15_home")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 0, 1.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 0, 1.85)
 
 [node name="Door" parent="HomeSouthEast"]
 persistent_id = &"shelter_b7_home_se_door"
 
 [node name="HomeNorthWest" parent="." instance=ExtResource("15_home")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -16.4, 0, -3.65)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -16.4, 0, -4.15)
 
 [node name="Door" parent="HomeNorthWest"]
 persistent_id = &"shelter_b7_home_nw_door"
 
 [node name="Stairwell" parent="." instance=ExtResource("16_well")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.8, 0, -3.65)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.8, 0, -4.15)
 
 [node name="Door" parent="Stairwell"]
 persistent_id = &"shelter_b7_stairwell_door"
 
 [node name="HomeNorthEast" parent="." instance=ExtResource("15_home")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16.4, 0, -3.65)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16.4, 0, -4.15)
 
 [node name="Door" parent="HomeNorthEast"]
 persistent_id = &"shelter_b7_home_ne_door"
 
 [node name="StairsUp" parent="." instance=ExtResource("8_up")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.5, -9.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.5, -12.05)
 
 [node name="AreaExit" type="Node" parent="StairsUp" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("10_exit")
@@ -120,7 +120,7 @@ target_area = &"shelter_b6"
 arrival_point = NodePath("../ArrivalPoint")
 
 [node name="StairsDown" parent="." instance=ExtResource("9_down")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.5, -9.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.5, -12.05)
 
 [node name="AreaExit" type="Node" parent="StairsDown" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("10_exit")
@@ -136,6 +136,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 font_size = 36
 
 [node name="LightLobby" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 3, -7)
-light_energy = 1.0
-omni_range = 6
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 3, -9.0)
+light_energy = 1.5
+omni_range = 9.5

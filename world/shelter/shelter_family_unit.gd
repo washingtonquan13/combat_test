@@ -17,6 +17,6 @@ extends Node3D
 ## there) and line up front and back. A floor gives each home's door its
 ## own persistent_id.
 
-const INTERIOR := Vector2(17.0, 6.5)
+const INTERIOR := Vector2(17.0, 9.0)
 const LIVING_WIDTH := 7.0
 const PITCH := 17.6

@@ -8,12 +8,12 @@
 script = ExtResource("1_well")
 
 [node name="WallWest" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2, 3.4)
-size = Vector3(0.3, 3, 6.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2, 4.65)
+size = Vector3(0.3, 3, 9.0)
 
 [node name="WallEast" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 2, 3.4)
-size = Vector3(0.3, 3, 6.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 2, 4.65)
+size = Vector3(0.3, 3, 9.0)
 
 [node name="WallFrontW" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 2, 0)
@@ -34,7 +34,7 @@ font_size = 48
 outline_size = 12
 
 [node name="Light" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 3.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 4.65)
 light_energy = 1.4
-omni_range = 8
+omni_range = 9.5
 shadow_enabled = true
