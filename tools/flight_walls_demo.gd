@@ -146,6 +146,7 @@ func _boot_into_arena() -> void:
 	var creation: Node = get_tree().get_first_node_in_group("character_creation")
 	creation._on_auto_fill_pressed()
 	await _wait(1.5)
+	creation.start_area = &"goblin_quarry"
 	creation._on_confirm_pressed()
 	await WorldManager.world_focused
 	await _wait(2.5)

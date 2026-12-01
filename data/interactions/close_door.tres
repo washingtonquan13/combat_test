@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="DoorPanelInteraction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/door_panel_interaction.gd" id="1_panel"]
+
+[resource]
+script = ExtResource("1_panel")
+opens = false
+label = "Close"
+reach = 1.0

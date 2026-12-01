@@ -135,6 +135,16 @@ transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
 script = ExtResource("4_exit")
 target_area = &"inn"
 
+[node name="Shelter" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1010, 4.48, 992)
+
+[node name="Door" parent="Shelter" instance=ExtResource("3_door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
+
+[node name="AreaExit" type="Node" parent="Shelter/Door"]
+script = ExtResource("4_exit")
+target_area = &"shelter"
+
 [node name="SpawnPoints" type="Node3D" parent="."]
 
 [node name="Start" type="Marker3D" parent="SpawnPoints"]

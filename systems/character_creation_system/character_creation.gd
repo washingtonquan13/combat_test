@@ -98,6 +98,11 @@ const DIFFICULTY_TAGS: Dictionary = {
 const QUICK_CREATE_SKILLS: Array[String] = ["Basic Attack", "Athletics", "Perception", "Stealth", "Persuasion"]
 const QUICK_CREATE_NAME: String = "Debug Hero"
 
+## The area a new game begins in: the shelter the story opens in. The
+## recorded demos boot through this screen and set it to goblin_quarry
+## before confirming, because their scripts are written against the quarry.
+var start_area: StringName = &"shelter"
+
 @onready var _tabs: TabContainer = %Tabs
 @onready var _name_edit: LineEdit = %NameEdit
 @onready var _portrait_grid: GridContainer = %PortraitGrid
@@ -685,7 +690,7 @@ func _on_confirm_pressed() -> void:
 	# moment the game proper begins. Nothing here touches GameMode: once a
 	# world is focused, the mode reads that world's own get_base_mode().
 	# Not close(): travel_area() closes this screen behind the fade.
-	WorldManager.travel_area(&"goblin_quarry")
+	WorldManager.travel_area(start_area)
 
 
 ## Writes the visit onto the member's Character — a body, if it has one,
