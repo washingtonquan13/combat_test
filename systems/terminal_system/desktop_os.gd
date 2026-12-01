@@ -13,9 +13,13 @@ extends Control
 ## password logs on with Log On or Enter. One with a password takes it
 ## typed into the password box; a wrong one says so and clears the box.
 ## Once it has been given (or unlock() is called), the machine remembers
-## it: the box comes back filled in. A locked account can also show a
-## Hack button, which only emits hack_requested; the minigame behind it is
-## not built yet. Log Off returns to the log-on screen.
+## it: the box comes back filled in. Log Off returns to the log-on screen.
+##
+## A locked account can be broken into with start_hack(): HEX_PATCH.EXE
+## (HexPatch) opens over the log-on screen and takes the clicks. Won, it
+## unlocks and logs straight on (hack_succeeded, then logged_in); lost, it
+## closes back to the log-on screen (hack_failed). What starts a hack is
+## outside the screen: the bypass is the player's, not the machine's.
 ##
 ## The desktop has an icon per app (Mail, Personal Log) and a bar along
 ## the top: the Halcyon menu (it drops down), a button per open window and
@@ -31,8 +35,10 @@ extends Control
 signal log_off_requested
 ## The account was logged on to (the right password, or none needed).
 signal logged_in
-## Hack was pressed on a locked log-on screen.
-signal hack_requested
+## HEX_PATCH was beaten: the lock is broken and the account logs on.
+signal hack_succeeded
+## The System Trace filled: HEX_PATCH closed with the account still locked.
+signal hack_failed
 ## The boot moved on a stage (PersonalComputer flashes the tube as the
 ## picture switches mode).
 signal stage_changed(stage: Stage)
@@ -88,8 +94,6 @@ var clock_start_minutes := 22 * 60 + 47
 ## The account on the log-on screen, and its password (empty: none).
 var user_name := ""
 var password := ""
-## A locked account shows Hack.
-var hackable := false
 ## The password has been given (or the lock broken): the box comes filled.
 var unlocked := false
 
@@ -110,7 +114,9 @@ var _login_user: LineEdit
 var _login_password: LineEdit
 var _login_message: Label
 var _log_on_button: Button
-var _hack_button: Button
+var _hack: HexPatch
+## Swallows clicks meant for the log-on screen while HEX_PATCH is open.
+var _hack_blocker: Control
 var _desk: Control
 var _icons: Array[DesktopIcon] = []
 var _windows_layer: Control
@@ -178,10 +184,9 @@ func setup(name_of_os: String, label: String, mail_docs: Array[PcDocument],
 
 ## The account the log-on screen shows. An empty password needs none;
 ## `is_unlocked` says it has been given before (or the lock was broken).
-func set_login(account: String, account_password: String, can_hack: bool, is_unlocked: bool) -> void:
+func set_login(account: String, account_password: String, is_unlocked: bool) -> void:
 	user_name = account
 	password = account_password
-	hackable = can_hack
 	unlocked = is_unlocked
 	_refresh_login()
 
@@ -198,9 +203,59 @@ func unlock() -> void:
 		_log_on()
 
 
-## Says something under the password box (the Hack stub uses it).
-func show_login_message(text: String) -> void:
-	_login_message.text = text
+## Opens HEX_PATCH.EXE over a locked log-on screen. Nothing happens
+## unless the screen is up, the account is locked and no hack is running.
+func start_hack(rules: HexPatchRules, seed_value: int = -1) -> bool:
+	if stage != Stage.LOGIN or not is_locked() or is_hacking():
+		return false
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused:
+		focused.release_focus()
+	_hack_blocker = Control.new()
+	_hack_blocker.size = DESIGN
+	_hack_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_hack_blocker)
+	_hack = HexPatch.new()
+	_hack.position = ((DESIGN - _hack.size) * 0.5).floor()
+	add_child(_hack)
+	# Under the page's own cursor, which is drawn last.
+	move_child(_cursor, -1)
+	_hack.succeeded.connect(_on_hack_succeeded)
+	_hack.failed.connect(_on_hack_failed)
+	_hack.closed.connect(abort_hack)
+	_hack.start(rules, seed_value)
+	return true
+
+
+func is_hacking() -> bool:
+	return _hack != null
+
+
+## Shuts HEX_PATCH with nothing won or lost (the player gave up or left).
+func abort_hack() -> void:
+	if not is_hacking():
+		return
+	_close_hack()
+	_refresh_login()
+
+
+func _on_hack_succeeded() -> void:
+	_close_hack()
+	hack_succeeded.emit()
+	unlock()
+
+
+func _on_hack_failed() -> void:
+	_close_hack()
+	hack_failed.emit()
+	_refresh_login()
+
+
+func _close_hack() -> void:
+	_hack.queue_free()
+	_hack_blocker.queue_free()
+	_hack = null
+	_hack_blocker = null
 
 
 func is_on() -> bool:
@@ -432,12 +487,6 @@ func _build_login() -> void:
 	buttons.position = Vector2(left, LOGIN_SIZE.y - 46)
 	buttons.size = Vector2(LOGIN_SIZE.x - left * 2.0, 30)
 	_login_box.add_child(buttons)
-	_hack_button = Button.new()
-	_hack_button.text = "Hack..."
-	_hack_button.custom_minimum_size = Vector2(96, 30)
-	_hack_button.focus_mode = Control.FOCUS_NONE
-	_hack_button.pressed.connect(func(): hack_requested.emit())
-	buttons.add_child(_hack_button)
 	_log_on_button = Button.new()
 	_log_on_button.text = "Log On"
 	_log_on_button.theme_type_variation = &"DefaultButton"
@@ -474,9 +523,8 @@ func _refresh_login() -> void:
 	_login_password.focus_mode = Control.FOCUS_ALL if needs else Control.FOCUS_NONE
 	_login_password.text = password if needs and unlocked else ""
 	_login_password.placeholder_text = "" if needs else "(none)"
-	_hack_button.visible = hackable and is_locked()
 	_login_message.text = ""
-	if stage == Stage.LOGIN:
+	if stage == Stage.LOGIN and not is_hacking():
 		if needs:
 			_login_password.grab_focus()
 			_login_password.caret_column = _login_password.text.length()

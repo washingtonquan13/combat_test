@@ -346,6 +346,8 @@ func _open_overlay() -> void:
 		_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_overlay.visible = false
 		layer.add_child(_overlay)
+		# Full screen, so what a screen puts on it can anchor to the edges.
+		_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_overlay.visibility_changed.connect(func():
 			if not _overlay.visible:
 				step_away())
