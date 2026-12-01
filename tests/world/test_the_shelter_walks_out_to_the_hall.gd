@@ -8,7 +8,7 @@ extends AiTestCase
 ## the harness floor is removed first.
 
 const SHELTER := "res://world/shelter/b7.tscn"
-const ROOM := Vector3(-3.8, 0.5, 6.0)
+const ROOM := Vector3(-3.8, 0.5, 11.0)
 const HALL_WEST := Vector3(-5.0, 0.5, -1.2)
 const HALL_EAST := Vector3(5.0, 0.5, -1.2)
 
@@ -52,14 +52,14 @@ func run() -> void:
 		walker.global_position.distance_to(HALL_EAST) < 1.0, "ended %s" % walker.global_position)
 
 
-## The doorway is the gap in the room's north wall at x ROOM.x +-0.7, z 1.85: the
+## The doorway is the gap in the room's north wall at x ROOM.x +-0.7, z 6.85: the
 ## path must cross that wall line inside it.
 func _crosses_doorway(path) -> bool:
 	for i in path.size() - 1:
 		var a: Vector3 = path[i]
 		var b: Vector3 = path[i + 1]
-		if (a.z - 1.85) * (b.z - 1.85) <= 0.0 and a.z != b.z:
-			var x := lerpf(a.x, b.x, (1.85 - a.z) / (b.z - a.z))
+		if (a.z - 6.85) * (b.z - 6.85) <= 0.0 and a.z != b.z:
+			var x := lerpf(a.x, b.x, (6.85 - a.z) / (b.z - a.z))
 			if absf(x - ROOM.x) < 0.7:
 				return true
 	return false
