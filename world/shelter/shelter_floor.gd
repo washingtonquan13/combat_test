@@ -13,10 +13,9 @@ extends GameArea
 ## the back-link before the area enters the tree. The elevator offers every
 ## other floor (ElevatorInteraction) and lands at its ElevatorArrival.
 ##
-## B7 adds the player's room to its floor: walls against the south wall,
-## the sliding door facing the floor, a bed and a PersonalComputer
-## (room_pc.tscn), and a second room east of it, B7-05, with a locked
-## PersonalComputer (neighbour_pc.tscn). Every wall stands full height in
+## B7 adds two standard ShelterRooms (shelter_room.tscn) against its south
+## wall: the player's, with a PersonalComputer (room_pc.tscn), and B7-05
+## east of it, with a locked one (neighbour_pc.tscn). Every wall stands full height in
 ## WallCutaway.GROUP, and so does the ceiling, so whatever hides the party
 ## fades from any yaw.
 

@@ -3,11 +3,12 @@ extends AiTestCase
 ## the bed, through the doorway, out to either side of the floor, all
 ## under its ceiling (Area3D, so the nav grid never bakes it).
 ##
-## Only LevelGeometry is lifted out of the scene, so no area script or
-## party bootstrap runs, and the harness floor is removed first.
+## Only LevelGeometry and the player's room (its door loaded open) are
+## lifted out of the scene, so no area script or party bootstrap runs, and
+## the harness floor is removed first.
 
 const SHELTER := "res://world/shelter/b7.tscn"
-const ROOM := Vector3(0.0, 0.5, 3.6)
+const ROOM := Vector3(-3.3, 0.5, 3.6)
 const HALL_WEST := Vector3(-5.0, 0.5, -3.0)
 const HALL_EAST := Vector3(5.0, 0.5, -3.0)
 
@@ -15,12 +16,16 @@ const HALL_EAST := Vector3(5.0, 0.5, -3.0)
 func run() -> void:
 	var scene: Node = (load(SHELTER) as PackedScene).instantiate()
 	var geometry: Node3D = scene.get_node("LevelGeometry")
+	var room: ShelterRoom = scene.get_node("PlayerRoom")
 	scene.remove_child(geometry)
+	scene.remove_child(room)
 	scene.free()
+	(room.get_node("Door") as SlidingDoor).load_state({"open": true})
 	for child in _root.get_children():
 		if child is StaticBody3D:
 			child.free()
 	_root.add_child(geometry)
+	_root.add_child(room)
 	var walker: Unit = spawn_brute(ROOM.x, ROOM.z)
 	walker.global_position = ROOM
 
@@ -47,7 +52,7 @@ func run() -> void:
 		walker.global_position.distance_to(HALL_EAST) < 1.0, "ended %s" % walker.global_position)
 
 
-## The doorway is the gap in the room's north wall at x -0.7..0.7, z 0.85: the
+## The doorway is the gap in the room's north wall at x ROOM.x +-0.7, z 0.85: the
 ## path must cross that wall line inside it.
 func _crosses_doorway(path) -> bool:
 	for i in path.size() - 1:
@@ -55,6 +60,6 @@ func _crosses_doorway(path) -> bool:
 		var b: Vector3 = path[i + 1]
 		if (a.z - 0.85) * (b.z - 0.85) <= 0.0 and a.z != b.z:
 			var x := lerpf(a.x, b.x, (0.85 - a.z) / (b.z - a.z))
-			if absf(x) < 0.7:
+			if absf(x - ROOM.x) < 0.7:
 				return true
 	return false

@@ -6,25 +6,26 @@ extends AiTestCase
 ## its own side only; and a saved door loads as it was saved.
 
 const SHELTER := "res://world/shelter/b7.tscn"
-const ROOM := Vector3(0.0, 0.5, 3.6)
+const ROOM := Vector3(-3.3, 0.5, 3.6)
 const HALL := Vector3(5.0, 0.5, -3.0)
-const DOORWAY := Vector3(0.0, 0.5, 0.85)
-const BEYOND := Vector3(0.0, 0.5, -0.5)
+const DOORWAY := Vector3(-3.3, 0.5, 0.85)
+const BEYOND := Vector3(-3.3, 0.5, -0.5)
 const OPENING_TOP := 2.0
 
 
 func run() -> void:
 	var scene: Node = (load(SHELTER) as PackedScene).instantiate()
 	var geometry: Node3D = scene.get_node("LevelGeometry")
-	var door: SlidingDoor = scene.get_node("RoomDoor")
-	for node in [geometry, door]:
+	var room: ShelterRoom = scene.get_node("PlayerRoom")
+	var door: SlidingDoor = room.get_node("Door")
+	for node in [geometry, room]:
 		scene.remove_child(node)
 	scene.free()
 	for child in _root.get_children():
 		if child is StaticBody3D:
 			child.free()
 	_root.add_child(geometry)
-	_root.add_child(door)
+	_root.add_child(room)
 	var walker: Unit = spawn_brute(ROOM.x, ROOM.z)
 	walker.global_position = ROOM
 	NavigationGrid.invalidate()
