@@ -18,7 +18,9 @@
   - resume positions
 - **SfxCue and SfxLayer** are fire-and-forget layered one-shot sounds. They are data on abilities, statuses, surfaces and cinematic beats (sfx_cue.gd:1-14; ability.gd:117, 139; status_effect.gd:36-94; surface.gd:82-84; sound_beat.gd:13).
 
-- **Loudness.** Each score's trim is data in `scores/loudness.json`, read by the addon's `SfzLoudness` when a score starts. A score's `level:` header sets the loudness it is measured to: `foreground` (default) is -16 LUFS, for battle music; `background` is -22, for exploration music, which sits under the world. The exploration scores (sealed-ward-lament, decadence, long-time-way, quarry-wastes) are background. The trims are measured in sfpp_test by `tools/loudness_fix.py` and copied here; this project has no copy of that tool.
+- **The shelter.** Every shelter floor has its own area entries in `music/transitions.json`, on the `bunker` ensemble (ambience: hum, pads, distant plant noise; written in sfpp_test). F1 to B2 play `bunker-upper`, B3 to B7 `bunker-home`, B8 to B10 `bunker-deep`; combat is band/low-end and negotiation decadence, as elsewhere. The three share `bunker-theme.score` by `include:`. The director keys on the area, not the score, so going between two floors on the same score restarts it under the stairs' fade to black.
+
+- **Loudness.** Each score's trim is data in `scores/loudness.json`, read by the addon's `SfzLoudness` when a score starts. A score's `level:` header sets the loudness it is measured to: `foreground` (default) is -16 LUFS, for battle music; `background` is -22, for exploration music, which sits under the world. The exploration scores (sealed-ward-lament, decadence, long-time-way, quarry-wastes, bunker-upper, bunker-home, bunker-deep) are background. The trims are measured in sfpp_test by `tools/loudness_fix.py` and copied here; this project has no copy of that tool.
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |

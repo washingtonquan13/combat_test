@@ -13,6 +13,27 @@
 			"lufs": -16.0,
 			"true_peak": -3.3
 		},
+		"bunker-deep": {
+			"ensemble": "bunker",
+			"level": "background",
+			"gain_db": 1.3,
+			"lufs": -22.0,
+			"true_peak": -7.0
+		},
+		"bunker-home": {
+			"ensemble": "bunker",
+			"level": "background",
+			"gain_db": 0.5,
+			"lufs": -22.0,
+			"true_peak": -6.7
+		},
+		"bunker-upper": {
+			"ensemble": "bunker",
+			"level": "background",
+			"gain_db": 1.4,
+			"lufs": -22.0,
+			"true_peak": -4.2
+		},
 		"cathedral-of-shadows": {
 			"ensemble": "cathedral",
 			"gain_db": -3.0,

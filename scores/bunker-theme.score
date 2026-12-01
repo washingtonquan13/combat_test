@@ -1,0 +1,54 @@
+// The shelter's ambience: patterns and chords only, a library the three floor
+// versions (bunker-upper, bunker-home, bunker-deep) include. One key, tempo,
+// meter and form so a floor change could one day keep its place.
+//
+// D major over a D pedal (the hum), 4/4 at 60, each chord held two bars.
+//   A: Dmaj9  | Bm9   | Gmaj7#11 | Asus2
+//   B: Em9    | F#m7  | Gmaj7    | A7sus4
+// Original: written to the general mood of retro-future shelter ambience.
+title: Bunker (theme library)
+meter: 4/4
+key: d major
+
+pattern pad_a
+  | [d3 a3 c#4 e4 f#4]:8 | [b2 f#3 a3 c#4 d4]:8 | [g2 d3 f#3 a3 c#4]:8 | [a2 e3 a3 b3 e4]:8 |
+pattern pad_b
+  | [e3 g3 b3 d4 f#4]:8 | [f#2 c#3 e3 a3 c#4]:8 | [g2 d3 f#3 b3 d4]:8 | [a2 d3 e3 g3 a3]:8 |
+
+// The hum: the plant's pedal, eight bars.
+pattern hum_8
+  | d1:16 | d1:16 |
+
+// A terminal idling: single chime notes from the chord, never on a pulse.
+pattern twk_a
+  | r:1 a5:0.5 r:1 f#5:0.5 r:1 | e5:1 r:3 | r:2 d6:0.5 r:1.5 | c#6:0.5 r:0.5 f#5:0.5 r:2.5 |
+  | r:1.5 c#6:0.5 r:1 a5:0.5 r:0.5 | f#5:1 r:3 | r:1 b5:0.5 r:0.5 e5:0.5 r:1.5 | r:3 a5:1 |
+pattern twk_b
+  | r:0.5 f#5:0.5 r:1.5 b5:0.5 r:1 | d6:1 r:3 | r:2 c#6:0.5 r:0.5 a5:0.5 r:0.5 | e5:1 r:3 |
+  | r:1 b5:0.5 r:1 f#5:0.5 r:1 | r:2.5 d6:0.5 r:1 | r:1 g5:0.5 r:0.5 d5:0.5 r:1.5 | e5:1 r:3 |
+// Half as many, for the quiet sections.
+pattern twk_thin
+  | r:1 a5:0.5 r:2.5 | r:4 | r:2 f#5:0.5 r:1.5 | r:4 |
+  | r:4 | r:1.5 e5:0.5 r:2 | r:4 | r:3 d6:1 |
+
+// A few notes of tune, far away.
+pattern mot_a
+  | r:4 | f#4:2 a4:1 e4:1 | d4:4 | r:2 c#4:1 d4:1 |
+  | e4:4 | r:2 f#4:1 e4:1 | b3:3 a3:1 | a3:4 |
+pattern mot_b
+  | r:4 | g4:2 f#4:1 e4:1 | c#4:4 | r:2 e4:1 f#4:1 |
+  | d4:4 | r:2 b3:1 d4:1 | e4:4 | r:4 |
+
+// Bowed vibraphone: one long tone every other chord.
+pattern vib_a
+  | r:8 | f#5:8 | r:8 | e5:8 |
+pattern vib_b
+  | r:8 | c#5:8 | r:8 | a4:8 |
+
+// The plant, somewhere behind the walls.
+pattern mach_light
+  | r:4 | r:2 brake_soft:2. | r:4 | r:4 |
+  | r:3 pipe_low:1. | r:4 | r:4 | cym_swell:4. |
+pattern mach_deep
+  | pipe_low:1. r:3 | r:2 brake_low:2. | r:4 | r:1 brake_hang:3. |
+  | brake_bowed:4. | r:4 | r:2.5 brake_hammer:1.5. | gong_scrape:4. |

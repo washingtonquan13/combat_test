@@ -1,0 +1,80 @@
+// The shelter, home floors (B3 to B7): the main statement. Pads and hum,
+// a breath under the second half, a far sine lead with a few notes of tune,
+// the bowed vibraphone, the chime only now and then. Shares bunker-theme.
+title: Bunker - Home Floors
+ensemble: bunker
+parts: hum:bass pad breath:choir motif:lead vibes:bells twinkle:keys metal:perc
+tempo: 60
+meter: 4/4
+key: d major
+order: intro [a b a2 drift] out
+level: background
+include: bunker-theme.score
+
+section intro bars:4
+  hum dyn:pp..p
+    | d1:16 |
+  pad dyn:pp..p
+    | [d3 a3 c#4 e4]:16 |
+  vibes dyn:pp
+    | r:8 | a4:8 |
+
+section a bars:8
+  hum dyn:p
+    | hum_8 |
+  pad dyn:p
+    | pad_a |
+  motif dyn:p
+    | mot_a |
+  twinkle dyn:pp
+    | twk_thin |
+  metal.far dyn:pp
+    | mach_light |
+
+section b bars:8
+  hum dyn:p
+    | hum_8 |
+  pad dyn:p..mp
+    | pad_b |
+  breath dyn:pp..p
+    | [b3 f#4]:8 | [a3 e4]:8 | [b3 f#4]:8 | [a3 d4]:8 |
+  motif dyn:p..mp
+    | mot_b |
+  vibes dyn:pp
+    | vib_b |
+  metal.far dyn:pp
+    | mach_light |
+
+section a2 bars:8
+  hum dyn:p
+    | hum_8 |
+  pad dyn:p
+    | pad_a |
+  breath dyn:pp
+    | [a3 f#4]:8 | [b3 f#4]:8 | [b3 d4]:8 | [a3 e4]:8 |
+  vibes dyn:pp
+    | vib_a |
+  twinkle dyn:pp
+    | twk_a |
+  metal.far dyn:pp
+    | mach_light |
+
+section drift bars:8
+  hum dyn:p..pp
+    | hum_8 |
+  pad dyn:pp
+    | [d3 a3 e4 f#4]:16 | [g2 d3 a3 b3]:16 |
+  motif dyn:pp
+    | r:16 | r:4 f#4:2 e4:2 | d4:8 |
+  twinkle dyn:pp
+    | twk_thin |
+  metal.far dyn:pp
+    | mach_light |
+
+section out bars:4
+  hum dyn:p..pp
+    | d1:16 |
+  pad dyn:p..pp
+    | [d3 a3 e4]:16 |
+  vibes dyn:pp
+    | f#5:8 | r:8 |

@@ -1,0 +1,25 @@
+{
+ "format": 2,
+ "id": "bunker",
+ "name": "Bunker",
+ "description": "Ambience for a sealed underground shelter: a machine hum that never stops (a drifting sub on the pedal), slow detuned synth pads in a long concrete hall, a soft synth chime picking out chord tones like a terminal idling, a bowed vibraphone, a distant sine lead for a few notes of tune, a formant breath, and VCSL's brake drums, pipes and cymbals far off as the plant working somewhere behind the walls. The deep floors add a ventilation drone, a semitone cluster and a synthesized toll. Original; written to the general mood of retro-future shelter ambience, quoting nothing.",
+ "buses": {
+  "pad":  {"space": "hall", "wet": 0.42, "predelay": 40.0},
+  "keys": {"space": "hall", "wet": 0.5,  "predelay": 60.0},
+  "lead": {"space": "hall", "wet": 0.45, "predelay": 50.0},
+  "bass": {"space": "hall", "wet": 0.1,  "predelay": 20.0},
+  "perc": {"space": "hall", "wet": 0.5,  "predelay": 30.0}
+ },
+ "parts": {
+  "hum":     {"family": "bass", "layers": [{"instrument": "synth/drift-sub", "name": "hum"}], "range": [12, 48], "voices": 4, "gain_source": "guessed", "gain_db": 3.0},
+  "pad":     {"family": "pad", "layers": [{"instrument": "synth/veil-pad", "name": "pad"}], "range": [26, 96], "voices": 24, "gain_source": "guessed", "gain_db": -5.0},
+  "breath":  {"family": "choir", "bus": "pad", "layers": [{"instrument": "synth/vox-pad", "name": "breath"}], "range": [48, 76], "voices": 8, "gain_source": "guessed", "gain_db": 0.0},
+  "twinkle": {"family": "keys", "layers": [{"instrument": "synth/glass-arp", "name": "twinkle"}], "range": [60, 96], "voices": 8, "gain_source": "guessed", "gain_db": -12.0},
+  "vibes":   {"family": "bells", "bus": "keys", "layers": [{"instrument": "vcsl/vibes-bowed", "name": "vibes"}], "range": [57, 89], "voices": 8, "gain_source": "guessed", "gain_db": 6.0},
+  "motif":   {"family": "lead", "layers": [{"instrument": "synth/halo-lead", "name": "motif"}], "range": [52, 84], "voices": 4, "gain_source": "guessed", "gain_db": 3.0},
+  "air":     {"family": "pad", "layers": [{"instrument": "homebuilt/drone-saw", "name": "air"}], "range": [24, 72], "voices": 8, "gain_source": "guessed", "gain_db": -24.0},
+  "cluster": {"family": "pad", "layers": [{"instrument": "homebuilt/drone-cluster", "name": "cluster"}], "range": [24, 72], "voices": 8, "gain_source": "guessed", "gain_db": -27.0},
+  "toll":    {"family": "bells", "bus": "keys", "layers": [{"instrument": "homebuilt/toll", "name": "toll"}], "range": [36, 84], "voices": 6, "gain_source": "guessed", "gain_db": -8.0},
+  "metal":   {"family": "perc", "layers": [{"instrument": "vcsl/wastes-metal", "name": "metal"}], "voices": 16, "gain_source": "guessed", "gain_db": 12.0}
+ }
+}
