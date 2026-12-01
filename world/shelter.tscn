@@ -1,0 +1,162 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://world/shelter.gd" id="1_area"]
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_block"]
+[ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="3_cam"]
+[ext_resource type="Environment" path="res://world/combat_environment.tres" id="4_env"]
+[ext_resource type="Texture2D" path="res://assets/placeholder_grid.png" id="5_grid"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_bed"]
+albedo_color = Color(0.45, 0.55, 0.8, 1)
+albedo_texture = ExtResource("5_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_pillow"]
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = ExtResource("5_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.75, 0.55, 0.35, 1)
+albedo_texture = ExtResource("5_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_computer"]
+albedo_color = Color(0.3, 0.32, 0.35, 1)
+albedo_texture = ExtResource("5_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[node name="Shelter" type="Node3D"]
+script = ExtResource("1_area")
+
+[node name="LevelGeometry" type="Node3D" parent="."]
+
+[node name="RoomFloor" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+size = Vector3(6.6, 1, 5.6)
+
+[node name="RoomWallSouth" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 2.65)
+size = Vector3(6.6, 1, 0.3)
+
+[node name="RoomWallWest" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.15, 2, 0)
+size = Vector3(0.3, 3, 5)
+
+[node name="RoomWallEast" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 2, 0)
+size = Vector3(0.3, 3, 5)
+
+[node name="RoomWallNorthW" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, -2.65)
+size = Vector3(2.6, 3, 0.3)
+
+[node name="RoomWallNorthE" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, -2.65)
+size = Vector3(2.6, 3, 0.3)
+
+[node name="DoorLintel" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, -2.65)
+size = Vector3(1.4, 0.8, 0.3)
+
+[node name="HallFloor" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -4.3)
+size = Vector3(14.6, 1, 3)
+
+[node name="HallWallNorth" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -5.65)
+size = Vector3(14.6, 3, 0.3)
+
+[node name="HallWallSouthW" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 1, -2.95)
+size = Vector3(3, 1, 0.3)
+
+[node name="HallWallSouthE" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 1, -2.95)
+size = Vector3(5, 1, 0.3)
+
+[node name="HallWallWest" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.15, 2, -4.15)
+size = Vector3(0.3, 3, 2.7)
+
+[node name="HallWallEast" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.15, 2, -4.15)
+size = Vector3(0.3, 3, 2.7)
+
+[node name="Bed" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.75, 1.3)
+size = Vector3(1, 0.5, 2.1)
+
+[node name="Pillow" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.075, 2.05)
+size = Vector3(0.8, 0.15, 0.4)
+
+[node name="Desk" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.875, 0.3)
+size = Vector3(0.7, 0.75, 1.4)
+
+[node name="ComputerMonitor" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.45, 0.3)
+size = Vector3(0.08, 0.4, 0.55)
+
+[node name="ComputerTower" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.75, 1.3)
+size = Vector3(0.45, 0.5, 0.22)
+
+[node name="Chair" parent="LevelGeometry" instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 0.725, 0.3)
+size = Vector3(0.5, 0.45, 0.5)
+
+[node name="MeshInstance3D" parent="LevelGeometry/Bed" index="0"]
+material_override = SubResource("Mat_bed")
+
+[node name="MeshInstance3D" parent="LevelGeometry/Pillow" index="0"]
+material_override = SubResource("Mat_pillow")
+
+[node name="MeshInstance3D" parent="LevelGeometry/Desk" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="LevelGeometry/Chair" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="LevelGeometry/ComputerMonitor" index="0"]
+material_override = SubResource("Mat_computer")
+
+[node name="MeshInstance3D" parent="LevelGeometry/ComputerTower" index="0"]
+material_override = SubResource("Mat_computer")
+
+[node name="RoomLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0.2)
+light_energy = 1.2
+omni_range = 7
+shadow_enabled = true
+
+[node name="HallLightW" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 3, -4.3)
+light_energy = 0.9
+omni_range = 6
+shadow_enabled = true
+
+[node name="HallLightE" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 3, -4.3)
+light_energy = 0.9
+omni_range = 6
+shadow_enabled = true
+
+[node name="PartySpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.8)
+
+[node name="CRPGCamera" parent="." instance=ExtResource("3_cam")]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 10, 12)
+max_pan_radius = 10
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("4_env")
