@@ -2,7 +2,8 @@
 	"about": "Per-score loudness trims, written by tools/loudness_fix.py and read by SfzLoudness. gain_db is applied ahead of the master chain; lufs and true_peak are what the score measured at it, offline, at intensity 0, against the target for its level.",
 	"target_lufs": {
 		"foreground": -16.0,
-		"background": -22.0
+		"background": -22.0,
+		"ambient": -28.0
 	},
 	"tolerance_lu": 1.0,
 	"max_true_peak_dbtp": -1.0,
@@ -15,24 +16,24 @@
 		},
 		"bunker-deep": {
 			"ensemble": "bunker",
-			"level": "background",
-			"gain_db": 1.3,
-			"lufs": -22.0,
-			"true_peak": -7.0
+			"level": "ambient",
+			"gain_db": -4.6,
+			"lufs": -28.1,
+			"true_peak": -13.0
 		},
 		"bunker-home": {
 			"ensemble": "bunker",
-			"level": "background",
-			"gain_db": 0.5,
-			"lufs": -22.0,
-			"true_peak": -6.7
+			"level": "ambient",
+			"gain_db": -5.2,
+			"lufs": -28.0,
+			"true_peak": -12.5
 		},
 		"bunker-upper": {
 			"ensemble": "bunker",
-			"level": "background",
-			"gain_db": 1.4,
-			"lufs": -22.0,
-			"true_peak": -4.2
+			"level": "ambient",
+			"gain_db": -4.0,
+			"lufs": -28.0,
+			"true_peak": -12.4
 		},
 		"cathedral-of-shadows": {
 			"ensemble": "cathedral",

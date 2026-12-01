@@ -1,15 +1,14 @@
 // The shelter, deep floors (B8 to B10): the same chords an octave down, the
-// ventilation drone and a semitone cluster under the hum, a toll, the plant
-// closer and busier. The tune is gone; the vibraphone holds what is left.
+// ventilation drone and a semitone cluster under the hum, a toll. The tune is gone; the vibraphone holds what is left.
 // Shares bunker-theme.
 title: Bunker - Deep Floors
 ensemble: bunker
-parts: hum:bass air:pad cluster:pad pad toll:bells vibes:bells metal:perc
+parts: hum:bass air:pad cluster:pad pad toll:bells vibes:bells
 tempo: 60
 meter: 4/4
 key: d major
 order: intro [a b a2 drift] out
-level: background
+level: ambient
 include: bunker-theme.score
 
 section intro bars:4
@@ -29,8 +28,6 @@ section a bars:8
     | pad_a-12 |
   vibes dyn:pp
     | vib_a |
-  metal.far dyn:p
-    | mach_deep |
 
 section b bars:8
   hum dyn:p
@@ -43,8 +40,6 @@ section b bars:8
     | pad_b-12 |
   vibes dyn:pp
     | vib_b |
-  metal.far dyn:p
-    | mach_deep |
 
 section a2 bars:8
   hum dyn:p
@@ -57,8 +52,6 @@ section a2 bars:8
     | a3:4. | r:12 | r:16 |
   vibes dyn:pp
     | vib_a |
-  metal.far dyn:p
-    | mach_deep |
 
 section drift bars:8
   hum dyn:p..pp
@@ -69,8 +62,6 @@ section drift bars:8
     | d3:16 | d3:16 |
   pad dyn:pp
     | [d2 a2 e3]:16 | [g1 d2 a2 b2]:16 |
-  metal.far dyn:pp
-    | mach_light |
 
 section out bars:4
   hum dyn:p..pp

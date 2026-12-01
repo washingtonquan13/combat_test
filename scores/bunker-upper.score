@@ -1,14 +1,14 @@
-// The shelter, upper floors (Floor 1 to B2): the hum, the pads, the idle
-// terminal chime at its busiest, the plant faint. Shares bunker-theme with
+// The shelter, upper floors (Floor 1 to B2): the hum, the pads and the
+// bowed vibraphone, nothing else. Shares bunker-theme with
 // bunker-home and bunker-deep.
 title: Bunker - Upper Floors
 ensemble: bunker
-parts: hum:bass pad twinkle:keys vibes:bells metal:perc
+parts: hum:bass pad vibes:bells
 tempo: 60
 meter: 4/4
 key: d major
 order: intro [a b a2 drift] out
-level: background
+level: ambient
 include: bunker-theme.score
 
 section intro bars:4
@@ -16,57 +16,37 @@ section intro bars:4
     | d1:16 |
   pad dyn:pp..p
     | [d3 a3 e4]:16 |
-  twinkle dyn:pp
-    | r:4 | r:2 a5:0.5 r:1.5 | r:4 | e5:1 r:3 |
 
 section a bars:8
   hum dyn:p
     | hum_8 |
   pad dyn:p
     | pad_a |
-  twinkle dyn:p
-    | twk_a |
-  metal.far dyn:pp
-    | mach_light |
 
 section b bars:8
   hum dyn:p
     | hum_8 |
   pad dyn:p..mp
     | pad_b |
-  twinkle dyn:p
-    | twk_b |
   vibes dyn:pp
     | vib_b |
-  metal.far dyn:pp
-    | mach_light |
 
 section a2 bars:8
   hum dyn:p
     | hum_8 |
   pad dyn:p
     | pad_a |
-  twinkle dyn:p
-    | twk_a |
   vibes dyn:pp
     | vib_a |
-  metal.far dyn:pp
-    | mach_light |
 
 section drift bars:8
   hum dyn:p..pp
     | hum_8 |
   pad dyn:pp
     | [d3 a3 e4 f#4]:16 | [g2 d3 a3 b3]:16 |
-  twinkle dyn:pp
-    | twk_thin |
-  metal.far dyn:pp
-    | mach_light |
 
 section out bars:4
   hum dyn:p..pp
     | d1:16 |
   pad dyn:p..pp
     | [d3 a3 e4]:16 |
-  twinkle dyn:pp
-    | r:2 a5:0.5 r:1.5 | r:12 |
