@@ -56,7 +56,7 @@ size = Vector3(0.14, 0.08, 0.03)
 [node name="SlidingDoor" type="Node3D"]
 script = ExtResource("1_door")
 
-[node name="Housing" type="StaticBody3D" parent="."]
+[node name="Housing" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="Housing"]
@@ -66,7 +66,7 @@ mesh = SubResource("Mesh_housing")
 [node name="Shape" type="CollisionShape3D" parent="Housing"]
 shape = SubResource("Shape_housing")
 
-[node name="JambLeft" type="StaticBody3D" parent="."]
+[node name="JambLeft" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.78, 1.1, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="JambLeft"]
@@ -76,7 +76,7 @@ mesh = SubResource("Mesh_jamb")
 [node name="Shape" type="CollisionShape3D" parent="JambLeft"]
 shape = SubResource("Shape_jamb")
 
-[node name="JambRight" type="StaticBody3D" parent="."]
+[node name="JambRight" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, 1.1, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="JambRight"]
@@ -86,7 +86,7 @@ mesh = SubResource("Mesh_jamb")
 [node name="Shape" type="CollisionShape3D" parent="JambRight"]
 shape = SubResource("Shape_jamb")
 
-[node name="LowerLeaf" type="StaticBody3D" parent="."]
+[node name="LowerLeaf" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0.05)
 
 [node name="Mesh" type="MeshInstance3D" parent="LowerLeaf"]
@@ -101,7 +101,7 @@ mesh = SubResource("Mesh_stripe")
 [node name="Shape" type="CollisionShape3D" parent="LowerLeaf"]
 shape = SubResource("Shape_leaf")
 
-[node name="UpperLeaf" type="StaticBody3D" parent="."]
+[node name="UpperLeaf" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, -0.05)
 
 [node name="Mesh" type="MeshInstance3D" parent="UpperLeaf"]
@@ -111,7 +111,7 @@ mesh = SubResource("Mesh_leaf")
 [node name="Shape" type="CollisionShape3D" parent="UpperLeaf"]
 shape = SubResource("Shape_leaf")
 
-[node name="PanelFront" type="StaticBody3D" parent="."]
+[node name="PanelFront" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 1.3, 0.2)
 script = ExtResource("2_prop")
 interactions = Array[ExtResource("5_iopt")]([ExtResource("3_open"), ExtResource("4_close")])
@@ -132,7 +132,7 @@ mesh = SubResource("Mesh_button")
 [node name="Shape" type="CollisionShape3D" parent="PanelFront"]
 shape = SubResource("Shape_panel")
 
-[node name="PanelBack" type="StaticBody3D" parent="."]
+[node name="PanelBack" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.1, 1.3, -0.2)
 script = ExtResource("2_prop")
 interactions = Array[ExtResource("5_iopt")]([ExtResource("3_open"), ExtResource("4_close")])
