@@ -36,7 +36,10 @@ func _ready() -> void:
 
 	for path in _discover():
 		var script: GDScript = load(path)
-		if script == null:
+		# A script with a parse error still loads, but can't be built; calling
+		# new() on it would throw and end this loop without ever quitting, so
+		# the run would hang instead of failing.
+		if script == null or not script.can_instantiate():
 			total_failures.append("%s failed to load" % path)
 			continue
 
