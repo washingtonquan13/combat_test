@@ -6,10 +6,10 @@ extends AiTestCase
 ## its own side only; and a saved door loads as it was saved.
 
 const SHELTER := "res://world/shelter/b7.tscn"
-const ROOM := Vector3(0.0, 0.5, 0.8)
-const HALL := Vector3(5.5, 0.5, -4.3)
-const DOORWAY := Vector3(0.0, 0.5, -2.65)
-const BEYOND := Vector3(0.0, 0.5, -4.0)
+const ROOM := Vector3(0.0, 0.5, 3.6)
+const HALL := Vector3(5.0, 0.5, -3.0)
+const DOORWAY := Vector3(0.0, 0.5, 0.85)
+const BEYOND := Vector3(0.0, 0.5, -0.5)
 const OPENING_TOP := 2.0
 
 

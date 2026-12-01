@@ -5,7 +5,7 @@ extends GameArea
 ## `shelter_b1`..`shelter_b10` (data/areas/). Each floor has stairs and an
 ## elevator.
 ##
-## shelter_floor.tscn is the blank floor every floor but B7 inherits: a
+## shelter_floor.tscn is the blank floor every floor inherits: a
 ## box with walls, a Ceiling, the elevator and a FloorSign. Each floor's
 ## own scene adds its StairsUp and StairsDown, each with an AreaExit to the
 ## floor above or below (B10 has no stairs down). The exits are authored in
@@ -13,10 +13,11 @@ extends GameArea
 ## the back-link before the area enters the tree. The elevator offers every
 ## other floor (ElevatorInteraction) and lands at its ElevatorArrival.
 ##
-## B7 (b7.tscn) is its own scene: the player's room, its sliding door and
-## the hall, with the same stairs, elevator and ceilings. Every wall stands
-## full height in WallCutaway.GROUP, and so do the ceilings, so whatever
-## hides the party fades from any yaw.
+## B7 adds the player's room to its floor: walls against the south wall,
+## the sliding door facing the floor, a bed and a Terminal
+## (room_terminal.tscn). Every wall stands full height in
+## WallCutaway.GROUP, and so does the ceiling, so whatever hides the party
+## fades from any yaw.
 
 
 func _ready() -> void:

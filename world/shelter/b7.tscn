@@ -1,16 +1,13 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://world/shelter/shelter_floor.gd" id="1_area"]
+[ext_resource type="PackedScene" path="res://world/shelter/shelter_floor.tscn" id="1_base"]
 [ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_block"]
-[ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="3_cam"]
-[ext_resource type="Environment" path="res://world/combat_environment.tres" id="4_env"]
 [ext_resource type="Texture2D" path="res://assets/placeholder_grid.png" id="5_grid"]
 [ext_resource type="PackedScene" path="res://systems/interaction_system/sliding_door.tscn" id="6_door"]
-[ext_resource type="PackedScene" path="res://world/ceiling.tscn" id="7_ceiling"]
 [ext_resource type="PackedScene" path="res://world/shelter/stairs_up.tscn" id="8_up"]
 [ext_resource type="PackedScene" path="res://world/shelter/stairs_down.tscn" id="9_down"]
-[ext_resource type="PackedScene" path="res://world/shelter/elevator.tscn" id="11_lift"]
 [ext_resource type="Script" path="res://systems/world_system/area_exit.gd" id="10_exit"]
+[ext_resource type="PackedScene" path="res://world/shelter/room_terminal.tscn" id="12_term"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_bed"]
 albedo_color = Color(0.45, 0.55, 0.8, 1)
@@ -33,96 +30,34 @@ uv1_scale = Vector3(0.5, 0.5, 0.5)
 uv1_triplanar = true
 texture_filter = 0
 
-[sub_resource type="StandardMaterial3D" id="Mat_computer"]
-albedo_color = Color(0.3, 0.32, 0.35, 1)
-albedo_texture = ExtResource("5_grid")
-uv1_scale = Vector3(0.5, 0.5, 0.5)
-uv1_triplanar = true
-texture_filter = 0
-
-[node name="ShelterB7" type="Node3D"]
-script = ExtResource("1_area")
-
-[node name="LevelGeometry" type="Node3D" parent="."]
-
-[node name="RoomFloor" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-size = Vector3(6.6, 1, 5.6)
-
-[node name="RoomWallSouth" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 2.65)
-size = Vector3(6.6, 3, 0.3)
+[node name="ShelterB7" instance=ExtResource("1_base")]
 
 [node name="RoomWallWest" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.15, 2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.15, 2, 3.5)
 size = Vector3(0.3, 3, 5)
 
 [node name="RoomWallEast" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 2, 3.5)
 size = Vector3(0.3, 3, 5)
 
 [node name="RoomWallNorthW" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, -2.65)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 0.85)
 size = Vector3(2.6, 3, 0.3)
 
 [node name="RoomWallNorthE" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, -2.65)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, 0.85)
 size = Vector3(2.6, 3, 0.3)
 
-[node name="HallFloor" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -4.3)
-size = Vector3(14.6, 1, 3)
-
-[node name="HallWallNorth" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, -5.65)
-size = Vector3(14.6, 3, 0.3)
-
-[node name="HallWallSouthW" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 2, -2.95)
-size = Vector3(3, 3, 0.3)
-
-[node name="HallWallSouthE" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 2, -2.95)
-size = Vector3(5, 3, 0.3)
-
-[node name="HallWallWest" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.15, 2, -4.15)
-size = Vector3(0.3, 3, 2.7)
-
-[node name="HallWallEast" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.15, 2, -4.15)
-size = Vector3(0.3, 3, 2.7)
-
-[node name="RoomCeiling" parent="LevelGeometry" instance=ExtResource("7_ceiling")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
-size = Vector3(6.6, 0.2, 5.6)
-
-[node name="HallCeiling" parent="LevelGeometry" instance=ExtResource("7_ceiling")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 3.6, -4.3)
-size = Vector3(14.6, 0.2, 3)
-
 [node name="Bed" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.75, 1.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.75, 4.8)
 size = Vector3(1, 0.5, 2.1)
 
 [node name="Pillow" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.075, 2.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.075, 5.55)
 size = Vector3(0.8, 0.15, 0.4)
 
-[node name="Desk" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.875, 0.3)
-size = Vector3(0.7, 0.75, 1.4)
-
-[node name="ComputerMonitor" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.45, 0.3)
-size = Vector3(0.08, 0.4, 0.55)
-
-[node name="ComputerTower" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 0.75, 1.3)
-size = Vector3(0.45, 0.5, 0.22)
-
 [node name="Chair" parent="LevelGeometry" instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 0.725, 0.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.725, 5.1)
 size = Vector3(0.5, 0.45, 0.5)
 
 [node name="MeshInstance3D" parent="LevelGeometry/Bed" index="0"]
@@ -131,24 +66,30 @@ material_override = SubResource("Mat_bed")
 [node name="MeshInstance3D" parent="LevelGeometry/Pillow" index="0"]
 material_override = SubResource("Mat_pillow")
 
-[node name="MeshInstance3D" parent="LevelGeometry/Desk" index="0"]
-material_override = SubResource("Mat_wood")
-
 [node name="MeshInstance3D" parent="LevelGeometry/Chair" index="0"]
 material_override = SubResource("Mat_wood")
 
-[node name="MeshInstance3D" parent="LevelGeometry/ComputerMonitor" index="0"]
-material_override = SubResource("Mat_computer")
+[node name="FloorSign" parent="." index="2"]
+text = "B7"
 
-[node name="MeshInstance3D" parent="LevelGeometry/ComputerTower" index="0"]
-material_override = SubResource("Mat_computer")
+[node name="PartySpawnPoint" parent="." index="5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 3.6)
 
 [node name="RoomDoor" parent="." instance=ExtResource("6_door")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -2.65)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.85)
 persistent_id = &"shelter_room_door"
 
+[node name="Terminal" parent="." instance=ExtResource("12_term")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.7, 0.5, 3.8)
+
+[node name="RoomLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 3.5)
+light_energy = 1.2
+omni_range = 6
+shadow_enabled = true
+
 [node name="StairsUp" parent="." instance=ExtResource("8_up")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5, 0.5, -4.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.5, -4.9)
 
 [node name="AreaExit" type="Node" parent="StairsUp" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("10_exit")
@@ -156,47 +97,9 @@ target_area = &"shelter_b6"
 arrival_point = NodePath("../ArrivalPoint")
 
 [node name="StairsDown" parent="." instance=ExtResource("9_down")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7, 0.5, -4.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, -4.9)
 
 [node name="AreaExit" type="Node" parent="StairsDown" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("10_exit")
 target_area = &"shelter_b8"
 arrival_point = NodePath("../ArrivalPoint")
-
-[node name="Elevator" parent="." instance=ExtResource("11_lift")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.5, -5.3)
-
-[node name="FloorSign" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 2.6, -5.48)
-pixel_size = 0.02
-text = "B7"
-font_size = 64
-outline_size = 12
-
-[node name="RoomLight" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0.2)
-light_energy = 1.2
-omni_range = 7
-shadow_enabled = true
-
-[node name="HallLightW" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 3, -4.3)
-light_energy = 0.9
-omni_range = 6
-shadow_enabled = true
-
-[node name="HallLightE" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 3, -4.3)
-light_energy = 0.9
-omni_range = 6
-shadow_enabled = true
-
-[node name="PartySpawnPoint" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.8)
-
-[node name="CRPGCamera" parent="." instance=ExtResource("3_cam")]
-transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 10, 12)
-max_pan_radius = 10
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = ExtResource("4_env")

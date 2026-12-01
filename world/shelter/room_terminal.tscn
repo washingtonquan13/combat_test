@@ -1,0 +1,57 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="PackedScene" path="res://systems/terminal_system/terminal.tscn" id="1_term"]
+[ext_resource type="Script" path="res://systems/terminal_system/terminal_menu.gd" id="2_menu"]
+[ext_resource type="Script" path="res://systems/terminal_system/terminal_entry.gd" id="3_entry"]
+
+[sub_resource type="Resource" id="entry_bulletin"]
+script = ExtResource("3_entry")
+label = "FLOOR BULLETIN"
+page = "B7 NOTICES
+
+WATER PRESSURE IS REDUCED 0600 TO 0900 WHILE THE FILTERS ARE CHANGED.
+
+THE LIFT IS RUNNING SLOW. IF YOU CAN TAKE THE STAIRS, TAKE THE STAIRS.
+
+LIGHTS DOWN AT 2200."
+
+[sub_resource type="Resource" id="entry_msg_a"]
+script = ExtResource("3_entry")
+label = "RE: SHIFT ROTA"
+page = "FROM: B6 MAINTENANCE
+
+YOU'RE ON THE PUMP ROOM WITH ME NEXT WEEK. BRING GLOVES. THE ONES IN THE LOCKER ARE ALL LEFT HANDS."
+
+[sub_resource type="Resource" id="entry_msg_b"]
+script = ExtResource("3_entry")
+label = "FLOOR 1 - STAY INSIDE"
+page = "FROM: FLOOR 1 SECURITY
+
+THE OUTER DOOR STAYS SHUT UNLESS YOU HAVE A PASS. IF YOU HEAR SOMETHING ON THE OTHER SIDE OF IT, YOU DIDN'T."
+
+[sub_resource type="Resource" id="menu_messages"]
+script = ExtResource("2_menu")
+intro = "2 MESSAGES"
+entries = Array[ExtResource("3_entry")]([SubResource("entry_msg_a"), SubResource("entry_msg_b")])
+
+[sub_resource type="Resource" id="entry_messages"]
+script = ExtResource("3_entry")
+label = "MESSAGES"
+submenu = SubResource("menu_messages")
+
+[sub_resource type="Resource" id="entry_log"]
+script = ExtResource("3_entry")
+label = "PERSONAL LOG"
+page = "COULDN'T SLEEP AGAIN. THE VENT OVER THE BED RATTLES EVERY TIME THE LIFT GOES PAST.
+
+SOMEONE ON FLOOR 1 SAYS THE AIR UP TOP IS FINE NOW. NOBODY ELSE WILL SAY IT OUT LOUD."
+
+[sub_resource type="Resource" id="menu_root"]
+script = ExtResource("2_menu")
+intro = "WELCOME BACK.
+ROOM B7-04."
+entries = Array[ExtResource("3_entry")]([SubResource("entry_bulletin"), SubResource("entry_messages"), SubResource("entry_log")])
+
+[node name="RoomTerminal" instance=ExtResource("1_term")]
+header = "SHELTER  //  B7-04"
+menu = SubResource("menu_root")
