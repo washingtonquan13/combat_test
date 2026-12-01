@@ -7,14 +7,64 @@
 [ext_resource type="PackedScene" path="res://world/shelter/room_pc.tscn" id="12_pc"]
 [ext_resource type="PackedScene" path="res://world/shelter/neighbour_pc.tscn" id="13_npc"]
 [ext_resource type="PackedScene" path="res://world/shelter/shelter_room.tscn" id="14_room"]
+[ext_resource type="PackedScene" path="res://world/shelter/shelter_family_unit.tscn" id="15_home"]
+[ext_resource type="PackedScene" path="res://world/shelter/shelter_stairwell.tscn" id="16_well"]
 
 [node name="ShelterB7" instance=ExtResource("1_base")]
 
+[node name="Floor" parent="LevelGeometry" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.15)
+size = Vector3(39.8, 1, 14.9)
+
+[node name="WallNorth" parent="LevelGeometry" index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -8.45)
+size = Vector3(39.8, 3, 0.3)
+
+[node name="WallSouth" parent="LevelGeometry" index="2"]
+size = Vector3(39.8, 3, 0.3)
+
+[node name="WallWest" parent="LevelGeometry" index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.75, 2, -1.15)
+size = Vector3(0.3, 3, 14.6)
+
+[node name="WallEast" parent="LevelGeometry" index="4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.75, 2, -1.15)
+size = Vector3(0.3, 3, 14.6)
+
+[node name="Ceiling" parent="LevelGeometry" index="5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, -1.15)
+size = Vector3(39.8, 0.2, 14.9)
+
+[node name="Elevator" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.3, 0.5, -8.1)
+
 [node name="FloorSign" parent="." index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 2.6, -8.28)
 text = "B7"
+
+[node name="LightWest" parent="." index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 3, -1.15)
+
+[node name="LightEast" parent="." index="4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 3, -1.15)
 
 [node name="PartySpawnPoint" parent="." index="5"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.3, 0.5, 3.6)
+
+[node name="CRPGCamera" parent="." index="6"]
+max_pan_radius = 22.0
+
+[node name="LightHall" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -1.15)
+light_energy = 1.1
+omni_range = 9
+shadow_enabled = true
+
+[node name="HomeSouthWest" parent="." instance=ExtResource("15_home")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.1, 0, 0.85)
+
+[node name="Door" parent="HomeSouthWest"]
+persistent_id = &"shelter_b7_home_sw_door"
 
 [node name="PlayerRoom" parent="." instance=ExtResource("14_room")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.3, 0, 0.85)
@@ -34,8 +84,32 @@ persistent_id = &"shelter_b7_neighbour_door"
 [node name="NeighbourPc" parent="NeighbourRoom" instance=ExtResource("13_npc")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2.7, 0.5, 2.95)
 
+[node name="HomeSouthEast" parent="." instance=ExtResource("15_home")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.1, 0, 0.85)
+
+[node name="Door" parent="HomeSouthEast"]
+persistent_id = &"shelter_b7_home_se_door"
+
+[node name="HomeNorthWest" parent="." instance=ExtResource("15_home")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.1, 0, -3.15)
+
+[node name="Door" parent="HomeNorthWest"]
+persistent_id = &"shelter_b7_home_nw_door"
+
+[node name="Stairwell" parent="." instance=ExtResource("16_well")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.3, 0, -3.15)
+
+[node name="Door" parent="Stairwell"]
+persistent_id = &"shelter_b7_stairwell_door"
+
+[node name="HomeNorthEast" parent="." instance=ExtResource("15_home")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13.1, 0, -3.15)
+
+[node name="Door" parent="HomeNorthEast"]
+persistent_id = &"shelter_b7_home_ne_door"
+
 [node name="StairsUp" parent="." instance=ExtResource("8_up")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.5, -4.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0.5, -7.05)
 
 [node name="AreaExit" type="Node" parent="StairsUp" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("10_exit")
@@ -43,7 +117,7 @@ target_area = &"shelter_b6"
 arrival_point = NodePath("../ArrivalPoint")
 
 [node name="StairsDown" parent="." instance=ExtResource("9_down")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, -4.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 0.5, -7.05)
 
 [node name="AreaExit" type="Node" parent="StairsDown" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("10_exit")

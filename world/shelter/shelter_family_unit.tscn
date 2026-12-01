@@ -1,0 +1,201 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/shelter/shelter_family_unit.gd" id="1_unit"]
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_block"]
+[ext_resource type="Texture2D" path="res://assets/placeholder_grid.png" id="3_grid"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/sliding_door.tscn" id="4_door"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_bed"]
+albedo_color = Color(0.45, 0.55, 0.8, 1)
+albedo_texture = ExtResource("3_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_kidbed"]
+albedo_color = Color(0.8, 0.5, 0.45, 1)
+albedo_texture = ExtResource("3_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_pillow"]
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = ExtResource("3_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.75, 0.55, 0.35, 1)
+albedo_texture = ExtResource("3_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_counter"]
+albedo_color = Color(0.6, 0.62, 0.6, 1)
+albedo_texture = ExtResource("3_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[node name="ShelterFamilyUnit" type="Node3D"]
+script = ExtResource("1_unit")
+
+[node name="WallWest" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.35, 2, 2.65)
+size = Vector3(0.3, 3, 5)
+
+[node name="WallEast" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.35, 2, 2.65)
+size = Vector3(0.3, 3, 5)
+
+[node name="WallFrontW" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 2, 0)
+size = Vector3(5.8, 3, 0.3)
+
+[node name="WallFrontE" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 2, 0)
+size = Vector3(5.8, 3, 0.3)
+
+[node name="PartitionW" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 2, 3.25)
+size = Vector3(0.3, 3, 3.8)
+
+[node name="PartitionE" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.85, 2, 3.25)
+size = Vector3(0.3, 3, 3.8)
+
+[node name="Counter" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 4.8)
+size = Vector3(3.0, 0.9, 0.6)
+
+[node name="Table" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 2.9)
+size = Vector3(1.6, 0.75, 0.9)
+
+[node name="ChairNW" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.725, 2.05)
+size = Vector3(0.45, 0.45, 0.45)
+
+[node name="ChairNE" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.725, 2.05)
+size = Vector3(0.45, 0.45, 0.45)
+
+[node name="ChairSW" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.725, 3.75)
+size = Vector3(0.45, 0.45, 0.45)
+
+[node name="ChairSE" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.725, 3.75)
+size = Vector3(0.45, 0.45, 0.45)
+
+[node name="Shelf" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.45, 1.25, 3.6)
+size = Vector3(0.4, 1.5, 1.4)
+
+[node name="ParentsBed" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0.75, 4.05)
+size = Vector3(1.6, 0.5, 2.1)
+
+[node name="ParentsPillowW" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.0, 1.075, 4.75)
+size = Vector3(0.6, 0.15, 0.4)
+
+[node name="ParentsPillowE" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 1.075, 4.75)
+size = Vector3(0.6, 0.15, 0.4)
+
+[node name="Wardrobe" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.9, 1.5, 2.1)
+size = Vector3(0.6, 2.0, 1.0)
+
+[node name="ChildBedW" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 0.75, 4.05)
+size = Vector3(1.0, 0.5, 2.1)
+
+[node name="ChildPillowW" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 1.075, 4.75)
+size = Vector3(0.8, 0.15, 0.4)
+
+[node name="ChildBedE" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 0.75, 4.05)
+size = Vector3(1.0, 0.5, 2.1)
+
+[node name="ChildPillowE" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.65, 1.075, 4.75)
+size = Vector3(0.8, 0.15, 0.4)
+
+[node name="Chest" parent="." instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.8, 4.9)
+size = Vector3(0.6, 0.6, 0.4)
+
+[node name="MeshInstance3D" parent="Counter" index="0"]
+material_override = SubResource("Mat_counter")
+
+[node name="MeshInstance3D" parent="Table" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="ChairNW" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="ChairNE" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="ChairSW" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="ChairSE" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="Shelf" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="ParentsBed" index="0"]
+material_override = SubResource("Mat_bed")
+
+[node name="MeshInstance3D" parent="ParentsPillowW" index="0"]
+material_override = SubResource("Mat_pillow")
+
+[node name="MeshInstance3D" parent="ParentsPillowE" index="0"]
+material_override = SubResource("Mat_pillow")
+
+[node name="MeshInstance3D" parent="Wardrobe" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="MeshInstance3D" parent="ChildBedW" index="0"]
+material_override = SubResource("Mat_kidbed")
+
+[node name="MeshInstance3D" parent="ChildPillowW" index="0"]
+material_override = SubResource("Mat_pillow")
+
+[node name="MeshInstance3D" parent="ChildBedE" index="0"]
+material_override = SubResource("Mat_kidbed")
+
+[node name="MeshInstance3D" parent="ChildPillowE" index="0"]
+material_override = SubResource("Mat_pillow")
+
+[node name="MeshInstance3D" parent="Chest" index="0"]
+material_override = SubResource("Mat_wood")
+
+[node name="Door" parent="." instance=ExtResource("4_door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="LightLiving" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 2.65)
+light_energy = 1.2
+omni_range = 5
+shadow_enabled = true
+
+[node name="LightParents" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 3, 2.65)
+light_energy = 1.2
+omni_range = 4.5
+shadow_enabled = true
+
+[node name="LightChildren" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 3, 2.65)
+light_energy = 1.2
+omni_range = 4.5
+shadow_enabled = true

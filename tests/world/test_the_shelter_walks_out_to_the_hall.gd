@@ -9,8 +9,8 @@ extends AiTestCase
 
 const SHELTER := "res://world/shelter/b7.tscn"
 const ROOM := Vector3(-3.3, 0.5, 3.6)
-const HALL_WEST := Vector3(-5.0, 0.5, -3.0)
-const HALL_EAST := Vector3(5.0, 0.5, -3.0)
+const HALL_WEST := Vector3(-5.0, 0.5, -1.2)
+const HALL_EAST := Vector3(5.0, 0.5, -1.2)
 
 
 func run() -> void:

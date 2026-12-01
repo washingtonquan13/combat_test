@@ -7,7 +7,7 @@ extends AiTestCase
 
 const SHELTER := "res://world/shelter/b7.tscn"
 const ROOM := Vector3(-3.3, 0.5, 3.6)
-const HALL := Vector3(5.0, 0.5, -3.0)
+const HALL := Vector3(5.0, 0.5, -1.2)
 const DOORWAY := Vector3(-3.3, 0.5, 0.85)
 const BEYOND := Vector3(-3.3, 0.5, -0.5)
 const OPENING_TOP := 2.0
