@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1_travel")
 label = "Go Down"
+reach = 2.0

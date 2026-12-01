@@ -1,5 +1,6 @@
 extends AiTestCase
-## The shelter's room door: shut, the hall is out of reach; a panel opens it
+## The shelter's room door: shut, the hall is out of reach; Open picked
+## from mid-room walks to the panel and opens it
 ## and the path runs through; it will not come down on someone standing in
 ## it, or keep coming down on someone who steps in; each panel works from
 ## its own side only; and a saved door loads as it was saved.
@@ -42,8 +43,13 @@ func run() -> void:
 		not open_option.is_available(walker, panel)
 		and open_option.is_available(walker, door.get_node("PanelBack")))
 	walker.global_position = ROOM
-	open_option.execute(walker, panel)
-	check("the panel starts the door moving", door.is_moving(), "open %s" % door.is_open)
+	InteractionApproach.run(open_option, walker, panel)
+	for i in 300:
+		await get_tree().physics_frame
+		if door.is_moving():
+			break
+	check("Open picked from mid-room walks to the panel (1.3 m up) and starts the door",
+		door.is_moving(), "open %s, stopped at %s" % [door.is_open, walker.global_position])
 	for i in 300:
 		await get_tree().physics_frame
 		if not door.is_moving():

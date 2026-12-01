@@ -6,3 +6,4 @@
 script = ExtResource("1_lift")
 floor_area = &"shelter_b6"
 label = "Go to B6"
+reach = 1.2

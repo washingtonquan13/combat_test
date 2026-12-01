@@ -123,8 +123,12 @@ func _send() -> bool:
 
 ## Half the reach short of the target's body, on the line from it to the
 ## actor: inside the reach, with the target between the actor and nobody.
+## At the actor's own height, not the target's: a thing's origin can sit
+## well off the floor (a door panel at chest height), and a destination
+## that high resolves to some other cell of the floor, out of reach.
 func _stand_point() -> Vector3:
 	var from: Vector3 = target.global_position
+	from.y = actor.global_position.y
 	var away: Vector3 = _flat(actor.global_position - from)
 	away = away.normalized() if away.length() > 0.01 else Vector3.BACK
 	var body: float = (target as Unit).radius if target is Unit else 0.0
