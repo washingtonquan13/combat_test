@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/shelter/shelter_floor.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://world/shelter/stairs_up.tscn" id="2_up"]
+[ext_resource type="PackedScene" path="res://world/shelter/stairs_down.tscn" id="3_down"]
+[ext_resource type="Script" path="res://systems/world_system/area_exit.gd" id="4_exit"]
+
+[node name="ShelterB9" instance=ExtResource("1_base")]
+
+[node name="FloorSign" parent="." index="2"]
+text = "B9"
+
+[node name="StairsUp" parent="." instance=ExtResource("2_up")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.5, -4.9)
+
+[node name="AreaExit" type="Node" parent="StairsUp" node_paths=PackedStringArray("arrival_point")]
+script = ExtResource("4_exit")
+target_area = &"shelter_b8"
+arrival_point = NodePath("../ArrivalPoint")
+
+[node name="StairsDown" parent="." instance=ExtResource("3_down")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, -4.9)
+
+[node name="AreaExit" type="Node" parent="StairsDown" node_paths=PackedStringArray("arrival_point")]
+script = ExtResource("4_exit")
+target_area = &"shelter_b10"
+arrival_point = NodePath("../ArrivalPoint")

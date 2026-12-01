@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AreaDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/world_system/area_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"shelter_b2"
+display_name = "Shelter, B2"
+scene_path = "res://world/shelter/b2.tscn"

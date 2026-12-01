@@ -1,0 +1,75 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/interactable_prop.gd" id="1_prop"]
+[ext_resource type="Texture2D" path="res://assets/placeholder_grid.png" id="2_grid"]
+[ext_resource type="Script" path="res://systems/interaction_system/interaction_option.gd" id="3_iopt"]
+[ext_resource type="Resource" path="res://data/interactions/stairs_up.tres" id="10_i"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_step"]
+albedo_color = Color(0.62, 0.6, 0.55, 1)
+albedo_texture = ExtResource("2_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_Step1"]
+size = Vector3(1.6, 0.3, 0.4)
+
+[sub_resource type="BoxMesh" id="Mesh_Step2"]
+size = Vector3(1.6, 0.6, 0.4)
+
+[sub_resource type="BoxMesh" id="Mesh_Step3"]
+size = Vector3(1.6, 0.9, 0.4)
+
+[sub_resource type="BoxMesh" id="Mesh_Step4"]
+size = Vector3(1.6, 1.2, 0.4)
+
+[sub_resource type="BoxMesh" id="Mesh_Step5"]
+size = Vector3(1.6, 1.5, 0.4)
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(1.6, 1.5, 2)
+
+[node name="StairsUp" type="StaticBody3D"]
+script = ExtResource("1_prop")
+interactions = Array[ExtResource("3_iopt")]([ExtResource("10_i")])
+
+[node name="Step1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0.8)
+material_override = SubResource("Mat_step")
+mesh = SubResource("Mesh_Step1")
+
+[node name="Step2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.4)
+material_override = SubResource("Mat_step")
+mesh = SubResource("Mesh_Step2")
+
+[node name="Step3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+material_override = SubResource("Mat_step")
+mesh = SubResource("Mesh_Step3")
+
+[node name="Step4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, -0.4)
+material_override = SubResource("Mat_step")
+mesh = SubResource("Mesh_Step4")
+
+[node name="Step5" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, -0.8)
+material_override = SubResource("Mat_step")
+mesh = SubResource("Mesh_Step5")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("Shape_body")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+billboard = 1
+pixel_size = 0.01
+text = "STAIRS UP"
+font_size = 48
+outline_size = 12
+
+[node name="ArrivalPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.8)

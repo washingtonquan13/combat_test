@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/shelter/shelter_floor.gd" id="1_area"]
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_block"]
+[ext_resource type="PackedScene" path="res://world/ceiling.tscn" id="3_ceiling"]
+[ext_resource type="PackedScene" path="res://world/shelter/elevator.tscn" id="4_lift"]
+[ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="5_cam"]
+[ext_resource type="Environment" path="res://world/combat_environment.tres" id="6_env"]
+
+[node name="ShelterFloor" type="Node3D"]
+script = ExtResource("1_area")
+
+[node name="LevelGeometry" type="Node3D" parent="."]
+
+[node name="Floor" parent="LevelGeometry" instance=ExtResource("2_block")]
+size = Vector3(16.6, 1, 12.6)
+
+[node name="WallNorth" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -6.15)
+size = Vector3(16.6, 3, 0.3)
+
+[node name="WallSouth" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 6.15)
+size = Vector3(16.6, 3, 0.3)
+
+[node name="WallWest" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.15, 2, 0)
+size = Vector3(0.3, 3, 12)
+
+[node name="WallEast" parent="LevelGeometry" groups=["camera_cutaway"] instance=ExtResource("2_block")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.15, 2, 0)
+size = Vector3(0.3, 3, 12)
+
+[node name="Ceiling" parent="LevelGeometry" instance=ExtResource("3_ceiling")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.6, 0)
+size = Vector3(16.6, 0.2, 12.6)
+
+[node name="Elevator" parent="." instance=ExtResource("4_lift")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -5.8)
+
+[node name="FloorSign" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 2.6, -5.98)
+pixel_size = 0.02
+text = "?"
+font_size = 64
+outline_size = 12
+
+[node name="LightWest" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 3, 0)
+light_energy = 1.1
+omni_range = 9
+shadow_enabled = true
+
+[node name="LightEast" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 3, 0)
+light_energy = 1.1
+omni_range = 9
+shadow_enabled = true
+
+[node name="PartySpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 2)
+
+[node name="CRPGCamera" parent="." instance=ExtResource("5_cam")]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 10, 12)
+max_pan_radius = 10
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("6_env")

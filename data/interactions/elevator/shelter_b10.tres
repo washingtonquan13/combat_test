@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="ElevatorInteraction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/elevator_interaction.gd" id="1_lift"]
+
+[resource]
+script = ExtResource("1_lift")
+floor_area = &"shelter_b10"
+label = "Go to B10"

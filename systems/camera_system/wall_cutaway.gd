@@ -7,8 +7,9 @@ extends Node
 ## every physics frame, so it holds at any yaw of a rotating camera; no
 ## wall is built short to face one fixed view.
 ##
-## Only bodies in CUTAWAY_GROUP fade (an area's walls, and later its
-## ceilings): terrain, cliffs and props stay solid, and still hide a unit,
+## Only nodes in GROUP fade (an area's walls, and its ceilings: a Ceiling
+## is an Area3D, so the box query takes areas too): terrain, cliffs and
+## props stay solid, and still hide a unit,
 ## which the x-ray shows instead. A faded wall keeps its collision: it
 ## still stops units, paths and sight. It does not stop the mouse: while it
 ## is faded it is in SEE_THROUGH, and the click router casts past bodies in
@@ -29,7 +30,7 @@ extends Node
 ##
 ## Owned by CRPGCamera, which creates one as its child (_setup_cutaway).
 
-## Bodies (StaticBody3D and the like) that fade when they hide the party.
+## Bodies and Ceiling areas that fade when they hide the party.
 const GROUP: StringName = &"camera_cutaway"
 ## Tagged bodies faded right now: mouse picking casts past them.
 const SEE_THROUGH: StringName = &"camera_cutaway_faded"
@@ -67,7 +68,8 @@ func setup(camera: Camera3D, anchor: Callable = Callable()) -> void:
 	_camera = camera
 	_anchor = anchor
 	_query.shape = _box
-	_query.collide_with_areas = false
+	# A Ceiling is an Area3D (see ceiling.gd for why).
+	_query.collide_with_areas = true
 
 
 ## True for a body this cutaway may fade (and the camera passes through).

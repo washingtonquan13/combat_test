@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/interactable_prop.gd" id="1_prop"]
+[ext_resource type="Texture2D" path="res://assets/placeholder_grid.png" id="2_grid"]
+[ext_resource type="Script" path="res://systems/interaction_system/interaction_option.gd" id="3_iopt"]
+[ext_resource type="Resource" path="res://data/interactions/stairs_down.tres" id="10_i"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_steel"]
+albedo_color = Color(0.5, 0.53, 0.58, 1)
+albedo_texture = ExtResource("2_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark"]
+albedo_color = Color(0.05, 0.05, 0.06, 1)
+albedo_texture = ExtResource("2_grid")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+uv1_triplanar = true
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_RailWest"]
+size = Vector3(0.1, 1, 2)
+
+[sub_resource type="BoxMesh" id="Mesh_RailEast"]
+size = Vector3(0.1, 1, 2)
+
+[sub_resource type="BoxMesh" id="Mesh_RailBack"]
+size = Vector3(1.6, 1, 0.1)
+
+[sub_resource type="BoxMesh" id="Mesh_Well"]
+size = Vector3(1.4, 0.02, 1.9)
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(1.6, 1, 2)
+
+[node name="StairsDown" type="StaticBody3D"]
+script = ExtResource("1_prop")
+interactions = Array[ExtResource("3_iopt")]([ExtResource("10_i")])
+
+[node name="RailWest" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.5, 0)
+material_override = SubResource("Mat_steel")
+mesh = SubResource("Mesh_RailWest")
+
+[node name="RailEast" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.5, 0)
+material_override = SubResource("Mat_steel")
+mesh = SubResource("Mesh_RailEast")
+
+[node name="RailBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -0.95)
+material_override = SubResource("Mat_steel")
+mesh = SubResource("Mesh_RailBack")
+
+[node name="Well" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+material_override = SubResource("Mat_dark")
+mesh = SubResource("Mesh_Well")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("Shape_body")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+billboard = 1
+pixel_size = 0.01
+text = "STAIRS DOWN"
+font_size = 48
+outline_size = 12
+
+[node name="ArrivalPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.8)

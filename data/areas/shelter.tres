@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1_def")
 id = &"shelter"
-display_name = "Shelter"
-scene_path = "res://world/shelter.tscn"
+display_name = "Shelter, Floor 1"
+scene_path = "res://world/shelter/f1.tscn"

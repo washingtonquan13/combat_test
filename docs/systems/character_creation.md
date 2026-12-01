@@ -30,7 +30,7 @@ Point-buy screen for the player character: attributes and skills bought from cos
 ## Assumptions and invariants
 - Confirm requires exactly 0 points remaining (point_buy_table.gd:49-54; character_creation.gd:366-378).
 - Every purchasable value has a cost entry; missing keys cost 0 (point_buy_table.gd:31-32) - issue 2.
-- The start area is the `start_area` var, `&"shelter"` (character_creation.gd:104, travelled to at :693; 2026-12-01, before that `goblin_quarry`). The recorded demos in tools/ set it to `&"goblin_quarry"` before confirming, because their scripts are written against the quarry. `pending_leader` is consumed by `StartingParty.bootstrap` (starting_party.gd:52-54), called from four area scripts (areas_bootstrap.md, WLD-13) - hard-coded single-start assumption (review 11-15 corrected this from test_arena).
+- The start area is the `start_area` var, `&"shelter_b7"`, the shelter floor with the player's room (character_creation.gd:104, travelled to at :693; 2026-12-01, before that `goblin_quarry`). The recorded demos in tools/ set it to `&"goblin_quarry"` before confirming, because their scripts are written against the quarry. `pending_leader` is consumed by `StartingParty.bootstrap` (starting_party.gd:52-54), called from four area scripts (areas_bootstrap.md, WLD-13) - hard-coded single-start assumption (review 11-15 corrected this from test_arena).
 - The PC uses `player_character.tres` and a fixed ability list (character_creation.gd:643, :665-669).
 - Skill `levels_purchased = relative + 1` (character_creation.gd:684) must match SkillDatabase's level convention.
 
@@ -42,7 +42,7 @@ Point-buy screen for the player character: attributes and skills bought from cos
   2. attach hard-coded definition (:643) and abilities (:665-669);
   3. skills as `levels_purchased = relative + 1` (:684);
   4. `PartyManager.pending_leader = record` (:687);
-  5. `WorldManager.travel_area(start_area)` (:693, shelter by default); StartingParty consumes it (starting_party.gd:52-54).
+  5. `WorldManager.travel_area(start_area)` (:693, shelter_b7 by default); StartingParty consumes it (starting_party.gd:52-54).
 - **Shortcuts**: auto-fill (:463-481) and debug quick create (:97-98, :499-504).
 - **Save / load**: nothing saved here; a load before StartingParty consumes pending_leader leaves it dangling until next new_game.
 - **Combat / dialogue / cutscene**: not reachable (blocks_input_below, closes_on_cancel=false, MainRoot.tscn:414-418).

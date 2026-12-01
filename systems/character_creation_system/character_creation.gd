@@ -98,10 +98,10 @@ const DIFFICULTY_TAGS: Dictionary = {
 const QUICK_CREATE_SKILLS: Array[String] = ["Basic Attack", "Athletics", "Perception", "Stealth", "Persuasion"]
 const QUICK_CREATE_NAME: String = "Debug Hero"
 
-## The area a new game begins in: the shelter the story opens in. The
+## The area a new game begins in: B7 of the shelter the story opens in, the floor with the player's room. The
 ## recorded demos boot through this screen and set it to goblin_quarry
 ## before confirming, because their scripts are written against the quarry.
-var start_area: StringName = &"shelter"
+var start_area: StringName = &"shelter_b7"
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _name_edit: LineEdit = %NameEdit

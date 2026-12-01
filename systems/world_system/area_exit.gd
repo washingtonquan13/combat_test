@@ -80,12 +80,18 @@ func travel() -> void:
 		push_warning("AreaExit.travel() on %s has no target_area set." % get_parent().name)
 		return
 
+	call_deferred("_load", target_area, target_spawn_point, selected_travellers())
+
+
+## The party members selected now: who goes when an exit fires (see
+## travel()). Shared with ElevatorInteraction, which travels without an
+## AreaExit.
+static func selected_travellers() -> Array[Unit]:
 	var travellers: Array[Unit] = []
 	for unit in SelectionManager.selected_units:
 		if is_instance_valid(unit) and PartyManager.is_member(unit):
 			travellers.append(unit)
-
-	call_deferred("_load", target_area, target_spawn_point, travellers)
+	return travellers
 
 
 ## travel_area(), not load_area(): a journey goes through the fade to

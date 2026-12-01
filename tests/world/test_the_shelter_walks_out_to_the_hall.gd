@@ -1,15 +1,16 @@
 extends AiTestCase
 ## The shelter greybox gives the walk it was blocked out for: from the
 ## player's room, past the bed and the desk, through the doorway, to
-## either end of the hallway.
+## either end of the hallway, all under its ceilings (Area3D, so the nav
+## grid never bakes them).
 ##
 ## Only LevelGeometry is lifted out of the scene, so no area script or
 ## party bootstrap runs, and the harness floor is removed first.
 
-const SHELTER := "res://world/shelter.tscn"
+const SHELTER := "res://world/shelter/b7.tscn"
 const ROOM := Vector3(0.0, 0.5, 0.8)
-const HALL_WEST := Vector3(-5.5, 0.5, -4.3)
-const HALL_EAST := Vector3(7.5, 0.5, -4.3)
+const HALL_WEST := Vector3(-3.5, 0.5, -4.3)
+const HALL_EAST := Vector3(5.5, 0.5, -4.3)
 
 
 func run() -> void:

@@ -4,9 +4,9 @@ extends AiTestCase
 ## it, or keep coming down on someone who steps in; each panel works from
 ## its own side only; and a saved door loads as it was saved.
 
-const SHELTER := "res://world/shelter.tscn"
+const SHELTER := "res://world/shelter/b7.tscn"
 const ROOM := Vector3(0.0, 0.5, 0.8)
-const HALL := Vector3(7.5, 0.5, -4.3)
+const HALL := Vector3(5.5, 0.5, -4.3)
 const DOORWAY := Vector3(0.0, 0.5, -2.65)
 const BEYOND := Vector3(0.0, 0.5, -4.0)
 const OPENING_TOP := 2.0
