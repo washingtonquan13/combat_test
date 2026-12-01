@@ -30,31 +30,31 @@ texture_filter = 0
 script = ExtResource("1_room")
 
 [node name="WallWest" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.15, 2, 2.65)
-size = Vector3(0.3, 3, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.65, 2, 3.4)
+size = Vector3(0.3, 3, 6.5)
 
 [node name="WallEast" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.15, 2, 2.65)
-size = Vector3(0.3, 3, 5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.65, 2, 3.4)
+size = Vector3(0.3, 3, 6.5)
 
 [node name="WallFrontW" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 2, 0)
-size = Vector3(2.6, 3, 0.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, 2, 0)
+size = Vector3(3.1, 3, 0.3)
 
 [node name="WallFrontE" parent="." groups=["camera_cutaway"] instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 2, 0)
-size = Vector3(2.6, 3, 0.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.25, 2, 0)
+size = Vector3(3.1, 3, 0.3)
 
 [node name="Bed" parent="." instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.75, 3.95)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0.75, 5.45)
 size = Vector3(1, 0.5, 2.1)
 
 [node name="Pillow" parent="." instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.075, 4.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 1.075, 6.15)
 size = Vector3(0.8, 0.15, 0.4)
 
 [node name="Chair" parent="." instance=ExtResource("2_block")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 0.725, 4.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.1, 0.725, 4.9)
 size = Vector3(0.5, 0.45, 0.5)
 
 [node name="MeshInstance3D" parent="Bed" index="0"]
@@ -70,7 +70,7 @@ material_override = SubResource("Mat_wood")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 
 [node name="Light" type="OmniLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 2.65)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 3.4)
 light_energy = 1.2
-omni_range = 6
+omni_range = 7
 shadow_enabled = true

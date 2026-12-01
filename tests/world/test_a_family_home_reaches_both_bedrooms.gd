@@ -9,10 +9,10 @@ extends AiTestCase
 
 const SHELTER := "res://world/shelter/b7.tscn"
 const HOME := "HomeSouthWest"
-## HomeSouthWest's front is at x -13.1, z 0.85, and it runs toward +z.
-const HALL := Vector3(-13.1, 0.5, -1.2)
-const PARENTS := Vector3(-13.1 - 4.6, 0.5, 0.85 + 2.3)
-const CHILDREN := Vector3(-13.1 + 4.6, 0.5, 0.85 + 2.3)
+## HomeSouthWest's front is at x -16.4, z 1.35, and it runs toward +z.
+const HALL := Vector3(-16.4, 0.5, -1.2)
+const PARENTS := Vector3(-16.4 - 6.15, 0.5, 1.35 + 2.5)
+const CHILDREN := Vector3(-16.4 + 6.15, 0.5, 1.35 + 2.5)
 
 
 func run() -> void:

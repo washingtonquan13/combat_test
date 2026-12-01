@@ -12,5 +12,5 @@ extends Node3D
 ## A floor gives each room's door its own persistent_id and adds the
 ## room's furnishings past the bed and chair (a PC) as children of the room.
 
-const INTERIOR := Vector2(6.0, 5.0)
-const ROOM_PITCH := 6.6
+const INTERIOR := Vector2(7.0, 6.5)
+const ROOM_PITCH := 7.6
