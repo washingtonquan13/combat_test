@@ -173,6 +173,13 @@ var _attention_homes: Dictionary = {}
 ## "default" fallback) that produced it.
 var _pending_spawn_point_name: StringName = &"default"
 
+## Who the player had selected in the last area left, by Character: the
+## bodies are freed on the way through the overworld, the Characters are
+## not. Re-selected on arrival (_restore_selection). Only overwritten by a
+## non-empty selection, so the overworld (where nobody is selectable)
+## passes it through untouched.
+var _carried_selection: Array[Character] = []
+
 ## Where a persistent node's state keeps its child components' states
 ## when it has more than one (see _entity_state).
 const COMPONENTS_KEY := "components"
@@ -355,6 +362,8 @@ func _tear_down_worlds() -> bool:
 			_capture_area_state(resident)
 			resident.dispose()
 	_residents.clear()
+	# The Characters it names belong to the game being replaced.
+	_carried_selection.clear()
 	NavigationGrid.invalidate()
 	return true
 
@@ -367,6 +376,12 @@ func _leave_focused() -> void:
 	if not _focused:
 		return
 
+	var carried: Array[Character] = []
+	for unit in SelectionManager.selected_units:
+		if is_instance_valid(unit) and PartyManager.is_member(unit) and unit.character:
+			carried.append(unit.character)
+	if not carried.is_empty():
+		_carried_selection = carried
 	SelectionManager.deselect_all()
 	InteractionMenu.close()
 	UIStack.close_all()
@@ -508,6 +523,18 @@ func _embody_into(resident: ResidentWorld, group: PartyGroup) -> void:
 	var spawn_point: Node3D = _resolve_spawn_point(world, _pending_spawn_point_name)
 
 	PartyManager.embody(arrived, world, spawn_point, staying)
+	_restore_selection(arrived)
+
+
+## Selects whoever of `group` was selected when the player left the last
+## area, so travel never changes who is being commanded. Nobody matching
+## (a split group that was not selected) leaves the selection as it is.
+func _restore_selection(group: PartyGroup) -> void:
+	var first := true
+	for unit in group.live_units():
+		if is_instance_valid(unit) and _carried_selection.has(unit.character):
+			SelectionManager.select(unit, not first)
+			first = false
 
 ## Frees a world that has nothing left worth preserving — see
 ## ResidentWorld.is_earned for what counts. Safe to call with null, and

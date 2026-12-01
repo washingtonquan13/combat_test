@@ -113,6 +113,7 @@ It is NOT responsible for:
      - retires unearned worlds (:758-759)
      - emits `world_loaded` (:760)
   4. waits 3 settle frames (:181), then uncovers
+- **Selection carries over:** `_leave_focused` remembers the selected party members by Character (`_carried_selection`, only replaced by a non-empty selection, so the overworld passes it through), and `_embody_into` re-selects them on arrival (`_restore_selection`). Cleared by `_tear_down_worlds` (load, new game).
 - **Party handover:** `_disembody` deselects each leaving unit (SelectionManager keeps no-longer-valid units otherwise), releases its Character to PartyManager and frees the body. `_embody_into` absorbs the travelling group into whoever is already in the destination by name: a resident world stays mounted after it is left, so `merge_in_area` alone would leave the travellers behind as an embodied group with stranded bodies.
 - **Save:** WorldManager writes nothing itself. SaveManager reads `current_area` and the encounter aggregation.
 - **Load / new game:** `discard_worlds` (:334) → `_tear_down_worlds` (:343-364):
