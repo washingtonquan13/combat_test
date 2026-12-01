@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" path="res://world/shelter/stairs_up.tscn" id="8_up"]
 [ext_resource type="PackedScene" path="res://world/shelter/stairs_down.tscn" id="9_down"]
 [ext_resource type="Script" path="res://systems/world_system/area_exit.gd" id="10_exit"]
-[ext_resource type="PackedScene" path="res://world/shelter/room_terminal.tscn" id="12_term"]
+[ext_resource type="PackedScene" path="res://world/shelter/room_pc.tscn" id="12_pc"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_bed"]
 albedo_color = Color(0.45, 0.55, 0.8, 1)
@@ -79,8 +79,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 3.6)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.85)
 persistent_id = &"shelter_room_door"
 
-[node name="Terminal" parent="." instance=ExtResource("12_term")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 2.7, 0.5, 3.8)
+[node name="RoomPc" parent="." instance=ExtResource("12_pc")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2.7, 0.5, 3.8)
 
 [node name="RoomLight" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 3.5)

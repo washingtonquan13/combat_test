@@ -14,8 +14,8 @@ extends GameArea
 ## other floor (ElevatorInteraction) and lands at its ElevatorArrival.
 ##
 ## B7 adds the player's room to its floor: walls against the south wall,
-## the sliding door facing the floor, a bed and a Terminal
-## (room_terminal.tscn). Every wall stands full height in
+## the sliding door facing the floor, a bed and a PersonalComputer
+## (room_pc.tscn). Every wall stands full height in
 ## WallCutaway.GROUP, and so does the ceiling, so whatever hides the party
 ## fades from any yaw.
 

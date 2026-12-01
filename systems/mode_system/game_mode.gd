@@ -35,7 +35,7 @@ extends Node
 ##
 ## Dependency direction is one-way on purpose: GameMode asks
 ## CinematicDirector, CombatManager, Conversations, StashManager,
-## Terminal.active, LockpickScreen.active, WorldManager and UIStack for their state, and none of them asks GameMode
+## ScreenProp.active, LockpickScreen.active, WorldManager and UIStack for their state, and none of them asks GameMode
 ## back for its own. It is registered after all of them in the autoload
 ## list, which is what makes that safe. The one call the other way is
 ## input_is_taken(), which Conversations.begin and StashManager.open_stash
@@ -87,7 +87,7 @@ var _last_emitted: Mode = Mode.MAIN_MENU
 ## the screen, which is the point of it holding the screen.
 ##
 ## Among the rest the order barely matters: a conversation, a stash, a
-## terminal (Terminal.active), a lock being picked (LockpickScreen.active)
+## terminal (ScreenProp.active), a lock being picked (LockpickScreen.active)
 ## and a trade (ShopScreen.active) all ask input_is_taken() before they
 ## open, so at most one of them is ever active. Whether a conversation
 ## reads as DIALOGUE or NEGOTIATION is the conversation's own
@@ -103,7 +103,7 @@ func current_mode() -> Mode:
 		return Mode.NEGOTIATION if conversation.presentation == &"negotiation" else Mode.DIALOGUE
 	if StashManager.is_active():
 		return Mode.LOOTING
-	if Terminal.active != null:
+	if ScreenProp.active != null:
 		return Mode.TERMINAL
 	if LockpickScreen.active != null:
 		return Mode.LOCKPICKING
@@ -138,7 +138,7 @@ func current_mode() -> Mode:
 ## (see CUTSCENE above), so the director holding the screen must not stop
 ## the conversation it is staging from starting.
 func input_is_taken() -> bool:
-	return Conversations.current != null or StashManager.is_active() or Terminal.active != null \
+	return Conversations.current != null or StashManager.is_active() or ScreenProp.active != null \
 			or LockpickScreen.active != null or ShopScreen.active != null
 
 

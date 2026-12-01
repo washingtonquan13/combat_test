@@ -1,0 +1,959 @@
+class_name DesktopOs
+extends Control
+## The page inside a PersonalComputer's SubViewport: a late-90s colour
+## desktop. It is an original OS ("Halcyon 99" is a placeholder name),
+## not a copy of any real one: its own logo, palette, icons and wording.
+##
+## Powered off it draws nothing. power_on() runs the boot: a text-mode
+## self test, then a splash, then the desktop. A click skips ahead. Once
+## booted the machine stays on, and the desktop is left as it was.
+##
+## The desktop has an icon per app (Mail, Personal Log) and a bar along
+## the top: the Halcyon menu (it drops down), a button per open window and
+## the clock. Both apps are one ReaderWindow: a list of PcDocuments and the
+## selected one's text, with its close box at the left of its title bar.
+##
+## It is laid out on a 640 x 480 grid and scaled up to fill the viewport
+## with nearest filtering, so the pixel font and the bevels stay crisp.
+## PersonalComputer pushes the player's mouse and keys in with
+## Viewport.push_input; the GUI here handles them like any other. The
+## real cursor is hidden while seated, so this page draws its own.
+
+signal log_off_requested
+## The boot moved on a stage (PersonalComputer flashes the tube as the
+## picture switches mode).
+signal stage_changed(stage: Stage)
+
+enum Stage { OFF, POST, SPLASH, DESKTOP }
+
+const DESIGN := Vector2(640, 480)
+## VT323, not DotGothic16: DotGothic16's "i" has a one-dot gap under its
+## dot, which the tube's blur closes, so "Mail" read "Mall".
+const FONT_FILE: FontFile = preload("res://assets/fonts/vt323/VT323-Regular.ttf")
+const POST_FONT_FILE: FontFile = preload("res://assets/fonts/vt323/VT323-Regular.ttf")
+## VT323 is drawn on a grid of square dots, twelve pixels of size to a
+## dot. At 24 every dot is two whole pixels; at 20 they came out one or two
+## pixels wide, so strokes were uneven and the thin ones broke up.
+const FONT_SIZE := 24
+const TITLE_FONT_SIZE := 36
+
+const DESK := Color(0.18, 0.3, 0.42)
+const CHROME := Color(0.76, 0.75, 0.72)
+const INK := Color(0.05, 0.05, 0.05)
+const TITLE_A := Color(0.1, 0.28, 0.25)
+const TITLE_B := Color(0.35, 0.55, 0.45)
+const TITLE_IDLE_A := Color(0.42, 0.42, 0.4)
+const TITLE_IDLE_B := Color(0.66, 0.66, 0.63)
+const SELECT := Color(0.1, 0.28, 0.25)
+const SUN := Color(0.98, 0.72, 0.25)
+const SUN_RAY := Color(0.99, 0.86, 0.5)
+const POST_TEXT := Color(0.75, 0.75, 0.75)
+
+const BAR_HEIGHT := 32
+## How far in from the page's edge things are kept: the tube's curved glass
+## and rounded corners hide the outermost pixels.
+const SAFE := 20
+const MENU_WIDTH := 170
+const MENU_ITEM_HEIGHT := 30
+const MENU_RULE := 8
+## How long the splash shows, and the busy cursor after it.
+const SPLASH_TIME := 2.4
+const BUSY_TIME := 0.7
+## The memory count of the self test, in K, and how long it takes.
+const MEMORY_K := 65536
+const MEMORY_TIME := 0.9
+
+var os_name := "Halcyon 99"
+var machine_label := ""
+var mail: Array[PcDocument] = []
+var log_entries: Array[PcDocument] = []
+## The clock's time at power-on, in minutes after midnight. A placeholder
+## until the game has a clock of its own.
+var clock_start_minutes := 22 * 60 + 47
+
+var stage := Stage.OFF
+var _stage_time := 0.0
+var _clock_from_msec := 0
+var _font: FontFile
+var _post_font: FontFile
+
+var _post: Label
+var _post_lines: Array = []
+var _post_line := 0
+var _post_next := 0.0
+var _splash: Control
+var _desk: Control
+var _icons: Array[DesktopIcon] = []
+var _windows_layer: Control
+var _bar: Control
+var _task_buttons: HBoxContainer
+var _clock: Label
+var _start_button: Button
+var _menu: Control
+var _cursor: PageCursor
+var _mail_window: ReaderWindow
+var _log_window: ReaderWindow
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size = DESIGN
+	var viewport := get_viewport()
+	if viewport is SubViewport:
+		scale = Vector2.ONE * ((viewport as SubViewport).size.y / DESIGN.y)
+	_font = FONT_FILE.duplicate() as FontFile
+	_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	_font.hinting = TextServer.HINTING_NONE
+	_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	# VT323 joins fi and ff into one glyph, which breaks the character
+	# grid ("Log Off"); a terminal-era face never did.
+	var shaper := TextServerManager.get_primary_interface()
+	_font.opentype_feature_overrides = {
+		shaper.name_to_tag("liga"): 0,
+		shaper.name_to_tag("clig"): 0,
+	}
+	_post_font = POST_FONT_FILE.duplicate() as FontFile
+	_post_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	_post_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	theme = _make_theme()
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.size = DESIGN
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(black)
+	_build_post()
+	_build_splash()
+	_build_desk()
+	_cursor = PageCursor.new()
+	_cursor.position = DESIGN * 0.5
+	add_child(_cursor)
+	_show_stage()
+
+
+## Fills in what the desktop shows. Called by PersonalComputer before
+## anything is drawn.
+func setup(name_of_os: String, label: String, mail_docs: Array[PcDocument],
+		log_docs: Array[PcDocument], clock_minutes: int) -> void:
+	os_name = name_of_os
+	machine_label = label
+	mail = mail_docs
+	log_entries = log_docs
+	clock_start_minutes = clock_minutes
+	if is_node_ready():
+		_mail_window.set_documents(mail, true)
+		_log_window.set_documents(log_entries, false)
+		(_splash.get_node("Name") as Label).text = os_name
+
+
+func is_on() -> bool:
+	return stage != Stage.OFF
+
+
+func power_on() -> void:
+	if stage != Stage.OFF:
+		return
+	_clock_from_msec = Time.get_ticks_msec()
+	_post_line = 0
+	_post_next = 0.3
+	_post.text = ""
+	_go(Stage.POST)
+
+
+## Moves the boot on to its next stage (a click while booting).
+func skip() -> void:
+	match stage:
+		Stage.POST:
+			_go(Stage.SPLASH)
+		Stage.SPLASH:
+			_go(Stage.DESKTOP)
+
+
+func close_menu() -> void:
+	_menu.visible = false
+	_start_button.set_pressed_no_signal(false)
+
+
+func _go(next: Stage) -> void:
+	stage = next
+	_stage_time = 0.0
+	_show_stage()
+	stage_changed.emit(stage)
+
+
+func _show_stage() -> void:
+	_post.visible = stage == Stage.POST
+	_splash.visible = stage == Stage.SPLASH
+	_desk.visible = stage == Stage.DESKTOP
+	# Nothing to point at while it starts; the pointer comes with the desktop,
+	# busy for a moment.
+	_cursor.visible = stage == Stage.DESKTOP
+	if stage == Stage.DESKTOP:
+		_update_clock()
+
+
+func _process(delta: float) -> void:
+	_stage_time += delta
+	match stage:
+		Stage.POST:
+			_advance_post()
+		Stage.SPLASH:
+			(_splash as SplashPage).progress = _stage_time / SPLASH_TIME
+			_splash.queue_redraw()
+			if _stage_time >= SPLASH_TIME:
+				_go(Stage.DESKTOP)
+		Stage.DESKTOP:
+			_cursor.busy = _stage_time < BUSY_TIME
+			_update_clock()
+
+
+func _input(event: InputEvent) -> void:
+	if stage == Stage.OFF:
+		return
+	var mouse := event as InputEventMouse
+	if mouse:
+		_cursor.position = (get_global_transform().affine_inverse() * mouse.position).clamp(Vector2.ZERO, DESIGN - Vector2.ONE)
+	var press := event as InputEventMouseButton
+	if press == null or not press.pressed:
+		return
+	if stage != Stage.DESKTOP:
+		skip()
+		get_viewport().set_input_as_handled()
+		return
+	var at := _cursor.position
+	# A click anywhere but the menu (or the button that toggles it) shuts it.
+	var start_rect := Rect2(_bar.position + _start_button.position, _start_button.size)
+	if _menu.visible and not Rect2(_menu.position, _menu.size).has_point(at) \
+			and not start_rect.has_point(at):
+		close_menu()
+	# A click on a window brings it to the front.
+	for i in range(_windows_layer.get_child_count() - 1, -1, -1):
+		var window := _windows_layer.get_child(i) as ReaderWindow
+		if window.visible and Rect2(window.position, window.size).has_point(at):
+			_raise(window)
+			break
+
+
+# --- The self test --------------------------------------------------------
+
+func _build_post() -> void:
+	_post = Label.new()
+	_post.position = Vector2(SAFE + 8, SAFE + 4)
+	_post.size = DESIGN - Vector2(SAFE + 8, SAFE + 4) * 2.0
+	_post.add_theme_font_override("font", _post_font)
+	_post.add_theme_font_size_override("font_size", FONT_SIZE)
+	_post.add_theme_color_override("font_color", POST_TEXT)
+	_post.add_theme_constant_override("line_spacing", 0)
+	_post.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_post)
+
+
+## The lines of the self test and the pause after each. "%MEM%" is the
+## memory count, which runs up over MEMORY_TIME.
+func _post_script() -> Array:
+	return [
+		["Halcyon Systems  BIOS rev 4.02", 0.25],
+		["Workstation " + machine_label if machine_label else "Workstation", 0.35],
+		["", 0.1],
+		["%MEM%", MEMORY_TIME + 0.2],
+		["", 0.1],
+		["Fixed disk 0 ......... 2.1 GB", 0.3],
+		["Fixed disk 1 ......... none", 0.15],
+		["Optical drive ........ 24x", 0.25],
+		["Keyboard ............. ok", 0.15],
+		["Pointer .............. ok", 0.35],
+		["", 0.1],
+		["Starting " + os_name + " ...", 0.7],
+	]
+
+
+func _advance_post() -> void:
+	var script := _post_script()
+	_post_next -= get_process_delta_time()
+	var lines: PackedStringArray = []
+	for i in mini(_post_line, script.size()):
+		lines.append(_post_text(script[i][0], 1.0))
+	# The memory line counts up while it is the newest line.
+	if _post_line > 0 and _post_line <= script.size() and script[_post_line - 1][0] == "%MEM%":
+		var counted := clampf(1.0 - (_post_next - 0.2) / MEMORY_TIME, 0.0, 1.0)
+		lines[_post_line - 1] = _post_text("%MEM%", counted)
+	_post.text = "\n".join(lines)
+	if _post_next > 0.0:
+		return
+	if _post_line >= script.size():
+		_go(Stage.SPLASH)
+		return
+	_post_next = script[_post_line][1]
+	_post_line += 1
+
+
+func _post_text(line: String, counted: float) -> String:
+	if line != "%MEM%":
+		return line
+	var k := int(MEMORY_K * counted) / 1024 * 1024
+	return "Memory test .......... %dK%s" % [k, " ok" if counted >= 1.0 else ""]
+
+
+# --- The splash -----------------------------------------------------------
+
+func _build_splash() -> void:
+	_splash = SplashPage.new()
+	_splash.size = DESIGN
+	_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_splash)
+	var title := Label.new()
+	title.name = "Name"
+	title.text = os_name
+	title.add_theme_font_size_override("font_size", TITLE_FONT_SIZE)
+	title.add_theme_color_override("font_color", Color(0.92, 0.92, 0.88))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.position = Vector2(0, 292)
+	title.size = Vector2(DESIGN.x, 48)
+	_splash.add_child(title)
+
+
+# --- The desktop ------------------------------------------------------------
+
+func _build_desk() -> void:
+	_desk = Control.new()
+	_desk.size = DESIGN
+	_desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_desk)
+	var wallpaper := ColorRect.new()
+	wallpaper.color = DESK
+	wallpaper.size = DESIGN
+	wallpaper.mouse_filter = Control.MOUSE_FILTER_PASS
+	wallpaper.gui_input.connect(_on_wallpaper_input)
+	_desk.add_child(wallpaper)
+
+	# Clear of the icon column, and staggered so both title bars show.
+	_mail_window = ReaderWindow.new("Mail", true, _close_icon())
+	_mail_window.position = Vector2(150, BAR_HEIGHT + 16)
+	_log_window = ReaderWindow.new("Personal Log", false, _close_icon())
+	_log_window.position = Vector2(170, BAR_HEIGHT + 48)
+
+	var mail_icon := DesktopIcon.new("Mail", DesktopIcon.Kind.MAIL)
+	mail_icon.position = Vector2(SAFE - 8, BAR_HEIGHT + 14)
+	mail_icon.activated.connect(_open.bind(_mail_window))
+	var log_icon := DesktopIcon.new("Personal Log", DesktopIcon.Kind.LOG)
+	log_icon.position = Vector2(SAFE - 8, BAR_HEIGHT + 14 + 84)
+	log_icon.activated.connect(_open.bind(_log_window))
+	_icons = [mail_icon, log_icon]
+	for icon in _icons:
+		icon.picked.connect(_pick_icon.bind(icon))
+		_desk.add_child(icon)
+
+	_windows_layer = Control.new()
+	_windows_layer.size = DESIGN
+	_windows_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_desk.add_child(_windows_layer)
+	for window: ReaderWindow in [_mail_window, _log_window]:
+		window.visible = false
+		window.closed.connect(_on_window_closed.bind(window))
+		_windows_layer.add_child(window)
+	_mail_window.set_documents(mail, true)
+	_log_window.set_documents(log_entries, false)
+
+	_build_bar()
+	_build_menu()
+
+
+## The bar along the top: the Halcyon menu at the left, a button per open
+## window after it, and the clock at the right.
+func _build_bar() -> void:
+	_bar = Panel.new()
+	_bar.size = Vector2(DESIGN.x, BAR_HEIGHT)
+	_bar.add_theme_stylebox_override("panel", BarBox.new())
+	_desk.add_child(_bar)
+	var inner := BAR_HEIGHT - 8
+
+	_start_button = Button.new()
+	_start_button.text = "Halcyon"
+	_start_button.icon = _sun_icon()
+	_start_button.toggle_mode = true
+	_start_button.focus_mode = Control.FOCUS_NONE
+	_start_button.position = Vector2(SAFE, 4)
+	_start_button.size = Vector2(112, inner)
+	_start_button.toggled.connect(func(on: bool): _menu.visible = on)
+	_bar.add_child(_start_button)
+
+	var clock_width := 96.0
+	var buttons_x := SAFE + 112 + 8
+	_task_buttons = HBoxContainer.new()
+	_task_buttons.position = Vector2(buttons_x, 4)
+	_task_buttons.size = Vector2(DESIGN.x - SAFE - clock_width - 8 - buttons_x, inner)
+	_task_buttons.add_theme_constant_override("separation", 4)
+	_bar.add_child(_task_buttons)
+
+	_clock = Label.new()
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_clock.position = Vector2(DESIGN.x - SAFE - clock_width, 4)
+	_clock.size = Vector2(clock_width, inner)
+	_bar.add_child(_clock)
+
+
+func _build_menu() -> void:
+	_menu = StartMenu.new()
+	var items := VBoxContainer.new()
+	items.position = Vector2(3, 3)
+	items.add_theme_constant_override("separation", 0)
+	_menu.add_child(items)
+	var entries := [["Mail", _open.bind(_mail_window)],
+		["Personal Log", _open.bind(_log_window)],
+		["Log Off", _on_log_off]]
+	for entry in entries:
+		if entry[0] == "Log Off":
+			var rule := HSeparator.new()
+			rule.add_theme_constant_override("separation", MENU_RULE)
+			items.add_child(rule)
+		var item := Button.new()
+		item.text = entry[0]
+		item.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		item.theme_type_variation = &"MenuItem"
+		item.focus_mode = Control.FOCUS_NONE
+		item.custom_minimum_size = Vector2(MENU_WIDTH, MENU_ITEM_HEIGHT)
+		var action: Callable = entry[1]
+		item.pressed.connect(func():
+			close_menu()
+			action.call())
+		items.add_child(item)
+	_menu.size = Vector2(6 + MENU_WIDTH, MENU_ITEM_HEIGHT * entries.size() + MENU_RULE + 6)
+	# Dropped from under the Halcyon button.
+	_menu.position = Vector2(SAFE, BAR_HEIGHT - 2)
+	_menu.visible = false
+	_desk.add_child(_menu)
+
+
+func _on_wallpaper_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if press and press.pressed:
+		# Clicking bare desktop drops the icon selection.
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused:
+			focused.release_focus()
+		for icon in _icons:
+			icon.selected = false
+
+
+func _pick_icon(chosen: DesktopIcon) -> void:
+	for icon in _icons:
+		icon.selected = icon == chosen
+
+
+func _on_log_off() -> void:
+	log_off_requested.emit()
+
+
+func _open(window: ReaderWindow) -> void:
+	if not window.visible:
+		window.visible = true
+		var button := Button.new()
+		button.text = window.title
+		button.toggle_mode = true
+		button.theme_type_variation = &"TaskButton"
+		button.focus_mode = Control.FOCUS_NONE
+		button.clip_text = true
+		button.custom_minimum_size = Vector2(136, 0)
+		button.pressed.connect(func():
+			window.visible = true
+			_raise(window))
+		_task_buttons.add_child(button)
+		window.task_button = button
+	_raise(window)
+
+
+func _raise(window: ReaderWindow) -> void:
+	_windows_layer.move_child(window, -1)
+	for other: ReaderWindow in [_mail_window, _log_window]:
+		other.set_active(other == window)
+		if other.task_button:
+			other.task_button.set_pressed_no_signal(other == window)
+	window.focus_list()
+
+
+func _on_window_closed(window: ReaderWindow) -> void:
+	window.visible = false
+	if window.task_button:
+		window.task_button.queue_free()
+		window.task_button = null
+
+
+func _update_clock() -> void:
+	var minutes := clock_start_minutes + (Time.get_ticks_msec() - _clock_from_msec) / 60000
+	minutes %= 24 * 60
+	var hour := minutes / 60
+	var shown := "%d:%02d %s" % [(hour + 11) % 12 + 1, minutes % 60, "PM" if hour >= 12 else "AM"]
+	if _clock.text != shown:
+		_clock.text = shown
+
+
+# --- Theme and drawn icons --------------------------------------------------
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = _font
+	t.default_font_size = FONT_SIZE
+	var raised := BevelBox.new()
+	raised.content_margin_left = 6
+	raised.content_margin_right = 6
+	var pushed := BevelBox.new()
+	pushed.sunken = true
+	pushed.double = true
+	pushed.content_margin_left = 7
+	pushed.content_margin_right = 5
+	pushed.content_margin_top = 4
+	pushed.content_margin_bottom = 2
+	pushed.fill = Color(0.9, 0.89, 0.87)
+	for state in ["normal", "hover", "disabled"]:
+		t.set_stylebox(state, "Button", raised)
+	t.set_stylebox("pressed", "Button", pushed)
+	t.set_stylebox("hover_pressed", "Button", pushed)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	for state in ["font_color", "font_hover_color", "font_pressed_color",
+			"font_hover_pressed_color", "font_focus_color"]:
+		t.set_color(state, "Button", INK)
+	t.set_constant("h_separation", "Button", 4)
+
+	# A bar button whose window is in front sits pushed in on a pale green
+	# face, so which window is active reads from across the room.
+	t.set_type_variation(&"TaskButton", &"Button")
+	var front := pushed.duplicate() as BevelBox
+	front.fill = Color(0.7, 0.83, 0.76)
+	t.set_stylebox("pressed", &"TaskButton", front)
+	t.set_stylebox("hover_pressed", &"TaskButton", front)
+
+	# The Halcyon menu's items: flat until the pointer is over one.
+	t.set_type_variation(&"MenuItem", &"Button")
+	var plain := StyleBoxEmpty.new()
+	plain.content_margin_left = 8
+	var lit := StyleBoxFlat.new()
+	lit.bg_color = SELECT
+	lit.content_margin_left = 8
+	for state in ["normal", "pressed", "disabled"]:
+		t.set_stylebox(state, &"MenuItem", plain)
+	t.set_stylebox("hover", &"MenuItem", lit)
+	t.set_stylebox("hover_pressed", &"MenuItem", lit)
+	t.set_color("font_color", &"MenuItem", INK)
+	t.set_color("font_pressed_color", &"MenuItem", INK)
+	t.set_color("font_hover_color", &"MenuItem", Color.WHITE)
+	t.set_color("font_hover_pressed_color", &"MenuItem", Color.WHITE)
+
+	t.set_color("font_color", "Label", INK)
+	t.set_stylebox("panel", "Panel", raised)
+
+	var well := BevelBox.new()
+	well.sunken = true
+	well.double = true
+	well.fill = Color.WHITE
+	well.content_margin_left = 5
+	well.content_margin_right = 5
+	well.content_margin_top = 5
+	well.content_margin_bottom = 5
+	t.set_stylebox("panel", "ItemList", well)
+	t.set_stylebox("focus", "ItemList", StyleBoxEmpty.new())
+	var picked := StyleBoxFlat.new()
+	picked.bg_color = SELECT
+	t.set_stylebox("selected", "ItemList", picked)
+	t.set_stylebox("selected_focus", "ItemList", picked)
+	t.set_stylebox("hovered", "ItemList", StyleBoxEmpty.new())
+	t.set_stylebox("cursor", "ItemList", StyleBoxEmpty.new())
+	t.set_stylebox("cursor_unfocused", "ItemList", StyleBoxEmpty.new())
+	t.set_color("font_color", "ItemList", INK)
+	t.set_color("font_hovered_color", "ItemList", INK)
+	t.set_color("font_selected_color", "ItemList", Color.WHITE)
+	t.set_constant("v_separation", "ItemList", 2)
+
+	t.set_stylebox("normal", "RichTextLabel", well)
+	t.set_stylebox("focus", "RichTextLabel", StyleBoxEmpty.new())
+	t.set_color("default_color", "RichTextLabel", INK)
+	t.set_font("normal_font", "RichTextLabel", _font)
+	t.set_font("bold_font", "RichTextLabel", _font)
+	t.set_font_size("normal_font_size", "RichTextLabel", FONT_SIZE)
+	t.set_font_size("bold_font_size", "RichTextLabel", FONT_SIZE)
+
+	var track := BevelBox.new()
+	track.fill = Color(0.42, 0.41, 0.39)
+	track.light = track.fill
+	track.dark = track.fill
+	track.shade = track.fill
+	track.content_margin_left = 8
+	track.content_margin_right = 8
+	t.set_stylebox("scroll", "VScrollBar", track)
+	t.set_stylebox("scroll_focus", "VScrollBar", track)
+	# The thumb is a raised button, lighter than the dark track it slides
+	# in, with the same white-and-black bevel as the arrows.
+	var thumb := BevelBox.new()
+	thumb.double = true
+	thumb.fill = Color(0.76, 0.75, 0.72)
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(state, "VScrollBar", thumb)
+	for up in [true, false]:
+		var arrow := _scroll_arrow(up)
+		var key := "decrement" if up else "increment"
+		for suffix in ["", "_highlight", "_pressed"]:
+			t.set_icon(key + suffix, "VScrollBar", arrow)
+
+	var rule := StyleBoxLine.new()
+	rule.color = Color(0.5, 0.49, 0.47)
+	rule.thickness = 1
+	t.set_stylebox("separator", "HSeparator", rule)
+	return t
+
+
+## The Halcyon button's icon: a whole sun with four rays, over a horizon.
+func _sun_icon() -> Texture2D:
+	var image := Image.create_empty(18, 18, false, Image.FORMAT_RGBA8)
+	var centre := Vector2(8.5, 7.5)
+	for y in 18:
+		for x in 18:
+			if Vector2(x, y).distance_to(centre) <= 4.6:
+				image.set_pixel(x, y, SUN)
+	for ray: Vector2i in [Vector2i(8, 0), Vector2i(9, 0), Vector2i(8, 1), Vector2i(9, 1),
+			Vector2i(1, 7), Vector2i(1, 8), Vector2i(16, 7), Vector2i(16, 8),
+			Vector2i(3, 2), Vector2i(14, 2), Vector2i(3, 13), Vector2i(14, 13)]:
+		image.set_pixelv(ray, SUN_RAY)
+	for x in 18:
+		image.set_pixel(x, 15, TITLE_A)
+		image.set_pixel(x, 16, TITLE_A)
+	return ImageTexture.create_from_image(image)
+
+
+## A scrollbar end button: a raised square with a solid arrow.
+func _scroll_arrow(up: bool) -> Texture2D:
+	var side := 16
+	var image := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.76, 0.75, 0.72))
+	for i in side:
+		image.set_pixel(i, 0, Color.WHITE)
+		image.set_pixel(0, i, Color.WHITE)
+		image.set_pixel(i, side - 1, Color(0.1, 0.1, 0.1))
+		image.set_pixel(side - 1, i, Color(0.1, 0.1, 0.1))
+		if i > 0 and i < side - 1:
+			image.set_pixel(i, side - 2, Color(0.5, 0.49, 0.47))
+			image.set_pixel(side - 2, i, Color(0.5, 0.49, 0.47))
+	for row in 5:
+		var y := 5 + row if up else 10 - row
+		for x in range(7 - row, 9 + row):
+			image.set_pixel(x, y, INK)
+	return ImageTexture.create_from_image(image)
+
+
+## The close box's mark: a cross two pixels thick.
+func _close_icon() -> Texture2D:
+	var image := Image.create_empty(10, 10, false, Image.FORMAT_RGBA8)
+	for i in 10:
+		for j in [i, 9 - i]:
+			image.set_pixel(i, j, INK)
+			if i < 9:
+				image.set_pixel(i + 1, j, INK)
+	return ImageTexture.create_from_image(image)
+
+
+# --- Parts ------------------------------------------------------------------
+
+## The splash: a sun rising over a horizon, its halo of rays, and a
+## segmented bar filling left to right while the system starts.
+class SplashPage extends Control:
+	## How far the start has got, 0 to 1.
+	var progress := 0.0
+
+	func _draw() -> void:
+		var centre := Vector2(320, 200)
+		draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+		# The halo: rays fanning up from the sun.
+		for i in 13:
+			var angle := PI + PI * (i + 0.5) / 13.0
+			var from := centre + Vector2.from_angle(angle) * 62.0
+			var to := centre + Vector2.from_angle(angle) * (88.0 if i % 2 == 0 else 76.0)
+			draw_line(from, to, DesktopOs.SUN_RAY, 3.0)
+		# The sun, cut by the dark bands of a low horizon haze.
+		draw_circle(centre, 52.0, DesktopOs.SUN)
+		for band in 4:
+			var y := centre.y - 6.0 - band * 12.0
+			draw_rect(Rect2(centre.x - 60.0, y, 120.0, 4.0 - band), Color.BLACK)
+		draw_rect(Rect2(centre.x - 60.0, centre.y, 120.0, 60.0), Color.BLACK)
+		draw_rect(Rect2(150, centre.y + 2.0, 340, 3), DesktopOs.TITLE_B)
+		draw_rect(Rect2(190, centre.y + 10.0, 260, 2), DesktopOs.TITLE_A)
+		# The progress bar: twelve segments lighting in turn, in fits and
+		# starts as the system loads its parts.
+		var strip := Rect2(220, 370, 200, 16)
+		draw_rect(strip, Color(0.3, 0.3, 0.3), false, 1.0)
+		var segments := 12
+		var eased := pow(progress, 1.4)
+		var lit := clampi(int(eased * segments + 0.5), 0, segments)
+		var step := (strip.size.x - 4.0) / segments
+		for k in lit:
+			draw_rect(Rect2(strip.position.x + 3.0 + k * step, strip.position.y + 3.0, step - 2.0, strip.size.y - 6.0), DesktopOs.TITLE_B)
+
+
+## A desktop icon: a drawn picture and its name. One click selects it, a
+## double click (or Enter while it is selected) opens its app.
+class DesktopIcon extends Control:
+	signal activated
+	signal picked
+	enum Kind { MAIL, LOG }
+	var kind: Kind
+	var label: String
+
+	func _init(text: String, of_kind: Kind) -> void:
+		label = text
+		kind = of_kind
+		size = Vector2(124, 72)
+		focus_mode = Control.FOCUS_CLICK
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	## Picked by a click; stays picked until the desk or another icon is
+	## clicked, as the windows it opens take the keyboard.
+	var selected := false:
+		set(on):
+			selected = on
+			queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		var press := event as InputEventMouseButton
+		if press and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+			picked.emit()
+			grab_focus()
+			if press.double_click:
+				activated.emit()
+			accept_event()
+		elif event.is_action_pressed("ui_accept") and has_focus():
+			activated.emit()
+			accept_event()
+
+	func _draw() -> void:
+		var at := Vector2(size.x * 0.5 - 16, 4)
+		if kind == Kind.MAIL:
+			_draw_envelope(at)
+		else:
+			_draw_notebook(at)
+		if selected:
+			# A selected icon is tinted, as if seen through the selection.
+			draw_rect(Rect2(at, Vector2(32, 32)), Color(DesktopOs.SELECT, 0.45))
+		var font := get_theme_default_font()
+		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, DesktopOs.FONT_SIZE).x
+		var box := Rect2(size.x * 0.5 - width * 0.5 - 3, 40, width + 6, 24)
+		if selected:
+			draw_rect(box, DesktopOs.SELECT)
+		var baseline := box.position.y + (box.size.y + font.get_ascent(DesktopOs.FONT_SIZE) - font.get_descent(DesktopOs.FONT_SIZE)) * 0.5
+		draw_string(font, Vector2(box.position.x + 3, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, DesktopOs.FONT_SIZE, Color.WHITE)
+
+	func _draw_envelope(at: Vector2) -> void:
+		var body := Rect2(at + Vector2(1, 6), Vector2(30, 20))
+		draw_rect(body, Color(0.95, 0.94, 0.88))
+		draw_rect(body, DesktopOs.INK, false, 1.0)
+		draw_line(body.position, body.position + Vector2(15, 11), DesktopOs.INK, 1.0)
+		draw_line(Vector2(body.end.x, body.position.y), body.position + Vector2(15, 11), DesktopOs.INK, 1.0)
+		# A stamp.
+		draw_rect(Rect2(body.end - Vector2(8, 18), Vector2(5, 6)), Color(0.75, 0.3, 0.25))
+
+	func _draw_notebook(at: Vector2) -> void:
+		var pages := Rect2(at + Vector2(6, 2), Vector2(22, 28))
+		draw_rect(pages.grow_individual(0, 0, 2, 0), Color(0.95, 0.94, 0.88))
+		draw_rect(pages, DesktopOs.TITLE_A)
+		draw_rect(pages, DesktopOs.INK, false, 1.0)
+		draw_rect(Rect2(pages.position + Vector2(6, 6), Vector2(12, 6)), Color(0.95, 0.94, 0.88))
+		for ring in 5:
+			draw_rect(Rect2(pages.position + Vector2(-3, 3 + ring * 5), Vector2(5, 2)), Color(0.7, 0.7, 0.68))
+
+
+## The Halcyon menu: a bevelled panel of items casting a shadow. It has no
+## header; the Halcyon button it drops from names it.
+class StartMenu extends Panel:
+	func _init() -> void:
+		var frame := BevelBox.new()
+		frame.double = true
+		add_theme_stylebox_override("panel", frame)
+
+	func _draw() -> void:
+		# A hard drop shadow off the right and bottom edges, so the menu
+		# sits over what it covers.
+		var shade := Color(0, 0, 0, 0.85)
+		draw_rect(Rect2(size.x, 4, 4, size.y), shade)
+		draw_rect(Rect2(4, size.y, size.x - 4, 4), shade)
+
+
+## A window listing PcDocuments: their titles on the left, the picked one's
+## text on the right. Dragged by its title bar; closed by the box at the
+## bar's left end.
+class ReaderWindow extends Panel:
+	signal closed
+	const SIZE := Vector2(440, 320)
+	const TITLE_HEIGHT := 24
+	const CLOSE_SIZE := 18
+	var title: String
+	var is_mail: bool
+	var task_button: Button = null
+	var _active := true
+	var _list: ItemList
+	var _text: RichTextLabel
+	var _docs: Array[PcDocument] = []
+	var _grab := Vector2.ZERO
+	var _dragging := false
+	var _title_bar: Control
+
+	func _init(window_title: String, mail_window: bool, close_icon: Texture2D) -> void:
+		title = window_title
+		is_mail = mail_window
+		size = SIZE
+		var frame := BevelBox.new()
+		frame.double = true
+		add_theme_stylebox_override("panel", frame)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+		_title_bar = Control.new()
+		_title_bar.position = Vector2(3, 3)
+		_title_bar.size = Vector2(SIZE.x - 6, TITLE_HEIGHT)
+		_title_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+		_title_bar.draw.connect(_draw_title)
+		_title_bar.gui_input.connect(_on_title_input)
+		add_child(_title_bar)
+
+		var close := Button.new()
+		close.icon = close_icon
+		close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		close.focus_mode = Control.FOCUS_NONE
+		var tight := BevelBox.new()
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			tight.set_content_margin(side, 0)
+		var tight_pushed := tight.duplicate() as BevelBox
+		tight_pushed.sunken = true
+		for state in ["normal", "hover", "disabled"]:
+			close.add_theme_stylebox_override(state, tight)
+		close.add_theme_stylebox_override("pressed", tight_pushed)
+		close.add_theme_stylebox_override("hover_pressed", tight_pushed)
+		var inset := (TITLE_HEIGHT - CLOSE_SIZE) / 2
+		close.position = Vector2(inset, inset)
+		close.size = Vector2(CLOSE_SIZE, CLOSE_SIZE)
+		close.pressed.connect(func(): closed.emit())
+		_title_bar.add_child(close)
+
+		var list_width := 176.0
+		_list = ItemList.new()
+		_list.position = Vector2(7, TITLE_HEIGHT + 8)
+		_list.size = Vector2(list_width, SIZE.y - TITLE_HEIGHT - 15)
+		_list.item_selected.connect(_show)
+		add_child(_list)
+
+		_text = RichTextLabel.new()
+		_text.bbcode_enabled = true
+		_text.scroll_active = true
+		_text.selection_enabled = false
+		_text.position = Vector2(list_width + 12, TITLE_HEIGHT + 8)
+		_text.size = Vector2(SIZE.x - list_width - 19, SIZE.y - TITLE_HEIGHT - 15)
+		add_child(_text)
+
+	func set_documents(docs: Array[PcDocument], mail_window: bool) -> void:
+		is_mail = mail_window
+		_docs = docs
+		_list.clear()
+		for doc in docs:
+			_list.add_item(doc.title)
+		if not docs.is_empty():
+			_list.select(0)
+			_show(0)
+		else:
+			_text.text = "No messages." if mail_window else "No entries."
+
+	func set_active(on: bool) -> void:
+		_active = on
+		_title_bar.queue_redraw()
+		if on:
+			_list.remove_theme_stylebox_override("selected")
+			_list.remove_theme_stylebox_override("selected_focus")
+			_list.remove_theme_color_override("font_selected_color")
+		else:
+			var idle := StyleBoxFlat.new()
+			idle.bg_color = DesktopOs.TITLE_IDLE_B
+			_list.add_theme_stylebox_override("selected", idle)
+			_list.add_theme_stylebox_override("selected_focus", idle)
+			_list.add_theme_color_override("font_selected_color", DesktopOs.INK)
+
+	## Gives the list the keyboard, so the arrow keys move through it.
+	func focus_list() -> void:
+		_list.grab_focus()
+
+	func _show(index: int) -> void:
+		var doc := _docs[index]
+		var head := ""
+		if is_mail:
+			head = "From: %s\nDate: %s\nSubject: %s\n\n" % [doc.sender, doc.date, doc.title]
+		else:
+			head = "%s\n%s\n\n" % [doc.date, doc.title] if doc.date else "%s\n\n" % doc.title
+		_text.text = head + doc.body
+		_text.scroll_to_line(0)
+
+	func _draw_title() -> void:
+		# A flat band with the close box and the title, lit while the window
+		# is the one in front.
+		var r := Rect2(Vector2.ZERO, _title_bar.size)
+		var a := DesktopOs.TITLE_A if _active else DesktopOs.TITLE_IDLE_A
+		var b := DesktopOs.TITLE_B if _active else DesktopOs.TITLE_IDLE_B
+		_title_bar.draw_rect(r, a)
+		var font := _title_bar.get_theme_default_font()
+		var colour := Color.WHITE if _active else Color(0.86, 0.86, 0.84)
+		var baseline := (TITLE_HEIGHT + font.get_ascent(DesktopOs.FONT_SIZE) - font.get_descent(DesktopOs.FONT_SIZE)) * 0.5
+		var text_x := float(TITLE_HEIGHT + 4)
+		_title_bar.draw_string(font, Vector2(text_x, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, DesktopOs.FONT_SIZE, colour)
+		# A lit edge along the bottom of the band.
+		_title_bar.draw_rect(Rect2(0, r.end.y - 2, r.size.x, 2), b)
+
+	func _on_title_input(event: InputEvent) -> void:
+		var press := event as InputEventMouseButton
+		if press and press.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = press.pressed
+			_grab = press.position
+			return
+		var motion := event as InputEventMouseMotion
+		if motion and _dragging:
+			# Wholly on the desk, under the bar and clear of the glass's curved
+			# edge, so the close box and the text are always in sight.
+			var low := Vector2(DesktopOs.SAFE, DesktopOs.BAR_HEIGHT + 4)
+			# The far corners round in deepest, so the bottom right keeps more.
+			var high := DesktopOs.DESIGN - Vector2.ONE * (DesktopOs.SAFE + 8) - size
+			position = (position + motion.position - _grab).clamp(low, high)
+
+
+## The top bar's box: chrome with a light top edge and a dark rule along
+## the bottom, where it meets the desk.
+class BarBox extends StyleBox:
+	func _init() -> void:
+		content_margin_left = 3
+		content_margin_right = 3
+
+	func _draw(to_canvas_item: RID, rect: Rect2) -> void:
+		var rs := RenderingServer
+		rs.canvas_item_add_rect(to_canvas_item, rect, DesktopOs.CHROME)
+		rs.canvas_item_add_rect(to_canvas_item, Rect2(rect.position, Vector2(rect.size.x, 1)), Color.WHITE)
+		rs.canvas_item_add_rect(to_canvas_item, Rect2(rect.position.x, rect.end.y - 2, rect.size.x, 1), Color(0.5, 0.49, 0.47))
+		rs.canvas_item_add_rect(to_canvas_item, Rect2(rect.position.x, rect.end.y - 1, rect.size.x, 1), DesktopOs.INK)
+
+
+## The pointer, drawn on the page (the real one is hidden while seated): an
+## arrow, or an hourglass while the machine is busy.
+class PageCursor extends Control:
+	var busy := false:
+		set(value):
+			if value != busy:
+				busy = value
+				queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		z_index = 10
+
+	func _draw() -> void:
+		if busy:
+			var glass := PackedVector2Array([Vector2(1, 2), Vector2(10, 2), Vector2(6, 8), Vector2(10, 14), Vector2(1, 14), Vector2(5, 8)])
+			draw_colored_polygon(glass, Color.WHITE)
+			draw_polyline(glass + PackedVector2Array([glass[0]]), Color.BLACK, 1.0)
+			draw_rect(Rect2(0, 0, 12, 2), Color.BLACK)
+			draw_rect(Rect2(0, 14, 12, 2), Color.BLACK)
+			draw_rect(Rect2(3, 11, 5, 2), DesktopOs.SUN)
+			return
+		var arrow := PackedVector2Array([Vector2(1, 1), Vector2(1, 22), Vector2(6, 17), Vector2(10, 25),
+				Vector2(13, 24), Vector2(9, 16), Vector2(16, 16)])
+		draw_colored_polygon(arrow, Color.WHITE)
+		draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color.BLACK, 2.0)

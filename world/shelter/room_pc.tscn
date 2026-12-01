@@ -1,0 +1,42 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://systems/terminal_system/personal_computer.tscn" id="1_pc"]
+[ext_resource type="Script" path="res://systems/terminal_system/pc_document.gd" id="2_doc"]
+
+[sub_resource type="Resource" id="mail_bulletin"]
+script = ExtResource("2_doc")
+title = "B7 notices"
+sender = "B7 floor office"
+date = "11/28"
+body = "Water pressure is reduced 0600 to 0900 while the filters are changed.
+
+The lift is running slow. If you can take the stairs, take the stairs.
+
+Lights down at 2200."
+
+[sub_resource type="Resource" id="mail_rota"]
+script = ExtResource("2_doc")
+title = "Re: Shift rota"
+sender = "B6 Maintenance"
+date = "11/29"
+body = "You're on the pump room with me next week. Bring gloves. The ones in the locker are all left hands."
+
+[sub_resource type="Resource" id="mail_floor1"]
+script = ExtResource("2_doc")
+title = "Stay inside"
+sender = "Floor 1 Security"
+date = "11/30"
+body = "The outer door stays shut unless you have a pass. If you hear something on the other side of it, you didn't."
+
+[sub_resource type="Resource" id="log_sleep"]
+script = ExtResource("2_doc")
+title = "Couldn't sleep"
+date = "11/30"
+body = "Couldn't sleep again. The vent over the bed rattles every time the lift goes past.
+
+Someone on Floor 1 says the air up top is fine now. Nobody else will say it out loud."
+
+[node name="RoomPc" instance=ExtResource("1_pc")]
+machine_label = "B7-04"
+mail = Array[ExtResource("2_doc")]([SubResource("mail_floor1"), SubResource("mail_rota"), SubResource("mail_bulletin")])
+log_entries = Array[ExtResource("2_doc")]([SubResource("log_sleep")])

@@ -59,6 +59,13 @@ uniform float persistence = 0.025;
 // A slow bright band rolling down the tube, and per-frame grain.
 uniform float roll_strength = 0.05;
 uniform float noise_strength = 0.035;
+// A colour tube's RGB shadow mask (0 for a monochrome tube). See ScreenStyle.
+uniform float mask_strength = 0.0;
+// How much of the quad the tube's face fills (1 is all of it). Around a
+// smaller face is the monitor's own bezel, in bezel_color, with a dark
+// recessed lip where it meets the glass. A terminal's is black.
+uniform float face_size = 1.0;
+uniform vec3 bezel_color : source_color = vec3(0.012);
 // The glass. Reflections must stay faint at reading distance: in daylight
 // the default 4% (SPECULAR 0.5) put the sky's horizon and a sharp SSR copy
 // of the trees across the page. 0.2 is about 1.6%, and the roughness
@@ -99,6 +106,16 @@ vec3 page(vec2 uv) {
 	return texture(screen_tex, uv).rgb;
 }
 
+// The page over this pixel's whole footprint: four taps spread across it.
+// One tap reads a single texel, so where the glass shrinks the page (two
+// texels or so per pixel) a one-texel stroke falls between taps and drops
+// out: the F's bar, a hyphen. Where a pixel is smaller than a texel the
+// taps land on the same texel and this is one tap.
+vec3 page_footprint(vec2 uv, vec2 dx, vec2 dy) {
+	return 0.25 * (page(uv + 0.25 * (dx + dy)) + page(uv + 0.25 * (dx - dy))
+			+ page(uv - 0.25 * (dx - dy)) + page(uv - 0.25 * (dx + dy)));
+}
+
 // Where on the page the tube is showing this point: the vertical hold
 // slides the picture up and wraps it, and shudder shifts each row a
 // little sideways. The tube's face, scanlines and vignette stay put.
@@ -113,7 +130,7 @@ vec2 picture(vec2 uv) {
 }
 
 void fragment() {
-	vec2 uv = bend(UV);
+	vec2 uv = bend((UV - 0.5) / face_size + 0.5);
 	// The tube's face: a rounded rectangle in the bent space, so the corners
 	// curve with the glass. Its edge is antialiased by its own screen-space
 	// width; past it is the tube's black rim.
@@ -124,7 +141,9 @@ void fragment() {
 
 	vec2 face_uv = uv;
 	uv = picture(uv);
-	vec3 col = page(uv);
+	// Taken from the face, not the picture: the vertical hold wraps the
+	// picture's uv, and its jump would read as a huge footprint.
+	vec3 col = page_footprint(uv, dFdx(face_uv), dFdy(face_uv));
 	vec3 glow = texture(glow_tex, uv).rgb;
 	// The SubViewport has no mipmaps, so a far glass would sample one texel
 	// in many and sparkle; once a screen pixel spans several texels, the
@@ -170,6 +189,16 @@ void fragment() {
 	// before it gets that fine.
 	float lines_per_pixel = fwidth(face_uv.y * scan_lines);
 	col *= 1.0 - scanline_strength * scan * (1.0 - smoothstep(0.25, 0.5, lines_per_pixel));
+	// A colour tube's shadow mask: red, green and blue stripes, one set per
+	// two design pixels across, averaging to no change in brightness. Faded out
+	// like the scanlines once a screen pixel spans more than a stripe.
+	if (mask_strength > 0.0) {
+		float stripes = face_uv.x * design_lines * ASPECT * 0.5;
+		float phase = stripes * 6.2831853;
+		vec3 m = 0.5 + 0.5 * cos(phase - vec3(0.0, 2.0943951, 4.1887902));
+		float fade = 1.0 - smoothstep(0.3, 0.6, fwidth(stripes));
+		col *= mix(vec3(1.0), 0.5 + m, mask_strength * fade);
+	}
 	vec2 e = face_uv * (1.0 - face_uv);
 	col *= mix(1.0, pow(clamp(e.x * e.y * 16.0, 0.0, 1.0), 0.35), vignette);
 
@@ -217,7 +246,14 @@ void fragment() {
 	float smudge = value_noise(UV * vec2(5.0, 3.75)) * 0.6 + value_noise(UV * vec2(13.0, 9.75)) * 0.4;
 	smudge = smoothstep(0.5, 0.85, smudge);
 	float dust = smoothstep(0.7, 0.95, value_noise(UV * vec2(64.0, 48.0)));
-	ALBEDO = vec3(0.012);
+	// The bezel: a dark gap right at the glass, then a bevel sloping in to
+	// it whose lower side faces up into the room's light and upper side
+	// faces down, away from it.
+	float lip = max(edge, 0.0);
+	float gap = 1.0 - smoothstep(0.0, 0.025, lip);
+	float bevel = 1.0 - smoothstep(0.025, 0.09, lip);
+	vec3 bezel = bezel_color * (1.0 + bevel * 0.3 * clamp(c.y, -1.0, 1.0)) * (1.0 - 0.8 * gap);
+	ALBEDO = mix(bezel, vec3(0.012), inside);
 	METALLIC = 0.0;
 	SPECULAR = glass_specular;
 	ROUGHNESS = mix(0.55, glass_roughness + smudge_roughness * smudge + 0.12 * dust, inside);

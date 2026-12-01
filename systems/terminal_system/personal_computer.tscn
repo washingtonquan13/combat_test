@@ -1,0 +1,91 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://systems/terminal_system/personal_computer.gd" id="1_pc"]
+[ext_resource type="Script" path="res://systems/terminal_system/desktop_os.gd" id="2_os"]
+[ext_resource type="Shader" path="res://systems/terminal_system/crt_screen.gdshader" id="3_crt"]
+[ext_resource type="Resource" path="res://data/interactions/use_terminal.tres" id="4_use"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="5_exam"]
+[ext_resource type="Resource" path="res://systems/terminal_system/colour_monitor.tres" id="6_style"]
+
+[sub_resource type="StandardMaterial3D" id="mat_desk"]
+albedo_color = Color(0.36, 0.34, 0.31, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="mat_case"]
+albedo_color = Color(0.78, 0.74, 0.64, 1)
+roughness = 0.7
+
+[sub_resource type="BoxMesh" id="mesh_desk"]
+material = SubResource("mat_desk")
+size = Vector3(1.1, 0.74, 0.6)
+
+[sub_resource type="BoxMesh" id="mesh_case"]
+material = SubResource("mat_case")
+size = Vector3(0.5, 0.42, 0.42)
+
+[sub_resource type="BoxMesh" id="mesh_keys"]
+material = SubResource("mat_case")
+size = Vector3(0.42, 0.03, 0.15)
+
+[sub_resource type="ShaderMaterial" id="mat_glass"]
+render_priority = 0
+shader = ExtResource("3_crt")
+
+[sub_resource type="QuadMesh" id="mesh_glass"]
+material = SubResource("mat_glass")
+size = Vector2(0.42, 0.315)
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(1.1, 1.2, 0.6)
+
+[node name="PersonalComputer" type="StaticBody3D"]
+script = ExtResource("1_pc")
+style = ExtResource("6_style")
+view_fov = 46.0
+interactions = Array[Resource]([ExtResource("4_use"), ExtResource("5_exam")])
+
+[node name="Desk" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.37, 0)
+mesh = SubResource("mesh_desk")
+
+[node name="Case" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.96, -0.05)
+mesh = SubResource("mesh_case")
+
+[node name="Keyboard" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.755, 0.2)
+mesh = SubResource("mesh_keys")
+
+[node name="Screen" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.97, 0.162)
+mesh = SubResource("mesh_glass")
+
+[node name="ScreenLight" type="SpotLight3D" parent="Screen"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -0.03)
+light_color = Color(0.85, 0.9, 1, 1)
+light_energy = 0.0
+light_specular = 0.25
+distance_fade_enabled = true
+distance_fade_begin = 30.0
+distance_fade_length = 10.0
+spot_range = 3.0
+spot_attenuation = 1.4
+spot_angle = 80.0
+spot_angle_attenuation = 1.6
+
+[node name="ViewPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.97, 0.56)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("shape")
+
+[node name="ScreenViewport" type="SubViewport" parent="."]
+disable_3d = true
+size = Vector2i(1280, 960)
+render_target_update_mode = 4
+
+[node name="DesktopOs" type="Control" parent="ScreenViewport"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("2_os")
