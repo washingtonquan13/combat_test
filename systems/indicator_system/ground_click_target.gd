@@ -596,12 +596,17 @@ func _raycast(collision_mask: int, exclude: Array[RID] = [], areas_only: bool = 
 ## The first non-unit hit under the mouse. Units share the ground's
 ## physics layer (they collide with walls and each other on it), so the
 ## ray is re-cast past each unit it meets rather than masked; a handful of
-## units stacked on one ray is the most this ever loops.
+## units stacked on one ray is the most this ever loops. A wall faded out
+## of the camera's way (WallCutaway.SEE_THROUGH) is cast past the same
+## way: the player clicks what they can see behind it.
 func _raycast_past_units(collision_mask: int, also_exclude: Array[RID] = []) -> Dictionary:
 	var exclude: Array[RID] = also_exclude.duplicate()
 	for i in 8:
 		var hit: Dictionary = _raycast(collision_mask, exclude)
-		if hit.is_empty() or not (hit.collider is Unit):
+		if hit.is_empty():
+			return hit
+		var body := hit.collider as Node
+		if not (body is Unit or (body and body.is_in_group(WallCutaway.SEE_THROUGH))):
 			return hit
 		exclude.append(hit.rid)
 	return {}
