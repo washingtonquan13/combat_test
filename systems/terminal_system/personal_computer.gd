@@ -13,12 +13,13 @@ extends ScreenProp
 ## it is remembered (under `unlock_flag` when set, so it survives saves).
 ##
 ## A `hackable` locked PC can be broken into. The way in is the player's,
-## not the machine's: a "Bypass / Inject" button on the game's own UI,
-## under the screen, while the log-on screen is up. It opens HEX_PATCH.EXE
-## (HexPatch, under `hack_rules`) on the page. Won, the PC unlocks and logs
-## on; lost, the terminal locks for good (under `unlock_flag` as
+## not the machine's: a "Bypass" button on the game's own UI, under the
+## screen, while the log-on screen is up. It opens the tool `hack_rules`
+## names on the page: PASSCRACK.EXE (PasswordCrack) by default, HEX_PATCH.EXE
+## (HexPatch) where the rules are HexPatchRules. Won, the PC unlocks and
+## logs on; lost, it locks against hacking for good (under `unlock_flag` as
 ## "<flag>/hack_locked") and the button goes. Getting up or closing the
-## window gives up with nothing spent.
+## window gives up: free before the first try or move, a loss after it.
 ##
 ## While seated the real pointer is hidden and the player's mouse and keys are pushed into the page, which
 ## draws its own pointer where the mouse meets the glass. Escape, or Log
@@ -37,17 +38,18 @@ extends ScreenProp
 @export var user_name: String = ""
 ## Empty: no password, the PC is unlocked.
 @export var password: String = ""
-## A locked PC can be broken into with HEX_PATCH.
+## A locked PC can be broken into.
 @export var hackable: bool = true
-## How hard HEX_PATCH is here. Empty: the defaults.
-@export var hack_rules: HexPatchRules
+## Which tool breaks in, and how hard it is. Empty: PASSCRACK.EXE at its
+## defaults.
+@export var hack_rules: PcHackRules
 ## Story flag the unlock is kept under ("<flag>/unlocked"). Empty: the PC
 ## only remembers the password until the game is closed.
 @export var unlock_flag: String = ""
 
-## HEX_PATCH was beaten: the PC is unlocked and logged on.
+## The hack was won: the PC is unlocked and logged on.
 signal hack_succeeded(pc: PersonalComputer)
-## The System Trace filled: the PC is locked against hacking for good.
+## The hack was lost: the PC is locked against hacking for good.
 signal hack_failed(pc: PersonalComputer)
 
 var _desktop: DesktopOs = null
@@ -107,7 +109,7 @@ func _on_logged_in() -> void:
 	_remember_unlock()
 
 
-## The last hack lost: HEX_PATCH won't run here again.
+## The last hack lost: no hack will run here again.
 func is_hack_locked() -> bool:
 	if unlock_flag.is_empty():
 		return _hack_locked
@@ -164,7 +166,7 @@ func _refresh_bypass() -> void:
 func _make_bypass_button() -> Button:
 	var button := Button.new()
 	button.name = "BypassButton"
-	button.text = "Bypass / Inject"
+	button.text = "Bypass"
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 20)
 	var box := StyleBoxFlat.new()

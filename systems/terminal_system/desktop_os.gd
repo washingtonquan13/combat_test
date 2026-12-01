@@ -15,10 +15,13 @@ extends Control
 ## Once it has been given (or unlock() is called), the machine remembers
 ## it: the box comes back filled in. Log Off returns to the log-on screen.
 ##
-## A locked account can be broken into with start_hack(): HEX_PATCH.EXE
-## (HexPatch) opens over the log-on screen and takes the clicks. Won, it
-## unlocks and logs straight on (hack_succeeded, then logged_in); lost, it
-## closes back to the log-on screen (hack_failed). What starts a hack is
+## A locked account can be broken into with start_hack(): the rules name
+## the tool (PcHackRules.make_window: PASSCRACK.EXE, or HEX_PATCH.EXE on a
+## high-security machine), which opens over the log-on screen and takes the
+## clicks. Won, it unlocks and logs straight on (hack_succeeded, then
+## logged_in); lost, it closes back to the log-on screen (hack_failed).
+## Giving up (abort_hack) is free until the tool's first costly move, and
+## a loss after it. What starts a hack is
 ## outside the screen: the bypass is the player's, not the machine's.
 ##
 ## The desktop has an icon per app (Mail, Personal Log) and a bar along
@@ -35,9 +38,10 @@ extends Control
 signal log_off_requested
 ## The account was logged on to (the right password, or none needed).
 signal logged_in
-## HEX_PATCH was beaten: the lock is broken and the account logs on.
+## The hack was won: the lock is broken and the account logs on.
 signal hack_succeeded
-## The System Trace filled: HEX_PATCH closed with the account still locked.
+## The hack was lost (or given up after a costly move): the tool closed
+## with the account still locked.
 signal hack_failed
 ## The boot moved on a stage (PersonalComputer flashes the tube as the
 ## picture switches mode).
@@ -114,8 +118,8 @@ var _login_user: LineEdit
 var _login_password: LineEdit
 var _login_message: Label
 var _log_on_button: Button
-var _hack: HexPatch
-## Swallows clicks meant for the log-on screen while HEX_PATCH is open.
+var _hack: RetroToolWindow
+## Swallows clicks meant for the log-on screen while the hack is open.
 var _hack_blocker: Control
 var _desk: Control
 var _icons: Array[DesktopIcon] = []
@@ -203,11 +207,14 @@ func unlock() -> void:
 		_log_on()
 
 
-## Opens HEX_PATCH.EXE over a locked log-on screen. Nothing happens
-## unless the screen is up, the account is locked and no hack is running.
-func start_hack(rules: HexPatchRules, seed_value: int = -1) -> bool:
+## Opens the hacking tool `rules` names over a locked log-on screen, set
+## to crack this account's password. Nothing happens unless the screen is
+## up, the account is locked and no hack is running.
+func start_hack(rules: PcHackRules, seed_value: int = -1) -> bool:
 	if stage != Stage.LOGIN or not is_locked() or is_hacking():
 		return false
+	if rules == null:
+		rules = PasswordCrackRules.new()
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused:
 		focused.release_focus()
@@ -215,7 +222,7 @@ func start_hack(rules: HexPatchRules, seed_value: int = -1) -> bool:
 	_hack_blocker.size = DESIGN
 	_hack_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_hack_blocker)
-	_hack = HexPatch.new()
+	_hack = rules.make_window(password)
 	_hack.position = ((DESIGN - _hack.size) * 0.5).floor()
 	add_child(_hack)
 	# Under the page's own cursor, which is drawn last.
@@ -231,12 +238,19 @@ func is_hacking() -> bool:
 	return _hack != null
 
 
-## Shuts HEX_PATCH with nothing won or lost (the player gave up or left).
+## The player gave up or got up. Before the tool's first costly move that
+## costs nothing; after it, it is a loss, so walking away can't dodge a
+## lock-out. A run already won still counts as won.
 func abort_hack() -> void:
 	if not is_hacking():
 		return
-	_close_hack()
-	_refresh_login()
+	if _hack.is_won():
+		_on_hack_succeeded()
+	elif _hack.acted:
+		_on_hack_failed()
+	else:
+		_close_hack()
+		_refresh_login()
 
 
 func _on_hack_succeeded() -> void:

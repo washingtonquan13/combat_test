@@ -1,6 +1,7 @@
 class_name HexPatchRules
-extends Resource
-## How hard a PersonalComputer's HEX_PATCH bypass is (see HexPatch). The
+extends PcHackRules
+## HEX_PATCH.EXE, the high-security bypass for a PersonalComputer, and how
+## hard it is (see HexPatch). The
 ## trace is in percent: it rises with every action, and at 100 the
 ## terminal locks.
 
@@ -22,3 +23,7 @@ extends Resource
 @export_range(0, 60) var locked_byte_count: int = 10
 ## How long PEEK lights its row.
 @export var peek_seconds: float = 2.0
+
+
+func make_window(_password: String) -> RetroToolWindow:
+	return HexPatch.new()

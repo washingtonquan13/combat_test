@@ -1,5 +1,5 @@
 class_name HexPatch
-extends Panel
+extends RetroToolWindow
 ## HEX_PATCH.EXE: the bypass a locked PersonalComputer runs, a beveled
 ## window over its log-on screen. The rules live in HexPatchPuzzle; this
 ## draws them, takes the clicks and runs the System Trace.
@@ -18,38 +18,18 @@ extends Panel
 ## selected byte and the one to its right. PEEK lights the row holding the
 ## most of the target for a moment.
 ##
-## The window keeps a palette of its own, the grey and navy of a
-## third-party tool of the era, not the Halcyon desktop's. The dump is one
+## The window is a RetroToolWindow (its palette, title bar and notices).
+## The dump is one
 ## drawn Control, not 144 Buttons: a Button can't be shorter than the
 ## font, and twelve rows of Buttons don't fit on the 640 x 480 page.
 
-signal succeeded
-signal failed
-signal closed
-
-const FACE := Color("#C0C0C0")
-const WHITE := Color("#FFFFFF")
-const SHADE := Color("#808080")
-const DARK := Color("#404040")
-const LIT := Color("#DFDFDF")
-const NAVY := Color("#000080")
-const TEAL := Color("#008080")
-const YELLOW := Color("#FFFF00")
-const CYAN := Color("#00FFFF")
-const RED := Color("#C00000")
-const INK := Color.BLACK
-
 const SIZE := Vector2(492, 425)
-const TITLE_HEIGHT := 24
-const CLOSE_SIZE := 18
 const ROW_HEIGHT := 22
 const CELL_WIDTH := 28
 const ADDRESS_WIDTH := 106
 const ADDRESS_GAP := 10
-## How long a missed EXECUTE shows the trace red, and how long ACCESS
-## GRANTED shows before the window goes.
+## How long a missed EXECUTE shows the trace red.
 const FLASH_TIME := 0.45
-const GRANTED_TIME := 1.2
 
 var rules: HexPatchRules
 var puzzle := HexPatchPuzzle.new()
@@ -60,15 +40,9 @@ var hovered := -1
 var peek_row := -1
 
 var _swap_mode := false
-var _done := false
 var _peek_left := 0.0
 var _flash_left := 0.0
-var _granted_left := -1.0
-var _dragging := false
-var _grab := Vector2.ZERO
 
-var _title_bar: Control
-var _close: Button
 var _header: Label
 var _bar: ProgressBar
 var _fill: TraceFill
@@ -84,16 +58,14 @@ var _violation: Panel
 
 func _init() -> void:
 	size = SIZE
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	theme = _make_theme()
-	add_theme_stylebox_override("panel", _bevel(false, true))
+	window_title = "HEX_PATCH.EXE"
 	_build()
 
 
 ## Deals a new dump under `with_rules` and starts the trace at 0. A
 ## `seed_value` of -1 picks one at random.
-func start(with_rules: HexPatchRules, seed_value: int = -1) -> void:
-	rules = with_rules if with_rules else HexPatchRules.new()
+func start(with_rules: PcHackRules, seed_value: int = -1) -> void:
+	rules = with_rules as HexPatchRules if with_rules is HexPatchRules else HexPatchRules.new()
 	var rng := RandomNumberGenerator.new()
 	if seed_value == -1:
 		rng.randomize()
@@ -106,6 +78,8 @@ func start(with_rules: HexPatchRules, seed_value: int = -1) -> void:
 	peek_row = -1
 	_swap_mode = false
 	_done = false
+	_won = false
+	acted = false
 	_peek_left = 0.0
 	_flash_left = 0.0
 	_granted_left = -1.0
@@ -121,11 +95,8 @@ func start(with_rules: HexPatchRules, seed_value: int = -1) -> void:
 	_refresh()
 
 
-func is_done() -> bool:
-	return _done
-
-
 func _process(delta: float) -> void:
+	super(delta)
 	if rules == null:
 		return
 	if rules.realtime_trace and not _done:
@@ -140,10 +111,6 @@ func _process(delta: float) -> void:
 		if _flash_left <= 0.0:
 			_fill.colour = NAVY
 			_bar.queue_redraw()
-	if _granted_left >= 0.0:
-		_granted_left -= delta
-		if _granted_left < 0.0:
-			succeeded.emit()
 
 
 # --- The player's moves ------------------------------------------------------
@@ -203,14 +170,13 @@ func _on_peek() -> void:
 func _on_execute() -> void:
 	if _done:
 		return
+	acted = true
 	if puzzle.find_match() != -1:
-		_done = true
 		selected = -1
 		peek_row = -1
 		_say("Patched.")
-		_granted_left = GRANTED_TIME
+		_grant()
 		_refresh()
-		add_child(_make_notice("ACCESS GRANTED", false))
 		return
 	_say("No match. The trace jumps.")
 	_fill.colour = RED
@@ -222,7 +188,10 @@ func _on_execute() -> void:
 ## Adds to the trace. An action's share counts only when the trace isn't
 ## running by itself (`per_action`); a miss always counts.
 func _spend(amount: float, per_action: bool = true) -> void:
-	if _done or (per_action and rules.realtime_trace):
+	if _done:
+		return
+	acted = true
+	if per_action and rules.realtime_trace:
 		return
 	trace = minf(trace + amount, 100.0)
 	_bar.value = trace
@@ -232,12 +201,10 @@ func _spend(amount: float, per_action: bool = true) -> void:
 
 
 func _lock_out() -> void:
-	_done = true
 	selected = -1
 	peek_row = -1
+	_violation = _violate("ACCESS VIOLATION - TERMINAL LOCKED")
 	_refresh()
-	_violation = _make_notice("ACCESS VIOLATION - TERMINAL LOCKED", true)
-	add_child(_violation)
 
 
 func _refresh() -> void:
@@ -267,17 +234,7 @@ func _cell_name(cell: int) -> String:
 # --- Building the window -----------------------------------------------------
 
 func _build() -> void:
-	_title_bar = Control.new()
-	_title_bar.position = Vector2(3, 3)
-	_title_bar.size = Vector2(SIZE.x - 6, TITLE_HEIGHT)
-	_title_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	_title_bar.draw.connect(_draw_title.bind(_title_bar, "HEX_PATCH.EXE"))
-	_title_bar.gui_input.connect(_on_title_input)
-	add_child(_title_bar)
-	_close = _close_box()
-	_close.position = Vector2(_title_bar.size.x - CLOSE_SIZE - 3, 3)
-	_close.pressed.connect(func(): closed.emit())
-	_title_bar.add_child(_close)
+	_build_title_bar()
 
 	_header = Label.new()
 	_header.position = Vector2(10, 30)
@@ -344,151 +301,6 @@ func _build() -> void:
 	_execute_button.pressed.connect(_on_execute)
 
 
-func _button(text: String, parent: Control) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(72, 28)
-	# Button can't shadow its text, so a disabled label is drawn here.
-	button.add_theme_color_override("font_disabled_color", Color.TRANSPARENT)
-	button.draw.connect(_draw_etched.bind(button))
-	parent.add_child(button)
-	return button
-
-
-## Win98's disabled label: grey, with a white copy a pixel down and right.
-func _draw_etched(button: Button) -> void:
-	if not button.disabled:
-		return
-	var font := button.get_theme_font("font")
-	var font_size := button.get_theme_font_size("font_size")
-	var width := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var at := Vector2(floorf((button.size.x - width) * 0.5),
-			floorf((button.size.y + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5))
-	button.draw_string(font, at + Vector2.ONE, button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, WHITE)
-	button.draw_string(font, at, button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, SHADE)
-
-
-func _close_box() -> Button:
-	var close := Button.new()
-	close.focus_mode = Control.FOCUS_NONE
-	close.size = Vector2(CLOSE_SIZE, CLOSE_SIZE - 2)
-	var tight := _bevel(false, true)
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		tight.set_content_margin(side, 0)
-	var tight_pushed := _bevel(true, true)
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		tight_pushed.set_content_margin(side, 0)
-	for state in ["normal", "hover", "disabled"]:
-		close.add_theme_stylebox_override(state, tight)
-	close.add_theme_stylebox_override("pressed", tight_pushed)
-	close.add_theme_stylebox_override("hover_pressed", tight_pushed)
-	# An X of two-pixel steps, drawn: the font's own is taller than the box.
-	close.draw.connect(func():
-		var ink := SHADE if close.disabled else INK
-		var o := Vector2(4, 3)
-		for i in 8:
-			close.draw_rect(Rect2(o + Vector2(i, i), Vector2(2, 1)), ink)
-			close.draw_rect(Rect2(o + Vector2(7 - i, i), Vector2(2, 1)), ink))
-	return close
-
-
-## A small modal box over the window: the lock-out (with OK, which emits
-## `failed`) or the grant (no button; the window closes by itself).
-func _make_notice(message: String, with_ok: bool) -> Panel:
-	var box := Panel.new()
-	box.add_theme_stylebox_override("panel", _bevel(false, true))
-	box.size = Vector2(380, 132 if with_ok else 84)
-	box.position = ((SIZE - box.size) * 0.5).floor()
-	box.mouse_filter = Control.MOUSE_FILTER_STOP
-	var bar := Control.new()
-	bar.position = Vector2(3, 3)
-	bar.size = Vector2(box.size.x - 6, TITLE_HEIGHT)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.draw.connect(_draw_title.bind(bar, "HEX_PATCH.EXE"))
-	box.add_child(bar)
-	var text := Label.new()
-	text.text = message
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.position = Vector2(8, 44)
-	text.size = Vector2(box.size.x - 16, 25)
-	box.add_child(text)
-	if not with_ok:
-		return box
-	var ok := Button.new()
-	ok.text = "OK"
-	ok.focus_mode = Control.FOCUS_NONE
-	ok.size = Vector2(84, 28)
-	ok.position = Vector2(floorf((box.size.x - 84) * 0.5), box.size.y - 40)
-	ok.pressed.connect(func(): failed.emit())
-	box.add_child(ok)
-	return box
-
-
-## A navy band with the title in white, set bold by drawing it twice a
-## pixel apart.
-func _draw_title(bar: Control, title: String) -> void:
-	# Behind a notice box the window is inactive: Win98 greys its title.
-	bar.draw_rect(Rect2(Vector2.ZERO, bar.size), SHADE if bar == _title_bar and _done else NAVY)
-	var font := bar.get_theme_default_font()
-	var font_size := bar.get_theme_default_font_size()
-	var baseline := floorf((TITLE_HEIGHT + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
-	for dx in 2:
-		bar.draw_string(font, Vector2(6 + dx, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, WHITE)
-
-
-func _on_title_input(event: InputEvent) -> void:
-	var press := event as InputEventMouseButton
-	if press and press.button_index == MOUSE_BUTTON_LEFT:
-		_dragging = press.pressed
-		_grab = press.position
-		return
-	var motion := event as InputEventMouseMotion
-	if motion and _dragging:
-		# Kept clear of the glass's curved edge, like the desktop's windows.
-		var low := Vector2.ONE * DesktopOs.SAFE
-		var high := DesktopOs.DESIGN - Vector2.ONE * (DesktopOs.SAFE + 8) - size
-		position = (position + motion.position - _grab).clamp(low, high)
-
-
-func _bevel(sunken: bool, double: bool) -> BevelBox:
-	var box := BevelBox.new()
-	box.sunken = sunken
-	box.double = double
-	box.fill = FACE
-	box.light = WHITE if sunken else LIT
-	box.highlight = LIT if sunken else WHITE
-	box.shade = SHADE
-	box.dark = DARK
-	return box
-
-
-func _make_theme() -> Theme:
-	# No font here: the desktop's pixel font comes down from its Theme.
-	var t := Theme.new()
-	var raised := _bevel(false, true)
-	raised.content_margin_left = 8
-	raised.content_margin_right = 8
-	raised.content_margin_top = 1
-	raised.content_margin_bottom = 1
-	var pushed := _bevel(true, true)
-	pushed.content_margin_left = 9
-	pushed.content_margin_right = 7
-	pushed.content_margin_top = 2
-	pushed.content_margin_bottom = 0
-	for state in ["normal", "hover", "disabled"]:
-		t.set_stylebox(state, "Button", raised)
-	t.set_stylebox("pressed", "Button", pushed)
-	t.set_stylebox("hover_pressed", "Button", pushed)
-	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	for state in ["font_color", "font_hover_color", "font_pressed_color",
-			"font_hover_pressed_color", "font_focus_color"]:
-		t.set_color(state, "Button", INK)
-	t.set_color("font_disabled_color", "Button", SHADE)
-	t.set_color("font_color", "Label", INK)
-	return t
-
-
 # --- The memory dump -----------------------------------------------------------
 
 class MemoryGrid extends Control:
@@ -548,38 +360,38 @@ class MemoryGrid extends Control:
 		var length := puzzle.target.size()
 		for row in HexPatchPuzzle.ROWS:
 			var y := row * ROW_HEIGHT
-			var address_ink := INK
+			var address_ink := RetroToolWindow.INK
 			if row == patch.peek_row:
-				draw_rect(Rect2(0, y, ADDRESS_WIDTH, ROW_HEIGHT), NAVY)
-				address_ink = WHITE
+				draw_rect(Rect2(0, y, ADDRESS_WIDTH, ROW_HEIGHT), RetroToolWindow.NAVY)
+				address_ink = RetroToolWindow.WHITE
 			draw_string(font, Vector2(0, y + baseline), HexPatchPuzzle.address(row),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, address_ink)
 			for col in HexPatchPuzzle.COLS:
 				var cell := row * HexPatchPuzzle.COLS + col
 				var x := ADDRESS_WIDTH + ADDRESS_GAP + col * CELL_WIDTH
 				var box := Rect2(x + 1, y + 1, CELL_WIDTH - 2, ROW_HEIGHT - 2)
-				var ink := INK
+				var ink := RetroToolWindow.INK
 				var in_match := match_start != -1 and cell >= match_start and cell < match_start + length
 				# Yellow is the pick and the match; the pick also gets a black
 				# frame so it never reads as part of the match. Cyan fill is a
 				# partial run; a cyan frame with teal ink is read-only.
 				if cell == patch.selected or in_match:
-					draw_rect(box, YELLOW)
+					draw_rect(box, RetroToolWindow.YELLOW)
 					if cell == patch.selected:
-						draw_rect(box.grow(-1.0), INK, false, 2.0)
+						draw_rect(box.grow(-1.0), RetroToolWindow.INK, false, 2.0)
 				elif puzzle.is_locked(cell):
-					draw_rect(box.grow(-1.0), CYAN, false, 2.0)
-					ink = TEAL
+					draw_rect(box.grow(-1.0), RetroToolWindow.CYAN, false, 2.0)
+					ink = RetroToolWindow.TEAL
 				elif partial.has(cell):
-					draw_rect(box, CYAN)
+					draw_rect(box, RetroToolWindow.CYAN)
 				elif cell == patch.hovered and not patch.is_done():
-					draw_rect(box, LIT)
+					draw_rect(box, RetroToolWindow.LIT)
 				var text := HexPatchPuzzle.hex(puzzle.cells[cell])
 				var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 				draw_string(font, Vector2(x + floorf((CELL_WIDTH - width) * 0.5), y + baseline), text,
 						HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 			if row == patch.peek_row:
-				draw_rect(Rect2(0.5, y + 0.5, size.x - 1, ROW_HEIGHT - 1), NAVY, false, 1.0)
+				draw_rect(Rect2(0.5, y + 0.5, size.x - 1, ROW_HEIGHT - 1), RetroToolWindow.NAVY, false, 1.0)
 
 
 # --- The trace's fill ------------------------------------------------------------
@@ -590,7 +402,7 @@ class TraceFill extends StyleBox:
 	const BLOCK := 10.0
 	const GAP := 2.0
 	const INSET := 3.0
-	var colour := HexPatch.NAVY
+	var colour := RetroToolWindow.NAVY
 
 	func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 		var top := rect.position.y + INSET
