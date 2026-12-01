@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="PackedScene" path="res://systems/terminal_system/personal_computer.tscn" id="1_pc"]
 [ext_resource type="Script" path="res://systems/terminal_system/pc_document.gd" id="2_doc"]
@@ -28,15 +28,25 @@ sender = "Floor 1 Security"
 date = "11/30"
 body = "The outer door stays shut unless you have a pass. If you hear something on the other side of it, you didn't."
 
+[sub_resource type="Resource" id="mail_varga"]
+script = ExtResource("2_doc")
+title = "If you see him"
+sender = "Ines Varga (B7-05)"
+date = "11/30"
+body = "If my cat turns up in your room again, just shut him in and knock. I'm on the late shift all week.
+
+He comes when you say his name. He also answers to the password on my machine, which is the same thing. Don't tell anyone that."
+
 [sub_resource type="Resource" id="log_sleep"]
 script = ExtResource("2_doc")
 title = "Couldn't sleep"
 date = "11/30"
-body = "Couldn't sleep again. The vent over the bed rattles every time the lift goes past.
+body = "Couldn't sleep again. The vent over the bed rattles every time the lift goes past. Then it rattled when the lift wasn't moving, and it was Varga's cat, Biscuit, walking about in the duct.
 
 Someone on Floor 1 says the air up top is fine now. Nobody else will say it out loud."
 
 [node name="RoomPc" instance=ExtResource("1_pc")]
 machine_label = "B7-04"
-mail = Array[ExtResource("2_doc")]([SubResource("mail_floor1"), SubResource("mail_rota"), SubResource("mail_bulletin")])
+user_name = "Resident"
+mail = Array[ExtResource("2_doc")]([SubResource("mail_varga"), SubResource("mail_floor1"), SubResource("mail_rota"), SubResource("mail_bulletin")])
 log_entries = Array[ExtResource("2_doc")]([SubResource("log_sleep")])

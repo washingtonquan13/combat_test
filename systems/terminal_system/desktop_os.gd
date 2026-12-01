@@ -5,8 +5,17 @@ extends Control
 ## not a copy of any real one: its own logo, palette, icons and wording.
 ##
 ## Powered off it draws nothing. power_on() runs the boot: a text-mode
-## self test, then a splash, then the desktop. A click skips ahead. Once
-## booted the machine stays on, and the desktop is left as it was.
+## self test, then a splash, then the log-on screen, then the desktop. A
+## click skips the self test and the splash, never the log-on. Once booted
+## the machine stays on, and the desktop is left as it was.
+##
+## The log-on screen names the account (set_login). An account with no
+## password logs on with Log On or Enter. One with a password takes it
+## typed into the password box; a wrong one says so and clears the box.
+## Once it has been given (or unlock() is called), the machine remembers
+## it: the box comes back filled in. A locked account can also show a
+## Hack button, which only emits hack_requested; the minigame behind it is
+## not built yet. Log Off returns to the log-on screen.
 ##
 ## The desktop has an icon per app (Mail, Personal Log) and a bar along
 ## the top: the Halcyon menu (it drops down), a button per open window and
@@ -20,11 +29,15 @@ extends Control
 ## real cursor is hidden while seated, so this page draws its own.
 
 signal log_off_requested
+## The account was logged on to (the right password, or none needed).
+signal logged_in
+## Hack was pressed on a locked log-on screen.
+signal hack_requested
 ## The boot moved on a stage (PersonalComputer flashes the tube as the
 ## picture switches mode).
 signal stage_changed(stage: Stage)
 
-enum Stage { OFF, POST, SPLASH, DESKTOP }
+enum Stage { OFF, POST, SPLASH, LOGIN, DESKTOP }
 
 const DESIGN := Vector2(640, 480)
 ## VT323, not DotGothic16: DotGothic16's "i" has a one-dot gap under its
@@ -48,6 +61,7 @@ const SELECT := Color(0.1, 0.28, 0.25)
 const SUN := Color(0.98, 0.72, 0.25)
 const SUN_RAY := Color(0.99, 0.86, 0.5)
 const POST_TEXT := Color(0.75, 0.75, 0.75)
+const ERROR_TEXT := Color(0.62, 0.08, 0.06)
 
 const BAR_HEIGHT := 32
 ## How far in from the page's edge things are kept: the tube's curved glass
@@ -62,6 +76,7 @@ const BUSY_TIME := 0.7
 ## The memory count of the self test, in K, and how long it takes.
 const MEMORY_K := 65536
 const MEMORY_TIME := 0.9
+const LOGIN_SIZE := Vector2(384, 198)
 
 var os_name := "Halcyon 99"
 var machine_label := ""
@@ -70,6 +85,13 @@ var log_entries: Array[PcDocument] = []
 ## The clock's time at power-on, in minutes after midnight. A placeholder
 ## until the game has a clock of its own.
 var clock_start_minutes := 22 * 60 + 47
+## The account on the log-on screen, and its password (empty: none).
+var user_name := ""
+var password := ""
+## A locked account shows Hack.
+var hackable := false
+## The password has been given (or the lock broken): the box comes filled.
+var unlocked := false
 
 var stage := Stage.OFF
 var _stage_time := 0.0
@@ -82,6 +104,13 @@ var _post_lines: Array = []
 var _post_line := 0
 var _post_next := 0.0
 var _splash: Control
+var _login: Control
+var _login_box: LoginBox
+var _login_user: LineEdit
+var _login_password: LineEdit
+var _login_message: Label
+var _log_on_button: Button
+var _hack_button: Button
 var _desk: Control
 var _icons: Array[DesktopIcon] = []
 var _windows_layer: Control
@@ -124,6 +153,7 @@ func _ready() -> void:
 	add_child(black)
 	_build_post()
 	_build_splash()
+	_build_login()
 	_build_desk()
 	_cursor = PageCursor.new()
 	_cursor.position = DESIGN * 0.5
@@ -146,6 +176,33 @@ func setup(name_of_os: String, label: String, mail_docs: Array[PcDocument],
 		(_splash.get_node("Name") as Label).text = os_name
 
 
+## The account the log-on screen shows. An empty password needs none;
+## `is_unlocked` says it has been given before (or the lock was broken).
+func set_login(account: String, account_password: String, can_hack: bool, is_unlocked: bool) -> void:
+	user_name = account
+	password = account_password
+	hackable = can_hack
+	unlocked = is_unlocked
+	_refresh_login()
+
+
+func is_locked() -> bool:
+	return not password.is_empty() and not unlocked
+
+
+## Breaks the lock (a won hack): logs straight on if the log-on screen is up.
+func unlock() -> void:
+	unlocked = true
+	_refresh_login()
+	if stage == Stage.LOGIN:
+		_log_on()
+
+
+## Says something under the password box (the Hack stub uses it).
+func show_login_message(text: String) -> void:
+	_login_message.text = text
+
+
 func is_on() -> bool:
 	return stage != Stage.OFF
 
@@ -166,7 +223,7 @@ func skip() -> void:
 		Stage.POST:
 			_go(Stage.SPLASH)
 		Stage.SPLASH:
-			_go(Stage.DESKTOP)
+			_go(Stage.LOGIN)
 
 
 func close_menu() -> void:
@@ -184,10 +241,13 @@ func _go(next: Stage) -> void:
 func _show_stage() -> void:
 	_post.visible = stage == Stage.POST
 	_splash.visible = stage == Stage.SPLASH
+	_login.visible = stage == Stage.LOGIN
 	_desk.visible = stage == Stage.DESKTOP
-	# Nothing to point at while it starts; the pointer comes with the desktop,
-	# busy for a moment.
-	_cursor.visible = stage == Stage.DESKTOP
+	# Nothing to point at while it starts; the pointer comes with the log-on
+	# screen, busy for a moment on the desktop.
+	_cursor.visible = stage == Stage.LOGIN or stage == Stage.DESKTOP
+	if stage == Stage.LOGIN:
+		_refresh_login()
 	if stage == Stage.DESKTOP:
 		_update_clock()
 
@@ -201,7 +261,7 @@ func _process(delta: float) -> void:
 			(_splash as SplashPage).progress = _stage_time / SPLASH_TIME
 			_splash.queue_redraw()
 			if _stage_time >= SPLASH_TIME:
-				_go(Stage.DESKTOP)
+				_go(Stage.LOGIN)
 		Stage.DESKTOP:
 			_cursor.busy = _stage_time < BUSY_TIME
 			_update_clock()
@@ -216,9 +276,12 @@ func _input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	if press == null or not press.pressed:
 		return
-	if stage != Stage.DESKTOP:
+	if stage == Stage.POST or stage == Stage.SPLASH:
 		skip()
 		get_viewport().set_input_as_handled()
+		return
+	if stage != Stage.DESKTOP:
+		# The log-on screen's own controls take the click.
 		return
 	var at := _cursor.position
 	# A click anywhere but the menu (or the button that toggles it) shuts it.
@@ -311,6 +374,141 @@ func _build_splash() -> void:
 	title.position = Vector2(0, 292)
 	title.size = Vector2(DESIGN.x, 48)
 	_splash.add_child(title)
+
+
+# --- The log-on screen -------------------------------------------------------
+
+func _build_login() -> void:
+	var back := ColorRect.new()
+	back.color = DESK
+	back.size = DESIGN
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_login = back
+	add_child(_login)
+	_login_box = LoginBox.new()
+	_login_box.size = LOGIN_SIZE
+	_login_box.position = ((DESIGN - LOGIN_SIZE) * 0.5).floor()
+	_login.add_child(_login_box)
+
+	var left := 16.0
+	var field_x := 136.0
+	var field_w := LOGIN_SIZE.x - field_x - 16.0
+	var row := LoginBox.TITLE_HEIGHT + 22.0
+	var user_label := Label.new()
+	user_label.text = "User name:"
+	user_label.position = Vector2(left, row)
+	_login_box.add_child(user_label)
+	_login_user = _login_field(Vector2(field_x, row - 2), field_w)
+	_login_user.editable = false
+	_login_user.focus_mode = Control.FOCUS_NONE
+	_login_box.add_child(_login_user)
+
+	row += 40.0
+	var password_label := Label.new()
+	password_label.text = "Password:"
+	password_label.position = Vector2(left, row)
+	_login_box.add_child(password_label)
+	_login_password = _login_field(Vector2(field_x, row - 2), field_w)
+	_login_password.secret = true
+	_login_password.secret_character = "*"
+	_login_password.max_length = 24
+	# A wrong password clears the box for another go; it must stay typable.
+	_login_password.keep_editing_on_text_submit = true
+	_login_password.text_submitted.connect(func(_text: String): _try_log_on())
+	# Typing again puts the last complaint away.
+	_login_password.text_changed.connect(func(_text: String): _login_message.text = "")
+	_login_box.add_child(_login_password)
+
+	row += 32.0
+	_login_message = Label.new()
+	_login_message.position = Vector2(left, row)
+	_login_message.size = Vector2(LOGIN_SIZE.x - left * 2.0, 28)
+	_login_message.add_theme_color_override("font_color", ERROR_TEXT)
+	_login_box.add_child(_login_message)
+
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation", 8)
+	buttons.position = Vector2(left, LOGIN_SIZE.y - 46)
+	buttons.size = Vector2(LOGIN_SIZE.x - left * 2.0, 30)
+	_login_box.add_child(buttons)
+	_hack_button = Button.new()
+	_hack_button.text = "Hack..."
+	_hack_button.custom_minimum_size = Vector2(96, 30)
+	_hack_button.focus_mode = Control.FOCUS_NONE
+	_hack_button.pressed.connect(func(): hack_requested.emit())
+	buttons.add_child(_hack_button)
+	_log_on_button = Button.new()
+	_log_on_button.text = "Log On"
+	_log_on_button.theme_type_variation = &"DefaultButton"
+	_log_on_button.custom_minimum_size = Vector2(96, 30)
+	_log_on_button.pressed.connect(_try_log_on)
+	buttons.add_child(_log_on_button)
+	_refresh_login()
+
+
+func _login_field(at: Vector2, width: float) -> LineEdit:
+	var field := LineEdit.new()
+	field.position = at
+	field.size = Vector2(width, 30)
+	field.context_menu_enabled = false
+	field.virtual_keyboard_enabled = false
+	field.shortcut_keys_enabled = false
+	field.middle_mouse_paste_enabled = false
+	field.drag_and_drop_selection_enabled = false
+	field.caret_blink = true
+	return field
+
+
+## Fills the log-on screen in from the account, and gives the keyboard to
+## whatever Enter should work: the password box, or Log On if none is
+## needed.
+func _refresh_login() -> void:
+	if _login_box == null:
+		return
+	_login_box.title = "Log On to " + os_name
+	_login_box.queue_redraw()
+	_login_user.text = user_name
+	var needs := not password.is_empty()
+	_login_password.editable = needs
+	_login_password.focus_mode = Control.FOCUS_ALL if needs else Control.FOCUS_NONE
+	_login_password.text = password if needs and unlocked else ""
+	_login_password.placeholder_text = "" if needs else "(none)"
+	_hack_button.visible = hackable and is_locked()
+	_login_message.text = ""
+	if stage == Stage.LOGIN:
+		if needs:
+			_login_password.grab_focus()
+			_login_password.caret_column = _login_password.text.length()
+		else:
+			_log_on_button.grab_focus()
+
+
+## Log On: the password must match (case is not checked, as on the
+## era's systems). An account with no password always opens.
+func _try_log_on() -> void:
+	if stage != Stage.LOGIN:
+		return
+	if password.is_empty():
+		_log_on()
+		return
+	var given := _login_password.text.strip_edges()
+	if not given.is_empty() and given.to_lower() == password.to_lower():
+		unlocked = true
+		_log_on()
+		return
+	# clear() emits text_changed, which puts the message away: clear first.
+	_login_password.clear()
+	_login_message.text = "The password is not correct."
+	_login_password.grab_focus()
+
+
+func _log_on() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused:
+		focused.release_focus()
+	_go(Stage.DESKTOP)
+	logged_in.emit()
 
 
 # --- The desktop ------------------------------------------------------------
@@ -443,6 +641,10 @@ func _pick_icon(chosen: DesktopIcon) -> void:
 
 
 func _on_log_off() -> void:
+	for window: ReaderWindow in [_mail_window, _log_window]:
+		if window.visible:
+			_on_window_closed(window)
+	_go(Stage.LOGIN)
 	log_off_requested.emit()
 
 
@@ -524,6 +726,17 @@ func _make_theme() -> Theme:
 	t.set_stylebox("pressed", &"TaskButton", front)
 	t.set_stylebox("hover_pressed", &"TaskButton", front)
 
+	# The default button (Enter presses it) has a dark frame round it.
+	t.set_type_variation(&"DefaultButton", &"Button")
+	var raised_framed := raised.duplicate() as BevelBox
+	raised_framed.framed = true
+	var pushed_framed := pushed.duplicate() as BevelBox
+	pushed_framed.framed = true
+	for state in ["normal", "hover", "disabled"]:
+		t.set_stylebox(state, &"DefaultButton", raised_framed)
+	t.set_stylebox("pressed", &"DefaultButton", pushed_framed)
+	t.set_stylebox("hover_pressed", &"DefaultButton", pushed_framed)
+
 	# The Halcyon menu's items: flat until the pointer is over one.
 	t.set_type_variation(&"MenuItem", &"Button")
 	var plain := StyleBoxEmpty.new()
@@ -541,6 +754,27 @@ func _make_theme() -> Theme:
 	t.set_color("font_hover_pressed_color", &"MenuItem", Color.WHITE)
 
 	t.set_color("font_color", "Label", INK)
+
+	var field := BevelBox.new()
+	field.sunken = true
+	field.double = true
+	field.fill = Color.WHITE
+	field.content_margin_left = 6
+	field.content_margin_right = 6
+	field.content_margin_top = 2
+	field.content_margin_bottom = 2
+	var greyed := field.duplicate() as BevelBox
+	greyed.fill = CHROME
+	t.set_stylebox("normal", "LineEdit", field)
+	t.set_stylebox("focus", "LineEdit", StyleBoxEmpty.new())
+	t.set_stylebox("read_only", "LineEdit", greyed)
+	t.set_color("font_color", "LineEdit", INK)
+	t.set_color("font_uneditable_color", "LineEdit", INK)
+	t.set_color("font_placeholder_color", "LineEdit", Color(0.4, 0.4, 0.38))
+	t.set_color("caret_color", "LineEdit", INK)
+	t.set_color("selection_color", "LineEdit", SELECT)
+	t.set_color("font_selected_color", "LineEdit", Color.WHITE)
+	t.set_constant("caret_width", "LineEdit", 2)
 	t.set_stylebox("panel", "Panel", raised)
 
 	var well := BevelBox.new()
@@ -652,6 +886,25 @@ func _close_icon() -> Texture2D:
 
 
 # --- Parts ------------------------------------------------------------------
+
+## The log-on dialog: a raised box with a title band like a window's.
+class LoginBox extends Panel:
+	const TITLE_HEIGHT := 24
+	var title := ""
+
+	func _init() -> void:
+		var frame := BevelBox.new()
+		frame.double = true
+		add_theme_stylebox_override("panel", frame)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var band := Rect2(Vector2(3, 3), Vector2(size.x - 6, TITLE_HEIGHT))
+		draw_rect(band, DesktopOs.TITLE_A)
+		var font := get_theme_default_font()
+		var baseline := band.position.y + (TITLE_HEIGHT + font.get_ascent(DesktopOs.FONT_SIZE) - font.get_descent(DesktopOs.FONT_SIZE)) * 0.5
+		draw_string(font, Vector2(band.position.x + 8, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, DesktopOs.FONT_SIZE, Color.WHITE)
+
 
 ## The splash: a sun rising over a horizon, its halo of rays, and a
 ## segmented bar filling left to right while the system starts.

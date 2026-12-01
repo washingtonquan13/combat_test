@@ -5,8 +5,14 @@ extends ScreenProp
 ## are green text Terminals; a PC is what a resident bought for themselves.
 ##
 ## It is off until first used. Sitting down powers it on (a self test, a
-## splash, then the desktop); after that it stays on, and the idle glass
-## shows the desktop as it was left. While seated the real pointer is
+## splash, the log-on screen, then the desktop); after that it stays on,
+## and the idle glass shows whatever was last on it.
+##
+## The log-on screen names `user_name`. With no `password` the PC is
+## unlocked: Log On opens it. With one, the player types it in; once given,
+## it is remembered (under `unlock_flag` when set, so it survives saves).
+## A locked PC can show Hack: it emits hack_requested, and the minigame
+## that should answer it is not built yet (unlock() is its way in). While seated the real pointer is
 ## hidden and the player's mouse and keys are pushed into the page, which
 ## draws its own pointer where the mouse meets the glass. Escape, or Log
 ## Off on the Halcyon menu, gets up.
@@ -20,6 +26,19 @@ extends ScreenProp
 ## The clock's time at power-on, in minutes after midnight (a placeholder
 ## until the game keeps time).
 @export var clock_start_minutes: int = 22 * 60 + 47
+## The account on the log-on screen.
+@export var user_name: String = ""
+## Empty: no password, the PC is unlocked.
+@export var password: String = ""
+## A locked PC offers Hack on its log-on screen.
+@export var hackable: bool = true
+## Story flag the unlock is kept under ("<flag>/unlocked"). Empty: the PC
+## only remembers the password until the game is closed.
+@export var unlock_flag: String = ""
+
+## Hack was pressed. The hacking minigame will answer this; it calls
+## unlock() if won.
+signal hack_requested(pc: PersonalComputer)
 
 var _desktop: DesktopOs = null
 ## The spill once the machine is on; it is dark until then.
@@ -30,7 +49,10 @@ var _hid_mouse := false
 func _setup_page() -> void:
 	_desktop = _viewport.get_node("DesktopOs") as DesktopOs
 	_desktop.setup(os_name, machine_label, mail, log_entries, clock_start_minutes)
+	_desktop.set_login(user_name, password, hackable, _was_unlocked())
 	_desktop.log_off_requested.connect(step_away)
+	_desktop.logged_in.connect(_on_logged_in)
+	_desktop.hack_requested.connect(_on_hack_requested)
 	_desktop.stage_changed.connect(_on_stage_changed)
 	_light_on = light_idle
 	light_idle = 0.0
@@ -47,6 +69,33 @@ func _show_content() -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		_hid_mouse = true
+
+
+## Breaks the lock (the hacking minigame's win), and remembers it.
+func unlock() -> void:
+	_remember_unlock()
+	if _desktop:
+		_desktop.unlock()
+
+
+func _was_unlocked() -> bool:
+	return not unlock_flag.is_empty() and FlagManager.get_flag(unlock_flag + "/unlocked", false)
+
+
+func _remember_unlock() -> void:
+	if not password.is_empty() and not unlock_flag.is_empty():
+		FlagManager.set_flag(unlock_flag + "/unlocked", true)
+
+
+func _on_logged_in() -> void:
+	_remember_unlock()
+
+
+func _on_hack_requested() -> void:
+	if hack_requested.get_connections().is_empty():
+		_desktop.show_login_message("(Hacking is not built yet.)")
+		return
+	hack_requested.emit(self)
 
 
 func _on_stage_changed(_stage: DesktopOs.Stage) -> void:

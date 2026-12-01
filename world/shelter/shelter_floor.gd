@@ -15,7 +15,8 @@ extends GameArea
 ##
 ## B7 adds the player's room to its floor: walls against the south wall,
 ## the sliding door facing the floor, a bed and a PersonalComputer
-## (room_pc.tscn). Every wall stands full height in
+## (room_pc.tscn), and a second room east of it, B7-05, with a locked
+## PersonalComputer (neighbour_pc.tscn). Every wall stands full height in
 ## WallCutaway.GROUP, and so does the ceiling, so whatever hides the party
 ## fades from any yaw.
 

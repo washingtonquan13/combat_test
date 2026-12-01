@@ -12,6 +12,9 @@ extends StyleBox
 @export var sunken: bool = false
 ## A second, inner ring (the deep edge of a window frame or a text well).
 @export var double: bool = false
+## A one-pixel dark ring outside the bevel: the default button, the one
+## Enter presses.
+@export var framed: bool = false
 @export var light: Color = Color(1.0, 1.0, 1.0)
 @export var shade: Color = Color(0.5, 0.49, 0.47)
 @export var dark: Color = Color(0.1, 0.1, 0.1)
@@ -27,6 +30,9 @@ func _init() -> void:
 
 
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
+	if framed:
+		_ring(to_canvas_item, rect, dark, dark)
+		rect = rect.grow(-1.0)
 	if not hollow:
 		RenderingServer.canvas_item_add_rect(to_canvas_item, rect, fill)
 	var inner := rect.grow(-1.0)
