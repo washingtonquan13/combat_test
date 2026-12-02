@@ -142,15 +142,25 @@ func _bake(rect: Rect2i) -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
 	var y := global_position.y + EYE_HEIGHT
+	# Props tagged as blocking sight, cut at eye height (SightTags).
+	var blockers: Array[Rect2] = []
+	for blocker in SightTags.blocker_boxes(get_tree(), get_world_3d()):
+		if blocker.position.y <= y and blocker.end.y >= y:
+			blockers.append(Rect2(blocker.position.x, blocker.position.z, blocker.size.x, blocker.size.z))
 	for cy in range(rect.position.y, rect.end.y):
 		for cx in range(rect.position.x, rect.end.x):
 			var world := _origin + (Vector2(cx, cy) + Vector2(0.5, 0.5)) * CELL
 			query.transform = Transform3D(Basis.IDENTITY, Vector3(world.x, y, world.y))
 			var blocked := false
 			for hit in space.intersect_shape(query, 8):
-				if hit.collider is StaticBody3D:
+				if hit.collider is StaticBody3D and not SightTags.is_see_through(hit.collider):
 					blocked = true
 					break
+			if not blocked:
+				for area in blockers:
+					if area.has_point(world):
+						blocked = true
+						break
 			_cells[cy * _grid.x + cx] = 1 if blocked else 0
 			_image.set_pixel(cx, cy, Color(1.0 if blocked else 0.0, 0.0, 0.0))
 	_occluder_texture.update(_image)
@@ -194,11 +204,11 @@ func _padded(cells: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## Units are judged by LineOfSight, not by the grid: the one rule that
-## targeting, detection and sight-blocking clouds already answer with. A
-## unit shown is a unit the party could shoot, and a unit hidden is one it
-## could not, so the darkness never disagrees with combat. The grid only
-## paints the floor, so a head over a low crate can show above dark floor.
+## Units are judged by LineOfSight.can_see, not by the grid: the rule
+## targeting, detection and sight-blocking clouds answer with, plus the
+## designer's sight tags (SightTags), which the grid honours too. Untagged,
+## a unit shown is a unit the party could shoot. The grid only paints the
+## floor, so a head over a low crate can show above dark floor.
 func _update_units() -> void:
 	var eyes: Array[Unit] = []
 	for unit in PartyManager.members:
@@ -210,7 +220,7 @@ func _update_units() -> void:
 			continue
 		var seen := false
 		for eye in eyes:
-			if eye.distance_to(unit) <= reach and LineOfSight.has_clear_shot(eye, unit, DetectionManager.OBSTRUCTION_MASK):
+			if eye.distance_to(unit) <= reach and LineOfSight.can_see(eye, unit, DetectionManager.OBSTRUCTION_MASK):
 				seen = true
 				break
 		if seen and unit in _hidden:

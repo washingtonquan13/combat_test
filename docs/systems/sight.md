@@ -1,6 +1,6 @@
 # Sight (darkness and fog of war)
 
-**Files:** `systems/sight_system/` — sight_mask.gd (326), sight_visibility.gdshader (65), sight_memory.gdshader (15), sight_darken.gdshader (91)
+**Files:** `systems/sight_system/` — sight_mask.gd, sight_tags.gd, sight_visibility.gdshader (65), sight_memory.gdshader (15), sight_darken.gdshader (91)
 **Autoloads owned:** none
 
 ## Purpose
@@ -23,7 +23,11 @@ It is NOT responsible for:
 2. **Sight pass** (sight_visibility.gdshader, a SubViewport one texel per cell). Every texel marches to each party member in half-cell steps. A wall texel first steps out of its own wall (at most `MAX_WALL_CELLS`, 3, so a prop against a wall stays dark), so a wall's top is lit from the side that sees it; a floor texel gets no such allowance. Re-rendered only when a member's cell changes.
 3. **Memory pass** (sight_memory.gdshader). A SubViewport that never clears and adds `step(0.5, sight)` each time sight changes, one frame after the sight pass. A pending memory add goes before the next sight render, so a member walking without stopping is remembered all along the way (sight then renders at most every other frame).
 4. **Darken pass** (sight_darken.gdshader). A full-screen quad drawn last. It rebuilds each pixel's world position from the depth buffer and pushes it 0.3 m along the surface normal: a wall's blocked cells can reach a cell past its face, so the push takes a wall face out to the floor in front of it. Sight and memory are then filtered by hand, blending only cells of the point's own kind, so a wall lit from one side never bleeds onto the dark floor behind it. The kind comes from the surface, not the cell: a wall top faces up and stands more than 1.2 m over `floor_y` (the node's height); everything else (floor, wall faces, low props) blends floor cells. The floor at a wall's foot stands inside the wall's fattened cells, so judging by the cell would light it from the far side. A point with no cell of its kind nearby is unseen. Then it blends black by sight and memory.
-5. **Units.** Every 0.1 s, each non-party unit in this world is shown only if a living member within range (DIABLO uses 0.85 × `light_radius`) has a clear shot at it by `LineOfSight.has_clear_shot`, with detection's `OBSTRUCTION_MASK`. That is the rule targeting and detection already use, and sight-blocking clouds count, so a unit drawn is a unit the party could target. The grid is not used for units: it only paints the floor, so a head over a low crate may show above dark floor. A hidden unit can't be picked by the mouse (`ground_click_target.gd` `_unit_under_mouse` skips units not visible in the tree) and draws no sight cone (`sight_cone_indicator.gd` `_observers`).
+5. **Units.** Every 0.1 s, each non-party unit in this world is shown only if a living member within range (DIABLO uses 0.85 × `light_radius`) can see it by `LineOfSight.can_see`, with detection's `OBSTRUCTION_MASK`. That is the trace targeting and detection use (`has_clear_shot`), sight-blocking clouds included, plus the sight tags below. Untagged, a unit drawn is a unit the party could target. The grid is not used for units: it only paints the floor, so a head over a low crate may show above dark floor. A hidden unit can't be picked by the mouse (`ground_click_target.gd` `_unit_under_mouse` skips units not visible in the tree) and draws no sight cone (`sight_cone_indicator.gd` `_observers`).
+
+6. **Sight tags** (sight_tags.gd), groups a designer puts on props when the colliders would say it wrong. Both the grid bake and `can_see` honour them, so floor and units agree.
+   - `sight_see_through`, on a collider or any node above it: it doesn't block sight (bars, a grate, glass). Shots and movement are still blocked.
+   - `sight_blocks`, on any Node3D: its drawn box (merged VisualInstance3D AABBs) blocks sight, collider or not (a curtain, a hedge). It counts as at least 2.5 m tall from its bottom, so a low hedge hides a man behind it. Shots still pass.
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
@@ -45,7 +49,8 @@ It is NOT responsible for:
 
 ## Depends on
 - `PartyManager.members` (`_member_cells`)
-- `UnitQuery.all_units` and `LineOfSight.has_clear_shot` (`_update_units`)
+- `UnitQuery.all_units` and `LineOfSight.can_see` (`_update_units`)
+- `SightTags` groups (`_bake`, `can_see`)
 - physics `intersect_shape` on the area's World3D (`_bake`)
 
 ## Assumptions and invariants
@@ -64,6 +69,7 @@ Built in `_ready`; bakes after two physics frames. Memory starts empty each time
 | SIGHT-2 | Markers that follow units are not checked against hidden units | sight_cone_indicator.gd `_observers` (the only marker drawn for non-party units) | FIXED |
 | SIGHT-3 | Memory is not saved; FOG forgets an area on travel or load | — | NEW |
 | SIGHT-4 | Only SlidingDoors re-bake; other moving blockers leave stale cells | sight_mask.gd `_on_door_moved` | NEW |
+| SIGHT-5 | Sight tags change only what the party sees; detection and targeting still use the shot rule, so an enemy behind tagged glass can't notice the party who sees it | detection_manager.gd uses `has_clear_shot` | NEW |
 
 ## Tests
 None. Checked by a probe that shoots every mode in B7.

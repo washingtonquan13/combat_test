@@ -66,6 +66,16 @@ static func has_clear_shot(
 	return _first_visible(attacker, shot_from(attacker, eye_height), target, obstruction_mask) != null
 
 
+## Whether the attacker can SEE any part of target: has_clear_shot by the
+## sight rules (SightTags) rather than the shot's. A collider tagged
+## see-through is looked past, and a prop tagged as blocking sight stops
+## the eye even where a shot would pass. What hides units in the dark
+## (SightMask); targeting and detection still ask has_clear_shot.
+static func can_see(attacker: Unit, target: Unit, obstruction_mask: int = 1) -> bool:
+	var blockers := SightTags.blocker_boxes(attacker.get_tree(), attacker.get_world_3d())
+	return _first_visible(attacker, shot_from(attacker), target, obstruction_mask, blockers) != null
+
+
 ## has_clear_shot from an eye already found - for a caller asking about
 ## many targets from one attacker (a detection sweep), where reading a
 ## bone-held EYE anchor per pair is the cost.
@@ -77,14 +87,15 @@ static func has_clear_shot_from(attacker: Unit, from: Vector3, target: Unit, obs
 ## The chest alone first: in the open it is the answer, and detection asks
 ## this for every observer and subject each sweep - the rest of the body
 ## is only built when the chest is hidden.
-static func _first_visible(attacker: Unit, from: Vector3, target: Unit, obstruction_mask: int):
+## sight_blockers non-null asks by the sight rules (see can_see).
+static func _first_visible(attacker: Unit, from: Vector3, target: Unit, obstruction_mask: int, sight_blockers = null):
 	var exclude: Array = [target.get_rid()]
 	var chest: Vector3 = target.anchor(CharacterModel.Anchor.CHEST)
-	if _clear(attacker, from, chest, obstruction_mask, exclude):
+	if _clear(attacker, from, chest, obstruction_mask, exclude, sight_blockers):
 		return chest
 	var points: Array[Vector3] = target.body_shape().sight_points()
 	for i in range(1, points.size()):
-		if _clear(attacker, from, points[i], obstruction_mask, exclude):
+		if _clear(attacker, from, points[i], obstruction_mask, exclude, sight_blockers):
 			return points[i]
 	return null
 
@@ -114,7 +125,9 @@ static func has_clear_shot_to_point(
 	return _clear(attacker, shot_from(attacker, eye_height), point + Vector3(0, SURFACE_CLEARANCE, 0), obstruction_mask, extra_exclude)
 
 
-static func _clear(attacker: Unit, from: Vector3, to: Vector3, obstruction_mask: int, extra_exclude: Array) -> bool:
+static func _clear(attacker: Unit, from: Vector3, to: Vector3, obstruction_mask: int, extra_exclude: Array, sight_blockers = null) -> bool:
+	if sight_blockers != null and SightTags.crosses(sight_blockers, from, to):
+		return false
 	var space_state := attacker.get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.collision_mask = obstruction_mask
@@ -124,13 +137,15 @@ static func _clear(attacker: Unit, from: Vector3, to: Vector3, obstruction_mask:
 	query.exclude = exclude
 
 	# Units share layer 1 with the walls, so a body met on the way is
-	# stepped past rather than read as cover.
+	# stepped past rather than read as cover. So is, for sight, a collider
+	# tagged see-through.
 	while true:
 		var result := space_state.intersect_ray(query)
 		if result.is_empty():
 			# Clear of walls; a cloud that blocks sight (Fog) still can.
 			return not SurfaceManager.blocks_sight(attacker, from, to)
-		if not result.collider is Unit:
+		var looked_past: bool = sight_blockers != null and SightTags.is_see_through(result.collider)
+		if not result.collider is Unit and not looked_past:
 			# The surface the shot was aimed at, not something in front of it.
 			if result.position.distance_to(to) <= STRUCK_SURFACE_SLACK + SURFACE_CLEARANCE:
 				return not SurfaceManager.blocks_sight(attacker, from, to)
