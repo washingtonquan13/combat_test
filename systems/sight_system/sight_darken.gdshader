@@ -34,6 +34,11 @@ uniform float unseen_dark = 1.0;
 uniform float push = 0.3;
 // World height of the floor the grid lies on.
 uniform float floor_y = 0.0;
+// The floor's band: surfaces outside [floor_y - band_below, floor_y +
+// band_height) belong to another floor's mask and are left alone.
+// band_height 0 = no limit either way: the only floor.
+uniform float band_below = 0.5;
+uniform float band_height = 0.0;
 // Above this over the floor, a surface facing up is a wall top.
 const float WALL_TOP_HEIGHT = 1.2;
 
@@ -76,6 +81,9 @@ void fragment() {
 		vec3 view_normal = normalize(textureLod(normal_texture, SCREEN_UV, 0.0).xyz * 2.0 - 1.0);
 		vec3 surface = (INV_VIEW_MATRIX * vec4(view_pos, 1.0)).xyz;
 		vec3 normal = normalize(mat3(INV_VIEW_MATRIX) * view_normal);
+		if (band_height > 0.0 && (surface.y < floor_y - band_below || surface.y >= floor_y + band_height)) {
+			discard;
+		}
 		vec3 world = surface + normal * push;
 		float kind = (normal.y > 0.7 && surface.y > floor_y + WALL_TOP_HEIGHT) ? 1.0 : 0.0;
 		vec2 uv = (world.xz - grid_origin) / grid_extent;

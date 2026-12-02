@@ -18,6 +18,12 @@ extends Node3D
 ## sight is sampled EYE_HEIGHT above it. `center` and `size` give the grid's
 ## footprint in world XZ.
 ##
+## Sight is 2D, so one node covers one floor. A level with floors stacked
+## gives each floor its own node with `band_height` set: each then darkens
+## only what stands in its band, sees only through the members standing
+## there, and hides only the units standing there. F7 cycles every node in
+## the world together.
+##
 ## Modes (F7 cycles them while playing):
 ## - OFF: nothing darkened, nothing hidden.
 ## - DIABLO: a soft light around each member; everything else is black.
@@ -36,6 +42,10 @@ const UNIT_CHECK := 0.1
 ## Seconds a cell takes to fade in when it comes into sight, or out when
 ## it leaves. Units still appear and vanish at once.
 const FADE := 0.5
+const GROUP := &"sight_masks"
+## How far below the floor's top a thing still stands on it (a unit's
+## origin may sit a little low; a floor's top face is at the node).
+const BAND_BELOW := 0.5
 
 @export var mode: Mode = Mode.DIABLO:
 	set(value):
@@ -48,6 +58,13 @@ const FADE := 0.5
 @export var light_radius := 9.0
 ## NOX and FOG's sight range, in metres.
 @export var sight_range := 30.0
+## How tall this node's floor is, from its top to the next floor's. 0 = no
+## limit, above or below: the only floor in the level.
+@export var band_height := 0.0:
+	set(value):
+		band_height = value
+		if _darken_material != null:
+			_darken_material.set_shader_parameter("band_height", value)
 
 var _grid := Vector2i.ZERO
 var _origin := Vector2.ZERO
@@ -79,6 +96,7 @@ var _baked := false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_grid = Vector2i(ceili(size.x / CELL), ceili(size.y / CELL))
 	_origin = center - Vector2(_grid) * CELL * 0.5
 	_cells.resize(_grid.x * _grid.y)
@@ -106,8 +124,11 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo and key.keycode == KEY_F7:
-		mode = ((mode + 1) % Mode.size()) as Mode
-		_show_toast("Sight: %s" % Mode.keys()[mode].capitalize())
+		var next := ((mode + 1) % Mode.size()) as Mode
+		for other in get_tree().get_nodes_in_group(GROUP):
+			if _in_my_world(other):
+				other.mode = next
+		_show_toast("Sight: %s" % Mode.keys()[next].capitalize())
 		get_viewport().set_input_as_handled()
 
 
@@ -191,12 +212,20 @@ func _in_my_world(node: Node) -> bool:
 	return node is Node3D and node.is_inside_tree() and (node as Node3D).get_world_3d() == get_world_3d()
 
 
+## Whether a height stands on this node's floor.
+func on_my_floor(y: float) -> bool:
+	if band_height <= 0.0:
+		return true
+	var floor_y := global_position.y
+	return y >= floor_y - BAND_BELOW and y < floor_y + band_height
+
+
 func _member_cells() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for unit in PartyManager.members:
 		if out.size() >= MAX_MEMBERS:
 			break
-		if _in_my_world(unit) and unit.is_alive():
+		if _in_my_world(unit) and unit.is_alive() and on_my_floor(unit.global_position.y):
 			var p := unit.global_position
 			out.append((Vector2(p.x, p.z) - _origin) / CELL)
 	return out
@@ -208,7 +237,9 @@ func _padded(cells: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## Units are judged by LineOfSight.can_see, not by the grid: the rule
+## Units are judged by LineOfSight.can_see, not by the grid, through the
+## eyes of every member, whichever floor they stand on (floors and ceilings
+## block the trace): the rule
 ## targeting, detection and sight-blocking clouds answer with, plus the
 ## designer's sight tags (SightTags), which the grid honours too. Untagged,
 ## a unit shown is a unit the party could shoot. The grid only paints the
@@ -221,6 +252,13 @@ func _update_units() -> void:
 	var reach := light_radius * 0.85 if mode == Mode.DIABLO else sight_range
 	for unit in UnitQuery.all_units(get_tree()):
 		if not _in_my_world(unit) or PartyManager.is_member(unit):
+			continue
+		if not on_my_floor(unit.global_position.y):
+			# Another floor's node owns it; if this one hid it before the
+			# unit changed floors, let it go.
+			if unit in _hidden:
+				_hidden.erase(unit)
+				unit.visible = true
 			continue
 		var seen := false
 		for eye in eyes:
@@ -296,6 +334,8 @@ func _build_passes() -> void:
 	_darken_material.set_shader_parameter("occluders", _occluder_texture)
 	_darken_material.set_shader_parameter("grid_size", Vector2(_grid))
 	_darken_material.set_shader_parameter("floor_y", global_position.y)
+	_darken_material.set_shader_parameter("band_below", BAND_BELOW)
+	_darken_material.set_shader_parameter("band_height", band_height)
 	quad.material = _darken_material
 	_darken = MeshInstance3D.new()
 	_darken.name = "Darkness"

@@ -29,6 +29,8 @@ It is NOT responsible for:
    - `sight_see_through`, on a collider or any node above it: it doesn't block sight (bars, a grate, glass). Shots and movement are still blocked.
    - `sight_blocks`, on any Node3D: its drawn box (merged VisualInstance3D AABBs) blocks sight, collider or not (a curtain, a hedge). It counts as at least 2.5 m tall from its bottom, so a low hedge hides a man behind it. Shots still pass.
 
+7. **Stacked floors.** Sight is flat, so a level with floors above each other gets one node per floor, each at its floor's height with `band_height` set to the distance to the next floor up. Each node then counts only the members standing in its band (`on_my_floor`: from `BAND_BELOW` (0.5 m) under its height to `band_height` over it), darkens only surfaces in that band (the darken pass discards the rest), and hides or shows only units in that band; a unit it hid that leaves the band is shown again for the other floor's node to judge. Eyes are still every living member, so a member upstairs can spot a unit downstairs through a stairwell when `can_see` allows. `band_height` 0 means no limit above or below: the only floor in the level. F7 switches every node in the world together.
+
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
@@ -43,9 +45,9 @@ It is NOT responsible for:
 - A unit's `visible` is written by this node for units it hid, and only those are restored (`_reveal_all`, on OFF and on exit).
 
 ## Public surface
-- **Calls in:** none. Placed in a scene; exports `mode`, `center`, `size`, `light_radius`, `sight_range`.
+- **Calls in:** `on_my_floor(y)`. Placed in a scene; exports `mode`, `center`, `size`, `light_radius`, `sight_range`, `band_height`. Nodes join the `sight_masks` group.
 - **Signals in:** `SlidingDoor.opened` / `closed` for every door in this node's world.
-- **Input:** F7 (`_unhandled_input`), with a toast.
+- **Input:** F7 (`_unhandled_input`), with one toast, switching every `sight_masks` node in the same world.
 
 ## Depends on
 - `PartyManager.members` (`_member_cells`)
@@ -54,7 +56,8 @@ It is NOT responsible for:
 - physics `intersect_shape` on the area's World3D (`_bake`)
 
 ## Assumptions and invariants
-- Sight is 2D at one eye height: one floor per node. Anything over 1.5 m blocks (tall furniture blocks sight); anything under it does not.
+- Sight is 2D at one eye height: one floor per node, stacked floors need a node each with `band_height` set. Anything over 1.5 m blocks (tall furniture blocks sight); anything under it does not.
+- A member is on a floor by height alone; on a ramp or stair between bands they count for whichever band their feet are in.
 - Viewports clear to the project's default grey. The state's first draw starts from the seed, not the other viewport, and ignores sight until sight has drawn once (`sight_ready`).
 - The state is 8 bits a channel, so the fade step is at least 2/255 a frame; above ~250 fps the fade gets shorter than `FADE`.
 - At most 8 members are considered (`MAX_MEMBERS`).
