@@ -108,18 +108,23 @@ func _process(delta: float) -> void:
 		_toast.visible = _toast_time > 0.0
 	if mode == Mode.OFF or not _baked:
 		return
-	var members := _member_cells()
-	if members != _last_members:
-		_last_members = members
-		_sight_material.set_shader_parameter("members", _padded(members))
-		_sight_material.set_shader_parameter("member_count", members.size())
-		_sight_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		_memory_pending = true
-	elif _memory_pending:
+	# Memory first: a sight render waiting to be added is added before sight
+	# may render again. Otherwise a member who keeps walking changes cell
+	# every frame, memory never gets its turn, and only what was seen at
+	# stops is remembered. While walking, sight renders every other frame.
+	if _memory_pending:
 		_memory_pending = false
 		_memory_material.set_shader_parameter("armed", true)
 		_memory_clear.visible = false
 		_memory_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	else:
+		var members := _member_cells()
+		if members != _last_members:
+			_last_members = members
+			_sight_material.set_shader_parameter("members", _padded(members))
+			_sight_material.set_shader_parameter("member_count", members.size())
+			_sight_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_memory_pending = true
 	_check_timer -= delta
 	if _check_timer <= 0.0:
 		_check_timer = UNIT_CHECK
