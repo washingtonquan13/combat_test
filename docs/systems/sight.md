@@ -1,6 +1,6 @@
 # Sight (darkness and fog of war)
 
-**Files:** `systems/sight_system/` — sight_mask.gd, sight_tags.gd, sight_visibility.gdshader (65), sight_memory.gdshader (15), sight_darken.gdshader (91)
+**Files:** `systems/sight_system/` — sight_mask.gd, sight_tags.gd, sight_visibility.gdshader (65), sight_memory.gdshader, sight_darken.gdshader (91)
 **Autoloads owned:** none
 
 ## Purpose
@@ -21,8 +21,8 @@ It is NOT responsible for:
 ## How it works
 1. **Occluder grid.** The node's `center` and `size` give a footprint in world XZ, cut into `CELL` (0.25 m) cells. Each cell asks physics for StaticBody3D colliders in a cell-sized box at the node's height + `EYE_HEIGHT` (1.5 m) (`_bake`). A box, not a point, because door leaves are thinner than a cell. Stored as `_cells` and as an R8 texture.
 2. **Sight pass** (sight_visibility.gdshader, a SubViewport one texel per cell). Every texel marches to each party member in half-cell steps. A wall texel first steps out of its own wall (at most `MAX_WALL_CELLS`, 3, so a prop against a wall stays dark), so a wall's top is lit from the side that sees it; a floor texel gets no such allowance. Re-rendered only when a member's cell changes.
-3. **Memory pass** (sight_memory.gdshader). A SubViewport that never clears and adds `step(0.5, sight)` each time sight changes, one frame after the sight pass. A pending memory add goes before the next sight render, so a member walking without stopping is remembered all along the way (sight then renders at most every other frame).
-4. **Darken pass** (sight_darken.gdshader). A full-screen quad drawn last. It rebuilds each pixel's world position from the depth buffer and pushes it 0.3 m along the surface normal: a wall's blocked cells can reach a cell past its face, so the push takes a wall face out to the floor in front of it. Sight and memory are then filtered by hand, blending only cells of the point's own kind, so a wall lit from one side never bleeds onto the dark floor behind it. The kind comes from the surface, not the cell: a wall top faces up and stands more than 1.2 m over `floor_y` (the node's height); everything else (floor, wall faces, low props) blends floor cells. The floor at a wall's foot stands inside the wall's fattened cells, so judging by the cell would light it from the far side. A point with no cell of its kind nearby is unseen. Then it blends black by sight and memory.
+3. **State pass** (sight_memory.gdshader). Two SubViewports take turns, each drawn from the other's last frame and this frame's sight (`_draw_state`). R is lit, moving toward sight by `FADE` (0.5 s) end to end, so cells fade in as they come into view and out as they leave. B is seen-ever, set once a cell is half lit and never cleared. G is B as drawn, fading in the same way. Drawn every frame while anything may still be changing (`_settle`, `FADE` + 0.2 s after each sight render), then left alone. Sight renders the frame a member changes cell, so a member walking without stopping is remembered all along the way. A state drawn the same frame as sight may read the sight before; the next frame catches up. The first draw starts from `_seed_image` instead of the other viewport, which holds only its clear colour. Units don't fade: they appear and vanish at once.
+4. **Darken pass** (sight_darken.gdshader). A full-screen quad drawn last. It rebuilds each pixel's world position from the depth buffer and pushes it 0.3 m along the surface normal: a wall's blocked cells can reach a cell past its face, so the push takes a wall face out to the floor in front of it. Lit (R) and seen (G) are then filtered by hand, blending only cells of the point's own kind, so a wall lit from one side never bleeds onto the dark floor behind it. The kind comes from the surface, not the cell: a wall top faces up and stands more than 1.2 m over `floor_y` (the node's height); everything else (floor, wall faces, low props) blends floor cells. The floor at a wall's foot stands inside the wall's fattened cells, so judging by the cell would light it from the far side. A point with no cell of its kind nearby is unseen. Then it blends black by lit and seen.
 5. **Units.** Every 0.1 s, each non-party unit in this world is shown only if a living member within range (DIABLO uses 0.85 × `light_radius`) can see it by `LineOfSight.can_see`, with detection's `OBSTRUCTION_MASK`. That is the trace targeting and detection use (`has_clear_shot`), sight-blocking clouds included, plus the sight tags below. Untagged, a unit drawn is a unit the party could target. The grid is not used for units: it only paints the floor, so a head over a low crate may show above dark floor. A hidden unit can't be picked by the mouse (`ground_click_target.gd` `_unit_under_mouse` skips units not visible in the tree) and draws no sight cone (`sight_cone_indicator.gd` `_observers`).
 
 6. **Sight tags** (sight_tags.gd), groups a designer puts on props when the colliders would say it wrong. Both the grid bake and `can_see` honour them, so floor and units agree.
@@ -34,7 +34,7 @@ It is NOT responsible for:
 |---|---|---|
 | Mode | sight_mask.gd:37 `mode` | no (B7 defaults to FOG) |
 | Occluder cells | sight_mask.gd:51 `_cells`, :52 `_image` | no (re-baked on load) |
-| Seen-before memory | the memory SubViewport's texture | no |
+| Seen-before memory and fade | the two state SubViewports (`_state_viewports`, `_front` drawn last) | no |
 | Units this node hid | sight_mask.gd:63 `_hidden` | no |
 
 ## Derived / cached state
@@ -55,7 +55,8 @@ It is NOT responsible for:
 
 ## Assumptions and invariants
 - Sight is 2D at one eye height: one floor per node. Anything over 1.5 m blocks (tall furniture blocks sight); anything under it does not.
-- Viewports clear to the project's default grey, so the memory pass is cleared once by a black rect and stays unarmed until the first real update.
+- Viewports clear to the project's default grey. The state's first draw starts from the seed, not the other viewport, and ignores sight until sight has drawn once (`sight_ready`).
+- The state is 8 bits a channel, so the fade step is at least 2/255 a frame; above ~250 fps the fade gets shorter than `FADE`.
 - At most 8 members are considered (`MAX_MEMBERS`).
 - Units and the floor answer to different rules (LineOfSight vs the grid); they agree for walls and doors at eye height and can differ at low cover.
 

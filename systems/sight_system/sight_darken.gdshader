@@ -18,8 +18,9 @@ render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_dis
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_texture : hint_normal_roughness_texture, filter_nearest, repeat_disable;
-uniform sampler2D sight : filter_nearest, repeat_disable;
-uniform sampler2D memory : filter_nearest, repeat_disable;
+// SightMask's state (sight_memory.gdshader): lit in .r, seen in .g, both
+// already eased in.
+uniform sampler2D state : filter_nearest, repeat_disable;
 uniform sampler2D occluders : filter_nearest, repeat_disable;
 uniform vec2 grid_size;
 // World XZ of the grid's min corner, and its size in metres.
@@ -36,7 +37,7 @@ uniform float floor_y = 0.0;
 // Above this over the floor, a surface facing up is a wall top.
 const float WALL_TOP_HEIGHT = 1.2;
 
-// Sight in .x, memory in .y, bilinear over the four nearest cells of
+// Lit in .x, seen in .y, bilinear over the four nearest cells of
 // `own_kind` (1 = wall, 0 = floor).
 vec2 sample_same_kind(vec2 uv, float own_kind) {
 	ivec2 size = ivec2(grid_size);
@@ -52,7 +53,7 @@ vec2 sample_same_kind(vec2 uv, float own_kind) {
 			continue;
 		}
 		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
-		sum += w * vec2(texelFetch(sight, c, 0).r, texelFetch(memory, c, 0).r);
+		sum += w * texelFetch(state, c, 0).rg;
 		weight += w;
 	}
 	if (weight <= 0.0) {

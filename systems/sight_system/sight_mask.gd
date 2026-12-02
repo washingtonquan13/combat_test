@@ -33,6 +33,9 @@ const EYE_HEIGHT := 1.5
 const MAX_MEMBERS := 8
 ## How often units are re-checked for being in sight, in seconds.
 const UNIT_CHECK := 0.1
+## Seconds a cell takes to fade in when it comes into sight, or out when
+## it leaves. Units still appear and vanish at once.
+const FADE := 0.5
 
 @export var mode: Mode = Mode.DIABLO:
 	set(value):
@@ -53,11 +56,18 @@ var _image: Image
 var _occluder_texture: ImageTexture
 var _sight_viewport: SubViewport
 var _sight_material: ShaderMaterial
-var _memory_viewport: SubViewport
-var _memory_material: ShaderMaterial
-## Black, drawn only in memory's first frame: a viewport clears to the
-## project's default clear colour (grey), which would read as half-seen.
-var _memory_clear: ColorRect
+## The two state viewports (sight_memory.gdshader), each drawn from the
+## other's last frame. `_front` is the one drawn last, which the darkness reads.
+var _state_viewports: Array[SubViewport] = []
+var _state_materials: Array[ShaderMaterial] = []
+var _front := 0
+## Seen-before cells to start from, one byte per cell.
+var _seed_image: Image
+var _fresh := true
+var _sight_asked := false
+var _sight_drawn := false
+## Seconds left in which the state still changes and must be drawn.
+var _settle := 0.0
 var _darken: MeshInstance3D
 var _darken_material: ShaderMaterial
 var _hidden: Array[Unit] = []
@@ -66,8 +76,6 @@ var _check_timer := 0.0
 var _toast: Label
 var _toast_time := 0.0
 var _baked := false
-## Memory adds the sight texture, so it renders the frame after sight does.
-var _memory_pending := false
 
 
 func _ready() -> void:
@@ -75,6 +83,7 @@ func _ready() -> void:
 	_origin = center - Vector2(_grid) * CELL * 0.5
 	_cells.resize(_grid.x * _grid.y)
 	_image = Image.create(_grid.x, _grid.y, false, Image.FORMAT_R8)
+	_seed_image = Image.create(_grid.x, _grid.y, false, Image.FORMAT_R8)
 	_occluder_texture = ImageTexture.create_from_image(_image)
 	_build_passes()
 	_build_toast()
@@ -108,23 +117,18 @@ func _process(delta: float) -> void:
 		_toast.visible = _toast_time > 0.0
 	if mode == Mode.OFF or not _baked:
 		return
-	# Memory first: a sight render waiting to be added is added before sight
-	# may render again. Otherwise a member who keeps walking changes cell
-	# every frame, memory never gets its turn, and only what was seen at
-	# stops is remembered. While walking, sight renders every other frame.
-	if _memory_pending:
-		_memory_pending = false
-		_memory_material.set_shader_parameter("armed", true)
-		_memory_clear.visible = false
-		_memory_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	else:
-		var members := _member_cells()
-		if members != _last_members:
-			_last_members = members
-			_sight_material.set_shader_parameter("members", _padded(members))
-			_sight_material.set_shader_parameter("member_count", members.size())
-			_sight_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-			_memory_pending = true
+	# Sight asked for last frame has drawn by now. (A state drawn in the
+	# same frame as sight may read the sight before; the next one catches up.)
+	_sight_drawn = _sight_drawn or _sight_asked
+	var members := _member_cells()
+	if members != _last_members:
+		_last_members = members
+		_sight_material.set_shader_parameter("members", _padded(members))
+		_sight_material.set_shader_parameter("member_count", members.size())
+		_sight_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_sight_asked = true
+		_settle = FADE + 0.2
+	_draw_state(delta)
 	_check_timer -= delta
 	if _check_timer <= 0.0:
 		_check_timer = UNIT_CHECK
@@ -241,6 +245,26 @@ func _reveal_all() -> void:
 
 # --- Passes ------------------------------------------------------------
 
+## Draws the next state from the last one while anything is still fading.
+## Every cell sight touches is marked seen, frame by frame, so a member who
+## keeps walking is remembered all along the way.
+func _draw_state(delta: float) -> void:
+	if _settle <= 0.0 and not _fresh:
+		return
+	_settle -= delta
+	var back := 1 - _front
+	var material := _state_materials[back]
+	material.set_shader_parameter("fresh", _fresh)
+	material.set_shader_parameter("sight_ready", _sight_drawn)
+	# At least 2/255 a frame: the state is 8 bits a channel, so a smaller
+	# step at a high frame rate would round to nothing and never finish.
+	material.set_shader_parameter("step_amount", maxf(delta / FADE, 2.0 / 255.0))
+	_state_viewports[back].render_target_update_mode = SubViewport.UPDATE_ONCE
+	_darken_material.set_shader_parameter("state", _state_viewports[back].get_texture())
+	_front = back
+	_fresh = false
+
+
 func _build_passes() -> void:
 	_sight_viewport = _make_viewport("Sight")
 	_sight_material = ShaderMaterial.new()
@@ -250,24 +274,23 @@ func _build_passes() -> void:
 	_sight_material.set_shader_parameter("members", _padded(PackedVector2Array()))
 	_add_rect(_sight_viewport, _sight_material)
 
-	_memory_viewport = _make_viewport("Memory")
-	_memory_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
-	_memory_clear = ColorRect.new()
-	_memory_clear.color = Color.BLACK
-	_memory_clear.size = Vector2(_grid)
-	_memory_viewport.add_child(_memory_clear)
-	_memory_material = ShaderMaterial.new()
-	_memory_material.shader = preload("res://systems/sight_system/sight_memory.gdshader")
-	_memory_material.set_shader_parameter("sight", _sight_viewport.get_texture())
-	_add_rect(_memory_viewport, _memory_material)
+	for i in 2:
+		_state_viewports.append(_make_viewport("State%d" % i))
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://systems/sight_system/sight_memory.gdshader")
+		material.set_shader_parameter("sight", _sight_viewport.get_texture())
+		material.set_shader_parameter("seed", ImageTexture.create_from_image(_seed_image))
+		_state_materials.append(material)
+		_add_rect(_state_viewports[i], material)
+	for i in 2:
+		_state_materials[i].set_shader_parameter("previous", _state_viewports[1 - i].get_texture())
 
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	_darken_material = ShaderMaterial.new()
 	_darken_material.shader = preload("res://systems/sight_system/sight_darken.gdshader")
 	_darken_material.render_priority = 100
-	_darken_material.set_shader_parameter("sight", _sight_viewport.get_texture())
-	_darken_material.set_shader_parameter("memory", _memory_viewport.get_texture())
+	_darken_material.set_shader_parameter("state", _state_viewports[_front].get_texture())
 	_darken_material.set_shader_parameter("grid_origin", _origin)
 	_darken_material.set_shader_parameter("grid_extent", Vector2(_grid) * CELL)
 	_darken_material.set_shader_parameter("occluders", _occluder_texture)
