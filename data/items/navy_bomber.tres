@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="GearItem" load_steps=4 format=3]
+
+[ext_resource type="Script" uid="uid://clhao6yvv8b25" path="res://systems/inventory_system/gear_item.gd" id="1_gear"]
+[ext_resource type="Texture2D" uid="uid://d1bjg6rqr22fb" path="res://assets/test_item_icons/test_chest.png" id="2_icon"]
+[ext_resource type="Resource" path="res://assets/wearables/navy_bomber/navy_bomber.tres" id="4_wear"]
+
+[resource]
+script = ExtResource("1_gear")
+slot_type = 3
+weight = 3.0
+is_shield = false
+wearable = ExtResource("4_wear")
+id = &"navy_bomber"
+item_name = "Bomber Jacket and Jeans"
+value = 10
+icon = ExtResource("2_icon")
+width = 2
+height = 3
+maximum_stack_count = 1

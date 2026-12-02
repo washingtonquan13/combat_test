@@ -5,10 +5,9 @@ extends RefCounted
 ## area's PartySpawnPoint. Shared by every area a game can begin in, so
 ## the starting area can change without copying this.
 ##
-## The demo hands that one character everything: every ability in
-## res://data/abilities, a worn loadout, and every other item in the bag.
-## Both are read from the folders, so a new spell or item is picked up
-## without listing it here.
+## The demo hands that one character every ability in res://data/abilities
+## (read from the folder, so a new spell is picked up without listing it
+## here) and a worn loadout. The bag starts empty.
 ##
 ## Does nothing once PartyManager holds anyone: a reload or a re-entry
 ## restores the captured roster instead.
@@ -23,14 +22,10 @@ const INNATE_ABILITIES: Array[String] = [
 ]
 ## These come with an advantage, and the leader hasn't got it.
 const ADVANTAGE_ABILITIES: Array[String] = ["cling"]
-## How many of an item the character starts with, where it is not one.
-const STARTING_COUNT := {"camp_supplies": 3, "lock_pick": 5}
-## What the character starts wearing. Everything else goes in the bag.
+## What the character starts wearing: the shelter resident's clothes (one
+## item: jacket, tee, belt, jeans and sneakers) and the weapon sets.
 const WORN := {
-	EquipSlot.Slot.HELMET: "leather_helmet",
-	# The whole outfit (shirt, jerkin, belt, bracers, trousers, boots) is one
-	# item: belt and trousers worn as well would draw over it.
-	EquipSlot.Slot.CHEST_ARMOR: "ranger_garb",
+	EquipSlot.Slot.CHEST_ARMOR: "navy_bomber",
 	EquipSlot.Slot.SET_1_MAIN_HAND: "iron_sword",
 	EquipSlot.Slot.SET_1_OFF_HAND: "wooden_shield",
 	EquipSlot.Slot.SET_2_MAIN_HAND: "longbow",
@@ -73,15 +68,8 @@ static func _give_everything(leader: Unit) -> void:
 			abilities.append(load(ABILITY_DIR + id + ".tres"))
 	leader.set_abilities(abilities)
 
-	for id in _resource_ids(ITEM_DIR):
-		var definition: ItemDefinition = load(ITEM_DIR + id + ".tres")
-		var item := ItemInstance.new(definition)
-		item.count = STARTING_COUNT.get(id, 1)
-		var slot = WORN.find_key(id)
-		if slot != null:
-			leader.equip_item(slot, item)
-		elif not PartyManager.inventory.add(item):
-			push_warning("StartingParty: no room in the bag for %s" % id)
+	for slot in WORN:
+		leader.equip_item(slot, ItemInstance.new(load(ITEM_DIR + WORN[slot] + ".tres")))
 
 
 ## The .tres basenames in dir, sorted. An exported build lists them as
