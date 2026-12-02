@@ -1,4 +1,4 @@
-[gd_scene load_steps=118 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=119 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -58,6 +58,7 @@
 
 [ext_resource type="PackedScene" path="res://systems/lock_system/locked_chest.tscn" id="q_locked_chest"]
 [ext_resource type="PackedScene" path="res://systems/terminal_system/exam_terminal.tscn" id="q_exam_terminal"]
+[ext_resource type="Script" path="res://systems/sight_system/sight_mask.gd" id="q_sight"]
 
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
@@ -974,6 +975,11 @@ current = true
 libraries = {
 &"": SubResource("AnimationLibrary_oye05")
 }
+
+[node name="SightMask" type="Node3D" parent="."]
+script = ExtResource("q_sight")
+mode = 3
+darken_floor = false
 
 [editable path="LevelGeometry/Ladder"]
 [editable path="PitAmbush/Jericho/CCMaleModel"]

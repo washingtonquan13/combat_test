@@ -4,7 +4,7 @@
 **Autoloads owned:** none
 
 ## Purpose
-An experiment: the party sees only what it could really see. A `SightMask` node placed in an area's scene (today only B7, `world/shelter/b7.tscn`) darkens everything outside the party's line of sight and hides units the party can't see. F7 cycles four modes while playing:
+An experiment: the party sees only what it could really see. A `SightMask` node placed in an area's scene darkens everything outside the party's line of sight and hides units the party can't see. Indoors (B7, `world/shelter/b7.tscn`) it does both. Outdoors (`world/goblin_quarry.tscn`) it has `darken_floor` off and only hides units, as Larian's games do: the flat grid can't say what a hillside hides, LineOfSight can. F7 cycles four modes while playing:
 
 | Mode | Lit | Out of sight | Never seen |
 |---|---|---|---|
@@ -29,12 +29,14 @@ It is NOT responsible for:
    - `sight_see_through`, on a collider or any node above it: it doesn't block sight (bars, a grate, glass). Shots and movement are still blocked.
    - `sight_blocks`, on any Node3D: its drawn box (merged VisualInstance3D AABBs) blocks sight, collider or not (a curtain, a hedge). It counts as at least 2.5 m tall from its bottom, so a low hedge hides a man behind it. Shots still pass.
 
-7. **Stacked floors.** Sight is flat, so a level with floors above each other gets one node per floor, each at its floor's height with `band_height` set to the distance to the next floor up. Each node then counts only the members standing in its band (`on_my_floor`: from `BAND_BELOW` (0.5 m) under its height to `band_height` over it), darkens only surfaces in that band (the darken pass discards the rest), and hides or shows only units in that band; a unit it hid that leaves the band is shown again for the other floor's node to judge. Eyes are still every living member, so a member upstairs can spot a unit downstairs through a stairwell when `can_see` allows. `band_height` 0 means no limit above or below: the only floor in the level. F7 switches every node in the world together.
+7. **Outdoors** (`darken_floor` off): nothing is baked, no viewports or darken quad are built and doors aren't watched; only step 5 runs. The mode still matters: OFF hides nothing, DIABLO's reach is the light radius, NOX and FOG reach `sight_range`.
+8. **Cinematics.** While `CinematicDirector.is_active()` no unit is hidden: every unit this node hid is shown at once and checked again 0.1 s after the scene ends. A stand-in hangs under its unit, so hiding the unit would hide the actor. The floor keeps drawing.
+9. **Stacked floors.** Sight is flat, so a level with floors above each other gets one node per floor, each at its floor's height with `band_height` set to the distance to the next floor up. Each node then counts only the members standing in its band (`on_my_floor`: from `BAND_BELOW` (0.5 m) under its height to `band_height` over it), darkens only surfaces in that band (the darken pass discards the rest), and hides or shows only units in that band; a unit it hid that leaves the band is shown again for the other floor's node to judge. Eyes are still every living member, so a member upstairs can spot a unit downstairs through a stairwell when `can_see` allows. `band_height` 0 means no limit above or below: the only floor in the level. F7 switches every node in the world together.
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
-| Mode | sight_mask.gd:37 `mode` | no (B7 defaults to FOG) |
+| Mode | sight_mask.gd `mode` | no (B7 and goblin_quarry default to FOG) |
 | Occluder cells | sight_mask.gd:51 `_cells`, :52 `_image` | no (re-baked on load) |
 | Seen-before memory and fade | the two state SubViewports (`_state_viewports`, `_front` drawn last) | no |
 | Units this node hid | sight_mask.gd:63 `_hidden` | no |
@@ -45,12 +47,13 @@ It is NOT responsible for:
 - A unit's `visible` is written by this node for units it hid, and only those are restored (`_reveal_all`, on OFF and on exit).
 
 ## Public surface
-- **Calls in:** `on_my_floor(y)`. Placed in a scene; exports `mode`, `center`, `size`, `light_radius`, `sight_range`, `band_height`. Nodes join the `sight_masks` group.
+- **Calls in:** `on_my_floor(y)`. Placed in a scene; exports `mode`, `darken_floor`, `center`, `size`, `light_radius`, `sight_range`, `band_height`. Nodes join the `sight_masks` group.
 - **Signals in:** `SlidingDoor.opened` / `closed` for every door in this node's world.
 - **Input:** F7 (`_unhandled_input`), with one toast, switching every `sight_masks` node in the same world.
 
 ## Depends on
 - `PartyManager.members` (`_member_cells`)
+- `CinematicDirector.is_active` (`_process`)
 - `UnitQuery.all_units` and `LineOfSight.can_see` (`_update_units`)
 - `SightTags` groups (`_bake`, `can_see`)
 - physics `intersect_shape` on the area's World3D (`_bake`)

@@ -24,6 +24,14 @@ extends Node3D
 ## there, and hides only the units standing there. F7 cycles every node in
 ## the world together.
 ##
+## Outdoors, set `darken_floor` off: nothing is baked or drawn, and the
+## node only hides the units the party cannot see (as Larian's games do
+## outdoors). The flat grid can't say what a hillside hides; LineOfSight
+## can.
+##
+## While a cinematic plays, no unit is hidden: a scene's stand-ins hang
+## under their units, and the director owns what is shown.
+##
 ## Modes (F7 cycles them while playing):
 ## - OFF: nothing darkened, nothing hidden.
 ## - DIABLO: a soft light around each member; everything else is black.
@@ -52,6 +60,9 @@ const BAND_BELOW := 0.5
 		mode = value
 		if is_node_ready():
 			_apply_mode()
+## Darken the floor out of sight. Off for outdoor areas: units are still
+## hidden, the ground is left as it is.
+@export var darken_floor := true
 @export var center := Vector2.ZERO
 @export var size := Vector2(20.0, 20.0)
 ## DIABLO's light radius, in metres.
@@ -97,6 +108,10 @@ var _baked := false
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	_build_toast()
+	if not darken_floor:
+		_apply_mode()
+		return
 	_grid = Vector2i(ceili(size.x / CELL), ceili(size.y / CELL))
 	_origin = center - Vector2(_grid) * CELL * 0.5
 	_cells.resize(_grid.x * _grid.y)
@@ -104,7 +119,6 @@ func _ready() -> void:
 	_seed_image = Image.create(_grid.x, _grid.y, false, Image.FORMAT_R8)
 	_occluder_texture = ImageTexture.create_from_image(_image)
 	_build_passes()
-	_build_toast()
 	_apply_mode()
 	# Physics knows the level's colliders only after a physics frame.
 	await get_tree().physics_frame
@@ -136,8 +150,21 @@ func _process(delta: float) -> void:
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.visible = _toast_time > 0.0
-	if mode == Mode.OFF or not _baked:
+	if mode == Mode.OFF:
 		return
+	if darken_floor and _baked:
+		_draw_floor(delta)
+	if CinematicDirector.is_active():
+		_reveal_all()
+		_check_timer = 0.0
+		return
+	_check_timer -= delta
+	if _check_timer <= 0.0:
+		_check_timer = UNIT_CHECK
+		_update_units()
+
+
+func _draw_floor(delta: float) -> void:
 	# Sight asked for last frame has drawn by now. (A state drawn in the
 	# same frame as sight may read the sight before; the next one catches up.)
 	_sight_drawn = _sight_drawn or _sight_asked
@@ -150,10 +177,6 @@ func _process(delta: float) -> void:
 		_sight_asked = true
 		_settle = FADE + 0.2
 	_draw_state(delta)
-	_check_timer -= delta
-	if _check_timer <= 0.0:
-		_check_timer = UNIT_CHECK
-		_update_units()
 
 
 # --- The grid ----------------------------------------------------------
@@ -364,11 +387,13 @@ func _add_rect(viewport: SubViewport, material: ShaderMaterial) -> void:
 
 
 func _apply_mode() -> void:
+	_check_timer = 0.0
+	if mode == Mode.OFF:
+		_reveal_all()
 	if _darken == null:
 		return
 	_darken.visible = mode != Mode.OFF
 	if mode == Mode.OFF:
-		_reveal_all()
 		return
 	var radius := light_radius if mode == Mode.DIABLO else sight_range
 	_sight_material.set_shader_parameter("radius", radius / CELL)
@@ -384,7 +409,6 @@ func _apply_mode() -> void:
 			_darken_material.set_shader_parameter("unseen_dark", 1.0)
 			_darken_material.set_shader_parameter("remembered_dark", 0.5)
 	_last_members = PackedVector2Array()
-	_check_timer = 0.0
 
 
 func _build_toast() -> void:
