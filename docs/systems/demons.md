@@ -40,7 +40,7 @@ Owns which demons the player has recruited (stock), which species are registered
 - Demons have no identity beyond the OwnedDemon object; no id field (owned_demon.gd:19-29).
 
 ## Lifecycle
-Autoloads, permanent. New game: `load_state({})` clears both (save_manager.gd:540-627). Summon: summon_demon_effect.gd:29-76 sets `has_been_summoned` (:76). Death in combat: `is_dead = true`, not released (unit_combat.gd:1498-1502 (`_die`)). Travel: fielded demons synced and expired (world_manager.gd:1169-1175). Fusion: release + recruit then cutscene (fusion_ritual.gd:97-103). Save/load: five fields per demon; load emits nothing for the roster (:141-155).
+Autoloads, permanent. New game: `load_state({})` clears both (save_manager.gd:540-627). Summon: summon_demon_effect.gd:29-76 sets `has_been_summoned` (:76). The summon ability (`summon_demon_template.tres`) waits for impact: its `cast_vfx` draws a SummonCircle seal at the target (`summon_circle_step.gd`, `summon_circle.gd` + `.gdshader`, art in `assets/vfx/summon_seals/`, Mathers 1889 Pentacles of Mars, public domain), and the demon appears when the seal flares (~1.3 s, then ImpactSignalStep). The circle fades and frees itself. Death in combat: `is_dead = true`, not released (unit_combat.gd:1498-1502 (`_die`)). Travel: fielded demons synced and expired (world_manager.gd:1169-1175). Fusion: release + recruit then cutscene (fusion_ritual.gd:97-103). Save/load: five fields per demon; load emits nothing for the roster (:141-155).
 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
