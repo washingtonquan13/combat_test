@@ -28,7 +28,7 @@ It is NOT responsible for:
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
-| Mode | sight_mask.gd:37 `mode` | no (scene default DIABLO) |
+| Mode | sight_mask.gd:37 `mode` | no (B7 defaults to FOG) |
 | Occluder cells | sight_mask.gd:51 `_cells`, :52 `_image` | no (re-baked on load) |
 | Seen-before memory | the memory SubViewport's texture | no |
 | Units this node hid | sight_mask.gd:63 `_hidden` | no |
