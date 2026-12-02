@@ -1,7 +1,7 @@
 class_name PersonalComputer
 extends ScreenProp
 ## Someone's own computer: a colour monitor showing a late-90s desktop
-## (DesktopOs) with their mail and personal log. The shelter's own systems
+## (DesktopOs) with their mail, personal log, files, recycling and a game. The shelter's own systems
 ## are green text Terminals; a PC is what a resident bought for themselves.
 ##
 ## It is off until first used. Sitting down powers it on (a self test, a
@@ -31,6 +31,10 @@ extends ScreenProp
 @export var machine_label: String = ""
 @export var mail: Array[PcDocument] = []
 @export var log_entries: Array[PcDocument] = []
+## What the Files window opens on: folders and files. Empty: no files.
+@export var files: PcFolder
+## What sits in the Recycling: shown only, nothing deletes or restores.
+@export var recycling: PcFolder
 ## The clock's time at power-on, in minutes after midnight (a placeholder
 ## until the game keeps time).
 @export var clock_start_minutes: int = 22 * 60 + 47
@@ -64,7 +68,7 @@ var _hack_locked := false
 
 func _setup_page() -> void:
 	_desktop = _viewport.get_node("DesktopOs") as DesktopOs
-	_desktop.setup(os_name, machine_label, mail, log_entries, clock_start_minutes)
+	_desktop.setup(os_name, machine_label, mail, log_entries, clock_start_minutes, files, recycling)
 	_desktop.set_login(user_name, password, _was_unlocked())
 	_desktop.log_off_requested.connect(step_away)
 	_desktop.logged_in.connect(_on_logged_in)
@@ -76,7 +80,7 @@ func _setup_page() -> void:
 
 
 func _show_idle() -> void:
-	_desktop.close_menu()
+	_desktop.go_idle()
 
 
 func _show_content() -> void:

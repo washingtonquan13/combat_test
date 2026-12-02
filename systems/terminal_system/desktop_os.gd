@@ -24,10 +24,14 @@ extends Control
 ## a loss after it. What starts a hack is
 ## outside the screen: the bypass is the player's, not the machine's.
 ##
-## The desktop has an icon per app (Mail, Personal Log) and a bar along
-## the top: the Halcyon menu (it drops down), a button per open window and
-## the clock. Both apps are one ReaderWindow: a list of PcDocuments and the
-## selected one's text, with its close box at the left of its title bar.
+## The desktop has an icon per app (Mail, Personal Log, Files, Recycling,
+## Mothlight) and a bar along the top: the Halcyon menu (it drops down), a
+## button per open window and the clock. Every window is a DeskWindow, with
+## its close box at the left of its title bar. Mail and Personal Log are
+## ReaderWindows: a list of PcDocuments and the selected one's text. Files
+## walks a PcFolder (FolderWindow) and opens a file in the one FileWindow.
+## The Recycling is a FolderWindow over its own folder: it only shows, as
+## nothing here deletes. Mothlight is a small game (MothlightWindow).
 ##
 ## It is laid out on a 640 x 480 grid and scaled up to fill the viewport
 ## with nearest filtering, so the pixel font and the bevels stay crisp.
@@ -80,6 +84,10 @@ const SAFE := 20
 const MENU_WIDTH := 170
 const MENU_ITEM_HEIGHT := 30
 const MENU_RULE := 8
+## How far apart the desktop icons stand, top to top.
+const ICON_PITCH := 84
+## A bar button's width while there is room; more windows share the bar.
+const TASK_BUTTON_WIDTH := 136.0
 ## How long the splash shows, and the busy cursor after it.
 const SPLASH_TIME := 2.4
 const BUSY_TIME := 0.7
@@ -92,6 +100,9 @@ var os_name := "Halcyon 99"
 var machine_label := ""
 var mail: Array[PcDocument] = []
 var log_entries: Array[PcDocument] = []
+## What the Files window opens on, and what the Recycling holds.
+var files: PcFolder = null
+var recycling: PcFolder = null
 ## The clock's time at power-on, in minutes after midnight. A placeholder
 ## until the game has a clock of its own.
 var clock_start_minutes := 22 * 60 + 47
@@ -132,6 +143,12 @@ var _menu: Control
 var _cursor: PageCursor
 var _mail_window: ReaderWindow
 var _log_window: ReaderWindow
+var _files_window: FolderWindow
+var _recycling_window: FolderWindow
+var _file_window: FileWindow
+## The folder window the open file came from.
+var _file_opener: FolderWindow
+var _game_window: MothlightWindow
 
 
 func _ready() -> void:
@@ -174,15 +191,17 @@ func _ready() -> void:
 ## Fills in what the desktop shows. Called by PersonalComputer before
 ## anything is drawn.
 func setup(name_of_os: String, label: String, mail_docs: Array[PcDocument],
-		log_docs: Array[PcDocument], clock_minutes: int) -> void:
+		log_docs: Array[PcDocument], clock_minutes: int, file_tree: PcFolder = null,
+		recycled: PcFolder = null) -> void:
 	os_name = name_of_os
 	machine_label = label
 	mail = mail_docs
 	log_entries = log_docs
 	clock_start_minutes = clock_minutes
+	files = file_tree
+	recycling = recycled
 	if is_node_ready():
-		_mail_window.set_documents(mail, true)
-		_log_window.set_documents(log_entries, false)
+		_fill_windows()
 		(_splash.get_node("Name") as Label).text = os_name
 
 
@@ -295,9 +314,29 @@ func skip() -> void:
 			_go(Stage.LOGIN)
 
 
+## The menu opening stops anything running (the game pauses): the menu's
+## buttons never take the keyboard, so nothing else would notice.
+func _on_start_toggled(on: bool) -> void:
+	_menu.visible = on
+	if on:
+		for window in _windows():
+			window.go_idle()
+		# The menu's buttons never take focus, so whatever had the keys
+		# would still answer them (Space would resume the game) under it.
+		get_viewport().gui_release_focus()
+
+
 func close_menu() -> void:
 	_menu.visible = false
 	_start_button.set_pressed_no_signal(false)
+
+
+## The player got up: the menu shuts and anything running stops (the game
+## pauses). The desktop is otherwise left as it was.
+func go_idle() -> void:
+	close_menu()
+	for window in _windows():
+		window.go_idle()
 
 
 func _go(next: Stage) -> void:
@@ -360,7 +399,7 @@ func _input(event: InputEvent) -> void:
 		close_menu()
 	# A click on a window brings it to the front.
 	for i in range(_windows_layer.get_child_count() - 1, -1, -1):
-		var window := _windows_layer.get_child(i) as ReaderWindow
+		var window := _windows_layer.get_child(i) as DeskWindow
 		if window.visible and Rect2(window.position, window.size).has_point(at):
 			_raise(window)
 			break
@@ -587,33 +626,50 @@ func _build_desk() -> void:
 	wallpaper.gui_input.connect(_on_wallpaper_input)
 	_desk.add_child(wallpaper)
 
-	# Clear of the icon column, and staggered so both title bars show.
-	_mail_window = ReaderWindow.new("Mail", true, _close_icon())
+	# Clear of the icon column, and staggered so every title bar shows.
+	_mail_window = ReaderWindow.new("Mail", true)
 	_mail_window.position = Vector2(150, BAR_HEIGHT + 16)
-	_log_window = ReaderWindow.new("Personal Log", false, _close_icon())
-	_log_window.position = Vector2(170, BAR_HEIGHT + 48)
+	_log_window = ReaderWindow.new("Personal Log", false)
+	_log_window.position = Vector2(166, BAR_HEIGHT + 44)
+	_files_window = FolderWindow.new("Files")
+	_files_window.position = Vector2(158, BAR_HEIGHT + 30)
+	_files_window.open_file.connect(_open_file)
+	_recycling_window = FolderWindow.new("Recycling", "Emptied every Sunday.")
+	_recycling_window.position = Vector2(176, BAR_HEIGHT + 60)
+	_recycling_window.open_file.connect(_open_file)
+	_file_window = FileWindow.new()
+	_file_window.position = Vector2(212, BAR_HEIGHT + 64)
+	_file_window.back_requested.connect(_on_file_back)
+	_game_window = MothlightWindow.new()
+	_game_window.position = Vector2(184, BAR_HEIGHT + 6)
 
-	var mail_icon := DesktopIcon.new("Mail", DesktopIcon.Kind.MAIL)
-	mail_icon.position = Vector2(SAFE - 8, BAR_HEIGHT + 14)
-	mail_icon.activated.connect(_open.bind(_mail_window))
-	var log_icon := DesktopIcon.new("Personal Log", DesktopIcon.Kind.LOG)
-	log_icon.position = Vector2(SAFE - 8, BAR_HEIGHT + 14 + 84)
-	log_icon.activated.connect(_open.bind(_log_window))
-	_icons = [mail_icon, log_icon]
-	for icon in _icons:
+	var apps := [
+		["Mail", DesktopIcon.Kind.MAIL, null, _mail_window],
+		["Personal Log", DesktopIcon.Kind.LOG, null, _log_window],
+		["Files", DesktopIcon.Kind.PICTURE, PcIcons.get_picture(PcIcons.Picture.FOLDER), _files_window],
+		["Recycling", DesktopIcon.Kind.PICTURE, PcIcons.get_picture(PcIcons.Picture.RECYCLING), _recycling_window],
+		["Mothlight", DesktopIcon.Kind.PICTURE, PcIcons.get_picture(PcIcons.Picture.MOTHLIGHT), _game_window],
+	]
+	_icons = []
+	for i in apps.size():
+		var app: Array = apps[i]
+		var icon := DesktopIcon.new(app[0], app[1], app[2])
+		icon.position = Vector2(SAFE - 8, BAR_HEIGHT + 10 + i * ICON_PITCH)
+		icon.activated.connect(_open.bind(app[3]))
 		icon.picked.connect(_pick_icon.bind(icon))
 		_desk.add_child(icon)
+		_icons.append(icon)
 
 	_windows_layer = Control.new()
 	_windows_layer.size = DESIGN
 	_windows_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_desk.add_child(_windows_layer)
-	for window: ReaderWindow in [_mail_window, _log_window]:
+	for window: DeskWindow in [_mail_window, _log_window, _files_window, _recycling_window,
+			_file_window, _game_window]:
 		window.visible = false
 		window.closed.connect(_on_window_closed.bind(window))
 		_windows_layer.add_child(window)
-	_mail_window.set_documents(mail, true)
-	_log_window.set_documents(log_entries, false)
+	_fill_windows()
 
 	_build_bar()
 	_build_menu()
@@ -635,7 +691,7 @@ func _build_bar() -> void:
 	_start_button.focus_mode = Control.FOCUS_NONE
 	_start_button.position = Vector2(SAFE, 4)
 	_start_button.size = Vector2(112, inner)
-	_start_button.toggled.connect(func(on: bool): _menu.visible = on)
+	_start_button.toggled.connect(_on_start_toggled)
 	_bar.add_child(_start_button)
 
 	var clock_width := 96.0
@@ -654,6 +710,22 @@ func _build_bar() -> void:
 	_bar.add_child(_clock)
 
 
+func _fill_windows() -> void:
+	_mail_window.set_documents(mail, true)
+	_log_window.set_documents(log_entries, false)
+	_files_window.set_folder(files)
+	_recycling_window.set_folder(recycling)
+
+
+## Every window on the desk, open or not.
+func _windows() -> Array[DeskWindow]:
+	var all: Array[DeskWindow] = []
+	if _windows_layer:
+		for child in _windows_layer.get_children():
+			all.append(child as DeskWindow)
+	return all
+
+
 func _build_menu() -> void:
 	_menu = StartMenu.new()
 	var items := VBoxContainer.new()
@@ -662,6 +734,9 @@ func _build_menu() -> void:
 	_menu.add_child(items)
 	var entries := [["Mail", _open.bind(_mail_window)],
 		["Personal Log", _open.bind(_log_window)],
+		["Files", _open.bind(_files_window)],
+		["Recycling", _open.bind(_recycling_window)],
+		["Mothlight", _open.bind(_game_window)],
 		["Log Off", _on_log_off]]
 	for entry in entries:
 		if entry[0] == "Log Off":
@@ -703,14 +778,14 @@ func _pick_icon(chosen: DesktopIcon) -> void:
 
 
 func _on_log_off() -> void:
-	for window: ReaderWindow in [_mail_window, _log_window]:
+	for window in _windows():
 		if window.visible:
 			_on_window_closed(window)
 	_go(Stage.LOGIN)
 	log_off_requested.emit()
 
 
-func _open(window: ReaderWindow) -> void:
+func _open(window: DeskWindow) -> void:
 	if not window.visible:
 		window.visible = true
 		var button := Button.new()
@@ -719,29 +794,66 @@ func _open(window: ReaderWindow) -> void:
 		button.theme_type_variation = &"TaskButton"
 		button.focus_mode = Control.FOCUS_NONE
 		button.clip_text = true
-		button.custom_minimum_size = Vector2(136, 0)
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.pressed.connect(func():
 			window.visible = true
 			_raise(window))
 		_task_buttons.add_child(button)
 		window.task_button = button
+		_fit_task_buttons()
 	_raise(window)
 
 
-func _raise(window: ReaderWindow) -> void:
+## Shows a file from a folder in the viewer, in front.
+func _open_file(doc: PcDocument) -> void:
+	for window in [_files_window, _recycling_window]:
+		if window.visible and doc in window.current().documents:
+			_file_opener = window
+	_file_window.show_document(doc)
+	_open(_file_window)
+
+
+## Backspace in the viewer goes back to the folder the file came from.
+func _on_file_back() -> void:
+	if _file_opener == null:
+		return
+	if _file_opener.visible:
+		_raise(_file_opener)
+	else:
+		_open(_file_opener)
+
+
+## The bar's buttons share its width, each at most TASK_BUTTON_WIDTH wide.
+func _fit_task_buttons() -> void:
+	var buttons: Array[Button] = []
+	for child in _task_buttons.get_children():
+		if not child.is_queued_for_deletion():
+			buttons.append(child as Button)
+	if buttons.is_empty():
+		return
+	var gap := _task_buttons.get_theme_constant("separation")
+	var share := floorf((_task_buttons.size.x - gap * (buttons.size() - 1)) / buttons.size())
+	for button in buttons:
+		button.custom_minimum_size.x = minf(TASK_BUTTON_WIDTH, share)
+
+
+func _raise(window: DeskWindow) -> void:
 	_windows_layer.move_child(window, -1)
-	for other: ReaderWindow in [_mail_window, _log_window]:
+	for other in _windows():
 		other.set_active(other == window)
 		if other.task_button:
 			other.task_button.set_pressed_no_signal(other == window)
-	window.focus_list()
+	window.focus_content()
 
 
-func _on_window_closed(window: ReaderWindow) -> void:
+func _on_window_closed(window: DeskWindow) -> void:
 	window.visible = false
+	window.go_idle()
+	window.on_closed()
 	if window.task_button:
 		window.task_button.queue_free()
 		window.task_button = null
+		_fit_task_buttons()
 
 
 func _update_clock() -> void:
@@ -778,6 +890,7 @@ func _make_theme() -> Theme:
 	for state in ["font_color", "font_hover_color", "font_pressed_color",
 			"font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(state, "Button", INK)
+	t.set_color("font_disabled_color", "Button", Color(0.42, 0.42, 0.4))
 	t.set_constant("h_separation", "Button", 4)
 
 	# A bar button whose window is in front sits pushed in on a pale green
@@ -936,17 +1049,6 @@ func _scroll_arrow(up: bool) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-## The close box's mark: a cross two pixels thick.
-func _close_icon() -> Texture2D:
-	var image := Image.create_empty(10, 10, false, Image.FORMAT_RGBA8)
-	for i in 10:
-		for j in [i, 9 - i]:
-			image.set_pixel(i, j, INK)
-			if i < 9:
-				image.set_pixel(i + 1, j, INK)
-	return ImageTexture.create_from_image(image)
-
-
 # --- Parts ------------------------------------------------------------------
 
 ## The log-on dialog: a raised box with a title band like a window's.
@@ -1008,13 +1110,16 @@ class SplashPage extends Control:
 class DesktopIcon extends Control:
 	signal activated
 	signal picked
-	enum Kind { MAIL, LOG }
+	## MAIL and LOG are drawn here; PICTURE draws `picture` (from PcIcons).
+	enum Kind { MAIL, LOG, PICTURE }
 	var kind: Kind
 	var label: String
+	var picture: Texture2D
 
-	func _init(text: String, of_kind: Kind) -> void:
+	func _init(text: String, of_kind: Kind, drawn: Texture2D = null) -> void:
 		label = text
 		kind = of_kind
+		picture = drawn
 		size = Vector2(124, 72)
 		focus_mode = Control.FOCUS_CLICK
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1040,10 +1145,13 @@ class DesktopIcon extends Control:
 
 	func _draw() -> void:
 		var at := Vector2(size.x * 0.5 - 16, 4)
-		if kind == Kind.MAIL:
-			_draw_envelope(at)
-		else:
-			_draw_notebook(at)
+		match kind:
+			Kind.MAIL:
+				_draw_envelope(at)
+			Kind.LOG:
+				_draw_notebook(at)
+			Kind.PICTURE:
+				draw_texture(picture, at)
 		if selected:
 			# A selected icon is tinted, as if seen through the selection.
 			draw_rect(Rect2(at, Vector2(32, 32)), Color(DesktopOs.SELECT, 0.45))
@@ -1091,64 +1199,22 @@ class StartMenu extends Panel:
 
 
 ## A window listing PcDocuments: their titles on the left, the picked one's
-## text on the right. Dragged by its title bar; closed by the box at the
-## bar's left end.
-class ReaderWindow extends Panel:
-	signal closed
+## text on the right (Mail and Personal Log).
+class ReaderWindow extends DeskWindow:
 	const SIZE := Vector2(440, 320)
-	const TITLE_HEIGHT := 24
-	const CLOSE_SIZE := 18
-	var title: String
 	var is_mail: bool
-	var task_button: Button = null
-	var _active := true
 	var _list: ItemList
 	var _text: RichTextLabel
 	var _docs: Array[PcDocument] = []
-	var _grab := Vector2.ZERO
-	var _dragging := false
-	var _title_bar: Control
 
-	func _init(window_title: String, mail_window: bool, close_icon: Texture2D) -> void:
-		title = window_title
+	func _init(window_title: String, mail_window: bool) -> void:
+		super(window_title, SIZE)
 		is_mail = mail_window
-		size = SIZE
-		var frame := BevelBox.new()
-		frame.double = true
-		add_theme_stylebox_override("panel", frame)
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-		_title_bar = Control.new()
-		_title_bar.position = Vector2(3, 3)
-		_title_bar.size = Vector2(SIZE.x - 6, TITLE_HEIGHT)
-		_title_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-		_title_bar.draw.connect(_draw_title)
-		_title_bar.gui_input.connect(_on_title_input)
-		add_child(_title_bar)
-
-		var close := Button.new()
-		close.icon = close_icon
-		close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		close.focus_mode = Control.FOCUS_NONE
-		var tight := BevelBox.new()
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-			tight.set_content_margin(side, 0)
-		var tight_pushed := tight.duplicate() as BevelBox
-		tight_pushed.sunken = true
-		for state in ["normal", "hover", "disabled"]:
-			close.add_theme_stylebox_override(state, tight)
-		close.add_theme_stylebox_override("pressed", tight_pushed)
-		close.add_theme_stylebox_override("hover_pressed", tight_pushed)
-		var inset := (TITLE_HEIGHT - CLOSE_SIZE) / 2
-		close.position = Vector2(inset, inset)
-		close.size = Vector2(CLOSE_SIZE, CLOSE_SIZE)
-		close.pressed.connect(func(): closed.emit())
-		_title_bar.add_child(close)
-
+		var r := content_rect()
 		var list_width := 176.0
 		_list = ItemList.new()
-		_list.position = Vector2(7, TITLE_HEIGHT + 8)
-		_list.size = Vector2(list_width, SIZE.y - TITLE_HEIGHT - 15)
+		_list.position = r.position
+		_list.size = Vector2(list_width, r.size.y)
 		_list.item_selected.connect(_show)
 		add_child(_list)
 
@@ -1156,8 +1222,8 @@ class ReaderWindow extends Panel:
 		_text.bbcode_enabled = true
 		_text.scroll_active = true
 		_text.selection_enabled = false
-		_text.position = Vector2(list_width + 12, TITLE_HEIGHT + 8)
-		_text.size = Vector2(SIZE.x - list_width - 19, SIZE.y - TITLE_HEIGHT - 15)
+		_text.position = r.position + Vector2(list_width + 5, 0)
+		_text.size = Vector2(r.size.x - list_width - 5, r.size.y)
 		add_child(_text)
 
 	func set_documents(docs: Array[PcDocument], mail_window: bool) -> void:
@@ -1173,21 +1239,11 @@ class ReaderWindow extends Panel:
 			_text.text = "No messages." if mail_window else "No entries."
 
 	func set_active(on: bool) -> void:
-		_active = on
-		_title_bar.queue_redraw()
-		if on:
-			_list.remove_theme_stylebox_override("selected")
-			_list.remove_theme_stylebox_override("selected_focus")
-			_list.remove_theme_color_override("font_selected_color")
-		else:
-			var idle := StyleBoxFlat.new()
-			idle.bg_color = DesktopOs.TITLE_IDLE_B
-			_list.add_theme_stylebox_override("selected", idle)
-			_list.add_theme_stylebox_override("selected_focus", idle)
-			_list.add_theme_color_override("font_selected_color", DesktopOs.INK)
+		super.set_active(on)
+		DeskWindow.dim_selection(_list, not on)
 
 	## Gives the list the keyboard, so the arrow keys move through it.
-	func focus_list() -> void:
+	func focus_content() -> void:
 		_list.grab_focus()
 
 	func _show(index: int) -> void:
@@ -1199,36 +1255,6 @@ class ReaderWindow extends Panel:
 			head = "%s\n%s\n\n" % [doc.date, doc.title] if doc.date else "%s\n\n" % doc.title
 		_text.text = head + doc.body
 		_text.scroll_to_line(0)
-
-	func _draw_title() -> void:
-		# A flat band with the close box and the title, lit while the window
-		# is the one in front.
-		var r := Rect2(Vector2.ZERO, _title_bar.size)
-		var a := DesktopOs.TITLE_A if _active else DesktopOs.TITLE_IDLE_A
-		var b := DesktopOs.TITLE_B if _active else DesktopOs.TITLE_IDLE_B
-		_title_bar.draw_rect(r, a)
-		var font := _title_bar.get_theme_default_font()
-		var colour := Color.WHITE if _active else Color(0.86, 0.86, 0.84)
-		var baseline := (TITLE_HEIGHT + font.get_ascent(DesktopOs.FONT_SIZE) - font.get_descent(DesktopOs.FONT_SIZE)) * 0.5
-		var text_x := float(TITLE_HEIGHT + 4)
-		_title_bar.draw_string(font, Vector2(text_x, baseline), title, HORIZONTAL_ALIGNMENT_LEFT, -1, DesktopOs.FONT_SIZE, colour)
-		# A lit edge along the bottom of the band.
-		_title_bar.draw_rect(Rect2(0, r.end.y - 2, r.size.x, 2), b)
-
-	func _on_title_input(event: InputEvent) -> void:
-		var press := event as InputEventMouseButton
-		if press and press.button_index == MOUSE_BUTTON_LEFT:
-			_dragging = press.pressed
-			_grab = press.position
-			return
-		var motion := event as InputEventMouseMotion
-		if motion and _dragging:
-			# Wholly on the desk, under the bar and clear of the glass's curved
-			# edge, so the close box and the text are always in sight.
-			var low := Vector2(DesktopOs.SAFE, DesktopOs.BAR_HEIGHT + 4)
-			# The far corners round in deepest, so the bottom right keeps more.
-			var high := DesktopOs.DESIGN - Vector2.ONE * (DesktopOs.SAFE + 8) - size
-			position = (position + motion.position - _grab).clamp(low, high)
 
 
 ## The top bar's box: chrome with a light top edge and a dark rule along

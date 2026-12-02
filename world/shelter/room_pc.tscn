@@ -1,7 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="PackedScene" path="res://systems/terminal_system/personal_computer.tscn" id="1_pc"]
 [ext_resource type="Script" path="res://systems/terminal_system/pc_document.gd" id="2_doc"]
+[ext_resource type="Script" path="res://systems/terminal_system/pc_folder.gd" id="3_folder"]
 
 [sub_resource type="Resource" id="mail_bulletin"]
 script = ExtResource("2_doc")
@@ -35,7 +36,7 @@ sender = "Ines Varga (B7-05)"
 date = "11/30"
 body = "If my cat turns up in your room again, just shut him in and knock. I'm on the late shift all week.
 
-He comes when you say his name. He also answers to the password on my machine, which is the same thing. Don't tell anyone that."
+He comes when you say his name. So does my machine, if you type it. Don't tell anyone."
 
 [sub_resource type="Resource" id="log_sleep"]
 script = ExtResource("2_doc")
@@ -45,8 +46,104 @@ body = "Couldn't sleep again. The vent over the bed rattles every time the lift 
 
 Someone on Floor 1 says the air up top is fine now. Nobody else will say it out loud."
 
+[sub_resource type="Resource" id="file_todo"]
+script = ExtResource("2_doc")
+title = "To do"
+body = "- Gloves (right hand)
+- Ask Floor office about the vent
+- Give Varga back her tin opener
+- Sleep"
+
+[sub_resource type="Resource" id="file_drill"]
+script = ExtResource("2_doc")
+title = "Fire drill"
+date = "12/01"
+body = "When the bell goes three times, leave your door open and go to the stairwell. Do not use the lift. Do not go up past B5.
+
+Wait on the landing for your floor warden to count you. If your warden isn't there, count yourself."
+
+[sub_resource type="Resource" id="file_ration"]
+script = ExtResource("2_doc")
+title = "Ration card"
+date = "11/24"
+body = "B7-04, one adult.
+
+Week 47: flour 1, lentils 2, oil 1, tea 1.
+Week 48: flour 1, lentils 2, tinned fish 1, tea 1 (struck)."
+
+[sub_resource type="Resource" id="file_letter"]
+script = ExtResource("2_doc")
+title = "Unsent"
+date = "10/02"
+body = "I keep starting this. The short version is that I'm fine and the food is dull and the ceiling is low.
+
+They say letters go up with the supply run. I've never seen the supply run. I'll keep this one here until I do."
+
+[sub_resource type="Resource" id="file_stew"]
+script = ExtResource("2_doc")
+title = "Lentil stew"
+body = "Lentils, two cups. Whatever oil is left. Salt if anyone has it.
+
+Boil until it stops looking like lentils. Tell everyone it's soup."
+
+[sub_resource type="Resource" id="bin_complaint"]
+script = ExtResource("2_doc")
+title = "Complaint"
+date = "11/27"
+body = "To the B7 floor office,
+
+I am writing for the fourth time about the vent over my bed. Some nights it sounds like something walking about in there. I would like to know whose job"
+
+[sub_resource type="Resource" id="bin_rota"]
+script = ExtResource("2_doc")
+title = "Old rota"
+date = "11/28"
+body = "Pump room: B6 Maintenance + B7-04
+Filters: B7-02
+Laundry: B7-05 (swap with anyone, ask)
+
+Superseded. See the new one."
+
+[sub_resource type="Resource" id="bin_untitled"]
+script = ExtResource("2_doc")
+title = "Untitled"
+date = "11/30"
+body = "Do not write passwords down."
+
+[sub_resource type="Resource" id="folder_shelter"]
+script = ExtResource("3_folder")
+name = "Shelter"
+folders = Array[ExtResource("3_folder")]([])
+documents = Array[ExtResource("2_doc")]([SubResource("file_drill"), SubResource("file_ration")])
+
+[sub_resource type="Resource" id="folder_letters"]
+script = ExtResource("3_folder")
+name = "Letters"
+folders = Array[ExtResource("3_folder")]([])
+documents = Array[ExtResource("2_doc")]([SubResource("file_letter")])
+
+[sub_resource type="Resource" id="folder_recipes"]
+script = ExtResource("3_folder")
+name = "Recipes"
+folders = Array[ExtResource("3_folder")]([])
+documents = Array[ExtResource("2_doc")]([SubResource("file_stew")])
+
+[sub_resource type="Resource" id="folder_root"]
+script = ExtResource("3_folder")
+name = "Files"
+folders = Array[ExtResource("3_folder")]([SubResource("folder_shelter"), SubResource("folder_letters"), SubResource("folder_recipes")])
+documents = Array[ExtResource("2_doc")]([SubResource("file_todo")])
+
+[sub_resource type="Resource" id="folder_bin"]
+script = ExtResource("3_folder")
+name = "Recycling"
+folders = Array[ExtResource("3_folder")]([])
+documents = Array[ExtResource("2_doc")]([SubResource("bin_complaint"), SubResource("bin_rota"), SubResource("bin_untitled")])
+
 [node name="RoomPc" instance=ExtResource("1_pc")]
 machine_label = "B7-04"
 user_name = "Resident"
 mail = Array[ExtResource("2_doc")]([SubResource("mail_varga"), SubResource("mail_floor1"), SubResource("mail_rota"), SubResource("mail_bulletin")])
 log_entries = Array[ExtResource("2_doc")]([SubResource("log_sleep")])
+files = SubResource("folder_root")
+recycling = SubResource("folder_bin")
