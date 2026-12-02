@@ -3,8 +3,8 @@ extends Node3D
 ## A summoning seal drawn on the ground: five layered rings from
 ## assets/vfx/summon_seals/ (border, band, star, sigils, centre), each its
 ## own flat quad so it can spin on its own. The rings inscribe one after
-## another, the band and sigils spin opposite ways while their sectors
-## light up in turn, the whole seal flares, holds, then fades and frees
+## another, the outer ring and the inner figure turn opposite ways as two
+## pieces while the lettering lights up in turn, the whole seal flares, holds, then fades and frees
 ## itself. SummonCircleStep spawns it and waits for `flared`, which is
 ## when the summon appears.
 
@@ -24,12 +24,16 @@ var hold_time: float = 1.2
 var fade_time: float = 0.6
 
 # Per layer: start of its inscribe (fraction of draw_time), spin rad/s, sectors lit in turn.
+# Two moving parts: the outer ring (circles + lettering) turns one way, the
+# inner figure (star, sigils, centre) the other, each as one piece.
+const OUTER_SPIN := 0.3
+const INNER_SPIN := -0.25
 const SPEC := {
-	"border": [0.0, 0.0, 0],
-	"band": [0.15, 0.35, 12],
-	"star": [0.35, -0.2, 0],
-	"sigils": [0.5, 0.5, 8],
-	"centre": [0.65, 0.0, 0],
+	"border": [0.0, OUTER_SPIN, 0],
+	"band": [0.15, OUTER_SPIN, 12],
+	"star": [0.35, INNER_SPIN, 0],
+	"sigils": [0.5, INNER_SPIN, 0],
+	"centre": [0.65, INNER_SPIN, 0],
 }
 
 var _quads := {}
