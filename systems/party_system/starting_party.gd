@@ -22,13 +22,10 @@ const INNATE_ABILITIES: Array[String] = [
 ]
 ## These come with an advantage, and the leader hasn't got it.
 const ADVANTAGE_ABILITIES: Array[String] = ["cling"]
-## What the character starts wearing: the shelter resident's clothes (one
-## item: jacket, tee, belt, jeans and sneakers) and the weapon sets.
+## What the character starts wearing: only the shelter resident's clothes
+## (one item: jacket, tee, belt, jeans and sneakers). No weapons.
 const WORN := {
 	EquipSlot.Slot.CHEST_ARMOR: "navy_bomber",
-	EquipSlot.Slot.SET_1_MAIN_HAND: "iron_sword",
-	EquipSlot.Slot.SET_1_OFF_HAND: "wooden_shield",
-	EquipSlot.Slot.SET_2_MAIN_HAND: "longbow",
 }
 
 
