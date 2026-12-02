@@ -165,3 +165,4 @@ script = ExtResource("17_sight")
 mode = 3
 center = Vector2(0, -1.15)
 size = Vector2(51, 34.9)
+persistent_id = &"sight"

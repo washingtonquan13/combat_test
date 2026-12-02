@@ -32,13 +32,15 @@ It is NOT responsible for:
 7. **Outdoors** (`darken_floor` off): nothing is baked, no viewports or darken quad are built and doors aren't watched; only step 5 runs. The mode still matters: OFF hides nothing, DIABLO's reach is the light radius, NOX and FOG reach `sight_range`.
 8. **Cinematics.** While `CinematicDirector.is_active()` no unit is hidden: every unit this node hid is shown at once and checked again 0.1 s after the scene ends. A stand-in hangs under its unit, so hiding the unit would hide the actor. The floor keeps drawing.
 9. **Stacked floors.** Sight is flat, so a level with floors above each other gets one node per floor, each at its floor's height with `band_height` set to the distance to the next floor up. Each node then counts only the members standing in its band (`on_my_floor`: from `BAND_BELOW` (0.5 m) under its height to `band_height` over it), darkens only surfaces in that band (the darken pass discards the rest), and hides or shows only units in that band; a unit it hid that leaves the band is shown again for the other floor's node to judge. Eyes are still every living member, so a member upstairs can spot a unit downstairs through a stairwell when `can_see` allows. `band_height` 0 means no limit above or below: the only floor in the level. F7 switches every node in the world together.
+10. **Saving memory.** With `persistent_id` set (B7: `sight`), WorldManager saves the node like any persistent entity. `save_state` reads the seen channel (B) back from the front state viewport, one byte per cell, deflated (B7: about 250 bytes), with the grid size; nothing is saved when nothing has been seen or `darken_floor` is off. `load_state` runs before `_ready` and holds the memory until `_ready` fills `_seed_image` from it, so the first draw starts from it already faded in. A memory saved for a different grid size is dropped.
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
 | Mode | sight_mask.gd `mode` | no (B7 and goblin_quarry default to FOG) |
 | Occluder cells | sight_mask.gd:51 `_cells`, :52 `_image` | no (re-baked on load) |
-| Seen-before memory and fade | the two state SubViewports (`_state_viewports`, `_front` drawn last) | no |
+| Seen-before memory | the two state SubViewports (`_state_viewports`, `_front` drawn last), channel B | yes, when `persistent_id` is set (AreaState `<area>/<persistent_id>`: `grid`, `seen`) |
+| Lit and fade (R, G) | the same viewports | no (restored memory comes back already faded in) |
 | Units this node hid | sight_mask.gd:63 `_hidden` | no |
 
 ## Derived / cached state
@@ -47,7 +49,7 @@ It is NOT responsible for:
 - A unit's `visible` is written by this node for units it hid, and only those are restored (`_reveal_all`, on OFF and on exit).
 
 ## Public surface
-- **Calls in:** `on_my_floor(y)`. Placed in a scene; exports `mode`, `darken_floor`, `center`, `size`, `light_radius`, `sight_range`, `band_height`. Nodes join the `sight_masks` group.
+- **Calls in:** `on_my_floor(y)`; `save_state()` / `load_state(state)` from WorldManager. Placed in a scene; exports `mode`, `darken_floor`, `persistent_id`, `center`, `size`, `light_radius`, `sight_range`, `band_height`. Nodes join the `sight_masks` group.
 - **Signals in:** `SlidingDoor.opened` / `closed` for every door in this node's world.
 - **Input:** F7 (`_unhandled_input`), with one toast, switching every `sight_masks` node in the same world.
 
@@ -57,6 +59,7 @@ It is NOT responsible for:
 - `UnitQuery.all_units` and `LineOfSight.can_see` (`_update_units`)
 - `SightTags` groups (`_bake`, `can_see`)
 - physics `intersect_shape` on the area's World3D (`_bake`)
+- WorldManager's persistent-node contract and AreaState (saving memory)
 
 ## Assumptions and invariants
 - Sight is 2D at one eye height: one floor per node, stacked floors need a node each with `band_height` set. Anything over 1.5 m blocks (tall furniture blocks sight); anything under it does not.
@@ -67,14 +70,14 @@ It is NOT responsible for:
 - Units and the floor answer to different rules (LineOfSight vs the grid); they agree for walls and doors at eye height and can differ at low cover.
 
 ## Lifecycle
-Built in `_ready`; bakes after two physics frames. Memory starts empty each time the area loads (FOG forgets on travel and load). On exit every unit it hid is shown again.
+Built in `_ready`; bakes after two physics frames. Memory is saved with the area and restored on load and travel when `persistent_id` is set; otherwise it starts empty each time. On exit every unit it hid is shown again.
 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
 | SIGHT-1 | Hidden units keep their collision, so they may still be picked by the mouse | ground_click_target.gd `_unit_under_mouse` | FIXED |
 | SIGHT-2 | Markers that follow units are not checked against hidden units | sight_cone_indicator.gd `_observers` (the only marker drawn for non-party units) | FIXED |
-| SIGHT-3 | Memory is not saved; FOG forgets an area on travel or load | — | NEW |
+| SIGHT-3 | Memory is not saved; FOG forgets an area on travel or load | sight_mask.gd `save_state` / `load_state` | FIXED |
 | SIGHT-4 | Only SlidingDoors re-bake; other moving blockers leave stale cells | sight_mask.gd `_on_door_moved` | NEW |
 | SIGHT-5 | Sight tags change only what the party sees; detection and targeting still use the shot rule, so an enemy behind tagged glass can't notice the party who sees it | detection_manager.gd uses `has_clear_shot` | NEW |
 

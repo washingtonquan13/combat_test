@@ -29,6 +29,10 @@ extends Node3D
 ## outdoors). The flat grid can't say what a hillside hides; LineOfSight
 ## can.
 ##
+## Seen-before memory is saved with the area (`persistent_id`, through
+## WorldManager's save_state/load_state contract), so FOG remembers a level
+## across travel and load. Cells come back already faded in.
+##
 ## While a cinematic plays, no unit is hidden: a scene's stand-ins hang
 ## under their units, and the director owns what is shown.
 ##
@@ -63,6 +67,9 @@ const BAND_BELOW := 0.5
 ## Darken the floor out of sight. Off for outdoor areas: units are still
 ## hidden, the ground is left as it is.
 @export var darken_floor := true
+## Set to save what the party has seen with the area. Empty = forget on
+## every load. Unused with `darken_floor` off: there is nothing to remember.
+@export var persistent_id: StringName = &""
 @export var center := Vector2.ZERO
 @export var size := Vector2(20.0, 20.0)
 ## DIABLO's light radius, in metres.
@@ -92,6 +99,8 @@ var _front := 0
 ## Seen-before cells to start from, one byte per cell.
 var _seed_image: Image
 var _fresh := true
+## A saved memory handed in by load_state before _ready, used as the seed.
+var _pending_memory: Dictionary = {}
 var _sight_asked := false
 var _sight_drawn := false
 ## Seconds left in which the state still changes and must be drawn.
@@ -117,6 +126,7 @@ func _ready() -> void:
 	_cells.resize(_grid.x * _grid.y)
 	_image = Image.create(_grid.x, _grid.y, false, Image.FORMAT_R8)
 	_seed_image = Image.create(_grid.x, _grid.y, false, Image.FORMAT_R8)
+	_restore_seed()
 	_occluder_texture = ImageTexture.create_from_image(_image)
 	_build_passes()
 	_apply_mode()
@@ -302,6 +312,48 @@ func _reveal_all() -> void:
 		if is_instance_valid(unit):
 			unit.visible = true
 	_hidden.clear()
+
+
+# --- Saving memory -----------------------------------------------------
+
+## What the party has seen, one byte per cell (255 seen), deflated.
+## Empty when there is nothing to remember.
+func save_state() -> Dictionary:
+	if not darken_floor:
+		return {}
+	var seen := PackedByteArray()
+	if _state_viewports.is_empty() or _fresh:
+		# Not drawn yet: the seed is still the whole memory.
+		if _seed_image == null:
+			return _pending_memory.duplicate()
+		seen = _seed_image.get_data()
+	else:
+		var image := _state_viewports[_front].get_texture().get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		var rgba := image.get_data()
+		seen.resize(_grid.x * _grid.y)
+		for i in seen.size():
+			seen[i] = 255 if rgba[i * 4 + 2] >= 128 else 0
+	if not seen.has(255):
+		return {}
+	return {"grid": _grid, "seen": seen.compress(FileAccess.COMPRESSION_DEFLATE)}
+
+
+## Called on the area's fresh instance before it enters the tree.
+func load_state(state: Dictionary) -> void:
+	_pending_memory = state.duplicate()
+
+
+func _restore_seed() -> void:
+	if _pending_memory.is_empty():
+		return
+	# A memory saved for a different footprint no longer lines up.
+	if _pending_memory.get("grid", Vector2i.ZERO) != _grid:
+		return
+	var seen: PackedByteArray = (_pending_memory["seen"] as PackedByteArray).decompress(
+			_grid.x * _grid.y, FileAccess.COMPRESSION_DEFLATE)
+	if seen.size() == _grid.x * _grid.y:
+		_seed_image.set_data(_grid.x, _grid.y, false, Image.FORMAT_R8, seen)
 
 
 # --- Passes ------------------------------------------------------------
