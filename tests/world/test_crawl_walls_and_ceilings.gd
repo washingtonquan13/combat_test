@@ -103,9 +103,6 @@ func run() -> void:
 	check("summoned, it is already a crawler", summoned != null and summoned.can_crawl())
 	if summoned:
 		summoned.queue_free()
-	StartingParty._give_everything(walker)
-	check("the leader gets the summon", walker.abilities.has(summon))
-	check("but not Cling, which needs the advantage", not walker.abilities.has(cling))
 
 	# What a crawler can hold is remembered per cell, so new geometry has to
 	# clear it. Asked first so the open air is already remembered as open.

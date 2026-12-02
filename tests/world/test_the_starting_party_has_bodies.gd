@@ -98,7 +98,7 @@ func run() -> void:
 
 
 ## The authored wizard stands in when chargen never ran, and keeps who she
-## was authored as; the demo also hands her every spell and all the gear.
+## was authored as; she starts with only the common actions and the shelter clothes.
 func _the_companions_kept_who_they_are(party: Array[Unit]) -> void:
 	var wizard: Unit = _member_named(party, "Tiefling Wizard")
 	if wizard == null:
@@ -109,8 +109,8 @@ func _the_companions_kept_who_they_are(party: Array[Unit]) -> void:
 		wizard.alignment == -100 and wizard.tendency == 100,
 		"alignment %d, tendency %d" % [wizard.alignment, wizard.tendency])
 	var names: Array = wizard.abilities.map(func(a: Ability) -> String: return a.resource_path.get_file())
-	check("and knows every spell, the fireball included",
-		names.has("explosive_fireball.tres") and names.has("wall_of_fire.tres"), str(names))
+	check("and knows only the common actions",
+		names == ["basic_attack_melee.tres", "jump.tres", "shove.tres"], str(names))
 	var clothes: ItemInstance = wizard.get_equipped_item(EquipSlot.Slot.CHEST_ARMOR)
 	check("and wears the shelter clothes and nothing else",
 		clothes != null and clothes.definition.resource_path.ends_with("navy_bomber.tres")
