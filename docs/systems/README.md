@@ -36,6 +36,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | **Input & presentation** | Interaction (menu, click routing) | [interaction.md](interaction.md) | 3 | 9 |
 | | Selection & indicators | [selection_indicators.md](selection_indicators.md) | 5 | 5 |
 | | Camera | [camera.md](camera.md) | 6 | 1 |
+| | Sight (darkness, fog of war) | [sight.md](sight.md) | 7 (12-01) | 4 |
 | | HUD & screens (+ log) | [ui.md](ui.md) | 12 | 24 |
 | | Music & audio | [music.md](music.md) | 5 | 1 |
 

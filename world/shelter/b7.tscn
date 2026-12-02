@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://world/shelter/shelter_room.tscn" id="14_room"]
 [ext_resource type="PackedScene" path="res://world/shelter/shelter_family_unit.tscn" id="15_home"]
 [ext_resource type="PackedScene" path="res://world/shelter/shelter_stairwell.tscn" id="16_well"]
+[ext_resource type="Script" path="res://systems/sight_system/sight_mask.gd" id="17_sight"]
 
 [node name="ShelterB7" instance=ExtResource("1_base")]
 
@@ -157,3 +158,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 3, -6.15)
 light_energy = 1.1
 omni_range = 11
 shadow_enabled = true
+
+[node name="SightMask" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+script = ExtResource("17_sight")
+center = Vector2(0, -1.15)
+size = Vector2(51, 34.9)

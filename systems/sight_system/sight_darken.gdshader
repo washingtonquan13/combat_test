@@ -1,0 +1,91 @@
+shader_type spatial;
+// The darkness. One full-screen quad, drawn after the level, that rebuilds
+// each pixel's world position from depth and darkens it by how lit its
+// cell of SightMask's grid is.
+//
+// The position is first pushed along the surface normal, past the wall's
+// cells (a wall's cells can reach up to one cell beyond its face), so the
+// face of a wall is judged by the floor in front of it: the far side of a
+// wall belongs to the room behind it.
+//
+// Sight and memory are filtered by hand, only across cells of the point's
+// own kind: a wall top (faces up, well above the floor) blends wall cells,
+// anything else (floor, wall faces, low props) blends floor cells. The kind
+// comes from the surface, not the cell: a wall's cells reach past its face,
+// so the floor at its foot stands in a wall cell. A plain linear filter
+// would bleed a wall lit from one side onto the dark floor behind it.
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, ambient_light_disabled;
+
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D normal_texture : hint_normal_roughness_texture, filter_nearest, repeat_disable;
+uniform sampler2D sight : filter_nearest, repeat_disable;
+uniform sampler2D memory : filter_nearest, repeat_disable;
+uniform sampler2D occluders : filter_nearest, repeat_disable;
+uniform vec2 grid_size;
+// World XZ of the grid's min corner, and its size in metres.
+uniform vec2 grid_origin;
+uniform vec2 grid_extent;
+// How dark a cell the party has seen before, but cannot see now, stays.
+// 1 = as dark as one never seen.
+uniform float remembered_dark = 1.0;
+// How dark a cell never seen is.
+uniform float unseen_dark = 1.0;
+uniform float push = 0.3;
+// World height of the floor the grid lies on.
+uniform float floor_y = 0.0;
+// Above this over the floor, a surface facing up is a wall top.
+const float WALL_TOP_HEIGHT = 1.2;
+
+// Sight in .x, memory in .y, bilinear over the four nearest cells of
+// `own_kind` (1 = wall, 0 = floor).
+vec2 sample_same_kind(vec2 uv, float own_kind) {
+	ivec2 size = ivec2(grid_size);
+	vec2 p = uv * grid_size - 0.5;
+	ivec2 base = ivec2(floor(p));
+	vec2 f = p - floor(p);
+	vec2 sum = vec2(0.0);
+	float weight = 0.0;
+	for (int i = 0; i < 4; i++) {
+		ivec2 o = ivec2(i & 1, i >> 1);
+		ivec2 c = clamp(base + o, ivec2(0), size - 1);
+		if (abs(texelFetch(occluders, c, 0).r - own_kind) > 0.5) {
+			continue;
+		}
+		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+		sum += w * vec2(texelFetch(sight, c, 0).r, texelFetch(memory, c, 0).r);
+		weight += w;
+	}
+	if (weight <= 0.0) {
+		// No cell of its kind near: deep inside solid. Unseen.
+		return vec2(0.0);
+	}
+	return sum / weight;
+}
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+void fragment() {
+	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+	float dark = unseen_dark;
+	if (depth > 0.0) {
+		vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+		vec3 view_pos = view.xyz / view.w;
+		vec3 view_normal = normalize(textureLod(normal_texture, SCREEN_UV, 0.0).xyz * 2.0 - 1.0);
+		vec3 surface = (INV_VIEW_MATRIX * vec4(view_pos, 1.0)).xyz;
+		vec3 normal = normalize(mat3(INV_VIEW_MATRIX) * view_normal);
+		vec3 world = surface + normal * push;
+		float kind = (normal.y > 0.7 && surface.y > floor_y + WALL_TOP_HEIGHT) ? 1.0 : 0.0;
+		vec2 uv = (world.xz - grid_origin) / grid_extent;
+		if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+			vec2 lit_seen = sample_same_kind(uv, kind);
+			float lit = lit_seen.x;
+			float seen = lit_seen.y;
+			float off = mix(unseen_dark, remembered_dark, seen);
+			dark = mix(off, 0.0, lit);
+		}
+	}
+	ALBEDO = vec3(0.0);
+	ALPHA = dark;
+}
