@@ -1,6 +1,6 @@
 # Sight (darkness and fog of war)
 
-**Files:** `systems/sight_system/` — sight_mask.gd (350), sight_visibility.gdshader (65), sight_memory.gdshader (15), sight_darken.gdshader (91)
+**Files:** `systems/sight_system/` — sight_mask.gd (326), sight_visibility.gdshader (65), sight_memory.gdshader (15), sight_darken.gdshader (91)
 **Autoloads owned:** none
 
 ## Purpose
@@ -23,15 +23,15 @@ It is NOT responsible for:
 2. **Sight pass** (sight_visibility.gdshader, a SubViewport one texel per cell). Every texel marches to each party member in half-cell steps. A wall texel first steps out of its own wall (at most `MAX_WALL_CELLS`, 3, so a prop against a wall stays dark), so a wall's top is lit from the side that sees it; a floor texel gets no such allowance. Re-rendered only when a member's cell changes.
 3. **Memory pass** (sight_memory.gdshader). A SubViewport that never clears and adds `step(0.5, sight)` each time sight changes, one frame after the sight pass.
 4. **Darken pass** (sight_darken.gdshader). A full-screen quad drawn last. It rebuilds each pixel's world position from the depth buffer and pushes it 0.3 m along the surface normal: a wall's blocked cells can reach a cell past its face, so the push takes a wall face out to the floor in front of it. Sight and memory are then filtered by hand, blending only cells of the point's own kind, so a wall lit from one side never bleeds onto the dark floor behind it. The kind comes from the surface, not the cell: a wall top faces up and stands more than 1.2 m over `floor_y` (the node's height); everything else (floor, wall faces, low props) blends floor cells. The floor at a wall's foot stands inside the wall's fattened cells, so judging by the cell would light it from the far side. A point with no cell of its kind nearby is unseen. Then it blends black by sight and memory.
-5. **Units.** Every 0.1 s, the same march on the CPU (`_sees`) decides whether any member sees each non-party unit in this world within range (DIABLO uses 0.85 × `light_radius`). Units nobody sees are hidden.
+5. **Units.** Every 0.1 s, each non-party unit in this world is shown only if a living member within range (DIABLO uses 0.85 × `light_radius`) has a clear shot at it by `LineOfSight.has_clear_shot`, with detection's `OBSTRUCTION_MASK`. That is the rule targeting and detection already use, and sight-blocking clouds count, so a unit drawn is a unit the party could target. The grid is not used for units: it only paints the floor, so a head over a low crate may show above dark floor. A hidden unit can't be picked by the mouse (`ground_click_target.gd` `_unit_under_mouse` skips units not visible in the tree) and draws no sight cone (`sight_cone_indicator.gd` `_observers`).
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
-| Mode | sight_mask.gd:36 `mode` | no (scene default DIABLO) |
-| Occluder cells | sight_mask.gd:50 `_cells`, :51 `_image` | no (re-baked on load) |
+| Mode | sight_mask.gd:37 `mode` | no (scene default DIABLO) |
+| Occluder cells | sight_mask.gd:51 `_cells`, :52 `_image` | no (re-baked on load) |
 | Seen-before memory | the memory SubViewport's texture | no |
-| Units this node hid | sight_mask.gd:62 `_hidden` | no |
+| Units this node hid | sight_mask.gd:63 `_hidden` | no |
 
 ## Derived / cached state
 - The occluder grid caches physics. It is re-baked whole once after two physics frames, and in a ±1.6 m box around a `SlidingDoor` when it emits `opened` or `closed` (`_on_door_moved`). Anything else that moves (props, other doors) is not re-asked.
@@ -45,14 +45,14 @@ It is NOT responsible for:
 
 ## Depends on
 - `PartyManager.members` (`_member_cells`)
-- `UnitQuery.all_units` (`_update_units`)
+- `UnitQuery.all_units` and `LineOfSight.has_clear_shot` (`_update_units`)
 - physics `intersect_shape` on the area's World3D (`_bake`)
 
 ## Assumptions and invariants
 - Sight is 2D at one eye height: one floor per node. Anything over 1.5 m blocks (tall furniture blocks sight); anything under it does not.
 - Viewports clear to the project's default grey, so the memory pass is cleared once by a black rect and stays unarmed until the first real update.
 - At most 8 members are considered (`MAX_MEMBERS`).
-- The GPU march and `_sees` must stay the same rule (half-cell steps, the same wall step-out cap).
+- Units and the floor answer to different rules (LineOfSight vs the grid); they agree for walls and doors at eye height and can differ at low cover.
 
 ## Lifecycle
 Built in `_ready`; bakes after two physics frames. Memory starts empty each time the area loads (FOG forgets on travel and load). On exit every unit it hid is shown again.
@@ -60,8 +60,8 @@ Built in `_ready`; bakes after two physics frames. Memory starts empty each time
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
-| SIGHT-1 | Hidden units keep their collision, so they may still be picked by the mouse | sight_mask.gd `_update_units` | NEW |
-| SIGHT-2 | 2D HUD markers that follow units are not checked against hidden units | — | NEW |
+| SIGHT-1 | Hidden units keep their collision, so they may still be picked by the mouse | ground_click_target.gd `_unit_under_mouse` | FIXED |
+| SIGHT-2 | Markers that follow units are not checked against hidden units | sight_cone_indicator.gd `_observers` (the only marker drawn for non-party units) | FIXED |
 | SIGHT-3 | Memory is not saved; FOG forgets an area on travel or load | — | NEW |
 | SIGHT-4 | Only SlidingDoors re-bake; other moving blockers leave stale cells | sight_mask.gd `_on_door_moved` | NEW |
 

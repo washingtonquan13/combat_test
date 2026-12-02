@@ -617,7 +617,8 @@ func _raycast_past_units(collision_mask: int, also_exclude: Array[RID] = []) -> 
 ## than its capsule, which made units a sliver to click. Only a unit
 ## nearer the camera than the world behind it counts, so walls still hide
 ## units, and only one that accepts clicks (Unit.set_pickable; off on
-## death).
+## death) and is drawn: a unit the darkness hides (SightMask) can't be
+## found by sweeping the mouse over the dark.
 ##
 ## Where pick areas overlap along the ray - a goblin at a dragon's flank -
 ## the unit whose upright axis the ray passes nearest wins, not the first
@@ -640,7 +641,7 @@ func _unit_under_mouse(world_hit: Dictionary) -> Unit:
 			break
 		exclude.append(hit.rid)
 		var unit: Unit = Unit.from_pick_area(hit.collider)
-		if unit == null or not unit.input_ray_pickable:
+		if unit == null or not unit.input_ray_pickable or not unit.is_visible_in_tree():
 			continue
 		var base: Vector3 = unit.global_position
 		var points: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to, base, base + Vector3.UP * unit.height)

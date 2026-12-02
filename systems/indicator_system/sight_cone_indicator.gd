@@ -165,6 +165,10 @@ func _observers() -> Array[Unit]:
 			continue
 		if hostiles_only and not unit.is_hostile_to(party[0]):
 			continue
+		# A unit the darkness hides (SightMask) has no cone either: the
+		# cone would show where it stands.
+		if not unit.is_visible_in_tree():
+			continue
 		result.append(unit)
 	return result
 

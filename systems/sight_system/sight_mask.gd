@@ -8,7 +8,8 @@ extends Node3D
 ## GPU, every cell then marches a ray to each party member over that grid
 ## (sight_visibility.gdshader); a full-screen pass darkens the rendered
 ## level by the result (sight_darken.gdshader), and units the party cannot
-## see are hidden outright.
+## see are hidden outright, by the same LineOfSight rule that
+## targeting and detection use.
 ##
 ## Doors are re-asked when they finish opening or closing, so a shut door
 ## blocks sight and an open one does not.
@@ -32,8 +33,6 @@ const EYE_HEIGHT := 1.5
 const MAX_MEMBERS := 8
 ## How often units are re-checked for being in sight, in seconds.
 const UNIT_CHECK := 0.1
-## The thickest wall a cell may see out of, in cells (as the GPU march).
-const MAX_WALL_CELLS := 3.0
 
 @export var mode: Mode = Mode.DIABLO:
 	set(value):
@@ -124,7 +123,7 @@ func _process(delta: float) -> void:
 	_check_timer -= delta
 	if _check_timer <= 0.0:
 		_check_timer = UNIT_CHECK
-		_update_units(members)
+		_update_units()
 
 
 # --- The grid ----------------------------------------------------------
@@ -167,32 +166,6 @@ func _to_cell(world: Vector3) -> Vector2i:
 	return Vector2i(floori(c.x), floori(c.y))
 
 
-func _blocked(cell: Vector2i) -> bool:
-	if cell.x < 0 or cell.y < 0 or cell.x >= _grid.x or cell.y >= _grid.y:
-		return true
-	return _cells[cell.y * _grid.x + cell.x] == 1
-
-
-## The same rule the GPU uses: march from `to` toward `from`, step out of
-## any wall `to` stands in, then any blocked cell stops the ray.
-func _sees(from: Vector2, to: Vector2) -> bool:
-	var delta := from - to
-	var length := delta.length()
-	if length < 0.5:
-		return true
-	var dir := delta / length
-	var t := 0.0
-	while t < length and _blocked(Vector2i((to + dir * t).floor())):
-		t += 0.5
-		if t > MAX_WALL_CELLS:
-			return false
-	while t < length:
-		if _blocked(Vector2i((to + dir * t).floor())):
-			return false
-		t += 0.5
-	return true
-
-
 # --- Who sees what -----------------------------------------------------
 
 func _in_my_world(node: Node) -> bool:
@@ -216,20 +189,23 @@ func _padded(cells: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-func _range_cells() -> float:
-	return (light_radius * 0.85 if mode == Mode.DIABLO else sight_range) / CELL
-
-
-func _update_units(members: PackedVector2Array) -> void:
-	var range_cells := _range_cells()
+## Units are judged by LineOfSight, not by the grid: the one rule that
+## targeting, detection and sight-blocking clouds already answer with. A
+## unit shown is a unit the party could shoot, and a unit hidden is one it
+## could not, so the darkness never disagrees with combat. The grid only
+## paints the floor, so a head over a low crate can show above dark floor.
+func _update_units() -> void:
+	var eyes: Array[Unit] = []
+	for unit in PartyManager.members:
+		if _in_my_world(unit) and unit.is_alive():
+			eyes.append(unit)
+	var reach := light_radius * 0.85 if mode == Mode.DIABLO else sight_range
 	for unit in UnitQuery.all_units(get_tree()):
 		if not _in_my_world(unit) or PartyManager.is_member(unit):
 			continue
-		var p := unit.global_position
-		var at := (Vector2(p.x, p.z) - _origin) / CELL
 		var seen := false
-		for m in members:
-			if m.distance_to(at) <= range_cells and _sees(m, at):
+		for eye in eyes:
+			if eye.distance_to(unit) <= reach and LineOfSight.has_clear_shot(eye, unit, DetectionManager.OBSTRUCTION_MASK):
 				seen = true
 				break
 		if seen and unit in _hidden:
