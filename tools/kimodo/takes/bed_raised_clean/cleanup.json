@@ -1,0 +1,88 @@
+{
+ "frames": 180,
+ "contacts": {
+  "LeftFoot": [
+   {
+    "from": 105,
+    "to": 141,
+    "at": [
+     -0.675,
+     0.073,
+     0.01
+    ],
+    "slide_removed_m": 0.026,
+    "pinned": true
+   },
+   {
+    "from": 151,
+    "to": 180,
+    "at": [
+     -0.784,
+     0.076,
+     -0.054
+    ],
+    "slide_removed_m": 0.009,
+    "pinned": true
+   }
+  ],
+  "RightFoot": [
+   {
+    "from": 110,
+    "to": 180,
+    "at": [
+     -0.571,
+     0.072,
+     -0.143
+    ],
+    "slide_removed_m": 0.033,
+    "pinned": true
+   }
+  ],
+  "LeftHand": [
+   {
+    "from": 0,
+    "to": 95,
+    "at": [
+     0.355,
+     0.442,
+     0.011
+    ],
+    "slide_removed_m": 0.277,
+    "pinned": false
+   }
+  ],
+  "RightHand": [
+   {
+    "from": 0,
+    "to": 62,
+    "at": [
+     -0.293,
+     0.442,
+     0.013
+    ],
+    "slide_removed_m": 0.106,
+    "pinned": false
+   },
+   {
+    "from": 65,
+    "to": 116,
+    "at": [
+     -0.155,
+     0.43,
+     -0.376
+    ],
+    "slide_removed_m": 0.262,
+    "pinned": false
+   }
+  ]
+ },
+ "max_lift_m": 0.0,
+ "max_lift_frame": 101,
+ "surface": [
+  0.4,
+  -0.35,
+  0.5,
+  -0.95,
+  1.15
+ ]
+}

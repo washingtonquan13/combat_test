@@ -87,11 +87,28 @@ def filter_take(roots, quats):
     return gaussian(roots, SIGMA), q
 
 
+# A raised surface the take rests on (a bed, a bench): its top's height and
+# its x and z extent in take space, set by --surface. The floor is y=0
+# everywhere else.
+SURFACE = None
+
+
+def ground(p):
+    """Height of what lies under each point (N by 3, or one point)."""
+    p = np.asarray(p, dtype=float)
+    if SURFACE is None:
+        return np.zeros(p.shape[:-1])
+    y, x0, x1, z0, z1 = SURFACE
+    on = (p[..., 0] >= x0) & (p[..., 0] <= x1) & (p[..., 2] >= z0) & (p[..., 2] <= z1)
+    return np.where(on, y, 0.0)
+
+
 def contacts(pos, height, speed, floor=-1.0):
     """Bool per frame: low and slow, gaps closed, blips dropped."""
     v = np.r_[0, np.linalg.norm(np.diff(pos, axis=0), axis=1) * FPS]
     v = np.maximum(v, np.r_[v[1:], 0])
-    c = ((pos[:, 1] < height) & (v < speed)) | (pos[:, 1] < floor)
+    up = pos[:, 1] - ground(pos)
+    c = ((up < height) & (v < speed)) | (up < floor)
     runs = lambda m: [(s, e) for s, e in zip(np.flatnonzero(np.diff(np.r_[0, m.astype(int)]) == 1),
                                              np.flatnonzero(np.diff(np.r_[m.astype(int), 0]) == -1) + 1)]
     for s, e in runs(~c):
@@ -210,7 +227,7 @@ def plant(rig, names, end, chain, runs, pos, mats, floor, lock_turn):
     report = []
     for i, (s, e) in enumerate(runs):
         at = np.median(pos[s:e], axis=0)
-        at[1] = max(at[1], floor)
+        at[1] = max(at[1], floor + float(ground(at)))
         slide = float(np.linalg.norm(pos[s:e] - at, axis=1).max())
         tgt = bpy.data.objects.new(f"pin_{end}_{i}", None)
         scene.collection.objects.link(tgt)
@@ -225,7 +242,7 @@ def plant(rig, names, end, chain, runs, pos, mats, floor, lock_turn):
             path = gaussian(pos[lo:hi], SHIFT_SIGMA)
             for f in range(lo, hi):
                 p = path[f - lo].copy()
-                p[1] = max(p[1], floor) if s <= f < e else max(p[1], pos[f, 1])
+                p[1] = max(p[1], floor + float(ground(p))) if s <= f < e else max(p[1], pos[f, 1])
                 tgt.location = Vector(p)
                 tgt.keyframe_insert("location", frame=f)
         ik = rig.pose.bones[chain].constraints.new("IK")
@@ -254,6 +271,10 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     take, out = argv[0], argv[1]
     blend = argv[argv.index("--blend") + 1] if "--blend" in argv else None
+    if "--surface" in argv:
+        global SURFACE
+        i = argv.index("--surface")
+        SURFACE = tuple(float(v) for v in argv[i + 1:i + 6])
     names, parents, offsets = soma_skeleton()
     roots, quats = read_take(take)
     frames = len(roots)
@@ -291,7 +312,8 @@ def main():
                 m = turn[parents[j]].inverted() @ m
             out_q[f, j] = (m.x, m.y, m.z, m.w)
         out_r[f] = world[names[0]].translation
-        under = max(0.0, max(lo - world[names[j]].translation.y for j, lo in zip(probes, lows)))
+        under = max(0.0, max(lo + float(ground(world[names[j]].translation)) - world[names[j]].translation.y
+                                 for j, lo in zip(probes, lows)))
         out_r[f, 1] += under
     # Lift is smoothed so it never pops.
     lift = gaussian(out_r[:, 1:2] - roots[:, 1:2], SIGMA)[:, 0]
@@ -306,6 +328,7 @@ def main():
     src_prompt = os.path.join(take, "prompt.txt")
     if os.path.exists(src_prompt):
         open(os.path.join(out, "prompt.txt"), "w").write(open(src_prompt).read())
+    report["surface"] = SURFACE
     json.dump(report, open(os.path.join(out, "cleanup.json"), "w"), indent=1)
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend))
