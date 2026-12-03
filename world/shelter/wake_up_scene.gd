@@ -36,6 +36,11 @@ const SEATED := 3.33
 ## soma_retarget lifts the hips for a standing body; lying, that leaves the
 ## body this far in the bed. Raised by it while low, gone by sitting height.
 const LYING_SINK := 0.09
+## Seconds after hand-back before the unit turns to face the room: its
+## body is back in its idle by then.
+const TURN_AFTER := 0.3
+## Seconds the turn to face the room takes.
+const TURN_TIME := 0.6
 
 ## Set by CinematicDirector._mount before _ready: "side", "bed",
 ## "bed_size", "pillow" (see WakeUpMark) and "unit".
@@ -269,6 +274,19 @@ func commit_stand_ins() -> void:
 			at.z = snap.point.z
 	_unit.global_position = at
 	_unit.snap_face_point(at + _facing())
+	# The take ends facing along the bed, at the wall; the unit then turns
+	# in place (its locomotion turn clip) to face out into the room, once
+	# its body is back in its idle (a turn in place starts from the idle).
+	var unit: Unit = _unit
+	var room: Vector3 = _exit
+	var from: Vector3 = _facing()
+	var swing: float = from.signed_angle_to(room, Vector3.UP)
+	var turn := unit.create_tween()
+	turn.tween_interval(TURN_AFTER)
+	turn.tween_method(func(k: float) -> void:
+		if is_instance_valid(unit):
+			unit.snap_face_point(unit.global_position + from.rotated(Vector3.UP, swing * k)),
+		0.0, 1.0, TURN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Which way the copy's body faces: square to the line through its hips.
