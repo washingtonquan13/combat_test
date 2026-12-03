@@ -22,11 +22,17 @@ The passes are the usual mocap cleanup, in order:
    penetration on that frame.
 5. Bake. The constrained pose is read back frame by frame as SOMA local
    rotations.
+6. Lying feet (--lying-feet). While the take starts lying on its back,
+   before the legs first move, each foot is re-keyed relaxed: toes pointed
+   away along the shin and rolled outward, as a resting foot falls, instead
+   of Kimodo's standing right angle (which drives the heel into the bed).
+   Faded back to the take's own foot before the leg moves. Baked into the
+   clip; nothing corrects it at play time.
 
-Posture is never changed: no pass turns the spine, neck or head beyond the
-filter. A take whose posture is wrong is regenerated, not corrected.
+Spine, neck and head are never changed beyond the filter. A take whose body
+posture is wrong is regenerated, not corrected.
 """
-import bpy, sys, os, re, json
+import bpy, sys, os, re, json, math
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
@@ -46,6 +52,10 @@ GAP = 3                # frames; shorter gaps between contacts are closed
 BLEND = 4              # frames of IK fade at each end of a contact
 SHIFT = 0.05           # m of drift above which a contact is a weight shift, not a plant
 SHIFT_SIGMA = 6.0      # frames; how slow a weight shift's path is made
+REST_POINT = 50.0      # degrees between toe line and shin line, relaxed lying foot
+REST_ROLL = 18.0       # degrees a relaxed lying foot falls outward
+STIR = 0.05            # m a foot moves from its first place before the leg counts as moving
+REST_FADE = 12         # frames of fade back to the take's own foot
 
 
 def soma_skeleton():
@@ -267,10 +277,34 @@ def plant(rig, names, end, chain, runs, pos, mats, floor, lock_turn):
     return report
 
 
+def relax_foot(world, foot, weight):
+    """World turn that lays a lying foot relaxed: toes pointed away down
+    the shin line to REST_POINT degrees, then rolled outward REST_ROLL."""
+    shin = world[foot.replace("Foot", "Shin")].translation
+    ankle = world[foot].translation
+    toe = world[foot.replace("Foot", "ToeBase")].translation
+    along = (ankle - shin).normalized()
+    t = (toe - ankle).normalized()
+    point = Quaternion()
+    angle = t.angle(along)
+    if angle > math.radians(REST_POINT):
+        point = Quaternion(t.cross(along).normalized(), angle - math.radians(REST_POINT))
+    # Outward: away from the other leg.
+    other = world[("Right" if foot.startswith("Left") else "Left") + "Foot"].translation
+    out = (ankle - other)
+    out = (out - along * out.dot(along)).normalized()
+    t2 = point @ t
+    roll = Quaternion(along, math.radians(REST_ROLL))
+    if (roll @ t2).dot(out) < (roll.inverted() @ t2).dot(out):
+        roll = roll.inverted()
+    return Quaternion().slerp(roll @ point, weight)
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     take, out = argv[0], argv[1]
     blend = argv[argv.index("--blend") + 1] if "--blend" in argv else None
+    lying_feet = "--lying-feet" in argv
     if "--surface" in argv:
         global SURFACE
         i = argv.index("--surface")
@@ -295,6 +329,18 @@ def main():
         runs = contacts(pos[:, J(probe)], h, v, HAND_FLOOR if "Hand" in end else TOE_FLOOR)
         report["contacts"][end] = plant(rig, names, end, chain, runs, pos[:, J(end)], mats, max(floor, 0.0), lock)
 
+    # Lying feet: full weight until the foot first stirs, faded out before.
+    rest_weights = {}
+    if lying_feet:
+        report["lying_feet"] = {}
+        for foot in ("LeftFoot", "RightFoot"):
+            path = pos[:, J(foot)]
+            moved = np.nonzero(np.linalg.norm(path - path[0], axis=1) > STIR)[0]
+            stir = int(moved[0]) if len(moved) else frames
+            w = np.clip((stir - np.arange(frames)) / REST_FADE, 0.0, 1.0)
+            rest_weights[foot] = w * w * (3 - 2 * w)
+            report["lying_feet"][foot] = {"stirs": stir}
+
     # Bake the constrained pose back into SOMA local rotations.
     scene = bpy.context.scene
     out_q = np.zeros_like(quats)
@@ -311,6 +357,17 @@ def main():
             if parents[j] >= 0:
                 m = turn[parents[j]].inverted() @ m
             out_q[f, j] = (m.x, m.y, m.z, m.w)
+        if lying_feet:
+            for foot, w in rest_weights.items():
+                if w[f] > 0.0:
+                    q = relax_foot(world, foot, w[f])
+                    for n in (foot, foot.replace("Foot", "ToeBase")):
+                        turn[J(n)] = q @ turn[J(n)]
+            for j, n in enumerate(names):
+                m = turn[j]
+                if parents[j] >= 0:
+                    m = turn[parents[j]].inverted() @ m
+                out_q[f, j] = (m.x, m.y, m.z, m.w)
         out_r[f] = world[names[0]].translation
         under = max(0.0, max(lo + float(ground(world[names[j]].translation)) - world[names[j]].translation.y
                                  for j, lo in zip(probes, lows)))

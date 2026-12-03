@@ -6,7 +6,8 @@ extends DirectedScene
 ##
 ## The motion is the Kimodo take tools/kimodo/takes/bed_raised_clean (lying
 ## on a bed 0.34 m high to standing; cleaned against that bed top by
-## clean_take.py --surface), carried onto a copy of the leader's own body by
+## clean_take.py --surface --lying-feet, feet re-keyed relaxed while lying),
+## carried onto a copy of the leader's own body by
 ## soma_retarget at play time, so it fits whatever body and clothes the
 ## player made. The same take as tools/bed_raised_demo.tscn, two shots the
 ## same: a high three-quarter drifting in while they rest, a cut on the sit-up
