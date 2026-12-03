@@ -152,10 +152,8 @@ func animation(skeleton: Skeleton3D, from: int = 0, to: int = -1, placed := Tran
 			ours[i] = basis
 			var parent: int = skeleton.get_bone_parent(i)
 			var local: Basis = basis
-			if ours.has(parent):
-				local = (ours[parent] as Basis).inverse() * basis
-			elif parent >= 0:
-				local = skeleton.get_bone_global_rest(parent).basis.inverse() * basis
+			if parent >= 0:
+				local = _posed(skeleton, parent, ours).inverse() * basis
 			anim.rotation_track_insert_key(track_of[i], t, local.get_rotation_quaternion())
 		var at: Vector3 = (placed * joints[0].origin) * scale + Vector3(0.0, lift, 0.0)
 		anim.position_track_insert_key(hips_track, t, at)
@@ -170,6 +168,19 @@ func animation(skeleton: Skeleton3D, from: int = 0, to: int = -1, placed := Tran
 			anim.track_set_path(track, fingers.track_get_path(i))
 			anim.rotation_track_insert_key(track, 0.0, fingers.rotation_track_interpolate(i, fingers_time))
 	return anim
+
+
+# A bone's turn in the skeleton's space on the frame being built. A bone
+# SOMA has no joint for (CC's pelvis between the hips and the legs) gets no
+# track, so it keeps its rest turn under its parent: it follows the hips
+# when the body lies down, rather than staying upright as its global rest.
+func _posed(skeleton: Skeleton3D, bone: int, ours: Dictionary) -> Basis:
+	if ours.has(bone):
+		return ours[bone]
+	var parent: int = skeleton.get_bone_parent(bone)
+	if parent < 0:
+		return skeleton.get_bone_global_rest(bone).basis
+	return _posed(skeleton, parent, ours) * skeleton.get_bone_rest(bone).basis
 
 
 # The turn that takes our bone's rest direction to the SOMA joint's, so a

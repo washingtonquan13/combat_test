@@ -1,0 +1,92 @@
+{
+ "frames": 180,
+ "contacts": {
+  "LeftFoot": [
+   {
+    "from": 75,
+    "to": 180,
+    "at": [
+     0.087,
+     0.07,
+     0.149
+    ],
+    "slide_removed_m": 0.045,
+    "pinned": true
+   }
+  ],
+  "RightFoot": [
+   {
+    "from": 78,
+    "to": 131,
+    "at": [
+     -0.207,
+     0.08,
+     0.18
+    ],
+    "slide_removed_m": 0.029,
+    "pinned": true
+   },
+   {
+    "from": 139,
+    "to": 180,
+    "at": [
+     -0.222,
+     0.068,
+     0.039
+    ],
+    "slide_removed_m": 0.013,
+    "pinned": true
+   }
+  ],
+  "LeftHand": [
+   {
+    "from": 22,
+    "to": 77,
+    "at": [
+     0.277,
+     0.03,
+     0.077
+    ],
+    "slide_removed_m": 0.192,
+    "pinned": false
+   }
+  ],
+  "RightHand": [
+   {
+    "from": 0,
+    "to": 47,
+    "at": [
+     -0.357,
+     0.053,
+     0.013
+    ],
+    "slide_removed_m": 0.059,
+    "pinned": false
+   },
+   {
+    "from": 56,
+    "to": 61,
+    "at": [
+     -0.199,
+     0.067,
+     0.082
+    ],
+    "slide_removed_m": 0.006,
+    "pinned": true
+   },
+   {
+    "from": 65,
+    "to": 81,
+    "at": [
+     -0.244,
+     0.03,
+     -0.107
+    ],
+    "slide_removed_m": 0.133,
+    "pinned": false
+   }
+  ]
+ },
+ "max_lift_m": 0.021,
+ "max_lift_frame": 69
+}
