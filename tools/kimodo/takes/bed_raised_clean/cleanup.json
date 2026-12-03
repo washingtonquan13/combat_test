@@ -76,14 +76,6 @@
    }
   ]
  },
- "lying_feet": {
-  "LeftFoot": {
-   "stirs": 53
-  },
-  "RightFoot": {
-   "stirs": 48
-  }
- },
  "max_lift_m": 0.0,
  "max_lift_frame": 101,
  "surface": [
