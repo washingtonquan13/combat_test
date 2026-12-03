@@ -12,10 +12,12 @@ extends DirectedScene
 ## same: a high three-quarter drifting in while they rest, a cut on the sit-up
 ## to a low camera that follows them up.
 ##
-## Where it plays: props["mark"], a Transform3D on the bed's near edge, at
-## the height of the bed top, -Z pointing off the bed. The take is turned and
-## moved so its own edge (just past where the body sits) lands on the mark.
-## The real unit is hidden for the scene and stands where the copy stood up.
+## Where it plays: the take carries the bed it was cleaned against
+## (cleanup.json "surface": top height, x and z extent). That bed is laid on
+## the real one: the side the body gets off by on props["side"]'s side, the
+## head end on props["pillow"]'s end, those two edges matched exactly. The
+## real unit is hidden for the scene and stands where the copy stood up,
+## facing the way the copy ends facing.
 
 const Retarget := preload("res://tools/kimodo/soma_retarget.gd")
 const TAKE := "res://tools/kimodo/takes/bed_raised_clean"
@@ -34,15 +36,15 @@ const SEATED := 3.33
 ## soma_retarget lifts the hips for a standing body; lying, that leaves the
 ## body this far in the bed. Raised by it while low, gone by sitting height.
 const LYING_SINK := 0.09
-## The take's bed edge lies this far past the seated hips (as the demo's bed).
-const EDGE := 0.2
 
-## Set by CinematicDirector._mount before _ready: "mark" and "unit".
+## Set by CinematicDirector._mount before _ready: "side", "bed",
+## "bed_size", "pillow" (see WakeUpMark) and "unit".
 var props: Dictionary = {}
 
 var _unit: Unit
 var _original: CharacterModel
 var _copy: CharacterModel
+var _take: Retarget
 var _player: AnimationPlayer
 var _skeleton: Skeleton3D
 var _base := Transform3D.IDENTITY
@@ -72,7 +74,7 @@ func _ready() -> void:
 
 func bind(_cast: SceneCast) -> void:
 	_unit = props.get("unit") as Unit
-	if not is_instance_valid(_unit) or not props.has("mark"):
+	if not is_instance_valid(_unit) or not props.has("bed"):
 		return
 	_original = _unit.get_node_or_null(^"CharacterModel") as CharacterModel
 	if _original == null:
@@ -90,9 +92,9 @@ func bind(_cast: SceneCast) -> void:
 		_copy = null
 		return
 
-	var take := Retarget.new()
-	take.read(TAKE)
-	var clip: Animation = take.animation(_skeleton, 0, -1, take.squared(0))
+	_take = Retarget.new()
+	_take.read(TAKE)
+	var clip: Animation = _take.animation(_skeleton, 0, -1, _take.squared(0))
 	_length = minf(clip.length, END)
 	var library := AnimationLibrary.new()
 	library.add_animation(&"getup", clip)
@@ -100,7 +102,7 @@ func bind(_cast: SceneCast) -> void:
 	_player.play(&"wake_up/getup")
 	_player.pause()
 
-	_fit(props["mark"])
+	_fit()
 	_pose(START)
 	for skeleton: Skeleton3D in _copy.find_children("*", "Skeleton3D", true, false):
 		skeleton.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
@@ -115,31 +117,66 @@ func bind(_cast: SceneCast) -> void:
 	_frame()
 
 
-## Turns and moves the take so its bed edge lands on the mark. Measured in
-## the take's own space (the copy at the origin), then the copy is put there.
-func _fit(mark: Transform3D) -> void:
+## Lays the take's bed on the real bed. Measured in the take's own space
+## (the copy at the origin), then the copy is put there.
+func _fit() -> void:
 	_pose(0.0)
 	var hips0: Vector3 = _bone("Hips")
 	var head0: Vector3 = _bone("Head")
 	var feet0: Vector3 = (_bone("LeftFoot") + _bone("RightFoot")) / 2.0
 	_pose(SEATED)
 	var seated: Vector3 = _bone("Hips")
-	var exit: Vector3 = ((seated - hips0) * Vector3(1, 0, 1)).normalized()
-	var edge: Vector3 = (seated + exit * EDGE) * Vector3(1, 0, 1)
-	# The take's bed top: just under the lying back, as clean_take measured.
-	edge.y = hips0.y - 0.07
 
-	var wanted: Vector3 = -mark.basis.z
-	wanted = (wanted * Vector3(1, 0, 1)).normalized()
-	var turn: float = atan2(exit.x, exit.z)
-	var to: float = atan2(wanted.x, wanted.z)
-	var basis := Basis(Vector3.UP, to - turn)
-	_base = Transform3D(basis, mark.origin - basis * edge)
+	# The take's bed, carried into clip space the way the clip's motion is.
+	var surface: Array = JSON.parse_string(
+			FileAccess.get_file_as_string(TAKE + "/cleanup.json"))["surface"]
+	var placed: Transform3D = _take.squared(0)
+	var scale: float = _take.scale_for(_skeleton)
+	var flat := Vector3(1, 0, 1)
+	var c0: Vector3 = (placed * Vector3(surface[1], 0, surface[3])) * scale * flat
+	var cx: Vector3 = (placed * Vector3(surface[2], 0, surface[3])) * scale * flat
+	var cz: Vector3 = (placed * Vector3(surface[1], 0, surface[4])) * scale * flat
+	var take_bed := _Bed.new(c0, cx - c0, cz - c0, seated, head0)
+
+	var bed: Transform3D = props["bed"]
+	var size: Vector3 = props["bed_size"]
+	var origin: Vector3 = bed.origin * flat
+	var real_bed := _Bed.new(origin - (bed.basis.x * size.x + bed.basis.z * size.z) / 2.0 * flat,
+			bed.basis.x * size.x * flat, bed.basis.z * size.z * flat,
+			props["side"], props["pillow"])
+
+	var basis := Basis(Vector3.UP, atan2(real_bed.off.x, real_bed.off.z) - atan2(take_bed.off.x, take_bed.off.z))
+	if (basis * take_bed.head).dot(real_bed.head) < 0.0:
+		push_warning("WakeUpScene: the pillow is at the take's foot end; the body lies the wrong way")
+	var top: float = bed.origin.y + size.y / 2.0
+	var at: Vector3 = real_bed.corner - basis * take_bed.corner
+	# The take's bed top: just under the lying back, as clean_take measured.
+	at.y = top - (hips0.y - 0.07)
+	_base = Transform3D(basis, at)
 
 	_head0 = _base * head0
 	_feet0 = _base * feet0
 	_seated = _base * seated
-	_exit = basis * exit
+	_exit = real_bed.off
+
+
+## A bed's outline on the ground: which way is off it (the side `side`
+## is on), which way its head end lies (towards `head`), and the corner
+## where that side meets that end.
+class _Bed:
+	var off: Vector3
+	var head: Vector3
+	var corner: Vector3
+
+	func _init(at: Vector3, a: Vector3, b: Vector3, side: Vector3, toward: Vector3) -> void:
+		# The long edge runs along the bed, the short across it.
+		var across: Vector3 = a if a.length() < b.length() else b
+		var along: Vector3 = b if across == a else a
+		var middle: Vector3 = at + (a + b) / 2.0
+		var flat := Vector3(1, 0, 1)
+		off = across.normalized() * signf(across.dot((side - middle) * flat))
+		head = along.normalized() * signf(along.dot((toward - middle) * flat))
+		corner = middle + off * across.length() / 2.0 + head * along.length() / 2.0
 
 
 func _process(delta: float) -> void:
@@ -214,19 +251,30 @@ func skip_to_end() -> void:
 	_running = false
 
 
-## The unit stands where the copy stood up, facing off the bed.
+## The unit stands where the copy stood up, facing the way the copy faces
+## on its last frame, so taking control shows no turn or step.
 func commit_stand_ins() -> void:
 	if not is_instance_valid(_unit) or _copy == null:
 		return
 	var hips: Vector3 = _bone("Hips")
 	var at := Vector3(hips.x, _floor_y(), hips.z)
-	var snap: Dictionary = NavigationGrid.nearest_valid_point(
-			get_tree(), at, _unit.radius, _unit.is_flying(), _unit, 4, _unit)
-	if snap.found:
-		at.x = snap.point.x
-		at.z = snap.point.z
+	# Moved only if where they stood is not somewhere a unit can stand.
+	var here: bool = NavigationGrid.nearest_valid_point(
+			get_tree(), at, _unit.radius, _unit.is_flying(), _unit, 0, _unit).found
+	if not here:
+		var snap: Dictionary = NavigationGrid.nearest_valid_point(
+				get_tree(), at, _unit.radius, _unit.is_flying(), _unit, 4, _unit)
+		if snap.found:
+			at.x = snap.point.x
+			at.z = snap.point.z
 	_unit.global_position = at
-	_unit.snap_face_point(at + _exit)
+	_unit.snap_face_point(at + _facing())
+
+
+## Which way the copy's body faces: square to the line through its hips.
+func _facing() -> Vector3:
+	var across: Vector3 = _bone("LeftUpperLeg") - _bone("RightUpperLeg")
+	return (across.cross(Vector3.UP) * Vector3(1, 0, 1)).normalized()
 
 
 func unbind() -> void:

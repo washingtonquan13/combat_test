@@ -135,7 +135,7 @@ func animation(skeleton: Skeleton3D, from: int = 0, to: int = -1, placed := Tran
 		track_of[i] = anim.add_track(Animation.TYPE_ROTATION_3D)
 		anim.track_set_path(track_of[i], NodePath("%GeneralSkeleton:" + bone))
 
-	var scale: float = _leg(skeleton) / (OFFSETS[23].length() + OFFSETS[24].length())
+	var scale: float = scale_for(skeleton)
 	var hips: int = skeleton.find_bone("Hips")
 	var hips_rest: Vector3 = skeleton.get_bone_global_rest(hips).origin
 	# SOMA's hips at rest, scaled, sit where ours do; what is left over is
@@ -199,6 +199,11 @@ func _rest_fix(skeleton: Skeleton3D, bone: int, entry: Array) -> Basis:
 	if ours.length() < 0.001 or theirs.length() < 0.001:
 		return Basis.IDENTITY
 	return Basis(Quaternion(ours.normalized(), theirs.normalized()))
+
+
+## How much the motion is scaled by on `skeleton`: our leg over SOMA's.
+func scale_for(skeleton: Skeleton3D) -> float:
+	return _leg(skeleton) / (OFFSETS[23].length() + OFFSETS[24].length())
 
 
 func _leg(skeleton: Skeleton3D) -> float:

@@ -78,7 +78,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0, 6.85)
 persistent_id = &"shelter_room_door"
 
 [node name="WakeUpMark" type="Marker3D" parent="PlayerRoom"]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -2.4, 0.84, 8.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.84, 8.05)
 script = ExtResource("18_wake")
 
 [node name="RoomPc" parent="PlayerRoom" instance=ExtResource("12_pc")]
