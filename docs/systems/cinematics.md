@@ -103,6 +103,7 @@ skip_to_end, commit_stand_ins, unbind.
 - **Cancel**: `_cancel` bumps generation (:200-204); camera released (:296-298); stage unbinds (cinematic_stage.gd:418).
 - **World travel / load / new game**: world_loading is emitted by both `_tear_down_worlds` (world_manager.gd:344) and `_enter_world` (:678) -> cancel.
 - **Combat start**: CinematicCues may play a combat intro (cinematic_cues.gd:80-87); camera released only on completion (:92-102).
+- **New game opening**: `WakeUpMark` (world/shelter/wake_up_mark.gd, under b7 PlayerRoom) sees `PartyManager.pending_leader` still set in its `_ready` (the floor's `_ready`, which consumes it, runs after its children), sets flag `shelter.woke_up` and plays `WakeUpScene` (world/shelter/wake_up_scene.gd): the Kimodo take `bed_raised_clean` retargeted at play time onto a StandIn copy of the leader, turned so the take's bed edge lands on the mark (-Z off the bed, at the bed top; the room bed is 0.34 m to match the take), two own cameras (high rest shot, low cut on the sit-up). `commit_stand_ins` stands the unit where the copy stood, nav-snapped, facing off the bed.
 - **Dialogue**: DialogueStaging plays per-node scenes when bindings exist (inert today, see dialogue.md #7) and frames speakers via `camera()`.
 
 ## Known issues
