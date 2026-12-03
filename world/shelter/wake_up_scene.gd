@@ -36,11 +36,6 @@ const SEATED := 3.33
 ## soma_retarget lifts the hips for a standing body; lying, that leaves the
 ## body this far in the bed. Raised by it while low, gone by sitting height.
 const LYING_SINK := 0.09
-## Seconds after hand-back before the unit turns to face the room: its
-## body is back in its idle by then.
-const TURN_AFTER := 0.3
-## Seconds the turn to face the room takes.
-const TURN_TIME := 0.6
 
 ## Set by CinematicDirector._mount before _ready: "side", "bed",
 ## "bed_size", "pillow" (see WakeUpMark) and "unit".
@@ -64,6 +59,12 @@ var _head0 := Vector3.ZERO
 var _feet0 := Vector3.ZERO
 var _seated := Vector3.ZERO
 var _exit := Vector3.ZERO
+## Radians the body turns about the seated hips while it stands, so it
+## stands up facing the room, not along the bed at the wall.
+var _turn := 0.0
+## Where the hips stand at the end (before the turn): the turn's pivot,
+## so where they end up standing does not move.
+var _stand := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -163,6 +164,10 @@ func _fit() -> void:
 	_feet0 = _base * feet0
 	_seated = _base * seated
 	_exit = real_bed.off
+	# The take stands up facing along the bed; measure how far from the room.
+	_pose(_length)
+	_turn = _facing().signed_angle_to(_exit, Vector3.UP)
+	_stand = _bone("Hips") * Vector3(1, 0, 1)
 
 
 ## A bed's outline on the ground: which way is off it (the side `side`
@@ -229,7 +234,9 @@ func _pose(t: float) -> void:
 	_copy.global_transform = _base
 	_player.seek(t, true)
 	var height: float = _bone("Hips").y - _base.origin.y
-	_copy.global_transform = _base.translated(Vector3.UP * LYING_SINK * (1.0 - smoothstep(0.1, 0.45, height)))
+	var spin := Basis(Vector3.UP, _turn * smoothstep(SEATED, END, t))
+	var base := Transform3D(spin, _stand - spin * _stand) * _base
+	_copy.global_transform = base.translated(Vector3.UP * LYING_SINK * (1.0 - smoothstep(0.1, 0.45, height)))
 
 
 func _bone(bone: String) -> Vector3:
@@ -274,19 +281,6 @@ func commit_stand_ins() -> void:
 			at.z = snap.point.z
 	_unit.global_position = at
 	_unit.snap_face_point(at + _facing())
-	# The take ends facing along the bed, at the wall; the unit then turns
-	# in place (its locomotion turn clip) to face out into the room, once
-	# its body is back in its idle (a turn in place starts from the idle).
-	var unit: Unit = _unit
-	var room: Vector3 = _exit
-	var from: Vector3 = _facing()
-	var swing: float = from.signed_angle_to(room, Vector3.UP)
-	var turn := unit.create_tween()
-	turn.tween_interval(TURN_AFTER)
-	turn.tween_method(func(k: float) -> void:
-		if is_instance_valid(unit):
-			unit.snap_face_point(unit.global_position + from.rotated(Vector3.UP, swing * k)),
-		0.0, 1.0, TURN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Which way the copy's body faces: square to the line through its hips.
