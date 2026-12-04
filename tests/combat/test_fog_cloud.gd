@@ -1,7 +1,7 @@
 extends AiTestCase
 ## Fog Cloud: cubes that may hang in the air, stop at walls, block sight
 ## through them, and Blind whoever is inside only while they are inside. Out of
-## combat it still runs out, a round per SurfaceManager.ROUND_SECONDS.
+## combat it still runs out, a round per RoundClock.ROUND_SECONDS.
 ## Darkness is the same cloud, but Dark Vision sees through it.
 ## Lightning shot through steam or fog electrifies the whole of that cloud.
 

@@ -34,18 +34,17 @@ extends Node
 ##    and the status's on_contact bites then too (fire burns at once);
 ##    getting out takes a status_only_inside one (Blinded) back off,
 ##    unless something else still holding the unit gives it too.
-##  - CombatManager.turn_started(unit): re-applies status_effects to
+##  - CombatManager.turn_started(unit), and RoundClock.turn_passed(unit)
+##    for a unit outside a fight: re-applies status_effects to
 ##    whoever's still inside at the START of their own turn — entering
 ##    fires once per stay, so without this Burning would run out under a
 ##    unit standing in the fire.
 ##  - Rounds (see _on_round_started_in / _on_quiet_round): one clock per
 ##    world. While a fight runs there, its rounds age the world's
-##    surfaces; with none running, a round is ROUND_SECONDS of real time
-##    (BG3's rule), so a surface cast outside combat still runs out.
+##    surfaces; with none running, a round is RoundClock's (6 s of real
+##    time, BG3's rule), so a surface cast outside combat still runs out.
 ##    Combat ending does NOT clear them — they finish their time.
 
-## One round outside combat, in seconds. BG3's turn.
-const ROUND_SECONDS: float = 6.0
 ## How far up or down a spill flows from one cell to the next: a kerb,
 ## not a ledge.
 const MAX_STEP: float = 0.45
@@ -81,11 +80,8 @@ var _inside: Dictionary = {}
 func _ready() -> void:
 	CombatManager.round_started_in.connect(_on_round_started_in)
 	CombatManager.turn_started.connect(_on_turn_started)
-	var clock := Timer.new()
-	clock.wait_time = ROUND_SECONDS
-	clock.autostart = true
-	clock.timeout.connect(_on_quiet_round)
-	add_child(clock)
+	RoundClock.round_passed.connect(_on_quiet_round)
+	RoundClock.turn_passed.connect(_on_turn_started)
 
 
 ## Called by SpawnSurfaceEffect.apply() — see that file. radius is passed
@@ -1148,7 +1144,7 @@ func _on_round_started_in(encounter: Encounter, _round_number: int) -> void:
 			return
 
 
-## A world with no fight running ages by real time instead.
+## A world with no fight running ages on RoundClock's rounds instead.
 func _on_quiet_round() -> void:
 	for context in WorldManager.all_contexts():
 		if not _fighting(context.encounters):

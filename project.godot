@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 SelectionManager="*res://systems/selection_system/selection_manager.gd"
 CombatManager="*res://systems/combat_system/combat_manager.gd"
+RoundClock="*res://systems/time_system/round_clock.gd"
 CombatAi="*res://systems/combat_system/combat_ai.gd"
 AbilityManager="*res://systems/ability_system/ability_manager.gd"
 SurfaceManager="*res://systems/surface_system/surface_manager.gd"

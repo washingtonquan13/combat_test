@@ -1,7 +1,7 @@
 # Combat (CombatManager + Encounter)
 
 **Files:** `systems/combat_system/` — `combat_manager.gd` (577), `encounter.gd` (631), `initiative_row.gd` (291), `end_turn_button.gd` (116), `line_of_sight.gd` (126), `damage_resolver.gd` (120), plus the body-plan and injury data classes (`body_plan.gd`, `body_row.gd`, `hit_location.gd`, `injury_preset.gd`, `injury_profile.gd`, `injury_rule.gd`; no section in this doc yet), `success_roll.gd` — `roll_vs` plus `chances(target)`, exact odds over all 216 rolls, cached, sharing `_outcome` with the roll. `combat_ai.gd` (180) is covered in `ai.md`.
-**Autoloads owned:** `CombatManager` (project.godot:21)
+**Autoloads owned:** `CombatManager` (project.godot:21), `RoundClock` (`systems/time_system/round_clock.gd`, 42)
 
 ## Purpose
 Each fight is an `Encounter` Node. It owns its turn order, round counter, phase machine and current unit, and it starts, advances and ends turns (encounter.gd:61-125). `CombatManager` holds the set of encounters for each world. It picks the `focused_encounter`, relays encounter signals as global signals, and starts fights, adds units to them and restores them from saves (combat_manager.gd:35-146, 237-263, 360-383). It does NOT decide what an AI does (`ai.md`), resolve abilities or damage (unit/ability docs), compute paths (`navigation.md`), or own GameMode. The Encounter header forbids touching GameMode or reading CombatManager (encounter.gd:22-36).
@@ -138,6 +138,13 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
 | C-14 | `resume()` still skips turn bookkeeping, and fight state is saved partially: the index clamps on the filtered list, `_skip_first_action_for` is not saved, and the new `defeated_foe_levels` restarts empty after a load, so Progression pays only for kills after the load. Old parts are rows 3, 3a, 3b, 3c above. | encounter.gd:176-192, 184, 124-131, 241-242; progression.gd:86 | `Encounter.save_state` writes only order, index and round. | `save_state` writes the current unit id (not the index), `defeated_foe_levels` and the skip/delay state; `resume` goes through the same `_begin_turn(unit, continuing := true)` as `_advance_turn` so the downed skip lives in one place. | R2 | M | BUG |
 | C-15 | Autoload order is solved by `call_deferred` registration in four places, with the same comment text copied each time. | combat_manager.gd:496-501; flag_manager.gd:41-42; faction_relations.gd:60 | SaveManager and WorldManager must exist before their clients push their registration. | Order the autoloads so dependencies come first, or have SaveManager/WorldManager pull (`get_nodes_in_group("persist")`) instead of clients pushing. | R5 | S | INTENTIONAL; document why: autoload order is dodged with `call_deferred`, and each place has a comment saying so (no commit named in the report) |
 | CINE-3 | same as C-11 (combat.md): the same two call sites repeat "play, release camera, start fight" | goblin_quarry.gd:134-145, 255-271 | | | R4 | | see cinematics.md |
+
+## Time outside a fight (RoundClock)
+A fight keeps its own time: a round per lap of the turn order, and a turn per unit, where `_advance_turn` calls `unit.tick_statuses()` and then emits `turn_started`. Outside a fight, RoundClock is the clock. Every `ROUND_SECONDS` (6 s of real time, BG3's rule) its `tick()`:
+- emits `round_passed`. SurfaceManager ages each world that has no fight running (surfaces.md).
+- gives every living unit that is not `in_combat()` a turn: `tick_statuses()`, then `turn_passed(unit)`. SurfaceManager re-applies what the surfaces under the unit give, as it does on `turn_started`.
+
+So Burning, Bless, a summon's duration, FP drain and heal-over-time run out away from fights at one turn per 6 s. A unit in a world where a fight runs, but not in that fight, still goes by RoundClock. A Downed unit outside a fight rolls each quiet round; `finish()` stabilizes anyone Downed at the end of a fight, so that only happens to a unit downed outside one. A party member on the overworld has no body, so its statuses do not tick. The timer pauses with the tree.
 
 ## Breakable props (breakable.gd, loot_pile.gd, prop_explosion.gd)
 A `Breakable` is a child Node3D of a prop, such as a crate or a barrel. It makes the prop something you can hit and break, following BG3's rules with GURPS numbers. It is **not a Unit**: it has no turn, no stats and no defense, and the AI ignores it.

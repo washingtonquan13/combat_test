@@ -15,7 +15,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Abilities & effects | [abilities.md](abilities.md) | 9 | 6 |
 | | Status effects (definitions, behaviors) | [statuses.md](statuses.md) | 7 | 7 |
 | | Skills | [skills.md](skills.md) | 8 | 1 |
-| **Combat flow** | Combat (CombatManager, Encounter, turns) | [combat.md](combat.md) | 12 | 6 |
+| **Combat flow** | Combat (CombatManager, Encounter, turns, RoundClock) | [combat.md](combat.md) | 12 | 6 |
 | | AI (CombatAi, scorer, archetypes) | [ai.md](ai.md) | 12 | 7 |
 | | Surfaces | [surfaces.md](surfaces.md) | 7 | 22 |
 | | Detection (notice, join, flee) | [detection.md](detection.md) | 7 | 2 |
