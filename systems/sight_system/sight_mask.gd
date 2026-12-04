@@ -21,8 +21,7 @@ extends Node3D
 ## Sight is 2D, so one node covers one floor. A level with floors stacked
 ## gives each floor its own node with `band_height` set: each then darkens
 ## only what stands in its band, sees only through the members standing
-## there, and hides only the units standing there. F7 cycles every node in
-## the world together.
+## there, and hides only the units standing there.
 ##
 ## Outdoors, set `darken_floor` off: nothing is baked or drawn, and the
 ## node only hides the units the party cannot see (as Larian's games do
@@ -36,7 +35,8 @@ extends Node3D
 ## While a cinematic plays, no unit is hidden: a scene's stand-ins hang
 ## under their units, and the director owns what is shown.
 ##
-## Modes (F7 cycles them while playing):
+## The game uses FOG. The other modes stay for probes and comparisons
+## (set `mode` in the inspector or from a script):
 ## - OFF: nothing darkened, nothing hidden.
 ## - DIABLO: a soft light around each member; everything else is black.
 ## - NOX: hard line-of-sight edges to a long range; out of sight is dimmed,
@@ -59,7 +59,7 @@ const GROUP := &"sight_masks"
 ## origin may sit a little low; a floor's top face is at the node).
 const BAND_BELOW := 0.5
 
-@export var mode: Mode = Mode.DIABLO:
+@export var mode: Mode = Mode.FOG:
 	set(value):
 		mode = value
 		if is_node_ready():
@@ -110,14 +110,11 @@ var _darken_material: ShaderMaterial
 var _hidden: Array[Unit] = []
 var _last_members := PackedVector2Array()
 var _check_timer := 0.0
-var _toast: Label
-var _toast_time := 0.0
 var _baked := false
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	_build_toast()
 	if not darken_floor:
 		_apply_mode()
 		return
@@ -145,21 +142,7 @@ func _exit_tree() -> void:
 	_reveal_all()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and key.keycode == KEY_F7:
-		var next := ((mode + 1) % Mode.size()) as Mode
-		for other in get_tree().get_nodes_in_group(GROUP):
-			if _in_my_world(other):
-				other.mode = next
-		_show_toast("Sight: %s" % Mode.keys()[next].capitalize())
-		get_viewport().set_input_as_handled()
-
-
 func _process(delta: float) -> void:
-	if _toast_time > 0.0:
-		_toast_time -= delta
-		_toast.visible = _toast_time > 0.0
 	if mode == Mode.OFF:
 		return
 	if darken_floor and _baked:
@@ -461,20 +444,3 @@ func _apply_mode() -> void:
 			_darken_material.set_shader_parameter("unseen_dark", 1.0)
 			_darken_material.set_shader_parameter("remembered_dark", 0.5)
 	_last_members = PackedVector2Array()
-
-
-func _build_toast() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 100
-	add_child(layer)
-	_toast = Label.new()
-	_toast.position = Vector2(24, 24)
-	_toast.add_theme_font_size_override("font_size", 22)
-	_toast.visible = false
-	layer.add_child(_toast)
-
-
-func _show_toast(text: String) -> void:
-	_toast.text = text
-	_toast.visible = true
-	_toast_time = 1.5

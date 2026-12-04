@@ -41,7 +41,7 @@ Loaded once at startup (`_ready` → `load_settings`). Untouched by new game, sa
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
-| SET-1 | Some keys are still keycodes, not actions, so they cannot be rebound: the lockpick F (lockpick_screen.gd:299), dialogue-style number picks on the map talk panel (map_talk_panel.gd:165), the terminal minigames (terminal_system/), the F7 sight debug key (sight_mask.gd:150). Move each to an action and add it to `ACTIONS` when touched. | grep `keycode == KEY_` | NEW |
+| SET-1 | Some keys are still keycodes, not actions, so they cannot be rebound: the lockpick F (lockpick_screen.gd:299), dialogue-style number picks on the map talk panel (map_talk_panel.gd:165), the terminal minigames (terminal_system/). Move each to an action and add it to `ACTIONS` when touched. | grep `keycode == KEY_` | NEW |
 | SET-2 | No resolution, UI scale, or SFX/ambient volume yet (no SFX bus exists). | game_settings.gd | NEW |
 
 ## Tests
