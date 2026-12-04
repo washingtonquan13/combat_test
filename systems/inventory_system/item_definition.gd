@@ -27,6 +27,10 @@ extends Resource
 @export var width: int = 1
 @export var height: int = 1
 @export var maximum_stack_count: int = 99
+## What using one does (a potion drunk, a scroll read): an ability the
+## user casts, one copy spent each time it actually goes off (ItemUse).
+## Empty: the item can't be used on its own.
+@export var use: Ability
 
 
 ## Crafting items (a rune, a socket tool) are dragged onto another item

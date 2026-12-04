@@ -13,6 +13,11 @@ offset_top = 4.0
 offset_right = 96.0
 offset_bottom = 105.0
 
+[node name="Use" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "USE"
+
 [node name="Equip" type="Button" parent="VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3
