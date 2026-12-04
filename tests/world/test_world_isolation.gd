@@ -145,7 +145,7 @@ func _ending_a_fight_only_clears_its_own_world() -> void:
 		check("SETUP: world B still has both its units", false)
 		return
 
-	_foe_b.awareness().notice(_ally_b, true)
+	_foe_b.awareness().notice(_ally_b)
 	if not _foe_b.awareness().is_aware_of(_ally_b):
 		check("SETUP: world B's enemy has noticed somebody", false)
 		return

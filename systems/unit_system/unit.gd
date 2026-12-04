@@ -1210,6 +1210,17 @@ func awareness() -> UnitAwareness:
 	return _awareness
 
 
+## Sneaking (BG3's Sneak): a sneaker in shadow has to be won against with
+## a Stealth contest rather than simply seen (see DetectionManager). Only
+## the flag for now; the toggle, crouch and slower walk come with sneak
+## mode.
+var sneaking: bool = false
+
+
+func is_sneaking() -> bool:
+	return sneaking
+
+
 ## Whether this unit can be selected/commanded by the player at all.
 ## SelectionManager enforces this itself (see its select()/add()) so
 ## there's exactly one place this rule lives — no code path, including

@@ -5,13 +5,12 @@ extends AiTestCase
 ## on its timer. A suite that sleeps is a suite nobody runs, and the timer
 ## is DetectionManager's own concern, not detection's.
 ##
-## Detection is ROLLED, so a single scan proves nothing either way. These
-## sweep repeatedly and assert on the outcome across many chances — which
-## is also exactly how the mechanic reads in play.
+## Only a sneaker in shadow is rolled for (test_obscurity); everything
+## else is decided. The sweeps still repeat, so a case that should NOT
+## notice gets many chances to go wrong.
 
 
 const SWEEPS: int = 40
-
 
 func run() -> void:
 	_sees_what_is_in_front()
@@ -24,7 +23,6 @@ func run() -> void:
 	_starts_combat_on_sight()
 	_blind_while_a_cutscene_plays()
 	_neutral_observer_does_not_attack()
-	_obscurity_is_a_real_input()
 
 
 ## An NPC facing an approaching party member, in the open, must notice.
@@ -143,17 +141,6 @@ func _neutral_observer_does_not_attack() -> void:
 	if CombatManager.any_combat_running():
 		CombatManager.end_combat(&"")
 	free_spawned()
-
-
-## Obscurity is threaded through the arithmetic even though every area
-## reports CLEAR — the hook has to be real, not a stub returning a magic
-## number, or a light model can't drop into it later.
-func _obscurity_is_a_real_input() -> void:
-	check("obscurity_at returns a usable modifier, currently CLEAR",
-		DetectionManager.obscurity_at(Vector3.ZERO) == UnitAwareness.Obscurity.CLEAR)
-	check("and the darker tiers are penalties, not bonuses",
-		UnitAwareness.Obscurity.LIGHT < UnitAwareness.Obscurity.CLEAR
-			and UnitAwareness.Obscurity.HEAVY < UnitAwareness.Obscurity.LIGHT)
 
 
 ## Detection genuinely starts fights, so a case that asserts on combat

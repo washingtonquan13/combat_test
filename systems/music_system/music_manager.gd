@@ -71,10 +71,10 @@ const RELEASE_REACH := 1.25
 
 ## Exploration music's intensity follows the same question, graded: how near
 ## the nearest hostile is. 1 within APPROACH_REACH of its sight range - a
-## camp up ahead; 2 inside its sight range, where detection is rolling, or
-## once any hostile is SUSPICIOUS. It rises on the next bar; it falls one
-## level at a time, and only after CALM_AFTER with nothing as tense, so
-## stepping in and out of a guard's range does not pump the music.
+## camp up ahead; 2 inside its sight range, where it could spot you. It
+## rises on the next bar; it falls one level at a time, and only after
+## CALM_AFTER with nothing as tense, so stepping in and out of a guard's
+## range does not pump the music.
 const APPROACH_REACH := 2.0
 const CALM_AFTER := 8.0
 
@@ -163,8 +163,6 @@ func threat_level() -> int:
 	var nearest := INF
 	for pair in _hostile_pairs():
 		var other: Unit = pair[0]
-		if other.awareness().state == UnitAwareness.State.SUSPICIOUS:
-			return 2
 		nearest = minf(nearest, other.distance_to(pair[1]) / maxf(other.max_sight_range, 0.001))
 	if nearest <= 1.0:
 		return 2

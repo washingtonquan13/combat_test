@@ -19,31 +19,31 @@ extends Node
 ## per-frame check or a pile of Area3D sensors: detection is a gameplay
 ## question that resolves on human timescales, the pair count is small,
 ## and a raycast per pair per frame would be real cost for no perceptible
-## difference. Repeated rolls are also the mechanism — see _attempt_sight.
+## difference.
 ##
-## Runs in every mode except when the world isn't live. During combat it
-## only scans units NOT in turn_order, which is what lets a fight pull in
-## anyone who hears it — and _draw_in_latecomers, which runs first, pulls
-## in anyone standing in one regardless of which side they are on.
+## Runs in every mode, skipping observers already in a fight; while one
+## is running, _draw_in_latecomers first pulls in anyone standing in it,
+## whichever side they are on.
+##
+## THE RULES (BG3's, in 3d6 roll-under). An observer can spot a party
+## member only if it is within max_sight_range, inside the vision cone
+## (or within proximity_radius, where facing doesn't matter), and has line
+## of sight. Then, by how obscured the subject's feet are (obscurity_at):
+##   not sneaking  spotted, unless HEAVY.
+##   sneaking      HEAVY: unseen. CLEAR or within proximity_radius:
+##                 spotted. LIGHT: a Quick Contest of the sneaker's Stealth
+##                 against the observer's Perception, once per 6 s round
+##                 (see _wins_stealth_contest).
+## Dark Vision lowers darkness and shadow one tier for that observer.
 
 ## How often the sweep runs. Slow enough to be free, fast enough that
 ## walking into view resolves in well under a second.
 const SCAN_INTERVAL: float = 0.2
 
-## Per metre of distance, subtracted from the observer's effective
-## Perception. GURPS-ish and deliberately gentle: at 18m (a default
-## max_sight_range) this is -4.5, which a Perception-12 guard still passes
-## more often than not in the open.
-const DISTANCE_PENALTY_PER_METRE: float = 0.25
-
-## Applied instead of the cone test when the target is within the
-## observer's proximity_radius — you do not need to be looking at someone
-## standing against your shoulder.
-const PROXIMITY_BONUS: int = 4
-
-## How far a fight carries. Hearing ignores facing and line of sight
-## entirely — this is BG3's "shouting range," and it is why a brawl in the
-## next room brings people running while one across the map does not.
+## How far a fight carries: anyone hostile to a combatant within this
+## joins it (_draw_in_latecomers). Ignores facing and line of sight — this
+## is BG3's "shouting range," and it is why a brawl in the next room
+## brings people running while one across the map does not.
 const HEARING_RADIUS: float = 22.0
 
 ## Obstruction mask for the sight raycast — the same one every targeting
@@ -63,6 +63,7 @@ var enabled: bool = true
 
 func _ready() -> void:
 	CombatManager.combat_ended_in_world.connect(_on_combat_ended_in_world)
+	RoundClock.round_passed.connect(_on_round_passed)
 
 
 func _physics_process(delta: float) -> void:
@@ -190,33 +191,28 @@ func _consider(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 	if awareness.is_aware_of(subject):
 		# Already knows. Keep the breadcrumb current, but nothing new
 		# happens — and specifically don't re-trigger combat.
-		awareness.notice(subject, true)
+		awareness.notice(subject)
 		return false
 
-	var identified: bool = _attempt_sight(observer, subject, eye)
-	var heard: bool = not identified and _hears_disturbance(observer, subject)
-	if not identified and not heard:
+	if not _spots(observer, subject, eye):
 		return false
 
-	if not awareness.notice(subject, identified):
+	if not awareness.notice(subject):
 		return false
 
 	awareness_changed.emit(observer, subject, awareness.state)
 
-	_react_to(observer, subject, awareness.state)
+	_react_to(observer, subject)
 	return true
 
 
-## Can observer see subject well enough to identify it, this tick?
+## Does observer spot subject on this sweep? The rules are in the header.
 ##
-## Rolled rather than thresholded, and rolled REPEATEDLY — that is the
-## design, not an accident. A single deterministic test makes detection a
-## tripwire; rolling every sweep means standing in the open gets you
-## noticed almost immediately, while clipping the far edge of someone's
-## vision might genuinely go unnoticed. It reproduces the feel of BG3's
-## gradually-filling detection indicator without a second meter to build,
-## tune, and display.
-func _attempt_sight(observer: Unit, subject: Unit, eye: Vector3) -> bool:
+## Only a sneaker in shadow is rolled for, and only once a round: the
+## result is kept in the observer's UnitAwareness.hidden_from until
+## RoundClock's next round_passed, so sweeping five times a second does
+## not turn one contest into thirty.
+func _spots(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 	var distance: float = observer.distance_to(subject)
 	if distance > observer.max_sight_range:
 		return false
@@ -228,14 +224,45 @@ func _attempt_sight(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 	if not LineOfSight.has_clear_shot_from(observer, eye, subject, OBSTRUCTION_MASK):
 		return false
 
-	var target_number: int = floori(observer.get_stat(StatIds.PER))
-	target_number -= roundi(distance * DISTANCE_PENALTY_PER_METRE)
-	target_number -= _stealth_of(subject)
-	target_number += obscurity_at(subject.global_position)
-	if close:
-		target_number += PROXIMITY_BONUS
+	var obscurity: UnitAwareness.Obscurity = obscurity_for(observer, subject)
+	if obscurity == UnitAwareness.Obscurity.HEAVY:
+		return false
+	if not subject.is_sneaking() or close or obscurity == UnitAwareness.Obscurity.CLEAR:
+		return true
 
-	return SuccessRoll.roll_vs(target_number).success
+	var hidden_from: Dictionary = observer.awareness().hidden_from
+	var key: int = subject.get_instance_id()
+	if hidden_from.has(key):
+		return false
+	if _wins_stealth_contest(subject, observer):
+		hidden_from[key] = true
+		return false
+	return true
+
+
+## A GURPS Quick Contest (B348): the sneaker rolls Stealth, the observer
+## Perception. True when the sneaker stays hidden.
+func _wins_stealth_contest(sneaker: Unit, observer: Unit) -> bool:
+	return sneaker_hides(SuccessRoll.roll_vs(_stealth_of(sneaker)),
+			SuccessRoll.roll_vs(floori(observer.get_stat(StatIds.PER))))
+
+
+## The Quick Contest's verdict on two SuccessRoll.roll_vs results. A
+## critical failure on Stealth is always spotted, a critical success always
+## hides, and a critical success on Perception always spots. Otherwise, if
+## only one side succeeds it wins; if both succeed or both fail, the larger
+## margin wins (succeeded by more, or failed by less). A tie leaves the
+## sneaker hidden: nothing changes.
+static func sneaker_hides(stealth: Dictionary, perception: Dictionary) -> bool:
+	if stealth.critical_failure:
+		return false
+	if stealth.critical_success:
+		return true
+	if perception.critical_success:
+		return false
+	if stealth.success != perception.success:
+		return stealth.success
+	return stealth.margin >= perception.margin
 
 
 ## Is subject inside observer's forward vision?
@@ -256,40 +283,45 @@ func _within_cone(observer: Unit, subject: Unit) -> bool:
 	return angle <= observer.vision_cone_degrees * 0.5
 
 
-## Whether observer hears something worth turning around for. Ignores the
-## cone and line of sight on purpose — a fight is loud through a wall.
-## Only ever produces SUSPICIOUS, never AWARE: hearing tells you where,
-## not who.
-func _hears_disturbance(observer: Unit, subject: Unit) -> bool:
-	if not subject.in_combat():
-		return false
-	return observer.distance_to(subject) <= HEARING_RADIUS
-
-
-## Subject's Stealth, as a penalty to the observer's roll — BG3's rule
-## that the observer's stat sets the difficulty and the sneaker's skill
-## opposes it, expressed in this project's roll-under arithmetic.
-##
-## The whole hook for a future sneaking pass: today every unit returns its
-## plain Stealth level, and a Hide action would simply raise it.
+## The sneaker's Stealth skill level: what it rolls against in the
+## contest. A unit that can't use Stealth at all rolls against 0, which
+## only a critical success (3 or 4) passes.
 func _stealth_of(subject: Unit) -> int:
 	var result: SkillCheckResult = SkillCalculator.get_skill_level(subject.character, "Stealth")
-	if not result.can_use_skill:
-		return 0
-	# Relative to an average skill, so a merely competent sneak is neutral
-	# rather than a flat bonus to being seen.
-	return maxi(result.skill_level - 10, 0)
+	return result.skill_level if result.can_use_skill else 0
 
 
-## How obscured a position is, as a modifier to anyone trying to see it.
-##
-## Always CLEAR today. It exists as a real parameter threaded through the
-## arithmetic from the first line of code so a light model can drop in
-## later — authored light volumes, darkvision per species — without
-## touching detection itself. Deliberately NOT a stub that returns a magic
-## number: the value it returns is used, it just happens to be zero.
-func obscurity_at(_position: Vector3) -> int:
+## How obscured point is in context, before anyone's eyes are considered:
+## HEAVY inside a sight-blocking cloud (fog, darkness), LIGHT in shadow
+## (Shadows.is_shadowed: the sun's, a darkness cloud's, or a unit's),
+## CLEAR otherwise. An area with no shadow-casting sun has no sun shadow,
+## so it reads CLEAR everywhere outside clouds. `ignore` is left out of the
+## unit shadows, so a unit's own body doesn't shade its feet.
+func obscurity_at(point: Vector3, context: WorldContext, ignore: Unit = null) -> UnitAwareness.Obscurity:
+	var cloud: Surface = SurfaceManager.cloud_at(point + Vector3.UP * Shadows.LIFT, context)
+	if cloud and cloud.blocks_sight:
+		return UnitAwareness.Obscurity.HEAVY
+	if Shadows.is_shadowed(point, context, ignore):
+		return UnitAwareness.Obscurity.LIGHT
 	return UnitAwareness.Obscurity.CLEAR
+
+
+## How obscured subject is to observer: obscurity_at its feet, one tier
+## lighter for an observer with Dark Vision when the cause is dark (a
+## darkness cloud or shadow). Fog is not dark, and Dark Vision does
+## nothing for it.
+func obscurity_for(observer: Unit, subject: Unit) -> UnitAwareness.Obscurity:
+	var context: WorldContext = WorldManager.context_for(subject)
+	var at: UnitAwareness.Obscurity = obscurity_at(subject.global_position, context, subject)
+	if not observer.dark_vision:
+		return at
+	match at:
+		UnitAwareness.Obscurity.HEAVY:
+			var cloud: Surface = SurfaceManager.cloud_at(subject.global_position + Vector3.UP * Shadows.LIFT, context)
+			return UnitAwareness.Obscurity.LIGHT if cloud.is_darkness() else at
+		UnitAwareness.Obscurity.LIGHT:
+			return UnitAwareness.Obscurity.CLEAR
+	return at
 
 
 ## What actually happens when an NPC identifies someone.
@@ -297,7 +329,7 @@ func obscurity_at(_position: Vector3) -> int:
 ## Routed through the SAME entry point being attacked uses, so there is
 ## exactly one path into combat and faction escalation behaves identically
 ## whether you were spotted or you swung first.
-func _react_to(observer: Unit, subject: Unit, state: UnitAwareness.State) -> void:
+func _react_to(observer: Unit, subject: Unit) -> void:
 	if not observer.is_hostile_to(subject):
 		# Noticing a neutral is not a reason to attack it. This is what
 		# keeps a town from erupting because a guard looked at you.
@@ -314,11 +346,7 @@ func _react_to(observer: Unit, subject: Unit, state: UnitAwareness.State) -> voi
 		# changing.
 		return
 
-	# STARTING one is a higher bar. A half-heard noise is not grounds to
-	# attack someone: the observer has to have actually identified what it
-	# is looking at.
-	if state == UnitAwareness.State.AWARE:
-		CombatManager.start_combat_from_hostile_act(observer, subject)
+	CombatManager.start_combat_from_hostile_act(observer, subject)
 
 
 ## Everyone forgets when the fight is over, so the next encounter starts
@@ -336,3 +364,11 @@ func _on_combat_ended_in_world(world: World3D) -> void:
 		if world != null and unit.is_inside_tree() and unit.get_world_3d() != world:
 			continue
 		unit.awareness().reset()
+
+
+## A new round in context: every Stealth contest won there is spent, so
+## each sneaker still in shadow is rolled against afresh.
+func _on_round_passed(context: WorldContext) -> void:
+	for unit in UnitQuery.living_units(get_tree()):
+		if WorldManager.context_for(unit) == context:
+			unit.awareness().hidden_from.clear()

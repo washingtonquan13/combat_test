@@ -27,7 +27,7 @@ extends Node3D
 ## not in a fight, cutscene, dialogue, terminal or other screen.
 ##
 ## Range, facing and the near circle are measured from the body, as
-## detection_manager.gd's _attempt_sight measures them; only the
+## detection_manager.gd's _spots measures them; only the
 ## line-of-sight cut uses the eye. Within proximity_radius detection
 ## ignores facing, so the tint paints that circle too: where the eye's
 ## picture reaches it is cut by geometry, behind the NPC it is not.

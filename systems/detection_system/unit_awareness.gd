@@ -5,45 +5,39 @@ extends RefCounted
 ## split UnitCombat/UnitMovement/UnitActionState/UnitSkills already use
 ## (constructed in Unit._ready, reached through thin forwarders on Unit).
 ##
-## Three states, deliberately. A fourth ("investigating," "searching,"
-## "lost track") is a stealth game's problem; this is a CRPG, where the
-## only question that changes anyone's behavior is whether a fight starts.
+## Two states, as in BG3: an NPC has either spotted you or it hasn't.
 ##
-##   UNAWARE     nothing has registered.
-##   SUSPICIOUS  something registered, but not what or who — the unit
-##               knows a POSITION worth looking at and nothing more.
-##   AWARE       knows what and where. If that something is hostile, this
-##               is what starts a fight.
-##
-## SUSPICIOUS is not decoration: it is the difference between a guard
-## snapping instantly to a player who stepped into view for one frame, and
-## one that looks over first. It also gives a future sneaking pass
-## somewhere to land — being noticed but not identified is exactly the
-## state a Hide action needs to be able to retreat to.
+##   UNAWARE  nothing has registered.
+##   AWARE    knows what and where. If that something is hostile, this is
+##            what starts a fight.
 ##
 ## Holds no timers and does no scanning. DetectionManager owns the when;
 ## this owns only the what.
 
-enum State { UNAWARE, SUSPICIOUS, AWARE }
+enum State { UNAWARE, AWARE }
 
-## How obscured a position is, from the observer's side. Supplied by the
-## area (see GameArea.obscurity_at) and applied as a to-notice modifier.
-##
-## Present from the first line of code with only CLEAR ever produced — the
-## arithmetic is shaped for a light model so one can drop in later without
-## touching detection, but nothing here builds or assumes one. Values are
-## GURPS-style modifiers to the observer's effective Perception, so a
-## darker tier is simply a bigger penalty.
-enum Obscurity { CLEAR = 0, LIGHT = -4, HEAVY = -8 }
+## How obscured a position is, from the observer's side (BG3's three
+## tiers). DetectionManager.obscurity_at works it out; what each tier does
+## is DetectionManager's rule, not a number carried here.
+##   CLEAR  in the open: seen.
+##   LIGHT  in shadow (the sun's, a darkness cloud's or a unit's): a
+##          sneaker may stay hidden (a Stealth contest).
+##   HEAVY  inside a sight-blocking cloud: not seen at all, except that
+##          Dark Vision sees darkness (not fog) as LIGHT.
+enum Obscurity { CLEAR, LIGHT, HEAVY }
 
 var state: State = State.UNAWARE
-## Who this unit is aware of. Null while UNAWARE, and null while
-## SUSPICIOUS too — that is the whole point of the middle state.
+## Who this unit is aware of. Null while UNAWARE.
 var subject: Unit = null
 ## Where the subject was when it was last perceived. Survives losing
 ## track of it, so a unit that breaks line of sight leaves behind
-## somewhere to investigate rather than a shrug.
+## somewhere to look.
 var last_known_position: Vector3 = Vector3.ZERO
+## Sneakers who won this round's Stealth contest against this unit:
+## subject instance id -> true. A won contest holds until the round ends
+## (DetectionManager clears it on RoundClock.round_passed), so a sneaker
+## in shadow is rolled against once per 6 s round, not once per sweep.
+var hidden_from: Dictionary = {}
 
 var _owner: Unit
 
@@ -52,25 +46,20 @@ func _init(owner: Unit) -> void:
 	_owner = owner
 
 
-## Escalate on a successful perception. Never downgrades — losing sight of
-## something you have already identified does not un-identify it, and a
-## CRPG that let enemies forget mid-encounter would read as broken rather
-## than as realistic. Decay, if it is ever wanted, belongs on a timer in
-## DetectionManager, not here.
-func notice(target: Unit, identified: bool) -> bool:
-	var next: State = State.AWARE if identified else State.SUSPICIOUS
-	if next <= state and subject != null:
-		# Already at least this aware of something. Refresh where it is,
-		# since a known enemy that keeps moving should not leave a stale
-		# breadcrumb behind.
+## Spotted target. Returns true if this is news. Never downgrades — losing
+## sight of something you have already identified does not un-identify it,
+## and a CRPG that let enemies forget mid-encounter would read as broken
+## rather than as realistic.
+func notice(target: Unit) -> bool:
+	if state == State.AWARE and subject != null:
+		# Already knows someone. Keep its breadcrumb current, since a known
+		# enemy that keeps moving should not leave a stale one behind.
 		if subject == target:
 			last_known_position = target.global_position
 		return false
-
 	last_known_position = target.global_position
-	if identified:
-		subject = target
-	state = maxi(state, next) as State
+	subject = target
+	state = State.AWARE
 	return true
 
 
@@ -85,3 +74,4 @@ func reset() -> void:
 	state = State.UNAWARE
 	subject = null
 	last_known_position = Vector3.ZERO
+	hidden_from.clear()

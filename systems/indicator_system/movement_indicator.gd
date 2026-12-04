@@ -172,7 +172,7 @@ func _show_route(caster: Unit, planned: Dictionary, with_readout: bool) -> void:
 	var total_cost: float = cost[cost.size() - 1]
 	var budget: float = caster.move_budget()
 	if path != _built_path or total_cost != _built_cost or budget != _built_budget:
-		_build(path, cost, budget, WorldManager.context_for(caster))
+		_build(path, cost, budget, caster)
 		_built_path = path
 		_built_cost = total_cost
 		_built_budget = budget
@@ -193,7 +193,7 @@ func _hide_all() -> void:
 ## (RoutePlanner's own cumulative_cost, so difficult terrain is priced
 ## exactly as the move will be), interpolated inside the crossing
 ## segment, and each side is rounded separately so the split stays put.
-func _build(path: PackedVector3Array, cost: PackedFloat32Array, budget: float, context: WorldContext) -> void:
+func _build(path: PackedVector3Array, cost: PackedFloat32Array, budget: float, mover: Unit) -> void:
 	var split_index: int = path.size()
 	var split_point: Vector3 = path[path.size() - 1]
 	if budget <= 0.0:
@@ -230,7 +230,7 @@ func _build(path: PackedVector3Array, cost: PackedFloat32Array, budget: float, c
 	else:
 		split_at = INF
 
-	_fill_mesh(points, split_at, context)
+	_fill_mesh(points, split_at, mover)
 
 
 func _length_of(points: PackedVector3Array) -> float:
@@ -243,13 +243,14 @@ func _length_of(points: PackedVector3Array) -> float:
 ## The route lifted onto the ground and cut into pieces, then one colour
 ## per piece (its midpoint's surface, or crimson past the split) and one
 ## dash pattern per point (how obscured it is there).
-func _fill_mesh(points: PackedVector3Array, split_at: float, context: WorldContext) -> void:
+func _fill_mesh(points: PackedVector3Array, split_at: float, mover: Unit) -> void:
+	var context: WorldContext = WorldManager.context_for(mover)
 	var pieces: PackedVector3Array = PathTube.cut(points, max_piece_length, Vector3(0.0, height_offset, 0.0))
 	var colors := PackedColorArray()
 	var patterns := PackedVector2Array()
 	var distance := 0.0
 	for i in range(pieces.size()):
-		patterns.append(_pattern_at(pieces[i], context))
+		patterns.append(_pattern_at(pieces[i], context, mover))
 		if i == 0:
 			continue
 		var length: float = pieces[i - 1].distance_to(pieces[i])
@@ -274,13 +275,13 @@ func _color_at(point: Vector3, past_limit: bool, context: WorldContext) -> Color
 	return harmless_surface_color
 
 
-## Dash pattern for how obscured a point is: DetectionManager's light
-## model, and any sight-blocking cloud counts as heavily obscured.
-func _pattern_at(point: Vector3, context: WorldContext) -> Vector2:
-	var cloud: Surface = SurfaceManager.cloud_at(point, context)
-	if cloud and cloud.blocks_sight:
-		return PATTERN_HEAVY
-	match DetectionManager.obscurity_at(point):
+## Dash pattern for how obscured a point is, by detection's own tiers
+## (DetectionManager.obscurity_at: sight-blocking clouds and shadow).
+## Asked at ground level (the tube's lift taken back off), the height
+## detection asks at for a unit's feet, and without mover's own body, which
+## would otherwise shade the start of its own route.
+func _pattern_at(point: Vector3, context: WorldContext, mover: Unit) -> Vector2:
+	match DetectionManager.obscurity_at(point - Vector3(0.0, height_offset, 0.0), context, mover):
 		UnitAwareness.Obscurity.HEAVY:
 			return PATTERN_HEAVY
 		UnitAwareness.Obscurity.LIGHT:
