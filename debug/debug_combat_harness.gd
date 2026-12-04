@@ -10,10 +10,9 @@ extends Node
 ## contract.
 ##
 ## SETUP:
-##  1. Project Settings > Input Map: add three actions —
+##  1. Project Settings > Input Map: add two actions —
 ##       "test_start_combat" mapped to a key (F6 here)
 ##       "test_end_turn"      mapped to a key (F7 here)
-##       "test_delay_turn"    mapped to a key (e.g. M)
 ##  2. Make sure your Unit instances are already in the scene tree, each
 ##     with `faction` set appropriately (player units default to "player";
 ##     give enemies something else, e.g. "enemy").
@@ -22,9 +21,8 @@ extends Node
 ##     is, every attack/move/death.
 ##  4. On your turn: right-click the ground to move (respects move budget),
 ##     left-click an enemy to attack (see ClickRouter.click_unit). Press
-##     the end-turn key when you're done acting, or the delay-turn key to
-##     give up this turn for now and go later in this same round instead
-##     (see CombatManager.delay_turn — defaults to delaying by 1).
+##     the end-turn key when you're done acting. Delaying is the real
+##     game's (the WAIT button / delay_turn key, delay_turn_button.gd).
 ##
 ## Connects to CombatManager once here, persistently — safe in this
 ## direction even though this node outlives every world: CombatManager
@@ -59,12 +57,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			CombatManager.end_turn()
 	elif event.is_action_pressed("toggle_area_residency"):
 		_toggle_area_residency()
-	elif event.is_action_pressed("test_delay_turn"):
-		var encounter: Encounter = CombatManager.focused_encounter
-		if encounter and encounter.is_running:
-			var unit: Unit = encounter.current_unit
-			if unit and not CombatManager.delay_turn(unit):
-				print("Couldn't delay ", unit.get_display_name(), "'s turn.")
 
 
 func _start_test_combat() -> void:

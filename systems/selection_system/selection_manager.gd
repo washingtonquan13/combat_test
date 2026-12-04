@@ -28,7 +28,7 @@ func _ready() -> void:
 	# left over from a previous turn) stop mattering the moment a new
 	# turn starts — turn_started is CombatManager's one authoritative
 	# "a unit's turn is now live" signal, fired from both normal turn
-	# advance and the delay_turn path (see combat_manager.gd).
+	# advance and after a delay hands the turn on (see encounter.gd).
 	#
 	# Via a handler rather than connecting select directly, because
 	# turn_started is relayed from EVERY encounter — including fights in

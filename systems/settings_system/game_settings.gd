@@ -33,6 +33,7 @@ const ACTIONS: Array = [
 	[&"box_select", "Box select (hold)", "Party"],
 	[&"interact", "Interact", "Actions"],
 	[&"end_turn", "End turn", "Actions"],
+	[&"delay_turn", "Delay turn", "Actions"],
 	[&"swap_weapon_set", "Swap weapon set", "Actions"],
 	[&"make_camp", "Make or break camp", "Actions"],
 	[&"open_party_overview", "Character sheet", "Actions"],

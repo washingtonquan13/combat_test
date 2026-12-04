@@ -16,7 +16,7 @@ extends StatusBehavior
 func on_apply(unit: Unit, _active: ActiveStatus) -> void:
 	if unit.is_moving():
 		unit.stop_moving()
-	unit.spend_move(unit.move_remaining)
+	unit.forfeit_move()
 
 
 func on_remove(unit: Unit, _active: ActiveStatus, _voluntary: bool = false) -> void:

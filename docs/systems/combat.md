@@ -17,7 +17,7 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
 | `round_number` | encounter.gd:94 | yes, `round` |
 | `phase` (OUT_OF_COMBAT/TURN_STARTING/ACTIVE/TURN_ENDING) | encounter.gd:96-101 | no (set to ACTIVE on resume, 172-188) |
 | `current_unit` | encounter.gd:106-110 | derived from index on resume |
-| `_pending_delay_positions` | encounter.gd:117 | no |
+| `_waiting` (units that delayed and have not reached their new slot) | encounter.gd:124 | yes, `waiting` as unit ids |
 | `_skip_first_action_for` | encounter.gd:125 | no |
 | `_world` (owning world) | encounter.gd:114, `world_3d` 222 | implicit (save is per area) |
 | Attention queue `_awaiting` | combat_manager.gd:473 | no |
@@ -35,7 +35,8 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
     - DetectionManager calls `start_combat_from_hostile_act` (detection_manager.gd:292-313).
   - Ending and delaying turns:
     - `end_turn(unit)` (185-188) is called by EndTurnButton (end_turn_button.gd:101-106) and by CombatAI (combat_ai.gd:65, 81, 102, 111, 132, 144, 148).
-    - `delay_turn(unit)` (191-193).
+    - `delay_turn(unit, after)`, `can_delay(unit)`, `delay_targets(unit)` forward to the unit's encounter. Called by the WAIT button (delay_turn_button.gd) through the initiative row's pick mode (initiative_row.gd `begin_delay_pick`); signal `turn_delayed(unit, after)` is relayed.
+  - **Delay turn (Wrath of the Righteous / Pathfinder rule).** Only the current unit, only before it has moved or attacked (`Unit.has_spent_turn`; free actions don't count, and losing Move to Webbed/Incapacitate goes through `forfeit_move` so it doesn't count), and only behind a living unit later in this round (`Encounter.delay_targets`). The unit is moved to right after the one it picked, and that order is permanent. The unit that steps into the vacated slot gets a normal turn start. The delayer has already ticked its statuses this round, so `_waiting` makes its new slot skip the tick. If the target dies or leaves before the move, the delay becomes a plain end of turn. Known edge: a delayer downed before its new slot misses that round's death roll, because the skipped tick is the roll. Pick on the row: WAIT (or M, the `delay_turn` action) puts the row in pick mode, where only units after the actor are lit. Click one to confirm; Esc or right click backs out.
   - Membership and lifetime:
     - `add_unit_to_combat` (199-226) is called by DetectionManager latecomers (detection_manager.gd:170).
     - `end_combat` (339-342).
@@ -116,11 +117,11 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
 | 1 | A ONE_SHOT `became_idle -> end_turn` connection survives `_release` and death. Sequence: `end_turn` arrives while the unit is busy and connects (encounter.gd:349-351). The unit dies mid-busy, and `_on_unit_died` advances to the next unit (602-603). The corpse lives `death_cleanup_delay` (unit.gd:370; 2.0 s on unit.tscn per tests/combat/test_selection_is_a_node.gd:233). Its pending `end_busy` then emits `became_idle`, which ends the **next** unit's turn. Pending end_busy sources: unit_combat.gd:389-391, unit_movement.gd:303/340/611, move_caster_effect.gd:67, grant_flight_effect.gd:76. `_release` disconnects only died/downed/ability_used (247-257). The downed path is safe because no advance happens first (609-615). | encounter.gd:247-257, 349-351, 602-603 | FIXED: `_drop_turn_requests` disconnects both idle hookups on `_release` and at the top of every `_advance_turn` (no test) |
-| 2 | Same leak for `delay_turn` through `_on_unit_idle_for_delay`. | encounter.gd:380-381, 388-392 | FIXED with 1 |
+| 2 | Same leak for `delay_turn` through `_on_unit_idle_for_delay`. | encounter.gd:380-381, 388-392 | GONE: the 12-04 delay rewrite has no idle hookup (delay is refused while busy) |
 | 3 | `resume()` skips turn-start bookkeeping: no `update_occupancy`, no `reset_turn_actions` / `tick_statuses`, no downed skip. It emits `turn_started` straight away. | encounter.gd:172-188 vs 468-489 | CONFIRMED; review 11-15: still open (now encounter.gd:176-192; the "no `update_occupancy`" part no longer applies), see C-14 |
 | 3a | On resume, a downed current unit gets `turn_started`. The skip exists only in `_advance_turn`. | encounter.gd:172-188, 485-489 | NEW |
 | 3b | The saved `turn_index` refers to the full saved order, but it is applied to the list after missing or dead units are filtered out. One missing unit shifts who is current. | combat_manager.gd:238-242, 262; encounter.gd:172-180 | NEW |
-| 3c | `_skip_first_action_for` and delay positions are not saved, so a joiner's skipped action is lost on reload. | encounter.gd:117, 125, 145-162 | NEW |
+| 3c | `_skip_first_action_for` is not saved, so a joiner's skipped action is lost on reload. | encounter.gd:142, 156-179 | NEW (delay state is saved since 12-04: order, `waiting`, `has_moved`) |
 | 4 | `round_started` is relayed only from `focused_encounter`. Surfaces in other worlds, and in NPC-only fights (no player in the fight, so `focused_encounter` is null, 142-143), never age. | combat_manager.gd:142-143, 378-381; surface_manager.gd:159-165 | FIXED for surfaces (`round_started_in`, combat_manager.gd:58, :387-391; surface_manager.gd:82), confirmed by review 11-15. `round_started` stays focused-only for the HUD, by design |
 | 5 | `turn_started` is relayed from every encounter. The camera follows units in any fight with no world filter (crpg_camera.gd:335), and SurfaceManager tests other-world units against focused-world surfaces (surface_manager.gd:168-176). | combat_manager.gd:362-365 | HALF FIXED: SurfaceManager now listens at surface_manager.gd:83 (whether it tests the unit's world is for the surf scope to confirm); the camera half is still open (crpg_camera.gd:376-377, 388-389); review 11-15, see C-7 |
 | 6 | `combat_ended` fires per encounter, but listeners treat it as "all combat over". On any fight ending: FactionRelations clears **all** temporary hostility (faction_relations.gd:128-132), InitiativeRow `_clear_all` (initiative_row.gd:182), the hotbar disarms (ability_hotbar.gd:130-139), the camera nulls its focus (crpg_camera.gd:347), and focused surfaces expire (surface_manager.gd:182-184). DetectionManager correctly uses `combat_ended_in_world`. | combat_manager.gd:404-405 | CONFIRMED; review 11-15: still open (FactionRelations cite right; InitiativeRow and EndTurnButton now filter by world, initiative_row.gd:75-103, end_turn_button.gd:43-72), see C-7 and C-8 |
@@ -181,10 +182,11 @@ A `Breakable` is a child Node3D of a prop, such as a crate or a barrel. It makes
 - tests/combat/test_commanding.gd
 - tests/combat/test_mode_is_derived.gd
 - tests/combat/test_selection_is_a_node.gd
+- tests/combat/test_a_delayed_turn_waits_its_place.gd: delay refused after moving, reorder held into the next round, no second status tick, last unit can't delay, `waiting` saved
 - tests/world/test_persistence.gd — `_a_fight_resumes_where_it_was_left` at 247-334: identity, is_running, current_unit
 
 **Gaps:**
-- Nothing covers death during a busy `end_turn` wait (issue 1) or delay (issue 2).
+- Nothing covers death during a busy `end_turn` wait (issue 1).
 - Nothing resumes with a missing unit (3b) or a downed current unit (3a).
 - Nothing checks that `round_started` is emitted only for the focused fight (4).
 - Nothing checks listener behaviour when one of two concurrent fights ends (6).

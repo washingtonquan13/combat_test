@@ -41,6 +41,10 @@ extends Button
 ## height) down to 0.0 (full height) as damage_fraction goes 0 -> 1 is
 ## what makes it read as "filling up from the bottom."
 
+## Clicked while the initiative row is picking whom to delay after (see
+## set_delay_pick). Replaces the usual select for that click.
+signal delay_picked(unit: Unit)
+
 @export var unit: Unit
 ## Alternate, data-only source — used when unit is null (see _ready()).
 ## Renders the texture and outline color from a captured record with no
@@ -95,6 +99,9 @@ var _base_min_size: Vector2
 ## highlight_scale.
 var _fit_scale: float = 1.0
 var _highlighted: bool = false
+## Set by initiative_row.gd while a delay is being placed: 0 = not
+## picking, 1 = picking and this one can be chosen, 2 = picking and not.
+var _delay_pick: int = 0
 
 
 func _ready() -> void:
@@ -137,6 +144,10 @@ func _ready() -> void:
 
 
 func _on_pressed() -> void:
+	if _delay_pick != 0:
+		if _delay_pick == 1:
+			delay_picked.emit(unit)
+		return
 	if unit:
 		# A member standing in another world cannot be selected there — the
 		# selection drives orders in the world on screen. Clicking them
@@ -202,9 +213,29 @@ func set_elsewhere(value: bool, needs_attention: bool = false) -> void:
 ## Setting custom_minimum_size triggers Godot's normal container
 ## re-layout automatically; nothing else needs to be told to update.
 func set_highlighted(value: bool) -> void:
-	modulate = highlight_tint if value else Color(1, 1, 1, 1)
 	_highlighted = value
+	_apply_tint()
 	_apply_size()
+
+
+## The initiative row is asking whom the acting unit should wait for.
+## Portraits that can be chosen stay lit and say what clicking does; the
+## rest dim, so the choice reads at a glance. The acting unit keeps its
+## highlight.
+func set_delay_pick(picking: bool, pickable: bool = false) -> void:
+	_delay_pick = 0 if not picking else (1 if pickable else 2)
+	tooltip_text = ("Act after %s" % unit.get_display_name()) if _delay_pick == 1 and unit else ""
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _delay_pick == 1 else Control.CURSOR_ARROW
+	_apply_tint()
+
+
+func _apply_tint() -> void:
+	if _highlighted:
+		modulate = highlight_tint
+	elif _delay_pick == 2:
+		modulate = Color(0.4, 0.4, 0.45, 1.0)
+	else:
+		modulate = Color(1, 1, 1, 1)
 
 
 ## Uniform scale, set by whichever container owns this instance — see

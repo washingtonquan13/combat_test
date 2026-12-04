@@ -126,6 +126,7 @@ Doc drift fixed in place above: the hotbar is `ui/hotbar/dock.gd` and `dock_slot
 | WLD-1 | same as UI-19 (ui.md): `defeated` fires on a half-rebuilt party | | | | R2 | | see party.md |
 
 ## Tests
+- **Delay turn on the HUD.** WAIT (`systems/combat_system/delay_turn_button.gd`, extends end_turn_button.gd) sits above END TURN in ui/hotbar/dock.tscn and shows on the same turns. It is greyed out once the unit has moved or attacked, or when nobody acts after it. Pressing it, or the `delay_turn` action (M), puts InitiativeRow (group `initiative_row`) into pick mode. Portraits after the actor are lit with the tooltip "Act after X", and the rest are dimmed and unclickable. Clicking a lit portrait calls `CombatManager.delay_turn`. Esc or right click cancels, and so does any row rebuild. The row owns the pick, and the button follows it through `delay_pick_changed`.
 - tests/world/: test_the_hud_follows_the_eye.gd (hotbar), test_party_panel_rows.gd, test_initiative_row_scope.gd, test_the_compendium_menu.gd, test_the_fusion_menu.gd, test_a_new_game_is_new.gd
 - tests/dialogue/: test_the_log_keeps_up.gd, test_the_party_stays_reachable.gd
 - tests/combat/: test_commanding.gd

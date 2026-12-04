@@ -39,6 +39,8 @@ signal combat_started(turn_order: Array[Unit])
 signal combat_starting()
 signal turn_started(unit: Unit)
 signal turn_ended(unit: Unit)
+## See Encounter.turn_delayed.
+signal turn_delayed(unit: Unit, after: Unit)
 signal combat_ended(winning_faction: StringName)
 signal round_started(round_number: int)
 signal phase_changed(phase: Encounter.Phase)
@@ -207,9 +209,22 @@ func end_turn(unit: Unit = null) -> void:
 		encounter.end_turn()
 
 
-func delay_turn(unit: Unit, positions: int = 1) -> bool:
+## Wrath-of-the-Righteous-style delay: unit, before acting, moves to
+## right after `after` in the order. See Encounter.delay_turn.
+func delay_turn(unit: Unit, after: Unit) -> bool:
 	var encounter: Encounter = _encounter_for(unit)
-	return encounter.delay_turn(unit, positions) if encounter else false
+	return encounter.delay_turn(unit, after) if encounter else false
+
+
+func can_delay(unit: Unit) -> bool:
+	var encounter: Encounter = _encounter_for(unit)
+	return encounter.can_delay(unit) if encounter else false
+
+
+## Who unit could wait for, in order. Empty when it can't delay.
+func delay_targets(unit: Unit) -> Array[Unit]:
+	var encounter: Encounter = _encounter_for(unit)
+	return encounter.delay_targets(unit) if encounter else ([] as Array[Unit])
 
 
 ## Adds a unit to a running fight — a summon, or someone who walked in.
@@ -280,7 +295,12 @@ func restore_combat(state: Dictionary) -> Encounter:
 	if _involves_player(units):
 		focused_encounter = encounter
 
-	encounter.resume(units, int(state.get("turn_index", 0)), int(state.get("round", 1)))
+	var waiting: Array[Unit] = []
+	for id in state.get("waiting", []):
+		var unit: Unit = _find_by_id(StringName(id))
+		if unit:
+			waiting.append(unit)
+	encounter.resume(units, int(state.get("turn_index", 0)), int(state.get("round", 1)), waiting)
 	return encounter
 
 
@@ -385,6 +405,7 @@ func _relay(encounter: Encounter) -> void:
 		turn_started.emit(unit)
 	)
 	encounter.turn_ended.connect(func(unit): turn_ended.emit(unit))
+	encounter.turn_delayed.connect(func(unit, after): turn_delayed.emit(unit, after))
 	encounter.phase_changed.connect(func(p): phase_changed.emit(p))
 	encounter.unit_joined_combat.connect(func(unit): unit_joined_combat.emit(unit))
 	encounter.unit_left_combat.connect(func(unit): unit_left_combat.emit(unit))

@@ -38,8 +38,17 @@ extends HBoxContainer
 
 var _slots: Dictionary = {}  # Unit -> Control (the instanced portrait)
 
+## The acting unit is choosing whom to delay after: clicking a portrait
+## places it, Esc or right click backs out. delay_turn_button.gd starts
+## it and mirrors this as its pressed state.
+signal delay_pick_changed(active: bool)
+
+## Who is delaying while a pick is open, else null.
+var _delaying: Unit = null
+
 
 func _ready() -> void:
+	add_to_group(&"initiative_row")
 	CombatManager.combat_started.connect(_on_combat_started)
 	CombatManager.turn_started.connect(_on_turn_started)
 	CombatManager.combat_ended.connect(_on_combat_ended)
@@ -138,6 +147,9 @@ func _live_turn_order(encounter: Encounter) -> Array:
 
 
 func _refresh() -> void:
+	# Whatever changed (a turn, the selection, the world on screen), the
+	# question the pick was asking is stale.
+	cancel_delay_pick()
 	var encounter: Encounter = _commanded_encounter()
 	if encounter == null:
 		_clear_all()
@@ -180,7 +192,60 @@ func _on_turn_started(_unit: Unit) -> void:
 
 
 func _on_combat_ended(_winning_faction: StringName) -> void:
+	cancel_delay_pick()
 	_clear_all()
+
+
+func is_picking_delay() -> bool:
+	return _delaying != null
+
+
+## Opens the pick for `unit`. Refused (false) when it cannot delay or
+## its fight is not the one on this row.
+func begin_delay_pick(unit: Unit) -> bool:
+	cancel_delay_pick()
+	var targets: Array[Unit] = CombatManager.delay_targets(unit)
+	if targets.is_empty() or unit.encounter != _commanded_encounter():
+		return false
+	_delaying = unit
+	for other in _slots:
+		var slot: Control = _slots[other]
+		if is_instance_valid(slot):
+			slot.set_delay_pick(true, targets.has(other))
+	delay_pick_changed.emit(true)
+	return true
+
+
+func cancel_delay_pick() -> void:
+	if _delaying == null:
+		return
+	_delaying = null
+	for other in _slots:
+		var slot: Control = _slots[other]
+		if is_instance_valid(slot):
+			slot.set_delay_pick(false)
+	delay_pick_changed.emit(false)
+
+
+func _on_delay_picked(target: Unit) -> void:
+	var unit: Unit = _delaying
+	cancel_delay_pick()
+	if unit != null and is_instance_valid(unit):
+		CombatManager.delay_turn(unit, target)
+
+
+## Esc or right click backs out of a pick, before the esc menu or a
+## right-click move order can take it. _input, not _unhandled_input:
+## both of those are read earlier in the unhandled pass.
+func _input(event: InputEvent) -> void:
+	if _delaying == null:
+		return
+	var back_out: bool = event.is_action_pressed(&"ui_cancel")
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		back_out = true
+	if back_out:
+		get_viewport().set_input_as_handled()
+		cancel_delay_pick()
 
 
 ## A unit joining a fight already in progress (a summon, most likely —
@@ -210,6 +275,7 @@ func _add_slot(unit: Unit) -> void:
 	slot.unit = unit
 	add_child(slot)
 	_slots[unit] = slot
+	slot.delay_picked.connect(_on_delay_picked)
 
 	if not unit.died.is_connected(_on_unit_died):
 		unit.died.connect(_on_unit_died)

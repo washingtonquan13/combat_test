@@ -982,7 +982,7 @@ func _ready() -> void:
 	_death = UnitDeath.new(self)
 	_awareness = UnitAwareness.new(self)
 	# Relayed rather than replaced — external code (CombatManager's
-	# end_turn/delay_turn deferral, notably) connects to unit.became_idle
+	# end_turn deferral, notably) connects to unit.became_idle
 	# directly and must keep working unchanged; the signal's actual
 	# source of truth is now UnitActionState, but nothing outside Unit
 	# needs to know that. Same reasoning for the four selection signals
@@ -1759,6 +1759,14 @@ func can_move(distance: float) -> bool:
 ## Clamped so overshoot (e.g. rounding) can't push it negative.
 func spend_move(distance: float) -> void:
 	_action_state.spend_move(distance)
+
+
+func forfeit_move() -> void:
+	_action_state.forfeit_move()
+
+
+func has_spent_turn() -> bool:
+	return _action_state.has_spent_turn()
 
 
 func has_move_remaining() -> bool:
@@ -2586,6 +2594,7 @@ func save_state() -> Dictionary:
 		"flight_altitude": flight_target_altitude,
 		"move_remaining": move_remaining,
 		"has_attacked": has_attacked,
+		"has_moved": _action_state.has_moved,
 		"parries": _combat.parries,
 		"blocked": _combat.blocked,
 		"statuses": _status_manager.save_state(),
@@ -2618,6 +2627,7 @@ func _apply_pending_state() -> void:
 	flight_target_altitude = float(state.get("flight_altitude", flight_target_altitude))
 	move_remaining = float(state.get("move_remaining", move_remaining))
 	has_attacked = bool(state.get("has_attacked", has_attacked))
+	_action_state.has_moved = bool(state.get("has_moved", _action_state.has_moved))
 	_combat.parries = int(state.get("parries", 0))
 	_combat.blocked = bool(state.get("blocked", false))
 	# Restored sheathed: a state from before weapon sets has no key, and

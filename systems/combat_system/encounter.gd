@@ -61,6 +61,10 @@ enum Phase {
 signal combat_started(turn_order: Array[Unit])
 signal turn_started(unit: Unit)
 signal turn_ended(unit: Unit)
+## unit gave up its slot to act right after `after`, later this round.
+## Not a turn_ended: the turn was not taken, it moved. turn_started for
+## whoever is next follows.
+signal turn_delayed(unit: Unit, after: Unit)
 ## The faction of whichever side survived, or &"" on a mutual wipe.
 signal combat_ended(winning_faction: StringName)
 ## Fired every time turn_order wraps back to its start. Nothing here
@@ -114,7 +118,10 @@ var current_unit: Unit:
 var _world: World3D = null
 
 var _turn_index: int = -1
-var _pending_delay_positions: int = -1
+## Units that delayed this round and have not reached their new slot.
+## Their statuses already ticked when the round first reached them, so
+## the new slot skips that tick (see _advance_turn). Unit -> true.
+var _waiting: Dictionary = {}
 
 ## What this fight was worth, for Progression (read on
 ## CombatManager.encounter_finished). Kept here, not counted later from
@@ -159,10 +166,16 @@ func save_state() -> Dictionary:
 	if unnamed > 0:
 		push_warning("Encounter.save_state: %d combatant(s) have no persistent_id and will not come back." % unnamed)
 
+	var waiting: Array = []
+	for unit in _waiting:
+		if is_instance_valid(unit) and unit.persistent_id != &"":
+			waiting.append(String(unit.persistent_id))
+
 	return {
 		"turn_order": ids,
 		"turn_index": _turn_index,
 		"round": round_number,
+		"waiting": waiting,
 	}
 
 
@@ -173,7 +186,7 @@ func save_state() -> Dictionary:
 ## decided — the order was rolled once, the round is however far along it
 ## got, and the unit whose turn it is has already spent whatever it spent
 ## (restored onto the unit itself, not from here).
-func resume(units: Array[Unit], at_index: int, at_round: int) -> void:
+func resume(units: Array[Unit], at_index: int, at_round: int, waiting: Array[Unit] = []) -> void:
 	turn_order = units.filter(func(u): return is_instance_valid(u) and u.is_alive())
 	if turn_order.is_empty():
 		return
@@ -183,6 +196,10 @@ func resume(units: Array[Unit], at_index: int, at_round: int) -> void:
 
 	_turn_index = clampi(at_index, 0, turn_order.size() - 1)
 	round_number = at_round
+	_waiting.clear()
+	for unit in waiting:
+		if turn_order.has(unit):
+			_waiting[unit] = true
 	phase = Phase.ACTIVE
 
 	SystemLog.print("[b]--- Combat resumed ---[/b]")
@@ -218,6 +235,7 @@ func begin(combatants: Array[Unit], skip_first_action_for: Unit = null) -> void:
 	_skip_first_action_for = skip_first_action_for
 	_turn_index = -1
 	round_number = 0
+	_waiting.clear()
 	phase = Phase.TURN_STARTING
 	SystemLog.print("[b]--- Combat started ---[/b]")
 	combat_started.emit(turn_order)
@@ -262,20 +280,17 @@ func _release(unit) -> void:
 	if unit.downed_changed.is_connected(_on_unit_downed_changed):
 		unit.downed_changed.disconnect(_on_unit_downed_changed)
 	_drop_turn_requests(unit)
+	_waiting.erase(unit)
 
 
-## Forgets an end_turn or delay_turn that was waiting on unit's
-## became_idle. Such a request belongs to that unit's turn only: once
-## the turn has moved on or the unit has left, firing it would end or
-## delay whoever is acting by then.
+## Forgets an end_turn that was waiting on unit's became_idle. Such a
+## request belongs to that unit's turn only: once the turn has moved on
+## or the unit has left, firing it would end whoever is acting by then.
 func _drop_turn_requests(unit) -> void:
 	if not is_instance_valid(unit):
 		return
 	if unit.became_idle.is_connected(end_turn):
 		unit.became_idle.disconnect(end_turn)
-	if unit.became_idle.is_connected(_on_unit_idle_for_delay):
-		unit.became_idle.disconnect(_on_unit_idle_for_delay)
-		_pending_delay_positions = -1
 
 
 ## Injects a unit into this running fight — a summon, or someone who walked
@@ -380,47 +395,72 @@ func end_turn() -> void:
 	_advance_turn.call_deferred()
 
 
-## Gives up the current slot and reinserts `positions` further along the
-## SAME pass — positions=1 swaps with whoever would go next. Not an extra
-## turn; still exactly one activation per cycle, just relocated.
+## Who `unit` could wait for right now: everyone still to act this
+## round, in order. Empty means it cannot delay at all.
 ##
-## Only the unit stepping into the vacated slot gets reset_turn_actions.
-## Whatever the delaying unit already did is done; it gets a full fresh
-## turn when its now-later slot comes up.
+## The rule is Wrath of the Righteous's (and Pathfinder's): you delay
+## INSTEAD of acting, so only before spending anything this turn, and
+## only to a slot later in this same round. Picking somebody moves you to
+## right after them. Nobody after you means there is nowhere to go, which
+## is what stops the last unit in the order from delaying onto itself
+## for a fresh turn forever.
 ##
-## Same busy-deferral as end_turn. Can only be called by whoever's turn it
-## currently is.
-func delay_turn(unit: Unit, positions: int = 1) -> bool:
-	if phase != Phase.ACTIVE or unit != current_unit or positions < 1:
+## Busy counts as spent: something is already in flight.
+func delay_targets(unit: Unit) -> Array[Unit]:
+	var targets: Array[Unit] = []
+	if phase != Phase.ACTIVE or unit == null or unit != current_unit:
+		return targets
+	if unit.is_busy() or unit.has_spent_turn():
+		return targets
+	for i in range(_turn_index + 1, turn_order.size()):
+		var other: Unit = turn_order[i]
+		if is_instance_valid(other) and other.is_alive():
+			targets.append(other)
+	return targets
+
+
+func can_delay(unit: Unit) -> bool:
+	return not delay_targets(unit).is_empty()
+
+
+## Moves `unit` to right after `after` and hands the turn on. The move is
+## permanent: from next round on, unit acts in its new place (the
+## Pathfinder rule, where a delay sets your new initiative).
+##
+## Not an extra turn and not a free tick. Whoever steps into the vacated
+## slot gets a normal turn start through _advance_turn (actions reset,
+## statuses ticked, a downed unit's roll). The delayer keeps the status
+## tick it already had this round, so its new slot skips it (_waiting).
+##
+## Deferred like end_turn, and for the same reason: the next unit may be
+## AI that resolves at once. Until then the delayer is still current,
+## in TURN_ENDING, so nothing else can act in the gap.
+func delay_turn(unit: Unit, after: Unit) -> bool:
+	if not delay_targets(unit).has(after):
 		return false
-
-	if unit.is_busy():
-		_pending_delay_positions = positions
-		if not unit.became_idle.is_connected(_on_unit_idle_for_delay):
-			unit.became_idle.connect(_on_unit_idle_for_delay, CONNECT_ONE_SHOT)
-		return true
-
-	_perform_delay(unit, positions)
+	phase = Phase.TURN_ENDING
+	_waiting[unit] = true
+	SystemLog.print("%s waits until after %s." % [LogFormat.unit_name(unit), LogFormat.unit_name(after)])
+	turn_delayed.emit(unit, after)
+	_move_after.call_deferred(unit, after)
 	return true
 
 
-func _on_unit_idle_for_delay() -> void:
-	var positions: int = _pending_delay_positions
-	_pending_delay_positions = -1
-	if phase == Phase.ACTIVE and current_unit:
-		_perform_delay(current_unit, positions)
-
-
-func _perform_delay(unit: Unit, positions: int) -> void:
-	turn_order.remove_at(_turn_index)
-	var insert_index: int = clamp(_turn_index + positions, 0, turn_order.size())
-	turn_order.insert(insert_index, unit)
-
-	var next_unit: Unit = turn_order[_turn_index]
-	phase = Phase.TURN_STARTING
-	turn_ended.emit(unit)
-	_begin_unit_turn_actions(next_unit)
-	_log_and_emit_turn_started(next_unit)
+func _move_after(unit: Unit, after: Unit) -> void:
+	if phase == Phase.OUT_OF_COMBAT:
+		return
+	# Either may have died or left in the frame between; with nobody to
+	# wait for, the delay is a plain end of turn.
+	var from: int = turn_order.find(unit)
+	if from == -1 or not turn_order.has(after) or not is_instance_valid(after) or not after.is_alive():
+		_waiting.erase(unit)
+		_advance_turn()
+		return
+	turn_order.remove_at(from)
+	turn_order.insert(turn_order.find(after) + 1, unit)
+	# The slot unit left now holds whoever was next, so the advance starts
+	# there rather than one past it.
+	_advance_turn(true)
 
 
 ## reset_turn_actions plus immediately re-consuming the attack action if
@@ -434,7 +474,9 @@ func _begin_unit_turn_actions(unit: Unit) -> void:
 		_skip_first_action_for = null
 
 
-func _advance_turn() -> void:
+## `stay`: a delay just moved the acting unit out of _turn_index, so the
+## next unit is already AT that index, and reaching it is not a new round.
+func _advance_turn(stay: bool = false) -> void:
 	if phase == Phase.OUT_OF_COMBAT:
 		return
 
@@ -447,7 +489,7 @@ func _advance_turn() -> void:
 	# array, so this keeps the original unfiltered ordering (and the index
 	# to resume from) even after turn_order is replaced below.
 	var pre_filter_order: Array[Unit] = turn_order
-	var search_start: int = _turn_index + 1
+	var search_start: int = _turn_index if stay else _turn_index + 1
 
 	# is_instance_valid guards a unit whose node was already freed
 	# (death_cleanup_delay == 0 frees immediately) — this array is this
@@ -476,7 +518,7 @@ func _advance_turn() -> void:
 			break
 
 	_turn_index = turn_order.find(next_unit)
-	if _turn_index == 0:
+	if _turn_index == 0 and not stay:
 		round_number += 1
 		round_started.emit(round_number)
 
@@ -485,7 +527,9 @@ func _advance_turn() -> void:
 		return
 	phase = Phase.TURN_STARTING
 	_begin_unit_turn_actions(unit)
-	unit.tick_statuses()
+	# A unit reaching the slot it delayed to already ticked this round.
+	if not _waiting.erase(unit):
+		unit.tick_statuses()
 
 	# tick_statuses can kill the unit outright (a Bleeding tick) or, through
 	# that death, end the fight — re-check rather than assuming the state

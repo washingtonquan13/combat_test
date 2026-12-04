@@ -1,9 +1,10 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://ui/hotbar/dock.gd" id="1_dock"]
 [ext_resource type="Shader" path="res://ui/hotbar/globe.gdshader" id="2_globe"]
 [ext_resource type="Shader" path="res://ui/hotbar/panel_gradient.gdshader" id="3_panel"]
 [ext_resource type="Script" path="res://systems/combat_system/end_turn_button.gd" id="4_end"]
+[ext_resource type="Script" path="res://systems/combat_system/delay_turn_button.gd" id="5_delay"]
 
 [sub_resource type="Gradient" id="Gradient_globe"]
 offsets = PackedFloat32Array(0, 1)
@@ -211,6 +212,20 @@ corner_radius_bottom_left = 50
 corner_detail = 14
 shadow_color = Color(0.878, 0.714, 0.353, 0.45)
 shadow_size = 7
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_wait_on"]
+content_margin_left = 2.0
+content_margin_right = 2.0
+bg_color = Color(0.29, 0.212, 0.106, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.949, 0.831, 0.541, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxEmpty" id="StyleBox_none"]
 
@@ -601,3 +616,24 @@ theme_override_styles/disabled = SubResource("StyleBox_end")
 text = "END
 TURN"
 script = ExtResource("4_end")
+
+[node name="DelayTurnButton" type="Button" parent="Row/EndTurnHolder"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = -28.0
+offset_right = 86.0
+offset_bottom = -6.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.878, 0.714, 0.353, 1)
+theme_override_colors/font_hover_color = Color(1, 0.94, 0.78, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.94, 0.78, 1)
+theme_override_colors/font_disabled_color = Color(0.45, 0.4, 0.32, 1)
+theme_override_font_sizes/font_size = 11
+tooltip_text = "Delay turn (M): pick who to act after on the initiative row"
+theme_override_styles/focus = SubResource("StyleBox_none")
+theme_override_styles/normal = SubResource("StyleBox_pager")
+theme_override_styles/hover = SubResource("StyleBox_wait_on")
+theme_override_styles/pressed = SubResource("StyleBox_wait_on")
+theme_override_styles/disabled = SubResource("StyleBox_pager")
+text = "WAIT"
+script = ExtResource("5_delay")

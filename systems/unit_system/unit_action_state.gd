@@ -28,6 +28,10 @@ signal became_idle()
 
 var move_remaining: float = 0.0
 var has_attacked: bool = false
+## Walked (or jumped) any distance this turn. With has_attacked, what
+## has_spent_turn() reads. Not set by forfeit_move: a status taking the
+## move away is not the unit acting.
+var has_moved: bool = false
 
 var _owner: Unit
 var _busy_count: int = 0
@@ -42,6 +46,14 @@ func _init(owner: Unit) -> void:
 func reset_turn_actions(move_stat: float) -> void:
 	move_remaining = move_stat
 	has_attacked = false
+	has_moved = false
+
+
+## Whether this unit has done anything with its turn yet: moved or used
+## its attack action. Free actions (swapping weapons, toggles) don't
+## count. Asked by delay, which is only allowed before acting.
+func has_spent_turn() -> bool:
+	return has_attacked or has_moved
 
 
 ## Whether this unit has anything currently in flight — movement (asked
@@ -112,6 +124,15 @@ func can_move(distance: float) -> bool:
 ## Clamped so overshoot (e.g. rounding) can't push it negative.
 func spend_move(distance: float) -> void:
 	move_remaining = max(move_remaining - distance, 0.0)
+	if distance > 0.0:
+		has_moved = true
+
+
+## Takes the rest of this turn's move away without the unit having
+## moved: a status rooting or felling it. Unlike spend_move, the turn
+## still counts as untouched (has_spent_turn).
+func forfeit_move() -> void:
+	move_remaining = 0.0
 
 
 func has_move_remaining() -> bool:
