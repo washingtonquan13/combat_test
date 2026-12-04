@@ -1144,12 +1144,13 @@ func _on_round_started_in(encounter: Encounter, _round_number: int) -> void:
 			return
 
 
-## A world with no fight running ages on RoundClock's rounds instead.
-func _on_quiet_round() -> void:
-	for context in WorldManager.all_contexts():
+## A world with no fight running ages on RoundClock's rounds instead; each
+## world has its own (null is the no-world grids).
+func _on_quiet_round(context: WorldContext) -> void:
+	if context:
 		if not _fighting(context.encounters):
 			_age(context.cloud_grid, context.surface_grid)
-	if WorldManager.context() == null and not _fighting(CombatManager.encounters):
+	elif not _fighting(CombatManager.encounters):
 		_age(_detached_clouds, _detached_grid)
 
 

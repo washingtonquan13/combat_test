@@ -115,7 +115,7 @@ Encounters became per-instance and worlds became resident, but these places stil
 - Detection is off in every world while any cutscene plays (detection.md C-5; the gate is intentional, its scope is not)
 - A far fight ending disarms the hotbar (ui.md UI-1)
 - Deaths recorded in `current_area()`; unit VFX/SFX and ability VFX steps spawn into the focused world (unit.md U9, abilities.md ABIL-12, surfaces.md SURF-14)
-- One global surface quiet clock; the grid's active world is hidden state (surfaces.md SURF-17, navigation.md MOVE-12)
+- Surface quiet clock is per world now, held in dialogue and cutscenes; first round still lands 0-6 s after a cast; the grid's active world is hidden state (surfaces.md SURF-17, navigation.md MOVE-12)
 - Every camera follows every fight; x-ray writes global state per world (grass trample was removed 11-21) (camera.md, areas_bootstrap.md WLD-16). FIXED: the occupancy snapshot per fight (62f265d4).
 
 ### R2. Save is partial and unversioned
