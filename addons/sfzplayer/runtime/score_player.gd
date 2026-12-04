@@ -426,12 +426,19 @@ func articulations() -> Dictionary:
 	if _plan.is_empty():
 		push_error("ScorePlayer: articulations() before prepare()")
 		return found
-	for list in _planned():
+	return (_plan["arts"] as Dictionary).duplicate(true)
+
+
+# articulations() of `plan`, worked out once when it is built: going through
+# every event of a piece takes a good part of the time a kept plan saves.
+static func _plan_articulations(plan: Dictionary) -> Dictionary:
+	var found := {}
+	for list in _planned(plan):
 		for i in list.size():
 			if list.kind_at(i) != "art":
 				continue
 			var event := list.at(i)
-			var arts: Array = found.get_or_add(_planned_cast(event["part"]), [])
+			var arts: Array = found.get_or_add(_planned_cast(plan, event["part"]), [])
 			if not arts.has(event["art"]):
 				arts.append(event["art"])
 	return found
@@ -447,18 +454,24 @@ func played() -> Dictionary:
 	if _plan.is_empty():
 		push_error("ScorePlayer: played() before prepare()")
 		return found
-	for list in _planned():
+	return (_plan["played"] as Dictionary).duplicate(true)
+
+
+# played() of `plan`, worked out once when it is built.
+static func _plan_played(plan: Dictionary) -> Dictionary:
+	var found := {}
+	for list in _planned(plan):
 		for i in list.size():
 			var kind := list.kind_at(i)
 			if kind != "note" and kind != "hit":
 				continue
-			_add_played(found, kind, list.at(i))
+			_add_played(plan, found, kind, list.at(i))
 	return found
 
 
-# One note or hit of the prepared piece, added to played()'s `found`.
-func _add_played(found: Dictionary, kind: String, event: Dictionary) -> void:
-	var part_name := _planned_cast(event["part"])
+# One note or hit of `plan`, added to _plan_played()'s `found`.
+static func _add_played(plan: Dictionary, found: Dictionary, kind: String, event: Dictionary) -> void:
+	var part_name := _planned_cast(plan, event["part"])
 	if part_name == "":
 		return
 	var plays: Dictionary = found.get_or_add(part_name, {"keys": [], "drums": []})
@@ -469,15 +482,15 @@ func _add_played(found: Dictionary, kind: String, event: Dictionary) -> void:
 
 
 # Every part of the prepared piece: head, tail and each body.
-func _planned() -> Array[SfzEventList]:
-	var lists: Array[SfzEventList] = [_plan["head"], _plan["tail"]]
-	lists.append_array(_plan["bodies"])
+static func _planned(plan: Dictionary) -> Array[SfzEventList]:
+	var lists: Array[SfzEventList] = [plan["head"], plan["tail"]]
+	lists.append_array(plan["bodies"])
 	return lists
 
 
 # _cast_of() for the prepared piece, which may not be installed yet.
-func _planned_cast(part_name: String) -> String:
-	var cast: Dictionary = _plan["cast"]
+static func _planned_cast(plan: Dictionary, part_name: String) -> String:
+	var cast: Dictionary = plan["cast"]
 	return cast[part_name]["part"] if cast.has(part_name) else part_name
 
 
@@ -850,6 +863,201 @@ func _prepare(new_score: SfzScore) -> void:
 # players can hold at once. Only the compiler, which is this player's own and
 # is used nowhere else, is set up for the run.
 func _build(new_score: SfzScore, against: SfzEnsemble) -> Dictionary:
+	compiler.ensemble = against
+	var key := _plan_key(new_score, against)
+	if key != "":
+		var kept := _plan_read(key, new_score)
+		if not kept.is_empty():
+			return kept
+	var plan := _compile_plan(new_score, against)
+	plan["arts"] = _plan_articulations(plan)
+	plan["played"] = _plan_played(plan)
+	if key != "":
+		_plan_write(key, plan)
+	return plan
+
+
+# --- Kept plans ---------------------------------------------------------------
+
+# A compile is the same every time for the same score, ensemble, compiler,
+# rate and code - its randomness is seeded from the music - and it is the
+# slow part of starting a piece: about a second of GDScript for a few
+# minutes of band. So a plan is kept on disk under a name made from all of
+# those, and the next player to want it reads it back in a few milliseconds.
+# Anything that changes what a compile would produce changes the name, so a
+# kept plan is never out of date; it is only ever not there yet.
+static var keep_plans := true
+const PLAN_DIR := "user://sfzplayer_plans"
+const PLAN_FORMAT := 2
+const PLANS_KEPT := 48
+static var _code_stamp := ""
+static var _code_lock := Mutex.new()
+
+
+# The name `new_score` compiled against `against` by this player is kept
+# under, or "" when plans are not kept. Call after compiler.ensemble is set.
+func _plan_key(new_score: SfzScore, against: SfzEnsemble) -> String:
+	if not keep_plans:
+		return ""
+	var code := _code()
+	if code == "":
+		return ""
+	var seen := {}
+	var names := {}
+	var all: Array = [PLAN_FORMAT, code, loop_variations, _plan_rate(),
+		_plain(new_score, seen, names), _plain(against, seen, names),
+		_plain(compiler, seen, names)]
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(all))
+	return hashing.finish().hex_encode().left(40)
+
+
+# One name for the code a compile runs: every script in this folder and the
+# compiler's own, if it lives elsewhere. "" when a script cannot be read, and
+# then nothing is kept.
+func _code() -> String:
+	_code_lock.lock()
+	var stamp := _code_stamp
+	_code_lock.unlock()
+	# Asked of the class, not of this node: a worker thread may not ask a node.
+	var folder := (SfzScorePlayer as Script).resource_path.get_base_dir()
+	if stamp == "":
+		var hashing := HashingContext.new()
+		hashing.start(HashingContext.HASH_SHA256)
+		var files := Array(DirAccess.get_files_at(folder))
+		files.sort()
+		var read := 0
+		for file: String in files:
+			if file.get_extension() != "gd" and file.get_extension() != "gdc":
+				continue
+			var bytes := FileAccess.get_file_as_bytes(folder.path_join(file))
+			if bytes.is_empty():
+				return ""
+			hashing.update(file.to_utf8_buffer())
+			hashing.update(bytes)
+			read += 1
+		if read == 0:
+			return ""
+		stamp = hashing.finish().hex_encode()
+		_code_lock.lock()
+		_code_stamp = stamp
+		_code_lock.unlock()
+	# A compiler written outside the addon is code too.
+	var extra := ""
+	var script: Script = compiler.get_script()
+	while script != null:
+		var path := script.resource_path
+		if path != "" and path.get_base_dir() != folder:
+			var bytes := FileAccess.get_file_as_bytes(path)
+			if bytes.is_empty():
+				bytes = FileAccess.get_file_as_bytes(path + "c")
+			if bytes.is_empty():
+				return ""
+			extra += path + ":" + String.num_int64(hash(bytes)) + ";"
+		script = script.get_base_script()
+	return stamp + extra
+
+
+# `value` as plain data that says everything it holds: an object becomes its
+# script and its variables, in order, and one met again becomes its number.
+static func _plain(value: Variant, seen: Dictionary, names: Dictionary) -> Variant:
+	match typeof(value):
+		TYPE_OBJECT:
+			if value == null:
+				return null
+			var id: int = value.get_instance_id()
+			if seen.has(id):
+				return ["@", seen[id]]
+			seen[id] = seen.size()
+			var script: Script = value.get_script()
+			if script == null:
+				return ["?", value.get_class()]
+			if not names.has(script):
+				var list: Array = []
+				for property: Dictionary in value.get_property_list():
+					if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+						list.append(property["name"])
+				names[script] = list
+			var out: Array = ["#", seen[id], script.resource_path, names[script].size()]
+			for name: String in names[script]:
+				out.append(_plain(value.get(name), seen, names))
+			return out
+		TYPE_ARRAY:
+			var out: Array = ["["]
+			for item: Variant in value:
+				out.append(_plain(item, seen, names))
+			return out
+		TYPE_DICTIONARY:
+			var out: Array = ["{"]
+			for k: Variant in value:
+				out.append(_plain(k, seen, names))
+				out.append(_plain(value[k], seen, names))
+			return out
+	return value
+
+
+# The plan kept under `key`, as _compile_plan() made it, or {} when there is
+# none or it does not read back whole.
+static func _plan_read(key: String, new_score: SfzScore) -> Dictionary:
+	var bytes := FileAccess.get_file_as_bytes(PLAN_DIR.path_join(key + ".plan"))
+	if bytes.is_empty():
+		return {}
+	var kept: Variant = bytes_to_var(bytes)
+	if typeof(kept) != TYPE_DICTIONARY or kept.get("format") != PLAN_FORMAT \
+			or typeof(kept.get("plan")) != TYPE_DICTIONARY:
+		return {}
+	var plan: Dictionary = kept["plan"]
+	for name: String in ["head", "bodies", "tail", "timelines", "said", "cast", "arts", "played"]:
+		if not plan.has(name):
+			return {}
+	plan["score"] = new_score
+	plan["head"] = SfzEventList.from_data(plan["head"])
+	plan["tail"] = SfzEventList.from_data(plan["tail"])
+	var bodies: Array[SfzEventList] = []
+	for body: Dictionary in plan["bodies"]:
+		bodies.append(SfzEventList.from_data(body))
+	plan["bodies"] = bodies
+	return plan
+
+
+# Keeps `plan` under `key`. Written beside its name and moved onto it, so a
+# reader never finds half of one; a write that fails keeps nothing.
+static func _plan_write(key: String, plan: Dictionary) -> void:
+	if DirAccess.make_dir_recursive_absolute(PLAN_DIR) != OK:
+		return
+	var plain := plan.duplicate()
+	plain.erase("score")
+	plain["head"] = (plan["head"] as SfzEventList).to_data()
+	plain["tail"] = (plan["tail"] as SfzEventList).to_data()
+	var bodies: Array = []
+	for body: SfzEventList in plan["bodies"]:
+		bodies.append(body.to_data())
+	plain["bodies"] = bodies
+	var path := PLAN_DIR.path_join(key + ".plan")
+	var beside := "%s.%d.part" % [path, OS.get_thread_caller_id()]
+	var file := FileAccess.open(beside, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_buffer(var_to_bytes({"format": PLAN_FORMAT, "plan": plain}))
+	file.close()
+	if DirAccess.rename_absolute(beside, path) != OK:
+		DirAccess.remove_absolute(beside)
+		return
+	# Every edit to a score leaves a plan nothing will ask for again: the
+	# oldest go once there are more than a game has pieces.
+	var stamped: Array = []
+	for name in DirAccess.get_files_at(PLAN_DIR):
+		if name.get_extension() == "plan":
+			stamped.append([FileAccess.get_modified_time(PLAN_DIR.path_join(name)), name])
+	if stamped.size() > PLANS_KEPT:
+		stamped.sort()
+		for i in stamped.size() - PLANS_KEPT:
+			DirAccess.remove_absolute(PLAN_DIR.path_join(stamped[i][1]))
+
+
+# What _build() keeps: everything compiling `new_score` produces.
+func _compile_plan(new_score: SfzScore, against: SfzEnsemble) -> Dictionary:
 	compiler.ensemble = against
 	var plan := {"score": new_score, "head": SfzEventList.new(), "bodies": [] as Array[SfzEventList],
 		"tail": SfzEventList.new(), "loop_length": 0.0, "loop_end": 0.0, "lead_in": 0.0,

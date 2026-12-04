@@ -1,0 +1,22 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://world/look_test/overworld_look.gd" id="1"]
+[ext_resource type="Shader" path="res://world/look_test/overworld_look_ground.gdshader" id="gsh"]
+
+[sub_resource type="ShaderMaterial" id="mat"]
+shader = ExtResource("gsh")
+
+[sub_resource type="BoxMesh" id="slab"]
+material = SubResource("mat")
+size = Vector3(900, 1, 900)
+
+[node name="CityLook" type="Node3D"]
+script = ExtResource("1")
+pieces_dir = "res://assets/level/overworld_kit/city_slice"
+tactical_size = 120.0
+
+[node name="Slab" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -4.5, 0)
+mesh = SubResource("slab")
+
+[node name="Pieces" type="Node3D" parent="."]

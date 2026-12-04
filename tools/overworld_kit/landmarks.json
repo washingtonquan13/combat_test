@@ -1,0 +1,21 @@
+{
+  "_doc": "Landmarks for world_plan.py. tile = [column, row] in world_tiles.txt (row 0 is north); offset = metres east, north of that tile's centre. importance 1-5 sets road class and pre-fall density; fortified holds a Core (tier 1) after the fall. anchors are hand placements (doors, NPCs) carried by a landmark, so they move with it. Godot position = (x, height, -y).",
+  "landmarks": [
+    {"id": "town", "kind": "town", "tile": [1, 6], "offset": [0, 0], "importance": 4, "fortified": true, "area": "market_hall"},
+    {"id": "city_centre", "kind": "hub", "tile": [4, 3], "offset": [0, 0], "importance": 5, "fortified": false, "area": ""},
+    {"id": "cathedral", "kind": "district", "tile": [3, 2], "offset": [-1, 4], "importance": 3, "fortified": false, "area": "cathedral_steps"},
+    {"id": "docks", "kind": "docks", "tile": [4, 6], "offset": [58, 0], "importance": 2, "fortified": false, "area": "old_docks"},
+    {"id": "quarry", "kind": "quarry", "tile": [5, 1], "offset": [7, -27], "importance": 2, "fortified": false, "area": "goblin_quarry"},
+    {"id": "power", "kind": "power_station", "tile": [6, 6], "offset": [-21, 77], "importance": 3, "fortified": false, "area": "arena_gate"},
+    {"id": "mast", "kind": "radio_mast", "tile": [1, 1], "offset": [0, 0], "importance": 2, "fortified": false, "area": ""},
+    {"id": "stones", "kind": "standing_stones", "tile": [6, 1], "offset": [0, 0], "importance": 1, "fortified": false, "area": ""}
+  ],
+  "anchors": [
+    {"name": "MarketHall", "landmark": "town", "offset": [20.5, 21.9]},
+    {"name": "CathedralSteps", "landmark": "cathedral", "offset": [0.0, 0.0]},
+    {"name": "OldDocks", "landmark": "docks", "offset": [0.0, 0.0]},
+    {"name": "OldQuarry", "landmark": "quarry", "offset": [0.0, 0.0]},
+    {"name": "Placeholder", "landmark": "quarry", "offset": [14.0, 0.0]},
+    {"name": "ArenaGate", "landmark": "power", "offset": [0.0, 0.0]}
+  ]
+}

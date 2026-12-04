@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/overworld_kit/proof/road_8m.mesh" id="1_v5hhm"]
+[ext_resource type="Shape3D" path="res://assets/level/overworld_kit/proof/road_8m_shape.res" id="2_o1qwg"]
+
+[node name="Road8m" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_v5hhm")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = ExtResource("2_o1qwg")

@@ -10,25 +10,25 @@ extends AiTestCase
 ## picked a district. The label lives in MainRoot, which tests do not
 ## load, so the same nodes are built here with its script.
 ##
-## The districts are the Districts node world/morrow_overworld.tscn inherits
-## from world/morrow/morrow_generated.tscn, written by
-## tools/blockout/morrow_overworld.py: nested squares, smallest wins.
+## The districts are the Districts node of world/tile_overworld.tscn, set
+## by hand: nested squares, smallest wins.
 
 const HOME := &"test_arena"
 const OVERWORLD := &"overworld"
 ## Arriving through the overworld's door back to the arena, the Arena Gate
-## just off the town square.
-const ARRIVAL_NAME := "Downtown Morrow"
-## On the north trail, deep in the woods.
-const ELSEWHERE := Vector3(0.0, 0.5, -700.0)
-const ELSEWHERE_NAME := "Greywood"
+## at the power station, out in the wilds.
+const ARRIVAL_NAME := "The Wilds"
+## In the middle of the ruined city.
+const ELSEWHERE := Vector3(200.0, 6.0, -200.0)
+const ELSEWHERE_NAME := "The Ruins"
 
-## A point well inside each district, on a road or trail so nothing stands
-## there. If the generator's district sizes change, these may move with them.
+## A point well inside each district. If the district squares move in the
+## scene, these move with them.
 const INTERIOR := {
-	"Downtown Morrow": Vector3(0.0, 0.5, 120.0),
-	"Morrow Outskirts": Vector3(0.0, 0.5, 340.0),
-	"Greywood": Vector3(700.0, 0.5, 0.0),
+	"Walled Town": Vector3(-1000.0, 5.0, 1000.0),
+	"The Ruins": Vector3(200.0, 6.0, -200.0),
+	"Ruin Edge": Vector3(-600.0, 6.0, -1000.0),
+	"The Wilds": Vector3(-1400.0, 6.0, 0.0),
 }
 
 var _host: Control

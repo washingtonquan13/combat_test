@@ -1,6 +1,6 @@
 # Camera
 
-**Files:** `systems/camera_system/` — camera_director.gd (75), crpg_camera.gd (716), xray_silhouettes.gd (296; undocumented, owned per CRPGCamera, shares the `material_overlay` convention with the cinematic silhouette beat), overworld_camera.gd (150)
+**Files:** `systems/camera_system/` — camera_director.gd (75), crpg_camera.gd (766), wall_cutaway.gd (wall cutaway, one per CRPGCamera), xray_silhouettes.gd (307; undocumented, owned per CRPGCamera, shares the `material_overlay` convention with the cinematic silhouette beat), overworld_camera.gd (152)
 **Autoloads owned:** CameraDirector (project.godot:27)
 
 ## Purpose
@@ -9,7 +9,7 @@ CameraDirector does three things:
 - hands the view to cinematic cameras and back (camera_director.gd:65-75)
 - answers `has_control()`: may the 3D camera, selection and ground clicks take input (:55-58)
 
-CRPGCamera is the tactical orbit camera in combat areas (crpg_camera.gd:1-68). OverworldCamera is a fixed-pitch follow camera, with a tactical top-down toggle, for the overworld (overworld_camera.gd:1-16).
+CRPGCamera is the BG3-style orbit camera in areas (crpg_camera.gd:1-62). Outside a fight it follows the selected unit; WASD lets go and pans freely; a move order from that unit, a new selection or Home (`camera_center`) picks it up again, centred. In a fight it follows whoever's turn it is, and WASD pans on a `max_pan_radius` leash. Q/E or a middle-mouse drag turns it. Zoom runs 5-25 m in 2 m notches, with pitch tied to zoom from 30° to 55°. There is no tactical top-down mode. OverworldCamera is a fixed-pitch follow camera, with a tactical top-down toggle, for the overworld (overworld_camera.gd:1-16).
 
 It is NOT responsible for:
 - which world is visible (WorldManager / ResidentWorld.set_focused)
@@ -19,76 +19,104 @@ It is NOT responsible for:
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
 | Registered tactical camera (single slot) | camera_director.gd:26 | no |
-| CRPG follow target (BOUND when set) | crpg_camera.gd:85 `focus_target`, mode derived at :270-271 | no |
-| CRPG yaw/pitch/distance/anchor, target and current values | crpg_camera.gd:218-267 | no |
-| Load-focus settle latch | crpg_camera.gd:267 | no |
+| CRPG follow target (BOUND when set) | crpg_camera.gd:83 `focus_target`, mode derived at :249-250 | no |
+| CRPG yaw/pitch/distance/anchor, target and current values | crpg_camera.gd:211-233 | no |
+| The watched selected unit (its `movement_started` re-centres) | crpg_camera.gd:241 `_watched`, :420-428 | no |
+| Whether a turn in this world has bound the camera since the last fight ended | crpg_camera.gd:244 `_fight_here` | no |
 | Overworld yaw, tactical toggle, blend, range | overworld_camera.gd:41-48, :33 | no |
 
 ## Derived / cached state
-- Pitch is always derived from distance (crpg_camera.gd:421).
-- `desired_position` is recomputed every physics frame from anchor, forward and collision-reduced distance (:427-441).
-- `_smoothed_distance_reduction` and the height lift are eased magnitudes, never written into the true distance or anchor (header :48-57).
-- `CameraDirector._tactical_camera` caches "the focused world's camera". It is valid only because WorldManager re-registers on every `_focus` (world_manager.gd:555-561) and unregisters in `_leave_focused` (:384-387).
+- Pitch is always derived from distance (crpg_camera.gd:746).
+- The camera is placed, never eased, on its orbit every physics frame: `_eased_anchor` minus the view direction times the eased distance (:480-530). Only yaw, pitch, distance and the anchor ease, so a fast turn can't cut a chord through a hill.
+- A new focus glides the eased anchor in a straight line. If a step goes into the ground (a ridge between two units) it is set back on top, so the glide rides over the ridge (`_keep_anchor_above_ground`, :636).
+- Two eased magnitudes sit on top, never written into the true distance or anchor (header :40-58):
+  - `_pull_in`: a wall or ceiling between anchor and camera. It snaps in at once and eases back out.
+  - `_ground_lift`: keeps `ground_clearance` over the ground under the camera itself. Up fast, down slow, never below `collision_shape_radius`, and capped under any ceiling over the camera (`_room_above`, :624).
+- A sweep hit counts as ground (lift, don't pull in) only if all three hold (`_required_pull_in`, :559):
+  - normal.y > `GROUND_NORMAL_Y`;
+  - the ray down the view line agrees (`_is_ground_along`, :614), since the sphere's deepest contact can be the ramp under a wall;
+  - there is open sky over the anchor (`_ceiling_over`, :602). Under a roof or cave ceiling, rising ground pulls the camera in instead.
+- Free-roam panning writes the ground height into the true anchor (`_follow_ground`, :706), searching down from the lowest ceiling over it, so it can't ratchet.
+- `CameraDirector._tactical_camera` caches "the focused world's camera". It is valid only because WorldManager re-registers on every `_focus` (world_manager.gd:569-572) and unregisters in `_leave_focused` (:375-378).
 
 ## Public surface
 - **Calls in**
-  - `register_tactical_camera`: crpg_camera.gd:275 (self, in `_ready`), world_manager.gd:558
-  - `unregister_tactical_camera`: world_manager.gd:387
-  - `activate_cinematic_camera` / `deactivate_cinematic_camera`: cinematic_camera.gd:134, :82
+  - `register_tactical_camera`: crpg_camera.gd:254 (self, in `_ready`), world_manager.gd:569
+  - `unregister_tactical_camera`: world_manager.gd:378
+  - `activate_cinematic_camera` / `deactivate_cinematic_camera`: cinematic_camera.gd:248, :113
   - `has_control`:
-    - crpg_camera.gd:391, :406
-    - ground_click_target.gd:130, :210
+    - crpg_camera.gd:436, :470
+    - ground_click_target.gd:280, :839
     - drag_select_box.gd:51
   - `OverworldCamera.snap_to_target`: overworld.gd. `get_yaw`, `is_tactical`, `view_scale`, `tactical_blend` (overworld_camera.gd:117-134): read by OverworldAvatar and the overworld presentation.
 - **Signals out:** none.
 - **Signals in (CRPGCamera)**
-  - `CombatManager.turn_started` → `_on_turn_started` (:276, :335)
-  - `CombatManager.combat_ended` → `_on_combat_ended` (:277, :347)
-  - `WorldManager.world_loaded` → `_on_world_loaded` (:283, :365-371), guarded by `world.is_ancestor_of(self)`
+  - `CombatManager.turn_started` → `_on_turn_started` (:255, :327)
+  - `CombatManager.combat_ended_in_world` → `_on_combat_ended` (:256, :339): only for this world's fight; unbinds, then re-follows the selection, deferred, because SelectionManager restores the pre-fight selection on the same signal
+  - `WorldManager.world_loaded` → `_on_world_loaded` (:260, :354), which hands on to `_on_world_focused`, guarded by `world.is_ancestor_of(self)`
+  - `WorldManager.world_focused` → `_on_world_focused` (:263, :361-368): the same framing on travel back into a resident world
+  - `SelectionManager.selection_changed` → `_on_selection_changed` (:264, :380): follows the first selected unit in this camera's own World3D (`_selected_here`, :387), unless it is in a fight
+  - `Unit.movement_started` of that unit → `_on_selected_moved` (:431): a move order re-centres after a WASD pan
+- **Input (CRPGCamera)**
+  - `camera_rotate_left/right` (Q/E), or a middle-mouse drag (:440). The drag is read by button mask, because an InputMap action can't express a drag.
+  - `camera_pan_*` (WASD), `camera_zoom_in/out` (wheel)
+  - `camera_center` (Home, :445), in the project.godot input map
 
 ## Depends on
 - GameMode: `current_mode` in `has_control` (camera_director.gd:58) and in the overworld gates (overworld_camera.gd:79, :95)
 - InteractionMenu: `is_open` (camera_director.gd:56)
-- PartyManager: `leader` (crpg_camera.gd:368-370, :382)
-- CombatManager: the global relayed signals (combat_manager.gd:360-364, :404)
-- Physics: ray at `_ready` (crpg_camera.gd:315-320); collision sweep in `_update_distance_reduction` (:488-579)
+- PartyManager: `leader`, the fallback focus on load when nothing in this world is selected (crpg_camera.gd:366-367), only if the leader is in this world
+- SelectionManager: `selected_units` and `selection_changed` (crpg_camera.gd:264, :387-397)
+- Unit: `movement_started` (unit.gd:522, emitted once per move from unit_movement.gd `_begin_route`) and `in_combat()`
+- UIStack: `can_open()` gates the middle-mouse drag, Home, zoom, WASD and Q/E (crpg_camera.gd:441, :447, :453, :473, :661)
+- CombatManager: the global relayed signals (combat_manager.gd:383-385, :400)
+- Physics: ray at `_ready` (crpg_camera.gd:300); sphere sweep and rest info in `_required_pull_in` (:565, :571); rays in `_required_ground_lift` (:594), `_ceiling_over` (:606), `_is_ground_along` (:618), `_keep_anchor_above_ground` (:641, :650) and `_follow_ground` (:713, :718)
 
 ## Assumptions and invariants
-- **One tactical camera at a time** (camera_director.gd:26). This is a "one focused world" assumption, kept true by WorldManager's re-register on focus. Self-registration in `_ready` (crpg_camera.gd:275) is redundant, and it is briefly wrong during `_enter_world`: the new camera registers on `add_child` (world_manager.gd:747), before the old world is unfocused at `_focus` (:757).
-- **`has_control()` is global, not per world.** CRPGCameras in UNFOCUSED resident worlds keep processing (resident_world.gd:83-85) and poll `Input` in `_process` (crpg_camera.gd:405-410, :588-590). STALE under residency (C2).
-- **CombatManager's `turn_started` / `combat_ended` are unfiltered relays of every encounter** (combat_manager.gd:360-364, :404). CRPGCamera assumes they are its own world's fight: the old "only one fight" assumption. STALE (C1).
+- **One tactical camera at a time** (camera_director.gd:26). This is a "one focused world" assumption, kept true by WorldManager's re-register on focus. Self-registration in `_ready` (crpg_camera.gd:254) is redundant, and it is briefly wrong during `_enter_world`: the new camera registers on `add_child` (world_manager.gd:757), before the old world is unfocused at `_focus` (:768).
+- **`has_control()` is global, not per world.** CRPGCameras in UNFOCUSED resident worlds keep processing (resident_world.gd:83-85), so `_process` reads `Input` only on the camera registered as `_tactical_camera` (crpg_camera.gd:469-474). FIXED 2026-11-30 (C2).
+- **CombatManager's `turn_started` is an unfiltered relay of every encounter** (combat_manager.gd:383-385, :400). CRPGCamera follows a turn only for a unit in its own World3D (`_is_here`), and leaves a fight only on `combat_ended_in_world` for its own world after such a turn (`_fight_here`) (crpg_camera.gd:327-348). Two fights in the same world at once would share that flag.
 - **OverworldCamera assumes CRPGCamera is never resident at the same time** (overworld_camera.gd:12-14, "freed before this loads"). STALE: residency keeps arenas alive. There is no conflict in practice because each camera gates on mode.
-- **Occlusion fade is a stub**, documented as the intended fix for corners (crpg_camera.gd:59-66, :579).
+- **Wall cutaway (BG3, 2026-12-01).** Bodies in the `camera_cutaway` group (WallCutaway.GROUP) fade while they stand between the camera and a party member in its world, or the anchor it orbits (an enemy on its turn, a free pan), and come back once they don't: wall_cutaway.gd, one per CRPGCamera (`_setup_cutaway`). Each physics frame a body-sized box runs from the camera to each member, stopping 0.6 m short; the box is shortened further by half its height times the pitch's sine, so a wall just behind a unit never counts. Every tagged body it overlaps eases its meshes' `transparency` from their authored value to 1 at 5/s. A camera that is not current (a cutscene's is live) fades nothing. A faded body is in `camera_cutaway_faded` (WallCutaway.SEE_THROUGH), and the click router (ground_click_target.gd `_raycast_past_units`) casts past it to the floor or unit behind. It is recomputed every frame, so it holds at any yaw. Faded walls keep their collision. The camera's own sweeps leave tagged bodies out (`_excluded_units`), so they never pull it in. Untagged level geometry still pulls it in and is shown through only by the x-ray. Tagged today: the shelter's ten walls. (The 2026-11-05 occlusion fade, removed for the x-ray, faded any blocker; this fades only what an area tags.) Other walls and ceilings between anchor and camera pull it in; terrain under open sky lifts it instead (crpg_camera.gd:48-61). A ridge between a lifted camera and its anchor can still hide the view; x-ray covers units only. Roofs hide only in walk-in buildings (WalkInBuilding; HouseWest today).
+- **Selection is global, the camera is per world.** `_selected_here` only follows a selected unit inside this camera's World3D.
+- **"Ground" assumes open sky over the anchor.** Known limits:
+  - a bridge or overhang over the camera but not over the anchor can still be read as ground and lift the camera;
+  - panning from outside straight into a building wall can put the free anchor on its roof (a glide to a bound target indoors does not: the ground search starts under the ceiling over the target too);
+  - a surface whose normal is close to `GROUND_NORMAL_Y` (0.5, a 60° slope) can flip between lift and pull-in from frame to frame.
 
 ## Lifecycle
 - CameraDirector lives for the session.
 - Each area .tscn instantiates its own camera.
-- On focus, WorldManager registers it and calls `make_current` (world_manager.gd:555-561). On leaving focus, it unregisters it (:384-387).
-- On `world_loaded` for its own world, CRPGCamera binds to `PartyManager.leader` until settled, then drops back to UNBOUND (crpg_camera.gd:365-387, :466-467).
-- Combat: every turn start binds `focus_target` to the acting unit; combat end unbinds it (:335-348).
+- On focus, WorldManager registers it and calls `make_current` (world_manager.gd:569-572). On leaving focus, it unregisters it (:375-378).
+- On `world_loaded` for its own world, or `world_focused` on travel back into it, CRPGCamera glides to the selected unit there, else `PartyManager.leader`, and keeps following it (crpg_camera.gd:354-368); the leader only if it is in this world.
+- Exploring: it follows the selected unit. WASD unbinds; a move order, a new selection or Home binds again, centred (:370-432, :675-682).
+- Combat: every turn start in this world binds `focus_target` to the acting unit. The end of that fight unbinds it and goes back to following the selection (:327-348).
+- A focus target leaving the tree (travel, death, an expired summon, a reparent) is let go where it stood, via its `tree_exiting` (:83-117, :399). Without that, a freed target would make the anchor read its relative offset as absolute and glide to the origin.
 - Cutscene: a cinematic camera takes `make_current`, then `deactivate` returns to the registered tactical camera (camera_director.gd:65-75).
 - Dialogue, menus and FACILITY: `has_control` is false, so there is no orbit input.
-- Save/load: nothing is persisted; the camera refocuses the leader on load via `world_loaded`.
+- Save/load: nothing is persisted; the camera refocuses on load via `world_loaded`.
 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
-| C1 | Every CRPGCamera follows every encounter's turns. `turn_started` is a global relay, so a camera whose world has no fight binds `focus_target` to a unit in ANOTHER World3D and swings to that unit's coordinates. Likewise, any fight ending unbinds every camera, including one following an ongoing fight in its own world. | crpg_camera.gd:276-277, :335-348; combat_manager.gd:360-364, :404 | NEW; review 11-15: still open, see WLD-15 (refs now crpg_camera.gd:301-302, :376-377, :388-389) |
-| C2 | Hidden resident CRPGCameras keep consuming WASD/Q/E. `has_control()` reads the focused world's mode, and an unfocused world still processes, so its camera drifts off while you play elsewhere. | resident_world.gd:83-85; crpg_camera.gd:405-410, :588-590; camera_director.gd:55-58 | NEW; review 11-15: still open, see WLD-15 |
-| C3 | No refocus when re-entering a resident world. Re-entry skips instantiation (world_manager.gd:699-710), and `_ready` and the ancestor-matched `world_loaded` handler leave the camera where it was. The camera does not listen to `world_focused`. | crpg_camera.gd:283, :365-371; world_manager.gd:95 | NEW; review 11-15: still open, see WLD-15 (crpg_camera.gd:406-411) |
-| C4 | `_on_world_loaded` targets the global `PartyManager.leader` even when the leader's group is in another area (a split party). The ancestor guard scopes the camera, but not the target. | crpg_camera.gd:368-370; world_manager.gd:436 | NEW; review 11-15: still open, see WLD-15 |
-| C5 | Stale comments. CameraDirector says it is re-registered "by WorldManager.load_world()" (actually `_focus`), and overworld_camera claims crpg_camera "is freed before this loads". | camera_director.gd:28-33; overworld_camera.gd:12-14; world_manager.gd:555-561 | NEW; review 11-15: still open, see WLD-15 (also camera_director.gd:29-34, :39-41) |
-| C6 | Occlusion fade is unimplemented, so tight corners still pull the camera close. | crpg_camera.gd:59-66, :576-580 | CONFIRMED (known, by design) |
+| C1 | Every CRPGCamera follows every encounter's turns. `turn_started` is a global relay, so a camera whose world has no fight binds `focus_target` to a unit in ANOTHER World3D and swings to that unit's coordinates. Likewise, any fight ending unbinds every camera, including one following an ongoing fight in its own world. | crpg_camera.gd:255-256, :327-348; combat_manager.gd:383-385, :400 | FIXED 2026-11-30 for CRPGCamera: turns are followed only for units in its own World3D, and only its own world's fight ending (`combat_ended_in_world`) lets go. |
+| C2 | Hidden resident CRPGCameras kept consuming WASD/Q/E. `has_control()` reads the focused world's mode, and an unfocused world still processes, so its camera drifted off while you played elsewhere. | resident_world.gd:83-85; crpg_camera.gd:469-474, :734-740; camera_director.gd:55-58 | FIXED 2026-11-30: `_process` reads input only on the registered `_tactical_camera` (crpg_camera.gd:469-474). |
+| C3 | No refocus when re-entering a resident world. Re-entry skips instantiation (world_manager.gd:699-710), and `_ready` and the ancestor-matched `world_loaded` handler leave the camera where it was. The camera did not listen to `world_focused`. | crpg_camera.gd:260-263, :354-368; world_manager.gd:95 | FIXED 2026-11-30: `world_focused` → `_on_world_focused` (crpg_camera.gd:263, :361-368). |
+| C4 | `_on_world_loaded` falls back to the global `PartyManager.leader` when nothing in its world is selected, even when the leader's group is in another area (a split party). The ancestor guard scopes the camera, but not the fallback. | crpg_camera.gd:361-368; world_manager.gd:436 | FIXED 2026-11-30: the leader fallback needs `_is_here` (crpg_camera.gd:366-367). |
+| C5 | Stale comments. CameraDirector says it is re-registered "by WorldManager.load_world()" (actually `_focus`), and overworld_camera claims crpg_camera "is freed before this loads". | camera_director.gd:28-33; overworld_camera.gd:12-14; world_manager.gd:569-572 | NEW; review 11-15: still open, see WLD-15 (also camera_director.gd:29-34, :39-41) |
+| C6 | Untagged walls have no fade, so tight interior corners outside a cutaway area still pull the camera close (tagged walls fade instead, 2026-12-01). Terrain under open sky no longer does: hills lift it (2026-11-30). | crpg_camera.gd:48-61, :573-616 | CONFIRMED (known, by design) |
 
 ### Review 2026-11-15 (HEAD 14cb4ad9)
 | id | Issue | Evidence | Cause | Sustainable fix | Root | Size | Status |
 |---|---|---|---|---|---|---|---|
-| WLD-15 | Rows C1-C5 are unchanged. New: xray_silhouettes.gd (one per CRPGCamera, guarded by `_camera.current`, correct per world) shares only a convention with the cinematic silhouette beat: do not touch a `material_overlay` that is not yours. A third user of `material_overlay` would break both. | crpg_camera.gd:301-302, :376-377, :388-389, :406-411; camera_director.gd:55-58, :29-34, :39-41; overworld_camera.gd:12-14; xray_silhouettes.gd:148, :225, :291-295 | The camera binds to global relays and the global leader instead of its own world. The overlay convention has no owner. | The camera asks `WorldManager.area_of(self)` or its own World3D and ignores turns and endings from other worlds; it listens to `world_focused`. Give CharacterModel one small overlay stack before a third `material_overlay` user appears. | R1 | S each | KNOWN (C1-C5) |
+| WLD-15 | Rows C1-C5 were unchanged at review (C1-C4 fixed 2026-11-30). New: xray_silhouettes.gd (one per CRPGCamera, guarded by `_camera.current`, correct per world) shares only a convention with the cinematic silhouette beat: do not touch a `material_overlay` that is not yours. A third user of `material_overlay` would break both. | crpg_camera.gd:246, :307, :313-314; camera_director.gd:55-58, :29-34, :39-41; overworld_camera.gd:12-14; xray_silhouettes.gd:148, :225, :291-295 | The camera binds to global relays and the global leader instead of its own world. The overlay convention has no owner. | The camera asks `WorldManager.area_of(self)` or its own World3D and ignores turns and endings from other worlds; it listens to `world_focused`. Give CharacterModel one small overlay stack before a third `material_overlay` user appears. | R1 | S each | KNOWN (C1-C5) |
 
 ## Tests
 - tests/cinematic/test_the_seam.gd:65 (has_control during a cutscene)
 - tests/interaction/test_intent_has_one_owner.gd:189, :345
 - tests/world/test_the_cathedral_is_a_room_not_a_menu.gd:150
 - tests/world/test_the_tactical_view_clears_the_haze.gd (overworld tactical view)
+- tests/interaction/test_the_camera_stays_above_ground.gd (turned round on a 40° slope it stays above the ground and is lifted, not pulled in; under a roof it stays below it; a wall still pulls it in; a new focus glides over a ridge; a glide to a unit indoors ends inside, not on the roof)
+- tests/interaction/test_the_camera_follows_the_selection.gd (selecting binds it; after a WASD-style unbind a move order binds it again, centred; a new selection moves it; a deselected unit no longer pulls it; a selection in another world does not; a turn here binds it and a selection mid-fight does not take it; another world's fight ending does not let go, this world's goes back to the selection; a followed unit freed is let go where it stood)
 
-Gaps: nothing covers CRPGCamera follow behavior with two resident fights (C1), input to unfocused cameras (C2), or re-entry framing (C3).
+Gaps: nothing covers the middle-mouse drag, Home, the no-unbind leash in a fight, travel back into a resident world (C3), or input to unfocused cameras (C2).

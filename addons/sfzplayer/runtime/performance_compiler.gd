@@ -851,11 +851,14 @@ func _hold(lane: SfzScore.Lane, part: String, i: int, spb: float, key: int,
 			return duration
 		next_at = next.at
 		next_keys = next.keys.size()
-	elif not cuts:
+	elif not cuts and not (here.slur or here.slide or here.tenuto):
 		return duration
 	# The last note of a lane on such an instrument cannot see the next
 	# section's first one, so it ends short of the section's end as if one
 	# were there: at worst it gives up a few milliseconds before a rest.
+	# So does a slurred or tenuto last note on any instrument: held to (or
+	# past) the section's end, it would let go on top of the next section's
+	# first note when that is the same key, and silence it.
 
 	var gap: float = (next_at - here.at) * spb
 	if gap <= 0.0:

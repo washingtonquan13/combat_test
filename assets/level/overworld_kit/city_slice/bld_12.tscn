@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/overworld_kit/city_slice/bld_12.mesh" id="1_4nbny"]
+[ext_resource type="Shape3D" path="res://assets/level/overworld_kit/city_slice/bld_12_shape.res" id="2_6rega"]
+
+[node name="Bld12" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_4nbny")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = ExtResource("2_6rega")

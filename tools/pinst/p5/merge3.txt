@@ -1,0 +1,20 @@
+e2_Sus_Up2                             11.7 kB   18.7 kb/s  snr  49.6  b10  28.3  peak 1.017  pre  0.0  enc  0.29s dec  0.10s  | +1.0% snr +0.0 b10 -0.1 pre +0.0
+a3_Sus_Up1                             11.6 kB   18.5 kb/s  snr  46.3  b10  32.1  peak 1.001  pre  0.0  enc  0.32s dec  0.08s  | +1.8% snr -0.1 b10 +0.1 pre +0.0
+c3_Sus_Down1                           11.7 kB   18.7 kb/s  snr  50.3  b10  19.2  peak 1.015  pre  0.4  enc  0.30s dec  0.09s  | +1.2% snr +0.2 b10 +0.0 pre -2.7
+Fret_Noise10                            5.3 kB  135.4 kb/s  snr  30.9  b10  13.9  peak 1.009  pre  3.9  enc  0.04s dec  0.01s  | +0.1% snr +0.1 b10 +0.0 pre +0.0 !
+f2_Mute_Finger_Down1                    2.2 kB   17.7 kb/s  snr  32.8  b10  15.3  peak 1.023  pre  0.7  enc  0.06s dec  0.01s  | +6.2% snr +0.8 b10 +0.9 pre +0.0  WORSE
+d2_Harsh                               11.4 kB   45.5 kb/s  snr  42.8  b10  21.4  peak 1.004  pre  1.3  enc  0.17s dec  0.05s  | +1.9% snr +0.6 b10 +0.5 pre +0.0 !
+01_Kik_Stereo_RR2                      14.4 kB   77.2 kb/s  snr  33.9  b10   8.3  peak 0.985  pre  0.2  enc  0.15s dec  0.03s  | +0.4% snr +0.0 b10 +0.0 pre +0.0
+27_SideStick_Stereo_RR6                14.9 kB  126.8 kb/s  snr  27.2  b10  15.3  peak 1.012  pre  0.0  enc  0.11s dec  0.02s  | +0.0% snr +0.0 b10 +0.0 pre +0.0
+22_Tom4_Stereo_RR3                      9.2 kB   18.4 kb/s  snr  38.5  b10  25.7  peak 1.003  pre  0.6  enc  0.44s dec  0.09s  | +0.4% snr +0.0 b10 +0.0 pre +0.0
+03_RimShot_Str_HyB1_RR1                37.8 kB  217.1 kb/s  snr  23.1  b10  16.9  peak 0.996  pre  0.1  enc  0.15s dec  0.03s  | +0.0% snr +0.0 b10 +0.0 pre +0.0
+05_China_RR4                           90.8 kB  153.4 kb/s  snr  15.7  b10  14.7  peak 1.011  pre  0.0  enc  0.57s dec  0.10s  | +0.0% snr +0.0 b10 +0.0 pre +0.0
+02_Ride_Bell_17in_L_Tip_RR1           504.3 kB  366.8 kb/s  snr  24.6  b10  20.4  peak 0.999  pre  0.0  enc  1.22s dec  0.38s  | +0.0% snr +0.0 b10 +0.0 pre +0.0
+01_Hat_Foot_RR4                        29.3 kB  394.2 kb/s  snr  18.0  b10  17.3  peak 0.964  pre  0.0  enc  0.09s dec  0.02s  | +0.0% snr +0.0 b10 +0.0 pre +0.0
+A0v1                                   91.1 kB   34.5 kb/s  snr  38.2  b10  27.0  peak 1.015  pre  5.6  enc  2.36s dec  0.85s  | +1.2% snr +0.0 b10 +0.1 pre -0.1 !
+Drawbar 1-01                            3.8 kB    7.6 kb/s  snr  48.9  b10  21.5  peak 0.989  pre  0.0  enc  0.17s dec  0.05s  | +2.4% snr +0.2 b10 +0.1 pre +0.0
+e2_Sustain                             48.0 kB   15.7 kb/s  snr  49.7  b10  29.9  peak 0.998  pre  8.5  amp  42.7 amp250   2.6  enc  2.82s dec  0.58s  | +0.5% snr +0.3 b10 +0.0 pre -1.2 !
+e2_Mute_Down1                           9.4 kB   15.1 kb/s  snr  36.3  b10  29.8  peak 1.014  pre  9.3  amp  31.3 amp250   4.5  enc  0.56s dec  0.11s  | +1.5% snr +0.0 b10 +0.2 pre +0.0 !
+b3_Sustain                             82.9 kB   47.4 kb/s  snr  45.6  b10  29.2  peak 1.000  pre  3.1  amp  38.7 amp250  17.2  enc  1.49s dec  0.40s  | +0.8% snr +0.1 b10 +0.1 pre -3.7 !
+silent                                  0.0 kB    0.1 kb/s  silent out: True  enc  0.00s dec  0.00s  | +0.0%
+TOTAL 989.8 kB over 112.1 s (70.6 kb/s)  enc 11.3 s  dec 3.0 s  wall 11.0 s  dial 30.0  | bytes +0.3%

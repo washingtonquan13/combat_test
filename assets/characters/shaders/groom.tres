@@ -1,12 +1,55 @@
-[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+[gd_resource type="ShaderMaterial" load_steps=4 format=3 uid="uid://coo7ijvxhjh7f"]
 
-[ext_resource type="Shader" path="res://assets/characters/shaders/groom.gdshader" id="1_groom"]
-[ext_resource type="Shader" path="res://assets/characters/shaders/groom_edges.gdshader" id="2_edges"]
+[ext_resource type="Shader" uid="uid://b2ngu4o10xmt1" path="res://assets/characters/shaders/groom.gdshader" id="1_groom"]
+[ext_resource type="Shader" uid="uid://dkic8ot8dh6t0" path="res://assets/characters/shaders/groom_edges.gdshader" id="2_edges"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_edges"]
 render_priority = 1
 shader = ExtResource("2_edges")
+shader_parameter/hair_color = Color(0.25, 0.17, 0.11, 1)
+shader_parameter/strand_variation = 0.3
+shader_parameter/card_variation = 0.15
+shader_parameter/root_darkness = 0.8
+shader_parameter/tip_lightness = 1.2
+shader_parameter/inner_shadow = 0.2
+shader_parameter/strand_shading = 0.35
+shader_parameter/mip_coverage = 0.3
+shader_parameter/core_coverage = 0.5
+shader_parameter/roughness = 0.7
+shader_parameter/specular_level = 0.2
+shader_parameter/primary_strength = 0.03
+shader_parameter/primary_sharpness = 80.0
+shader_parameter/primary_shift = -0.08
+shader_parameter/secondary_strength = 0.12
+shader_parameter/secondary_sharpness = 40.0
+shader_parameter/highlight_breakup = 0.8
+shader_parameter/secondary_shift = 0.12
+shader_parameter/translucency = 0.3
+shader_parameter/wrap = 0.4
+shader_parameter/scatter = 3.0
 
 [resource]
+render_priority = 0
 next_pass = SubResource("ShaderMaterial_edges")
 shader = ExtResource("1_groom")
+shader_parameter/hair_color = Color(0.25, 0.17, 0.11, 1)
+shader_parameter/strand_variation = 0.3
+shader_parameter/card_variation = 0.15
+shader_parameter/root_darkness = 0.8
+shader_parameter/tip_lightness = 1.2
+shader_parameter/inner_shadow = 0.2
+shader_parameter/strand_shading = 0.35
+shader_parameter/mip_coverage = 0.3
+shader_parameter/core_coverage = 0.5
+shader_parameter/roughness = 0.7
+shader_parameter/specular_level = 0.2
+shader_parameter/primary_strength = 0.03
+shader_parameter/primary_sharpness = 80.0
+shader_parameter/primary_shift = -0.08
+shader_parameter/secondary_strength = 0.12
+shader_parameter/secondary_sharpness = 40.0
+shader_parameter/highlight_breakup = 0.8
+shader_parameter/secondary_shift = 0.12
+shader_parameter/translucency = 0.3
+shader_parameter/wrap = 0.4
+shader_parameter/scatter = 3.0

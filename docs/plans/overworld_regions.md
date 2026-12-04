@@ -4,6 +4,9 @@ Approved 2026-11-28. Status: Phase 0 built (scene split, hand zones, editor
 view); Phase 1 next. It replaces the earlier "paint the world's condition"
 draft, whose painted map survives only as Phase 5.
 
+
+> **11-28:** the overworld is now the tile world (`world/tile_overworld.tscn`, see `docs/systems/overworld_kit.md`). The Morrow steps below are history; the kit and look phases carry over.
+
 ## Context
 
 The live overworld (`world/morrow_overworld.tscn`) is written whole by Python

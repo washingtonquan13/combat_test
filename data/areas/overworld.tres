@@ -6,4 +6,4 @@
 script = ExtResource("1_def")
 id = &"overworld"
 display_name = "Overworld"
-scene_path = "res://world/morrow_overworld.tscn"
+scene_path = "res://world/tile_overworld.tscn"

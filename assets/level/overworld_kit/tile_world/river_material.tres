@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://world/goblin_quarry/quarry_water.gdshader" id="1_e35jq"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_e35jq")
+shader_parameter/deep_color = Color(0.04, 0.15, 0.19, 1)
+shader_parameter/murk_color = Color(0.2, 0.36, 0.33, 1)
+shader_parameter/clear_depth = 0.55
+shader_parameter/ripple_size = 2.5
+shader_parameter/ripple_height = 0.3
+shader_parameter/refraction = 0.03
+shader_parameter/flow_max = 5.0
+shader_parameter/flow_cycle = 5.0
+shader_parameter/chop_still = 0.7
+shader_parameter/chop_fast = 1.8
+shader_parameter/foam_color = Color(0.72, 0.8, 0.78, 1)
+shader_parameter/foam_amount = 0.42
+shader_parameter/foam_size = 1.3

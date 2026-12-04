@@ -1,0 +1,32 @@
+# The overworld, painted as tiles of 400 m. North is the top row.
+# tools/overworld_kit/build_tile_world.py reads this and builds the world;
+# the same painting always gives the same world.
+#
+# Each tile is two characters: what the ground is, then what runs through it.
+#
+#   ground                      runs through
+#   .  open country             .  nothing
+#   ^  hills                    =  highway
+#   f  forest                   -  road
+#   C  city (paint a block)     ~  river
+#   T  walled town              #  highway and river
+#   L  wilderness landmark      +  road and river
+#
+# A landmark's second character is which one: L1 radio mast, L2 power
+# station, L3 standing stones.
+#
+# How tiles join:
+#   - the same thing in two neighbouring tiles joins up (highway to highway,
+#     river to river, road to road)
+#   - a road beside a town or a landmark always runs to it
+#   - a road that would otherwise dead-end joins the city or highway next to it
+#   - a highway or river that reaches the edge of the map runs off it
+
+^. ^. ^. .. .~ f. f. ..
+^. L1 ^. .. .~ f- L3 f.
+.. f- .. C. C~ C. f. ..
+.= .= .= C= C# C= .= .=
+.. .. .. C. C~ C. .- ..
+f. f. .- .- .+ .- .- f.
+f. T. .- f. .~ .. L2 ..
+.. .. .. f. .~ ^. ^. ..

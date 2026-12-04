@@ -38,7 +38,7 @@ var _perf := PackedInt32Array()
 var _text := PackedInt32Array()     # drum, control or art
 var _layer := PackedInt32Array()    # or NO_LAYER
 var _section := PackedInt32Array()
-var _number := PackedInt32Array()   # key, or a control's valuewd
+var _number := PackedInt32Array()   # key, or a control's value
 var _velocity := PackedInt32Array()
 var _duration := PackedFloat64Array()
 var _values: Array = []             # each distinct string and layer once
@@ -113,6 +113,32 @@ static func _fits(event: Dictionary) -> bool:
 				if typeof(value) != TYPE_STRING:
 					return false
 	return true
+
+
+# The list as plain data, and back: what a kept plan holds (see
+# SfzScorePlayer._plan_write()). from_data() takes the columns as they are.
+func to_data() -> Dictionary:
+	return {"kind": _kind, "t": _t, "part": _part, "perf": _perf, "text": _text,
+		"layer": _layer, "section": _section, "number": _number,
+		"velocity": _velocity, "duration": _duration, "values": _values,
+		"as_it_came": _as_it_came}
+
+
+static func from_data(data: Dictionary) -> SfzEventList:
+	var list := SfzEventList.new()
+	list._kind = data["kind"]
+	list._t = data["t"]
+	list._part = data["part"]
+	list._perf = data["perf"]
+	list._text = data["text"]
+	list._layer = data["layer"]
+	list._section = data["section"]
+	list._number = data["number"]
+	list._velocity = data["velocity"]
+	list._duration = data["duration"]
+	list._values = data["values"]
+	list._as_it_came = data["as_it_came"]
+	return list
 
 
 func _value(value: Variant, seen: Dictionary) -> int:

@@ -31,7 +31,9 @@ extends RefCounted
 #                                as its event is scheduled, ahead of sounding
 #                                (a note sent with no lead starts late, see
 #                                stats().late). -1: the same head as any other
-#                                sample file
+#                                sample file, the rest streamed like one;
+#                                streamed, groovy's bass starved 135 voices
+#                                where the store starved none (2026-11-12)
 #
 # The editor plugin registers them with these defaults, so they show up in
 # Project Settings; a project that never enables the plugin still gets the
@@ -58,7 +60,7 @@ const DEFAULTS := {
 	LOUDNESS: "res://scores/loudness.json",
 	BUS: "Music",
 	PRELOAD_SCALE: 0.5,
-	PINST_HEAD: -1,
+	PINST_HEAD: 0,
 }
 
 # sfizz's streaming has nothing to fall back on below this: a voice that

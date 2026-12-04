@@ -42,7 +42,7 @@
 [ext_resource type="Script" uid="uid://bmxsyci41mrsj" path="res://systems/indicator_system/hit_chance_indicator.gd" id="39_hitchance"]
 [ext_resource type="Script" uid="uid://et56pabmj85d" path="res://systems/indicator_system/cone_indicator.gd" id="40_coneind"]
 [ext_resource type="PackedScene" path="res://ui/game_over.tscn" id="40_gameover"]
-[ext_resource type="Script" path="res://systems/rest_system/rest_key.gd" id="41_restkey"]
+[ext_resource type="Script" uid="uid://dg1nebl0ao5y" path="res://systems/rest_system/rest_key.gd" id="41_restkey"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_areaplate"]
 content_margin_left = 14.0

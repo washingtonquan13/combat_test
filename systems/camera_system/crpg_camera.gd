@@ -8,24 +8,24 @@ class_name CRPGCamera
 ## and unbound modes differ in exactly one respect: where the anchor point
 ## comes from.
 ##
-##   BOUND (focus_target assigned):
-##     anchor = focus_target's position (+ focus_offset), plus a WASD pan
-##     offset that's leashed within max_pan_radius of the target.
+##   BOUND (focus_target assigned): the selected unit while exploring,
+##   whoever's turn it is in a fight:
+##     anchor = focus_target's position (+ focus_offset), plus a pan
+##     offset. In a fight WASD pans within max_pan_radius of the target;
+##     outside one WASD lets go of the target (UNBOUND).
 ##
 ##   UNBOUND (focus_target is null):
 ##     anchor = a free point in space that WASD moves directly, with no
-##     leash — otherwise every control (Q/E, WASD, scroll, auto-pitch,
-##     look_at) behaves identically to bound mode.
+##     leash. A move order, a new selection or camera_center binds again.
 ##
-## Controls (identical in both modes) — bound to InputMap actions (see
-## project.godot > Input Map, or Project Settings in the editor) rather
-## than hardcoded keys/buttons, so rebinding any of these needs no code
-## changes:
-##   camera_rotate_left / camera_rotate_right (Q / E) — yaw around the anchor
+## Controls — InputMap actions (see project.godot > Input Map) rather
+## than hardcoded keys, except the middle-mouse drag:
+##   camera_rotate_left / camera_rotate_right (Q / E), or middle-mouse
+##     drag — yaw around the anchor
 ##   camera_pan_forward/backward/left/right (W A S D) — move the anchor
-##     (leashed in bound, free in unbound)
 ##   camera_zoom_in / camera_zoom_out (scroll wheel)  — zoom toward/away
-##     from the anchor (clamped to min_distance/max_distance in both modes)
+##     from the anchor (clamped to min_distance/max_distance)
+##   camera_center (Home) — centre on the selected unit and follow it
 ##
 ## Pitch is never controlled directly — it's always derived from zoom
 ## distance via min_pitch/max_pitch, in both modes, exactly like bound
@@ -36,40 +36,37 @@ class_name CRPGCamera
 ## "relative to a target" and "absolute position" at the exact moment of
 ## any transition (see that property's own doc comment), gaining, losing,
 ## or switching focus_target at runtime never jumps the anchor's position.
-## look_at's own target is smoothed too (current_look_at_point, eased
-## toward the true anchor every frame) rather than snapping to face a new
-## anchor point instantly — position and rotation now ease together
-## instead of position gliding while rotation whips to match.
 ##
-## global_position eases toward a single desired_position every physics frame
-## (the "swagger" lerp) — identical in both modes, since desired_position is
-## built from the same distance/pitch/anchor smoothing pipeline either way.
+## Every frame the camera is placed, never eased, at its orbit: the eased
+## anchor (_eased_anchor) minus the view direction times the eased
+## distance. Only yaw, pitch, distance and the anchor ease, so the camera
+## always sits on its orbit and looks at its own centre; a fast turn
+## can't take it on a straight line through a hill. A new focus glides
+## the anchor itself, which rides up over a ridge in the way
+## (_keep_anchor_above_ground) rather than through it.
 ##
-## Also handled, both physics-driven rather than input-driven so they react
-## regardless of what the player's actively doing: distance collision (see
-## _required_distance_reduction/_update_distance_reduction — pulls the
-## camera in rather than clipping through geometry) and, unbound mode only,
-## height correction over uneven terrain (see _required_height_lift/
-## _update_height_lift). Both are computed as small, disposable "how much
-## correction right now" magnitudes eased toward 0 every frame, layered on
-## top of the true player-driven distance/anchor rather than ever being
-## written into them — see _smoothed_distance_reduction/_smoothed_height_
-## lift's own header for why that split matters.
-##
-## Distance collision alone still gets uncomfortably close in a tight
-## corner (it can only pull straight back along one fixed line, never
-## find a less-cramped angle) — a lateral "dodge to the clearer side" fix
-## was tried and worked, but got dropped: no real CRPG actually solves
-## corners that way. BG3 fades walls instead; this camera used to as well,
-## and that was removed (2026-11-05): it fought the x-ray silhouettes, which
-## the player preferred. Now nothing fades, every blocker shortens the
-## camera, and a unit hidden by level geometry shows as a tinted silhouette
-## drawn through it (XRaySilhouettes, a child this camera creates — see the
-## X-Ray Silhouettes export group).
+## Two physics corrections sit on top, each an eased magnitude that never
+## writes into distance or anchor:
+##   - Ground (_ground_lift): the camera stays ground_clearance above the
+##     ground directly under ITSELF, lifted fast and let down slowly,
+##     never into a ceiling. Under open sky terrain never pulls the
+##     camera in; it raises it.
+##   - Pull-in (_pull_in): a wall or ceiling between the anchor and the
+##     camera shortens the distance at once, and lets it back out slowly.
+##     Under a roof or cave ceiling over the anchor, rising ground pulls
+##     in too: there is no sky to lift into. Walls tagged for the
+##     cutaway (WallCutaway.GROUP) are left out of every sweep: they fade
+##     instead (WallCutaway, a child this camera creates, BG3's way). Any
+##     other level geometry that hides a unit is shown through by the
+##     x-ray silhouettes (XRaySilhouettes, also a child).
 ##
 ## Written for Godot 4.x
 
 enum Mode { BOUND, UNBOUND }
+
+## A hit whose normal points up more than this is ground (lift the camera
+## over it); anything steeper is a wall or ceiling (pull the camera in).
+const GROUND_NORMAL_Y: float = 0.5
 
 @export_group("Target")
 ## The node the camera orbits. Leave empty for free-roam (unbound) mode.
@@ -88,6 +85,8 @@ enum Mode { BOUND, UNBOUND }
 	set(value):
 		if value == focus_target:
 			return
+		if is_instance_valid(focus_target) and focus_target.tree_exiting.is_connected(_on_focus_leaving):
+			focus_target.tree_exiting.disconnect(_on_focus_leaving)
 		if value == null:
 			# Losing focus: freeze the anchor's CURRENT world position
 			# into current_anchor_offset itself, so unbound mode (which
@@ -112,27 +111,23 @@ enum Mode { BOUND, UNBOUND }
 			# _physics_process — same smoothing any other pan gets.
 			target_anchor_offset = Vector3.ZERO
 		focus_target = value
-## Offset applied to the focus target's position (e.g. raise anchor above
-## the ground). Also applied in unbound mode to the ground-probed initial
-## anchor (see _ready()) and to _required_height_lift's own probe, for
-## the same reason: an anchor sitting exactly ON a collision surface,
-## rather than above it, makes camera collision's own raycast immediately
-## self-intersect that surface (confirmed bug — see
-## _required_distance_reduction's header) and clamp to
-## min_collision_distance every frame, regardless of any real obstruction.
+		# A target freed (travel, death, an expired summon) would leave
+		# the anchor reading a relative offset as absolute. Let go while
+		# its position is still there to freeze.
+		if value:
+			value.tree_exiting.connect(_on_focus_leaving)
+## Height of the anchor above the focus target's origin, or above the
+## ground under a free-roam anchor. It keeps the anchor in open air: the
+## pull-in sweep starts there, and misreads a start inside the ground.
 @export var focus_offset: Vector3 = Vector3(0, 1, 0)
-## How quickly the camera's actual position catches up to desired_position.
-## This is the main source of the camera's "swagger" — identical in both modes.
+## How quickly the anchor the camera orbits catches up to the true anchor
+## (a walking target, a new focus). The camera's "swagger".
 @export var follow_smoothing: float = 10.0
-## How quickly the camera's LOOK direction (what look_at aims at) catches
-## up to the true anchor point — separate from follow_smoothing (which
-## eases global_position) so a target change can't make the camera snap
-## its facing instantly while its physical position is still gliding
-## over. Same default so both ease at the same rate out of the box.
-@export var look_smoothing: float = 10.0
 
-@export_group("Rotation (Q/E)")
+@export_group("Rotation (Q/E, middle-mouse drag)")
 @export var rotation_speed: float = 90.0
+## Degrees of yaw per pixel of middle-mouse drag.
+@export var mouse_rotation_speed: float = 0.3
 @export var rotation_smoothing: float = 10.0
 
 @export_group("Anchor Movement (WASD)")
@@ -143,30 +138,29 @@ enum Mode { BOUND, UNBOUND }
 ## Max horizontal distance (XZ plane) the anchor may stray from focus_target.
 ## Bound mode only — unbound mode's anchor is never leashed.
 @export var max_pan_radius: float = 8.0
-## How far above/below the anchor's current height to search for ground
-## in free-roam (unbound) mode — see _required_height_lift. Bound mode
-## doesn't use this: its anchor already tracks focus_target's own height
-## directly, so uneven terrain is handled for free by just following
-## whoever the camera is focused on.
+## How far above and below to search for ground: under a free-roam
+## anchor as it moves (it follows the ground up and down), and under the
+## camera when terrain stands between it and the anchor.
 @export var ground_probe_range: float = 20.0
 
 @export_group("Zoom (Scroll)")
-@export var zoom_speed: float = 10.0
+## Metres per wheel notch (x0.1): 2 m, ten notches end to end.
+@export var zoom_speed: float = 20.0
 @export var zoom_smoothing: float = 8.0
 @export var min_distance: float = 5.0
-## Far enough to frame an SM +6 body (20 m nose to tail) whole. Past
-## pitch_full_distance the pitch holds and each wheel notch steps further.
-@export var max_distance: float = 60.0
-## The zoom where pitch reaches max_pitch and holds: the old max_distance,
-## so the usual tactical range (and the opening zoom, halfway into it)
-## looks exactly as it did before the limit was raised for big bodies.
+## BG3's range: close enough to read a face, far enough for a skirmish.
+## There is no tactical top-down mode. A body much bigger than a person
+## (a dragon) no longer fits whole at full zoom.
+@export var max_distance: float = 25.0
+## The zoom where pitch reaches max_pitch and holds. If max_distance is
+## raised past it, each wheel notch out there steps further.
 @export var pitch_full_distance: float = 25.0
 
 @export_group("Angle (Pitch) — tied to zoom, both modes")
 ## Downward pitch angle (degrees) when fully zoomed IN (close to the anchor).
 @export var min_pitch: float = 30.0
 ## Downward pitch angle (degrees) when fully zoomed OUT (far from the anchor).
-@export var max_pitch: float = 65.0
+@export var max_pitch: float = 55.0
 ## Optional curve mapping zoom-in (0) to zoom-out (1) fraction to pitch interpolation.
 @export var pitch_curve: Curve
 
@@ -174,53 +168,30 @@ enum Mode { BOUND, UNBOUND }
 ## Physics layer(s) the camera avoids clipping through — matches this
 ## project's shared ground/geometry layer (see ClickRouter's own
 ## ground_collision_mask default). Units live on that same layer but are
-## always excluded explicitly (see _required_distance_reduction) — the
+## always excluded explicitly (see _excluded_units) — the
 ## same "environment blocks, units don't" rule LineOfSight already
 ## establishes for line-of-sight raycasts (see that file's header): a
 ## party member or enemy walking near the sightline should never yank
 ## the camera around, only walls/terrain/props should.
 @export var collision_mask: int = 1
-## Radius of the sphere swept from the anchor toward the camera's ideal
-## position (see _required_distance_reduction), rather than a zero-
-## thickness ray — a plain ray can slip past a wall grazing the edge of
-## the view (a corner, a doorway frame) since it only tests one exact
-## line; a small sphere catches that because it has to keep this much
-## clearance on every side, not just dead-center.
+## Radius of the sphere swept from the anchor to the camera: a bare ray
+## slips past a door frame grazing the view.
 @export var collision_shape_radius: float = 0.3
-## Additional clearance kept from a hit surface ON TOP OF
-## collision_shape_radius — the camera stops this much further short of
-## the wall than the bare non-overlap point, so its own near-clip plane
-## doesn't still poke through at oblique angles.
+## Room kept from a wall or ceiling beyond the sphere, so the near-clip
+## plane doesn't poke through at oblique angles.
 @export var collision_margin: float = 0.4
-## Absolute floor on how close collision is allowed to pull the camera,
-## even in a tight corner where the raycast/shapecast math would
-## otherwise put it nearer still (or, degenerately, negative).
+## The closest a wall or ceiling may pull the camera to the anchor.
 @export var min_collision_distance: float = 1.0
+## Height the camera keeps above the ground directly under it.
+@export var ground_clearance: float = 1.5
 
 @export_group("Collision Response")
-## How quickly a NEW or worsening obstruction pulls the camera in (see
-## _update_distance_reduction) or lifts its height (see
-## _update_height_lift) — kept fast on purpose, so the camera never
-## visibly clips even for a frame or two while catching up. Shared
-## between both systems since they're the same underlying idea (react
-## fast to a new problem, ease out of a solved one) — split into
-## separate distance/height knobs later if they ever need to feel
-## different from each other.
+## How fast new ground under the camera lifts it: fast, so it never
+## shows the inside of a hill. A wall pulls the camera in at once.
 @export var response_in_speed: float = 20.0
-## How quickly the camera eases back out once an obstruction clears —
-## deliberately slower than response_in_speed by default, so release
-## reads as a graceful settle rather than snapping straight back to
-## full distance/height the instant something's no longer in the way.
+## How fast it eases back once the obstruction is gone: slower, so it
+## settles rather than snaps.
 @export var response_out_speed: float = 6.0
-
-@export_group("Load Focus")
-## How close global_position needs to get to desired_position before the
-## initial on-load focus (see _on_world_loaded below) is considered
-## "settled" and releases back to free-roam. Checked against the actual
-## eased position, not the raw anchor/yaw/distance targets individually
-## — global_position is where every one of those pipelines converges,
-## so it's the one number that means "no longer visibly moving."
-@export var load_focus_settle_distance: float = 0.5
 
 @export_group("X-Ray Silhouettes")
 ## Tints party units (and enemies the party is fighting) through level
@@ -251,43 +222,27 @@ var target_distance: float
 var current_anchor_offset: Vector3 = Vector3.ZERO
 var target_anchor_offset: Vector3 = Vector3.ZERO
 
-## Where the camera should be right now, computed from the anchor/distance/
-## pitch pipeline each physics frame. global_position eases toward this —
-## see _physics_process. That one lerp is where all the "swagger" comes from.
-var desired_position: Vector3 = Vector3.ZERO
-## What look_at actually aims at — eased toward the true anchor point
-## every physics frame (see look_smoothing), rather than look_at reading
-## the anchor directly. Reading it directly would snap the camera's
-## facing instantly on any focus_target change, even on frames where
-## global_position is still gliding smoothly toward its own
-## desired_position — position and rotation need the same kind of easing
-## to actually look like one continuous motion instead of two mismatched ones.
-var current_look_at_point: Vector3 = Vector3.ZERO
-var _last_anchor_point: Vector3 = Vector3.ZERO   # cached for look_at, applied after the shared position lerp
+## The anchor the camera orbits and looks at: the true anchor
+## (_get_anchor_point), eased by follow_smoothing.
+var _eased_anchor: Vector3 = Vector3.ZERO
 
-## How much shorter than current_distance collision currently requires
-## the camera to sit, and how much ABOVE current_anchor_offset.y the
-## free-roam anchor currently needs lifting — both pure "magnitude of
-## correction right now" values, always >= 0, eased every physics frame
-## toward a freshly-computed target (see _update_distance_reduction/
-## _update_height_lift) rather than ever being written back into
-## current_distance/current_anchor_offset themselves. That distinction
-## is load-bearing, not stylistic: an earlier version of height
-## correction DID write directly into the anchor's persistent height,
-## which meant it could only ever go up and had no way to tell "still
-## needed" apart from "was needed once" — see _update_height_lift's own
-## header for the full story. Naturally revert to 0 the moment they're
-## no longer needed, since nothing ever mutates the value they're
-## measured against.
-var _smoothed_distance_reduction: float = 0.0
-var _smoothed_height_lift: float = 0.0
+## Eased corrections, always >= 0 and never written into distance or
+## anchor, so each returns to 0 by itself once it isn't needed: how much
+## a wall or ceiling shortens the distance, and how far the camera is
+## raised to keep ground_clearance over the ground under it.
+var _pull_in: float = 0.0
+var _ground_lift: float = 0.0
 
-## True from the moment _on_world_loaded below assigns focus_target to
-## the leader until the camera visually settles on them (see
-## load_focus_settle_distance) and releases back to free-roam. Checked
-## every physics frame while true (see _physics_process); a no-op the
-## rest of the time.
-var _settling_load_focus: bool = false
+## Built once; the sweep and the ground ray reuse them every frame.
+var _sweep := PhysicsShapeQueryParameters3D.new()
+var _ray := PhysicsRayQueryParameters3D.new()
+
+## The selected unit whose move orders re-centre the camera
+## (_on_selected_moved): the first selected one in this camera's world.
+var _watched: Unit
+## True from a turn in this camera's world until a fight ends: turn_started
+## and combat_ended are global relays, and a fight elsewhere is not ours.
+var _fight_here: bool = false
 
 var _xray: XRaySilhouettes
 
@@ -299,13 +254,15 @@ func _get_mode() -> Mode:
 func _ready() -> void:
 	CameraDirector.register_tactical_camera(self)
 	CombatManager.turn_started.connect(_on_turn_started)
-	CombatManager.combat_ended.connect(_on_combat_ended)
-	# Fires once for THIS camera's own creation — a new CRPGCamera
-	# instance is built fresh on every area load (see area .tscn files),
-	# so by the time a DIFFERENT world_loaded could fire, this instance
-	# already belongs to a torn-down world and the is_ancestor_of() guard
-	# below skips it.
+	CombatManager.combat_ended_in_world.connect(_on_combat_ended)
+	# Fires for every world built; the is_ancestor_of() guard in
+	# _on_world_loaded skips all but this camera's own (a resident world's
+	# camera stays alive while others load).
 	WorldManager.world_loaded.connect(_on_world_loaded)
+	# Travel back into a resident world reparents the party into it and
+	# announces only this; no selection changes on the way.
+	WorldManager.world_focused.connect(_on_world_focused)
+	SelectionManager.selection_changed.connect(_on_selection_changed)
 
 	target_distance = clamp((min_distance + pitch_full_distance) * 0.5, min_distance, max_distance)
 	current_distance = target_distance
@@ -332,7 +289,7 @@ func _ready() -> void:
 		# lands the anchor underneath it, in open space below the map.
 		# Harmless on its own (nothing used to care where the anchor
 		# physically was), but camera collision (see
-		# _required_distance_reduction) then faithfully finds "the floor,
+		# _required_pull_in) then faithfully finds "the floor,
 		# hit from below, right in front of the anchor" and pulls the
 		# camera down toward it — the reported "stuck in the void" bug.
 		# Falls back to the old blind projection if the ray finds nothing
@@ -346,9 +303,10 @@ func _ready() -> void:
 
 	current_yaw = target_yaw
 	current_anchor_offset = target_anchor_offset
-	desired_position = global_position
-	current_look_at_point = _get_anchor_point()
+	_eased_anchor = _get_anchor_point()
+	_sweep.shape = SphereShape3D.new()
 	_setup_xray()
+	_setup_cutaway()
 
 
 ## Built in code rather than authored in crpg_camera.tscn so the knobs
@@ -366,75 +324,143 @@ func _setup_xray() -> void:
 	add_child(_xray)
 
 
-## Camera has never followed anyone up to now — focus_target simply
-## started null and nothing ever assigned it, so the camera has run in
-## permanent free-roam (UNBOUND) mode since before combat, flight, or
-## ladders existed. Following whoever's turn it is is the highest-value
-## default for TACTICAL play specifically — see focus_target's own
-## setter for how this transition (and losing focus, below) stays
-## seamless instead of snapping.
+## The walls between this camera and the party fade (BG3); see WallCutaway.
+func _setup_cutaway() -> void:
+	var cutaway := WallCutaway.new()
+	cutaway.name = "WallCutaway"
+	cutaway.setup(self, _get_anchor_point)
+	add_child(cutaway)
+
+
+## In a fight the camera follows whoever's turn it is. See focus_target's
+## setter for how this transition stays seamless instead of snapping.
 func _on_turn_started(unit: Unit) -> void:
-	focus_target = unit
+	if not _is_here(unit):
+		return
+	_fight_here = true
+	_centre_on(unit)
 
 
-## Returns to free-roam once tactical play ends, rather than leaving the
-## camera leashed (max_pan_radius) to whichever unit happened to act
-## last — exploration/out-of-combat movement isn't yet wired to any
-## per-unit follow target, so null (unbound) is the correct default here.
-## focus_target's own setter freezes the anchor's current world position
-## into current_anchor_offset the instant this fires, so the camera
-## keeps looking at exactly the same point and simply stops following it
-## — not a jump to wherever that offset would otherwise land.
-func _on_combat_ended(_winning_faction: StringName) -> void:
+## Lets go of whichever unit acted last, then goes back to following the
+## selection (deferred: SelectionManager restores the pre-fight selection
+## on combat_ended, and units may still read as in combat until it has
+## run). The setter freezes the anchor first, so nothing jumps if there is
+## no selection to follow. A fight ending in another world is not ours.
+func _on_combat_ended(world: World3D) -> void:
+	if not _fight_here or world != get_world_3d():
+		return
+	_fight_here = false
+	focus_target = null
+	_follow_selection.call_deferred()
+
+
+## Every area load drops this camera in wherever its OWN .tscn authors
+## its starting transform, unrelated to where the party spawned. It
+## glides to the selected unit in this world, else the leader, and keeps
+## following.
+## Ignores `reason` on purpose: the ancestor check scopes this to the
+## camera inside the world that was built, so a restore that builds
+## several worlds still only moves each one's own camera.
+func _on_world_loaded(world: Node, _reason: WorldManager.Entry) -> void:
+	_on_world_focused(world)
+
+
+## Arriving in this camera's world, by load or by travel back into a
+## resident one: glide to the selected unit here, else the leader if the
+## leader is here.
+func _on_world_focused(world: Node) -> void:
+	if not world.is_ancestor_of(self):
+		return
+	var unit := _selected_here()
+	_watch(unit)
+	if unit == null and _is_here(PartyManager.leader):
+		unit = PartyManager.leader
+	if unit:
+		_centre_on(unit)
+
+
+# --- Following the selection (BG3) -------------------------------------
+#
+# Outside a fight the camera follows the first selected unit in its own
+# world. WASD lets go (the anchor stays where it is and pans freely); a
+# move order from that unit, a new selection or camera_center (Home)
+# picks it up again, centred. In a fight turn order owns the camera
+# (_on_turn_started), and WASD pans on the max_pan_radius leash instead.
+
+func _on_selection_changed(_units: Array[Unit]) -> void:
+	_watch(_selected_here())
+	_follow_selection()
+
+
+## The first selected unit in this camera's world, or null. Selection is
+## global; a unit in another world is not this camera's to follow.
+func _selected_here() -> Unit:
+	for unit in SelectionManager.selected_units:
+		if _is_here(unit):
+			return unit
+	return null
+
+
+func _is_here(unit: Unit) -> bool:
+	return is_instance_valid(unit) and unit.is_inside_tree() \
+			and unit.get_world_3d() == get_world_3d()
+
+
+func _on_focus_leaving() -> void:
 	focus_target = null
 
 
-## Every area load drops this camera in wherever its OWN .tscn happens
-## to author its starting transform — with no relationship at all to
-## wherever the party actually spawned, which reads as especially wrong
-## after a save/load restores a leader position far from that default
-## framing. Reuses the exact same focus_target pipeline
-## _on_turn_started already drives for combat-follow: aim at the leader,
-## let the existing anchor/yaw/distance easing carry the camera to them
-## (the "swagger" glide, not a snap), then hand control back once
-## _physics_process below detects it's actually arrived.
-## Ignores `reason` on purpose: the ancestor check below already scopes
-## this to the camera inside the world that was built, so a restore that
-## builds several worlds still only moves each one's own camera — and a
-## world arrived at out of a save deserves the same framing on its leader
-## as one walked into.
-func _on_world_loaded(world: Node, _reason: WorldManager.Entry) -> void:
-	if not world.is_ancestor_of(self):
+## Follows the selected unit, centred. While a fight runs here, turn
+## order owns the camera.
+func _follow_selection() -> void:
+	if _fight_here:
 		return
-	if not PartyManager.leader:
-		return
-	focus_target = PartyManager.leader
-	_settling_load_focus = true
+	var unit := _selected_here()
+	if unit and not unit.in_combat():
+		_centre_on(unit)
 
 
-## Bails without releasing if focus_target no longer points at the
-## leader THIS settle started for — combat starting mid-glide (unlikely,
-## since worlds only ever load out of combat, but not impossible if a
-## fight is scripted to start immediately on entry) has already
-## reassigned focus_target via _on_turn_started by then, and that
-## follow now owns the camera; this must not clear it out from under
-## that on the next frame's settle check.
-func _update_load_focus() -> void:
-	if focus_target != PartyManager.leader:
-		_settling_load_focus = false
+## Binds to `target` and drops any pan, so the anchor glides onto it.
+func _centre_on(target: Node3D) -> void:
+	focus_target = target
+	current_anchor_offset = Vector3.ZERO
+	target_anchor_offset = Vector3.ZERO
+
+
+func _watch(unit: Unit) -> void:
+	if _watched == unit:
 		return
-	if global_position.distance_to(desired_position) <= load_focus_settle_distance:
-		focus_target = null
-		_settling_load_focus = false
+	if is_instance_valid(_watched) and _watched.movement_started.is_connected(_on_selected_moved):
+		_watched.movement_started.disconnect(_on_selected_moved)
+	_watched = unit
+	if unit:
+		unit.movement_started.connect(_on_selected_moved)
+
+
+## A move order (one movement_started per move, ladders included).
+func _on_selected_moved(_unit: Unit) -> void:
+	_follow_selection()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not CameraDirector.has_control():
 		return
 
+	# Middle-mouse drag turns the camera like Q/E: drag right, turn right.
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+		if UIStack.can_open():
+			target_yaw -= event.relative.x * mouse_rotation_speed
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("camera_center"):
+		var unit := _selected_here()
+		if unit and UIStack.can_open():
+			_centre_on(unit)
+		return
+
 	var scroll_up: bool = event.is_action_pressed("camera_zoom_in")
 	var scroll_down: bool = event.is_action_pressed("camera_zoom_out")
-	if not (scroll_up or scroll_down):
+	if not (scroll_up or scroll_down) or not UIStack.can_open():
 		return
 	# Ctrl + wheel steps the height plane (ClickRouter._step_plane), never
 	# the zoom - checked here as well as consumed there, so it holds
@@ -451,7 +477,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not CameraDirector.has_control():
+	# A resident world's camera keeps running while another world is
+	# focused; only the focused one reads the keys.
+	if not CameraDirector.has_control() or CameraDirector._tactical_camera != self \
+			or not UIStack.can_open():
 		return
 
 	_handle_rotation_input(delta)
@@ -470,10 +499,14 @@ func _physics_process(delta: float) -> void:
 	current_pitch = lerp(current_pitch, target_pitch, 1.0 - exp(-zoom_smoothing * delta))
 
 	current_anchor_offset = current_anchor_offset.lerp(target_anchor_offset, 1.0 - exp(-move_smoothing * delta))
-	_update_height_lift(delta)
-
-	var anchor_point: Vector3 = _get_anchor_point()
-	_last_anchor_point = anchor_point
+	var space := get_world_3d().direct_space_state
+	var excluded := _excluded_units()
+	_sweep.shape.radius = collision_shape_radius
+	_sweep.collision_mask = collision_mask
+	_ray.collision_mask = collision_mask
+	var was := _eased_anchor
+	_eased_anchor = _eased_anchor.lerp(_get_anchor_point(), 1.0 - exp(-follow_smoothing * delta))
+	_keep_anchor_above_ground(space, excluded, was)
 
 	var pitch_rad: float = deg_to_rad(current_pitch)
 	# Matches Godot's real forward convention (-Z at yaw 0, pitch 0).
@@ -483,115 +516,154 @@ func _physics_process(delta: float) -> void:
 		-cos(yaw_rad) * cos(pitch_rad)
 	)
 
-	_update_distance_reduction(anchor_point, forward, current_distance, delta)
-	var collision_safe_distance: float = max(current_distance - _smoothed_distance_reduction, min_collision_distance)
-	desired_position = anchor_point - (forward * collision_safe_distance)
+	var sweep := _required_pull_in(space, excluded, forward, current_distance)
+	# In at once, so the camera never sits behind a wall for a frame; out
+	# slowly, so it settles.
+	if sweep.pull_in >= _pull_in:
+		_pull_in = sweep.pull_in
+	else:
+		_pull_in = lerpf(_pull_in, sweep.pull_in, 1.0 - exp(-response_out_speed * delta))
+	var orbit: Vector3 = _eased_anchor - forward * maxf(current_distance - _pull_in, min_collision_distance)
 
-	# Shared "swagger" step — identical lerp for both modes. desired_
-	# position is already smooth by the time it gets here (both
-	# _smoothed_distance_reduction and _smoothed_height_lift are eased
-	# values, not raw per-frame results), so this lerp is a second,
-	# general layer of smoothing on top — the collision/height response
-	# has its own fast-in/slow-out character (see the Collision Response
-	# export group), and this lerp gives it the same general "swagger"
-	# every other camera movement already has, exactly like it already
-	# eases toward every other change to anchor/zoom/rotation.
-	global_position = global_position.lerp(desired_position, 1.0 - exp(-follow_smoothing * delta))
+	var lift := _required_ground_lift(space, excluded, orbit, sweep.terrain_between)
+	var lift_speed: float = response_in_speed if lift > _ground_lift else response_out_speed
+	_ground_lift = lerpf(_ground_lift, lift, 1.0 - exp(-lift_speed * delta))
+	# However slowly it eases, the camera never sinks into the ground: it
+	# keeps at least its own collision radius above it.
+	_ground_lift = maxf(_ground_lift, lift - (ground_clearance - collision_shape_radius))
+	if not sweep.terrain_between:
+		_ground_lift = _room_above(space, excluded, orbit, _ground_lift)
 
-	# Eased toward the true anchor, same as global_position is eased
-	# toward desired_position above — look_at()'ing anchor_point directly
-	# would rotate the camera to face it instantly, snapping the view the
-	# moment focus_target changes even while global_position is still
-	# gliding smoothly toward the new anchor.
-	current_look_at_point = current_look_at_point.lerp(anchor_point, 1.0 - exp(-look_smoothing * delta))
-	look_at(current_look_at_point, Vector3.UP)
-
-	# After the lerps above so this frame's freshly-updated
-	# global_position/desired_position are what gets checked — settling
-	# a frame late is harmless, checking against last frame's stale
-	# values isn't.
-	if _settling_load_focus:
-		_update_load_focus()
+	global_position = orbit + Vector3.UP * _ground_lift
+	look_at(_eased_anchor, Vector3.UP)
 
 
 ## Bound mode: anchor = focus_target + offset + leashed pan offset.
-## Unbound mode: anchor = the pan offset itself (never leashed), plus
-## whatever height lift is currently active — see _smoothed_height_lift
-## and _update_height_lift. Bound mode never adds lift: focus_target's
-## own live position already IS the true height, in both directions.
+## Unbound mode: anchor = the pan offset itself, never leashed; its height
+## follows the ground as it moves (_follow_ground).
 func _get_anchor_point() -> Vector3:
 	if focus_target:
 		return focus_target.global_position + focus_offset + current_anchor_offset
-	return current_anchor_offset + Vector3(0, _smoothed_height_lift, 0)
+	return current_anchor_offset
 
 
-## Eases _smoothed_distance_reduction toward whatever
-## _required_distance_reduction freshly computes this frame — fast when
-## a NEW or worsening obstruction needs more pulled off (response_in_
-## speed), slower when releasing back out as one clears (response_out_
-## speed). See _smoothed_distance_reduction's own header for why this is
-## a magnitude eased toward zero rather than an absolute value written
-## into current_distance/target_distance directly.
-func _update_distance_reduction(anchor_point: Vector3, forward: Vector3, distance: float, delta: float) -> void:
-	var required: float = _required_distance_reduction(anchor_point, forward, distance)
-	var response_speed: float = response_in_speed if required > _smoothed_distance_reduction else response_out_speed
-	_smoothed_distance_reduction = lerp(_smoothed_distance_reduction, required, 1.0 - exp(-response_speed * delta))
-
-
-## How much shorter than `distance` collision currently requires the
-## camera to sit, or 0.0 if the path from `from` toward the camera's
-## ideal position (from - forward*distance) is clear — the camera pulls
-## IN toward the anchor to avoid clipping through geometry instead of
-## phasing through it, same idea SpringArm3D uses for a third-person
-## follow camera, just computed by hand here since this script already
-## owns its own position pipeline rather than delegating to a node
-## hierarchy.
-##
-## Swept as a small sphere (collision_shape_radius), not a bare ray —
-## a zero-thickness ray can slip past a wall grazing the edge of the
-## view (a corner, a doorway frame) since it only tests one exact line;
-## a sphere has to keep that much clearance on every side. Units are
-## gathered fresh and excluded every call — see this file's Collision
-## export group for why.
-func _required_distance_reduction(from: Vector3, forward: Vector3, distance: float) -> float:
-	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-
-	var shape := SphereShape3D.new()
-	shape.radius = collision_shape_radius
-
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = shape
-	query.transform = Transform3D(Basis(), from)
-	query.motion = -forward * distance
-	query.collision_mask = collision_mask
-
-	# Global on purpose, and harmlessly so: this builds an EXCLUSION list
-	# for a shape cast, and a unit in another world has no body in this
-	# world's physics space to exclude. Excluding more than exists costs
-	# nothing; excluding too few would let the camera collide with the
-	# party, so the safe direction is the wide one.
-	var excluded: Array = []
+## Units share the ground's layer, and must never move the camera.
+## Global on purpose, and harmlessly so: a unit in another world has no
+## body in this world's space, and excluding it costs nothing.
+func _excluded_units() -> Array[RID]:
+	var excluded: Array[RID] = []
 	for unit in UnitQuery.all_units(get_tree()):
 		excluded.append(unit.get_rid())
-	query.exclude = excluded
+	# Walls that fade when in the way (WallCutaway) never move the camera.
+	for body in get_tree().get_nodes_in_group(WallCutaway.GROUP):
+		if body is CollisionObject3D:
+			excluded.append(body.get_rid())
+	return excluded
 
-	var cast_result: PackedFloat32Array = space_state.cast_motion(query)
-	# cast_motion does NOT return an empty array for "nothing in the
-	# way" — confirmed via direct testing, contrary to how intersect_ray
-	# behaves elsewhere in this file. A fully clear motion reports
-	# safe_fraction 1.0 (a normal 2-element result), not emptiness; an
-	# empty result specifically means the query itself couldn't run
-	# (e.g. no space state available). Both need to bail out with no
-	# reduction — treating a 1.0 safe_fraction as "found something" was
-	# a real, confirmed bug: it applied collision_margin's subtraction
-	# unconditionally, reporting a small phantom reduction even on a
-	# completely open line.
-	if cast_result.is_empty() or cast_result[0] >= 1.0:
+
+## Sweeps a sphere from the eased anchor to where the camera would sit.
+## A wall or ceiling in the way (a hit whose normal faces sideways or
+## down) gives the pull-in that keeps the camera in front of it. Ground in
+## the way (a normal facing up: a hill rising behind the camera) gives no
+## pull-in; it only reports terrain_between, and the ground lift raises
+## the camera over it. It counts as ground only if the ray down the view
+## line agrees (the sphere's deepest contact can be the ramp under a
+## wall) and there is open sky over the anchor (in a cave or under a
+## roof, lifting would put the camera on top of it).
+func _required_pull_in(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
+		forward: Vector3, distance: float) -> Dictionary:
+	var clear := {"pull_in": 0.0, "terrain_between": false}
+	_sweep.transform = Transform3D(Basis(), _eased_anchor)
+	_sweep.motion = -forward * distance
+	_sweep.exclude = excluded
+	var cast := space.cast_motion(_sweep)
+	# A clear sweep reports a safe fraction of 1.0, not an empty array;
+	# empty means the query couldn't run at all.
+	if cast.is_empty() or cast[0] >= 1.0:
+		return clear
+	_sweep.transform = Transform3D(Basis(), _eased_anchor + _sweep.motion * cast[1])
+	var touch := space.get_rest_info(_sweep)
+	if not touch.is_empty() and touch.normal.y > GROUND_NORMAL_Y \
+			and _is_ground_along(space, excluded, _sweep.motion * cast[1]) \
+			and _ceiling_over(space, excluded, _eased_anchor) == INF:
+		clear.terrain_between = true
+		return clear
+	var safe: float = maxf(cast[0] * distance - collision_margin, min_collision_distance)
+	return {"pull_in": maxf(distance - safe, 0.0), "terrain_between": false}
+
+
+## How far `orbit` must be raised to sit ground_clearance above the
+## ground directly under it, or 0. With terrain between the camera and
+## the anchor (only ever under open sky) the camera may be inside a
+## hill, so the ray starts ground_probe_range up; otherwise it starts at
+## the camera, so a roof over an indoor camera is never mistaken for the
+## ground. A bridge or overhang over the camera but not the anchor can
+## still be taken for ground in the first case.
+func _required_ground_lift(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
+		orbit: Vector3, terrain_between: bool) -> float:
+	var top: float = ground_probe_range if terrain_between else collision_shape_radius
+	_ray.from = orbit + Vector3.UP * top
+	_ray.to = orbit + Vector3.DOWN * ground_probe_range
+	_ray.exclude = excluded
+	var hit := space.intersect_ray(_ray)
+	if hit.is_empty():
 		return 0.0
+	return maxf(hit.position.y + ground_clearance - orbit.y, 0.0)
 
-	var safe_fraction: float = cast_result[0]
-	var safe_distance: float = max(safe_fraction * distance - collision_margin, min_collision_distance)
-	return max(distance - safe_distance, 0.0)
+
+## The height of the lowest ceiling (a surface facing down) within
+## ground_probe_range over `at`, or INF under open sky.
+func _ceiling_over(space: PhysicsDirectSpaceState3D, excluded: Array[RID], at: Vector3) -> float:
+	_ray.from = at
+	_ray.to = at + Vector3.UP * ground_probe_range
+	_ray.exclude = excluded
+	var hit := space.intersect_ray(_ray)
+	if not hit.is_empty() and hit.normal.y < -GROUND_NORMAL_Y:
+		return hit.position.y
+	return INF
+
+
+## True unless the first thing on the ray from the anchor along `motion`
+## (a little past the sweep's stop) faces sideways or down.
+func _is_ground_along(space: PhysicsDirectSpaceState3D, excluded: Array[RID], motion: Vector3) -> bool:
+	_ray.from = _eased_anchor
+	_ray.to = _eased_anchor + motion + motion.normalized() * (collision_shape_radius * 2.0)
+	_ray.exclude = excluded
+	var hit := space.intersect_ray(_ray)
+	return hit.is_empty() or hit.normal.y > GROUND_NORMAL_Y
+
+
+## `lift`, cut short so the camera's sphere stays under any ceiling over
+## `orbit`.
+func _room_above(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
+		orbit: Vector3, lift: float) -> float:
+	if lift <= 0.0:
+		return lift
+	var ceiling := _ceiling_over(space, excluded, orbit)
+	return maxf(minf(lift, ceiling - collision_shape_radius - orbit.y), 0.0)
+
+
+## The eased anchor glides in a straight line to a new focus. If this
+## frame's step went into a hill or cliff between two units, it is set
+## back on top: the ground under its new spot, searched down from the
+## lowest ceiling over where it was. It then rides over the ridge.
+func _keep_anchor_above_ground(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
+		was: Vector3) -> void:
+	_ray.from = was
+	_ray.to = _eased_anchor
+	_ray.exclude = excluded
+	var hit := space.intersect_ray(_ray)
+	if hit.is_empty() or hit.normal.y < -GROUND_NORMAL_Y:
+		return
+	# Under the ceiling over where it was AND over where it is going: a
+	# glide to a unit indoors meets the wall, and must not land on the roof.
+	var top := minf(was.y + ground_probe_range,
+		minf(_ceiling_over(space, excluded, was), _ceiling_over(space, excluded, _get_anchor_point())) - 0.05)
+	_ray.from = Vector3(_eased_anchor.x, top, _eased_anchor.z)
+	_ray.to = Vector3(_eased_anchor.x, _eased_anchor.y - ground_probe_range, _eased_anchor.z)
+	var ground := space.intersect_ray(_ray)
+	if not ground.is_empty():
+		_eased_anchor.y = maxf(_eased_anchor.y, ground.position.y + focus_offset.y)
 
 
 func _handle_rotation_input(delta: float) -> void:
@@ -610,13 +682,18 @@ func _handle_rotation_input(delta: float) -> void:
 
 ## Moves the anchor point with WASD, relative to the camera's current facing,
 ## flattened to the ground plane (yaw only — ignoring pitch keeps panning
-## level instead of diving with the camera's tilt). In bound mode the result
-## is leashed to max_pan_radius around focus_target; in unbound mode it's
-## free, since target_anchor_offset IS the absolute anchor position there.
+## level instead of diving with the camera's tilt). Following a unit in a
+## fight, the result is leashed to max_pan_radius around it; otherwise the
+## camera lets go of its target and pans free, since target_anchor_offset
+## IS the absolute anchor position there.
 func _handle_anchor_movement_input(delta: float) -> void:
 	var input_dir: Vector2 = _get_wasd_input()
 	if input_dir == Vector2.ZERO:
 		return
+	# Outside a fight panning lets go of the followed unit; the setter
+	# freezes the anchor where it is.
+	if focus_target and not (focus_target is Unit and focus_target.in_combat()):
+		focus_target = null
 
 	var facing: Array = _get_flat_facing(current_yaw)
 	var forward: Vector3 = facing[0]
@@ -625,63 +702,36 @@ func _handle_anchor_movement_input(delta: float) -> void:
 	var move: Vector3 = (right * input_dir.x + forward * -input_dir.y) * move_speed * delta
 	target_anchor_offset += move
 
-	if _get_mode() == Mode.BOUND and target_anchor_offset.length() > max_pan_radius:
-		target_anchor_offset = target_anchor_offset.normalized() * max_pan_radius
-
-
-## Eases _smoothed_height_lift toward whatever _required_height_lift
-## freshly computes this frame — same asymmetric fast-in/slow-out shape
-## _update_distance_reduction uses, for the same reason. Bound mode
-## doesn't need lift at all (focus_target's live height already tracks
-## both up and down for free), so this just holds it at exactly 0 there
-## rather than letting a stale value from a previous unbound stretch
-## linger.
-##
-## This whole function — and the base/offset split it and
-## _required_height_lift exist to preserve — replaces an earlier
-## version that WROTE the required height directly into
-## target_anchor_offset.y, permanently. That meant there was no
-## separate "true" height left to revert to: once raised for a tall
-## platform, it could only ever go up, never back down once you moved
-## away, since the correction and the base it was correcting were the
-## same variable. _collision_clamp_distance (now _required_distance_
-## reduction) never had this problem — it already computed a fresh,
-## disposable correction every frame instead of mutating current_
-## distance/target_distance — height just hadn't been brought in line
-## with that same pattern yet.
-func _update_height_lift(delta: float) -> void:
 	if _get_mode() == Mode.BOUND:
-		_smoothed_height_lift = 0.0
-		return
-
-	var required: float = _required_height_lift()
-	var response_speed: float = response_in_speed if required > _smoothed_height_lift else response_out_speed
-	_smoothed_height_lift = lerp(_smoothed_height_lift, required, 1.0 - exp(-response_speed * delta))
+		if target_anchor_offset.length() > max_pan_radius:
+			target_anchor_offset = target_anchor_offset.normalized() * max_pan_radius
+	else:
+		_follow_ground()
 
 
-## Free-roam only: how much ABOVE current_anchor_offset.y (the anchor's
-## own, un-lifted height — never the already-lifted _get_anchor_point())
-## the ground directly below actually requires right now, or 0.0 if the
-## current height already clears it (or nothing is found within
-## ground_probe_range). A pure "extra lift needed" magnitude, always
-## >= 0 — never negative, since being above a surface by any amount is
-## never itself a problem worth correcting (confirmed bug in an earlier
-## version that DID treat "lower surface below" as something to snap
-## down to — see _update_height_lift's own header for the fuller story).
-func _required_height_lift() -> float:
-	var base_y: float = current_anchor_offset.y
-	var probe_top: Vector3 = Vector3(current_anchor_offset.x, base_y + ground_probe_range, current_anchor_offset.z)
-	var probe_bottom: Vector3 = Vector3(current_anchor_offset.x, base_y - ground_probe_range, current_anchor_offset.z)
-
-	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(probe_top, probe_bottom)
-	query.collision_mask = collision_mask
-	var result: Dictionary = space_state.intersect_ray(query)
-	if result.is_empty():
-		return 0.0
-
-	var required_y: float = result.position.y + focus_offset.y
-	return max(required_y - base_y, 0.0)
+## Free roam: sets the anchor focus_offset.y above the ground under its
+## new spot, up a slope or down off a ledge alike. Written into the true
+## anchor, so it never ratchets. Searches down from the lowest ceiling
+## over the anchor (else ground_probe_range up), so panning under a roof
+## stays under it; a hill the anchor has run into shows no ceiling facing
+## down, so the search finds its top. A step that lands inside a wall
+## sees no ceiling either, so panning in from outside a building can put
+## the anchor on its roof.
+func _follow_ground() -> void:
+	var space := get_world_3d().direct_space_state
+	var here := target_anchor_offset
+	var top := here + Vector3.UP * ground_probe_range
+	_ray.exclude = _excluded_units()
+	_ray.from = here
+	_ray.to = top
+	var ceiling := space.intersect_ray(_ray)
+	if not ceiling.is_empty() and ceiling.normal.y < -GROUND_NORMAL_Y:
+		top = ceiling.position + Vector3.DOWN * 0.05
+	_ray.from = top
+	_ray.to = here + Vector3.DOWN * ground_probe_range
+	var ground := space.intersect_ray(_ray)
+	if not ground.is_empty():
+		target_anchor_offset.y = ground.position.y + focus_offset.y
 
 
 ## Ground-plane forward/right for a given yaw, ignoring pitch. Signs match

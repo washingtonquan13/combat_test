@@ -16,6 +16,12 @@ extends RefCounted
 #   meter: 4/4
 #   key: d minor
 #   order: intro verse turn
+#   level: background
+#
+# `level` is how far forward the piece sits in the game's mix: foreground
+# (the default - battles, themes, cutscenes) or background (ambience that
+# plays under exploration and talk). It does nothing at playback; it is the
+# loudness tools/loudness_fix.py brings the score to (SfzScore.LEVELS).
 #
 # Brackets in the order mark a loop, the sections a game plays over and over
 # until something happens: `order: intro [fight fight2] victory`. Whatever is
@@ -100,7 +106,8 @@ extends RefCounted
 
 const MARKS := "!.'_~^+/\\<>"
 const BROKEN := "?"  # the value of a chord whose definition was refused
-const HEADERS := ["title", "ensemble", "parts", "tempo", "meter", "key", "order", "include"]
+const HEADERS := ["title", "ensemble", "parts", "tempo", "meter", "key", "order", "level",
+		"include"]
 const MODES := ["minor", "major"]  # what the MIDI export can write as a key signature
 const BEAT_UNITS := [1, 2, 4, 8, 16, 32]
 const USE := "^([A-Za-z_][A-Za-z0-9_.#-]*?)([+-][0-9]+)?$"
@@ -295,6 +302,11 @@ func _header(line: String, n: int) -> void:
 			_score.key_mode = mode
 		"order":
 			_order(value, n)
+		"level":
+			if not value in SfzScore.LEVELS:
+				_err(n, "'%s' is not a level (%s)" % [value, ", ".join(SfzScore.LEVELS)])
+				return
+			_score.level = value
 		"include":
 			_include(value, n)
 		_:

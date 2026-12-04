@@ -13,8 +13,13 @@ extends RefCounted
 # would (ITU-R BS.1770, the LUFS scale) and writes the gain that brings it to
 # the target into the file this reads -
 #
-#   {"target_lufs": -16.0, "scores": {"long-time-way": {"ensemble": "band",
+#   {"target_lufs": {"foreground": -16.0, "background": -22.0},
+#    "scores": {"long-time-way": {"ensemble": "band", "level": "background",
 #     "gain_db": -1.0, ...}, ...}}
+#
+# The target depends on the score's `level:` header: exploration ambience is
+# brought to a lower loudness than a battle, so it sits back in the mix. Here
+# that is already folded into gain_db.
 #
 # The gain is applied before the master chain, not after it, because the
 # master chain's compressor and true-peak limiter are what make the level

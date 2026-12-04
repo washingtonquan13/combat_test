@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/level/overworld_kit/kit_surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/level/morrow/textures/asphalt_02_diff_2k.jpg" id="2"]
+
+[resource]
+resource_name = "asphalt"
+shader = ExtResource("1")
+shader_parameter/detail_tex = ExtResource("2")
+shader_parameter/roughness = 0.93
+shader_parameter/rust_strength = 0.0
+shader_parameter/dirt_strength = 0.0
+shader_parameter/detail_scale = 0.25
+shader_parameter/detail_gain = 3.2
+shader_parameter/detail_strength = 0.85

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/level/overworld_kit/kit_surface.gdshader" id="1"]
+
+[resource]
+resource_name = "paint"
+shader = ExtResource("1")
+shader_parameter/roughness = 0.55
+shader_parameter/metallic = 0.25

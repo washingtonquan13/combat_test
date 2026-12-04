@@ -57,6 +57,11 @@ var beats_per_bar: int = 4
 var beat_unit: int = 4
 var key_root: int = 0     # pitch class, 0 = C
 var key_mode: String = "minor"
+# How far forward the piece sits in the game's mix, and so the loudness
+# tools/loudness_fix.py measures it to: one of LEVELS. Not read at playback -
+# the trim it leads to is in the loudness table (SfzLoudness).
+const LEVELS := ["foreground", "background", "ambient"]
+var level: String = "foreground"
 
 # The parts the score's lanes name, from its `parts:` header, in declaration
 # order: name -> {family, player}. `player` is the part whose performer plays

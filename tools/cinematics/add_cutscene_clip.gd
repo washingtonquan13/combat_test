@@ -18,6 +18,16 @@ extends SceneTree
 ## keys one after another: a jump as takeoff, fall and landing, where the fall
 ## lasts as long as the role's keys say.
 ##
+## `travel` keeps the hips' forward travel: for a clip baked in Blender onto
+## the scene's own path (tools/cinematics/bake_jump_nla.py), where the clip,
+## not the role's keys, carries the body. `lower=<metres>` drops the whole clip
+## that far, so its first ground sits on the role's node.
+##
+## `metres` keeps the hips' path in the FBX's own metres. Godot's importer
+## divides it by the source rig's rest hip height, which suits a clip made in
+## place but shrinks a world-space bake whose rig rest is not a standing human
+## (jump_twoshot's rest hips sit 2.77 high, so its 4.5 m fall played as 1.7 m).
+##
 ## `pose=<time>` makes a looping clip that holds the pose at that time: the
 ## middle of a jump, which then lasts as long as the timeline leaves it.
 ##
@@ -40,12 +50,21 @@ func _init() -> void:
 	var from: float = -1.0
 	var to: float = -1.0
 	var pose: float = -1.0
+	var travel: bool = false
+	var lower: float = 0.0
+	var metres: bool = false
 	for a in args.slice(2):
 		if a.begins_with("drop="):
 			var parts: PackedStringArray = a.trim_prefix("drop=").split(",")
 			takeoff = parts[0].to_float()
 			landing = parts[1].to_float()
 			fall = parts[2].to_float()
+		elif a == "metres":
+			metres = true
+		elif a == "travel":
+			travel = true
+		elif a.begins_with("lower="):
+			lower = a.trim_prefix("lower=").to_float()
 		elif a.begins_with("pose="):
 			pose = a.trim_prefix("pose=").to_float()
 		elif a.begins_with("range="):
@@ -59,7 +78,10 @@ func _init() -> void:
 	var clip: Animation = source.duplicate(true)
 	clip.resource_name = args[1]
 	clip.loop_mode = Animation.LOOP_NONE
-	_make_in_place(clip, fall, takeoff, landing)
+	if metres:
+		var rig: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+		_scale_hips(clip, rig.motion_scale)
+	_make_in_place(clip, fall, takeoff, landing, travel, lower)
 	if from >= 0.0:
 		clip = _part(clip, from, to)
 		clip.resource_name = args[1]
@@ -83,7 +105,7 @@ func _init() -> void:
 	quit(0 if err == OK else 1)
 
 
-func _make_in_place(clip: Animation, fall: float, takeoff: float, landing: float) -> void:
+func _make_in_place(clip: Animation, fall: float, takeoff: float, landing: float, travel: bool, lower: float) -> void:
 	for track in clip.get_track_count():
 		if clip.track_get_type(track) != Animation.TYPE_POSITION_3D:
 			continue
@@ -93,11 +115,20 @@ func _make_in_place(clip: Animation, fall: float, takeoff: float, landing: float
 		for key in clip.track_get_key_count(track):
 			var time: float = clip.track_get_key_time(track, key)
 			var value: Vector3 = clip.track_get_key_value(track, key)
-			value.z = first.z
+			if not travel:
+				value.z = first.z
+			value.y -= lower
 			if takeoff >= 0.0:
 				var fallen: float = clampf(inverse_lerp(takeoff, landing, time), 0.0, 1.0)
 				value.y -= fall * (1.0 - fallen)
 			clip.track_set_key_value(track, key, value)
+
+
+func _scale_hips(clip: Animation, factor: float) -> void:
+	for track in clip.get_track_count():
+		if clip.track_get_type(track) == Animation.TYPE_POSITION_3D and String(clip.track_get_path(track)).ends_with(":Hips"):
+			for key in clip.track_get_key_count(track):
+				clip.track_set_key_value(track, key, clip.track_get_key_value(track, key) * factor)
 
 
 ## The clip between two of its times, as a clip of its own starting at 0.

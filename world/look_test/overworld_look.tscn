@@ -1,0 +1,81 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/gate_main.tscn" id="k_gate_main"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/wall_car_8m.tscn" id="k_wall_car_8m"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/road_8m.tscn" id="k_road_8m"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/stall_a.tscn" id="k_stall_a"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/stall_b.tscn" id="k_stall_b"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/wreck_a.tscn" id="k_wreck_a"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/wreck_b.tscn" id="k_wreck_b"]
+[ext_resource type="PackedScene" path="res://assets/level/overworld_kit/proof/wreck_c.tscn" id="k_wreck_c"]
+[ext_resource type="Script" path="res://world/look_test/overworld_look.gd" id="1"]
+
+[ext_resource type="Shader" path="res://world/look_test/overworld_look_ground.gdshader" id="gsh"]
+
+[sub_resource type="ShaderMaterial" id="mat"]
+shader = ExtResource("gsh")
+
+[sub_resource type="BoxMesh" id="slab"]
+material = SubResource("mat")
+size = Vector3(400, 1, 400)
+
+[sub_resource type="BoxMesh" id="ref"]
+size = Vector3(0.5, 1.8, 0.5)
+
+[node name="OverworldLook" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Slab" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("slab")
+
+[node name="HumanScale" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0.9, 6)
+mesh = SubResource("ref")
+
+[node name="Pieces" type="Node3D" parent="."]
+
+[node name="gate_main_0" parent="Pieces" instance=ExtResource("k_gate_main")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
+
+[node name="wall_car_8m_1" parent="Pieces" instance=ExtResource("k_wall_car_8m")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -11.7, 0, 0)
+
+[node name="wall_car_8m_2" parent="Pieces" instance=ExtResource("k_wall_car_8m")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -19.7, 0, 0)
+
+[node name="wall_car_8m_3" parent="Pieces" instance=ExtResource("k_wall_car_8m")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 11.7, 0, 0)
+
+[node name="wall_car_8m_4" parent="Pieces" instance=ExtResource("k_wall_car_8m")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 19.7, 0, 0)
+
+[node name="road_8m_5" parent="Pieces" instance=ExtResource("k_road_8m")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 0, 0, 8)
+
+[node name="road_8m_6" parent="Pieces" instance=ExtResource("k_road_8m")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 0, 0, 16)
+
+[node name="road_8m_7" parent="Pieces" instance=ExtResource("k_road_8m")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 0, 0, 24)
+
+[node name="road_8m_8" parent="Pieces" instance=ExtResource("k_road_8m")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 0, 0, -8)
+
+[node name="stall_a_9" parent="Pieces" instance=ExtResource("k_stall_a")]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -9, 0, -9)
+
+[node name="stall_b_10" parent="Pieces" instance=ExtResource("k_stall_b")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 9.5, 0, -10)
+
+[node name="stall_a_11" parent="Pieces" instance=ExtResource("k_stall_a")]
+transform = Transform3D(0.173648, 0, 0.984808, 0, 1, 0, -0.984808, 0, 0.173648, -13, 0, -15)
+
+[node name="wreck_a_12" parent="Pieces" instance=ExtResource("k_wreck_a")]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 5.6, 0, 14)
+
+[node name="wreck_c_13" parent="Pieces" instance=ExtResource("k_wreck_c")]
+transform = Transform3D(0.34202, 0, -0.939693, 0, 1, 0, 0.939693, 0, 0.34202, -6.2, 0, 20)
+
+[node name="wreck_b_14" parent="Pieces" instance=ExtResource("k_wreck_b")]
+transform = Transform3D(-0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, -0.939693, 1.5, 0, 25)

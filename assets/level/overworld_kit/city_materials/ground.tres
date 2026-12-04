@@ -1,0 +1,51 @@
+[gd_resource type="ShaderMaterial" load_steps=20 format=3]
+
+[ext_resource type="Shader" path="res://assets/level/overworld_kit/city_ground.gdshader" id="sh"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_diff_2k.jpg" id="grass_a"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_nor_gl_2k.jpg" id="grass_n"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_diff_2k.jpg" id="soil_a"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_nor_gl_2k.jpg" id="soil_n"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_diff_2k.jpg" id="rock_a"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_nor_gl_2k.jpg" id="rock_n"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/dirt_floor_diff_2k.jpg" id="dirt_a"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/dirt_floor_nor_gl_2k.jpg" id="dirt_n"]
+[ext_resource type="Texture2D" path="res://assets/level/morrow/textures/asphalt_02_diff_2k.jpg" id="asphalt_a"]
+[ext_resource type="Texture2D" path="res://assets/level/morrow/textures/asphalt_02_nor_gl_2k.jpg" id="asphalt_n"]
+[ext_resource type="Texture2D" path="res://assets/level/morrow/textures/concrete_pavement_diff_2k.jpg" id="paving_a"]
+[ext_resource type="Texture2D" path="res://assets/level/morrow/textures/concrete_pavement_nor_gl_2k.jpg" id="paving_n"]
+[ext_resource type="Texture2D" path="res://assets/level/overworld_kit/city_slice/ground_nature.png" id="m_nature"]
+[ext_resource type="Texture2D" path="res://assets/level/overworld_kit/city_slice/ground_town.png" id="m_town"]
+[ext_resource type="Texture2D" path="res://assets/level/overworld_kit/city_slice/ground_damage.png" id="m_damage"]
+
+[sub_resource type="FastNoiseLite" id="noise"]
+noise_type = 1
+frequency = 0.02
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="var"]
+width = 256
+height = 256
+seamless = true
+generate_mipmaps = true
+noise = SubResource("noise")
+
+[resource]
+resource_name = "ground"
+shader = ExtResource("sh")
+shader_parameter/variation = SubResource("var")
+shader_parameter/mask_rect = Vector4(-96, -96, 0.005208333, 0.005208333)
+shader_parameter/grass_albedo = ExtResource("grass_a")
+shader_parameter/grass_normal = ExtResource("grass_n")
+shader_parameter/soil_albedo = ExtResource("soil_a")
+shader_parameter/soil_normal = ExtResource("soil_n")
+shader_parameter/rock_albedo = ExtResource("rock_a")
+shader_parameter/rock_normal = ExtResource("rock_n")
+shader_parameter/dirt_albedo = ExtResource("dirt_a")
+shader_parameter/dirt_normal = ExtResource("dirt_n")
+shader_parameter/asphalt_albedo = ExtResource("asphalt_a")
+shader_parameter/asphalt_normal = ExtResource("asphalt_n")
+shader_parameter/paving_albedo = ExtResource("paving_a")
+shader_parameter/paving_normal = ExtResource("paving_n")
+shader_parameter/nature_mask = ExtResource("m_nature")
+shader_parameter/town_mask = ExtResource("m_town")
+shader_parameter/damage_mask = ExtResource("m_damage")

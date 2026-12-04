@@ -1,0 +1,76 @@
+[gd_resource type="ShaderMaterial" load_steps=20 format=3]
+
+[ext_resource type="Shader" path="res://assets/level/overworld_kit/tile_ground.gdshader" id="1_asjx8"]
+[ext_resource type="Texture2D" path="res://assets/level/forest/textures/river_small_rocks_diff_2k.jpg" id="2_wqi68"]
+[ext_resource type="Texture2D" path="res://assets/level/forest/textures/river_small_rocks_armh_2k.png" id="3_hfe2f"]
+[ext_resource type="Texture2D" path="res://assets/level/forest/textures/river_small_rocks_nor_gl_2k.jpg" id="4_afu02"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/dirt_floor_diff_2k.jpg" id="5_towo1"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/dirt_floor_armh_2k.png" id="6_yfgvf"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/dirt_floor_nor_gl_2k.jpg" id="7_7nwsa"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_diff_2k.jpg" id="8_2hg42"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_armh_2k.png" id="9_kxcox"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_nor_gl_2k.jpg" id="10_n2ggc"]
+[ext_resource type="Texture2D" path="res://assets/level/overworld_kit/tile_world/road_map.png" id="11_7jseq"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_diff_2k.jpg" id="12_3xf0o"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_armh_2k.png" id="13_gu7ci"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_nor_gl_2k.jpg" id="14_151fg"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_diff_2k.jpg" id="15_lonyi"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_armh_2k.png" id="16_x0uet"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_nor_gl_2k.jpg" id="17_5jmws"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_jjrmc"]
+seed = 71
+frequency = 0.012
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_wghuf"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("FastNoiseLite_jjrmc")
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_asjx8")
+shader_parameter/dry_tip = Vector3(0.58, 0.54, 0.27)
+shader_parameter/fresh = Vector3(0.26, 0.4, 0.14)
+shader_parameter/lush = Vector3(0.19, 0.33, 0.13)
+shader_parameter/sunny = Vector3(0.35, 0.43, 0.15)
+shader_parameter/floor_cover = 0.75
+shader_parameter/floor_shade = 0.36
+shader_parameter/rock_albedo = ExtResource("12_3xf0o")
+shader_parameter/rock_normal = ExtResource("14_151fg")
+shader_parameter/rock_arm = ExtResource("13_gu7ci")
+shader_parameter/soil_albedo = ExtResource("15_lonyi")
+shader_parameter/soil_normal = ExtResource("17_5jmws")
+shader_parameter/soil_arm = ExtResource("16_x0uet")
+shader_parameter/grass_albedo = ExtResource("8_2hg42")
+shader_parameter/grass_normal = ExtResource("10_n2ggc")
+shader_parameter/grass_arm = ExtResource("9_kxcox")
+shader_parameter/dirt_albedo = ExtResource("5_towo1")
+shader_parameter/dirt_normal = ExtResource("7_7nwsa")
+shader_parameter/dirt_arm = ExtResource("6_yfgvf")
+shader_parameter/bed_albedo = ExtResource("2_wqi68")
+shader_parameter/bed_normal = ExtResource("4_afu02")
+shader_parameter/bed_arm = ExtResource("3_hfe2f")
+shader_parameter/variation = SubResource("NoiseTexture2D_wghuf")
+shader_parameter/relief_rect = Vector4(0, 0, 1, 1)
+shader_parameter/relief_amount = 0.0
+shader_parameter/occlusion_amount = 0.0
+shader_parameter/shape_paint = 0.0
+shader_parameter/rock_tile = 0.22
+shader_parameter/bed_tile = 0.45
+shader_parameter/soil_tile = 0.3
+shader_parameter/grass_tile = 0.33
+shader_parameter/dirt_tile = 0.36
+shader_parameter/blend_depth = 0.18
+shader_parameter/grass_far_start = 28.0
+shader_parameter/grass_far_end = 44.0
+shader_parameter/field_cover = 0.48
+shader_parameter/field_shade = 0.5
+shader_parameter/road_map = ExtResource("11_7jseq")
+shader_parameter/map_half = 1600.0
+shader_parameter/road_asphalt = Color(0.227, 0.231, 0.251, 1)
+shader_parameter/road_dirt = Color(0.29, 0.275, 0.247, 1)
+shader_parameter/road_walk = Color(0.49, 0.47, 0.43, 1)
+shader_parameter/scorch_amount = 0.7
