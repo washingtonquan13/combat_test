@@ -14,7 +14,10 @@ extends Node3D
 ## (geometry and the sun's shadows, not pixels), while reading the eyes is
 ## about 0.2 ms. So an eye renders only when its NPC moves or turns, or
 ## when its picture is older than STALE_SECONDS (doors and props move),
-## and at most REFRESHES_PER_FRAME eyes render in one frame. The tint uses
+## and at most REFRESHES_PER_TICK eyes render per physics tick. The budget
+## follows the tick, not the frame rate: bodies only move on ticks, so a
+## faster screen gains nothing from more renders, and the cost stays the
+## same at 60 fps or 200. The tint uses
 ## the matrices each eye was rendered WITH, so a picture and the way it is
 ## read always agree, however old it is.
 ##
@@ -36,7 +39,9 @@ extends Node3D
 ## and see that world.
 
 const MAX_EYES := 8
-const REFRESHES_PER_FRAME := 2
+const REFRESHES_PER_TICK := 2
+## A frame that took many ticks (a hitch) doesn't earn a burst of renders.
+const MAX_TICKS_BANKED := 2
 ## Units aren't in an eye's picture, so this only catches level geometry
 ## that moves (doors, pushed props).
 const STALE_SECONDS := 2.0
@@ -74,6 +79,8 @@ var _tint: MeshInstance3D
 var _tint_material: ShaderMaterial
 ## Eye renders asked for since the start, for probes.
 var renders := 0
+## Engine.get_physics_frames() when eyes were last refreshed.
+var _last_tick := -1
 
 
 func _ready() -> void:
@@ -183,20 +190,29 @@ func _assign(observers: Array[Unit]) -> void:
 				break
 
 
-## Renders the out-of-date eyes that need it most, at most
-## REFRESHES_PER_FRAME of them: never-rendered first, then the oldest.
+## Renders the out-of-date eyes that need it most, REFRESHES_PER_TICK
+## for each physics tick since the last refresh: never-rendered first,
+## then the oldest. Runs here, not in _physics_process, because an eye
+## render is a request for the next drawn frame: placed in a tick, a frame
+## with two ticks would place an eye twice and draw it once, and a frame
+## with none would draw eyes placed for an older one.
 func _refresh_some(now: float) -> void:
+	for eye in _eyes:
+		(eye.viewport as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var tick := Engine.get_physics_frames()
+	var ticks := 1 if _last_tick < 0 else mini(tick - _last_tick, MAX_TICKS_BANKED)
+	if ticks <= 0:
+		return
+	_last_tick = tick
 	var due: Array[Dictionary] = []
 	for eye in _eyes:
-		var viewport: SubViewport = eye.viewport
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if eye.unit == null:
 			continue
 		if not eye.rendered or now - eye.rendered_at > STALE_SECONDS or _moved(eye):
 			due.append(eye)
 	due.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.rendered_at < b.rendered_at)
-	for eye in due.slice(0, REFRESHES_PER_FRAME):
+	for eye in due.slice(0, REFRESHES_PER_TICK * ticks):
 		_render(eye, now)
 
 
