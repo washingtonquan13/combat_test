@@ -82,7 +82,6 @@ entirely the wrong reason.
 | `test_world_scoping` | two live World3Ds prove cross-world isolation; WorldContext lifetime |
 | `test_detection` | sight cone, line of sight, what starts a fight and what doesn't |
 | `test_join_leave_combat` | hearing a fight joins it; escaping one leaves it |
-| `test_sight_cone_indicator` | the drawn cone agrees with the cone detection rolls against |
 | `test_detection_perf` | a detection sweep stays inside its budget |
 
 Every check in `test_flight_decisions` is a bug someone actually saw. The

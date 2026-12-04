@@ -6,7 +6,6 @@
   - indicator_base.gd (live/draw contract + line meshes only)
   - ground_click_target.gd (ClickRouter: the one Cursor, the one Aim, the draw loop)
   - movement_indicator.gd (649)
-  - sight_cone_indicator.gd (243)
   - seeking_indicator.gd (148)
   - area_indicator.gd (132)
   - aerial_area_indicator.gd (131)
@@ -15,7 +14,7 @@
   - hit_chance_indicator.gd — serves `hit_chance` (idle and aiming intents): "NN%" beside the cursor over a unit the click would attack with a to-hit roll, from `Unit.hit_chance`, plus one line per resistible status the ability applies ("Sleep NN%" = hit chance × `status_land_chance`). Its Label is TacticalUI/HitChanceLabel in MainRoot, styled there (uncommitted)
   - alignment_grid.gd (62)
 - `systems/interaction_system/`: cursor.gd (Cursor: what the mouse is over this frame), aim.gd (Aim: what the player is aiming, built from the Cursor).
-- Scene nodes: MainRoot.tscn:82-108. The Indicators parent holds UnitAimFacing, Movement, LineOfSight, Jump, Area, AerialArea, SightCone, Seeking, HitChance and NavDebugOverlay.
+- Scene nodes: MainRoot.tscn:82-108. The Indicators parent holds UnitAimFacing, Movement, LineOfSight, Jump, Area, AerialArea, VisionCones (sight.md), Seeking, HitChance and NavDebugOverlay.
 
 **Autoloads owned:** SelectionManager (project.godot autoload list, first entry).
 
@@ -62,7 +61,7 @@ None of these validate or execute actions. Execution goes to CombatManager, Abil
       - WorldManager._leave_focused (world_manager.gd:379)
       - unit_death.gd:74-75
   - **ClickRouter:** intent() (129-139), push_intent / pop_intent (144-153) from DebugSpawner (debug_spawner.gd:60, 69) and ability arming, click_unit (239-260), use_ground_targeted (267-284), command_move (305-337).
-  - **Indicators:** set_live, hide_visuals, serves and draw(aim), driven by ClickRouter (`_apply_intent` for live, `_process` for draw) through the `indicators` group. Sight cone and nav overlay serve `""` and keep their own `_process`; the nav overlay reads `router.cursor`.
+  - **Indicators:** set_live, hide_visuals, serves and draw(aim), driven by ClickRouter (`_apply_intent` for live, `_process` for draw) through the `indicators` group. The nav overlay serves `""` and keeps its own `_process`; the nav overlay reads `router.cursor`.
 - **Signals out**
   - SelectionManager.selection_changed goes to AbilityHotbar (ability_hotbar.gd:55-62) and others.
   - A non-additive select() of a unit that is already in a group still emits: dropping the others is a change. Before this, the hotbar stayed on whichever unit was first.
@@ -77,7 +76,6 @@ None of these validate or execute actions. Execution goes to CombatManager, Abil
 - CameraDirector.has_control gates the drag box (drag_select_box.gd:51).
 - PlayerInteractionState.get_active_unit (ClickRouter.active_unit).
 - NavigationGrid.update_occupancy and FormationPlanner for group moves (ground_click_target.gd:305-337).
-- CombatManager.combat_running_in_world_of for the sight cone (sight_cone_indicator.gd:133).
 
 ## Assumptions and invariants
 - **Indicators, ClickRouter and DragSelectBox are attention nodes.** WorldManager reparents them into the focused world's viewport (main_root.gd:41-44; world_manager.gd:230-239). They only ever raycast and render in *one* world: the focused one. This is a deliberate "one focused world" assumption, and it still holds, because only one world is on screen.
@@ -122,10 +120,9 @@ None of these validate or execute actions. Execution goes to CombatManager, Abil
 
 ## Tests
 - tests/combat/test_selection_is_a_node.gd
-- tests/detection/test_sight_cone_indicator.gd
 - tests/interaction/test_intent_has_one_owner.gd (ClickRouter intent stack; router moves before the indicator it lit is drawn, same frame)
 - tests/interaction/test_height_drag_holds_ground.gd (Ctrl hold only for intents that drag height; release frees it)
 - tests/world/test_avatar_indicator_faces_camera.gd
 - tests/world/test_attention.gd (attention-node reparenting)
 
-Gaps: no test frees a selected unit outside the death path (issues 1-3), and nothing covers the individual indicators other than the sight cone.
+Gaps: no test frees a selected unit outside the death path (issues 1-3), and nothing covers the individual indicators.

@@ -37,9 +37,8 @@ The awareness object hangs off each unit as `Unit.awareness` (unit.gd:908).
   - `scan()` runs from `_physics_process` every 0.2 s (detection_manager.gd:68, 4e171c70). Tests also call it directly. It returns at once while `CinematicDirector.is_active()` (detection_manager.gd:84-88): the ambush's units are walked into view by a cutscene and must not start the fight early (6f345c96), and the caller starts that fight itself once `play()` returns. The gate is deliberate, but it is global: it also stops `_draw_in_latecomers` and noticing in every world, not only the one playing the scene (C-5 below).
   - `obscurity_at(pos)` (283-284).
   - `UnitAwareness.is_aware_of(unit)` (unit_awareness.gd:77-78).
-  - sight_cone_indicator.gd:237 reads awareness state for display.
 - **Signals out**
-  - `awareness_changed(observer, subject, state)` (detection_manager.gd:56) goes to the UI cone and indicator (sight_cone_indicator.gd).
+  - `awareness_changed(observer, subject, state)` (detection_manager.gd:56) has no listener in the UI. The sneak cones (sight.md, `vision_cones.gd`) draw what each NPC could see, not what it has noticed.
   - Two calls go out to CombatManager:
     - `start_combat_from_hostile_act` (313)
     - `add_unit_to_combat` (170)
@@ -102,7 +101,6 @@ The awareness object hangs off each unit as `Unit.awareness` (unit.gd:908).
 - tests/detection/test_detection.gd
 - tests/detection/test_detection_perf.gd (budget at :18)
 - tests/detection/test_join_leave_combat.gd
-- tests/detection/test_sight_cone_indicator.gd
 - tests/combat/test_encounters.gd:224
 - ai_test_case.gd:85 disables detection for AI tests.
 

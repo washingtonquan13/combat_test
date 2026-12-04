@@ -31,6 +31,7 @@ const ACTIONS: Array = [
 	[&"cycle_selection_previous", "Previous character", "Party"],
 	[&"select_additive", "Add to selection (hold)", "Party"],
 	[&"box_select", "Box select (hold)", "Party"],
+	[&"show_sneak_cones", "Show sneak cones (hold)", "Party"],
 	[&"interact", "Interact", "Actions"],
 	[&"end_turn", "End turn", "Actions"],
 	[&"delay_turn", "Delay turn", "Actions"],

@@ -54,8 +54,8 @@ func _ready() -> void:
 ## indicator, declared once here instead of re-derived every frame from
 ## the armed ability's targeting type.
 ##
-## &"" means "not intent-driven": the sight cones and the nav overlay are
-## development views with their own toggles and their own _process. The
+## &"" means "not intent-driven": the nav overlay is a development view
+## with its own toggle and its own _process. The
 ## router skips anything returning &"" — see ClickRouter._apply_intent.
 func serves() -> StringName:
 	return &""

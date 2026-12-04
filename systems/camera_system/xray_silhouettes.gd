@@ -110,7 +110,9 @@ func _build_depth_viewport() -> void:
 
 	_depth_camera = Camera3D.new()
 	_depth_camera.name = "DepthCamera"
-	_depth_camera.cull_mask = 0xFFFFF & ~_layer_bit(Unit.RENDER_LAYER) & ~_layer_bit(SEE_THROUGH_LAYER)
+	# Not the sneak cones' tint (VisionCones.TINT_LAYER): it would paint
+	# red over the level distances the capture quad writes.
+	_depth_camera.cull_mask = 0xFFFFF & ~_layer_bit(Unit.RENDER_LAYER) & ~_layer_bit(SEE_THROUGH_LAYER) 			& ~VisionCones.TINT_LAYER
 	# Its own plain Environment and attributes, so the world's tonemap,
 	# exposure, glow and fog never touch the numbers the quad writes.
 	_depth_camera.environment = Environment.new()

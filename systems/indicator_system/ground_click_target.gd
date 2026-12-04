@@ -729,9 +729,9 @@ func _same_intent(a: PlayerIntent, b: PlayerIntent) -> bool:
 
 
 ## Tells every intent-driven indicator whether it is currently the one.
-## Indicators declaring serves() == &"" are skipped entirely: the sight
-## cones and the nav overlay are development views with their own
-## toggles, and the router has no business switching those off.
+## Indicators declaring serves() == &"" are skipped entirely: the nav
+## overlay is a development view with its own toggle, and the router has
+## no business switching it off.
 func _apply_intent(current: PlayerIntent) -> void:
 	var live_ids: Array[StringName] = current.indicator_ids()
 	for indicator in get_tree().get_nodes_in_group(&"indicators"):
