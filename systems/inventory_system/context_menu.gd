@@ -1,6 +1,7 @@
 extends PopupPanel
 
 @onready var use_button: Button = $VBoxContainer/Use
+@onready var pin_button: Button = $VBoxContainer/Pin
 @onready var equip_button: Button = $VBoxContainer/Equip
 @onready var drop_button: Button = $VBoxContainer/Drop
 @onready var inspect_button: Button = $VBoxContainer/Inspect
@@ -9,6 +10,7 @@ var target_item: Item = null
 
 func _ready() -> void:
 	use_button.pressed.connect(_on_use_pressed)
+	pin_button.pressed.connect(_on_pin_pressed)
 	equip_button.pressed.connect(_on_equip_pressed)
 	drop_button.pressed.connect(_on_drop_pressed)
 	inspect_button.pressed.connect(_on_inspect_pressed)
@@ -20,15 +22,26 @@ func setup(item: Item) -> void:
 	var usable: bool = item.instance != null and item.instance.definition != null 			and item.instance.definition.use != null and grid != null 			and Item._usable_where(item)
 	use_button.visible = usable
 	use_button.disabled = not ItemUse.can_use(_user(), item.instance) if usable else true
+	# Pinning needs no body: it is the shown member's hotbar, kept on the
+	# Character, so it works on the overworld too.
+	var member := _member()
+	pin_button.visible = usable and member != null
+	if pin_button.visible:
+		var pinned: bool = item.instance.definition in member.pinned_items
+		pin_button.text = "UNPIN" if pinned else "PIN TO HOTBAR"
 
 
-## Who drinks it: the member the character sheet is showing, through their
-## body. Null on the overworld, where members have no body.
-func _user() -> Unit:
+## The member the character sheet is showing.
+func _member() -> Character:
 	var sheet := get_tree().get_first_node_in_group("party_overview") as PartyOverview
-	if sheet == null or sheet._shown == null:
-		return null
-	return sheet._shown.body
+	return sheet._shown if sheet else null
+
+
+## Who drinks it: the shown member, through their body. Null on the
+## overworld, where members have no body.
+func _user() -> Unit:
+	var member := _member()
+	return member.body if member else null
 
 
 func _on_use_pressed() -> void:
@@ -36,6 +49,17 @@ func _on_use_pressed() -> void:
 		var user := _user()
 		if ItemUse.can_use(user, target_item.instance):
 			ItemUse.use(user, target_item.instance, target_item.owning_inventory().get_container())
+	hide()
+
+## Pins or unpins the item's type on the shown member's hotbar.
+func _on_pin_pressed() -> void:
+	var member := _member()
+	if is_instance_valid(target_item) and member:
+		var definition: ItemDefinition = target_item.instance.definition
+		if definition in member.pinned_items:
+			member.unpin_item(definition)
+		else:
+			member.pin_item(definition)
 	hide()
 
 func _on_equip_pressed() -> void:

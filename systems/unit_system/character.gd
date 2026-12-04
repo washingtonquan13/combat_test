@@ -81,6 +81,15 @@ var custom_slots: Array[Ability] = [null, null, null, null, null, null]:
 	set(value):
 		custom_slots = value
 		loadout_changed.emit()
+## Item types pinned to this character's hotbar, in pin order: each shows
+## as a slot that uses one from the party bag (DockSlot.pinned_item).
+## Keyed by definition, not instance, so a pin outlives its last copy and
+## lights up again when another is picked up. Written by pin_item and
+## unpin_item, never in place.
+var pinned_items: Array[ItemDefinition] = []:
+	set(value):
+		pinned_items = value
+		loadout_changed.emit()
 
 ## Anatomy and Injury Tolerance — see Unit.injury_profile().
 var body_plan: BodyPlan
@@ -250,6 +259,24 @@ func token() -> String:
 	return get_display_name()
 
 
+## Pins an item type to the hotbar (see pinned_items). Only a usable one
+## (ItemDefinition.use); pinning it twice does nothing.
+func pin_item(item: ItemDefinition) -> void:
+	if item == null or item.use == null or item in pinned_items:
+		return
+	var next: Array[ItemDefinition] = pinned_items.duplicate()
+	next.append(item)
+	pinned_items = next
+
+
+func unpin_item(item: ItemDefinition) -> void:
+	if not item in pinned_items:
+		return
+	var next: Array[ItemDefinition] = pinned_items.duplicate()
+	next.erase(item)
+	pinned_items = next
+
+
 # --- Records ---------------------------------------------------------
 # PartyMemberData stays the save format; these are its two edges on the
 # rules side. The body's own fields (id, move speed, colours, leader)
@@ -269,6 +296,7 @@ func to_record() -> PartyMemberData:
 	data.tendency = tendency
 	data.abilities = abilities.duplicate()
 	data.custom_slots = custom_slots.duplicate()
+	data.pinned_items = pinned_items.duplicate()
 	data.active_weapon_set = active_weapon_set
 	for skill_instance in skills().get_skills():
 		var record := PartySkillRecord.new()
@@ -306,6 +334,7 @@ func apply_record(record: PartyMemberData) -> void:
 		advantages().from_dict(record.advantages)
 	abilities = record.abilities.duplicate()
 	custom_slots = record.custom_slots.duplicate()
+	pinned_items = record.pinned_items.duplicate()
 	active_weapon_set = clampi(record.active_weapon_set, 0, EquipSlot.WEAPON_SETS.size() - 1)
 	# The record's skills replace the definition's, never add to them.
 	var home: Node = get_node("Skills")

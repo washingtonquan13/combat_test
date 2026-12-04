@@ -75,6 +75,8 @@ extends Resource
 
 @export var abilities: Array[Ability] = []
 @export var custom_slots: Array[Ability] = []
+## Character.pinned_items: hotbar pins by item type.
+@export var pinned_items: Array[ItemDefinition] = []
 ## Which weapon set was in hand (Unit.active_weapon_set). Restored
 ## sheathed either way: drawing is a fight's to decide.
 @export var active_weapon_set: int = 0

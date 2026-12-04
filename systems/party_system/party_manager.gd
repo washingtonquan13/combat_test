@@ -696,6 +696,11 @@ func _save_one(record: PartyMemberData) -> Dictionary:
 	var custom_slots: Array[String] = []
 	for ability in record.custom_slots:
 		custom_slots.append(ability.ability_name if ability else "")
+	# By ItemDefinition.id, like the bag itself (ItemContainer.save_state).
+	var pinned_items: Array[String] = []
+	for item in record.pinned_items:
+		if item and item.id != &"":
+			pinned_items.append(String(item.id))
 
 	var skills: Array[Dictionary] = []
 	for skill_record in record.skills:
@@ -733,6 +738,7 @@ func _save_one(record: PartyMemberData) -> Dictionary:
 		"tendency": record.tendency,
 		"abilities": abilities,
 		"custom_slots": custom_slots,
+		"pinned_items": pinned_items,
 		"active_weapon_set": record.active_weapon_set,
 		"skills": skills,
 		"equipment": equipment,
@@ -832,6 +838,13 @@ func _load_one(entry: Dictionary) -> PartyMemberData:
 		else:
 			push_warning("PartyManager.load_state: unknown ability '%s'" % ability_name)
 			record.custom_slots.append(null)
+	# Absent from a save written before hotbar pins: none.
+	for item_id in entry.get("pinned_items", []):
+		var item: ItemDefinition = ItemDatabase.find(StringName(item_id))
+		if item:
+			record.pinned_items.append(item)
+		else:
+			push_warning("PartyManager.load_state: unknown pinned item '%s'" % item_id)
 
 	# Absent from a save written before weapon sets: set I, the default.
 	record.active_weapon_set = clampi(int(entry.get("active_weapon_set", 0)), 0, EquipSlot.WEAPON_SETS.size() - 1)

@@ -12,11 +12,14 @@ extends RefCounted
 signal item_added(item: ItemInstance)
 signal item_removed(item: ItemInstance)
 signal item_moved(item: ItemInstance)
+## A held instance changed (ItemInstance.changed: its stack count, say).
+signal item_changed(item: ItemInstance)
 
 var width: int
 var height: int
 
 var _cells: Dictionary = {}  # ItemInstance -> Vector2i
+var _relays: Dictionary = {}  # ItemInstance -> its changed relay
 
 
 func _init(grid_width: int = 12, grid_height: int = 6) -> void:
@@ -51,12 +54,17 @@ func place(item: ItemInstance, cell: Vector2i) -> bool:
 	if moving:
 		item_moved.emit(item)
 	else:
+		var relay := func() -> void: item_changed.emit(item)
+		_relays[item] = relay
+		item.changed.connect(relay)
 		item_added.emit(item)
 	return true
 
 
 func remove(item: ItemInstance) -> void:
 	if _cells.erase(item):
+		item.changed.disconnect(_relays[item])
+		_relays.erase(item)
 		item_removed.emit(item)
 
 
@@ -113,6 +121,15 @@ func find_definition(definition: ItemDefinition) -> ItemInstance:
 
 func has(definition: ItemDefinition) -> bool:
 	return find_definition(definition) != null
+
+
+## How many of this item type the grid holds, every stack added up.
+func count_of(definition: ItemDefinition) -> int:
+	var total: int = 0
+	for item in _cells:
+		if item.definition == definition:
+			total += item.count
+	return total
 
 
 ## Takes one from the first matching stack, removing the instance once

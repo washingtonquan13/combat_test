@@ -10,7 +10,9 @@ extends Control
 ##              toggles every unit has (UnitCombat.AIM_TOGGLES,
 ##              DECEPTIVE_ATTACK) as round slots.
 ##   PAGE     - everything else from unit.combat_abilities(), then
-##              unit.custom_slots, COLUMNS to a row, as many rows as that
+##              unit.custom_slots, then the character's item pins
+##              (Character.pinned_items, see DockSlot.pinned_item),
+##              COLUMNS to a row, as many rows as that
 ##              takes. `visible_rows` of them show at once (1-4, set by
 ##              dragging Grip); the wheel or the pager moves through them.
 ##
@@ -92,6 +94,11 @@ func _ready() -> void:
 	# The world on screen changing can take the displayed unit out of view
 	# - see _in_view.
 	WorldManager.world_focused.connect(_on_world_focused)
+	# Item pins show the party bag's count and grey out at 0.
+	var bag: ItemContainer = PartyManager.inventory
+	bag.item_added.connect(_on_bag_changed)
+	bag.item_removed.connect(_on_bag_changed)
+	bag.item_changed.connect(_on_bag_changed)
 
 	_swap_button.pressed.connect(_swap_sets)
 	_page_up.pressed.connect(_scroll.bind(-1))
@@ -237,6 +244,10 @@ func _on_status_changed(_unit: Unit, _effect: StatusEffect) -> void:
 	_refresh_state()
 
 
+func _on_bag_changed(_item: ItemInstance) -> void:
+	_refresh_state()
+
+
 func _on_pool_changed(_unit: Unit, _id: StringName, _current: int, _maximum: int) -> void:
 	_refresh_globes()
 
@@ -269,6 +280,8 @@ func _rebuild(unit: Unit) -> void:
 		_page_slots.append(_add_slot(_page_grid, unit, ability, DockSlot.Look.PLAIN))
 	for i in unit.custom_slots.size():
 		_page_slots.append(_add_slot(_page_grid, unit, unit.custom_slots[i], DockSlot.Look.PLAIN, false, i))
+	for item in unit.character.pinned_items:
+		_page_slots.append(_add_slot(_page_grid, unit, item.use, DockSlot.Look.PLAIN, false, -1, item))
 
 	_refresh_weapon_set(unit)
 	_apply_rows()
@@ -277,7 +290,7 @@ func _rebuild(unit: Unit) -> void:
 
 
 func _add_slot(parent: Control, unit: Unit, ability: Ability, look: DockSlot.Look,
-		other_set: bool = false, custom_index: int = -1) -> DockSlot:
+		other_set: bool = false, custom_index: int = -1, pinned_item: ItemDefinition = null) -> DockSlot:
 	var slot: DockSlot = SLOT_SCENE.instantiate()
 	# Before add_child: the slot's _ready() reads them.
 	slot.unit = unit
@@ -285,6 +298,7 @@ func _add_slot(parent: Control, unit: Unit, ability: Ability, look: DockSlot.Loo
 	slot.look = look
 	slot.other_set = other_set
 	slot.custom_slot_index = custom_index
+	slot.pinned_item = pinned_item
 	parent.add_child(slot)
 	_slots.append(slot)
 	return slot

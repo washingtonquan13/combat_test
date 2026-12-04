@@ -18,6 +18,11 @@ layout_mode = 2
 size_flags_vertical = 3
 text = "USE"
 
+[node name="Pin" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "PIN TO HOTBAR"
+
 [node name="Equip" type="Button" parent="VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3

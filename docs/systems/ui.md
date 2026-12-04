@@ -12,6 +12,7 @@ These scripts draw game state and send player intent back to the systems that ow
 | ~~Party shared Inventory~~ moved: the contents are `PartyManager.inventory`; `%Inventory` here is only a view bound to it (`Inventory.bind`). StashPanel still borrows the widget via `get_inventory()`. | ui/party_overview.gd | Saved by PartyManager, not here |
 | Log transcript `lines`, capped at max_lines 500 | systems/log_system/system_log.gd:28, 35 | No |
 | Hotbar custom slot assignment. The UI writes it, but it is stored on the Unit. | ui/hotbar/dock_slot.gd:54-55 (via `unit.set_custom_slot`, dock_slot.gd:102-107) | Saved with the unit (unit.md) |
+| Hotbar item pins. The bag's context menu writes them; stored on the Character (`pinned_items`), drawn by the dock after the custom slots, counted from `PartyManager.inventory` (the dock listens to its item_added/removed/changed). | ui/hotbar/dock.gd `_rebuild`, `_on_bag_changed`; ui/hotbar/dock_slot.gd `pinned_item` | Saved with the member (inventory.md, Hotbar pins) |
 
 Everything else is view state: the open tab, row caches and the selected slot.
 

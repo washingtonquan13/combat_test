@@ -24,6 +24,13 @@ extends BaseButton
 ##   ROUND  - an attack option toggle (aim, Deceptive Attack): a gold ring
 ##            while on, LevelBadge for its penalty or level.
 ##
+## A PIN (pinned_item set) is an item type the character pinned to the
+## bar (Character.pinned_items): it shows the item's picture and how many
+## the party bag holds in TagLabel, uses one through ItemUse on a click,
+## and is unpinned by a right click. At 0 it greys out (disabled) but
+## stays, and lights up again when one is picked up. Never a drag source:
+## its ability is the item's use, which must spend a copy.
+##
 ## A toggle (Ability.is_toggle) is switched rather than armed. A leveled
 ## one (max_level) steps its level on a left click while on, and a right
 ## click switches it off keeping the level. A toggle cast (on_status,
@@ -58,6 +65,8 @@ var other_set: bool = false
 var custom_slot_index: int = -1
 var is_custom_slot: bool:
 	get: return custom_slot_index >= 0
+## The item type this slot is a pin for, or null. ability is its use.
+var pinned_item: ItemDefinition = null
 
 var _icon_texture: Texture2D = null
 
@@ -108,7 +117,7 @@ func set_ability(value: Ability) -> void:
 
 
 func _apply_ability() -> void:
-	var item_icon: Texture2D = _item_icon()
+	var item_icon: Texture2D = pinned_item.icon if pinned_item else _item_icon()
 	_icon_texture = item_icon if item_icon else (ability.icon if ability else null)
 	_face_material.set_shader_parameter("icon_tex", _icon_texture)
 	_face_material.set_shader_parameter("has_icon", _icon_texture != null)
@@ -117,12 +126,14 @@ func _apply_ability() -> void:
 	_face_material.set_shader_parameter("tint", ability.icon_color if ability else Color(0.3, 0.27, 0.22))
 	_face_material.set_shader_parameter("round", look == Look.ROUND)
 	_name_label.visible = ability != null and _icon_texture == null
-	_name_label.text = ability.ability_name if ability else ""
+	_name_label.text = pinned_item.item_name if pinned_item \
+			else (ability.ability_name if ability else "")
 	tooltip_text = _build_tooltip()
 	var row: AttackRow = _row()
 	_tag_label.visible = look == Look.WEAPON and row != null
 	if _tag_label.visible:
 		_tag_label.text = WOUND_TAGS.get(row.wound_type, "")
+	_tag_label.visible = _tag_label.visible or pinned_item != null
 	_swap_badge.visible = other_set
 	_frame.modulate = other_set_frame_modulate if other_set else Color.WHITE
 	_refresh_face()
@@ -191,7 +202,10 @@ func _build_tooltip() -> String:
 	if other_set:
 		lines.append("Using it swaps weapon sets")
 	var parts: Array[Dictionary] = _to_hit_parts()
-	var text_out: String = StatTip.tip_text(ability.ability_name, "\n".join(lines), parts)
+	if pinned_item:
+		lines.append("%d in the party bag. Right click: unpin" % _bag_count())
+	var title: String = pinned_item.item_name if pinned_item else ability.ability_name
+	var text_out: String = StatTip.tip_text(title, "\n".join(lines), parts)
 	if not parts.is_empty():
 		var total: int = 0
 		for part in parts:
@@ -259,6 +273,12 @@ func _refresh_state() -> void:
 	_set_style(style_armed if armed else (style_weapon if look == Look.WEAPON else style_plain))
 	# A toggle cast that is on is judged by what using it now does.
 	var form: Ability = ability.form_for(unit)
+	if pinned_item:
+		var count: int = _bag_count()
+		_tag_label.text = str(count)
+		if count == 0:
+			disabled = true
+			return
 	disabled = form.attack_action_spent_by(unit) or form.out_of_ammo(unit) \
 			or (form.targeting and not form.targeting.has_any_valid_target(unit))
 
@@ -288,6 +308,10 @@ func activate() -> void:
 		else:
 			unit.set_toggled(ability, not unit.is_toggled(ability))
 		return
+	if pinned_item:
+		var bag: ItemContainer = PartyManager.inventory
+		ItemUse.use(unit, bag.find_definition(pinned_item), bag)
+		return
 	if _summon_demon_effect():
 		_show_demon_picker()
 		return
@@ -303,7 +327,11 @@ func activate() -> void:
 func _on_gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
 		return
-	if ability and unit and ability.is_toggle and ability.max_level > 0:
+	if pinned_item and unit:
+		# Rebuilds the bar (loadout_changed), this slot included.
+		unit.character.unpin_item(pinned_item)
+		accept_event()
+	elif ability and unit and ability.is_toggle and ability.max_level > 0:
 		unit.set_toggled(ability, false)
 		accept_event()
 
@@ -347,8 +375,13 @@ func _on_demon_picked(owned_demon: OwnedDemon) -> void:
 	AbilityManager.arm(picked_ability)
 
 
+## How many of pinned_item the party bag holds.
+func _bag_count() -> int:
+	return PartyManager.inventory.count_of(pinned_item)
+
+
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if not ability:
+	if not ability or pinned_item:
 		return null
 	var preview := TextureRect.new()
 	preview.texture = _icon_texture
