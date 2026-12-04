@@ -1,9 +1,10 @@
 extends "res://systems/combat_system/end_turn_button.gd"
 ## WAIT: delay this turn until after somebody later in the round, the
 ## way Wrath of the Righteous does it. Press it (or the delay_turn key,
-## M by default), then click a portrait on the initiative row; the unit
-## acts right after them, this round and from then on. Esc or right
-## click backs out.
+## M by default), then click a gap on the initiative row; the unit acts
+## in that gap, this round and from then on. Esc or right click backs
+## out. The row builds this button itself, under the acting unit's
+## portrait (initiative_row.gd _build_wait_button).
 ##
 ## Shown on the same turns as END TURN (same _acting_unit), greyed out
 ## once the unit has moved or attacked, or when nobody is left to wait

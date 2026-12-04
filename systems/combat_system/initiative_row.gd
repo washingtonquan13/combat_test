@@ -17,6 +17,13 @@ extends HBoxContainer
 ## CombatManager.turn_order fresh each time and reordering children to
 ## match it is simpler and can't drift out of sync with whatever actually
 ## changed it.
+##
+## Delay pick: WAIT sits under the acting unit's portrait. Pressing it (or
+## M) hangs a ghost of that unit under the row, snapped to the nearest gap
+## it may wait in, with a banner saying what is being asked. A left click
+## on the row places it there; Esc or right click backs out. The WAIT
+## button, ghost and banner are top_level, so the row's layout skips them,
+## and _process places them against the portraits' rects.
 
 @export var portrait_scene: PackedScene
 ## Applied to every portrait regardless of how many are in the row —
@@ -45,10 +52,19 @@ signal delay_pick_changed(active: bool)
 
 ## Who is delaying while a pick is open, else null.
 var _delaying: Unit = null
+## Who the delaying unit may wait behind, and the gap nearest the mouse.
+var _targets: Array[Unit] = []
+var _gap_target: Unit = null
+var _fit: float = 1.0
+var _wait_button: Button = null
+var _ghost: Control = null
+var _banner: Label = null
 
 
 func _ready() -> void:
 	add_to_group(&"initiative_row")
+	_build_wait_button()
+	_build_banner()
 	CombatManager.combat_started.connect(_on_combat_started)
 	CombatManager.turn_started.connect(_on_turn_started)
 	CombatManager.combat_ended.connect(_on_combat_ended)
@@ -208,10 +224,24 @@ func begin_delay_pick(unit: Unit) -> bool:
 	if targets.is_empty() or unit.encounter != _commanded_encounter():
 		return false
 	_delaying = unit
+	_targets = targets
 	for other in _slots:
 		var slot: Control = _slots[other]
 		if is_instance_valid(slot):
 			slot.set_delay_pick(true, targets.has(other))
+	if portrait_scene:
+		_ghost = portrait_scene.instantiate()
+		_ghost.unit = unit
+		_ghost.top_level = true
+		_ghost.modulate.a = 0.8
+		_ignore_mouse(_ghost)
+		add_child(_ghost)
+		_ghost.set_fit_scale(_fit)
+		# top_level: no container sizes it, and a smaller minimum never
+		# shrinks a Control on its own.
+		_ghost.reset_size()
+	_banner.visible = true
+	_update_ghost(get_global_mouse_position().x)
 	delay_pick_changed.emit(true)
 	return true
 
@@ -220,23 +250,32 @@ func cancel_delay_pick() -> void:
 	if _delaying == null:
 		return
 	_delaying = null
+	_targets.clear()
+	_gap_target = null
 	for other in _slots:
 		var slot: Control = _slots[other]
 		if is_instance_valid(slot):
 			slot.set_delay_pick(false)
+	if is_instance_valid(_ghost):
+		_ghost.queue_free()
+	_ghost = null
+	_banner.visible = false
 	delay_pick_changed.emit(false)
 
 
-func _on_delay_picked(target: Unit) -> void:
+func _place_delay() -> void:
 	var unit: Unit = _delaying
+	var target: Unit = _gap_target
 	cancel_delay_pick()
-	if unit != null and is_instance_valid(unit):
+	if unit != null and is_instance_valid(unit) and target != null and is_instance_valid(target):
 		CombatManager.delay_turn(unit, target)
 
 
 ## Esc or right click backs out of a pick, before the esc menu or a
-## right-click move order can take it. _input, not _unhandled_input:
-## both of those are read earlier in the unhandled pass.
+## right-click move order can take it; a left click on the row (or the
+## ghost under it) places. _input, not _unhandled_input: both of those
+## are read earlier in the unhandled pass, and a portrait would take the
+## click as a select.
 func _input(event: InputEvent) -> void:
 	if _delaying == null:
 		return
@@ -246,6 +285,123 @@ func _input(event: InputEvent) -> void:
 	if back_out:
 		get_viewport().set_input_as_handled()
 		cancel_delay_pick()
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and _pick_area().has_point(event.position):
+		get_viewport().set_input_as_handled()
+		_update_ghost(event.position.x)
+		_place_delay()
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	_place_wait_button()
+	if _delaying != null:
+		_update_ghost(get_global_mouse_position().x)
+
+
+## Snaps the ghost to the gap nearest mouse_x. A gap is the space right
+## after a unit the actor may wait behind. A click passes its own event
+## position: the OS cursor can lag a fast or synthetic click by a frame.
+func _update_ghost(mouse_x: float) -> void:
+	var separation: float = get_theme_constant("separation")
+	var best_x: float = 0.0
+	_gap_target = null
+	for target in _targets:
+		var slot: Control = _slots.get(target)
+		if not is_instance_valid(slot):
+			continue
+		var x: float = slot.global_position.x + slot.size.x + separation * 0.5
+		if _gap_target == null or absf(mouse_x - x) < absf(mouse_x - best_x):
+			_gap_target = target
+			best_x = x
+	if _gap_target == null:
+		return
+	var row: Rect2 = get_global_rect()
+	var ghost_bottom: float = row.end.y + 8.0
+	if is_instance_valid(_ghost):
+		_ghost.global_position = Vector2(best_x - _ghost.size.x * 0.5, row.end.y + 8.0)
+		ghost_bottom += _ghost.size.y
+	_banner.reset_size()
+	_banner.global_position = Vector2(row.get_center().x - _banner.size.x * 0.5, ghost_bottom + 10.0)
+
+
+## Where a left click places: the row and the strip the ghost hangs in.
+func _pick_area() -> Rect2:
+	var ghost_h: float = _ghost.size.y if is_instance_valid(_ghost) else 80.0
+	return get_global_rect().grow_individual(24.0, 8.0, 24.0, ghost_h + 16.0)
+
+
+## WAIT under the acting unit's portrait, at its width. Hidden by the
+## button itself when it is not a player turn (delay_turn_button.gd).
+func _place_wait_button() -> void:
+	var encounter: Encounter = _commanded_encounter()
+	var current: Unit = encounter.current_unit if encounter else null
+	var slot: Control = _slots.get(current) if current != null and is_instance_valid(current) else null
+	if not is_instance_valid(slot):
+		return
+	var rect: Rect2 = slot.get_global_rect()
+	_wait_button.size = Vector2(rect.size.x, _wait_button.get_combined_minimum_size().y)
+	_wait_button.global_position = Vector2(rect.position.x, rect.end.y + 3.0)
+
+
+## Same look the button had on the dock.
+func _build_wait_button() -> void:
+	_wait_button = load("res://systems/combat_system/delay_turn_button.gd").new()
+	_wait_button.name = "DelayTurnButton"
+	_wait_button.top_level = true
+	_wait_button.text = "WAIT"
+	_wait_button.focus_mode = Control.FOCUS_NONE
+	_wait_button.tooltip_text = "Delay turn (M): choose where in the turn order to act"
+	_wait_button.add_theme_font_size_override("font_size", 11)
+	_wait_button.add_theme_color_override("font_color", Color(0.878, 0.714, 0.353, 1))
+	_wait_button.add_theme_color_override("font_hover_color", Color(1, 0.94, 0.78, 1))
+	_wait_button.add_theme_color_override("font_pressed_color", Color(1, 0.94, 0.78, 1))
+	_wait_button.add_theme_color_override("font_disabled_color", Color(0.45, 0.4, 0.32, 1))
+	var plain := _box(Color(0.114, 0.09, 0.055, 1), Color(0.431, 0.353, 0.22, 1))
+	var lit := _box(Color(0.29, 0.212, 0.106, 1), Color(0.949, 0.831, 0.541, 1))
+	_wait_button.add_theme_stylebox_override("normal", plain)
+	_wait_button.add_theme_stylebox_override("disabled", plain)
+	_wait_button.add_theme_stylebox_override("hover", lit)
+	_wait_button.add_theme_stylebox_override("pressed", lit)
+	_wait_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	add_child(_wait_button)
+
+
+func _build_banner() -> void:
+	_banner = Label.new()
+	_banner.top_level = true
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.text = "Choose where in the turn order to wait"
+	_banner.add_theme_font_size_override("font_size", 15)
+	_banner.add_theme_color_override("font_color", Color(0.949, 0.831, 0.541, 1))
+	var box := _box(Color(0.114, 0.09, 0.055, 0.94), Color(0.878, 0.714, 0.353, 1))
+	box.content_margin_left = 16.0
+	box.content_margin_right = 16.0
+	box.content_margin_top = 5.0
+	box.content_margin_bottom = 5.0
+	_banner.add_theme_stylebox_override("normal", box)
+	_banner.visible = false
+	add_child(_banner)
+
+
+func _box(fill: Color, border: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(3)
+	box.content_margin_left = 2.0
+	box.content_margin_right = 2.0
+	return box
+
+
+static func _ignore_mouse(node: Node) -> void:
+	if node is Control:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_ignore_mouse(child)
 
 
 ## A unit joining a fight already in progress (a summon, most likely —
@@ -275,7 +431,6 @@ func _add_slot(unit: Unit) -> void:
 	slot.unit = unit
 	add_child(slot)
 	_slots[unit] = slot
-	slot.delay_picked.connect(_on_delay_picked)
 
 	if not unit.died.is_connected(_on_unit_died):
 		unit.died.connect(_on_unit_died)
@@ -323,6 +478,7 @@ func _update_fit_scale() -> void:
 	var natural_total_width: float = base_width * count + separation * max(count - 1, 0)
 	var crowding_scale: float = min(1.0, max_total_width / natural_total_width)
 	var scale: float = base_scale * crowding_scale
+	_fit = scale
 
 	for unit in _slots:
 		var slot: Control = _slots[unit]
