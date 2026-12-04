@@ -1,0 +1,175 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/settings_panel.gd" id="1_settings"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tabs"]
+content_margin_left = 20.0
+content_margin_top = 16.0
+content_margin_right = 20.0
+content_margin_bottom = 16.0
+bg_color = Color(0.075, 0.075, 0.085, 1)
+
+[node name="SettingsPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_settings")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.043, 0.047, 0.92)
+
+[node name="TopBar" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 8.0
+offset_right = -24.0
+offset_bottom = 44.0
+grow_horizontal = 2
+theme_override_constants/separation = 4
+
+[node name="TitleLabel" type="Label" parent="TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+text = "SETTINGS"
+
+[node name="CloseButton" type="Button" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"
+
+[node name="Tabs" type="TabContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 52.0
+offset_right = -24.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_tabs")
+current_tab = 0
+
+[node name="Controls" type="VBoxContainer" parent="Tabs"]
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 0
+
+[node name="ControlsHeader" type="HBoxContainer" parent="Tabs/Controls"]
+layout_mode = 2
+
+[node name="HintLabel" type="Label" parent="Tabs/Controls/ControlsHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+modulate = Color(1, 1, 1, 0.7)
+text = "Click a key to rebind it. Right click clears it."
+
+[node name="ResetButton" type="Button" parent="Tabs/Controls/ControlsHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reset to defaults"
+
+[node name="Scroll" type="ScrollContainer" parent="Tabs/Controls"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BindingRows" type="GridContainer" parent="Tabs/Controls/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 4
+columns = 4
+
+[node name="Audio" type="GridContainer" parent="Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 12
+columns = 3
+metadata/_tab_index = 1
+
+[node name="MasterLabel" type="Label" parent="Tabs/Audio"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Master volume"
+
+[node name="MasterSlider" type="HSlider" parent="Tabs/Audio"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_vertical = 4
+step = 1.0
+
+[node name="MasterValue" type="Label" parent="Tabs/Audio"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "100%"
+
+[node name="MusicLabel" type="Label" parent="Tabs/Audio"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Music volume"
+
+[node name="MusicSlider" type="HSlider" parent="Tabs/Audio"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_vertical = 4
+step = 1.0
+
+[node name="MusicValue" type="Label" parent="Tabs/Audio"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "100%"
+
+[node name="Display" type="GridContainer" parent="Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 12
+columns = 2
+metadata/_tab_index = 2
+
+[node name="FullscreenLabel" type="Label" parent="Tabs/Display"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Fullscreen"
+
+[node name="FullscreenCheck" type="Button" parent="Tabs/Display"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 28)
+layout_mode = 2
+size_flags_horizontal = 0
+toggle_mode = true
+text = "Off"
+
+[node name="VsyncLabel" type="Label" parent="Tabs/Display"]
+layout_mode = 2
+text = "VSync"
+
+[node name="VsyncCheck" type="Button" parent="Tabs/Display"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 28)
+layout_mode = 2
+size_flags_horizontal = 0
+toggle_mode = true
+text = "Off"

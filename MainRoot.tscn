@@ -1,4 +1,4 @@
-[gd_scene load_steps=44 format=3 uid="uid://cu821ekvs0wu5"]
+[gd_scene load_steps=45 format=3 uid="uid://cu821ekvs0wu5"]
 
 [ext_resource type="Script" uid="uid://ck400elf1ig6t" path="res://main_root.gd" id="1_mainroot"]
 [ext_resource type="Script" uid="uid://cnhu6m5vcycx6" path="res://systems/cinematic_system/cinematic_camera.gd" id="2_cinecam"]
@@ -34,6 +34,7 @@
 [ext_resource type="Script" uid="uid://cu2efa5w2hpro" path="res://debug/debug_combat_harness.gd" id="33_debugharness"]
 [ext_resource type="Script" uid="uid://dsbvnm08kyv1h" path="res://debug/debug_cutscene_harness.gd" id="34_cutsceneharness"]
 [ext_resource type="PackedScene" path="res://ui/save_load_panel.tscn" id="34_saveloadpanel"]
+[ext_resource type="PackedScene" path="res://ui/settings_panel.tscn" id="45_settingspanel"]
 [ext_resource type="PackedScene" uid="uid://dypeuvgfr3s4j" path="res://ui/cathedral_menu.tscn" id="35_cathedralmenu"]
 [ext_resource type="Script" uid="uid://figtunvhfhvk" path="res://systems/cinematic_system/cinematic_cues.gd" id="36_cues"]
 [ext_resource type="PackedScene" path="res://systems/cinematic_system/cinematic_overlay.tscn" id="37_cineoverlay"]
@@ -290,7 +291,7 @@ blocks_input_below = true
 party_overview = NodePath("../PartyOverview")
 blocks_input_below = true
 
-[node name="EscMenu" type="Control" parent="CanvasLayer" node_paths=PackedStringArray("save_load_panel")]
+[node name="EscMenu" type="Control" parent="CanvasLayer" node_paths=PackedStringArray("save_load_panel", "settings_panel")]
 custom_minimum_size = Vector2(300, 200)
 layout_mode = 3
 anchors_preset = 8
@@ -306,6 +307,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("16_jq2sk")
 save_load_panel = NodePath("../SaveLoadPanel")
+settings_panel = NodePath("../SettingsPanel")
 blocks_input_below = true
 
 [node name="ExitButton" type="Button" parent="CanvasLayer/EscMenu"]
@@ -343,11 +345,11 @@ layout_mode = 2
 size_flags_vertical = 3
 text = "LOAD"
 
-[node name="Settings" type="Button" parent="CanvasLayer/EscMenu/VBoxContainer"]
+[node name="SettingsButton" type="Button" parent="CanvasLayer/EscMenu/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-text = "SETTINGS
-"
+text = "SETTINGS"
 
 [node name="MainMenuButton" type="Button" parent="CanvasLayer/EscMenu/VBoxContainer"]
 unique_name_in_owner = true
@@ -381,8 +383,9 @@ closes_on_cancel = false
 
 [node name="SkillCheckWheelPopup" parent="CanvasLayer" instance=ExtResource("20_dicepopup")]
 
-[node name="MainMenu" parent="CanvasLayer" node_paths=PackedStringArray("save_load_panel") instance=ExtResource("21_mainmenu")]
+[node name="MainMenu" parent="CanvasLayer" node_paths=PackedStringArray("save_load_panel", "settings_panel") instance=ExtResource("21_mainmenu")]
 save_load_panel = NodePath("../SaveLoadPanel")
+settings_panel = NodePath("../SettingsPanel")
 hides_hud = true
 blocks_input_below = true
 closes_on_cancel = false
@@ -400,6 +403,9 @@ blocks_input_below = true
 closes_on_cancel = false
 
 [node name="SaveLoadPanel" parent="CanvasLayer" instance=ExtResource("34_saveloadpanel")]
+blocks_input_below = true
+
+[node name="SettingsPanel" parent="CanvasLayer" instance=ExtResource("45_settingspanel")]
 blocks_input_below = true
 
 [node name="CathedralMenu" parent="CanvasLayer" instance=ExtResource("35_cathedralmenu")]

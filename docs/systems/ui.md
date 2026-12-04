@@ -1,6 +1,6 @@
 # HUD & screens
 
-**Files:** `ui/` — party_overview.gd (574), party_panel.gd (490), ui/hotbar/dock.gd (259), ui/hotbar/dock_slot.gd, unit_portrait.gd, esc_menu.gd (105), menu_button.gd, main_menu.gd, save_load_panel.gd, stash_panel.gd, demon_compendium_panel.gd, compendium_menu.gd, cathedral_menu.gd, area_label.gd, equip_slot.gd; `systems/log_system/` — system_log.gd, log.gd, log_format.gd. Layout lives in MainRoot.tscn (TacticalUI 120-201, PartyRail/PartyPanel 215-238, screens 310-418).
+**Files:** `ui/` — party_overview.gd (574), party_panel.gd (490), ui/hotbar/dock.gd (259), ui/hotbar/dock_slot.gd, unit_portrait.gd, esc_menu.gd (105), menu_button.gd, main_menu.gd, save_load_panel.gd, settings_panel.gd (view over GameSettings, settings.md), stash_panel.gd, demon_compendium_panel.gd, compendium_menu.gd, cathedral_menu.gd, area_label.gd, equip_slot.gd; `systems/log_system/` — system_log.gd, log.gd, log_format.gd. Layout lives in MainRoot.tscn (TacticalUI 120-201, PartyRail/PartyPanel 215-238, screens 310-418).
 **Autoloads owned:** SystemLog (project.godot autoload list). UIStack belongs to mode_and_ui_stack.md.
 
 ## Purpose

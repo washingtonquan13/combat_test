@@ -16,9 +16,9 @@ extends Control
 ##              takes. `visible_rows` of them show at once (1-4, set by
 ##              dragging Grip); the wheel or the pager moves through them.
 ##
-## Hotkeys 1-0 then Shift+1-0 go to the pinned attacks, then the visible
-## page slots, in order. A key already bound to an InputMap action keeps
-## that action.
+## Hotkeys go to the pinned attacks, then the visible page slots, in
+## order: the actions hotbar_1 to hotbar_10 (1-0 by default, rebindable in
+## Settings), then the same keys with Shift for the next ten.
 ##
 ## Which unit: the acting unit when a player turn starts in the world on
 ## screen, otherwise the first selected unit in that world (_in_view).
@@ -34,6 +34,8 @@ extends Control
 
 const SLOT_SCENE: PackedScene = preload("res://ui/hotbar/dock_slot.tscn")
 const COLUMNS: int = 10
+## The hotbar_N actions; Shift on any of them reaches the next ten slots.
+const HOTKEYS: int = 10
 const MAX_ROWS: int = 4
 ## Pixels of Grip drag per row.
 const ROW_PITCH: float = 44.0
@@ -99,6 +101,8 @@ func _ready() -> void:
 	bag.item_added.connect(_on_bag_changed)
 	bag.item_removed.connect(_on_bag_changed)
 	bag.item_changed.connect(_on_bag_changed)
+	# A rebound hotbar key relabels the slots.
+	GameSettings.changed.connect(_assign_hotkeys)
 
 	_swap_button.pressed.connect(_swap_sets)
 	_page_up.pressed.connect(_scroll.bind(-1))
@@ -443,12 +447,16 @@ func _assign_hotkeys() -> void:
 			_hotkey_slots.append(slot)
 	for slot in _slots:
 		var index: int = _hotkey_slots.find(slot)
-		slot.set_key_text(_key_name(index) if index >= 0 and index < 20 else "")
+		slot.set_key_text(_key_name(index) if index >= 0 and index < HOTKEYS * 2 else "")
 
 
+## The first key bound to the slot's hotbar action, with ⇧ for the second ten.
 static func _key_name(index: int) -> String:
-	var digit: String = str((index % 10 + 1) % 10)
-	return digit if index < 10 else "⇧" + digit
+	var keys := GameSettings.keys_of(StringName("hotbar_%d" % (index % HOTKEYS + 1)))
+	if keys.is_empty():
+		return ""
+	var key: String = GameSettings.key_name(keys[0])
+	return key if index < HOTKEYS else "⇧" + key
 
 
 func _on_grip_input(event: InputEvent) -> void:
@@ -487,30 +495,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
 		return
-	if _bound_elsewhere(event):
+	for i in HOTKEYS:
+		if not event.is_action_pressed(StringName("hotbar_%d" % (i + 1))):
+			continue
+		var index: int = i + (HOTKEYS if event.shift_pressed else 0)
+		if index < _hotkey_slots.size():
+			_hotkey_slots[index].activate()
+			get_viewport().set_input_as_handled()
 		return
-	var key: Key = event.physical_keycode
-	if key == KEY_F and not event.shift_pressed:
-		_swap_sets()
-		get_viewport().set_input_as_handled()
-		return
-	if key < KEY_0 or key > KEY_9:
-		return
-	var index: int = (key - KEY_1) if key != KEY_0 else 9
-	if event.shift_pressed:
-		index += 10
-	if index < _hotkey_slots.size():
-		_hotkey_slots[index].activate()
-		get_viewport().set_input_as_handled()
-
-
-## Whether this exact key is already an InputMap action (the debug
-## harness has 1 and 2); that binding wins.
-static func _bound_elsewhere(event: InputEvent) -> bool:
-	for action in InputMap.get_actions():
-		if not String(action).begins_with("ui_") and InputMap.event_is_action(event, action, true):
-			return true
-	return false
 
 
 func _clear() -> void:

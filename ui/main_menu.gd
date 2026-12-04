@@ -20,6 +20,8 @@ extends UIScreen
 ## LOAD GAME, same as StashPanel opens over PartyOverview rather than
 ## replacing it (see stash_panel.gd's own header for that precedent).
 @export var save_load_panel: SaveLoadPanel
+## SETTINGS opens it over this screen, as the pause menu does.
+@export var settings_panel: SettingsPanel
 
 @onready var _continue_button: Button = %ContinueButton
 
@@ -41,6 +43,7 @@ func _ready() -> void:
 	# theme just kept playing underneath a silent title screen.
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
+	%SettingsButton.pressed.connect(settings_panel.open)
 
 	# Closes itself if a load completes while it's the one open — reached
 	# via CONTINUE below, but ALSO via a load initiated from

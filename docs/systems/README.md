@@ -39,6 +39,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Sight (darkness, fog of war) | [sight.md](sight.md) | 7 (12-01) | 4 |
 | | HUD & screens (+ log) | [ui.md](ui.md) | 12 | 24 |
 | | Music & audio | [music.md](music.md) | 5 | 1 |
+| | Settings (key rebinding, volume, display) | [settings.md](settings.md) | 2 (12-04) | — |
 
 ## Dependency map
 

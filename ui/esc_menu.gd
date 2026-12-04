@@ -25,11 +25,14 @@ const HOME_AREA: StringName = &"overworld"
 ## borrow-a-sibling-screen pattern StashPanel's party_overview export
 ## already uses.
 @export var save_load_panel: SaveLoadPanel
+## Same borrowed-sibling pattern: SETTINGS opens it over this menu.
+@export var settings_panel: SettingsPanel
 
 @onready var _debug_exit_button: Button = %DebugExitToOverworldButton
 @onready var _save_button: Button = %SaveButton
 @onready var _load_button: Button = %LoadButton
 @onready var _main_menu_button: Button = %MainMenuButton
+@onready var _settings_button: Button = %SettingsButton
 
 
 func _ready() -> void:
@@ -39,6 +42,7 @@ func _ready() -> void:
 	_save_button.pressed.connect(_on_save_pressed)
 	_load_button.pressed.connect(_on_load_pressed)
 	_main_menu_button.pressed.connect(_on_main_menu_pressed)
+	_settings_button.pressed.connect(settings_panel.open)
 	# GameMode can change between one menu-open and the next (combat
 	# starting/ending while a player alt-tabs, e.g.) — recompute every
 	# time this becomes visible rather than once at _ready(), the same

@@ -6,7 +6,7 @@
 - `bed.gd` + `bed.tscn` (Bed, an InteractableProp: a bedroll or an inn bed);
 - `sleep_interaction.gd` + `data/interactions/sleep.tres` (the right-click Sleep verb);
 - `night_screen.gd` (NightScreen, the UIScreen where jobs are picked);
-- `rest_key.gd` (the R key, a node in MainRoot.tscn; also eats the meal at a fight's start);
+- `rest_key.gd` (the `make_camp` action, R by default and rebindable in Settings (settings.md); a node in MainRoot.tscn; also eats the meal at a fight's start);
 - `rest_spot.gd` (RestSpot, the inn door's corona on the deprecated Morrow map).
 
 Scenes: `world/inn.tscn` + `data/areas/inn.tres` (the inn, a GameArea), `world/camp.tscn` + `world/camp.gd` (Camp, a BattleField), `data/areas/camp.tres`, `world/inn_rest_spot.tscn`. Data: `data/items/camp_supplies.tres`, `data/statuses/well_fed.tres`.
