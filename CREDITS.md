@@ -42,4 +42,5 @@ From [game-icons.net](https://game-icons.net), licensed under
 | shadow_step_icon.png | Shadow follower | Lorc |
 | puddle_step_icon.png | Droplet splash | Lorc |
 | wall_of_water_icon.png | Big wave | Lorc |
+| hide_icon.png | Hood | Lorc |
 
