@@ -19,22 +19,16 @@ extends Node3D
 @export var from_flag: StringName = &""
 @export var until_flag: StringName = &""
 
-## Seconds a line stays up: a floor, plus reading time per character.
-const LINE_FLOOR: float = 1.8
-const PER_CHARACTER: float = 0.055
-## Metres above the head the text floats.
-const ABOVE_HEAD: float = 0.45
 const TICK: float = 0.25
 
 var _units: Array[Unit] = []
-var _label: Label3D
+var _label: OverheadLine
 var _line: int = -1
 var _left: float = 0.0
 var _rest: float = 0.0
 var _since: float = 0.0
 var _done: bool = false
 var _speaking: Unit = null
-var _said: String = ""
 ## The one each speaker was turned to look at, by this exchange.
 var _looking: Dictionary = {}
 
@@ -54,26 +48,13 @@ func _ready() -> void:
 		if who == null:
 			push_warning("banter_group.gd: %s has no unit at '%s'." % [name, path])
 		_units.append(who)
-	_label = Label3D.new()
-	_label.top_level = true
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.fixed_size = true
-	_label.no_depth_test = true
-	_label.pixel_size = 0.0009
-	_label.font_size = 20
-	_label.outline_size = 6
-	_label.outline_modulate = Color(0, 0, 0, 0.85)
-	_label.width = 340.0
-	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.visible = false
+	_label = OverheadLine.new()
 	add_child(_label)
 
 
 func _process(delta: float) -> void:
 	if _line >= 0:
 		_left -= delta
-		if is_instance_valid(_speaking):
-			_label.global_position = _speaking.anchor(CharacterModel.Anchor.HEAD) + Vector3.UP * ABOVE_HEAD
 	_rest -= delta
 	_since += delta
 	if _since < TICK:
@@ -114,14 +95,8 @@ func _say(index: int) -> void:
 			_in_exchange[other] = self
 	_line = index
 	_speaking = _units[who]
-	_said = text
-	_left = LINE_FLOOR + PER_CHARACTER * text.length()
-	_label.text = text
-	_label.global_position = _speaking.anchor(CharacterModel.Anchor.HEAD) + Vector3.UP * ABOVE_HEAD
-	_label.visible = true
-	var face: FaceDriver = FaceDriver.of(_speaking)
-	if face:
-		face.talk(text)
+	_left = OverheadLine.reading_seconds(text)
+	_label.show_line(_speaking, text)
 	# The one spoken to looks at the speaker.
 	var eyes: Node3D = _speaking.gaze_point()
 	for other in _units:
@@ -153,15 +128,10 @@ func _release_units() -> void:
 
 
 ## Hides the line and closes the speaker's mouth, if it is still saying
-## this exchange's line.
+## this exchange's line (OverheadLine.clear).
 func _hush() -> void:
-	_label.visible = false
-	if is_instance_valid(_speaking):
-		var face: FaceDriver = FaceDriver.of(_speaking)
-		if face:
-			face.hush(_said)
+	_label.clear()
 	_speaking = null
-	_said = ""
 
 
 ## Every speaker there, alive, out of any fight, and the world in

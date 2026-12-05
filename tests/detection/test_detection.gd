@@ -168,7 +168,8 @@ func _blind_while_asleep() -> void:
 	free_spawned()
 
 
-## A guard looking at you is not a reason for a town to erupt.
+## A guard looking at you is not a reason for a town to erupt; one
+## catching you sneaking tells you off.
 func _neutral_observer_does_not_attack() -> void:
 	_ensure_out_of_combat()
 	var bystander: Unit = spawn_unit(&"neutral", 10, 12, 20, [melee()], Vector3.ZERO)
@@ -178,6 +179,11 @@ func _neutral_observer_does_not_attack() -> void:
 	var noticed: bool = _sweep_until_aware(bystander, passerby)
 	check("a neutral still notices you", noticed)
 	check("but noticing a neutral does not start a fight", not CombatManager.any_combat_running())
+	# Caught sneaking in the open, it warns the sneaker off: no fight.
+	passerby.sneaking = true
+	DetectionManager.scan()
+	check("a neutral catching a sneaker warns it off (it stands up)", not passerby.is_sneaking())
+	check("and still no fight", not CombatManager.any_combat_running())
 
 	if CombatManager.any_combat_running():
 		CombatManager.end_combat(&"")

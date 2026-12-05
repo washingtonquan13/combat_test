@@ -1,6 +1,6 @@
 # Routines (NPC ambient behaviour)
 
-**Files:** `systems/routine_system/` — `routine.gd` (276), `patrol_routine.gd` (122), `post_routine.gd` (63), `wander_routine.gd` (47), `routine_stop.gd` (20), `banter_group.gd` (198). Hooks in `systems/unit_system/unit.gd` (strolling, `is_gazing_at`), `unit_animator.gd` (activities), `face_driver.gd` (`hush(text)`), `unit_movement.gd` (stroll speed; only walks begun in combat are billed, and a walk begun outside one stops when its walker joins one), `simple_locomotion.gd`, `unit_locomotion.gd` (stroll speed and gait).
+**Files:** `systems/routine_system/` — `routine.gd` (276), `patrol_routine.gd` (122), `post_routine.gd` (63), `wander_routine.gd` (47), `routine_stop.gd` (20), `banter_group.gd` (168), `overhead_line.gd` (86: the overhead line itself, also used by detection's warn-off). Hooks in `systems/unit_system/unit.gd` (strolling, `is_gazing_at`), `unit_animator.gd` (activities), `face_driver.gd` (`hush(text)`), `unit_movement.gd` (stroll speed; only walks begun in combat are billed, and a walk begun outside one stops when its walker joins one), `simple_locomotion.gd`, `unit_locomotion.gd` (stroll speed and gait).
 **Autoloads owned:** none.
 
 ## Purpose
@@ -52,7 +52,7 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
 - Moving ends an activity (`UnitAnimator._on_movement_started` clears `_activity`), so a body never slides in a held pose.
 - Walks are to points on the ground; an unreachable post or wander point is retried after 1 s, not forced. A patrol stop that fails 3 times is given up: the patrol warns and counts it reached where the unit stands.
 - A stroll is never billed to a fight: `unit_movement.gd` bills only walks begun in combat, and any walk begun outside a fight stops where its walker stands once the walker is in one (`_step`), so nothing walks on, free, through a fight.
-- Banter is shown over the speaker's head with a fixed-size `Label3D` (no depth test). It is not logged, not chosen, not saved.
+- Banter is shown over the speaker's head with an `OverheadLine` (a fixed-size `Label3D`, no depth test, that mouths the line on the speaker's face). It is not logged, not chosen, not saved. `OverheadLine.say(unit, text)` is the one-off form: it frees itself after `reading_seconds(text)` (detection's neutral warn-off uses it).
 
 ## Lifecycle
 - Created with the area scene. Nothing is saved: after a load or re-entry, each routine resumes from wherever its unit stands (a patrol from its nearest stop).

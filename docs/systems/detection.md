@@ -18,7 +18,7 @@ Lets out-of-combat NPCs notice player-controlled units before anyone is hit. An 
 - an attack-action ability reveals it when it finishes, after the +4 has applied (unit_combat.gd:463); standing up, going Downed or dying drops it, and so does a failed Hide while Hidden (`HiddenBehavior`, `HideEffect`); a save brings it back wired (`StatusBehavior.on_restore`);
 - the fight ending drops it (415-421); the unit stays sneaking.
 
-On AWARE of a hostile, the observer starts combat (`_react_to`, 385-402). While any fight runs, it also pulls nearby hostile latecomers into that fight within `HEARING_RADIUS` (146-185). It does NOT handle units leaving combat (Encounter disengage, encounter.gd:514-541), AI behaviour once combat starts (`ai.md`), or faction relations (`faction_relations.gd`, which it only reads through `is_hostile_to`).
+On AWARE of a hostile, the observer starts combat (`_react_to`). A non-hostile (neutral, townsfolk) that catches a party member sneaking, out of a fight, warns it off instead (`_catches_sneaker`, `_warn_off`): the sighting counts as any other (awareness noticed), a line from `WARNINGS` floats over its head (`OverheadLine.say`, routines.md), and the sneaker stops sneaking. It rolls for a sneaker even one it already knows, so a neutral that saw you walk still catches you crouching; one observer warns at most once per `WARN_COOLDOWN` (15 s). Seen walking openly, a non-hostile does nothing. While any fight runs, it also pulls nearby hostile latecomers into that fight within `HEARING_RADIUS` (146-185). It does NOT handle units leaving combat (Encounter disengage, encounter.gd:514-541), AI behaviour once combat starts (`ai.md`), or faction relations (`faction_relations.gd`, which it only reads through `is_hostile_to`).
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
@@ -90,6 +90,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
 - **Creation:** autoload `_ready` connects `combat_ended_in_world` and `RoundClock.round_passed` (65-67). Scanning starts immediately.
 - **Exploration:** a tick every 0.2 s calls `scan` and `_consider` for each observer (191-212). The tick also calls `_react_to` on escalation (385-402).
   - A hostile observer reaching AWARE starts combat, unless a fight is already running in that world (`combat_running_in_world_of`, which makes `_react_to` return).
+  - A non-hostile observer and a sneaking subject skip `_consider`: `_catches_sneaker` rolls once and, on a sighting, warns the sneaker off (no fight).
 - **Combat:**
   - Combatants stop observing (112-113).
   - `_draw_in_latecomers` adds hostile units within hearing range of a combatant in the same world (146-185).
@@ -118,7 +119,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
 | CINE-14 | same as C-5 in part (cinematics.md): cinematic_cues.gd:39, 80-87 reads `current_world()` on any `combat_started`; C-5 is the detection side of the same cutscene gate | cinematic_cues.gd:39, 80-87 | | | R1 | | see cinematics.md |
 
 ## Tests
-- tests/detection/test_detection.gd
+- tests/detection/test_detection.gd (`_neutral_observer_does_not_attack`: a neutral catching a sneaker warns it off, no fight)
 - tests/detection/test_obscurity.gd (world-backed: the three tiers, Dark Vision, the once-a-round contest)
 - tests/detection/test_detection_perf.gd (budget at :18)
 - tests/detection/test_join_leave_combat.gd

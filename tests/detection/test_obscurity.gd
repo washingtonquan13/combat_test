@@ -156,6 +156,8 @@ func _a_sneaker_in_shadow_is_rolled_once_a_round() -> void:
 	var outcomes: Dictionary = {}
 	for i in SWEEPS:
 		watcher.awareness().reset()
+		# A neutral that catches it warns it off and it stands: crouch again.
+		subject.sneaking = true
 		seed(i)
 		var hides: bool = DetectionManager.sneaker_hides(
 			SuccessRoll.roll_vs(DetectionManager._stealth_of(subject)),

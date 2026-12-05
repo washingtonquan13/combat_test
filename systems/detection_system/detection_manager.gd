@@ -35,6 +35,11 @@ extends Node
 ##                 against the observer's Perception, once per 6 s round
 ##                 (see _wins_stealth_contest).
 ## Dark Vision lowers darkness and shadow one tier for that observer.
+##
+## WHO REACTS. A hostile that spots a party member starts a fight
+## (_react_to). A non-hostile (a neutral, townsfolk) that spots one
+## sneaking warns it off instead (_warn_off): a line over its head, and the
+## sneaker stands up. Seen walking openly, a non-hostile does nothing.
 
 ## How often the sweep runs. Slow enough to be free, fast enough that
 ## walking into view resolves in well under a second.
@@ -52,6 +57,15 @@ const HEARING_RADIUS: float = 22.0
 ## observer's own eye (CharacterModel.Anchor.EYE), not a fixed 1.5 m: a
 ## dragon looks over a wall a man can't.
 const OBSTRUCTION_MASK: int = 1
+
+## What a non-hostile says when it catches a party member sneaking.
+const WARNINGS: PackedStringArray = [
+	"Hey! I can see you there.",
+	"You, skulking about. Stop that.",
+	"Whatever you're sneaking around for, don't.",
+]
+## Seconds before the same non-hostile warns anyone off again.
+const WARN_COOLDOWN: float = 15.0
 
 ## Emitted whenever a unit's awareness escalates, for UI and debugging.
 signal awareness_changed(observer: Unit, subject: Unit, state: UnitAwareness.State)
@@ -124,6 +138,13 @@ func scan() -> void:
 			# and with two worlds authored around the same origin they can
 			# be metres apart in raw coordinates.
 			if subject.get_world_3d() != observer.get_world_3d():
+				continue
+			# A non-hostile catching a sneaker warns it off, even one it
+			# already knows (seen walking): rolled here only, since a lost
+			# contest is rolled afresh each call.
+			if subject.is_sneaking() and not observer.is_hostile_to(subject) 					and not CombatManager.combat_running_in_world_of(observer):
+				if _catches_sneaker(observer, subject, eye):
+					break
 				continue
 			if _consider(observer, subject, eye):
 				break
@@ -404,6 +425,35 @@ func _react_to(observer: Unit, subject: Unit) -> void:
 		return
 
 	CombatManager.start_combat_from_hostile_act(observer, subject)
+
+
+## Observer instance id -> ticks (msec) it last warned someone off.
+var _warned_at: Dictionary = {}
+
+
+## A non-hostile looks for a sneaking party member (out of a fight: in
+## one, Hidden is the fight's). Spotted, it is noticed as any sighting is
+## and the sneaker is warned off (_warn_off). True when spotted.
+func _catches_sneaker(observer: Unit, subject: Unit, eye: Vector3) -> bool:
+	if not _spots(observer, subject, eye):
+		return false
+	var awareness: UnitAwareness = observer.awareness()
+	if awareness.notice(subject):
+		awareness_changed.emit(observer, subject, awareness.state)
+	_warn_off(observer, subject)
+	return true
+
+
+## A line over the observer's head, and the sneaker stands up (no longer
+## sneaking). No fight. Not twice from one observer within WARN_COOLDOWN.
+func _warn_off(observer: Unit, subject: Unit) -> void:
+	var last: Variant = _warned_at.get(observer.get_instance_id())
+	if last != null and Time.get_ticks_msec() - int(last) < WARN_COOLDOWN * 1000.0:
+		return
+	_warned_at[observer.get_instance_id()] = Time.get_ticks_msec()
+	subject.sneaking = false
+	OverheadLine.say(observer, WARNINGS[randi() % WARNINGS.size()])
+	SystemLog.print("%s warns %s off." % [LogFormat.unit_name(observer), LogFormat.unit_name(subject)])
 
 
 ## Everyone forgets when the fight is over, so the next encounter starts
