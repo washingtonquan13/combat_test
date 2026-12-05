@@ -21,6 +21,17 @@ extends StaticBody3D
 ## able to remove or restore state on (a lootable chest, a future door).
 @export var persistent_id: StringName = &""
 
+## Sight looks past it (SightTags.mark_see_through): an enemy's eye and
+## the sneak cones see over a chest, while shots and movement still stop
+## at it. BG3: chests and crates never block sight. A subclass with its
+## own _ready (MovableProp) tags itself.
+@export var see_through: bool = false
+
+
+func _ready() -> void:
+	if see_through:
+		SightTags.mark_see_through(self)
+
 
 ## Identical in shape to Unit.get_interactions() — deliberately duplicated
 ## rather than shared, see interaction_option.gd's own header for why two

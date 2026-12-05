@@ -21,6 +21,7 @@ material = SubResource("Mat_chest")
 [node name="LockedChest" type="StaticBody3D"]
 script = ExtResource("1_prop")
 interactions = Array[ExtResource("5_opt")]([ExtResource("2_pick"), ExtResource("3_loot"), ExtResource("4_examine")])
+see_through = true
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
 mesh = SubResource("BoxMesh_chest")
