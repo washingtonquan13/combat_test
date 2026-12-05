@@ -157,7 +157,7 @@ static func nearest_hostile(tree: SceneTree, unit: Unit) -> Unit:
 	var nearest_dist: float = INF
 	var nearest_standing: bool = false
 	for other in _in_world_of(unit, living_units(tree)):
-		if not unit.is_hostile_to(other):
+		if not unit.can_target_hostile(other):
 			continue
 		var standing: bool = not other.is_downed()
 		if nearest_standing and not standing:

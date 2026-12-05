@@ -21,6 +21,7 @@ const COMMON_ABILITIES: Array[Ability] = [
 	preload("res://data/abilities/basic_attack_melee.tres"),
 	preload("res://data/abilities/jump.tres"),
 	preload("res://data/abilities/shove.tres"),
+	preload("res://data/abilities/hide.tres"),
 ]
 ## What the character starts wearing: only the shelter resident's clothes
 ## (one item: jacket, tee, belt, jeans and sneakers). No weapons.

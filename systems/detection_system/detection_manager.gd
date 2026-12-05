@@ -94,6 +94,7 @@ func scan() -> void:
 
 	if CombatManager.any_combat_running():
 		_draw_in_latecomers(units)
+		_check_hidden(units)
 
 	for observer in units:
 		# The player's own units don't roll to notice anything. Detection
@@ -212,7 +213,9 @@ func _consider(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 ## result is kept in the observer's UnitAwareness.hidden_from until
 ## RoundClock's next round_passed, so sweeping five times a second does
 ## not turn one contest into thirty.
-func _spots(observer: Unit, subject: Unit, eye: Vector3) -> bool:
+## assume_sneaking: judge subject as if it sneaks (Hide rolls before the
+## unit crouches).
+func _spots(observer: Unit, subject: Unit, eye: Vector3, assume_sneaking: bool = false) -> bool:
 	var distance: float = observer.distance_to(subject)
 	if distance > observer.max_sight_range:
 		return false
@@ -227,7 +230,8 @@ func _spots(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 	var obscurity: UnitAwareness.Obscurity = obscurity_for(observer, subject)
 	if obscurity == UnitAwareness.Obscurity.HEAVY:
 		return false
-	if not subject.is_sneaking() or close or obscurity == UnitAwareness.Obscurity.CLEAR:
+	var sneaking: bool = assume_sneaking or subject.is_sneaking()
+	if not sneaking or close or obscurity == UnitAwareness.Obscurity.CLEAR:
 		return true
 
 	var hidden_from: Dictionary = observer.awareness().hidden_from
@@ -238,6 +242,55 @@ func _spots(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 		hidden_from[key] = true
 		return false
 	return true
+
+
+## HIDE (BG3's Hide action, HideEffect; the status is HiddenBehavior's).
+## Hidden only exists in a fight: out of one, Hide is sneaking's toggle.
+
+static var _hidden_status: StatusEffect
+
+## The one Hidden status every unit shares (StatusManager matches by
+## instance).
+static func hidden_status() -> StatusEffect:
+	if _hidden_status == null:
+		_hidden_status = load("res://data/statuses/hidden.tres")
+	return _hidden_status
+
+
+## Would any living, standing hostile in subject's world spot it now, by
+## _spots? fresh: forget the contests already won against subject first, so
+## each of them is rolled again (a new Hide is a new roll).
+func spotted_by_any(subject: Unit, fresh: bool = false) -> bool:
+	var key: int = subject.get_instance_id()
+	for observer in UnitQuery.living_units(get_tree()):
+		if observer == subject or observer.is_downed() or not observer.is_hostile_to(subject):
+			continue
+		if not observer.is_inside_tree() or observer.get_world_3d() != subject.get_world_3d():
+			continue
+		if fresh:
+			observer.awareness().hidden_from.erase(key)
+		if _spots(observer, subject, observer.anchor(CharacterModel.Anchor.EYE), true):
+			return true
+	return false
+
+
+## Hidden comes off and the unit stands: it attacked, cast, or was spotted.
+func reveal(unit: Unit) -> void:
+	if not unit.has_status(hidden_status()):
+		return
+	unit.remove_status(hidden_status())
+	unit.sneaking = false
+	SystemLog.print("%s is revealed." % LogFormat.unit_name(unit))
+
+
+## Each Hidden unit in a fight, checked again on every sweep: moving into
+## clear light or a hostile's near circle, or losing a new observer's
+## contest, reveals it. Contests already won stay won for the fight
+## (hidden_from is only cleared by out-of-fight rounds and the fight's end).
+func _check_hidden(units: Array[Unit]) -> void:
+	for unit in units:
+		if unit.in_combat() and unit.is_hidden() and spotted_by_any(unit):
+			reveal(unit)
 
 
 ## A GURPS Quick Contest (B348): the sneaker rolls Stealth, the observer
@@ -364,6 +417,8 @@ func _on_combat_ended_in_world(world: World3D) -> void:
 		if world != null and unit.is_inside_tree() and unit.get_world_3d() != world:
 			continue
 		unit.awareness().reset()
+		# Hidden is a fight's; the unit keeps sneaking.
+		unit.remove_status(hidden_status())
 
 
 ## A new round in context: every Stealth contest won there is spent, so

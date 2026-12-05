@@ -17,6 +17,14 @@ func on_apply(_unit: Unit, _active: ActiveStatus) -> void:
 	pass
 
 
+## Called once for each status a save brings back (StatusManager.
+## load_state), in place of on_apply: the status is remembered, not
+## applied, so nothing is announced and no duration is reset. What on_apply
+## wired up on the unit (signals, flags) is wired again here.
+func on_restore(_unit: Unit, _active: ActiveStatus) -> void:
+	pass
+
+
 ## Called when a surface puts this status on unit by their getting into
 ## it - stepping into fire, a wall springing up round them - after it is
 ## applied (see SurfaceManager._process). Not at turn start, when the

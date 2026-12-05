@@ -67,7 +67,8 @@ func save_state() -> Array:
 ## whatever an application is supposed to announce. Stat modifiers are
 ## the exception: they live on the unit's stats, not here, so they are
 ## taken off with the old list and put back with the new one. Permanent
-## statuses aren't in a save and stay where they are.
+## statuses aren't in a save and stay where they are. Each behavior's
+## on_restore runs once the list is whole, for what on_apply wired up.
 func load_state(state: Array) -> void:
 	busy += 1
 	var kept: Array[ActiveStatus] = []
@@ -87,6 +88,11 @@ func load_state(state: Array) -> void:
 		status.tally = entry.get("tally", {}).duplicate()
 		active.append(status)
 		_set_stat_modifiers(effect, true)
+	if _owner.body:
+		for status in active:
+			if not status.permanent:
+				for behavior in status.effect.behaviors:
+					behavior.on_restore(_owner.body, status)
 	busy -= 1
 
 

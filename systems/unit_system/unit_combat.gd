@@ -244,6 +244,11 @@ func use_ability(ability: Ability, target) -> Dictionary:
 	if target is Breakable and not Breakable.hurt_by(ability):
 		result["invalid_target"] = true
 		return result
+	# A Hidden unit is no hostile's to single out (the Hide action, see
+	# Unit.can_target_hostile); an area still catches it.
+	if target is Unit and target != _owner and not _owner.can_target_hostile(target) and _owner.is_hostile_to(target):
+		result["invalid_target"] = true
+		return result
 
 	result["in_range"] = ability.is_in_range(_owner, target)
 	result["already_acted"] = ability.attack_action_spent_by(_owner)
@@ -452,6 +457,11 @@ func _decide(action: AbilityAction) -> void:
 ## Announces the outcome and lets go of the action — every use of an
 ## ability ends here, hit, miss or lost target.
 func _finish(action: AbilityAction) -> void:
+	# An attack or a cast from Hidden lands with Hidden's +4 (rolled before
+	# this), then gives the unit away. Hide itself doesn't.
+	var ability: Ability = action.result.get("ability")
+	if _owner.is_hidden() and ability and ability.uses_attack_action and not ability.hides():
+		DetectionManager.reveal(_owner)
 	_owner.ability_used.emit(_owner, action.target, action.result)
 	if not action.result.get("target_lost", false):
 		_maybe_trigger_combat(action.target)

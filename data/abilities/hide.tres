@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Ability" load_steps=7 format=3]
+
+[ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="1_ability"]
+[ext_resource type="Script" uid="uid://dr8ikn7mlllm6" path="res://systems/ability_system/self_targeting.gd" id="2_targeting"]
+[ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://systems/ability_system/hide_effect.gd" id="4_hide"]
+
+[sub_resource type="Resource" id="Resource_hide"]
+script = ExtResource("4_hide")
+
+[sub_resource type="Resource" id="Resource_targeting"]
+script = ExtResource("2_targeting")
+requires_ally = false
+any_unit = false
+aims_at_ground = false
+
+[resource]
+script = ExtResource("1_ability")
+ability_name = "Hide"
+icon_color = Color(0.55, 0.6, 0.7, 1)
+category = 0
+targeting = SubResource("Resource_targeting")
+effects = Array[ExtResource("3_effect")]([SubResource("Resource_hide")])
+requires_to_hit = false
+uses_attack_action = true
+motion = &""
+plays_cast_animation = false

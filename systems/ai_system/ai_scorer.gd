@@ -285,7 +285,7 @@ static func _enumerate_baseline_candidates(unit: Unit, tree: SceneTree) -> Array
 
 	var hostiles: Array[Unit] = []
 	for other in UnitQuery.living_units_near(unit):
-		if unit.is_hostile_to(other):
+		if unit.can_target_hostile(other):
 			hostiles.append(other)
 	if hostiles.is_empty():
 		return candidates
@@ -877,7 +877,7 @@ static func incoming_threat(unit: Unit, position: Vector3) -> float:
 	var threat: float = 0.0
 	for hostile in UnitQuery.living_units_near(unit):
 		# A Downed hostile can't attack anyone.
-		if not unit.is_hostile_to(hostile) or hostile.is_downed():
+		if not unit.can_target_hostile(hostile) or hostile.is_downed():
 			continue
 
 		var best_hit_value: float = 0.0
@@ -927,7 +927,7 @@ static func sustained_incoming_threat(unit: Unit, position: Vector3) -> float:
 	var threat: float = 0.0
 	for hostile in UnitQuery.living_units_near(unit):
 		# A Downed hostile can't attack anyone.
-		if not unit.is_hostile_to(hostile) or hostile.is_downed():
+		if not unit.can_target_hostile(hostile) or hostile.is_downed():
 			continue
 
 		var best_hit_value: float = 0.0

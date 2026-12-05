@@ -39,6 +39,7 @@ Defines what an ability IS: a data-only `Ability` Resource composed of one targe
 
 - **Item abilities:** `data/abilities/items/` holds the abilities items cast when used (`ItemDefinition.use`, see inventory.md): `drink_healing_potion` (HealEffect 2d4+2) and `drink_mana_potion` (`RestorePoolEffect`, `restore_pool_effect.gd`: restores a pool, FP by default, by dice; 2d4+2). Self-targeted, one attack action, no cast animation.
 - **Breakables:** `AbilityTargeting.breakables_caught(caster, point)` returns the Breakables an area or cone catches. AreaTargeting and ConeTargeting implement it, and the base class returns none. `AreaDamageEffect` injures each of them and lists them under `"breakables"` in its result. Single-target enemy targetings (melee/ranged) accept a Breakable as a target, measured by `gap_from`.
+- **Hide:** `HideEffect` (hide.tres, every party member) toggles sneaking out of combat and in combat tries for the Hidden status (detection.md, "Hide"). `Ability.hides()` marks it; `UnitCombat._finish` reveals a Hidden unit after any other attack-action ability (unit_combat.gd:463), and `use_ability` refuses a hostile Hidden target (249).
 
 ## Depends on
 - `PlayerInteractionState.get_active_unit()` — `ability_manager.gd:63,103`.

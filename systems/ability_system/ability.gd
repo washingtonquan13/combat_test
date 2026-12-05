@@ -288,6 +288,15 @@ func has_move_caster_effect() -> bool:
 	return get_move_caster_effect() != null
 
 
+## Is this the Hide action (a HideEffect)? Using it from Hidden doesn't
+## reveal the unit (UnitCombat._finish). Read from the effects, as above.
+func hides() -> bool:
+	for effect in effects:
+		if effect is HideEffect:
+			return true
+	return false
+
+
 func get_knockback_effect() -> KnockbackEffect:
 	for effect in effects:
 		if effect is KnockbackEffect:

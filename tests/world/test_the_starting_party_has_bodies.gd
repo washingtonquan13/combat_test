@@ -110,7 +110,7 @@ func _the_companions_kept_who_they_are(party: Array[Unit]) -> void:
 		"alignment %d, tendency %d" % [wizard.alignment, wizard.tendency])
 	var names: Array = wizard.abilities.map(func(a: Ability) -> String: return a.resource_path.get_file())
 	check("and knows only the common actions",
-		names == ["basic_attack_melee.tres", "jump.tres", "shove.tres"], str(names))
+		names == ["basic_attack_melee.tres", "jump.tres", "shove.tres", "hide.tres"], str(names))
 	var clothes: ItemInstance = wizard.get_equipped_item(EquipSlot.Slot.CHEST_ARMOR)
 	check("and wears the shelter clothes and nothing else",
 		clothes != null and clothes.definition.resource_path.ends_with("navy_bomber.tres")

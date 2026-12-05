@@ -46,7 +46,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 	var hostiles: Array[Unit] = []
 	var allies: Array[Unit] = UnitQuery.living_allies(unit.get_tree(), unit)
 	for other in UnitQuery.living_units_near(unit):
-		if unit.is_hostile_to(other):
+		if unit.can_target_hostile(other):
 			hostiles.append(other)
 	if hostiles.size() < min_targets:
 		return []
@@ -88,7 +88,7 @@ func _propose_cone(unit: Unit) -> Array[AiPlan]:
 	var cone := ability.targeting as ConeTargeting
 	var plans: Array[AiPlan] = []
 	for other in UnitQuery.living_units_near(unit):
-		if not unit.is_hostile_to(other):
+		if not unit.can_target_hostile(other):
 			continue
 		var point: Vector3 = other.anchor(CharacterModel.Anchor.CHEST)
 		var caught: int = cone.units_caught(unit, point, true, false).size()

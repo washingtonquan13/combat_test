@@ -659,13 +659,14 @@ func _on_confirm_pressed() -> void:
 	# every subsequent world reload the same way every other field does —
 	# see PartyManager.spawn_member(), which now restores it unconditionally.
 	record.selected_color = Color(0.156863, 1, 1, 0.627451)
-	# Only the 3 abilities named as "standard for every unit" — a freshly
+	# Only the 4 abilities named as "standard for every unit" — a freshly
 	# created blank character hasn't earned a spellbook by design; richer
 	# abilities come from a future debug menu, not chargen.
 	record.abilities = [
 		load("res://data/abilities/basic_attack_melee.tres"),
 		load("res://data/abilities/jump.tres"),
 		load("res://data/abilities/shove.tres"),
+		load("res://data/abilities/hide.tres"),
 	]
 
 	for skill_name in _skill_values:

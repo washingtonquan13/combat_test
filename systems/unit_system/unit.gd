@@ -1166,6 +1166,20 @@ func is_hostile_to(other: Unit) -> bool:
 	return FactionRelations.is_hostile(faction, other.faction)
 
 
+## Hidden (the Hide action, HiddenBehavior): no hostile can single this
+## unit out.
+func is_hidden() -> bool:
+	return has_status(DetectionManager.hidden_status())
+
+
+## other is hostile to this unit and this unit knows where it is: not
+## Hidden. Every AI choice of whom to go for asks this, never bare
+## is_hostile_to, so a Hidden unit is no one's target (an area still
+## catches it).
+func can_target_hostile(other: Unit) -> bool:
+	return is_hostile_to(other) and not other.is_hidden()
+
+
 ## Which fight this unit is currently in, or null. Set by Encounter as it
 ## adopts and releases units — never assigned from outside.
 ##

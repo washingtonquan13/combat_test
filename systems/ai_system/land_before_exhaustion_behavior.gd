@@ -77,7 +77,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 	# scores near zero when there's nothing to escape.
 	var hostiles: Array[Unit] = []
 	for other in UnitQuery.living_units_near(unit):
-		if unit.is_hostile_to(other):
+		if unit.can_target_hostile(other):
 			hostiles.append(other)
 	if hostiles.is_empty():
 		return plans

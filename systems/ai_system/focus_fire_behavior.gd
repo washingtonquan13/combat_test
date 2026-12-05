@@ -40,7 +40,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 
 	var plans: Array[AiPlan] = []
 	for other in UnitQuery.living_units_near(unit):
-		if not unit.is_hostile_to(other):
+		if not unit.can_target_hostile(other):
 			continue
 
 		var engaged: int = 0
