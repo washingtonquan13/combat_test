@@ -24,6 +24,16 @@ func run() -> void:
 		CombatManager.end_turn(fight.current_unit)
 		await get_tree().process_frame
 
+	# The foe looks away; a bystander outside the party watches.
+	foe.snap_face_point(foe.global_position + Vector3(0.0, 0.0, 10.0))
+	var bystander: Unit = spawn_unit(&"neutral", 12, 12, 20, [melee()], Vector3(1.5, 0.0, -1.5))
+	bystander.snap_face_point(hider.global_position)
+	await hider.use_ability(HIDE, hider)
+	check("in the open, a neutral's eyes are enough to fail Hide", not hider.is_hidden())
+	bystander.snap_face_point(hider.global_position + Vector3(10.0, 0.0, 0.0))
+	foe.snap_face_point(hider.global_position)
+	hider.reset_turn_actions()
+
 	await hider.use_ability(HIDE, hider)
 	check("in the open, under a hostile's eyes, Hide fails", not hider.is_hidden())
 

@@ -1,8 +1,9 @@
 class_name HideEffect
 extends AbilityEffect
 ## BG3's Hide. Out of a fight it is sneaking's toggle for the one using it,
-## what X does for the selection. In a fight it rolls: every living hostile
-## in the same world that could see the unit is asked, by the sweep's own
+## what X does for the selection. In a fight it rolls: every living unit
+## outside the hider's side (not just hostiles: a neutral watching sees it
+## too) in the same world that could see the unit is asked, by the sweep's own
 ## rules with the unit sneaking (DetectionManager.spotted_by_any): heavy
 ## obscurity hides, clear light spots, light obscurity
 ## is a Quick Contest of Stealth against Perception. Spotted by none: the

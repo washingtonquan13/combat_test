@@ -11,7 +11,7 @@ Lets out-of-combat NPCs notice player-controlled units before anyone is hit. An 
 - not sneaking: spotted unless HEAVY;
 - sneaking: HEAVY unseen; CLEAR spotted, however close; LIGHT a Quick Contest of Stealth against Perception, once per 6 s round (`_spots`, `_wins_stealth_contest`, detection_manager.gd:219-318; the verdict is the static `sneaker_hides`, 309-318).
 
-**Hide** (data/abilities/hide.tres, `HideEffect`, BG3's Hide action; every party member has it, as Jump and Shove): out of combat it toggles sneaking, the same as X. In combat it costs the attack action and is the same three tiers asked of every hostile that could see the unit, as if it were sneaking (`spotted_by_any(unit, true)`, 263-274, which re-rolls this round's contest). Unseen by all of them, it gets the Hidden status (data/statuses/hidden.tres) and crouches:
+**Hide** (data/abilities/hide.tres, `HideEffect`, BG3's Hide action; every party member has it, as Jump and Shove): out of combat it toggles sneaking, the same as X. In combat it costs the attack action and is the same three tiers asked of everyone outside the unit's own side (its faction: for a party member, every unit not in the party, neutrals as well as hostiles) that could see the unit, as if it were sneaking (`spotted_by_any(unit, true)`, 263-274, which re-rolls this round's contest). Unseen by all of them, it gets the Hidden status (data/statuses/hidden.tres) and crouches:
 - hostiles can't single it out (`Unit.can_target_hostile`, unit.gd:1174; the AI's target lists and `UnitCombat.use_ability`, unit_combat.gd:249); an area still catches it (`UnitQuery.area_affected` is untouched);
 - +4 to hit (OutgoingAttackModifierBehavior on the status);
 - every 0.2 s sweep in a fight checks it again (`_check_hidden`, 290-293), so moving into clear light reveals it (`reveal`, 278-283);
@@ -50,7 +50,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
   - `scan()` runs from `_physics_process` every 0.2 s (detection_manager.gd:70-77, 4e171c70). Tests also call it directly. It returns at once while `CinematicDirector.is_active()` (detection_manager.gd:86-90): the ambush's units are walked into view by a cutscene and must not start the fight early (6f345c96), and the caller starts that fight itself once `play()` returns. The gate is deliberate, but it is global: it also stops `_draw_in_latecomers` and noticing in every world, not only the one playing the scene (C-5 below).
   - `obscurity_at(point, context, ignore)` (353) and `obscurity_for(observer, subject)` (366). The movement line (movement_indicator.gd `_pattern_at`) uses `obscurity_at` to dash LIGHT and HEAVY stretches, asking at ground level with the mover as `ignore`, the same question detection asks of a unit's feet.
   - `sneaker_hides(stealth, perception)` (309, static): the Quick Contest's verdict on two `SuccessRoll.roll_vs` results.
-  - `spotted_by_any(subject, fresh)` (263): would any hostile in the subject's world spot it if it sneaked; `fresh` forgets this round's won contests first. Hide asks it fresh, the sweep not.
+  - `spotted_by_any(subject, fresh)` (263): would anyone outside the subject's faction in its world spot it if it sneaked (neutrals too, not only hostiles); `fresh` forgets this round's won contests first. Hide asks it fresh, the sweep not.
   - `reveal(unit)` (278): drops Hidden and stands the unit up.
   - `UnitAwareness.is_aware_of(unit)` (unit_awareness.gd:66-67).
 - **Signals out**
@@ -93,7 +93,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
 - **Combat:**
   - Combatants stop observing (112-113).
   - `_draw_in_latecomers` adds hostile units within hearing range of a combatant in the same world (146-185).
-  - Hidden combatants are checked against every hostile each sweep (`_check_hidden`, 290-293).
+  - Hidden combatants are checked against every unit outside their faction each sweep (`_check_hidden`, 290-293).
 - **Combat end in a world:** all awareness in that world resets (415).
 - **Save / load / new game:** awareness is not saved. It comes back UNAWARE (unit_awareness.gd has no save_state).
 - **World travel:** subjects are filtered to the same world, so other worlds are not scanned against the player.

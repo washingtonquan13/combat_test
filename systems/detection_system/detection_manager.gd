@@ -260,13 +260,14 @@ static func hidden_status() -> StatusEffect:
 	return _hidden_status
 
 
-## Would any living, standing hostile in subject's world spot it now, by
-## _spots? fresh: forget the contests already won against subject first, so
+## Would anyone living and standing in subject's world, outside its own
+## side (its faction: for a party member, everyone not in the party,
+## neutrals too), spot it now, by _spots? fresh: forget the contests already won against subject first, so
 ## each of them is rolled again (a new Hide is a new roll).
 func spotted_by_any(subject: Unit, fresh: bool = false) -> bool:
 	var key: int = subject.get_instance_id()
 	for observer in UnitQuery.living_units(get_tree()):
-		if observer == subject or observer.is_downed() or not observer.is_hostile_to(subject):
+		if observer == subject or observer.is_downed() or observer.faction == subject.faction:
 			continue
 		if not observer.is_inside_tree() or observer.get_world_3d() != subject.get_world_3d():
 			continue
