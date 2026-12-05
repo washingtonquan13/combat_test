@@ -1099,6 +1099,7 @@ transform = Transform3D(-0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, -0.1736, 71.5, 
 script = ExtResource("r_post")
 clip = "Scene/Sleep"
 exit = "Scene/Sleep_Wake"
+asleep = true
 unit_path = NodePath("../../CamperTent")
 glance_radius = 0.0
 until_flag = &"goblin_raid.begun"

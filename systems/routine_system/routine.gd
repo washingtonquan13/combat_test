@@ -169,15 +169,16 @@ func turning() -> bool:
 
 
 ## Holds the activity loop `clip` as the unit's idle, after `enter`;
-## `exit` is what letting it go plays. Already holding it, nothing replays.
-func hold(clip: String, enter: String = "", exit: String = "") -> void:
+## `exit` is what letting it go plays; `asleep`: the unit sees nothing
+## while it holds it. Already holding it, nothing replays.
+func hold(clip: String, enter: String = "", exit: String = "", asleep: bool = false) -> void:
 	var animator: UnitAnimator = unit.animator()
 	if animator == null or clip == "":
 		return
 	if animator.activity() == clip:
 		_exit = exit
 		return
-	if animator.play_activity(clip, enter):
+	if animator.play_activity(clip, enter, asleep):
 		_exit = exit
 
 

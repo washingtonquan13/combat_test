@@ -11,6 +11,9 @@ extends Routine
 ## One-shots into and out of clip.
 @export var enter: String = ""
 @export var exit: String = ""
+## The activity is sleep: the unit sees nothing while it holds it, so it
+## spots no one until something wakes it (a fight, a cutscene).
+@export var asleep: bool = false
 
 const THERE: float = 0.8
 const RETRY: float = 1.0
@@ -42,7 +45,7 @@ func _step(seconds: float) -> void:
 			face(-global_basis.z)
 		# Held once the turn is done, so a held pose never spins.
 		if _faced():
-			hold(clip, enter, exit)
+			hold(clip, enter, exit, asleep)
 			_posted = true
 		return
 	_retry -= seconds

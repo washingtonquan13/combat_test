@@ -1,6 +1,6 @@
 # Routines (NPC ambient behaviour)
 
-**Files:** `systems/routine_system/` — `routine.gd` (275), `patrol_routine.gd` (122), `post_routine.gd` (60), `wander_routine.gd` (47), `routine_stop.gd` (20), `banter_group.gd` (198). Hooks in `systems/unit_system/unit.gd` (strolling, `is_gazing_at`), `unit_animator.gd` (activities), `face_driver.gd` (`hush(text)`), `unit_movement.gd` (stroll speed; only walks begun in combat are billed, and a walk begun outside one stops when its walker joins one), `simple_locomotion.gd`, `unit_locomotion.gd` (stroll speed and gait).
+**Files:** `systems/routine_system/` — `routine.gd` (276), `patrol_routine.gd` (122), `post_routine.gd` (63), `wander_routine.gd` (47), `routine_stop.gd` (20), `banter_group.gd` (198). Hooks in `systems/unit_system/unit.gd` (strolling, `is_gazing_at`), `unit_animator.gd` (activities), `face_driver.gd` (`hush(text)`), `unit_movement.gd` (stroll speed; only walks begun in combat are billed, and a walk begun outside one stops when its walker joins one), `simple_locomotion.gd`, `unit_locomotion.gd` (stroll speed and gait).
 **Autoloads owned:** none.
 
 ## Purpose
@@ -26,12 +26,12 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
 ## Public surface
 - **Calls in:** `BanterGroup.holds(unit)` (static), read by `routine.gd`. Nothing else from other systems. A routine is authored in an area `.tscn`: `unit_path` plus `from_flag` / `until_flag`, `stroll`, `glance_radius`.
   - `PatrolRoutine`: `RoutineStop` children (Marker3D, `-Z` = facing), `ping_pong`.
-  - `PostRoutine`: `clip`, `enter`, `exit`. The post is the routine node's own transform (`-Z` = facing): the unit walks there, turns to face, then holds `clip`. A unit already holding `clip` (a sleeper on load) takes it where it lies.
+  - `PostRoutine`: `clip`, `enter`, `exit`, `asleep` (the activity is sleep: while held, `Unit.is_asleep()` and the unit sees nothing: no spotting, no sneak cone). The post is the routine node's own transform (`-Z` = facing): the unit walks there, turns to face, then holds `clip`. A unit already holding `clip` (a sleeper on load) takes it where it lies.
   - `WanderRoutine`: `radius`, `pause_min` / `pause_max`, `idle_clips` (`""` = plain idle).
   - `BanterGroup`: `speakers` (NodePaths), `lines` (`"<n>: text"`), `radius`, `cooldown`, `once`, `from_flag` / `until_flag`.
 - **Unit and animator API it uses:**
   - `Unit.strolling`, `travel_speed()`, `is_strolling()`, `stroll_speed` (export, 1.4 m/s; on a body with a locomotion set the walk clip sets the pace and a stroll only never breaks into the run), `gaze_at`, `stop_gazing`, `is_gazing_at`.
-  - `UnitAnimator.play_activity(loop, enter)`, `end_activity(exit)` (returns the exit's seconds), `activity()`, `stroll_animation` (export, for bodies with no locomotion set).
+  - `UnitAnimator.play_activity(loop, enter, asleep)`, `end_activity(exit)` (returns the exit's seconds), `activity()`, `is_asleep()`, `stroll_animation` (export, for bodies with no locomotion set).
 - **Signals in:** `Unit.movement_started` / `movement_finished` (a walk the routine did not issue is not its own).
 - **Signals out:** none.
 
@@ -64,8 +64,9 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
-| ROUT-1 | A sleeping unit still notices the party like an awake one. Whether sleepers should be blind is undecided. | `post_routine.gd`, detection has no activity check | NEW (question open) |
+| ROUT-1 | A sleeping unit noticed the party like an awake one. Decided 12-05: sleepers are blind. | `post_routine.gd` `asleep`, `detection_manager.gd` `_spots`, `vision_cones.gd` `_observers` | FIXED |
 | ROUT-2 | A `once` banter replays after a load, since nothing is saved. An exchange cut short (a fight, a speaker leaving) is not used up. | `banter_group.gd` `_done` | NEW |
 
 ## Tests
-None yet.
+- `tests/detection/test_detection.gd` `_blind_while_asleep`: a sleeper notices no one in plain view; woken, it does.
+- `tests/combat/test_a_walk_a_fight_catches_stops_free.gd`: a walk begun outside a fight stops, unbilled, when the fight starts.

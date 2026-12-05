@@ -1842,6 +1842,13 @@ func is_downed() -> bool:
 	return not has_died and has_status(UnitCombat.downed_status())
 
 
+## Asleep: holding a routine's sleep activity (UnitAnimator.is_asleep). An
+## asleep unit sees nothing: it spots no one and draws no sneak cone.
+func is_asleep() -> bool:
+	var body: UnitAnimator = animator()
+	return body != null and body.is_asleep()
+
+
 ## Downed's two tracks — {"stable": n, "death": n}, each out of
 ## DeathRollsBehavior.TO_END. Empty when not Downed.
 func downed_tally() -> Dictionary:

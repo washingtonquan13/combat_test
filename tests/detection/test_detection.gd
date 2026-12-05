@@ -22,6 +22,7 @@ func run() -> void:
 	await _blocked_by_geometry()
 	_starts_combat_on_sight()
 	_blind_while_a_cutscene_plays()
+	_blind_while_asleep()
 	_neutral_observer_does_not_attack()
 
 
@@ -143,6 +144,24 @@ func _blind_while_a_cutscene_plays() -> void:
 	var noticed: bool = _sweep_until_aware(guard, intruder)
 	CinematicDirector._running = null
 	check("nobody is noticed while a cutscene plays", not noticed and not guard.in_combat())
+
+	if CombatManager.any_combat_running():
+		CombatManager.end_combat(&"")
+	free_spawned()
+
+
+## A sleeper sees nothing in plain view; woken, it does.
+func _blind_while_asleep() -> void:
+	_ensure_out_of_combat()
+	var sleeper: Unit = spawn_unit(&"enemy", 10, 12, 20, [melee()], Vector3.ZERO)
+	var intruder: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3(0.0, 0.0, -5.0))
+	sleeper.snap_face_point(intruder.global_position)
+
+	var held: bool = sleeper.animator().play_activity("Scene/Sleep", "", true)
+	check("the sleeper holds its sleep", held and sleeper.is_asleep())
+	check("a sleeper notices no one in plain view", not _sweep_until_aware(sleeper, intruder))
+	sleeper.animator().end_activity()
+	check("woken, it notices", _sweep_until_aware(sleeper, intruder))
 
 	if CombatManager.any_combat_running():
 		CombatManager.end_combat(&"")

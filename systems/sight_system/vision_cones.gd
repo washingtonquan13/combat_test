@@ -245,7 +245,8 @@ func _observers() -> Array[Unit]:
 			continue
 		if unit.is_player_controlled():
 			party.append(unit)
-		elif unit.is_visible_in_tree():
+		elif unit.is_visible_in_tree() and not unit.is_asleep():
+			# A sleeper sees nothing, so it has no cone.
 			others.append(unit)
 	if party.is_empty():
 		return result

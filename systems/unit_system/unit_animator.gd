@@ -715,15 +715,19 @@ func _on_unit_became_idle() -> void:
 ## ignores it (_idle).
 
 var _activity: String = ""
+## Whether the activity held is sleep: the unit sees nothing while it holds
+## it (Unit.is_asleep).
+var _activity_asleep: bool = false
 
 
-## Holds `loop` as the idle, after `enter` if one is given. Returns false
-## when the body lacks the loop.
-func play_activity(loop: String, enter: String = "") -> bool:
+## Holds `loop` as the idle, after `enter` if one is given; `asleep`: the
+## loop is sleep. Returns false when the body lacks the loop.
+func play_activity(loop: String, enter: String = "", asleep: bool = false) -> bool:
 	if not animation_player.has_animation(loop):
 		push_warning("unit_animator.gd: %s has no activity clip \"%s\"." % [unit.name, loop])
 		return false
 	_activity = loop
+	_activity_asleep = asleep
 	if _cutscene_claimed or unit.posed_status or unit.is_moving():
 		return true
 	_base_animation = _idle()
@@ -754,6 +758,12 @@ func end_activity(exit: String = "") -> float:
 
 func activity() -> String:
 	return _activity
+
+
+## Whether the unit holds a sleep activity now. Ending the activity (a
+## move, a fight, the routine standing down) wakes it.
+func is_asleep() -> bool:
+	return _activity != "" and _activity_asleep
 
 
 ## --- Flight ---

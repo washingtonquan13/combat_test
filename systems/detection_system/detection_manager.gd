@@ -217,6 +217,9 @@ func _consider(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 ## assume_sneaking: judge subject as if it sneaks (Hide rolls before the
 ## unit crouches).
 func _spots(observer: Unit, subject: Unit, eye: Vector3, assume_sneaking: bool = false) -> bool:
+	# A sleeper sees nothing (Unit.is_asleep).
+	if observer.is_asleep():
+		return false
 	var distance: float = observer.distance_to(subject)
 	if distance > observer.max_sight_range:
 		return false

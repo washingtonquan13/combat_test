@@ -79,6 +79,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
 ## Assumptions and invariants
 - Only out-of-combat, non-player units observe (108-113). Only player-controlled units in the same world are subjects (118-127).
 - The scan for an observer stops after its first escalation (128-129).
+- A sleeper sees nothing: `_spots` returns false first for an observer that `Unit.is_asleep()` (holding a routine's sleep activity, routines.md), so it neither spots in the sweep nor counts against Hide. Ending the activity (a move, a fight it is drawn into, a cutscene) wakes it.
 - Sight checks run cheapest first: range, then cone, then raycast, then obscurity, then (sneakers in LIGHT only) the contest (219-244, 246-318).
 - Only a sneaker in LIGHT is ever rolled for; everyone else is decided.
 - Awareness only rises. It never decays over time. The only reset is a fight ending in that world (unit_awareness.gd:73-77; detection_manager.gd:415). A won Stealth contest (`hidden_from`) lasts one round.
