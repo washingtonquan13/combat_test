@@ -530,6 +530,8 @@ signal touched_down(unit: Unit)
 ## A smooth turn stepped, at this many radians a second, positive to the
 ## left. A snap never fires it: that's a change of facing, not a turn.
 signal facing_swung(rate: float)
+## Sneaking went on or off (Unit.sneaking).
+signal sneaking_changed(unit: Unit)
 ## Fired the instant this unit has nothing left in flight — no move in
 ## progress, no async ability effect (e.g. Jump's arc animation) still
 ## running. This is what CombatManager waits on before actually ending a
@@ -1211,10 +1213,15 @@ func awareness() -> UnitAwareness:
 
 
 ## Sneaking (BG3's Sneak): a sneaker in shadow has to be won against with
-## a Stealth contest rather than simply seen (see DetectionManager). Only
-## the flag for now; the toggle, crouch and slower walk come with sneak
-## mode.
-var sneaking: bool = false
+## a Stealth contest rather than simply seen (see DetectionManager). The
+## player toggles it for the selection (toggle_sneak, SelectionManager);
+## the body crouches and walks at its crouch walk's speed (UnitAnimator,
+## SimpleLocomotion and LocomotionSet.sneak).
+var sneaking: bool = false:
+	set(value):
+		if value != sneaking:
+			sneaking = value
+			sneaking_changed.emit(self)
 
 
 func is_sneaking() -> bool:

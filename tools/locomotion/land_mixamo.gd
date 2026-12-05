@@ -10,6 +10,11 @@ extends SceneTree
 # clips are taken out of the library); the run start, jog and turning loops
 # stay author_gait.gd's and make_locomotion.gd's.
 #
+# It also lands sneaking's crouch (LocomotionSet.sneak, its own set with an
+# idle and a walk only) from tools/locomotion/takes/mixamo_crouch.glb (the
+# same script with CROUCH=1), as crouch_idle and crouch_walk. The reviewed
+# takes are picked by letter: CROUCH_IDLE=a|b, CROUCH_WALK=a|b|c (a unset).
+#
 #   godot --headless --path . -s res://tools/locomotion/land_mixamo.gd
 #
 # Run it last: after tools/kimodo/make_locomotion.gd (which rewrites the
@@ -24,7 +29,9 @@ extends SceneTree
 #   the walk, run    go straight and steady from where the first frame's hips
 #                    stand to where the last's do (a Mixamo loop's last frame
 #                    is its first again, a cycle on), set across so the hips
-#                    sway about it evenly, facing the hips' mean.
+#                    sway about it evenly, facing the way they go (the
+#                    unit moves along its facing, so the feet must go back
+#                    along the root's).
 #   a turn, the walk start, a walk stop
 #                    follows the hips smoothed over about half a second.
 #   a run stop       follows the hips smoothed over a tenth of a second
@@ -50,6 +57,9 @@ const ClipScript := preload("res://systems/unit_system/locomotion_clip.gd")
 const TAKES := "res://tools/locomotion/takes/mixamo.glb"
 ## The idle's take: Motifect's idle_neutral, on the same skeleton.
 const IDLE_TAKES := "res://tools/locomotion/takes/motifect.glb"
+## mixamo_retarget.py with CROUCH=1: the crouch takes for sneaking.
+const CROUCH_TAKES := "res://tools/locomotion/takes/mixamo_crouch.glb"
+const SetScript := preload("res://systems/unit_system/locomotion_set.gd")
 const MODEL := "res://tools/rig/humanoid_rig_model.tscn"
 const LIBRARY_PATH := "res://assets/locomotion_animations.tres"
 const SET_PATH := "res://data/locomotion/humanoid.tres"
@@ -139,6 +149,18 @@ func _land() -> void:
 	for n: String in RUN_STOPS:
 		run_stops.append(_bake(library, n, "run_stop"))
 	set.jog_stops.assign(run_stops)
+	print("\nCROUCH")
+	var crouch_takes: Node3D = (load(CROUCH_TAKES) as PackedScene).instantiate()
+	root.add_child(crouch_takes)
+	_use(crouch_takes)
+	if not _same_rest(hero):
+		quit(1)
+		return
+	# Which of the reviewed takes are the crouch's (CROUCH_IDLE, CROUCH_WALK: a, b, c).
+	var sneak: Resource = SetScript.new()
+	sneak.idle = _bake(library, "crouch_idle", "idle", _pick("CROUCH_IDLE", "crouch_idle_"))
+	sneak.walk = _bake(library, "crouch_walk", "straight", _pick("CROUCH_WALK", "crouch_walk_"))
+	set.sneak = sneak
 
 	print("\nONTO THE IDLE")
 	var hero_player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
@@ -152,11 +174,11 @@ func _land() -> void:
 		_reland(clip, idle_poses, hero_player, hero, clip in set.turns)
 	print("
 FOOT STRIKES")
-	for clip: Resource in [set.walk, set.run]:
+	for clip: Resource in [set.walk, set.run, set.sneak.walk]:
 		_mark_strikes(clip, hero_player, hero)
 	print("
 FOOT PLANTS")
-	for clip: Resource in [set.idle, set.walk, set.run, set.walk_start] + set.walk_stops + set.jog_stops + set.turns:
+	for clip: Resource in [set.idle, set.walk, set.run, set.walk_start, set.sneak.idle, set.sneak.walk] + set.walk_stops + set.jog_stops + set.turns:
 		_mark_plants(clip, hero_player, hero)
 
 	var err: Error = ResourceSaver.save(library, LIBRARY_PATH)
@@ -245,11 +267,17 @@ func _roots(g: PackedVector3Array, how: String) -> PackedVector3Array:
 			yaw += g[f].y
 		off /= n
 		yaw /= n
+		# Facing the way the take goes, not the hips' mean: the game moves
+		# the unit along its facing, so a planted foot only stays put if the
+		# clip's feet go back along the root's facing. (The crouch walk's hips
+		# are turned ~45 deg off its way: faced by them, every planted foot
+		# skated sideways ~0.5 m.)
 		var goes: float = atan2(span.x, span.y)
+		goes = yaw + angle_difference(yaw, goes)
 		print("  the hips face %.1f deg off the way they go, on average" % rad_to_deg(angle_difference(goes, yaw)))
 		for f in n:
 			var w: float = float(f) / (n - 1)
-			out.append(Vector3(a.x + span.x * w + off.x, yaw, a.z + span.y * w + off.y))
+			out.append(Vector3(a.x + span.x * w + off.x, goes, a.z + span.y * w + off.y))
 	else:
 		var sigma: float = SIGMA_RUN_STOP if how == "run_stop" else SIGMA
 		var reach: int = ceili(sigma * 3.0)
@@ -276,9 +304,16 @@ func _xf(p: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, p.y), Vector3(p.x, 0.0, p.z))
 
 
-## Take `name` baked in place over its roots, into the library, and its LocomotionClip.
-func _bake(library: AnimationLibrary, name: String, how: String) -> Resource:
-	var src: Animation = _player.get_animation(name)
+## The take named stem + the letter in environment variable `env` (a when unset).
+func _pick(env: String, stem: String) -> String:
+	var letter: String = OS.get_environment(env).strip_edges().to_lower()
+	return stem + (letter if letter != "" else "a")
+
+
+## Take `take` (`name` unless given) baked in place over its roots, into the
+## library as `name`, and its LocomotionClip.
+func _bake(library: AnimationLibrary, name: String, how: String, take: String = "") -> Resource:
+	var src: Animation = _player.get_animation(take if take != "" else name)
 	var s: Array = _sample(src)
 	var hips: Array[Transform3D] = s[0]
 	var parents: Array[Transform3D] = s[1]

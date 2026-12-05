@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LocomotionSet" load_steps=21 format=3]
+[gd_resource type="Resource" script_class="LocomotionSet" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://systems/unit_system/locomotion_clip.gd" id="1_6nq0i"]
 [ext_resource type="Script" path="res://systems/unit_system/locomotion_set.gd" id="2_0ods0"]
@@ -93,17 +93,60 @@ script = ExtResource("1_6nq0i")
 clip = &"Locomotion/run"
 loops = true
 length = 0.7
-root_positions = PackedVector3Array(0, 0, 0, -0.00330361, 0, 0.143667, -0.00660722, 0, 0.287334, -0.00991083, 0, 0.431001, -0.0132144, 0, 0.574668, -0.0165181, 0, 0.718335, -0.0198217, 0, 0.862002, -0.0231253, 0, 1.00567, -0.0264289, 0, 1.14934, -0.0297325, 0, 1.293, -0.0330361, 0, 1.43667, -0.0363397, 0, 1.58034, -0.0396433, 0, 1.724, -0.042947, 0, 1.86767, -0.0462506, 0, 2.01134, -0.0495542, 0, 2.15501, -0.0528578, 0, 2.29867, -0.0561614, 0, 2.44234, -0.059465, 0, 2.58601, -0.0627686, 0, 2.72967, -0.0660722, 0, 2.87334, -0.0693758, 0, 3.01701)
+root_positions = PackedVector3Array(0, 0, 0, 0, 0, 0.143705, 0, 0, 0.28741, 0, 0, 0.431115, 0, 0, 0.57482, 0, 0, 0.718525, 0, 0, 0.86223, 0, 0, 1.00594, 0, 0, 1.14964, 0, 0, 1.29335, 0, 0, 1.43705, 9.31323e-10, 0, 1.58075, 0, 0, 1.72446, 0, 0, 1.86817, 0, 0, 2.01187, 0, 0, 2.15558, 0, 0, 2.29928, 0, 0, 2.44299, 0, 0, 2.58669, 0, 0, 2.7304, 0, 0, 2.8741, 0, 0, 3.01781)
 root_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 enters_at = -1.0
 leaves_at = -1.0
-travel = 3.0178
+travel = 3.01781
 turn = 0.0
 speed = 4.31115
 strides = 1
-strikes = PackedFloat32Array(0.195341, 0.535021)
-left_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0.74893, 0.513697, 0.597406, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-right_plant = PackedFloat32Array(0.567398, 0.879214, 0.100445, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0.926867, 0.567389)
+strikes = PackedFloat32Array(0.195364, 0.534954)
+left_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0.748931, 0.513693, 0.597411, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+right_plant = PackedFloat32Array(0.567402, 0.879215, 0.100447, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0.926877, 0.567407)
+
+[sub_resource type="Resource" id="Resource_kfsay"]
+script = ExtResource("1_6nq0i")
+clip = &"Locomotion/crouch_idle"
+loops = true
+length = 2.5
+root_positions = PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+root_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+enters_at = -1.0
+leaves_at = -1.0
+travel = 0.0
+turn = 0.0
+speed = 0.0
+strides = 1
+strikes = PackedFloat32Array()
+left_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="Resource" id="Resource_1p57y"]
+script = ExtResource("1_6nq0i")
+clip = &"Locomotion/crouch_walk"
+loops = true
+length = 1.03333
+root_positions = PackedVector3Array(0, 0, 0, 0, 0, 0.0467642, 1.86265e-09, 0, 0.0935283, 0, 0, 0.140292, 0, 0, 0.187057, 1.86265e-09, 0, 0.233821, 0, 0, 0.280585, 0, 0, 0.327349, 0, 0, 0.374113, 0, 0, 0.420877, 0, 0, 0.467642, 0, 0, 0.514406, 1.86265e-09, 0, 0.56117, 0, 0, 0.607934, 0, 0, 0.654698, 1.86265e-09, 0, 0.701462, 0, 0, 0.748226, 0, 0, 0.794991, 1.86265e-09, 0, 0.841755, 0, 0, 0.888519, 0, 0, 0.935283, 0, 0, 0.982047, 0, 0, 1.02881, 0, 0, 1.07558, 0, 0, 1.12234, 1.86265e-09, 0, 1.1691, 0, 0, 1.21587, 0, 0, 1.26263, 1.86265e-09, 0, 1.3094, 0, 0, 1.35616, 0, 0, 1.40292, 1.86265e-09, 0, 1.44969)
+root_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+enters_at = -1.0
+leaves_at = -1.0
+travel = 1.44969
+turn = 0.0
+speed = 1.40292
+strides = 1
+strikes = PackedFloat32Array(0.225413, 0.755275)
+left_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 1, 0.996955, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.942609, 0.00111216, 0, 0, 0, 0, 0, 0, 0, 0)
+right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 0.958768, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.979874, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="Resource" id="Resource_e3c5u"]
+script = ExtResource("2_0ods0")
+simple = false
+idle = SubResource("Resource_kfsay")
+walk = SubResource("Resource_1p57y")
+walk_stops = Array[ExtResource("1_6nq0i")]([])
+jog_stops = Array[ExtResource("1_6nq0i")]([])
+turns = Array[ExtResource("1_6nq0i")]([])
 
 [sub_resource type="Resource" id="Resource_se2eg"]
 script = ExtResource("1_6nq0i")
@@ -173,7 +216,7 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array()
 right_plant = PackedFloat32Array()
 
-[sub_resource type="Resource" id="Resource_kfsay"]
+[sub_resource type="Resource" id="Resource_7yww7"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/turn_l90"
 loops = false
@@ -190,7 +233,7 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array(1, 1, 0.999891, 0.587603, 0, 0, 0, 0, 0, 0, 0, 0.332175, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.97539, 0.684191, 0.172223, 0, 0, 0, 0.758091, 1, 1, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_1p57y"]
+[sub_resource type="Resource" id="Resource_8brq0"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/turn_r90"
 loops = false
@@ -207,7 +250,7 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.997476, 0.877268, 0.699714, 0.170248, 0, 0, 0, 0, 0, 0, 0.199917, 1, 1, 1, 1, 1)
 right_plant = PackedFloat32Array(1, 1, 1, 0.783795, 0.317239, 0, 0, 0, 0, 0.00201127, 0.662612, 0.970063, 0.848158, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_e3c5u"]
+[sub_resource type="Resource" id="Resource_28a1h"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/turn_l180"
 loops = false
@@ -224,7 +267,7 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.81993, 0.534946, 0.123419, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.522114, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 right_plant = PackedFloat32Array(1, 0.997227, 0.57068, 0.33326, 0.229635, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656927, 0.963795, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.99154, 0.969976, 0.944366, 0.967002, 0.994244, 1, 1, 1, 0.772141, 0.158174, 0, 0, 0, 0, 0, 0, 0, 0.74132, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_7yww7"]
+[sub_resource type="Resource" id="Resource_bb0b5"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/turn_r180"
 loops = false
@@ -241,12 +284,12 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array(1, 0.951831, 0.784686, 0.769888, 0.649954, 0.178521, 0, 0, 0, 0, 0, 0, 0, 0.0612874, 0.851019, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.988975, 0.931378, 0.847651, 0.582998, 0.115858, 0, 0, 0, 0, 0, 0, 0, 0.559345, 1, 1, 1, 1)
 right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.999288, 1, 1, 0.775897, 0.245726, 0, 0, 0, 0, 0, 0, 0.109136, 0.744092, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_8brq0"]
+[sub_resource type="Resource" id="Resource_x3lvx"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/walk"
 loops = true
 length = 1.03333
-root_positions = PackedVector3Array(0, 0, 0, -0.0019225, 0, 0.0547539, -0.003845, 0, 0.109508, -0.0057675, 0, 0.164262, -0.00769, 0, 0.219016, -0.00961251, 0, 0.27377, -0.011535, 0, 0.328524, -0.0134575, 0, 0.383278, -0.01538, 0, 0.438031, -0.0173025, 0, 0.492785, -0.019225, 0, 0.547539, -0.0211475, 0, 0.602293, -0.02307, 0, 0.657047, -0.0249925, 0, 0.711801, -0.026915, 0, 0.766555, -0.0288375, 0, 0.821309, -0.03076, 0, 0.876063, -0.0326825, 0, 0.930817, -0.034605, 0, 0.985571, -0.0365275, 0, 1.04032, -0.03845, 0, 1.09508, -0.0403725, 0, 1.14983, -0.042295, 0, 1.20459, -0.0442175, 0, 1.25934, -0.04614, 0, 1.31409, -0.0480625, 0, 1.36885, -0.049985, 0, 1.4236, -0.0519075, 0, 1.47836, -0.05383, 0, 1.53311, -0.0557525, 0, 1.58786, -0.057675, 0, 1.64262, -0.0595975, 0, 1.69737)
+root_positions = PackedVector3Array(0, 0, 0, -1.86265e-09, 0, 0.0547877, 0, 0, 0.109575, 0, 0, 0.164363, 0, 0, 0.219151, 0, 0, 0.273938, 0, 0, 0.328726, 0, 0, 0.383514, -1.86265e-09, 0, 0.438301, 0, 0, 0.493089, -1.86265e-09, 0, 0.547877, 0, 0, 0.602664, 0, 0, 0.657452, 0, 0, 0.71224, 0, 0, 0.767027, 0, 0, 0.821815, 0, 0, 0.876603, -1.86265e-09, 0, 0.93139, 0, 0, 0.986178, 0, 0, 1.04097, 0, 0, 1.09575, 0, 0, 1.15054, 0, 0, 1.20533, 0, 0, 1.26012, -1.86265e-09, 0, 1.3149, 0, 0, 1.36969, -1.86265e-09, 0, 1.42448, 0, 0, 1.47927, 0, 0, 1.53405, 0, 0, 1.58884, 0, 0, 1.64363, 0, 0, 1.69842)
 root_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 enters_at = -1.0
 leaves_at = -1.0
@@ -254,11 +297,11 @@ travel = 1.69842
 turn = 0.0
 speed = 1.64363
 strides = 1
-strikes = PackedFloat32Array(0.189006, 0.732187)
-left_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.0984863, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.713558, 0, 0, 0, 0, 0, 0, 0, 0)
-right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 0.0778122, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.964858, 1, 1, 1, 1, 1, 1, 1)
+strikes = PackedFloat32Array(0.189192, 0.732004)
+left_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.0984851, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.71356, 0, 0, 0, 0, 0, 0, 0, 0)
+right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 0.0778106, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.964863, 1, 1, 1, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_28a1h"]
+[sub_resource type="Resource" id="Resource_gjarr"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/walk_start"
 loops = false
@@ -275,7 +318,7 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.98638, 0.467141, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.102008, 0.810349, 0.980478, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.952698, 0.0372532, 0, 0, 0, 0, 0, 0, 0, 0)
 right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.919731, 0.402538, 0.00590503, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.478186, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.770526, 0.0342555, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.588296, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_bb0b5"]
+[sub_resource type="Resource" id="Resource_aqueo"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/walk_stop_a"
 loops = false
@@ -292,7 +335,7 @@ strikes = PackedFloat32Array()
 left_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.310831, 0.613658, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.998983, 0.965838, 0.936284, 0.686739, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.189784, 0.81669, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 right_plant = PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.0813371, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.00283659, 0.268107, 0.738375, 0.981488, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
-[sub_resource type="Resource" id="Resource_x3lvx"]
+[sub_resource type="Resource" id="Resource_fgu2c"]
 script = ExtResource("1_6nq0i")
 clip = &"Locomotion/walk_stop_b"
 loops = false
@@ -313,15 +356,16 @@ right_plant = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.310817, 0.613628, 1, 
 script = ExtResource("2_0ods0")
 simple = true
 idle = SubResource("Resource_6nq0i")
-walk = SubResource("Resource_8brq0")
+walk = SubResource("Resource_x3lvx")
 jog = SubResource("Resource_0ods0")
 run = SubResource("Resource_1fo51")
 jog_start = SubResource("Resource_ee2f0")
-walk_start = SubResource("Resource_28a1h")
-walk_stops = Array[ExtResource("1_6nq0i")]([SubResource("Resource_bb0b5"), SubResource("Resource_x3lvx")])
+walk_start = SubResource("Resource_gjarr")
+walk_stops = Array[ExtResource("1_6nq0i")]([SubResource("Resource_aqueo"), SubResource("Resource_fgu2c")])
 jog_stops = Array[ExtResource("1_6nq0i")]([SubResource("Resource_1uvrb"), SubResource("Resource_ayd58")])
-turns = Array[ExtResource("1_6nq0i")]([SubResource("Resource_kfsay"), SubResource("Resource_1p57y"), SubResource("Resource_e3c5u"), SubResource("Resource_7yww7")])
+turns = Array[ExtResource("1_6nq0i")]([SubResource("Resource_7yww7"), SubResource("Resource_8brq0"), SubResource("Resource_28a1h"), SubResource("Resource_bb0b5")])
 turn_loop_left_in = SubResource("Resource_fi56c")
 turn_loop_left = SubResource("Resource_se2eg")
 turn_loop_right_in = SubResource("Resource_mstes")
 turn_loop_right = SubResource("Resource_7bxqg")
+sneak = SubResource("Resource_e3c5u")

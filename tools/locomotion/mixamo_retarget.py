@@ -135,6 +135,22 @@ if DUEL:
         for i in range(1, n + 1):
             CLIPS["ss_%s_%d" % (stem, i)] = (SS + stem + ("" if i == 1 else " (%d)" % i), False)
 
+# CROUCH=1: the crouch takes for sneaking (LocomotionSet.sneak) into their own
+# glb, for review and for land_mixamo.gd's crouch landing. From
+# D:/ai_motion/mixamo/crouch (FBX Without Skin, 30 fps, In Place OFF: the
+# landing takes a walk's speed from how far its hips travel).
+CROUCH = os.environ.get("CROUCH") == "1"
+if CROUCH:
+    OUT = os.path.join(HERE, "takes", "mixamo_crouch.glb")
+    C = os.environ.get("CROUCH_DIR", "D:/ai_motion/mixamo/crouch/")
+    CLIPS = {"crouch_idle_a": (C + "Crouch Idle", False),
+             "crouch_idle_b": (C + "Crouching Idle", False),
+             "crouch_walk_a": (C + "Crouched Walking", False),
+             "crouch_walk_b": (C + "Crouch Walk Forward", False),
+             "crouch_walk_c": (C + "Sneak Walk", False),
+             "crouch_down": (C + "Stand To Crouch", False),
+             "crouch_up": (C + "Crouch To Standing Idle", False)}
+
 P = "mixamorig:"
 # the child that sets a bone's direction where it has several (or none, in the target)
 AIM = {"Hips": "Spine", "Spine2": "Neck", "LeftHand": "LeftHandMiddle1", "RightHand": "RightHandMiddle1",

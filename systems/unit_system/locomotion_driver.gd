@@ -8,6 +8,12 @@ extends RefCounted
 ## Owned by the unit system (docs/systems/unit.md, "Locomotion"). Every
 ## method here is a no-op: a driver overrides what it does.
 
+## Seconds the body takes to crouch or stand (sneaking on or off): the
+## hips drop or rise ~0.4 m, so the stance blend's 0.15 s snaps. Stood, and
+## under way in SimpleLocomotion; UnitLocomotion (unused by the humanoid)
+## hands over at its own blends.
+const CROUCH_BLEND := 0.4
+
 ## Held (ClickRouter's hold-to-move): the orders are steering, not
 ## destinations (ground_click_target.gd sets it while the button is down).
 var held: bool = false:
@@ -36,6 +42,11 @@ func idle_clip() -> String:
 ## spot; "" for none.
 func turn_loop(_left: bool) -> String:
 	return ""
+
+
+## The unit began or stopped sneaking: on, the set's crouch is shown.
+func crouch(_on: bool) -> void:
+	pass
 
 
 ## Whether a move is under way that this drives (UnitMovement asks travel()).

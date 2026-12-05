@@ -250,7 +250,7 @@ func _ready() -> void:
 	playback = BodyAnimationTree.attach(animation_player)
 	if _locomotion_set:
 		if _locomotion_set.simple:
-			locomotion = SimpleLocomotion.new(unit, playback, _locomotion_set)
+			locomotion = SimpleLocomotion.new(unit, playback, _locomotion_set, animation_player.get_parent() as Node3D)
 		else:
 			locomotion = UnitLocomotion.new(unit, playback, _locomotion_set, animation_player.get_parent() as Node3D)
 		locomotion.rest = _rest_in_own
@@ -271,6 +271,7 @@ func _ready() -> void:
 	unit.took_off.connect(_on_took_off)
 	unit.touched_down.connect(_on_touched_down)
 	unit.facing_swung.connect(_on_facing_swung)
+	unit.sneaking_changed.connect(_on_sneaking_changed)
 	playback.animation_finished.connect(_on_animation_finished)
 	_weapons = unit.get_node_or_null("UnitWeapons") as UnitWeapons
 	if _weapons:
@@ -714,6 +715,9 @@ func _idle() -> String:
 	var stance: String = _clip(_stance) if not _aloft else ""
 	if stance != "" and animation_player.has_animation(stance):
 		return stance
+	# The locomotion set's idle, which is its crouch's while sneaking.
+	if locomotion and locomotion.idle_clip() != "":
+		return locomotion.idle_clip()
 	return idle_animation
 
 
@@ -730,6 +734,22 @@ func _on_stance_changed(stance: StringName) -> void:
 	var showing_idle: bool = String(playback.current_animation) == was_idle
 	if showing_idle and was_idle != _idle() and not unit.is_moving() and _active_sequence == null:
 		_play(_idle(), stance_blend_time)
+
+
+## Sneaking on or off: locomotion takes its crouch set (or the standing
+## one), and a unit standing in its idle crouches into the other at once,
+## as a stance change shifts it.
+func _on_sneaking_changed(_u: Unit) -> void:
+	var was_idle: String = _idle()
+	if locomotion:
+		locomotion.crouch(unit.is_sneaking())
+	if _cutscene_claimed or unit.posed_status or not unit.is_alive():
+		return
+	if _base_animation == was_idle:
+		_base_animation = _idle()
+	var showing_idle: bool = String(playback.current_animation) == was_idle
+	if showing_idle and was_idle != _idle() and not unit.is_moving() and _active_sequence == null:
+		_play(_idle(), LocomotionDriver.CROUCH_BLEND)
 
 
 ## What the ladder is showing: 1 climbing up, -1 down, 2 over the top

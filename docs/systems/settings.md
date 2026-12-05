@@ -26,7 +26,7 @@ GameSettings owns the player's preferences: key bindings, master and music volum
 
 ## Rebindable actions
 `ACTIONS` (:22) lists the actions the Controls tab shows, as `[action, label, group]` rows. An action not in that list is not shown and is never saved. Each action shows `KEYS_PER_ACTION` (2) key slots.
-- **Gameplay keys are actions, never keycodes.** R (make camp) is `make_camp` (rest_key.gd); M (delay turn) is `delay_turn` (delay_turn_button.gd); the hotbar keys are `hotbar_1`..`hotbar_10` (1-0), and Shift on any of them reaches the next ten slots (dock.gd).
+- **Gameplay keys are actions, never keycodes.** R (make camp) is `make_camp` (rest_key.gd); M (delay turn) is `delay_turn` (delay_turn_button.gd); X (sneak) is `toggle_sneak` and Z (show sneak cones) `show_sneak_cones` (selection_manager.gd, vision_cones.gd); the hotbar keys are `hotbar_1`..`hotbar_10` (1-0), and Shift on any of them reaches the next ten slots (dock.gd).
 - **Rebinding.** Click a slot, then press a key. Esc cancels. A modifier pressed alone binds itself; any other key binds with the Shift/Ctrl/Alt held (`SettingsPanel.captured_key`). Right click clears a slot.
 - **Clashes are allowed and shown.** A key bound to two actions fires both; the row shows "Also: <other action>" in red (`also_bound`). Nothing is unbound for the player.
 - **Mouse and joypad events** on an action are kept as they are. Only key events are rebound and saved.

@@ -212,11 +212,16 @@ func _can_restore(unit, context: WorldContext) -> bool:
 ## exact_match on both, because a plain Tab action also matches Shift+Tab
 ## under Godot's default (inclusive) modifier matching.
 ##
-## F (swap_weapon_set) is handled here too, under the same gates, since it
-## acts on the selection — see swap_selected_weapon_sets.
+## F (swap_weapon_set) and X (toggle_sneak) are handled here too, under
+## the same gates, since they act on the selection — see
+## swap_selected_weapon_sets and toggle_selected_sneaking.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("swap_weapon_set", false, true):
 		if UIStack.can_open() and CameraDirector.has_control() and swap_selected_weapon_sets():
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("toggle_sneak", false, true):
+		if UIStack.can_open() and CameraDirector.has_control() and toggle_selected_sneaking():
 			get_viewport().set_input_as_handled()
 		return
 	var step: int = 0
@@ -243,6 +248,23 @@ func swap_selected_weapon_sets() -> bool:
 			unit.swap_weapon_set()
 			swapped = true
 	return swapped
+
+
+## X: BG3's Sneak toggle for the selection, out of a fight (a unit that
+## went into a fight sneaking may still stand up). If any selected unit that
+## can sneak is standing, they all sneak; else they all stand.
+## Returns whether anyone changed.
+func toggle_selected_sneaking() -> bool:
+	var units: Array[Unit] = []
+	for unit in selected_units:
+		if is_instance_valid(unit) and unit.is_commandable() and (not unit.in_combat() or unit.is_sneaking()):
+			units.append(unit)
+	if units.is_empty():
+		return false
+	var on: bool = units.any(func(u: Unit) -> bool: return not u.is_sneaking())
+	for unit in units:
+		unit.sneaking = on
+	return true
 
 
 ## Selects the next (step 1) or previous (step -1) party member after the

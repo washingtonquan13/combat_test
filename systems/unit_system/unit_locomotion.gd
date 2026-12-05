@@ -154,6 +154,9 @@ var state: State = State.OFF
 var _unit: Unit
 var _playback: BodyAnimationTree
 var _set: LocomotionSet
+## The set the unit was made with; _set is its crouch (`sneak`) while the
+## unit sneaks.
+var _standing: LocomotionSet
 ## The body node leaned (the model's glb root), and its own place.
 var _body: Node3D
 var _body_rest := Transform3D.IDENTITY
@@ -216,6 +219,7 @@ func _init(unit: Unit, playback: BodyAnimationTree, set: LocomotionSet, body: No
 	_unit = unit
 	_playback = playback
 	_set = set
+	_standing = set
 	_body = body
 	if _body:
 		_body_rest = _body.transform
@@ -240,6 +244,24 @@ func idle_clip() -> String:
 func turn_loop(left: bool) -> String:
 	var clip: LocomotionClip = _set.turn_loop_left if left else _set.turn_loop_right
 	return String(clip.clip) if clip else ""
+
+
+## Sneaking on or off: the crouch set is taken, or the standing one again
+## (UnitAnimator shifts a showing idle). Under way, the unit goes straight
+## onto the other walk on the frame whose legs match, and eases to its
+## speed; a stop or a turn in place plays out and settles into the new
+## idle. A set with no crouch stands throughout.
+func crouch(on: bool) -> void:
+	var want: LocomotionSet = _standing.sneak if on and _standing.sneak else _standing
+	if want == _set:
+		return
+	_set = want
+	var from: StringName = _playback.current_animation
+	# Only a locomotion clip is swapped: a climb showing under way keeps on.
+	if (state == State.STARTING or state == State.MOVING) and String(from).begins_with("Locomotion/"):
+		var at: float = _clip_t if state == State.STARTING else _playback.current_animation_position
+		_take_gait(false)
+		_play_loop(_loop, from, at)
 
 
 ## Whether a move is under way that this drives.
