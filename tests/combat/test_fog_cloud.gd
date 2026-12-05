@@ -50,7 +50,7 @@ func run() -> void:
 	check("stepping out takes Blinded off", not target.has_status(blinded))
 
 	for _i in cloud.duration_rounds:
-		SurfaceManager._on_quiet_round()
+		SurfaceManager._on_quiet_round(context)
 	check("with no fight, it runs out after its rounds", SurfaceManager._clouds_for(context).is_empty())
 
 	var dark: Surface = (DARKNESS.effects[0] as SpawnSurfaceEffect).surface

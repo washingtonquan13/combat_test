@@ -71,7 +71,7 @@ func _run() -> void:
 	await _wait(1.5)
 	# Real quiet rounds have ticked meanwhile too: step only until it's out.
 	while not SurfaceManager.cloud_grid.is_empty():
-		SurfaceManager._on_quiet_round()
+		SurfaceManager._on_quiet_round(WorldManager.context())
 	await _wait(2.0)
 	_check("the wall has run out", SurfaceManager.cloud_grid.is_empty())
 	var left: Surface = SurfaceManager.surface_at(middle, WorldManager.context())

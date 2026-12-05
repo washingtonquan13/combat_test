@@ -70,7 +70,7 @@ func _run() -> void:
 	_say("Out of combat a round is 6 s: 10 rounds later...")
 	await _wait(1.5)
 	for _i in SurfaceManager.cloud_grid.cells.values()[0].rounds:
-		SurfaceManager._on_quiet_round()
+		SurfaceManager._on_quiet_round(WorldManager.context())
 	await _wait(4.0)
 	_check("it has run out", SurfaceManager.cloud_grid.is_empty())
 	_say("...it has run out")
