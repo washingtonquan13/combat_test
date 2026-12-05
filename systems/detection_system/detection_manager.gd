@@ -46,10 +46,11 @@ const SCAN_INTERVAL: float = 0.2
 ## brings people running while one across the map does not.
 const HEARING_RADIUS: float = 22.0
 
-## Obstruction mask for the sight raycast — the same one every targeting
-## class uses, so detection and shooting agree about what counts as a
-## wall. The ray leaves the observer's own eye (CharacterModel.Anchor.EYE),
-## not a fixed 1.5 m: a dragon looks over a wall a man can't.
+## Obstruction mask for the sight raycast: targeting's layer, read by the
+## sight rules (SightTags, _sight_blockers), so a movable crate is looked
+## past (BG3: stacked crates are cover, never a blind). The ray leaves the
+## observer's own eye (CharacterModel.Anchor.EYE), not a fixed 1.5 m: a
+## dragon looks over a wall a man can't.
 const OBSTRUCTION_MASK: int = 1
 
 ## Emitted whenever a unit's awareness escalates, for UI and debugging.
@@ -223,7 +224,7 @@ func _spots(observer: Unit, subject: Unit, eye: Vector3, assume_sneaking: bool =
 	if not _within_cone(observer, subject):
 		return false
 
-	if not LineOfSight.has_clear_shot_from(observer, eye, subject, OBSTRUCTION_MASK):
+	if not LineOfSight.can_see_from(observer, eye, subject, OBSTRUCTION_MASK, _sight_blockers(observer)):
 		return false
 
 	var obscurity: UnitAwareness.Obscurity = obscurity_for(observer, subject)
@@ -426,3 +427,20 @@ func _on_round_passed(context: WorldContext) -> void:
 	for unit in UnitQuery.living_units(get_tree()):
 		if WorldManager.context_for(unit) == context:
 			unit.awareness().hidden_from.clear()
+
+
+## SightTags blocker boxes, gathered once a frame per world (_sight_blockers).
+var _blockers: Dictionary = {}
+var _blockers_frame: int = -1
+
+
+func _sight_blockers(observer: Unit) -> Array[AABB]:
+	var frame: int = Engine.get_process_frames()
+	if frame != _blockers_frame:
+		_blockers.clear()
+		_blockers_frame = frame
+	var world: World3D = observer.get_world_3d()
+	if not _blockers.has(world):
+		var boxes: Array[AABB] = SightTags.blocker_boxes(get_tree(), world)
+		_blockers[world] = boxes
+	return _blockers[world]

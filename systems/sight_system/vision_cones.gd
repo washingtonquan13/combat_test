@@ -441,8 +441,10 @@ func _make_eye() -> Dictionary:
 	# Left out of the eye's picture, because detection's line of sight
 	# (physics) ignores them too: units (a body casts no cone shadow, and
 	# the NPC's own head would blind its eye), plants that never hide
-	# anyone (grass, ferns, bushes), and the x-ray's capture layer.
-	camera.cull_mask = 0xFFFFF & ~TINT_LAYER \
+	# anyone (grass, ferns, bushes), props tagged see-through (movable
+	# crates and barrels, SightTags.EYES_SKIP_LAYER), and the x-ray's
+	# capture layer.
+	camera.cull_mask = 0xFFFFF & ~TINT_LAYER & ~SightTags.EYES_SKIP_LAYER \
 			& ~(1 << (Unit.RENDER_LAYER - 1)) \
 			& ~(1 << (XRaySilhouettes.SEE_THROUGH_LAYER - 1)) \
 			& ~(1 << (XRaySilhouettes.CAPTURE_LAYER - 1))

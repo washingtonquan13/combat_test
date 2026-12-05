@@ -298,14 +298,9 @@ func _camp() -> void:
 			["TentSouthEast", Vector3(8.5, 0, 3.5), 270.0]]:
 		seed += 1
 		_prop(camp, row[0], row[1], Vector3(3.2, 2.4, 3.2), g.tent(Vector3(3.2, 2.4, 3.2), row[2], seed))
-	for row in [
-			["CratesGate", Vector3(4.6, 0, -11.0), Vector3(1.2, 1.2, 2.2)],
-			["CrateGate", Vector3(6.2, 0, -10.6), Vector3(1.0, 1.0, 1.0)],
-			["CratesStore", Vector3(-10.6, 0, 10.8), Vector3(1.2, 1.2, 2.2)],
-			["CrateStore", Vector3(-12.0, 0, 9.4), Vector3(1.0, 1.0, 1.0)],
-			["CrateFire", Vector3(-3.2, 0, 2.6), Vector3(0.9, 0.8, 0.9)]]:
-		seed += 1
-		_prop(camp, row[0], row[1], row[2], g.crate(row[2], seed))
+	# No crates here: the camp's crates are movable crate props
+	# (props/crate.tscn) placed in goblin_quarry.tscn, so they can be
+	# moved, looted and broken, and never block an eye (MovableProp).
 	_prop(camp, "Cart", Vector3(10.4, 0, 10.2), Vector3(2.0, 1.2, 3.0), g.cart(Vector3(2.0, 1.2, 3.0), 230))
 	_prop(camp, "Rack", Vector3(3.8, 0, 9.0), Vector3(5.0, 1.0, 0.3), g.fence(Vector3(5.0, 1.0, 0.3), 231))
 

@@ -88,6 +88,24 @@ func _blocked_by_geometry() -> void:
 	# see each other for reasons that look nothing like the actual cause.
 	_root.remove_child(wall)
 	wall.queue_free()
+
+	# BG3: the same wall built as a movable prop (crates stacked up) is
+	# looked past. Shots still stop at it; the eye doesn't.
+	var crates := MovableProp.new()
+	var crate_shape := CollisionShape3D.new()
+	crate_shape.shape = box
+	crates.add_child(crate_shape)
+	_root.add_child(crates)
+	crates.global_position = Vector3(0.0, 2.0, -3.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	watcher.awareness().reset()
+	check("notices through a wall of movable crates",
+		_sweep_until_aware(watcher, hidden), "still blind")
+	check("but has no clear shot through them",
+		not LineOfSight.has_clear_shot(watcher, hidden), "shot passes")
+	_root.remove_child(crates)
+	crates.queue_free()
 	await get_tree().physics_frame
 	free_spawned()
 

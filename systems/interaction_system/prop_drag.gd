@@ -89,12 +89,16 @@ func _ready() -> void:
 		ghost.transform = mesh_instance.transform
 		ghost.material_override = _ghost_material
 		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The prop's own layers, so the sneak cones' eyes skip the preview
+		# as they skip the prop (SightTags.mark_see_through).
+		ghost.layers = mesh_instance.layers
 		add_child(ghost)
 		var shell := MeshInstance3D.new()
 		shell.mesh = mesh_instance.mesh
 		shell.transform = mesh_instance.transform.scaled_local(Vector3.ONE * OUTLINE_SCALE)
 		shell.material_override = _outline
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shell.layers = mesh_instance.layers
 		add_child(shell)
 	_arc = PathTube.new()
 	_arc.fade_start = 0.3

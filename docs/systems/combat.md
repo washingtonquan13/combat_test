@@ -82,7 +82,7 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
 - `WorldManager` contexts and focus (combat_manager.gd:69-108, 446-457).
 - `WorldContext.dispose` finishes encounters (world_context.gd:88-92).
 - `UnitQuery.living_units` is used by aggro pull, `AGGRO_PULL_RADIUS` 10 (combat_manager.gd:59, 160-173).
-- `LineOfSight.has_clear_shot` (line_of_sight.gd) and `SuccessRoll` (success_roll.gd) are static helpers that combat and detection share. `LineOfSight.can_see` is the same trace by the sight rules (designer sight tags, see sight.md); only the sight mask asks it.
+- `LineOfSight.has_clear_shot` (line_of_sight.gd) and `SuccessRoll` (success_roll.gd) are static helpers that combat and detection share. `LineOfSight.can_see` is the same trace by the sight rules (designer sight tags, see sight.md; a MovableProp is looked past); the sight mask asks it, and detection asks `can_see_from` (the same, from an eye already found). Targeting and shots use `has_clear_shot` only.
   - Units share physics layer 1 with walls. The LoS ray steps past any Unit it meets, so only the environment blocks a shot. Before this, every unit in the way blocked it.
 
 ## Assumptions and invariants

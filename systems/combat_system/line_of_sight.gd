@@ -70,17 +70,18 @@ static func has_clear_shot(
 ## sight rules (SightTags) rather than the shot's. A collider tagged
 ## see-through is looked past, and a prop tagged as blocking sight stops
 ## the eye even where a shot would pass. What hides units in the dark
-## (SightMask); targeting and detection still ask has_clear_shot.
+## (SightMask) and what detection asks (can_see_from); targeting still
+## asks has_clear_shot.
 static func can_see(attacker: Unit, target: Unit, obstruction_mask: int = 1) -> bool:
 	var blockers := SightTags.blocker_boxes(attacker.get_tree(), attacker.get_world_3d())
 	return _first_visible(attacker, shot_from(attacker), target, obstruction_mask, blockers) != null
 
 
-## has_clear_shot from an eye already found - for a caller asking about
-## many targets from one attacker (a detection sweep), where reading a
-## bone-held EYE anchor per pair is the cost.
-static func has_clear_shot_from(attacker: Unit, from: Vector3, target: Unit, obstruction_mask: int = 1) -> bool:
-	return _first_visible(attacker, from, target, obstruction_mask) != null
+## can_see from an eye already found, with the SightTags blocker boxes
+## already gathered - for a detection sweep, which asks this for many
+## pairs and should not walk the BLOCKS group for each one.
+static func can_see_from(attacker: Unit, from: Vector3, target: Unit, obstruction_mask: int, sight_blockers: Array[AABB]) -> bool:
+	return _first_visible(attacker, from, target, obstruction_mask, sight_blockers) != null
 
 
 ## The first of target's sight points with a clear line from from, or null.

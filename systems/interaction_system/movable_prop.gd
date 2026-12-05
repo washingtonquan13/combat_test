@@ -61,6 +61,12 @@ var in_flight: bool = false
 var _landing: Transform3D
 
 
+## BG3: a crate, barrel or chest you can move never blocks an enemy's eye,
+## even stacked into a wall. Shots and movement still stop at it.
+func _ready() -> void:
+	SightTags.mark_see_through(self)
+
+
 ## Why mover can't pick this up, or "" when they can.
 func refusal_for(mover: Unit) -> String:
 	if mover == null:

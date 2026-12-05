@@ -16,10 +16,25 @@ extends RefCounted
 ## never disagree about a tagged prop.
 
 const SEE_THROUGH := &"sight_see_through"
+## Render layer 14: meshes the vision cones' eye cameras leave out
+## (VisionCones), so a see-through prop casts no cone shadow either. No
+## other camera or light culls it (they keep every layer), so the meshes
+## still show; a camera that keeps only layer 1 would miss them.
+const EYES_SKIP_LAYER: int = 1 << 13
 const BLOCKS := &"sight_blocks"
 ## A blocker is at least this tall from its bottom, so a hedge tagged as
 ## blocking hides a man behind it, as the designer meant.
 const MIN_BLOCK_HEIGHT := 2.5
+
+
+## Tags prop see-through for sight everywhere: detection and the party's
+## sight grid look past its colliders, and its meshes move to
+## EYES_SKIP_LAYER so the cone pictures look past it too. Shots and
+## movement are untouched. A mesh added to the prop later is not moved.
+static func mark_see_through(prop: Node) -> void:
+	prop.add_to_group(SEE_THROUGH)
+	for node in prop.find_children("*", "VisualInstance3D", true, false):
+		(node as VisualInstance3D).layers = EYES_SKIP_LAYER
 
 
 ## Whether node, or a node it hangs under, is tagged see-through.

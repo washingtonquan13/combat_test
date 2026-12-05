@@ -1,4 +1,4 @@
-[gd_scene load_steps=119 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=113 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -34,9 +34,6 @@
 [ext_resource type="Script" uid="uid://c56l4crul5ds" path="res://systems/demon_system/unit_definition.gd" id="49_rf0o1"]
 [ext_resource type="Script" uid="uid://2l5kece6i6sd" path="res://systems/party_system/party_skill_record.gd" id="50_h3778"]
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/cart.res" id="p_cart"]
-[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/crate.res" id="p_crate"]
-[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/crates_3.res" id="p_crates_3"]
-[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/crate_2.res" id="p_crate_2"]
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/fence.res" id="p_fence"]
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/house_east.res" id="p_house_east"]
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/house_east_back.res" id="p_house_east_back"]
@@ -213,13 +210,6 @@ size = Vector3(3, 2.2, 3)
 
 [sub_resource type="BoxShape3D" id="Shape_20"]
 size = Vector3(3, 2.2, 3)
-
-[sub_resource type="BoxShape3D" id="Shape_22"]
-
-[sub_resource type="BoxShape3D" id="Shape_23"]
-
-[sub_resource type="BoxShape3D" id="Shape_24"]
-size = Vector3(1.2, 1.2, 2.2)
 
 [sub_resource type="Resource" id="Resource_raids_resolved"]
 script = ExtResource("22_flag")
@@ -635,33 +625,6 @@ mesh = ExtResource("p_tent_east")
 [node name="Collision" type="CollisionShape3D" parent="LevelGeometry/Camp/TentEast"]
 shape = SubResource("Shape_20")
 
-[node name="Crate" type="StaticBody3D" parent="LevelGeometry/Camp"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, -5.5753, -41)
-
-[node name="Mesh" type="MeshInstance3D" parent="LevelGeometry/Camp/Crate"]
-mesh = ExtResource("p_crate")
-
-[node name="Collision" type="CollisionShape3D" parent="LevelGeometry/Camp/Crate"]
-shape = SubResource("Shape_22")
-
-[node name="Crate2" type="StaticBody3D" parent="LevelGeometry/Camp"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, -5.5865, -41.3)
-
-[node name="Mesh" type="MeshInstance3D" parent="LevelGeometry/Camp/Crate2"]
-mesh = ExtResource("p_crate_2")
-
-[node name="Collision" type="CollisionShape3D" parent="LevelGeometry/Camp/Crate2"]
-shape = SubResource("Shape_23")
-
-[node name="Crates3" type="StaticBody3D" parent="LevelGeometry/Camp"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, -5.5536, -42)
-
-[node name="Mesh" type="MeshInstance3D" parent="LevelGeometry/Camp/Crates3"]
-mesh = ExtResource("p_crates_3")
-
-[node name="Collision" type="CollisionShape3D" parent="LevelGeometry/Camp/Crates3"]
-shape = SubResource("Shape_24")
-
 [node name="Scared Townperson" parent="." instance=ExtResource("2_unit")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.0616, 20)
 definition = ExtResource("7_town")
@@ -740,6 +703,62 @@ persistent_id = &"quarry_box"
 [node name="QuarryCrate" parent="." instance=ExtResource("q_crate_prop")]
 transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 3.6, 0, 32.2)
 persistent_id = &"quarry_crate"
+
+[node name="CampCrate" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9903, 0, 0.1392, 0, 1, 0, -0.1392, 0, 0.9903, -3.5, -5.983, -41)
+persistent_id = &"quarry_camp_crate"
+
+[node name="CampCrate2" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9703, 0, -0.2419, 0, 1, 0, 0.2419, 0, 0.9703, -2.4, -5.973, -41.3)
+persistent_id = &"quarry_camp_crate_2"
+
+[node name="CampCrate3" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, -6.058, -42.45)
+persistent_id = &"quarry_camp_crate_3"
+
+[node name="CampCrate4" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9962, 0, 0.0872, 0, 1, 0, -0.0872, 0, 0.9962, 4, -6.07, -41.55)
+persistent_id = &"quarry_camp_crate_4"
+
+[node name="CampCrate5" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9848, 0, -0.1736, 0, 1, 0, 0.1736, 0, 0.9848, 4, -5.268, -42)
+persistent_id = &"quarry_camp_crate_5"
+
+[node name="RaidCrateGate" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70.6, 2.998, -17.55)
+persistent_id = &"raid_crate_gate"
+
+[node name="RaidCrateGate2" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9945, 0, 0.1045, 0, 1, 0, -0.1045, 0, 0.9945, 70.6, 3.001, -16.45)
+persistent_id = &"raid_crate_gate_2"
+
+[node name="RaidCrateGate3" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9877, 0, -0.1564, 0, 1, 0, 0.1564, 0, 0.9877, 70.6, 3.791, -17)
+persistent_id = &"raid_crate_gate_3"
+
+[node name="RaidCrateGate4" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9781, 0, 0.2079, 0, 1, 0, -0.2079, 0, 0.9781, 72.2, 3.001, -16.6)
+persistent_id = &"raid_crate_gate_4"
+
+[node name="RaidCrateStore" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.4, 3.007, 4.25)
+persistent_id = &"raid_crate_store"
+
+[node name="RaidCrateStore2" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9962, 0, -0.0872, 0, 1, 0, 0.0872, 0, 0.9962, 55.4, 2.994, 5.35)
+persistent_id = &"raid_crate_store_2"
+
+[node name="RaidCrateStore3" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9816, 0, 0.1908, 0, 1, 0, -0.1908, 0, 0.9816, 55.4, 3.797, 4.8)
+persistent_id = &"raid_crate_store_3"
+
+[node name="RaidCrateStore4" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9511, 0, -0.309, 0, 1, 0, 0.309, 0, 0.9511, 54, 2.972, 3.4)
+persistent_id = &"raid_crate_store_4"
+
+[node name="RaidCrateFire" parent="." instance=ExtResource("q_crate_prop")]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, 62.8, 2.995, -3.4)
+persistent_id = &"raid_crate_fire"
 
 [node name="QuarryBarrel" parent="." instance=ExtResource("q_barrel_prop")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0, 33.2)

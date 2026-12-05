@@ -2803,9 +2803,6 @@ func _build_props() -> void:
 		"LevelGeometry/Road/LowWall": g.low_wall(Vector3(5, 1, 0.5), 8),
 		"LevelGeometry/Camp/TentWest": g.tent(Vector3(3, 2.2, 3), 90, 9),
 		"LevelGeometry/Camp/TentEast": g.tent(Vector3(3, 2.2, 3), 0, 10),
-		"LevelGeometry/Camp/Crate": g.crate(Vector3(1, 1, 1), 11),
-		"LevelGeometry/Camp/Crate2": g.crate(Vector3(1, 1, 1), 12),
-		"LevelGeometry/Camp/Crates3": g.crate(Vector3(1.2, 1.2, 2.2), 13),
 	}
 	DirAccess.make_dir_recursive_absolute(OUT + "props")
 	# Materials first, saved once, so every prop mesh points at the same files.
@@ -2827,7 +2824,9 @@ func _patch_scene() -> void:
 		blocks.append(part if blocks.is_empty() else "[" + part)
 	var removed := ["LevelGeometry/Terrain", "LevelGeometry/Ramp", "LevelGeometry/Road/Strip", "LevelGeometry/Road/Boulder",
 			"LevelGeometry/Road/Boulder2", "LevelGeometry/Road/RimBoulder", "LevelGeometry/Road/RimBoulder2",
-			"LevelGeometry/Camp/Campfire", "LevelGeometry/Camp/Boulder"]
+			"LevelGeometry/Camp/Campfire", "LevelGeometry/Camp/Boulder",
+			# Movable crate props stand here instead (goblin_quarry.tscn).
+			"LevelGeometry/Camp/Crate", "LevelGeometry/Camp/Crate2", "LevelGeometry/Camp/Crates3"]
 	var kept: Array[String] = []
 	var ladder_base_y := _gy(LADDER_BASE.x, LADDER_BASE.y)
 	for block in blocks:
