@@ -1,4 +1,4 @@
-[gd_scene load_steps=113 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=118 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -56,6 +56,11 @@
 [ext_resource type="PackedScene" path="res://systems/lock_system/locked_chest.tscn" id="q_locked_chest"]
 [ext_resource type="PackedScene" path="res://systems/terminal_system/exam_terminal.tscn" id="q_exam_terminal"]
 [ext_resource type="Script" path="res://systems/sight_system/sight_mask.gd" id="q_sight"]
+[ext_resource type="Script" path="res://systems/routine_system/patrol_routine.gd" id="r_patrol"]
+[ext_resource type="Script" path="res://systems/routine_system/routine_stop.gd" id="r_stop"]
+[ext_resource type="Script" path="res://systems/routine_system/post_routine.gd" id="r_post"]
+[ext_resource type="Script" path="res://systems/routine_system/wander_routine.gd" id="r_wander"]
+[ext_resource type="Script" path="res://systems/routine_system/banter_group.gd" id="r_banter"]
 
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
@@ -847,7 +852,7 @@ definition = ExtResource("7_town")
 persistent_id = &"goblin_quarry_camper_fire"
 
 [node name="CamperTent" parent="." instance=ExtResource("2_unit")]
-transform = Transform3D(-0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, -0.1736, 72.2, 3.0364, -2)
+transform = Transform3D(-0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, -0.1736, 71.5, 3.0364, -2)
 definition = ExtResource("7_town")
 persistent_id = &"goblin_quarry_camper_tent"
 
@@ -997,6 +1002,115 @@ libraries = {
 script = ExtResource("q_sight")
 mode = 3
 darken_floor = false
+
+[node name="Routines" type="Node3D" parent="."]
+
+[node name="WatchmanWander" type="Node3D" parent="Routines"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.8, -2.56, -2)
+script = ExtResource("r_wander")
+radius = 2.5
+idle_clips = PackedStringArray("", "UAL2_Standard/Idle_FoldArms")
+unit_path = NodePath("../../Watchman")
+until_flag = &"goblin_camp.ambush_played"
+
+[node name="RoguePatrol" type="Node3D" parent="Routines"]
+script = ExtResource("r_patrol")
+ping_pong = true
+unit_path = NodePath("../../GoblinRogue")
+until_flag = &"goblin_camp.ambush_played"
+
+[node name="A" type="Marker3D" parent="Routines/RoguePatrol"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, -5.96, -45.5)
+script = ExtResource("r_stop")
+wait_min = 4.0
+wait_max = 7.0
+
+[node name="B" type="Marker3D" parent="Routines/RoguePatrol"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5, -5.96, -48.5)
+script = ExtResource("r_stop")
+wait_min = 3.0
+wait_max = 5.0
+
+[node name="HobgoblinPost" type="Node3D" parent="Routines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -5.99, -46)
+script = ExtResource("r_post")
+clip = "UAL2_Standard/Idle_FoldArms"
+unit_path = NodePath("../../Hobgoblin")
+until_flag = &"goblin_camp.ambush_played"
+
+[node name="ShamanWander" type="Node3D" parent="Routines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.94, -57.5)
+script = ExtResource("r_wander")
+radius = 2.0
+unit_path = NodePath("../../GoblinShaman")
+until_flag = &"goblin_camp.ambush_played"
+
+[node name="GoblinBanter" type="Node3D" parent="Routines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5.96, -46)
+script = ExtResource("r_banter")
+speakers = Array[NodePath]([NodePath("../../Hobgoblin"), NodePath("../../GoblinRogue")])
+lines = PackedStringArray("1: Rocks. Rocks and more rocks. You said there'd be loot.", "2: There is loot. Up the hill, behind the fence, with the soft ones.", "1: Then why are we down here?", "2: Because you ate the scout.")
+radius = 18.0
+once = true
+until_flag = &"goblin_camp.ambush_played"
+
+[node name="LookoutPost" type="Node3D" parent="Routines"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 62.6, 5.2, -20.1)
+script = ExtResource("r_post")
+clip = "UAL2_Standard/Idle_FoldArms"
+unit_path = NodePath("../../Lookout")
+until_flag = &"goblin_raid.begun"
+
+[node name="GatePatrol" type="Node3D" parent="Routines"]
+script = ExtResource("r_patrol")
+ping_pong = true
+unit_path = NodePath("../../GuardGate")
+until_flag = &"goblin_raid.begun"
+
+[node name="Gate" type="Marker3D" parent="Routines/GatePatrol"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66.4, 3.06, -18)
+script = ExtResource("r_stop")
+wait_min = 6.0
+wait_max = 10.0
+clip = "UAL2_Standard/Idle_FoldArms"
+
+[node name="Yard" type="Marker3D" parent="Routines/GatePatrol"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 68.6, 3.06, -12.5)
+script = ExtResource("r_stop")
+wait_min = 3.0
+wait_max = 5.0
+
+[node name="FirePost" type="Node3D" parent="Routines"]
+transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, 64.2, 3.0565, -8.6)
+script = ExtResource("r_post")
+clip = "UAL2_Standard/Idle_FoldArms"
+unit_path = NodePath("../../GuardFire")
+until_flag = &"goblin_raid.begun"
+
+[node name="CamperFirePost" type="Node3D" parent="Routines"]
+transform = Transform3D(-0.9397, 0, -0.342, 0, 1, 0, 0.342, 0, -0.9397, 67.4, 3.0564, -5.6)
+script = ExtResource("r_post")
+clip = "Crouch_Idle"
+unit_path = NodePath("../../CamperFire")
+until_flag = &"goblin_raid.begun"
+
+[node name="CamperTentSleep" type="Node3D" parent="Routines"]
+transform = Transform3D(-0.1736, 0, -0.9848, 0, 1, 0, 0.9848, 0, -0.1736, 71.5, 3.0364, -2)
+script = ExtResource("r_post")
+clip = "Scene/Sleep"
+exit = "Scene/Sleep_Wake"
+unit_path = NodePath("../../CamperTent")
+glance_radius = 0.0
+until_flag = &"goblin_raid.begun"
+
+[node name="CampBanter" type="Node3D" parent="Routines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66, 3.06, -7)
+script = ExtResource("r_banter")
+speakers = Array[NodePath]([NodePath("../../GuardFire"), NodePath("../../CamperFire")])
+lines = PackedStringArray("1: Fire's getting low.", "2: Last of the dry wood. The rest is soaked through.", "1: Then we burn it wet and cough. Better than the dark.", "2: You think they'll come back up the road?", "1: They came once. Keep one eye on that gate.")
+radius = 8.0
+cooldown = 120.0
+until_flag = &"goblin_raid.begun"
 
 [editable path="LevelGeometry/Ladder"]
 [editable path="PitAmbush/Jericho/CCMaleModel"]
