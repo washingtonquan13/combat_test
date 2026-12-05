@@ -46,12 +46,16 @@ func _sees_what_is_in_front() -> void:
 func _ignores_what_is_behind() -> void:
 	var watcher: Unit = spawn_unit(&"enemy", 10, 12, 20, [melee()], Vector3.ZERO)
 	var sneak: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3(0.0, 0.0, -8.0))
-	# Deliberately pointed the opposite way, well outside the cone and well
-	# outside proximity_radius.
+	# Deliberately pointed the opposite way, well outside the cone.
 	watcher.snap_face_point(Vector3(0.0, 0.0, 40.0))
 
 	var noticed: bool = _sweep_until_aware(watcher, sneak)
 	check("does NOT notice someone well behind it", not noticed,
+		"noticed anyway")
+	# Close behind is still behind: no near circle (BG3 has none).
+	sneak.global_position = Vector3(0.0, 0.0, -1.5)
+	watcher.awareness().reset()
+	check("nor someone just behind it", not _sweep_until_aware(watcher, sneak),
 		"noticed anyway")
 	free_spawned()
 

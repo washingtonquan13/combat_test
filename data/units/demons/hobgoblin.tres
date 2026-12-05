@@ -31,7 +31,6 @@ ExtResource("adv_damage_resistance"): 1
 })
 vision_cone_degrees = 120.0
 max_sight_range = 18.0
-proximity_radius = 2.5
 dark_vision = false
 faction = &"enemy"
 order = &"Fairy"

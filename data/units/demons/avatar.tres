@@ -21,7 +21,6 @@ display_name = "Avatar"
 stats = Dictionary[StringName, int]({&"IQ": 16, &"HP": 2, &"Per": -4, &"DR": 1})
 vision_cone_degrees = 120.0
 max_sight_range = 18.0
-proximity_radius = 2.5
 faction = &"enemy"
 order = &"Avatar"
 rank = 1

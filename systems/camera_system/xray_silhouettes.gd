@@ -81,6 +81,8 @@ var _capture_quad: MeshInstance3D
 func setup(camera: Camera3D) -> void:
 	_camera = camera
 	_camera.cull_mask &= ~_layer_bit(CAPTURE_LAYER)
+	# The sneak cones' cloud stand-ins are for NPC eyes only.
+	_camera.cull_mask &= ~VisionCones.FOG_LAYER & ~VisionCones.DARK_LAYER
 	_build_depth_viewport()
 	_party_material = _make_material(IndicatorPalette.PARTY)
 	_enemy_material = _make_material(IndicatorPalette.ENEMY)
@@ -111,8 +113,10 @@ func _build_depth_viewport() -> void:
 	_depth_camera = Camera3D.new()
 	_depth_camera.name = "DepthCamera"
 	# Not the sneak cones' tint (VisionCones.TINT_LAYER): it would paint
-	# red over the level distances the capture quad writes.
-	_depth_camera.cull_mask = 0xFFFFF & ~_layer_bit(Unit.RENDER_LAYER) & ~_layer_bit(SEE_THROUGH_LAYER) 			& ~VisionCones.TINT_LAYER
+	# red over the level distances the capture quad writes. Nor their
+	# cloud stand-ins, which only NPC eyes see.
+	_depth_camera.cull_mask = 0xFFFFF & ~_layer_bit(Unit.RENDER_LAYER) & ~_layer_bit(SEE_THROUGH_LAYER) \
+			& ~VisionCones.TINT_LAYER & ~VisionCones.FOG_LAYER & ~VisionCones.DARK_LAYER
 	# Its own plain Environment and attributes, so the world's tonemap,
 	# exposure, glow and fog never touch the numbers the quad writes.
 	_depth_camera.environment = Environment.new()

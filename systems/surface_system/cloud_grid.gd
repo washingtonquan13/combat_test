@@ -16,6 +16,9 @@ const NEIGHBOURS: Array[Vector3i] = [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vect
 
 var cells: Dictionary[Vector3i, CloudCell] = {}
 var patches: Array[CloudPatch] = []
+## Bumped whenever a cube is added or removed, so a reader that copies the
+## cubes (VisionCones' sight-blocking stand-ins) knows when to copy again.
+var version: int = 0
 
 
 static func key_of(point: Vector3) -> Vector3i:
@@ -32,11 +35,13 @@ func cell_at(point: Vector3) -> CloudCell:
 
 func add(cell: CloudCell) -> void:
 	cells[cell.key] = cell
+	version += 1
 
 
 func remove(cell: CloudCell) -> void:
 	if cells.get(cell.key) == cell:
 		cells.erase(cell.key)
+		version += 1
 
 
 func is_empty() -> bool:
@@ -45,6 +50,7 @@ func is_empty() -> bool:
 
 func clear() -> void:
 	cells.clear()
+	version += 1
 	patches.clear()
 
 

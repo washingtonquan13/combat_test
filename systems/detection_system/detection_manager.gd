@@ -27,11 +27,11 @@ extends Node
 ##
 ## THE RULES (BG3's, in 3d6 roll-under). An observer can spot a party
 ## member only if it is within max_sight_range, inside the vision cone
-## (or within proximity_radius, where facing doesn't matter), and has line
+## (no circle where facing stops mattering: BG3 has none), and has line
 ## of sight. Then, by how obscured the subject's feet are (obscurity_at):
 ##   not sneaking  spotted, unless HEAVY.
-##   sneaking      HEAVY: unseen. CLEAR or within proximity_radius:
-##                 spotted. LIGHT: a Quick Contest of the sneaker's Stealth
+##   sneaking      HEAVY: unseen. CLEAR: spotted, however close.
+##                 LIGHT: a Quick Contest of the sneaker's Stealth
 ##                 against the observer's Perception, once per 6 s round
 ##                 (see _wins_stealth_contest).
 ## Dark Vision lowers darkness and shadow one tier for that observer.
@@ -220,8 +220,7 @@ func _spots(observer: Unit, subject: Unit, eye: Vector3, assume_sneaking: bool =
 	if distance > observer.max_sight_range:
 		return false
 
-	var close: bool = distance <= observer.proximity_radius
-	if not close and not _within_cone(observer, subject):
+	if not _within_cone(observer, subject):
 		return false
 
 	if not LineOfSight.has_clear_shot_from(observer, eye, subject, OBSTRUCTION_MASK):
@@ -231,7 +230,7 @@ func _spots(observer: Unit, subject: Unit, eye: Vector3, assume_sneaking: bool =
 	if obscurity == UnitAwareness.Obscurity.HEAVY:
 		return false
 	var sneaking: bool = assume_sneaking or subject.is_sneaking()
-	if not sneaking or close or obscurity == UnitAwareness.Obscurity.CLEAR:
+	if not sneaking or obscurity == UnitAwareness.Obscurity.CLEAR:
 		return true
 
 	var hidden_from: Dictionary = observer.awareness().hidden_from
@@ -284,7 +283,7 @@ func reveal(unit: Unit) -> void:
 
 
 ## Each Hidden unit in a fight, checked again on every sweep: moving into
-## clear light or a hostile's near circle, or losing a new observer's
+## clear light, or losing a new observer's
 ## contest, reveals it. Contests already won stay won for the fight
 ## (hidden_from is only cleared by out-of-fight rounds and the fight's end).
 func _check_hidden(units: Array[Unit]) -> void:

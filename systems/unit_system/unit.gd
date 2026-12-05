@@ -95,11 +95,6 @@ var has_died: bool = false
 ## Furthest this unit can notice anything at all. A hard cutoff before any
 ## rolling happens, so the detection scan can reject most pairs cheaply.
 @export var max_sight_range: float = 18.0
-## Close enough that facing stops mattering — someone at your shoulder is
-## heard and felt, not seen. Without this a unit could stand directly
-## behind another indefinitely, which reads as blindness rather than as
-## stealth.
-@export var proximity_radius: float = 2.5
 ## Dark Vision (GURPS B47): sees through darkness, magical included. A
 ## Darkness cloud neither blocks this unit's sight nor Blinds it. Fog
 ## still does: that is not darkness.
@@ -2191,7 +2186,6 @@ func _apply_body_definition(value: UnitDefinition) -> void:
 	negotiable = value.negotiable
 	vision_cone_degrees = value.vision_cone_degrees
 	max_sight_range = value.max_sight_range
-	proximity_radius = value.proximity_radius
 	dark_vision = value.dark_vision
 	move_speed = value.move_speed
 	selected_color = value.selected_color

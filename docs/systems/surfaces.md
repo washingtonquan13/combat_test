@@ -99,6 +99,7 @@ Every surface belongs to a world.
     - fly_to_close_gap_behavior.gd:79
     - ladder.gd:298
   - `blocks_sight(viewer, from, to)` is called by LineOfSight.
+  - `clouds_of(node)` returns the CloudGrid of node's world (the `_detached_clouds` fallback included): the grid `blocks_sight` reads, so the sneak cones' cloud stand-ins (vision_cones.gd `_copy_clouds`) show the same cubes. A grid's `version` goes up whenever a cube is added or removed.
 - **Signals in**
   - `CombatManager.round_started_in(encounter, n)` (combat_manager.gd:58, relayed from every encounter) triggers `_on_round_started_in`. This ages the encounter's world, but only when the encounter is the first fight running there: one clock per world.
   - `RoundClock.round_passed(context)` (every 6 s on that world's own clock, held during its dialogues and cutscenes; combat.md "Time outside a fight") triggers `_on_quiet_round`, which ages that world if no fight runs in it.

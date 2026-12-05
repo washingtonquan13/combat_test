@@ -1083,7 +1083,7 @@ func _release(unit: Unit, surface: Surface, still: Array[Surface]) -> void:
 ## counts: that is BG3's "blocks ranged attacks in, out and across". Read
 ## by LineOfSight after its wall raycast.
 func blocks_sight(viewer: Node, from: Vector3, to: Vector3) -> bool:
-	for cell in _clouds_for(WorldManager.context_for(viewer)).cells_along(from, to):
+	for cell in clouds_of(viewer).cells_along(from, to):
 		if cell.surface.blocks_sight and not _sees_through(viewer, cell.surface):
 			return true
 	return false
@@ -1494,6 +1494,12 @@ func _statuses(surfaces: Array[Surface], unit: Unit) -> Array[StatusEffect]:
 				found.remove_at(weaker)
 			found.append(effect)
 	return found
+
+
+## The clouds of node's world: the grid blocks_sight reads, so a display
+## of what blocks sight (VisionCones) shows the same cubes.
+func clouds_of(node: Node) -> CloudGrid:
+	return _clouds_for(WorldManager.context_for(node))
 
 
 ## context's own clouds; the detached ones for no world.

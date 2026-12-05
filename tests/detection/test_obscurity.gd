@@ -18,7 +18,7 @@ func run() -> void:
 	await _obscurity_tiers()
 	await _dark_vision_sees_into_darkness_as_light()
 	await _a_sneaker_in_shadow_is_rolled_once_a_round()
-	await _no_contest_in_the_open_or_up_close()
+	await _contest_in_shadow_however_close()
 
 
 ## The three tiers, from the world: open ground is CLEAR, a darkness
@@ -29,14 +29,14 @@ func _obscurity_tiers() -> void:
 	var subject: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3(0.0, 0.0, -6.0))
 	var context: WorldContext = WorldManager.context_for(subject)
 	check("open ground is CLEAR",
-		DetectionManager.obscurity_for(watcher, subject) == UnitAwareness.Obscurity.CLEAR)
+		_obscurity(watcher, subject) == UnitAwareness.Obscurity.CLEAR)
 
 	var cloud_centre: Vector3 = await _darkness_over(subject)
 	check("under a darkness cloud is LIGHT",
-		DetectionManager.obscurity_for(watcher, subject) == UnitAwareness.Obscurity.LIGHT)
+		_obscurity(watcher, subject) == UnitAwareness.Obscurity.LIGHT)
 	watcher.dark_vision = true
 	check("and CLEAR to Dark Vision",
-		DetectionManager.obscurity_for(watcher, subject) == UnitAwareness.Obscurity.CLEAR)
+		_obscurity(watcher, subject) == UnitAwareness.Obscurity.CLEAR)
 	check("inside the cloud is HEAVY",
 		DetectionManager.obscurity_at(cloud_centre - Vector3.UP * Shadows.LIFT, context)
 			== UnitAwareness.Obscurity.HEAVY)
@@ -77,18 +77,18 @@ func _dark_vision_sees_into_darkness_as_light() -> void:
 		subject.global_position + Vector3.UP * Shadows.LIFT, 1.0, subject)
 	await get_tree().process_frame
 	check("inside darkness is HEAVY",
-		DetectionManager.obscurity_for(watcher, subject) == UnitAwareness.Obscurity.HEAVY)
+		_obscurity(watcher, subject) == UnitAwareness.Obscurity.HEAVY)
 	watcher.dark_vision = true
 	check("and LIGHT to Dark Vision",
-		DetectionManager.obscurity_for(watcher, subject) == UnitAwareness.Obscurity.LIGHT)
+		_obscurity(watcher, subject) == UnitAwareness.Obscurity.LIGHT)
 	SurfaceManager.expire_all_clouds(context)
 	free_spawned()
 
 
-## A sneaker is only rolled for in shadow and out of reach: in the open,
-## or within proximity_radius in shadow, they are spotted even though
-## this round's contest was already won.
-func _no_contest_in_the_open_or_up_close() -> void:
+## A sneaker in the open is spotted even though this round's contest was
+## already won; in shadow a won contest holds however close they creep
+## (there is no near circle: BG3 has none).
+func _contest_in_shadow_however_close() -> void:
 	_ensure_out_of_combat()
 	var watcher: Unit = spawn_unit(&"neutral", 10, 12, 20, [melee()], Vector3.ZERO)
 	var subject: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3(0.0, 0.0, -6.0))
@@ -100,18 +100,29 @@ func _no_contest_in_the_open_or_up_close() -> void:
 	check("a sneaker in the open is spotted", watcher.awareness().is_aware_of(subject))
 
 	watcher.awareness().reset()
-	subject.global_position = Vector3(0.0, 0.0, -watcher.proximity_radius * 0.8)
+	subject.global_position = Vector3(0.0, 0.0, -1.5)
 	await _darkness_over(subject)
 	check("(the close sneaker is in shadow)",
-		DetectionManager.obscurity_for(watcher, subject) == UnitAwareness.Obscurity.LIGHT)
+		_obscurity(watcher, subject) == UnitAwareness.Obscurity.LIGHT)
+	subject.sneaking = false
+	DetectionManager.scan()
+	check("(not sneaking, the same spot is spotted)", watcher.awareness().is_aware_of(subject))
+	watcher.awareness().reset()
+	subject.sneaking = true
 	watcher.awareness().hidden_from[subject.get_instance_id()] = true
 	DetectionManager.scan()
-	check("a sneaker in shadow within proximity is spotted", watcher.awareness().is_aware_of(subject))
+	check("a close sneaker in shadow who won the contest stays hidden",
+		not watcher.awareness().is_aware_of(subject))
 
 	SurfaceManager.expire_all_clouds(context)
 	if CombatManager.any_combat_running():
 		CombatManager.end_combat(&"")
 	free_spawned()
+
+
+## How obscured subject is to watcher, as detection asks.
+func _obscurity(watcher: Unit, subject: Unit) -> UnitAwareness.Obscurity:
+	return DetectionManager.obscurity_for(watcher, subject)
 
 
 ## In shadow, walking is seen at once; sneaking means a Stealth contest,

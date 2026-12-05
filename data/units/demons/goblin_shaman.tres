@@ -28,7 +28,6 @@ stats = Dictionary[StringName, int]({})
 advantages = Dictionary[ExtResource("3_vg5kd"), int]({})
 vision_cone_degrees = 120.0
 max_sight_range = 18.0
-proximity_radius = 2.5
 dark_vision = false
 faction = &"enemy"
 order = &"Fairy"

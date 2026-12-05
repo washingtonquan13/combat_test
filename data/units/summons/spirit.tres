@@ -23,7 +23,6 @@ display_name = "Spirit"
 stats = Dictionary[StringName, int]({&"HP": -8, &"Move": -2})
 vision_cone_degrees = 120.0
 max_sight_range = 18.0
-proximity_radius = 2.5
 faction = &"player"
 order = &""
 rank = 1

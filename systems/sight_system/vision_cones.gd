@@ -1,14 +1,26 @@
 class_name VisionCones
 extends Node3D
-## BG3's sneak cones: while the player holds Show sneak cones (Shift by
-## default, as in BG3), every surface a nearby NPC can see turns red, all
-## NPCs merged into one red area, cut by real geometry.
+## BG3's sneak cones: while the player holds Show sneak cones, or a
+## selected unit sneaks, every floor where a nearby NPC would see a body
+## turns red, all NPCs merged into one red area, cut by real geometry and
+## by sight-blocking clouds.
 ##
 ## Shadow-map method (Shadow Tactics / Desperados): each watched NPC gets an
 ## eye, a SubViewport whose camera sits at the NPC's eye and stores, per
 ## pixel, how far it can see (vision_cone_depth.gdshader). One full-screen
 ## quad for the player's camera (vision_cone_tint.gdshader) rebuilds each
-## pixel's world position and asks every eye whether it sees that point.
+## pixel's world position and asks every eye whether it sees the point
+## `lift` above it: the chest of a body standing there, which is where
+## detection's sight ray aims (LineOfSight tries the chest first). So a
+## floor behind a waist-high crate is red when a standing chest would
+## show over it, as detection would spot one there.
+##
+## Clouds that block sight (Fog, Darkness: CloudGrid) are in the eyes'
+## pictures as stand-in cubes, one per cloud cube, drawn only by eye
+## cameras (FOG_LAYER, DARK_LAYER): the cones stop at fog as
+## LineOfSight's SurfaceManager.blocks_sight does. Darkness is on its own
+## layer so an NPC with Dark Vision sees through it, as it does in
+## detection.
 ##
 ## Cost: an eye render is about 1.3 ms on the dev PC whatever its size
 ## (geometry and the sun's shadows, not pixels), while reading the eyes is
@@ -26,13 +38,16 @@ extends Node3D
 ## at most MAX_EYES. Shows only in plain exploration (GameMode.EXPLORATION):
 ## not in a fight, cutscene, dialogue, terminal or other screen.
 ##
-## Range, facing and the near circle are measured from the body, as
-## detection_manager.gd's _spots measures them; only the
-## line-of-sight cut uses the eye. Within proximity_radius detection
-## ignores facing, so the tint paints that circle too: where the eye's
-## picture reaches it is cut by geometry, behind the NPC it is not.
+## Range and facing are measured from the body, as detection_manager.gd's
+## _spots measures them; only the line-of-sight cut uses the eye. There is
+## no circle around an NPC where facing stops mattering: BG3 has none.
 ## Only floor-like surfaces are painted (as in BG3), so walls and bodies
 ## stay clean.
+##
+## Where the display and detection still differ: detection also tries the
+## head and lower sight points when the chest is hidden
+## (LineOfSight._first_visible), so a body ducking behind a chest-high
+## wall with its head showing is seen on a floor the cones leave clear.
 ##
 ## Sits under Indicators in MainRoot.tscn, so WorldManager carries it into
 ## whichever world the player is looking at; the eye viewports go with it
@@ -51,6 +66,12 @@ const STALE_SECONDS := 2.0
 ## (xray_silhouettes.gd). Not 20: the x-ray capture owns that one and the
 ## game camera culls it.
 const TINT_LAYER := 1 << 17
+## Render layers 17 and 16, which nothing else uses: the sight-blocking
+## cloud stand-ins. Only eye cameras draw them; the game camera and the
+## x-ray depth camera cull them (xray_silhouettes.gd), and they are only
+## visible while the cones show.
+const FOG_LAYER := 1 << 16
+const DARK_LAYER := 1 << 15
 ## Drawn under the darkness (sight_mask.gd's darken quad, 100), so the
 ## cones never show the shape of floor the party hasn't seen.
 const TINT_PRIORITY := 90
@@ -59,11 +80,16 @@ const TINT_PRIORITY := 90
 const EYE_FOV_MARGIN_DEGREES := 20.0
 const DEPTH_SHADER := preload("res://systems/sight_system/vision_cone_depth.gdshader")
 const TINT_SHADER := preload("res://systems/sight_system/vision_cone_tint.gdshader")
+const STAND_IN_SHADER := preload("res://systems/sight_system/vision_cone_stand_in.gdshader")
 ## Downward tilt of the eye camera, so ground near the NPC's feet is in
 ## its picture: with a 2:1 picture and 140 degrees across (a 120-degree
 ## cone plus the margin), it sees about 74 degrees below and 34 above the
 ## horizon.
 const EYE_TILT_DEGREES := 20.0
+## Party chest height when no unit is selected; otherwise the selected
+## unit's chest, snapped to LIFT_STEP so breathing doesn't move it.
+const DEFAULT_LIFT := 1.25
+const LIFT_STEP := 0.25
 ## How far an eye may drift before its picture counts as out of date.
 const MOVE_TOLERANCE := 0.02
 const TURN_TOLERANCE_DEGREES := 0.5
@@ -81,6 +107,16 @@ var _tint_material: ShaderMaterial
 var renders := 0
 ## Engine.get_physics_frames() when eyes were last refreshed.
 var _last_tick := -1
+## The cloud stand-ins: blocks every eye, and blocks eyes without Dark
+## Vision.
+var _fog: MultiMeshInstance3D
+var _dark: MultiMeshInstance3D
+## Both layers' material: knows where the eye cameras stand, and draws
+## for no other camera.
+var _stand_in_material: ShaderMaterial
+## The CloudGrid the stand-ins were copied from, and its version then.
+var _clouds: CloudGrid
+var _clouds_version := -1
 
 
 func _ready() -> void:
@@ -91,6 +127,10 @@ func _ready() -> void:
 	_tint.layers = TINT_LAYER
 	_tint.visible = false
 	add_child(_tint)
+	_stand_in_material = ShaderMaterial.new()
+	_stand_in_material.shader = STAND_IN_SHADER
+	_fog = _stand_in_layer(FOG_LAYER)
+	_dark = _stand_in_layer(DARK_LAYER)
 	for i in MAX_EYES:
 		_eyes.append(_make_eye())
 
@@ -117,21 +157,74 @@ func eye_viewports() -> Array[SubViewport]:
 
 
 func _process(_delta: float) -> void:
-	var wanted := always_shown or (Input.is_action_pressed(&"show_sneak_cones") 			and GameMode.current_mode() == GameMode.Mode.EXPLORATION)
+	var wanted := always_shown or ((Input.is_action_pressed(&"show_sneak_cones") or _selected_sneaking())
+			and GameMode.current_mode() == GameMode.Mode.EXPLORATION)
 	var observers: Array[Unit] = []
 	if wanted:
 		observers = _observers()
 	if observers.is_empty():
 		_tint.visible = false
+		_fog.visible = false
+		_dark.visible = false
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var just_shown := not _tint.visible
 	_assign(observers)
+	_copy_clouds(observers[0])
 	if just_shown:
 		_forget_out_of_date(now)
 	_refresh_some(now)
 	_push_to_tint()
+	_tint_material.set_shader_parameter("lift", _lift())
 	_tint.visible = true
+	_fog.visible = true
+	_dark.visible = true
+
+
+## BG3 shows the cones while the character you control sneaks.
+func _selected_sneaking() -> bool:
+	var world := get_world_3d()
+	for unit in SelectionManager.selected_units:
+		if is_instance_valid(unit) and unit.is_sneaking() and unit.get_world_3d() == world:
+			return true
+	return false
+
+
+## How high above the floor the eyes look for a body: the first selected
+## unit's chest (lower while it crouches), snapped.
+func _lift() -> float:
+	var world := get_world_3d()
+	for unit in SelectionManager.selected_units:
+		if is_instance_valid(unit) and unit.get_world_3d() == world:
+			var chest: float = unit.anchor(CharacterModel.Anchor.CHEST).y - unit.global_position.y
+			return maxf(LIFT_STEP, snappedf(chest, LIFT_STEP))
+	return DEFAULT_LIFT
+
+
+## Copies the sight-blocking cloud cubes of the world on screen into the
+## stand-ins when they changed, and queues every eye for a fresh picture
+## (its old one, taken without them, shows until the budget reaches it).
+func _copy_clouds(any_unit: Unit) -> void:
+	var clouds: CloudGrid = SurfaceManager.clouds_of(any_unit)
+	var version := clouds.version
+	if clouds == _clouds and version == _clouds_version:
+		return
+	_clouds = clouds
+	_clouds_version = version
+	var fog: Array[Vector3] = []
+	var dark: Array[Vector3] = []
+	for key in clouds.cells:
+		var surface: Surface = clouds.cells[key].surface
+		if not surface.blocks_sight:
+			continue
+		if surface.dark_vision_sees_through:
+			dark.append(CloudGrid.centre_of(key))
+		else:
+			fog.append(CloudGrid.centre_of(key))
+	_fill_stand_ins(_fog, fog)
+	_fill_stand_ins(_dark, dark)
+	for eye in _eyes:
+		eye.rendered_at = -INF
 
 
 ## Who gets an eye, nearest the party first.
@@ -208,7 +301,7 @@ func _refresh_some(now: float) -> void:
 	for eye in _eyes:
 		if eye.unit == null:
 			continue
-		if not eye.rendered or now - eye.rendered_at > STALE_SECONDS or _moved(eye):
+		if not eye.rendered or now - eye.rendered_at > STALE_SECONDS or _out_of_date(eye):
 			due.append(eye)
 	due.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.rendered_at < b.rendered_at)
@@ -217,12 +310,19 @@ func _refresh_some(now: float) -> void:
 
 
 ## Pictures taken before the key was let go may be seconds old: drop
-## the ones that no longer match, rather than show where NPCs used to
+## the ones that no longer match (the NPC moved, turned, or gained or lost
+## Dark Vision), rather than show where NPCs used to
 ## look while the budget catches up.
 func _forget_out_of_date(now: float) -> void:
 	for eye in _eyes:
-		if eye.unit != null and eye.rendered and (now - eye.rendered_at > STALE_SECONDS or _moved(eye)):
+		if eye.unit != null and eye.rendered and (now - eye.rendered_at > STALE_SECONDS or _out_of_date(eye)):
 			eye.rendered = false
+
+
+## The picture no longer matches its NPC: it moved, turned, or gained or
+## lost Dark Vision (which darkness layer the eye draws).
+func _out_of_date(eye: Dictionary) -> bool:
+	return _moved(eye) or eye.dark_vision != (eye.unit as Unit).dark_vision
 
 
 ## Judged by the body, not the eye anchor: a creature whose eye is a head
@@ -244,6 +344,11 @@ func _render(eye: Dictionary, now: float) -> void:
 	camera.global_transform = pose
 	camera.far = unit.max_sight_range
 	camera.fov = clampf(unit.vision_cone_degrees + EYE_FOV_MARGIN_DEGREES, 30.0, 170.0)
+	eye.dark_vision = unit.dark_vision
+	if unit.dark_vision:
+		camera.cull_mask &= ~DARK_LAYER
+	else:
+		camera.cull_mask |= DARK_LAYER
 	var depth_material: ShaderMaterial = eye.material
 	depth_material.set_shader_parameter("eye", pose.origin)
 	depth_material.set_shader_parameter("range", unit.max_sight_range)
@@ -254,12 +359,24 @@ func _render(eye: Dictionary, now: float) -> void:
 	eye.forward = _flat_forward(unit)
 	eye.range = unit.max_sight_range
 	eye.half_cos = cos(deg_to_rad(unit.vision_cone_degrees * 0.5))
-	eye.proximity = unit.proximity_radius
 	eye.body_position = unit.global_position
 	eye.body_forward = _flat_forward(unit)
 	eye.rendered = true
 	eye.rendered_at = now
 	renders += 1
+	_tell_stand_ins_the_eyes()
+
+
+## Where every eye camera with a picture stands, so the stand-ins draw for
+## them alone. An eye not yet rendered may still sit at the origin or at its
+## last unit's pose, so it is left out until it renders.
+func _tell_stand_ins_the_eyes() -> void:
+	var at := PackedVector3Array()
+	for other in _eyes:
+		if other.unit != null and other.rendered:
+			at.append((other.camera as Camera3D).global_position)
+	_stand_in_material.set_shader_parameter("eyes", at)
+	_stand_in_material.set_shader_parameter("eye_count", at.size())
 
 
 ## The eye camera's transform: at the unit's eyes, facing where it faces,
@@ -285,7 +402,6 @@ func _push_to_tint() -> void:
 	var forwards := PackedVector3Array()
 	var ranges := PackedFloat32Array()
 	var half_cos := PackedFloat32Array()
-	var proximity := PackedFloat32Array()
 	for eye in _eyes:
 		if eye.unit == null or not eye.rendered:
 			continue
@@ -297,7 +413,6 @@ func _push_to_tint() -> void:
 		forwards.append(eye.forward)
 		ranges.append(eye.range)
 		half_cos.append(eye.half_cos)
-		proximity.append(eye.proximity)
 	_tint_material.set_shader_parameter("eye_depth", textures)
 	_tint_material.set_shader_parameter("eye_view", views)
 	_tint_material.set_shader_parameter("eye_projection", projections)
@@ -306,7 +421,6 @@ func _push_to_tint() -> void:
 	_tint_material.set_shader_parameter("eye_forward", forwards)
 	_tint_material.set_shader_parameter("eye_range", ranges)
 	_tint_material.set_shader_parameter("eye_half_angle_cos", half_cos)
-	_tint_material.set_shader_parameter("eye_proximity", proximity)
 	_tint_material.set_shader_parameter("eye_count", positions.size())
 
 
@@ -352,9 +466,36 @@ func _make_eye() -> Dictionary:
 		unit = null, viewport = viewport, camera = camera, material = material,
 		quad = quad, rendered = false, rendered_at = -INF, pose = Transform3D(),
 		view = Projection(), projection = Projection(), forward = Vector3.FORWARD,
-		range = 0.0, half_cos = 1.0, proximity = 0.0,
+		range = 0.0, half_cos = 1.0, dark_vision = false,
 		body_position = Vector3(1e9, 1e9, 1e9), body_forward = Vector3.FORWARD,
 	}
+
+
+## A layer of cloud stand-in cubes: unshaded boxes that write depth, seen
+## from inside too (an NPC standing in fog sees nothing, as
+## SurfaceManager.blocks_sight has it).
+func _stand_in_layer(layer: int) -> MultiMeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE * CloudGrid.CELL
+	box.material = _stand_in_material
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = box
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.layers = layer
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	instance.visible = false
+	add_child(instance)
+	return instance
+
+
+func _fill_stand_ins(instance: MultiMeshInstance3D, centres: Array[Vector3]) -> void:
+	var multimesh := instance.multimesh
+	multimesh.instance_count = centres.size()
+	for i in centres.size():
+		multimesh.set_instance_transform(i, Transform3D(Basis(), centres[i]))
 
 
 func _full_screen_quad(material: ShaderMaterial) -> MeshInstance3D:

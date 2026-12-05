@@ -23,7 +23,6 @@ display_name = "Avian"
 stats = Dictionary[StringName, int]({&"ST": 8, &"DX": 16, &"HT": 8, &"Per": 4, &"Move": -1})
 vision_cone_degrees = 120.0
 max_sight_range = 18.0
-proximity_radius = 2.5
 faction = &"enemy"
 order = &"Avian"
 rank = 1
