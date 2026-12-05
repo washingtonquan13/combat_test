@@ -124,6 +124,9 @@ var _path_index: int = 0
 ## walked, since a precomputed, deterministically-followed plan is
 ## authoritative by construction.
 var _planned_cost: float = 0.0
+## Whether the walk under way was begun in a fight. Only such a walk is
+## billed to the move budget: a stroll a fight caught halfway is free.
+var _billed: bool = false
 
 ## preview_route()'s cache of its last find_path() query — see that
 ## function. Only the search is cached; RoutePlanner.plan() re-runs.
@@ -265,11 +268,12 @@ func current_route() -> Dictionary:
 	return {"path": _current_path, "cumulative_cost": _current_cost}
 
 
-## Budget cost of the current route walked so far; 0 while not walking.
+## Budget cost of the current route walked so far; 0 while not walking,
+## or for a walk begun out of combat (never billed, see _billed).
 ## For displays only: the budget itself is still charged once, at the
 ## end (_finish_move), so nothing that reads move_remaining changes.
 func cost_walked() -> float:
-	if not _moving or _path_index < 1 or _current_cost.size() != _current_path.size():
+	if not _moving or not _billed or _path_index < 1 or _current_cost.size() != _current_path.size():
 		return 0.0
 	var i: int = mini(_path_index, _current_path.size() - 1)
 	var from: Vector3 = _current_path[i - 1]
@@ -606,6 +610,7 @@ func _begin_route(planned: Dictionary) -> bool:
 	_stuck_timer = 0.0
 	_last_progress_position = _owner.global_position
 	_route_crawls = _crawls()
+	_billed = _owner.in_combat()
 	_moving = true
 	_owner.movement_started.emit(_owner)
 	return true
@@ -670,6 +675,10 @@ func physics_process(delta: float) -> void:
 func _step(delta: float) -> void:
 	var crawling: bool = _crawls()
 	if _moving and crawling != _route_crawls:
+		stop_moving()
+	# A walk ordered outside a fight ends where its walker stands once it is
+	# in one: the fight's moves are its turns, and this walk was never billed.
+	if _moving and not _billed and _owner.in_combat():
 		stop_moving()
 	var clinging: bool = _update_crawl(delta, crawling)
 	if _carrier != null and _carrier.is_valid():
@@ -763,7 +772,7 @@ func _step(delta: float) -> void:
 	# in the path's Y, and nothing else would carry it there.
 	var direction: Vector3 = (_current_path[_path_index] - _owner.global_position).normalized()
 	_owner.face_direction(direction, delta)
-	_owner.velocity = direction * _owner.move_speed
+	_owner.velocity = direction * _owner.travel_speed()
 	_owner.move_and_slide()
 
 
@@ -782,7 +791,7 @@ func _walk_step(delta: float) -> void:
 	var target: Vector3 = _current_path[_path_index]
 	var level := Vector3(target.x - at.x, 0.0, target.z - at.z)
 	var run: float = level.length()
-	var step: float = _owner.move_speed * delta
+	var step: float = _owner.travel_speed() * delta
 	var animator: UnitAnimator = _owner.animator()
 	var loco: LocomotionDriver = animator.locomotion if animator else null
 	if loco and loco.drives():
@@ -918,7 +927,7 @@ func _crawl_travel(crawling: bool) -> Vector3:
 func _crawl_step(delta: float) -> void:
 	var target: Vector3 = _current_path[_path_index]
 	var to_target: Vector3 = target - _owner.global_position
-	var step: float = _owner.move_speed * delta
+	var step: float = _owner.travel_speed() * delta
 	_owner.velocity = Vector3.ZERO
 	var level := Vector3(to_target.x, 0.0, to_target.z)
 	if level.length() > 0.05:
@@ -1005,7 +1014,7 @@ func _finish_move(announce: bool = true) -> void:
 
 	var completed_fully: bool = _path_index >= _current_path.size()
 
-	if _owner.in_combat():
+	if _billed and _owner.in_combat():
 		# The plan completed fully (walked every point) → charge its
 		# exact known cost, not a re-measurement — that cost IS what was
 		# spent, by construction, since nothing deviated from the plan.
@@ -1020,6 +1029,7 @@ func _finish_move(announce: bool = true) -> void:
 	_current_cost = PackedFloat32Array()
 	_path_index = 0
 	_planned_cost = 0.0
+	_billed = false
 	_climb_first = -1
 	_climb_last = -1
 	_climb_ladder = null

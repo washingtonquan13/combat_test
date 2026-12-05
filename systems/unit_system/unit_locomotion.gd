@@ -285,7 +285,7 @@ func begin(route: float, first_leg: Vector3) -> void:
 	if (state == State.STARTING or state == State.MOVING or state == State.STOPPING) and _loop:
 		# An order replaced mid-move: a walk with far to go breaks into the
 		# run; otherwise on at the same gait.
-		if _loop == _set.walk and route >= (HELD_RUN_FROM if held else WALK_UNDER) and _set.jog != null:
+		if _loop == _set.walk and _may_run(route):
 			_break_into_run()
 		elif state == State.STOPPING and _stop_takes(route, first_leg):
 			# Near enough the same end: the stop scales onto it.
@@ -367,7 +367,7 @@ func _aim_turn(yaw: float) -> void:
 ## Into the move, by the gait's start: the run past WALK_UNDER, the walk
 ## short of it.
 func _start_moving(blend: float) -> void:
-	var start: LocomotionClip = _take_gait(_route >= (HELD_RUN_FROM if held else WALK_UNDER) and _set.jog != null)
+	var start: LocomotionClip = _take_gait(_may_run(_route))
 	_v = 0.0
 	if start:
 		_play_clip(start, blend, _onset(start))
@@ -375,6 +375,13 @@ func _start_moving(blend: float) -> void:
 		return
 	_playback.play(_loop.clip, BLEND_WALK_IN)
 	state = State.MOVING
+
+
+## Whether a route this long runs: past WALK_UNDER (HELD_RUN_FROM held),
+## with a run to run on, and never on a stroll (Unit.strolling).
+func _may_run(route: float) -> bool:
+	return route >= (HELD_RUN_FROM if held else WALK_UNDER) and _set.jog != null \
+			and not (_unit and _unit.is_strolling())
 
 
 ## The gait's loop, its speed and stops; returns its start (null for none).
@@ -432,7 +439,7 @@ func travel(delta: float, left: float) -> float:
 		_go_after_turn = false
 		_speed = 0.0
 		_lean_into(delta, false)
-		return _unit.move_speed * delta
+		return _unit.travel_speed() * delta
 	if state == State.TURNING:
 		_turning()
 		_speed = 0.0

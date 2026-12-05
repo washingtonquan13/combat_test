@@ -67,6 +67,9 @@ var _locomotion_set: LocomotionSet = null
 @export_group("Clip Names")
 @export var idle_animation: String = "Idle"
 @export var walk_animation: String = "Jog_Fwd"
+## The walk a stroll plays (Unit.strolling) on a body with no locomotion
+## set; empty, or a clip the body lacks, keeps walk_animation.
+@export var stroll_animation: String = "Walk"
 @export var hit_animation: String = "Hit_Chest"
 @export var death_animation: String = "Death01"
 
@@ -352,6 +355,7 @@ func _on_movement_started(_u: Unit) -> void:
 	unit.posed_status = null
 	_posed_clip = ""
 	unit.visual_state = Unit.VisualState.STANDING
+	_activity = ""
 	_base_animation = _idle()
 	if locomotion and not _aloft and unit.walks_on_foot():
 		locomotion.begin(unit.remaining_distance(), unit.first_leg())
@@ -704,6 +708,54 @@ func _on_unit_became_idle() -> void:
 	advance_external()
 
 
+## --- Activities ---
+## A routine's loop held in place of the idle (systems/routine_system): a
+## guard's folded arms, a camper's crouch at the fire, a sleeper. Every
+## one-shot comes back to it, as to any idle. Moving ends it, and a fight
+## ignores it (_idle).
+
+var _activity: String = ""
+
+
+## Holds `loop` as the idle, after `enter` if one is given. Returns false
+## when the body lacks the loop.
+func play_activity(loop: String, enter: String = "") -> bool:
+	if not animation_player.has_animation(loop):
+		push_warning("unit_animator.gd: %s has no activity clip \"%s\"." % [unit.name, loop])
+		return false
+	_activity = loop
+	if _cutscene_claimed or unit.posed_status or unit.is_moving():
+		return true
+	_base_animation = _idle()
+	if enter == "" or not _play(enter, stance_blend_time):
+		_play(_base_animation, stance_blend_time)
+	return true
+
+
+## Lets the activity go, through `exit` if one is given. Returns the
+## seconds until the body stands in its own idle again.
+func end_activity(exit: String = "") -> float:
+	if _activity == "":
+		return 0.0
+	var was: String = _activity
+	_activity = ""
+	# Whatever happens below, the loop is no longer what one-shots come
+	# back to.
+	if _base_animation == was:
+		_base_animation = _idle()
+	if _cutscene_claimed or unit.posed_status or unit.is_moving() or not unit.is_alive():
+		return 0.0
+	_base_animation = _idle()
+	if exit != "" and _play(exit, stance_blend_time):
+		return animation_player.get_animation(exit).length
+	_play(_base_animation, stance_blend_time)
+	return 0.0
+
+
+func activity() -> String:
+	return _activity
+
+
 ## --- Flight ---
 
 ## On the ground with a weapon drawn, its stance is the idle: every
@@ -712,6 +764,8 @@ func _on_unit_became_idle() -> void:
 func _idle() -> String:
 	if _aloft and fly_idle_animation != "":
 		return fly_idle_animation
+	if _activity != "" and not unit.in_combat():
+		return _activity
 	var stance: String = _clip(_stance) if not _aloft else ""
 	if stance != "" and animation_player.has_animation(stance):
 		return stance
@@ -882,7 +936,11 @@ func _show_turning() -> void:
 
 
 func _walk() -> String:
-	return fly_move_animation if _aloft and fly_move_animation != "" else walk_animation
+	if _aloft and fly_move_animation != "":
+		return fly_move_animation
+	if unit.is_strolling() and stroll_animation != "" and animation_player.has_animation(stroll_animation):
+		return stroll_animation
+	return walk_animation
 
 
 ## None of these touch a dead unit: a body that dies in the air still

@@ -1,6 +1,6 @@
 # Systems map
 
-The game, broken into 25 systems. Each doc follows [_TEMPLATE.md](_TEMPLATE.md): purpose, owned state, public surface, dependencies, assumptions, lifecycle, known issues, tests. Every claim carries a file:line.
+The game, broken into 26 systems. Each doc follows [_TEMPLATE.md](_TEMPLATE.md): purpose, owned state, public surface, dependencies, assumptions, lifecycle, known issues, tests. Every claim carries a file:line.
 
 **How to use this:** before touching a system, read its doc instead of reasoning from memory. After fixing it, update its Known issues table (mark rows FIXED with the commit) and any section the fix changed. A doc that disagrees with the code is a bug in the doc.
 
@@ -19,6 +19,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | AI (CombatAi, scorer, archetypes) | [ai.md](ai.md) | 12 | 7 |
 | | Surfaces | [surfaces.md](surfaces.md) | 7 | 22 |
 | | Detection (notice, join, flee) | [detection.md](detection.md) | 7 | 2 |
+| | Routines (patrols, posts, wander, banter) | [routines.md](routines.md) | 2 (12-05) | — |
 | | Navigation (grid, routes, formation) | [navigation.md](navigation.md) | 7 | 23 |
 | **World** | World & travel (WorldManager, WorldContext, AreaState) | [world.md](world.md) | 8 | 7 |
 | | Areas & bootstrap (MainRoot, game areas, debug spawner) | [areas_bootstrap.md](areas_bootstrap.md) | 8 | 2 |

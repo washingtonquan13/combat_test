@@ -79,6 +79,8 @@ var _expression_elapsed: float = 0.0
 ## Each entry is [viseme name or "", seconds held].
 var _mouth_track: Array = []
 var _mouth_elapsed: float = 0.0
+## The text talk() was last given, until hushed.
+var _saying: String = ""
 var _blink_in: float = 0.0
 var _blink_elapsed: float = -1.0
 ## Turns the jaw bone for a rig whose shapes carry a jaw turn; null for one
@@ -129,11 +131,17 @@ func _ready() -> void:
 func talk(text: String) -> void:
 	_mouth_track = _track_for(text.to_lower())
 	_mouth_elapsed = 0.0
+	_saying = text
 
 
-## Closes the mouth now, mid-word or not.
-func hush() -> void:
+## Closes the mouth now, mid-word or not. Given [param text], only if that
+## is still what it is saying: a caller ends its own line, never one a
+## conversation has started since.
+func hush(text: String = "") -> void:
+	if text != "" and text != _saying:
+		return
 	_mouth_track.clear()
+	_saying = ""
 
 
 func is_talking() -> bool:

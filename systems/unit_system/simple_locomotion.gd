@@ -142,8 +142,9 @@ func travel(delta: float, left: float) -> float:
 		# Something else is showing (a climb, a pose): the unit goes at its
 		# own speed.
 		_moving = false
-		return _unit.move_speed * delta
-	var top: float = _loop.speed
+		return _unit.travel_speed() * delta
+	# A stroll keeps to the walk (Unit.strolling).
+	var top: float = _walk.speed if _walk and _unit.is_strolling() else _loop.speed
 	var want: float = minf(top * _facing_share(), maxf(sqrt(2.0 * BRAKE * left), ARRIVE_SPEED))
 	if _v < want:
 		_v = minf(_v + top / ACCEL_TIME * delta, want)

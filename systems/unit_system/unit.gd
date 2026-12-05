@@ -124,6 +124,8 @@ var has_died: bool = false
 ## Real-time speed (world units/sec) while executing a move order. Distinct
 ## from the Move stat, which is the per-turn distance budget in combat.
 @export var move_speed: float = 4.0
+## The out-of-combat stroll a routine walks at (see strolling).
+@export var stroll_speed: float = 1.4
 ## This unit's rough collision radius — used for range calculations
 ## (see edge_distance_to and Ability.is_in_range: edge-to-edge, not
 ## center-to-center) and as the basis for avoidance clearance (see
@@ -771,6 +773,12 @@ func stop_gazing(ease_seconds: float = 0.0) -> void:
 		body.stop_gazing(ease_seconds)
 
 
+## Whether the head is turned to `target` now (see CharacterModel).
+func is_gazing_at(target: Node3D) -> bool:
+	var body := get_node_or_null("CharacterModel") as CharacterModel
+	return body.is_gazing_at(target) if body else false
+
+
 ## What someone looking at THIS unit should aim at, or null if it has no
 ## body to aim at. A node rather than a point, so a gaze keeps following
 ## while its subject walks.
@@ -1235,6 +1243,23 @@ var sneaking: bool = false:
 
 func is_sneaking() -> bool:
 	return sneaking
+
+
+## Strolling: a routine's unhurried walk (systems/routine_system). The body
+## walks at stroll_speed on its walk, never breaking into the run. Combat
+## rules ignore it: a unit in a fight moves at move_speed whatever this says.
+var strolling: bool = false
+
+
+## Metres a second a move order goes at now.
+func travel_speed() -> float:
+	if strolling and not in_combat():
+		return minf(move_speed, stroll_speed)
+	return move_speed
+
+
+func is_strolling() -> bool:
+	return strolling and not in_combat()
 
 
 ## Whether this unit can be selected/commanded by the player at all.
