@@ -1,0 +1,40 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" uid="uid://cxn1voxy5ge5j" path="res://systems/interaction_system/interactable_prop.gd" id="1_prop"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_opt"]
+[ext_resource type="Resource" path="res://data/interactions/loot.tres" id="3_loot"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="4_examine"]
+[ext_resource type="PackedScene" path="res://systems/inventory_system/stash_component.tscn" id="5_stash"]
+[ext_resource type="Script" path="res://systems/interaction_system/hidden.gd" id="6_hidden"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_stone"]
+albedo_color = Color(0.42, 0.4, 0.37, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="Mesh_stone"]
+material = SubResource("Mat_stone")
+size = Vector3(0.7, 0.18, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_stone"]
+size = Vector3(0.7, 0.18, 0.5)
+
+[node name="HiddenStash" type="StaticBody3D"]
+script = ExtResource("1_prop")
+interactions = Array[ExtResource("2_opt")]([ExtResource("3_loot"), ExtResource("4_examine")])
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0)
+mesh = SubResource("Mesh_stone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0)
+shape = SubResource("Shape_stone")
+
+[node name="StashComponent" parent="." instance=ExtResource("5_stash")]
+display_name = "Hidden stash"
+loot_rolls = 3
+
+[node name="Hidden" type="Node" parent="."]
+script = ExtResource("6_hidden")
+modifier = -1
+description = "a hidden stash"

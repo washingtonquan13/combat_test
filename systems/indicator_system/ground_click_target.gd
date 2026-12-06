@@ -387,7 +387,9 @@ func resolve_cursor(current: PlayerIntent) -> Cursor:
 	# path or an area aimed past a unit lands where the player sees it.
 	var ground_hit: Dictionary = _raycast_past_units(ground_collision_mask, _drag_exclusions())
 	var collider: Object = _pickable_collider(ground_hit)
-	if collider is Node and not (collider is Unit) and collider.has_method("get_interactions"):
+	# A prop the party hasn't found yet (Hidden) is scenery: no hover.
+	if collider is Node and not (collider is Unit) and collider.has_method("get_interactions") \
+			and not Hidden.conceals(collider):
 		result.interactable = collider
 	var surface = null if ground_hit.is_empty() else ground_hit.position
 	result.surface_normal = Vector3.ZERO if ground_hit.is_empty() else ground_hit.normal

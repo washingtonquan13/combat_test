@@ -23,11 +23,12 @@ static func reading_seconds(text: String) -> float:
 
 
 ## `unit` says `text` once: shown over its head for reading_seconds, then
-## gone. Added under the unit, so it goes when the unit does.
-static func say(unit: Unit, text: String) -> OverheadLine:
+## gone. Added under the unit, so it goes when the unit does. `mouth`
+## false: a line that isn't speech (a roll's result), the face stays still.
+static func say(unit: Unit, text: String, mouth: bool = true) -> OverheadLine:
 	var line := OverheadLine.new()
 	unit.add_child(line)
-	line.show_line(unit, text)
+	line.show_line(unit, text, mouth)
 	line._left = reading_seconds(text)
 	return line
 
@@ -62,15 +63,15 @@ func _exit_tree() -> void:
 	clear()
 
 
-## Shows `text` over `unit` and starts its mouth on it.
-func show_line(unit: Unit, text: String) -> void:
+## Shows `text` over `unit` and, if `mouth`, starts its mouth on it.
+func show_line(unit: Unit, text: String, mouth: bool = true) -> void:
 	clear()
 	_speaker = unit
 	_said = text
 	self.text = text
 	global_position = unit.anchor(CharacterModel.Anchor.HEAD) + Vector3.UP * ABOVE_HEAD
 	visible = true
-	var face: FaceDriver = FaceDriver.of(unit)
+	var face: FaceDriver = FaceDriver.of(unit) if mouth else null
 	if face:
 		face.talk(text)
 

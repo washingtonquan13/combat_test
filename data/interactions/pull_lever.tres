@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="PullLeverInteraction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/pull_lever_interaction.gd" id="1_pull"]
+
+[resource]
+script = ExtResource("1_pull")
+label = "Pull"
+reach = 1.5

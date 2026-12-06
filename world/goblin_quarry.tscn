@@ -1,4 +1,4 @@
-[gd_scene load_steps=118 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=120 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -61,6 +61,8 @@
 [ext_resource type="Script" path="res://systems/routine_system/post_routine.gd" id="r_post"]
 [ext_resource type="Script" path="res://systems/routine_system/wander_routine.gd" id="r_wander"]
 [ext_resource type="Script" path="res://systems/routine_system/banter_group.gd" id="r_banter"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/props/hidden_stash.tscn" id="q_hidden_stash"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/props/secret_lever.tscn" id="q_secret_lever"]
 
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
@@ -780,6 +782,17 @@ persistent_id = &"quarry_oil_barrel_2"
 [node name="LockedChest" parent="." instance=ExtResource("q_locked_chest")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.5, 34.5)
 persistent_id = &"quarry_locked_chest"
+
+[node name="HiddenStash" parent="." instance=ExtResource("q_hidden_stash")]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 2, 0.05, 30.5)
+persistent_id = &"quarry_hidden_stash"
+
+[node name="SecretLever" parent="." instance=ExtResource("q_secret_lever")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8.3, 0.05, 34.5)
+persistent_id = &"quarry_secret_lever"
+
+[node name="Lever" parent="SecretLever" index="3"]
+target = NodePath("../../LockedChest")
 
 [node name="ExamTerminal" parent="." instance=ExtResource("q_exam_terminal")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 0, 37.5)

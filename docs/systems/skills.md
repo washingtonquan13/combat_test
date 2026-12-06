@@ -9,7 +9,7 @@ GURPS-style skills: a shared `Skill` definition (controlling attribute, difficul
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
 |---|---|---|
-| Skill definitions | `data/skills/*.tres`, schema `skill.gd:21-33` | Static; referenced by `skill_name` |
+| Skill definitions | `data/skills/*.tres`, schema `skill.gd:21-33` | Static; referenced by `skill_name`. Traps (traps.tres, IQ/Average, defaults IQ-5 and Lockpicking-3, 2026-12-06): spotting a trap rolls Traps - IQ + Per (Hidden, interaction.md); disarming will roll Traps itself |
 | Unit's trained skills + levels | `SkillInstance` children of the `Skills` node the unit's Character builds in `_init` (`<Unit>/Character/Skills`, character.gd; no longer authored in unit.tscn), held by `UnitSkills` (`unit_skills.gd`, `skill_instance.gd:22,28`) | Party members only: `skills: [{skill_name, levels_purchased}]` (`party_manager.gd:513-518`) |
 | Authored NPC/demon skills | `UnitDefinition.skills: Array[PartySkillRecord]` (`unit_definition.gd:161`) | Static data |
 | Passive check results | FlagManager flag named by `PassiveSkillPrerequisite.flag_name` (`passive_skill_prerequisite.gd:46-51`) | Via FlagManager |

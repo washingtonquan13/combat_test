@@ -36,8 +36,11 @@ func _ready() -> void:
 ## Identical in shape to Unit.get_interactions() — deliberately duplicated
 ## rather than shared, see interaction_option.gd's own header for why two
 ## call sites isn't worth abstracting yet.
+## A prop under a Hidden the party hasn't found offers nothing.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var result: Array[InteractionOption] = []
+	if Hidden.conceals(self):
+		return result
 	for option in interactions:
 		if option.is_available(actor, self):
 			result.append(option)
