@@ -18,6 +18,14 @@ Lets out-of-combat NPCs notice player-controlled units before anyone is hit. An 
 - an attack-action ability reveals it when it finishes, after the +4 has applied (unit_combat.gd:463); standing up, going Downed or dying drops it, and so does a failed Hide while Hidden (`HiddenBehavior`, `HideEffect`); a save brings it back wired (`StatusBehavior.on_restore`);
 - the fight ending drops it (415-421); the unit stays sneaking.
 
+**Invisible** (data/statuses/invisible.tres and greater_invisible.tres, same group, Greater ranks over the plain one; given by the Invisibility and Greater Invisibility abilities, data/abilities/, touch range, the Tiefling Wizard has both): a status whose `InvisibleBehavior` conceals the unit (`Unit.is_invisible()`, from `StatusManager.conceals()`). While invisible:
+- no one spots it, in any light, however close (`_spots` returns false for an invisible subject), so Hide always succeeds and sneaking is never caught;
+- hostiles can't single it out (`Unit.can_target_hostile`, as Hidden); areas still catch it;
+- the sight mask draws it to no one's eyes (`SightMask._update_units`), and an invisible non-party unit can't be clicked (`GroundClickTarget`);
+- +4 to hit (OutgoingAttackModifierBehavior on the status).
+
+What ends it belongs to the status, not to the code using abilities: `UnitCombat.use_ability` tells the unit's statuses which ability it used once the use's rolls are decided and before its effects land (`StatusBehavior.on_ability_used`), so the breaking attack keeps its +4 and casting Invisibility on oneself never ends the new status. `InvisibleBehavior.ends_on_action` (true on Invisible, false on Greater Invisible) drops the status on any attack-action ability except Hide. Its duration (10 rounds) runs out as any status's does.
+
 On AWARE of a hostile, the observer starts combat (`_react_to`). A non-hostile (neutral, townsfolk) that catches a party member sneaking, out of a fight, warns it off instead (`_catches_sneaker`, `_warn_off`): the sighting counts as any other (awareness noticed), a line from `WARNINGS` floats over its head (`OverheadLine.say`, routines.md), and the sneaker stops sneaking. It rolls for a sneaker even one it already knows, so a neutral that saw you walk still catches you crouching; one observer warns at most once per `WARN_COOLDOWN` (15 s). Seen walking openly, a non-hostile does nothing. While any fight runs, it also pulls nearby hostile latecomers into that fight within `HEARING_RADIUS` (146-185). It does NOT handle units leaving combat (Encounter disengage, encounter.gd:514-541), AI behaviour once combat starts (`ai.md`), or faction relations (`faction_relations.gd`, which it only reads through `is_hostile_to`).
 
 ## State it owns (source of truth)

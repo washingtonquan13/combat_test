@@ -20,6 +20,8 @@
 | Sleep | inline `data/abilities/sleep_dart.tres:37` (`Resource_qnicf`) | Incapacitate, RemoveOnDamage |
 | Burning | inline `data/abilities/explosive_fireball.tres:108` (`Resource_inwvo`) | DamageOverTime |
 | Slipped | inline `data/abilities/grease.tres:25` (`Resource_efyr5`), also the Grease surface's status (`grease.tres:44`) | Incapacitate, Prone |
+| Invisible | `data/statuses/invisible.tres` (10 turns, group `invisible` rank 1) | Invisible (`ends_on_action` true), OutgoingAttackModifier +4 |
+| Greater Invisible | `data/statuses/greater_invisible.tres` (10 turns, rank 2) | Invisible (`ends_on_action` false), OutgoingAttackModifier +4 |
 Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .tres references them). `StatModifierBehavior` is also reused by 7 items in `data/items/`.
 
 ## State it owns (source of truth)
@@ -35,7 +37,7 @@ Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .
 ## Public surface
 - **Resistance** (committed in 82eb3dc7): `resisted_by` (a stat id, editor-suggested via `@tool` `_validate_property`) and `resistance_modifier` on StatusEffect. ApplyStatusEffect, AreaApplyStatusEffect and surfaces call `Unit.inflict_status`, which rolls it (unit.md, Resistance); a resisted single-target status returns `resisted_status`. Resisted: Sleep (HT, sleep_dart.tres inline), Weakened (HT), Slipped (DX, grease.tres inline). Not resisted: buffs, Burning, Off-Balance, rule statuses.
 - **Calls in**: `Unit.apply_status/remove_status/has_status/status_turns_remaining` (`unit.gd:1094-1109`) from `ApplyStatusEffect` (`apply_status_effect.gd:19`), `AreaApplyStatusEffect` (`:36`), `RemoveStatusEffect` (`:25`), surfaces, `unit_combat.gd:381` (crit fail), downed flow (`unit_combat.gd:595,629`), Fly/Land/summon effects, behaviors themselves (`fp_drain_behavior.gd:32`, `remove_on_damage_behavior.gd:11`). AI reads `effect.status` (`support_ally_behavior.gd:74,84`), `flight_ai_util.gd:55`.
-- **Behavior hooks** called by StatusManager: `on_apply` (`status_manager.gd:81-82`), `on_remove` (`:101-102`), `on_turn_start` (`:131-132`), `prevents_turn` (`:143-148`), `on_damage_taken` (`:153-156`), `grants_flight` (`:162-183`), to-hit modifiers (`:189-200`, summed into `unit_combat.gd:419-425`).
+- **Behavior hooks** called by StatusManager: `on_apply` (`status_manager.gd:81-82`), `on_remove` (`:101-102`), `on_turn_start` (`:131-132`), `prevents_turn` (`:143-148`), `on_damage_taken` (`:153-156`), `grants_flight` (`:162-183`), to-hit modifiers (`:189-200`, summed into `unit_combat.gd:419-425`); `on_ability_used` (`notify_ability_used`, called by `UnitCombat.use_ability` after the use's rolls are decided and before its effects land, so a status can end itself on what its holder does: `InvisibleBehavior`); `conceals` (any behavior true makes `Unit.is_invisible()`, detection.md Invisible).
 - **Signals out**: none in this system; StatusManager emits `status_applied/removed/ticked` (`status_manager.gd:17-19`, Unit doc).
 - **Signals in**: none.
 

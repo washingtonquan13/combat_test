@@ -241,6 +241,10 @@ func _spots(observer: Unit, subject: Unit, eye: Vector3, assume_sneaking: bool =
 	# A sleeper sees nothing (Unit.is_asleep).
 	if observer.is_asleep():
 		return false
+	# No one sees an invisible unit (Unit.is_invisible): it goes unnoticed,
+	# and Hide from it always holds.
+	if subject.is_invisible():
+		return false
 	var distance: float = observer.distance_to(subject)
 	if distance > observer.max_sight_range:
 		return false

@@ -278,6 +278,9 @@ func _update_units() -> void:
 			continue
 		var seen := false
 		for eye in eyes:
+			# Invisible is unseen wherever it stands (Unit.is_invisible).
+			if unit.is_invisible():
+				break
 			if eye.distance_to(unit) <= reach and LineOfSight.can_see(eye, unit, DetectionManager.OBSTRUCTION_MASK):
 				seen = true
 				break

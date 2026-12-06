@@ -1175,12 +1175,21 @@ func is_hidden() -> bool:
 	return has_status(DetectionManager.hidden_status())
 
 
+## No eye sees this unit: a status conceals it (Invisible, Greater
+## Invisible; StatusBehavior.conceals). Detection never spots it, the
+## party's sight mask never shows it if it isn't the party's, and no
+## hostile can single it out (can_target_hostile). An area still
+## catches it.
+func is_invisible() -> bool:
+	return _status_manager.conceals()
+
+
 ## other is hostile to this unit and this unit knows where it is: not
-## Hidden. Every AI choice of whom to go for asks this, never bare
+## Hidden, not Invisible. Every AI choice of whom to go for asks this, never bare
 ## is_hostile_to, so a Hidden unit is no one's target (an area still
 ## catches it).
 func can_target_hostile(other: Unit) -> bool:
-	return is_hostile_to(other) and not other.is_hidden()
+	return is_hostile_to(other) and not other.is_hidden() and not other.is_invisible()
 
 
 ## Which fight this unit is currently in, or null. Set by Encounter as it
@@ -2718,6 +2727,12 @@ func heal(amount: int) -> int:
 ## notify_movement_idle_check().
 func notify_status_of_damage(amount: int, critical: bool = false) -> void:
 	_status_manager.notify_damage_taken(amount, critical)
+
+
+## Called by UnitCombat._finish once an ability of this unit's is done:
+## lets its statuses end on what it did (StatusBehavior.on_ability_used).
+func notify_status_of_ability(ability: Ability) -> void:
+	_status_manager.notify_ability_used(ability)
 
 
 ## Called by an attack animation's Call Method Track or a VFX sequence's

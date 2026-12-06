@@ -305,6 +305,25 @@ func notify_damage_taken(amount: int, critical: bool = false) -> void:
 			behavior.on_damage_taken(_owner.body, amount, a, critical)
 
 
+## Tells every active status unit just used ability (see
+## StatusBehavior.on_ability_used). Body hooks only, as with damage.
+func notify_ability_used(ability: Ability) -> void:
+	if _owner.body == null:
+		return
+	for a in active.duplicate():
+		for behavior in a.effect.behaviors:
+			behavior.on_ability_used(_owner.body, a, ability)
+
+
+## Whether ANY active status conceals this unit (StatusBehavior.conceals).
+func conceals() -> bool:
+	for a in active:
+		for behavior in a.effect.behaviors:
+			if behavior.conceals():
+				return true
+	return false
+
+
 ## Whether ANY active status grants this unit flight right now — see
 ## StatusBehavior.grants_flight(). Checked by Unit.is_flying(), which
 ## UnitMovement.move_to() uses to pick ground vs air navigation.

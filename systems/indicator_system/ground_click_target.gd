@@ -643,6 +643,9 @@ func _unit_under_mouse(world_hit: Dictionary) -> Unit:
 		var unit: Unit = Unit.from_pick_area(hit.collider)
 		if unit == null or not unit.input_ray_pickable or not unit.is_visible_in_tree():
 			continue
+		# No one picks out what they can't see, sight mask on or off.
+		if unit.is_invisible() and not PartyManager.is_member(unit):
+			continue
 		var base: Vector3 = unit.global_position
 		var points: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to, base, base + Vector3.UP * unit.height)
 		var miss: float = points[0].distance_to(points[1])

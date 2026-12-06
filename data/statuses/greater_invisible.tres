@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="StatusEffect" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://wn5k5xf8n72l" path="res://systems/ability_system/status_behavior.gd" id="1_base"]
+[ext_resource type="Script" path="res://systems/ability_system/invisible_behavior.gd" id="2_invisible"]
+[ext_resource type="Script" uid="uid://bl6ho0f6egol0" path="res://systems/ability_system/outgoing_attack_modifier_behavior.gd" id="3_outgoing"]
+[ext_resource type="Script" uid="uid://cplabynayhpiv" path="res://systems/ability_system/status_effect.gd" id="4_effect"]
+
+[sub_resource type="Resource" id="Resource_invisible"]
+script = ExtResource("2_invisible")
+ends_on_action = false
+
+[sub_resource type="Resource" id="Resource_outgoing"]
+script = ExtResource("3_outgoing")
+bonus = 4
+
+[resource]
+script = ExtResource("4_effect")
+status_name = "Greater Invisible"
+default_duration = 10
+stack_mode = 0
+max_stacks = 1
+behaviors = Array[ExtResource("1_base")]([SubResource("Resource_invisible"), SubResource("Resource_outgoing")])
+curable = true
+group = &"invisible"
+rank = 2

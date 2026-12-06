@@ -74,6 +74,21 @@ func on_damage_taken(_unit: Unit, _amount: int, _active: ActiveStatus, _critical
 	pass
 
 
+## Called once each time unit uses an ability (UnitCombat.use_ability),
+## once its rolls are decided and before its effects land: lets a status
+## end on what its owner does, e.g. Invisibility ending on an attack or a
+## cast. Which uses end it is the behavior's own rule (InvisibleBehavior).
+func on_ability_used(_unit: Unit, _active: ActiveStatus, _ability: Ability) -> void:
+	pass
+
+
+## Whether this behavior hides the unit from every eye: no one sees it,
+## so no one spots it and no hostile can single it out (Unit.is_invisible).
+## Any active status can grant it, as with flight.
+func conceals() -> bool:
+	return false
+
+
 ## Flat modifier to an INCOMING attack's to-hit target number, from the
 ## perspective of the unit this status is attached to being the
 ## DEFENDER. This is a roll-under system (see Unit.roll_vs) — a HIGHER
