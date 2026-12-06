@@ -1160,8 +1160,10 @@ func _click_ability_on(clicked: Unit) -> Ability:
 	if acting_unit == null or acting_unit not in SelectionManager.selected_units:
 		return null
 	# A click on yourself selects yourself - unless the armed ability can
-	# be cast on anyone, self included (AbilityTargeting.any_unit).
-	if acting_unit == clicked and not _armed_for_anyone():
+	# be cast on yourself: one for anyone (AbilityTargeting.any_unit) or
+	# one for an ally (requires_ally), the caster being its own ally, as
+	# BG3 lets a buff (Invisibility, a heal) go on the one casting it.
+	if acting_unit == clicked and not _armed_takes_self():
 		return null
 	return clicked.click_ability_for(acting_unit)
 
@@ -1183,9 +1185,9 @@ func _click_talk_on(clicked: Unit) -> InteractionOption:
 	return null
 
 
-func _armed_for_anyone() -> bool:
+func _armed_takes_self() -> bool:
 	var armed: Ability = AbilityManager.armed_ability
-	return armed != null and armed.targeting != null and armed.targeting.any_unit
+	return armed != null and armed.targeting != null 			and (armed.targeting.any_unit or armed.targeting.requires_ally_target())
 
 
 ## THE answer to "what would a left click do now" for current and at -

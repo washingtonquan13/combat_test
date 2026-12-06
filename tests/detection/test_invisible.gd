@@ -6,6 +6,8 @@ extends AiTestCase
 ## see-through and shimmering (InvisibleLook).
 
 
+const ROUTER_SCRIPT: GDScript = preload("res://systems/indicator_system/ground_click_target.gd")
+
 var HIDE: Ability = load("res://data/abilities/hide.tres")
 var INVISIBILITY: Ability = load("res://data/abilities/invisibility.tres")
 var GREATER: StatusEffect = load("res://data/statuses/greater_invisible.tres")
@@ -32,8 +34,18 @@ func run() -> void:
 	if body == null:
 		return
 
-	await _use(caster, INVISIBILITY, caster)
-	check("casting Invisibility on oneself leaves one invisible", caster.is_invisible())
+	# Cast the way the player does: armed, then a click on oneself.
+	var router: ClickRouter = ROUTER_SCRIPT.new()
+	_spawn_parent().add_child(router)
+	router.set_process(false)
+	SelectionManager.select(caster, false)
+	caster.reset_turn_actions()
+	AbilityManager.arm(INVISIBILITY)
+	router.click_unit(caster)
+	AbilityManager.disarm()
+	while caster.is_busy():
+		await caster.became_idle
+	check("clicking oneself with Invisibility armed leaves one invisible", caster.is_invisible())
 	check("a party member's body shows see-through and shimmering",
 			body.transparency > 0.0 and body.material_overlay == InvisibleLook.material())
 	check("a hostile can't single it out", not foe.can_target_hostile(caster))
