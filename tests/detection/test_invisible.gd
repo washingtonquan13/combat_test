@@ -2,7 +2,8 @@ extends AiTestCase
 ## Invisible is a status whose own rule says what breaks it: Invisibility
 ## ends on an attack or a cast, Greater Invisibility on nothing the unit
 ## does. While on, no eye sees the unit: no hostile can single it out, and
-## Hide holds even in the open.
+## Hide holds even in the open. A party member stays drawn to the player,
+## see-through and shimmering (InvisibleLook).
 
 
 var HIDE: Ability = load("res://data/abilities/hide.tres")
@@ -25,9 +26,16 @@ func run() -> void:
 	if fight.current_unit != caster:
 		CombatManager.end_turn(fight.current_unit)
 		await get_tree().process_frame
+	PartyManager.add_member(caster)
+	var body: MeshInstance3D = _a_body_mesh(caster)
+	check("SETUP: the caster has a body mesh", body != null)
+	if body == null:
+		return
 
 	await _use(caster, INVISIBILITY, caster)
 	check("casting Invisibility on oneself leaves one invisible", caster.is_invisible())
+	check("a party member's body shows see-through and shimmering",
+			body.transparency > 0.0 and body.material_overlay == InvisibleLook.material())
 	check("a hostile can't single it out", not foe.can_target_hostile(caster))
 	check("no hostile spots it, eyes on it in the open", not DetectionManager.spotted_by_any(caster, true))
 	await _use(caster, HIDE, caster)
@@ -35,6 +43,7 @@ func run() -> void:
 
 	await _use(caster, melee(), foe)
 	check("an attack ends Invisibility", not caster.is_invisible())
+	check("and the body is solid again", body.transparency == 0.0 and body.material_overlay == null)
 
 	caster.apply_status(GREATER)
 	await _use(caster, melee(), foe)
@@ -42,7 +51,18 @@ func run() -> void:
 
 	CombatManager.end_combat(&"", fight)
 	CombatAi.ai_factions = saved_ai
+	PartyManager.remove_member(caster)
 	free_spawned()
+
+
+func _a_body_mesh(unit: Unit) -> MeshInstance3D:
+	var model := unit.get_node_or_null("CharacterModel")
+	if model == null:
+		return null
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		if node != unit.highlight_mesh and (node as MeshInstance3D).mesh != null:
+			return node
+	return null
 
 
 ## Uses ability and waits out its animation, so the next use isn't refused

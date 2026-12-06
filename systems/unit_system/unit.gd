@@ -621,6 +621,9 @@ var _awareness: UnitAwareness
 ## (apply_status/remove_status/etc.) rather than external code reaching
 ## into this directly.
 var _status_manager: StatusManager
+## The see-through shimmer of an invisible party member, made when first
+## needed (refresh_invisible_look).
+var _invisible_look: InvisibleLook
 
 
 ## Mints an id for something that will CARRY it — a party member, whose
@@ -1182,6 +1185,21 @@ func is_hidden() -> bool:
 ## catches it.
 func is_invisible() -> bool:
 	return _status_manager.conceals()
+
+
+## Puts the invisible look (InvisibleLook: see-through, shimmering) on
+## this unit while it is invisible and the party's, and takes it off
+## otherwise. InvisibleBehavior calls it as its status comes and goes.
+func refresh_invisible_look() -> void:
+	var on: bool = is_invisible() and PartyManager.is_member(self)
+	if _invisible_look == null:
+		if not on:
+			return
+		var model := get_node_or_null("CharacterModel") as Node3D
+		if model == null:
+			return
+		_invisible_look = InvisibleLook.new(model, highlight_mesh)
+	_invisible_look.show(on)
 
 
 ## other is hostile to this unit and this unit knows where it is: not
@@ -2729,8 +2747,9 @@ func notify_status_of_damage(amount: int, critical: bool = false) -> void:
 	_status_manager.notify_damage_taken(amount, critical)
 
 
-## Called by UnitCombat._finish once an ability of this unit's is done:
-## lets its statuses end on what it did (StatusBehavior.on_ability_used).
+## Called by UnitCombat.use_ability once a use's rolls are decided and
+## before its effects land: lets this unit's statuses end on what it did
+## (StatusBehavior.on_ability_used).
 func notify_status_of_ability(ability: Ability) -> void:
 	_status_manager.notify_ability_used(ability)
 

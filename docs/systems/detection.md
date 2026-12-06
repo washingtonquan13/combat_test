@@ -22,6 +22,7 @@ Lets out-of-combat NPCs notice player-controlled units before anyone is hit. An 
 - no one spots it, in any light, however close (`_spots` returns false for an invisible subject), so Hide always succeeds and sneaking is never caught;
 - hostiles can't single it out (`Unit.can_target_hostile`, as Hidden); areas still catch it;
 - the sight mask draws it to no one's eyes (`SightMask._update_units`), and an invisible non-party unit can't be clicked (`GroundClickTarget`);
+- an invisible party member stays drawn to the player, see-through (60%) with a pale shimmering rim (`Unit.refresh_invisible_look` -> `InvisibleLook`, owner: the unit system); its overlay wins over the x-ray silhouette while it lasts;
 - +4 to hit (OutgoingAttackModifierBehavior on the status).
 
 What ends it belongs to the status, not to the code using abilities: `UnitCombat.use_ability` tells the unit's statuses which ability it used once the use's rolls are decided and before its effects land (`StatusBehavior.on_ability_used`), so the breaking attack keeps its +4 and casting Invisibility on oneself never ends the new status. `InvisibleBehavior.ends_on_action` (true on Invisible, false on Greater Invisible) drops the status on any attack-action ability except Hide. Its duration (10 rounds) runs out as any status's does.
