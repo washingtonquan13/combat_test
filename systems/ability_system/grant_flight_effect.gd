@@ -40,7 +40,7 @@ func apply(attacker: Unit, _target, _ability: Ability, _is_critical: bool) -> Di
 	if not flying_status:
 		return {}
 
-	attacker.apply_status(flying_status)
+	attacker.apply_status(flying_status, attacker)
 	attacker.took_off.emit(attacker)
 	# Clamped to the same flight envelope every other altitude write in
 	# this project already respects (Unit.set_flight_altitude(),

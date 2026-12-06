@@ -1594,8 +1594,10 @@ func can_fly() -> bool:
 ## --- Status effects — thin forwarding API over _status_manager, see
 ## status_manager.gd for the actual tracking/dispatch logic. ---
 
-func apply_status(effect: StatusEffect) -> void:
-	_status_manager.apply(effect)
+## caster: who put it on, billed for it if it is maintained
+## (FpDrainBehavior); null for one the rules put on.
+func apply_status(effect: StatusEffect, caster: Unit = null) -> void:
+	_status_manager.apply(effect, caster)
 
 
 ## The status on this unit that effect would counter and remove instead
@@ -1611,7 +1613,7 @@ func status_countered_by(effect: StatusEffect) -> StatusEffect:
 func inflict_status(effect: StatusEffect, source: Unit) -> bool:
 	if _combat.resists(effect, source):
 		return false
-	apply_status(effect)
+	apply_status(effect, source)
 	return true
 
 

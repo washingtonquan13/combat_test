@@ -12,7 +12,7 @@
 |---|---|---|
 | Off-Balance | `data/statuses/crit_fail_penalty.tres:14` | OutgoingAttackModifier -2 |
 | Downed | `data/statuses/downed.tres:20` (curable=false) | Incapacitate, DeathRolls (two tracks in `ActiveStatus.tally`; timer `stopped` from apply) |
-| Flying | `data/statuses/flying.tres:24` (99 turns) | Flight, ForceLandOnExpire, FpDrain 1 |
+| Flying | `data/statuses/flying.tres:24` (maintained, no countdown) | Flight, ForceLandOnExpire, FpDrain 1 FP every 6 s |
 | Summoned | `data/statuses/summon_duration.tres:13` | DespawnOnExpire |
 | Weakened | `data/statuses/weakened.tres:15` | StatModifier DR -2 |
 | Blessed | inline `data/abilities/bless.tres:17` (`Resource_status`) | OutgoingAttackModifier |
@@ -42,7 +42,7 @@ Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .
 - **Signals in**: none.
 
 ## Depends on
-- `Unit`: `ground_if_flying` (`incapacitate_behavior.gd:25`), `take_damage`/`get_stat` (`damage_over_time_behavior.gd:24-25`), `heal` (`heal_over_time_behavior.gd:19`), `current_fp` (`fp_drain_behavior.gd:26-35`), `die`/`roll_while_downed` (`death_rolls_behavior.gd`), `expire` (`despawn_on_expire_behavior.gd:15`), `land` (`force_land_on_expire_behavior.gd:18`), `remove_status`.
+- `Unit`: `ground_if_flying` (`incapacitate_behavior.gd:25`), `take_damage`/`get_stat` (`damage_over_time_behavior.gd:24-25`), `heal` (`heal_over_time_behavior.gd:19`), `get_pool`/`spend_pool` on the caster, `is_alive`/`is_downed` (`fp_drain_behavior.gd`), `die`/`roll_while_downed` (`death_rolls_behavior.gd`), `expire` (`despawn_on_expire_behavior.gd:15`), `land` (`force_land_on_expire_behavior.gd:18`), `remove_status`.
 - `MeleeEnemyTargeting`/`RangedEnemyTargeting` type checks — `prone_behavior.gd:23-26`.
 - `SystemLog`/`LogFormat` — `heal_over_time_behavior.gd:22`, `death_rolls_behavior.gd`.
 - Turn ticking comes only from `Encounter` (`encounter.gd:488` -> `unit.gd:1147`).
@@ -57,6 +57,13 @@ Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .
 - Stacks multiply DoT/HoT/FP drain (`damage_over_time_behavior.gd:21`, `fp_drain_behavior.gd:25`) but not stat modifiers, which register once (`status_manager.gd:83-84`). All 10 statuses use `stack_mode = 0` (REFRESH), so stacking is untested in data.
 
 - Permanent statuses (review 2026-11-15): `add_permanent` (`status_manager.gd:133`) holds a status with no duration for a toggle's `while_on`; permanent statuses are not in a save (`status_manager.gd:63`; U5) and `add_permanent` has no duplicate guard (U15).
+
+## Maintenance (FpDrainBehavior)
+A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` stops its timer) and lasts while whoever cast it pays. The caster is the `caster` argument of `StatusManager.apply` / `Unit.apply_status` (`inflict_status` passes its source), kept on `ActiveStatus.caster` and saved by node path; `ActiveStatus.cast` remembers there was one. Casting Fly on someone else drains the caster, not them. A status put on with no caster bills its owner.
+- **How often**: each spell's own status sets `every_seconds` (6 = every turn, 60 = every minute, 3600 = every hour), rounded to whole 6 s turns. Turns are fight turns or RoundClock's quiet rounds (combat.md), counted in `ActiveStatus.tally["maintain_turns"]`.
+- **Cost**: `fp_per_turn` FP per charge, times stacks.
+- **Ends** (with `voluntary` false, so a flier falls) when the caster can't pay, or is gone, dead or Downed.
+- Not built: dropping a maintained spell by hand, and which abilities are maintained beyond Flying (set per spell as they are made).
 
 ## Lifecycle
 - Definitions are loaded with their owning .tres (inline ones only exist once the owning ability .tres is loaded).

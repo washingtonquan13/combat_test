@@ -45,6 +45,12 @@ func _init(owner: Character) -> void:
 ## rather than written out — what is per-unit is only the remaining
 ## duration and the stack count (see ActiveStatus, which exists to draw
 ## exactly that line).
+static func _caster_path(status: ActiveStatus) -> String:
+	if is_instance_valid(status.caster) and status.caster.is_inside_tree():
+		return str(status.caster.get_path())
+	return str(status.caster_path)
+
+
 func save_state() -> Array:
 	var out: Array = []
 	for status in active:
@@ -57,6 +63,7 @@ func save_state() -> Array:
 			"stacks": status.stacks,
 			"stopped": status.stopped,
 			"tally": status.tally.duplicate(),
+			"caster": _caster_path(status),
 		})
 	return out
 
@@ -86,6 +93,8 @@ func load_state(state: Array) -> void:
 		status.stacks = int(entry.get("stacks", 1))
 		status.stopped = bool(entry.get("stopped", false))
 		status.tally = entry.get("tally", {}).duplicate()
+		status.caster_path = NodePath(entry.get("caster", ""))
+		status.cast = not status.caster_path.is_empty()
 		active.append(status)
 		_set_stat_modifiers(effect, true)
 	if _owner.body:
@@ -105,7 +114,9 @@ func _set_stat_modifiers(effect: StatusEffect, on: bool) -> void:
 				_owner.stats().remove_modifier(behavior, effect.status_name)
 
 
-func apply(effect: StatusEffect) -> void:
+## caster: who put it on (a spell's caster), kept on the ActiveStatus;
+## a refresh or a stack hands it to the newest caster.
+func apply(effect: StatusEffect, caster: Unit = null) -> void:
 	var countered: StatusEffect = countered_by(effect)
 	if countered:
 		remove(countered)
@@ -123,13 +134,19 @@ func apply(effect: StatusEffect) -> void:
 				return
 			StatusEffect.StackMode.REFRESH:
 				existing.turns_remaining = effect.default_duration
+				existing.caster = caster
+				existing.cast = caster != null
 				return
 			StatusEffect.StackMode.STACK:
 				existing.stacks = min(existing.stacks + 1, effect.max_stacks)
 				existing.turns_remaining = effect.default_duration
+				existing.caster = caster
+				existing.cast = caster != null
 				return
 
 	var new_active := ActiveStatus.new(effect, effect.default_duration)
+	new_active.caster = caster
+	new_active.cast = caster != null
 	busy += 1
 	active.append(new_active)
 	for behavior in effect.behaviors:

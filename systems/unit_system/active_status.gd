@@ -20,6 +20,24 @@ var permanent: bool = false
 ## Counts a behavior keeps for this one application — Downed's marks
 ## toward stable and toward death.
 var tally: Dictionary = {}
+## Who put it on (the caster of the spell that gave it), or null for one
+## the rules put on. A maintained status (FpDrainBehavior) bills them.
+## Saved by its node path (caster_path), found again on first use.
+var caster: Unit
+var caster_path: NodePath
+## Whether someone put it on, even once they are gone.
+var cast: bool = false
+
+
+## The caster, found again from its saved path after a load if need be;
+## null once it is gone.
+func find_caster(from: Node) -> Unit:
+	if not is_instance_valid(caster):
+		caster = null
+		if not caster_path.is_empty() and from.is_inside_tree():
+			caster = from.get_tree().root.get_node_or_null(caster_path) as Unit
+			caster_path = NodePath()
+	return caster
 
 
 func _init(p_effect: StatusEffect, p_turns_remaining: int) -> void:
