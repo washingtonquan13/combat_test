@@ -1,8 +1,9 @@
 class_name UnitOutline
 extends RefCounted
-## The hover outline of one body (owner: the unit system; driven by
-## UnitSelection.update_highlight). Drawn by the body's own meshes: each
-## surface's material gets outline_pass.gdshader appended to the end of its
+## The area-target outline of one body (owner: the unit system; driven by
+## UnitSelection.update_highlight: lit only while an armed area ability
+## would catch the unit; hover and selection are the ring alone). Drawn
+## by the body's own meshes: each surface's material gets outline_pass.gdshader appended to the end of its
 ## next_pass chain, once, and lit() sets the pass's colour on the mesh as a
 ## per-instance shader parameter. Shared materials are fine, then: another
 ## mesh drawing the same material keeps alpha 0, which the pass draws as
@@ -13,18 +14,11 @@ extends RefCounted
 ## nor the parts inside or flat on the head (INSIDE_THE_HEAD, by words in
 ## their mesh or material names), which add nothing to the silhouette and
 ## would draw lines across the face. A mesh put on while the outline shows
-## (a weapon drawn, CCLook.wear) is
-## caught as it enters the tree.
+## (a weapon drawn, CCLook.wear) is caught as it enters the tree.
 
 const PASS := preload("res://assets/characters/shaders/outline_pass.tres")
 const PARAMETER := &"outline_color"
 const INSIDE_THE_HEAD: Array[String] = ["eyebrow", "eyelash", "groom", "high-poly", "hair_shell", "teeth", "tongue"]
-## WORKAROUND: the hull mesh of the old outline, drawn with this shader
-## as its material_override. placeholder_model.tscn still carries one
-## ("OutlineMesh"), because that scene has local edits and is not committed
-## with this change; such a hull is hidden and left out. Logged in
-## docs/systems/unit.md; goes when that scene drops the node.
-const OLD_HULL := preload("res://systems/unit_system/outline.gdshader")
 
 var _model: Node3D
 var _skip: MeshInstance3D
@@ -35,10 +29,6 @@ var _lit: Array[MeshInstance3D] = []
 func _init(model: Node3D, skip: MeshInstance3D) -> void:
 	_model = model
 	_skip = skip
-	for node in model.find_children("*", "MeshInstance3D", true, false):
-		var hull := (node as MeshInstance3D).material_override as ShaderMaterial
-		if hull and hull.shader == OLD_HULL:
-			(node as MeshInstance3D).visible = false
 
 
 ## Shows the outline in `color` (alpha 0 hides it).
@@ -79,9 +69,6 @@ func _on_node_added(node: Node) -> void:
 
 func _light(mesh: MeshInstance3D) -> void:
 	if not is_instance_valid(mesh) or mesh == _skip or mesh.mesh == null or _color.a <= 0.0:
-		return
-	var hull := mesh.material_override as ShaderMaterial
-	if hull and hull.shader == OLD_HULL:
 		return
 	var any: bool = false
 	for i in mesh.mesh.get_surface_count():

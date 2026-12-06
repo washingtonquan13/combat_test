@@ -5,7 +5,7 @@ extends Node3D
 ## The Unit is the ACTOR — stats, skills, abilities, AI, turn state. This
 ## is the BODY: the mesh it wears, the skeleton under it, the library it
 ## animates from, the ring at its feet, and the points on it other systems
-## need to aim at. (Its hover outline is drawn by its own meshes: UnitOutline.)
+## need to aim at. (Its area-target outline is drawn by its own meshes: UnitOutline.)
 ##
 ## The test for whether something belongs here is simple: **would it be
 ## wrong for a different creature?** The ring is sized to one body's

@@ -30,7 +30,9 @@ extends Node
 ## is a deliberate behaviour change, not a refactor.
 ##
 ## THE OUTLINE is UnitOutline's: a pass of the body's own materials, lit
-## per mesh, so it is drawn wherever the body is (a lean, a crawl).
+## per mesh, so it is drawn wherever the body is (a lean, a crawl). It
+## shows only while an armed area ability would catch the unit; hover and
+## selection show the ring alone (decided 12-05, as BG3).
 ##
 ## highlight_mesh stays as a plain @export var directly on Unit
 ## rather than moving in here — same editor-safety reasoning as
@@ -528,13 +530,10 @@ func update_highlight() -> void:
 			_drop_line.visible = false
 		set_physics_process(any_ring)
 
+	# Hover and selection are the ring alone (BG3: no body outline). The
+	# outline only marks who an armed area ability will catch.
 	if _outline:
-		var outline_color := Color(0, 0, 0, 0)
-		if area_targeted:
-			outline_color = _relation_color()
-		elif show:
-			outline_color = state_color
-		_outline.lit(outline_color)
+		_outline.lit(_relation_color() if area_targeted else Color(0, 0, 0, 0))
 
 
 ## Who this unit is to the party. PARTY is "a unit the player commands"

@@ -1,7 +1,7 @@
 extends AiTestCase
 ## A stand-in is a body in a shot, not a unit on a board. Whatever the
 ## unit's own body was showing for the player when the copy was raised
-## (hover outline, selection ring) does not come with it, and is still the
+## (area-target outline, selection ring) does not come with it, and is still the
 ## unit's own when the copy is struck.
 
 
@@ -14,6 +14,11 @@ func run() -> void:
 	await get_tree().process_frame
 	unit.set_selected(true)
 	unit.set_hovered(true)
+	await get_tree().process_frame
+	check("hover and selection draw no outline, only the ring",
+		_outlined(StandIn.body_of(unit)) == 0, "%d meshes outlined" % _outlined(StandIn.body_of(unit)))
+	unit.set_hovered(false)
+	unit.set_area_targeted(true)
 	await get_tree().physics_frame
 	await get_tree().process_frame
 	var own: CharacterModel = StandIn.body_of(unit)
@@ -35,11 +40,11 @@ func run() -> void:
 	check("the unit's own ring is back when the copy is struck",
 		_outlined(own) > 0 and _shown(own.find_children("*", "Decal", true, false)) > 0,
 		"ring or outline gone from the unit")
-	unit.set_hovered(false)
+	unit.set_area_targeted(false)
 	unit.set_selected(false)
 
 
-## How many of the body's meshes draw the hover outline (UnitOutline).
+## How many of the body's meshes draw the area-target outline (UnitOutline).
 func _outlined(body: Node) -> int:
 	return body.find_children("*", "MeshInstance3D", true, false).filter(func(mesh: MeshInstance3D) -> bool:
 		var color = mesh.get_instance_shader_parameter(UnitOutline.PARAMETER)
