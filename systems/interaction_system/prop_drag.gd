@@ -30,11 +30,6 @@ const BLOCKED_COLOR: Color = Color(0.9, 0.12, 0.1, 1)
 ## How far the fit query is lifted off the resting surface.
 const FIT_LIFT: float = 0.03
 
-## The outline shell's scale over the mesh. Scaled rather than pushed
-## along normals (outline.gdshader's outline_pixels): a box's faces have
-## split normals, and pushing them apart leaves the corners open.
-const OUTLINE_SCALE: float = 1.06
-
 const ARC_SEGMENTS: int = 24
 
 ## One wheel notch turns the prop this far.
@@ -42,8 +37,6 @@ const TURN_STEP: float = deg_to_rad(15.0)
 
 ## How long the mover takes to turn toward the drop.
 const FACE_TIME: float = 0.25
-
-const OUTLINE_SHADER: Shader = preload("res://systems/unit_system/outline.gdshader")
 
 var prop: MovableProp
 var mover: Unit
@@ -56,7 +49,7 @@ var valid: bool = false
 ## How far the wheel has turned it from its own rotation, radians.
 var yaw: float = 0.0
 
-var _outline: ShaderMaterial
+var _ghosts: Array[MeshInstance3D] = []
 var _ghost_material: StandardMaterial3D
 var _arc: PathTube
 
@@ -70,12 +63,6 @@ func _init(dragged: MovableProp, by: Unit, mask: int = 1) -> void:
 
 
 func _ready() -> void:
-	_outline = ShaderMaterial.new()
-	_outline.shader = OUTLINE_SHADER
-	_outline.set_shader_parameter("outline_pixels", 0.0)
-	# A prop's shell has no folds to hide, and pushed back it would sink
-	# into the ground it is being set down on.
-	_outline.set_shader_parameter("depth_push", 0.0)
 	_ghost_material = StandardMaterial3D.new()
 	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -93,13 +80,7 @@ func _ready() -> void:
 		# as they skip the prop (SightTags.mark_see_through).
 		ghost.layers = mesh_instance.layers
 		add_child(ghost)
-		var shell := MeshInstance3D.new()
-		shell.mesh = mesh_instance.mesh
-		shell.transform = mesh_instance.transform.scaled_local(Vector3.ONE * OUTLINE_SCALE)
-		shell.material_override = _outline
-		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shell.layers = mesh_instance.layers
-		add_child(shell)
+		_ghosts.append(ghost)
 	_arc = PathTube.new()
 	_arc.fade_start = 0.3
 	_arc.fade_end = 0.3
@@ -116,7 +97,10 @@ func follow(ground) -> void:
 		return
 	global_transform = prop.resting_transform(point, prop.turned_basis(yaw))
 	valid = mover != null and prop.in_reach(mover, point) and fits(point)
-	_outline.set_shader_parameter("outline_color", OK_COLOR if valid else BLOCKED_COLOR)
+	# Outlined on the screen (UnitOutline, ScreenOutlines), whole: the
+	# see-through ghost writes no depth to match against.
+	for ghost in _ghosts:
+		UnitOutline.mark(ghost, OK_COLOR if valid else BLOCKED_COLOR, true)
 	_ghost_material.albedo_color = Color(OK_COLOR if valid else BLOCKED_COLOR, 0.35)
 	_draw_arc()
 	visible = true

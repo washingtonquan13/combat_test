@@ -306,6 +306,7 @@ func _ready() -> void:
 	_eased_anchor = _get_anchor_point()
 	_sweep.shape = SphereShape3D.new()
 	_setup_xray()
+	_setup_outlines()
 	_setup_cutaway()
 
 
@@ -322,6 +323,15 @@ func _setup_xray() -> void:
 	_xray.depth_scale = xray_depth_scale
 	_xray.setup(self)
 	add_child(_xray)
+
+
+## The screen-space outlines (area targets, a dragged prop's ghost); see
+## ScreenOutlines.
+func _setup_outlines() -> void:
+	var outlines := ScreenOutlines.new()
+	outlines.name = "ScreenOutlines"
+	outlines.setup(self)
+	add_child(outlines)
 
 
 ## The walls between this camera and the party fade (BG3); see WallCutaway.

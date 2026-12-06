@@ -44,7 +44,7 @@ uniform float cornea_coat_roughness = 0.03;
 // Depth of the iris below the top of the cornea, in metres.
 uniform float iris_depth_m = 0.003;
 
-// Slot 1: slot 0 is the outline pass's outline_color (outline_pass.gdshader).
+// Slot 1: slot 0 is the outline pass's outline_color (outline_mask.gdshader).
 instance uniform vec3 iris_tint : source_color, instance_index(1) = vec3(1.0);
 
 vec3 unpack_n(vec4 t) {
