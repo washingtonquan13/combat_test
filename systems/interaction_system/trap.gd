@@ -25,6 +25,11 @@ extends Node
 ## not start a fight: `triggered` is where that would hook in.
 ##
 ## Saved through the prop's persistent_id, as Lock and Hidden are.
+##
+## A live trap the party can see (found, or never hidden) is somewhere the
+## party's own routes go round (known_zones, read by UnitMovement): stepping
+## into it costs NavigationGrid's AVOID_COST, so a route still crosses it
+## when going round is far longer or when it is sent onto it.
 
 signal triggered(by: Unit)
 
@@ -60,6 +65,10 @@ const REACH_UP: float = 0.6
 
 ## Seconds the VFX is left to play before it is freed.
 const VFX_LIFETIME: float = 5.0
+## Every Trap, for known_zones.
+const GROUP: StringName = &"traps"
+## Room left around a trigger when a route goes round it.
+const AVOID_MARGIN: float = 0.15
 
 
 static func find_on(node: Node) -> Trap:
@@ -81,6 +90,7 @@ static func sprung_by_use(prop: Node, actor: Unit) -> void:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	if ability:
 		for effect in ability.effects:
 			if effect and not effect.can_apply_from():
@@ -127,6 +137,52 @@ func sets_off(unit: Unit) -> bool:
 			var b: Vector3 = prop.global_position + half
 			return unit.body_shape().ground_distance_to_segment(Vector2(a.x, a.z), Vector2(b.x, b.z)) <= WIRE_HALF_WIDTH
 	return false
+
+
+## The places unit's route should go round: every live trap in its world
+## the party can see. Vector4s (x, y, z, radius) for NavigationGrid.find_path.
+static func known_zones(unit: Unit) -> Array:
+	var zones: Array = []
+	if unit == null or not unit.is_inside_tree():
+		return zones
+	var world: World3D = unit.get_world_3d()
+	for node in unit.get_tree().get_nodes_in_group(GROUP):
+		var trap := node as Trap
+		var prop := trap.get_parent() as Node3D if trap else null
+		if prop == null or not prop.is_inside_tree() or prop.get_world_3d() != world:
+			continue
+		if not trap.is_live() or Hidden.conceals(prop):
+			continue
+		zones.append_array(trap.avoid_zones(unit))
+	return zones
+
+
+## Circles, as Vector4 (x, y, z, radius), that hold every spot unit's centre
+## could stand and set this off.
+func avoid_zones(unit: Unit) -> Array:
+	var prop := get_parent() as Node3D
+	var r: float = unit.radius + AVOID_MARGIN
+	var at: Vector3 = prop.global_position
+	match trigger:
+		Trigger.RADIUS:
+			return [Vector4(at.x, at.y, at.z, trigger_radius + r)]
+		Trigger.PLATE:
+			if unit.is_flying():
+				return []
+			return [Vector4(at.x, at.y, at.z, plate_size.length() * 0.5 + r * 0.5 + AVOID_MARGIN)]
+		Trigger.TRIPWIRE:
+			if unit.is_flying():
+				return []
+			# Beads along the wire, close enough that no gap opens between.
+			var half: Vector3 = prop.global_transform.basis.x.normalized() * wire_length * 0.5
+			var reach: float = r + WIRE_HALF_WIDTH
+			var count: int = maxi(1, ceili(wire_length / reach)) + 1
+			var zones: Array = []
+			for i in count:
+				var p: Vector3 = (at - half).lerp(at + half, float(i) / float(count - 1))
+				zones.append(Vector4(p.x, p.y, p.z, reach))
+			return zones
+	return []
 
 
 ## Where the ability lands.

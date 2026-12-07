@@ -141,6 +141,9 @@ var _preview_waypoints: PackedVector3Array = PackedVector3Array()
 ## cache can never show a route around (or through) where units were.
 var _preview_occupancy_version: int = -1
 var _preview_ignore: Array = []
+## The known-trap zones the cached preview went round: finding or disarming
+## one changes the route.
+var _preview_avoid: Array = []
 
 ## The ignore list of the journey in flight, so a ladder journey's later
 ## walking legs avoid the same units its first leg did.
@@ -381,8 +384,25 @@ func _crawl_waypoints(destination: Vector3, ignore: Array) -> PackedVector3Array
 func _direct_route(raw_destination: Vector3, budget: float, ignore: Array) -> Dictionary:
 	var flying: bool = _owner.is_flying()
 	var query_destination: Vector3 = _query_destination(raw_destination)
-	var waypoints: PackedVector3Array = NavigationGrid.find_path(_owner.get_tree(), _owner.global_position, query_destination, _owner, flying, ignore)
+	var waypoints: PackedVector3Array = _find_path(query_destination, flying, ignore, _avoid_zones())
 	return _plan_waypoints(waypoints, budget, flying)
+
+
+## The party's own routes go round the traps it knows about (Trap.known_zones);
+## nobody else's do.
+func _avoid_zones() -> Array:
+	return Trap.known_zones(_owner) if _owner.is_player_controlled() else []
+
+
+## find_path, going round avoid. A route that only exists across a zone is
+## still a route: the penalty never blocks, but a search that ran out of
+## room going round is asked again without it.
+func _find_path(destination: Vector3, flying: bool, ignore: Array, avoid: Array) -> PackedVector3Array:
+	var tree := _owner.get_tree()
+	var waypoints: PackedVector3Array = NavigationGrid.find_path(tree, _owner.global_position, destination, _owner, flying, ignore, avoid)
+	if waypoints.is_empty() and not avoid.is_empty():
+		waypoints = NavigationGrid.find_path(tree, _owner.global_position, destination, _owner, flying, ignore)
+	return waypoints
 
 
 ## What a ladder journey has cost by the time the unit stands at the far
@@ -489,6 +509,7 @@ func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 	var start_cell: Vector3i = NavigationGrid.world_to_cell(_owner.global_position, _owner)
 	var dest_cell: Vector3i = NavigationGrid.world_to_cell(query_destination, _owner)
 	var version: int = NavigationGrid.occupancy_version(_owner.get_tree(), _owner)
+	var avoid: Array = [] if crawling else _avoid_zones()
 	if not (
 		_preview_cached
 		and flying == _preview_flying
@@ -497,8 +518,9 @@ func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 		and dest_cell == _preview_dest_cell
 		and version == _preview_occupancy_version
 		and ignore == _preview_ignore
+		and avoid == _preview_avoid
 	):
-		_preview_waypoints = _crawl_waypoints(query_destination, ignore) if crawling else NavigationGrid.find_path(_owner.get_tree(), _owner.global_position, query_destination, _owner, flying, ignore)
+		_preview_waypoints = _crawl_waypoints(query_destination, ignore) if crawling else _find_path(query_destination, flying, ignore, avoid)
 		_preview_cached = true
 		_preview_flying = flying
 		_preview_crawling = crawling
@@ -507,6 +529,7 @@ func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 		# find_path may itself have rebuilt occupancy; read the version it used.
 		_preview_occupancy_version = NavigationGrid.occupancy_version(_owner.get_tree(), _owner)
 		_preview_ignore = ignore.duplicate()
+		_preview_avoid = avoid
 
 	return _plan_waypoints(_preview_waypoints, INF, flying)
 

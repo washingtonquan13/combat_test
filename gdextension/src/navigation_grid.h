@@ -38,6 +38,7 @@
 #include <godot_cpp/classes/box_shape3d.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/vector3i.hpp>
+#include <godot_cpp/variant/vector4.hpp>
 #include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -584,7 +585,11 @@ public:
 	// cells. Per query, never stored: occupancy itself always holds every
 	// live unit and blocking corpse in the world.
 	Dictionary nearest_valid_point(SceneTree *tree, Vector3 point, float clearance, bool flying, Object *exclude_unit, int max_radius_cells, Object *world_ref = nullptr, Array ignore = Array());
-	PackedVector3Array find_path(SceneTree *tree, Vector3 start, Vector3 destination, Object *unit, bool flying, Array ignore = Array());
+	// avoid: places the route should go around if it reasonably can, each
+	// a Vector4 (x, y, z, radius) - a trap the party knows about. Stepping
+	// into one costs AVOID_COST times as much, so a route crosses one only
+	// when going round is far longer (or the destination is inside it).
+	PackedVector3Array find_path(SceneTree *tree, Vector3 start, Vector3 destination, Object *unit, bool flying, Array ignore = Array(), Array avoid = Array());
 	// A route over floors, walls and ceilings for a unit that can cling to
 	// them (see is_crawl_cell).
 	PackedVector3Array find_crawl_path(SceneTree *tree, Vector3 start, Vector3 destination, Object *unit, Array ignore = Array());
@@ -820,6 +825,15 @@ private:
 	// each public query, read by is_clear_of_units.
 	std::vector<Object *> query_ignore;
 	void set_query_ignore(const Array &ignore);
+
+	// The current find_path's avoid zones (see find_path): set for that
+	// call only, read by a_star's step cost and line_clear.
+	static constexpr float AVOID_COST = 8.0f;
+	// How far above or below a zone's centre a cell still counts as in it.
+	static constexpr float AVOID_REACH_Y = 1.5f;
+	std::vector<Vector4> query_avoid;
+	bool in_avoid_zone(const Vector3 &p) const;
+	int avoid_zone_at(const Vector3 &p) const;
 
 	// Set for the length of a crawl query only: is_valid_cell swaps its cell
 	// rule on this, the way is_clear_of_units reads query_ignore.

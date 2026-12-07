@@ -306,7 +306,7 @@ void NavigationGrid::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("register_world", "root"), &NavigationGrid::register_world);
 	ClassDB::bind_method(D_METHOD("unregister_world", "root"), &NavigationGrid::unregister_world);
 	ClassDB::bind_method(D_METHOD("nearest_valid_point", "tree", "point", "clearance", "flying", "exclude_unit", "max_radius_cells", "world_ref", "ignore"), &NavigationGrid::nearest_valid_point, DEFVAL(Variant()), DEFVAL(12), DEFVAL(Variant()), DEFVAL(Array()));
-	ClassDB::bind_method(D_METHOD("find_path", "tree", "start", "destination", "unit", "flying", "ignore"), &NavigationGrid::find_path, DEFVAL(Array()));
+	ClassDB::bind_method(D_METHOD("find_path", "tree", "start", "destination", "unit", "flying", "ignore", "avoid"), &NavigationGrid::find_path, DEFVAL(Array()), DEFVAL(Array()));
 	ClassDB::bind_method(D_METHOD("find_crawl_path", "tree", "start", "destination", "unit", "ignore"), &NavigationGrid::find_crawl_path, DEFVAL(Array()));
 	ClassDB::bind_method(D_METHOD("crawl_normal", "tree", "origin", "unit"), &NavigationGrid::crawl_normal);
 	ClassDB::bind_method(D_METHOD("occupancy_version", "tree", "world_ref"), &NavigationGrid::occupancy_version, DEFVAL(Variant()));
@@ -3500,13 +3500,24 @@ NavigationGrid::NearestResult NavigationGrid::find_escape_cell(const Vector3i &c
 
 // --- Pathfinding -------------------------------------------------------------
 
-PackedVector3Array NavigationGrid::find_path(SceneTree *tree, Vector3 start, Vector3 destination, Object *unit, bool flying, Array ignore) {
+PackedVector3Array NavigationGrid::find_path(SceneTree *tree, Vector3 start, Vector3 destination, Object *unit, bool flying, Array ignore, Array avoid) {
 	StageClock clock(STAGE_SEARCH);
 	// unit is always supplied here, so the world is never ambiguous.
 	activate_for(unit);
 	ensure_baked(tree);
 	ensure_occupancy_current(tree);
 	set_query_ignore(ignore);
+	// For this call only: every other query plans as if there were none.
+	query_avoid.clear();
+	for (int i = 0; i < avoid.size(); i++) {
+		if (avoid[i].get_type() == Variant::VECTOR4) {
+			query_avoid.push_back(avoid[i]);
+		}
+	}
+	struct ClearAvoid {
+		std::vector<Vector4> &zones;
+		~ClearAvoid() { zones.clear(); }
+	} clear_avoid{ query_avoid };
 
 	float clearance = get_float_prop(unit, "radius") + get_float_prop(unit, "avoidance_margin");
 	float height = get_float_prop(unit, "height");
@@ -4522,7 +4533,11 @@ PackedVector3Array NavigationGrid::a_star(const Vector3 &start, const Vector3i &
 				continue;
 			}
 			// A crawler takes the floor unless a wall is really a shortcut.
-			const float step_cost = neighbor_step_cost[oi] * ((crawl_query && !crawl_has_floor(neighbor)) ? CRAWL_OFF_FLOOR_COST : 1.0f);
+			float step_cost = neighbor_step_cost[oi] * ((crawl_query && !crawl_has_floor(neighbor)) ? CRAWL_OFF_FLOOR_COST : 1.0f);
+			// A known trap: around it if that is any reasonable way round.
+			if (!query_avoid.empty() && in_avoid_zone(cell_center(neighbor))) {
+				step_cost *= AVOID_COST;
+			}
 			const float tentative = current_g + step_cost;
 			if (tentative < last_brick->g[neighbor_local]) {
 				last_brick->g[neighbor_local] = tentative;
@@ -4600,12 +4615,40 @@ PackedVector3Array NavigationGrid::smooth_path(const PackedVector3Array &path, c
 	return result;
 }
 
+int NavigationGrid::avoid_zone_at(const Vector3 &p) const {
+	for (int i = 0; i < (int)query_avoid.size(); i++) {
+		const Vector4 &z = query_avoid[i];
+		const float dx = p.x - z.x;
+		const float dz = p.z - z.z;
+		if (dx * dx + dz * dz <= z.w * z.w && Math::abs(p.y - z.y) <= AVOID_REACH_Y) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+bool NavigationGrid::in_avoid_zone(const Vector3 &p) const {
+	return avoid_zone_at(p) >= 0;
+}
+
 bool NavigationGrid::line_clear(const Vector3 &a, const Vector3 &b, const std::vector<Vector3i> &offsets, float clearance, float height, bool flying, Object *unit) {
 	float length = a.distance_to(b);
 	int steps = std::max(1, (int)std::ceil(length / CELL_SIZE));
+	// Smoothing must not pull a route that went round a trap back across
+	// it. A zone either end is already in (starting on the plate, or sent
+	// onto it) is the route's own business, not something to go round.
+	const int zone_a = query_avoid.empty() ? -1 : avoid_zone_at(a);
+	const int zone_b = query_avoid.empty() ? -1 : avoid_zone_at(b);
 	for (int i = 1; i < steps; i++) {
 		float t = (float)i / (float)steps;
-		Vector3i cell = world_to_cell(a.lerp(b, t));
+		const Vector3 sample = a.lerp(b, t);
+		if (!query_avoid.empty()) {
+			const int zone = avoid_zone_at(sample);
+			if (zone >= 0 && zone != zone_a && zone != zone_b) {
+				return false;
+			}
+		}
+		Vector3i cell = world_to_cell(sample);
 		if (is_valid_cell_cached(cell, offsets, clearance, height, flying, unit)) {
 			continue;
 		}

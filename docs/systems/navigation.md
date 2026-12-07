@@ -41,6 +41,7 @@ It does NOT move units (unit_movement.gd), own terrain costs (SurfaceManager sup
 ## Public surface
 - **Calls in** (NavigationGrid bindings at navigation_grid.cpp:25-41)
   - `find_path(unit, from, to)` (1150-1200). Called by unit_movement.gd:192 inside `plan_route` (174-202), plus AI and targeting.
+    - Optional `avoid` (2026-12-06): an Array of Vector4 (x, y, z, radius), held for that call only (`query_avoid`). A* multiplies the step cost of any cell whose centre is within a zone's radius on the ground and 1.5 m of its height by `AVOID_COST` (8); `line_clear` refuses a shortcut through a zone neither end is in, so smoothing doesn't pull the route back across. A penalty, never a block. Only `UnitMovement._find_path` passes it: the party's known traps (interaction.md, Traps).
   - `update_occupancy(movers, world_ref)` (793-890). Callers are listed in the derived-state section above.
   - `is_valid_cell` (1030-1096), `nearest_valid_point` (1101-1123), `is_clear_of_units` (984-1027).
   - `register_world` / `unregister_world` (62-105). Called by world_context.gd:59 and 99.
