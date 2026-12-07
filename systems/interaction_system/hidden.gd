@@ -142,15 +142,15 @@ func roll(unit: Unit, rng: RandomNumberGenerator = null) -> bool:
 	return result.success
 
 
-## Found: interactable from now on. finder (if any) says so overhead and
-## the prop glows.
+## Found: interactable from now on. finder (if any) remarks on it overhead
+## (a bark; the roll itself is in the log) and the prop glows.
 func reveal(finder: Unit = null) -> void:
 	if found:
 		return
 	found = true
 	set_physics_process(false)
 	if finder:
-		OverheadLine.say(finder, "%s: found %s" % [PERCEPTION, description], false)
+		Barks.say(finder, &"found_trap" if kind == Kind.TRAP else &"found_secret")
 	glow()
 	found_by.emit(finder)
 

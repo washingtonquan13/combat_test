@@ -22,7 +22,8 @@ extends Node3D
 const TICK: float = 0.25
 
 var _units: Array[Unit] = []
-var _label: OverheadLine
+## The OverheadLine token of the line up now (0: none).
+var _token: int = 0
 var _line: int = -1
 var _left: float = 0.0
 var _rest: float = 0.0
@@ -48,8 +49,6 @@ func _ready() -> void:
 		if who == null:
 			push_warning("banter_group.gd: %s has no unit at '%s'." % [name, path])
 		_units.append(who)
-	_label = OverheadLine.new()
-	add_child(_label)
 
 
 func _process(delta: float) -> void:
@@ -61,7 +60,10 @@ func _process(delta: float) -> void:
 		return
 	_since = 0.0
 	if _line >= 0:
-		if not _all_free():
+		# Something more important took the speaker's head: the talk stops.
+		if _left > 0.0 and not OverheadLine.is_current(_speaking, _token):
+			_stop(false)
+		elif not _all_free():
 			_stop(false)
 		elif _left <= 0.0:
 			_say(_line + 1)
@@ -93,10 +95,14 @@ func _say(index: int) -> void:
 	if index == 0:
 		for other in _units:
 			_in_exchange[other] = self
+	_left = OverheadLine.reading_seconds(text)
+	# Up a little past _left, so the next line, not the timer, takes it down.
+	_token = OverheadLine.say(_units[who], text, OverheadLine.Priority.BANTER, true, _left + TICK + 0.1)
+	if _token == 0:
+		_stop(false)
+		return
 	_line = index
 	_speaking = _units[who]
-	_left = OverheadLine.reading_seconds(text)
-	_label.show_line(_speaking, text)
 	# The one spoken to looks at the speaker.
 	var eyes: Node3D = _speaking.gaze_point()
 	for other in _units:
@@ -127,10 +133,11 @@ func _release_units() -> void:
 			_in_exchange.erase(other)
 
 
-## Hides the line and closes the speaker's mouth, if it is still saying
-## this exchange's line (OverheadLine.clear).
+## Takes this exchange's line down, if it is still the one up over the
+## speaker (OverheadLine.hush), and closes the mouth.
 func _hush() -> void:
-	_label.clear()
+	OverheadLine.hush(_speaking, _token)
+	_token = 0
 	_speaking = null
 
 

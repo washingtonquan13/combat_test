@@ -1,6 +1,6 @@
 # Routines (NPC ambient behaviour)
 
-**Files:** `systems/routine_system/` — `routine.gd` (276), `patrol_routine.gd` (122), `post_routine.gd` (63), `wander_routine.gd` (47), `routine_stop.gd` (20), `banter_group.gd` (168), `overhead_line.gd` (86: the overhead line itself, also used by detection's warn-off). Hooks in `systems/unit_system/unit.gd` (strolling, `is_gazing_at`), `unit_animator.gd` (activities), `face_driver.gd` (`hush(text)`), `unit_movement.gd` (stroll speed; only walks begun in combat are billed, and a walk begun outside one stops when its walker joins one), `simple_locomotion.gd`, `unit_locomotion.gd` (stroll speed and gait).
+**Files:** `systems/routine_system/` — `routine.gd` (276), `patrol_routine.gd` (122), `post_routine.gd` (63), `wander_routine.gd` (47), `routine_stop.gd` (20), `banter_group.gd` (168), `overhead_line.gd` (250: every unit's one overhead line, shared by banter, barks and story lines), `barks.gd` (52: pools of short in-character lines for game events). Hooks in `systems/unit_system/unit.gd` (strolling, `is_gazing_at`), `unit_animator.gd` (activities), `face_driver.gd` (`hush(text)`), `unit_movement.gd` (stroll speed; only walks begun in combat are billed, and a walk begun outside one stops when its walker joins one), `simple_locomotion.gd`, `unit_locomotion.gd` (stroll speed and gait).
 **Autoloads owned:** none.
 
 ## Purpose
@@ -52,7 +52,13 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
 - Moving ends an activity (`UnitAnimator._on_movement_started` clears `_activity`), so a body never slides in a held pose.
 - Walks are to points on the ground; an unreachable post or wander point is retried after 1 s, not forced. A patrol stop that fails 3 times is given up: the patrol warns and counts it reached where the unit stands.
 - A stroll is never billed to a fight: `unit_movement.gd` bills only walks begun in combat, and any walk begun outside a fight stops where its walker stands once the walker is in one (`_step`), so nothing walks on, free, through a fight.
-- Banter is shown over the speaker's head with an `OverheadLine` (a fixed-size `Label3D`, no depth test, that mouths the line on the speaker's face). It is not logged, not chosen, not saved. `OverheadLine.say(unit, text)` is the one-off form: it frees itself after `reading_seconds(text)` (detection's neutral warn-off uses it).
+- Overhead text (2026-12-07, BG3's overhead speech): each unit has at most one `OverheadLine` (`OverheadLine.of(unit)`, a fixed-size billboard `Label3D`, no depth test, that mouths the line on the speaker's face). It is speech only, never system text: a roll's result goes to SystemLog. It is not logged, not chosen, not saved.
+  - `OverheadLine.say(unit, text, priority, mouth, seconds)` returns a token (0: not said); the line stays up `reading_seconds(text)` (1.8 s + 0.055 s a character) unless `seconds` is given. `is_current(unit, token)` and `hush(unit, token)` let an owner check or take down only its own line.
+  - Priority (`OverheadLine.Priority`): BANTER < REMARK < WARNING < STORY. A line of the same or higher priority replaces the one up; a lower one is dropped, never queued (L4D, TLOU and Halo drop stale barks the same way).
+  - Barks (REMARK, WARNING) have a 6 s per-speaker cooldown (`BARK_COOLDOWN`); within it only a higher bark than the last may cut in. BANTER and STORY are paced by their owners.
+  - Layout: once a frame every line up is laid out in screen space like a VBoxContainer across speakers: lowest on screen first, each label pushed up (4 px gap) above any already placed that it would overlap, so lines never cover each other. A line jumps up at once and settles back down slowly when room frees. Lines with their head behind the camera are skipped.
+  - `Barks.say(unit, pool)` picks a line from a named pool (`found_secret` REMARK, `found_trap` and `warn_off` WARNING), never the same line twice running. Hidden things and detection's neutral warn-off use it (the warn-off keeps its own 15 s cooldown on top).
+  - Banter speaks at BANTER: if its line isn't said, or is replaced by something more important, the exchange ends (`BanterGroup._stop`).
 
 ## Lifecycle
 - Created with the area scene. Nothing is saved: after a load or re-entry, each routine resumes from wherever its unit stands (a patrol from its nearest stop).

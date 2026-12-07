@@ -58,12 +58,6 @@ const HEARING_RADIUS: float = 22.0
 ## dragon looks over a wall a man can't.
 const OBSTRUCTION_MASK: int = 1
 
-## What a non-hostile says when it catches a party member sneaking.
-const WARNINGS: PackedStringArray = [
-	"Hey! I can see you there.",
-	"You, skulking about. Stop that.",
-	"Whatever you're sneaking around for, don't.",
-]
 ## Seconds before the same non-hostile warns anyone off again.
 const WARN_COOLDOWN: float = 15.0
 
@@ -456,7 +450,7 @@ func _warn_off(observer: Unit, subject: Unit) -> void:
 		return
 	_warned_at[observer.get_instance_id()] = Time.get_ticks_msec()
 	subject.sneaking = false
-	OverheadLine.say(observer, WARNINGS[randi() % WARNINGS.size()])
+	Barks.say(observer, &"warn_off")
 	SystemLog.print("%s warns %s off." % [LogFormat.unit_name(observer), LogFormat.unit_name(subject)])
 
 
