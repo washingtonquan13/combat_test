@@ -317,8 +317,8 @@ func use_ability(ability: Ability, target) -> Dictionary:
 	# Presentation only shows what was decided.
 	var action := AbilityAction.new(_owner, target, ability, result)
 	_decide(action)
-	# Each status decides whether this use ends it (Invisibility does on
-	# an attack or a cast, Greater Invisibility never): after the rolls,
+	# Each status decides whether this use ends it (InvisibleBehavior's
+	# ends_on_action): after the rolls,
 	# so the attack that breaks it still has its edge, and before the
 	# effects land, so a cast that puts it on is not what takes it off.
 	_owner.notify_status_of_ability(ability)

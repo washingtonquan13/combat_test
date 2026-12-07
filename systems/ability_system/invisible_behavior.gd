@@ -9,11 +9,11 @@ extends StatusBehavior
 ##
 ## What ends it besides its turns is the status's own rule, set here per
 ## status, never by the ability that breaks it:
-##   - ends_on_action (Invisibility): using an action, an attack or a
-##     cast, ends it once the use's rolls are made, so that attack still
-##     has the edge (the status's OutgoingAttackModifierBehavior). Hide
-##     doesn't end it.
-##   - off (Greater Invisibility): nothing the unit does ends it.
+##   - ends_on_action: using an action, an attack or a cast, ends it once
+##     the use's rolls are made, so that attack still has the edge (the
+##     status's OutgoingAttackModifierBehavior). Hide doesn't end it.
+##   - off (Invisibility, as GURPS's spell): nothing the unit does ends
+##     it; it lasts while its caster maintains it (FpDrainBehavior).
 ##
 ## Owned by the detection system (docs/systems/detection.md, "Invisible").
 
@@ -25,11 +25,13 @@ func conceals() -> bool:
 	return true
 
 
-func on_apply(unit: Unit, active: ActiveStatus) -> void:
-	on_restore(unit, active)
+## Cast: a party member flashes white, then shows its see-through lines
+## (InvisibleLook).
+func on_apply(unit: Unit, _active: ActiveStatus) -> void:
+	unit.refresh_invisible_look(true)
 
 
-## A party member shows the player its see-through shimmer (InvisibleLook).
+## Loaded back: the lines, no flash.
 func on_restore(unit: Unit, _active: ActiveStatus) -> void:
 	unit.refresh_invisible_look()
 

@@ -1190,7 +1190,8 @@ func is_invisible() -> bool:
 ## Puts the invisible look (InvisibleLook: see-through, shimmering) on
 ## this unit while it is invisible and the party's, and takes it off
 ## otherwise. InvisibleBehavior calls it as its status comes and goes.
-func refresh_invisible_look() -> void:
+## flash: the status was just cast, so it shows with its white flash.
+func refresh_invisible_look(flash: bool = false) -> void:
 	var on: bool = is_invisible() and PartyManager.is_member(self)
 	if _invisible_look == null:
 		if not on:
@@ -1199,7 +1200,7 @@ func refresh_invisible_look() -> void:
 		if model == null:
 			return
 		_invisible_look = InvisibleLook.new(model, highlight_mesh)
-	_invisible_look.show(on)
+	_invisible_look.show(on, flash)
 
 
 ## other is hostile to this unit and this unit knows where it is: not

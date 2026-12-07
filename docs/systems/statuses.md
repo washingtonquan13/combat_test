@@ -20,8 +20,7 @@
 | Sleep | inline `data/abilities/sleep_dart.tres:37` (`Resource_qnicf`) | Incapacitate, RemoveOnDamage |
 | Burning | inline `data/abilities/explosive_fireball.tres:108` (`Resource_inwvo`) | DamageOverTime |
 | Slipped | inline `data/abilities/grease.tres:25` (`Resource_efyr5`), also the Grease surface's status (`grease.tres:44`) | Incapacitate, Prone |
-| Invisible | `data/statuses/invisible.tres` (10 turns, group `invisible` rank 1) | Invisible (`ends_on_action` true), OutgoingAttackModifier +4 |
-| Greater Invisible | `data/statuses/greater_invisible.tres` (10 turns, rank 2) | Invisible (`ends_on_action` false), OutgoingAttackModifier +4 |
+| Invisible | `data/statuses/invisible.tres` (maintained, group `invisible` rank 1) | Invisible (`ends_on_action` false), OutgoingAttackModifier +4, FpDrain 3 FP every 60 s |
 Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .tres references them). `StatModifierBehavior` is also reused by 7 items in `data/items/`.
 
 ## State it owns (source of truth)
@@ -63,7 +62,7 @@ A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` s
 - **How often**: each spell's own status sets `every_seconds` (6 = every turn, 60 = every minute, 3600 = every hour), rounded to whole 6 s turns. Turns are fight turns or RoundClock's quiet rounds (combat.md), counted in `ActiveStatus.tally["maintain_turns"]`.
 - **Cost**: `fp_per_turn` FP per charge, times stacks.
 - **Ends** (with `voluntary` false, so a flier falls) when the caster can't pay, or is gone, dead or Downed.
-- Not built: dropping a maintained spell by hand, and which abilities are maintained beyond Flying (set per spell as they are made).
+- Not built: dropping a maintained spell by hand, and which abilities are maintained beyond Flying and Invisibility (set per spell as they are made).
 
 ## Lifecycle
 - Definitions are loaded with their owning .tres (inline ones only exist once the owning ability .tres is loaded).

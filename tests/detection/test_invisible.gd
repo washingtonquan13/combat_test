@@ -1,7 +1,7 @@
 extends AiTestCase
-## Invisible is a status whose own rule says what breaks it: Invisibility
-## ends on an attack or a cast, Greater Invisibility on nothing the unit
-## does. While on, no eye sees the unit: no hostile can single it out, and
+## Invisible is a status whose own rule says what breaks it; Invisibility,
+## as GURPS's spell, breaks on nothing the unit does (its caster maintains
+## it). While on, no eye sees the unit: no hostile can single it out, and
 ## Hide holds even in the open. A party member stays drawn to the player,
 ## see-through and shimmering (InvisibleLook).
 
@@ -10,7 +10,6 @@ const ROUTER_SCRIPT: GDScript = preload("res://systems/indicator_system/ground_c
 
 var HIDE: Ability = load("res://data/abilities/hide.tres")
 var INVISIBILITY: Ability = load("res://data/abilities/invisibility.tres")
-var GREATER: StatusEffect = load("res://data/statuses/greater_invisible.tres")
 
 
 func wants_world() -> bool:
@@ -47,19 +46,16 @@ func run() -> void:
 		await caster.became_idle
 	check("clicking oneself with Invisibility armed leaves one invisible", caster.is_invisible())
 	check("a party member's body shows see-through and shimmering",
-			body.transparency > 0.0 and body.material_overlay == InvisibleLook.material())
+			InvisibleLook.is_worn(body))
 	check("a hostile can't single it out", not foe.can_target_hostile(caster))
 	check("no hostile spots it, eyes on it in the open", not DetectionManager.spotted_by_any(caster, true))
 	await _use(caster, HIDE, caster)
 	check("Hide holds in the open, and doesn't end it", caster.is_hidden() and caster.is_invisible())
 
 	await _use(caster, melee(), foe)
-	check("an attack ends Invisibility", not caster.is_invisible())
-	check("and the body is solid again", body.transparency == 0.0 and body.material_overlay == null)
-
-	caster.apply_status(GREATER)
-	await _use(caster, melee(), foe)
-	check("an attack doesn't end Greater Invisibility", caster.is_invisible())
+	check("an attack doesn't end Invisibility", caster.is_invisible())
+	caster.remove_status(load("res://data/statuses/invisible.tres"))
+	check("ended, the body is solid again", not InvisibleLook.is_worn(body))
 
 	CombatManager.end_combat(&"", fight)
 	CombatAi.ai_factions = saved_ai
