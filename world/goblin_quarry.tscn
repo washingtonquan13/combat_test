@@ -784,11 +784,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.5, 34.5)
 persistent_id = &"quarry_locked_chest"
 
 [node name="HiddenStash" parent="." instance=ExtResource("q_hidden_stash")]
-transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 2, 0.05, 30.5)
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, -1, 0, 27)
 persistent_id = &"quarry_hidden_stash"
 
 [node name="SecretLever" parent="." instance=ExtResource("q_secret_lever")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8.3, 0.05, 34.5)
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.5, 0.05, 34.5)
 persistent_id = &"quarry_secret_lever"
 
 [node name="Lever" parent="SecretLever" index="3"]
