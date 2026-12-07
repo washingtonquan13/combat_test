@@ -43,7 +43,7 @@ static func run(option: InteractionOption, actor: Unit, target: Node) -> void:
 	cancel_for(actor)
 	if option.reach <= 0.0 or actor.in_combat() or not target is Node3D \
 			or option.in_reach(actor, target):
-		option.execute(actor, target)
+		_execute(option, actor, target)
 		return
 	var approach := InteractionApproach.new()
 	approach.name = NODE_NAME
@@ -140,6 +140,14 @@ func _arrive() -> void:
 	var a: Unit = actor
 	var t: Node3D = target
 	_finish()
+	_execute(o, a, t)
+
+
+## Runs the verb, setting off an ON_USE trap on target first (a trapped
+## chest goes off as it is opened, and still opens).
+static func _execute(o: InteractionOption, a: Unit, t: Node) -> void:
+	if o.springs_traps():
+		Trap.sprung_by_use(t, a)
 	o.execute(a, t)
 
 

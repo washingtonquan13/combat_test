@@ -1,0 +1,98 @@
+[gd_scene load_steps=17 format=3]
+
+[ext_resource type="Script" uid="uid://cxn1voxy5ge5j" path="res://systems/interaction_system/interactable_prop.gd" id="1_prop"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_opt"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
+[ext_resource type="Script" path="res://systems/interaction_system/trap.gd" id="4_trap"]
+[ext_resource type="Script" path="res://systems/interaction_system/hidden.gd" id="5_hidden"]
+[ext_resource type="Resource" uid="uid://fenql0vdga0t" path="res://data/abilities/web.tres" id="6_ability"]
+[ext_resource type="Script" uid="uid://ctxyvb7k718wy" path="res://systems/audio_system/sfx_layer.gd" id="7_layer"]
+[ext_resource type="Script" uid="uid://bb7l26qye5i03" path="res://systems/audio_system/sfx_cue.gd" id="8_cue"]
+[ext_resource type="AudioStream" path="res://assets/audio/lock/snap.wav" id="9_snap"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.32, 0.24, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_wire"]
+albedo_color = Color(0.55, 0.52, 0.45, 1)
+metallic = 0.5
+roughness = 0.5
+
+[sub_resource type="CylinderMesh" id="Mesh_stake"]
+material = SubResource("Mat_wood")
+top_radius = 0.02
+bottom_radius = 0.03
+height = 0.3
+
+[sub_resource type="CylinderMesh" id="Mesh_wire"]
+material = SubResource("Mat_wire")
+top_radius = 0.006
+bottom_radius = 0.006
+height = 2.0
+
+[sub_resource type="CylinderMesh" id="Mesh_end"]
+material = SubResource("Mat_wire")
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.35
+
+[sub_resource type="BoxShape3D" id="Shape_wire"]
+size = Vector3(2.0, 0.2, 0.1)
+
+[sub_resource type="Resource" id="Resource_snap"]
+script = ExtResource("7_layer")
+stream = ExtResource("9_snap")
+delay = 0.0
+volume_db = 0.0
+pitch_scale = 1.2
+
+[sub_resource type="Resource" id="Resource_cue"]
+script = ExtResource("8_cue")
+layers = Array[ExtResource("7_layer")]([SubResource("Resource_snap")])
+
+[node name="Tripwire" type="StaticBody3D"]
+script = ExtResource("1_prop")
+interactions = Array[ExtResource("2_opt")]([ExtResource("3_examine")])
+
+[node name="StakeA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.15, 0)
+mesh = SubResource("Mesh_stake")
+
+[node name="StakeB" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.15, 0)
+mesh = SubResource("Mesh_stake")
+
+[node name="Armed" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.12, 0)
+mesh = SubResource("Mesh_wire")
+
+[node name="Broken" type="Node3D" parent="."]
+visible = false
+
+[node name="EndA" type="MeshInstance3D" parent="Broken"]
+transform = Transform3D(0.2588, -0.9659, 0, 0.9659, 0.2588, 0, 0, 0, 1, -0.83, 0.08, 0)
+mesh = SubResource("Mesh_end")
+
+[node name="EndB" type="MeshInstance3D" parent="Broken"]
+transform = Transform3D(0.2588, 0.9659, 0, -0.9659, 0.2588, 0, 0, 0, 1, 0.83, 0.08, 0)
+mesh = SubResource("Mesh_end")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+shape = SubResource("Shape_wire")
+
+[node name="Trap" type="Node" parent="."]
+script = ExtResource("4_trap")
+trigger = 1
+ability = ExtResource("6_ability")
+armed = NodePath("../Armed")
+broken = NodePath("../Broken")
+sound = SubResource("Resource_cue")
+description = "a tripwire"
+
+[node name="Hidden" type="Node" parent="."]
+script = ExtResource("5_hidden")
+kind = 1
+modifier = -1
+description = "a tripwire"

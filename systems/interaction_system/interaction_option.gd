@@ -49,6 +49,13 @@ func in_reach(actor: Unit, target) -> bool:
 	return true
 
 
+## Whether running this verb on a prop sets off an ON_USE trap on it
+## (Trap.sprung_by_use): opening, pulling, picking a lock do. Looking at
+## it, or disarming the trap, don't.
+func springs_traps() -> bool:
+	return true
+
+
 ## Runs the verb once the player picks it from the menu, in reach (see
 ## InteractionApproach.run, the way it is called).
 func execute(_actor: Unit, _target) -> void:

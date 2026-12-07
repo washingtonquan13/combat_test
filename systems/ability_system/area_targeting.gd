@@ -50,17 +50,29 @@ func units_caught(attacker: Unit, target, affects_hostiles: bool, affects_allies
 	return UnitQuery.area_affected(attacker.get_tree(), attacker, target, radius, affects_hostiles, affects_allies)
 
 
+## Everyone whose edge is within radius of the point, on any side: the
+## cast nobody made (Trap; AbilityEffect.apply_from).
+func units_around(source: Node3D, point: Vector3) -> Array[Unit]:
+	return UnitQuery.area_around(source, point, radius)
+
+
 ## Every prop in the attacker's world whose box reaches into the sphere.
 func breakables_caught(attacker: Unit, target) -> Array[Breakable]:
-	var caught: Array[Breakable] = []
 	if not target is Vector3:
-		return caught
-	var context: WorldContext = WorldManager.context_for(attacker)
-	for node in attacker.get_tree().get_nodes_in_group(&"breakables"):
+		return [] as Array[Breakable]
+	return breakables_around(attacker, target)
+
+
+## Every prop in source's world whose box reaches into the sphere at
+## point. source is the caster, or the trap when nobody cast it.
+func breakables_around(source: Node3D, point: Vector3) -> Array[Breakable]:
+	var caught: Array[Breakable] = []
+	var context: WorldContext = WorldManager.context_for(source)
+	for node in source.get_tree().get_nodes_in_group(&"breakables"):
 		var prop := node as Breakable
 		if prop == null or not prop.is_alive() or WorldManager.context_for(prop) != context:
 			continue
-		if prop.closest_point(target).distance_to(target) <= radius:
+		if prop.closest_point(point).distance_to(point) <= radius:
 			caught.append(prop)
 	return caught
 

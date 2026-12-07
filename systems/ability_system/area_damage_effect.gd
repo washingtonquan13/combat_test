@@ -90,6 +90,33 @@ func commit(_attacker: Unit, _target, _ability: Ability, _is_critical: bool, pla
 	return plan
 
 
+## Nobody cast it (a trap): everyone in the sphere is hit, any side.
+func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
+	var targeting := ability.targeting as AreaTargeting
+	if targeting == null:
+		return {}
+	var affected: Array = []
+	var props: Array = []
+	var total_damage: int = 0
+	for unit in targeting.units_around(source, point):
+		var raw_damage: int = roll_damage()
+		var applied: int = DamageResolver.injury(raw_damage, unit, wound_type, armor_divisor, false, false, null, true)
+		affected.append({"unit": unit, "raw_damage": raw_damage, "damage": applied})
+		total_damage += applied
+	for prop in targeting.breakables_around(source, point):
+		if prop == source:
+			continue
+		var raw: int = roll_damage()
+		var amount: int = DamageResolver.injury(raw, prop, wound_type, armor_divisor, false, false, null, true)
+		props.append({"prop": prop, "raw_damage": raw, "damage": amount})
+		total_damage += amount
+	return commit(null, point, ability, false, {"affected": affected, "breakables": props, "damage": total_damage})
+
+
+func can_apply_from() -> bool:
+	return true
+
+
 func roll_damage() -> int:
 	var total: int = 0
 	for _i in dice_count:

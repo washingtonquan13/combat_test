@@ -10,6 +10,10 @@ func is_available(_actor: Unit, _target) -> bool:
 	return true
 
 
+func springs_traps() -> bool:
+	return false
+
+
 func execute(_actor: Unit, target) -> void:
 	var label_text: String
 	if target is Unit:

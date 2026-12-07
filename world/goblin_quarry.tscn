@@ -1,4 +1,4 @@
-[gd_scene load_steps=120 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=122 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -63,6 +63,8 @@
 [ext_resource type="Script" path="res://systems/routine_system/banter_group.gd" id="r_banter"]
 [ext_resource type="PackedScene" path="res://systems/interaction_system/props/hidden_stash.tscn" id="q_hidden_stash"]
 [ext_resource type="PackedScene" path="res://systems/interaction_system/props/secret_lever.tscn" id="q_secret_lever"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/props/pressure_plate.tscn" id="q_pressure_plate"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/props/tripwire.tscn" id="q_tripwire"]
 
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
@@ -793,6 +795,14 @@ persistent_id = &"quarry_secret_lever"
 
 [node name="Lever" parent="SecretLever" index="3"]
 target = NodePath("../../LockedChest")
+
+[node name="FirePlate" parent="." instance=ExtResource("q_pressure_plate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, 29.5)
+persistent_id = &"quarry_fire_plate"
+
+[node name="WebTripwire" parent="." instance=ExtResource("q_tripwire")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9.3, 0, 33.8)
+persistent_id = &"quarry_web_tripwire"
 
 [node name="ExamTerminal" parent="." instance=ExtResource("q_exam_terminal")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 0, 37.5)

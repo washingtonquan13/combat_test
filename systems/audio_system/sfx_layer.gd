@@ -27,6 +27,10 @@ func play(context: Node, position: Vector3) -> void:
 		return
 	if delay > 0.0:
 		await context.get_tree().create_timer(delay).timeout
+		# The place it was to play in can go during the wait (an area
+		# unloading): then there is nothing to play into.
+		if not is_instance_valid(context) or not context.is_inside_tree():
+			return
 	_spawn(context, position)
 
 

@@ -37,6 +37,20 @@ func commit(attacker: Unit, target, ability: Ability, is_critical: bool, _plan: 
 	return apply(attacker, target, ability, is_critical)
 
 
+## The effect with nobody casting it: a trap going off (Trap.fire) lands
+## its ability's effects at point, in source's world, on everyone there
+## whatever their side. Returns what apply() would; "affected" entries
+## carry "unit" and "damage" so the trap can log them. Only effects that
+## make sense without a caster override this and can_apply_from().
+func apply_from(_source: Node3D, _point: Vector3, _ability: Ability) -> Dictionary:
+	return {}
+
+
+## Whether apply_from does anything: Trap warns about the rest.
+func can_apply_from() -> bool:
+	return false
+
+
 ## Human-readable summary for tooltips (see hotbar_slot.gd). Override in
 ## each subclass.
 func describe() -> String:

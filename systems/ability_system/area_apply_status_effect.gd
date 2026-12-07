@@ -36,5 +36,22 @@ func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dict
 	return {"affected_with_status": affected}
 
 
+## Nobody cast it (a trap): everyone in the sphere, any side, and every
+## resistible status is resisted (UnitCombat.resists with no source).
+func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
+	var targeting := ability.targeting as AreaTargeting
+	if targeting == null or not status:
+		return {}
+	var affected: Array[Unit] = []
+	for unit in targeting.units_around(source, point):
+		if unit.inflict_status(status, null):
+			affected.append(unit)
+	return {"affected_with_status": affected}
+
+
+func can_apply_from() -> bool:
+	return true
+
+
 func describe() -> String:
 	return "Applies %s" % (status.status_name if status else "(no status set)")

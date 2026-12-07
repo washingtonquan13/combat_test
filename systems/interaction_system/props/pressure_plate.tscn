@@ -1,0 +1,89 @@
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="Script" uid="uid://cxn1voxy5ge5j" path="res://systems/interaction_system/interactable_prop.gd" id="1_prop"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_opt"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
+[ext_resource type="Script" path="res://systems/interaction_system/trap.gd" id="4_trap"]
+[ext_resource type="Script" path="res://systems/interaction_system/hidden.gd" id="5_hidden"]
+[ext_resource type="Resource" path="res://data/abilities/explosive_fireball.tres" id="6_ability"]
+[ext_resource type="PackedScene" path="res://scenes/vfx/fireball/fireball_explosion.tscn" id="7_vfx"]
+[ext_resource type="Script" uid="uid://ctxyvb7k718wy" path="res://systems/audio_system/sfx_layer.gd" id="8_layer"]
+[ext_resource type="Script" uid="uid://bb7l26qye5i03" path="res://systems/audio_system/sfx_cue.gd" id="9_cue"]
+[ext_resource type="AudioStream" path="res://assets/audio/lock/snap.wav" id="10_click"]
+[ext_resource type="AudioStream" uid="uid://btymytoka47j5" path="res://assets/audio/LDD - Elemental Magic - Fire Attacks [Free Pack]/Fire Attacks - WAV Files/EM_FIRE_IMPACT_01.wav" id="11_boom"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_stone"]
+albedo_color = Color(0.4, 0.38, 0.35, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Mat_broken"]
+albedo_color = Color(0.24, 0.22, 0.2, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_plate"]
+material = SubResource("Mat_stone")
+size = Vector3(0.9, 0.04, 0.9)
+
+[sub_resource type="BoxMesh" id="Mesh_half"]
+material = SubResource("Mat_broken")
+size = Vector3(0.44, 0.04, 0.9)
+
+[sub_resource type="BoxShape3D" id="Shape_plate"]
+size = Vector3(0.9, 0.04, 0.9)
+
+[sub_resource type="Resource" id="Resource_click"]
+script = ExtResource("8_layer")
+stream = ExtResource("10_click")
+delay = 0.0
+volume_db = 0.0
+pitch_scale = 0.7
+
+[sub_resource type="Resource" id="Resource_boom"]
+script = ExtResource("8_layer")
+stream = ExtResource("11_boom")
+delay = 0.15
+volume_db = 3.0
+pitch_scale = 0.8
+
+[sub_resource type="Resource" id="Resource_cue"]
+script = ExtResource("9_cue")
+layers = Array[ExtResource("8_layer")]([SubResource("Resource_click"), SubResource("Resource_boom")])
+
+[node name="PressurePlate" type="StaticBody3D"]
+script = ExtResource("1_prop")
+interactions = Array[ExtResource("2_opt")]([ExtResource("3_examine")])
+
+[node name="Armed" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+mesh = SubResource("Mesh_plate")
+
+[node name="Broken" type="Node3D" parent="."]
+visible = false
+
+[node name="Left" type="MeshInstance3D" parent="Broken"]
+transform = Transform3D(0.9848, 0.1736, 0, -0.1736, 0.9848, 0, 0, 0, 1, -0.23, 0.04, 0)
+mesh = SubResource("Mesh_half")
+
+[node name="Right" type="MeshInstance3D" parent="Broken"]
+transform = Transform3D(0.9962, 0, 0.0872, 0, 1, 0, -0.0872, 0, 0.9962, 0.24, 0.02, 0.02)
+mesh = SubResource("Mesh_half")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+shape = SubResource("Shape_plate")
+
+[node name="Trap" type="Node" parent="."]
+script = ExtResource("4_trap")
+trigger = 0
+plate_size = Vector2(0.9, 0.9)
+ability = ExtResource("6_ability")
+armed = NodePath("../Armed")
+broken = NodePath("../Broken")
+vfx = ExtResource("7_vfx")
+sound = SubResource("Resource_cue")
+description = "a pressure plate"
+
+[node name="Hidden" type="Node" parent="."]
+script = ExtResource("5_hidden")
+kind = 1
+description = "a pressure plate"

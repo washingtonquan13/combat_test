@@ -191,6 +191,20 @@ static func area_affected(tree: SceneTree, attacker: Unit, center: Vector3, radi
 	return affected
 
 
+## Every living unit in source's world whose body comes within radius of
+## center, whatever side it is on: a blast nobody cast (a trap) picks no
+## sides.
+static func area_around(source: Node3D, center: Vector3, radius: float) -> Array[Unit]:
+	var affected: Array[Unit] = []
+	if source == null or not source.is_inside_tree():
+		return affected
+	var world: World3D = source.get_world_3d()
+	for unit in living_units(source.get_tree()):
+		if unit.get_world_3d() == world and unit.body_shape().distance_to_point(center) <= radius:
+			affected.append(unit)
+	return affected
+
+
 ## Every living unit whose footprint (UnitBody.ground_distance_to_segment:
 ## the column's disc and any tail's shadow) comes within half_width of the
 ## line from from to to across the ground — who a wall standing there

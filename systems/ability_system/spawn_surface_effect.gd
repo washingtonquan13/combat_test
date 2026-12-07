@@ -51,5 +51,23 @@ func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dict
 	return {"spawned_surface": surface.surface_name}
 
 
+## Nobody cast it (a trap): the surface lands at point in source's world.
+## Only an area's disc or cloud; a cone or a wall needs someone aiming.
+func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
+	var targeting := ability.targeting as AreaTargeting
+	if targeting == null or not surface:
+		return {}
+	if targeting is AerialAreaTargeting and surface.shape == Surface.Shape.DISC:
+		if SurfaceManager.spawn_burst(surface, point, targeting.radius, source, front_seconds) == null:
+			return {}
+	else:
+		SurfaceManager.spawn(surface, point, targeting.radius, source)
+	return {"spawned_surface": surface.surface_name}
+
+
+func can_apply_from() -> bool:
+	return true
+
+
 func describe() -> String:
 	return "Creates a %s surface" % (surface.surface_name if surface else "(no surface set)")
