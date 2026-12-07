@@ -1,3 +1,4 @@
+class_name SkillCheckWheelPopup
 extends Control
 ## Spins the odds wheel for a dialogue skill check, landing on the total
 ## SuccessRoll.roll_vs() already rolled. A check asks for it with
@@ -14,6 +15,9 @@ extends Control
 ## Hidden by default. MainRoot.tscn adds exactly one of these as a
 ## CanvasLayer child, after DialogueOverlay/ConversationLog so it renders
 ## on top of both while a roll is in progress.
+##
+## Out of dialogue (disarming a trap) a roll plays through play_roll(),
+## which awaits the same flow on that one popup.
 
 const OddsWheel = preload("res://systems/dialogue_system/odds_wheel.gd")
 
@@ -51,15 +55,31 @@ var _continue_button: Button
 ## ending, a skip, or the roll being abandoned.
 signal _step
 
+## The popup MainRoot added, for play_roll.
+static var _shown: SkillCheckWheelPopup = null
+
+
+## Spins the wheel for a roll made outside dialogue and returns once the
+## player is done with it. Returns at once when there is no popup (tests,
+## headless tools) or a conversation or another roll has it.
+static func play_roll(skill_name: String, roll: Dictionary) -> void:
+	var popup: SkillCheckWheelPopup = _shown
+	if popup == null or not is_instance_valid(popup) or not popup.is_inside_tree() 			or popup.visible or popup._conversation != null:
+		return
+	await popup._on_dice_roll_requested(skill_name, roll)
+
 
 func _ready() -> void:
 	visible = false
+	_shown = self
 	_build_scene()
 	Conversations.follow(self, _on_conversation_began)
 
 
 func _exit_tree() -> void:
 	_forget()
+	if _shown == self:
+		_shown = null
 
 
 func _on_conversation_began(c: Conversation) -> void:

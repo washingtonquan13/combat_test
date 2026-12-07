@@ -1,8 +1,9 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" uid="uid://cxn1voxy5ge5j" path="res://systems/interaction_system/interactable_prop.gd" id="1_prop"]
 [ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_opt"]
 [ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
+[ext_resource type="Resource" path="res://data/interactions/disarm_trap.tres" id="3_disarm"]
 [ext_resource type="Script" path="res://systems/interaction_system/trap.gd" id="4_trap"]
 [ext_resource type="Script" path="res://systems/interaction_system/hidden.gd" id="5_hidden"]
 [ext_resource type="Resource" uid="uid://fenql0vdga0t" path="res://data/abilities/web.tres" id="6_ability"]
@@ -53,7 +54,7 @@ layers = Array[ExtResource("7_layer")]([SubResource("Resource_snap")])
 
 [node name="Tripwire" type="StaticBody3D"]
 script = ExtResource("1_prop")
-interactions = Array[ExtResource("2_opt")]([ExtResource("3_examine")])
+interactions = Array[ExtResource("2_opt")]([ExtResource("3_examine"), ExtResource("3_disarm")])
 
 [node name="StakeA" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.15, 0)
