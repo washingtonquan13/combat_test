@@ -1353,6 +1353,9 @@ func _give_feedback(answer: ClickAnswer, consumed: bool) -> void:
 func _cursor_shape(current: PlayerIntent) -> Input.CursorShape:
 	if _not_listening(current):
 		return Input.CURSOR_ARROW
+	var own: int = current.cursor_shape(self, cursor)
+	if own >= 0:
+		return own as Input.CursorShape
 	var answer: ClickAnswer = _answer(current, cursor)
 	if not answer.ok:
 		return Input.CURSOR_FORBIDDEN

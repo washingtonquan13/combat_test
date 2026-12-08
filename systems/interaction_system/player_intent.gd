@@ -103,5 +103,12 @@ func indicator_ids() -> Array[StringName]:
 	return []
 
 
+## The OS cursor this intent wants over `_cursor`, an Input.CursorShape,
+## or -1 to leave it to the router's own answer (see
+## ClickRouter._cursor_shape).
+func cursor_shape(_router, _cursor: Cursor) -> int:
+	return -1
+
+
 func describe() -> String:
 	return "nothing"

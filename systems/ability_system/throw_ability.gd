@@ -32,9 +32,6 @@ extends Ability
 const TEMPLATE_PATH: String = "res://data/abilities/throw.tres"
 ## What an item with no weight of its own (anything not gear) weighs, lb.
 const DEFAULT_WEIGHT: float = 1.0
-## To-hit penalty standing in for the Throwing skill's default (DX-3):
-## the game has one attack skill and no Throwing.
-const UNSKILLED: int = -3
 ## [weight as a multiple of Basic Lift, damage per die of thrust].
 const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 0]]
 ## How far short of a unit's body a throw at it comes to rest, metres.
@@ -217,7 +214,6 @@ static func improvised(thrower: Unit, label: String, weight: float) -> AttackRow
 	row.wound_type = DamageResolver.WoundType.CRUSHING
 	row.damage_bonus = per_die(weight, lift) * int(CharacterCombatMath._thrust_dice(st).count)
 	row.max_range = MovableProp.throw_distance(st, lift, weight)
-	row.to_hit_bonus = UNSKILLED
 	row.motion = &"attack.throw"
 	return row
 

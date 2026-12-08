@@ -22,6 +22,7 @@ func run() -> void:
 	check("range is the thrower's ST against the weight", is_equal_approx(row.max_range,
 			MovableProp.throw_distance(10, ada.basic_lift(), ThrowAbility.weight_of(stack)))
 			and throw.targeting.max_range == row.max_range, str(row.max_range))
+	check("it is thrown at plain skill, no penalty", row.to_hit_bonus == 0, str(row.to_hit_bonus))
 	check("a heavier thing hits harder", ThrowAbility.per_die(20.0, 20.0) > ThrowAbility.per_die(1.0, 20.0))
 	check("the template itself is left alone", ThrowAbility.template().payload == null)
 
@@ -116,6 +117,19 @@ func run() -> void:
 	check("one too heavy to lift is refused", ThrowAbility.refusal_for_thing(ada, crate) == "Too heavy to throw.")
 	crate.weight_lb = 10.0
 	await _free_to_act(ada)
+	# The hotbar picker's world click: on the crate it picks it, on nothing
+	# it only ends the picking.
+	var picking := ThrowPickIntent.new()
+	picking.thrower = ada
+	var over := Cursor.new()
+	AbilityManager.disarm()
+	check("a click on nothing while picking is claimed and arms nothing",
+			picking.handle_left_click(null, over) and AbilityManager.armed_ability == null)
+	over.interactable = crate
+	picking.handle_left_click(null, over)
+	var picked: ThrowAbility = AbilityManager.armed_ability as ThrowAbility
+	check("a click on the crate while picking arms Throw with it", picked != null and picked.thing == crate)
+	AbilityManager.disarm()
 	await ada.use_ability(heave, aim + Vector3(0, 0, -4))
 	for _frame in 120:
 		if not crate.in_flight:

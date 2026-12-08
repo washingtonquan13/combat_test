@@ -381,10 +381,20 @@ func _show_throw_picker() -> void:
 	var held: Array[ItemInstance] = ThrowAbility.in_hand(unit)
 	var items: Array[ItemInstance] = held + ThrowAbility.throwables(unit, bag)
 	if items.is_empty():
-		SystemLog.print("Nothing to throw.")
+		# Nothing carried: a thing lying in the world can still be picked.
+		SystemLog.print("Nothing carried to throw.")
+		ThrowPickIntent.begin(unit)
 		return
 	var popup := PopupMenu.new()
 	add_child(popup)
+	# While the list is up a click on a thing lying in the world picks
+	# that instead. The click that closes the list is that click, so the
+	# picking outlives the list when a mouse button closed it; Escape
+	# ends both.
+	var picking: ThrowPickIntent = ThrowPickIntent.begin(unit)
+	popup.popup_hide.connect(func() -> void:
+		if picking and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			picking.end())
 	for i in items.size():
 		var item: ItemInstance = items[i]
 		var label: String = item.display_name()
