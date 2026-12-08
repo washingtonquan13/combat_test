@@ -1,9 +1,8 @@
 [gd_resource type="ShaderMaterial" load_steps=2 format=3]
 
-[ext_resource type="Shader" path="res://systems/unit_system/outline_mask.gdshader" id="1_pass"]
+[ext_resource type="Shader" path="res://systems/unit_system/outline_mask_solid.gdshader" id="1_pass"]
 
 [resource]
 resource_name = "outline_pass_solid"
 render_priority = 127
 shader = ExtResource("1_pass")
-shader_parameter/match_depth = false

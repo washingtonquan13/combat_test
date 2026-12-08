@@ -6,4 +6,3 @@
 resource_name = "outline_pass"
 render_priority = 127
 shader = ExtResource("1_pass")
-shader_parameter/match_depth = true

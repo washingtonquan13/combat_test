@@ -8,11 +8,11 @@ shader_type spatial;
 // outline on the player's screen. Every other camera gets degenerate
 // triangles: all vertices on one point, nothing rasterised.
 //
-// match_depth (the body pass): drawn only where the mesh's own surface is
-// what the mask camera's depth holds, so the clear parts of an
-// alpha-scissored hair card, or a fold behind the body, add nothing to
-// the silhouette. Off (the solid pass, PropDrag's see-through ghost): a
-// mesh that writes no depth is covered whole.
+// This is the body pass: drawn only where the mesh's own surface is what
+// the mask camera's depth holds, so the clear parts of an alpha-scissored
+// hair card, or a fold behind the body, add nothing to the silhouette.
+// A mesh covered whole (a prop, a see-through ghost) wears
+// outline_mask_solid.gdshader instead, which needs no such match.
 //
 // outline_color holds instance-uniform slot 0 of every mesh it is appended
 // to (unit.md row 40: body shaders' own instance uniforms start at 1).
@@ -23,7 +23,6 @@ const float COVERED = 7.0;
 
 instance uniform vec4 outline_color : source_color = vec4(0.0);
 uniform vec4 palette[8] : source_color;
-uniform bool match_depth = true;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 
 void vertex() {
@@ -34,13 +33,11 @@ void vertex() {
 
 void fragment() {
 	float here = -VERTEX.z;
-	if (match_depth) {
-		float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
-		vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-		float surface = -view.z / view.w;
-		if (abs(surface - here) > 0.02 + 0.002 * here) {
-			discard;
-		}
+	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	float surface = -view.z / view.w;
+	if (abs(surface - here) > 0.02 + 0.002 * here) {
+		discard;
 	}
 	int slot = 0;
 	float nearest = 1e9;

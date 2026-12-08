@@ -111,8 +111,8 @@ func follow(ground) -> void:
 		return
 	global_transform = prop.resting_transform(point, prop.turned_basis(yaw))
 	valid = mover != null and prop.in_reach(mover, point) and fits(point)
-	# Outlined on the screen (UnitOutline, ScreenOutlines), whole: the
-	# see-through ghost writes no depth to match against.
+	# Outlined on the screen (UnitOutline, ScreenOutlines) with the solid
+	# pass: the see-through ghost writes no depth for the body pass to match.
 	for ghost in _ghosts:
 		UnitOutline.mark(ghost, OK_COLOR if valid else BLOCKED_COLOR, true)
 	_ghost_material.albedo_color = Color(OK_COLOR if valid else BLOCKED_COLOR, 0.35)

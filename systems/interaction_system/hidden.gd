@@ -163,7 +163,7 @@ func glow() -> void:
 	var color: Color = SECRET_COLOR if kind == Kind.SECRET else TRAP_COLOR
 	var meshes: Array[MeshInstance3D] = []
 	for node in prop.find_children("*", "MeshInstance3D", true, false):
-		if UnitOutline.mark(node as MeshInstance3D, color):
+		if UnitOutline.mark(node as MeshInstance3D, color, UnitOutline.covers_whole(node as MeshInstance3D)):
 			meshes.append(node as MeshInstance3D)
 	get_tree().create_timer(GLOW_SECONDS).timeout.connect(func() -> void:
 		for mesh in meshes:

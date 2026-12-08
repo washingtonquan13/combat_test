@@ -150,7 +150,7 @@ func _show(nodes: Array[Node3D]) -> void:
 		var mesh: MeshInstance3D = wanted[id]
 		if UnitOutline.is_marked(mesh):
 			continue
-		if UnitOutline.mark(mesh, COLOR):
+		if UnitOutline.mark(mesh, COLOR, UnitOutline.covers_whole(mesh)):
 			_lit[id] = mesh
 	for node in _labels.keys():
 		if not is_instance_valid(node) or not nodes.has(node):

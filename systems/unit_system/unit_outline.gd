@@ -78,9 +78,25 @@ static func clear(model: Node) -> void:
 			unmark(mesh)
 
 
+## Whether `mesh` can be outlined covered whole (mark's `solid`): nothing
+## it draws with cuts holes in it. True for a plain opaque prop; false for
+## hair cards, alpha-scissored cloth and anything with a shader of its own,
+## which need the body pass to leave their clear parts out.
+static func covers_whole(mesh: MeshInstance3D) -> bool:
+	if not is_instance_valid(mesh) or mesh.mesh == null or mesh.skin != null:
+		return false
+	for i in mesh.mesh.get_surface_count():
+		var material := mesh.get_active_material(i) as BaseMaterial3D
+		if material == null or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			return false
+	return true
+
+
 ## Outlines `mesh` in `color` on the screen. `solid`: the mesh is covered
-## whole, for one that writes no depth (a see-through ghost); otherwise
-## only where its own surface is the nearest (outline_mask.gdshader).
+## whole (outline_mask_solid.gdshader), for a prop (covers_whole) or one
+## that writes no depth (a see-through ghost); otherwise only where its own
+## surface is the nearest (outline_mask.gdshader), which a body needs and
+## a static prop comes out patchy with.
 static func mark(mesh: MeshInstance3D, color: Color, solid: bool = false) -> bool:
 	if not is_instance_valid(mesh) or mesh.mesh == null:
 		return false
