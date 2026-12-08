@@ -503,11 +503,6 @@ height = 13
 visible_width = 10
 visible_height = 13
 
-[node name="PlaceBox" type="PanelContainer" parent="ContentArea/InventoryPanel/InventoryColumn/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-script = ExtResource("10_place_box")
-
 [node name="FooterRow" type="HBoxContainer" parent="ContentArea/InventoryPanel/InventoryColumn/VBoxContainer"]
 layout_mode = 2
 
@@ -518,6 +513,11 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.553, 0.541, 0.502, 1)
 theme_override_font_sizes/font_size = 14
 text = "Shared by the whole party"
+
+[node name="PlaceBox" type="PanelContainer" parent="ContentArea/InventoryPanel/InventoryColumn/VBoxContainer/FooterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("10_place_box")
 
 [node name="DebugAddGoldButton" type="Button" parent="ContentArea/InventoryPanel/InventoryColumn/VBoxContainer/FooterRow"]
 unique_name_in_owner = true

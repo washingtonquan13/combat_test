@@ -1,6 +1,6 @@
 class_name PlaceBox
 extends PanelContainer
-## The box in the party bag an item is dragged onto to put it down in the
+## The small box in the party bag's footer an item is dragged onto to put it down in the
 ## world. The bag fills the screen, so there is no world to drag onto:
 ## the moment a held item is over this box the bag hides (PartyOverview.
 ## begin_place) and the same drag goes on over the ground (ItemPlacer).
@@ -8,25 +8,27 @@ extends PanelContainer
 ## Greyed out when the shown member has no body to place it by (the
 ## overworld).
 
-const TEXT: String = "Drag an item here to place it in the world"
-const TEXT_NO_BODY: String = "No one is here to place an item"
+const TEXT: String = "Place in world"
+const TIP: String = "Drag an item here to place it in the world"
+const TIP_NO_BODY: String = "No one is here to place an item"
 
 var _label: Label
 
 
 func _ready() -> void:
-	custom_minimum_size.y = 56.0
+	custom_minimum_size = Vector2(150.0, 30.0)
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_label.add_theme_font_size_override("font_size", 15)
+	_label.add_theme_font_size_override("font_size", 13)
+	_label.text = TEXT
 	add_child(_label)
 	set_usable(true)
 
 
 func set_usable(usable: bool) -> void:
-	_label.text = TEXT if usable else TEXT_NO_BODY
+	tooltip_text = TIP if usable else TIP_NO_BODY
 	modulate.a = 1.0 if usable else 0.45
 
 

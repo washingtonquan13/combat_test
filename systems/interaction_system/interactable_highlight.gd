@@ -135,9 +135,14 @@ func _show(nodes: Array[Node3D]) -> void:
 	for id in _lit.keys():
 		if wanted.has(id):
 			continue
-		var mesh: MeshInstance3D = _lit[id]
+		# Untyped on purpose: a lit mesh may have been freed since (an item
+		# picked up while lit), and a freed object can't go in a typed var.
+		var lit = _lit[id]
 		_lit.erase(id)
-		if is_instance_valid(mesh) and mesh.get_instance_shader_parameter(UnitOutline.PARAMETER) == COLOR:
+		if not is_instance_valid(lit):
+			continue
+		var mesh: MeshInstance3D = lit
+		if mesh.get_instance_shader_parameter(UnitOutline.PARAMETER) == COLOR:
 			UnitOutline.unmark(mesh)
 	for id in wanted:
 		if _lit.has(id):
@@ -148,8 +153,8 @@ func _show(nodes: Array[Node3D]) -> void:
 		if UnitOutline.mark(mesh, COLOR):
 			_lit[id] = mesh
 	for node in _labels.keys():
-		if not nodes.has(node):
-			var label: Label = _labels[node]
+		if not is_instance_valid(node) or not nodes.has(node):
+			var label = _labels[node]
 			if is_instance_valid(label):
 				label.queue_free()
 			_labels.erase(node)
@@ -184,11 +189,12 @@ func _place_labels() -> void:
 	var placed: Array[Rect2] = []
 	var order: Array = []
 	for node in _labels.keys():
-		var label: Label = _labels[node]
-		if not is_instance_valid(node) or not is_instance_valid(label) or camera == null:
-			if is_instance_valid(label):
-				label.visible = false
+		var held = _labels[node]
+		if not is_instance_valid(node) or not is_instance_valid(held) or camera == null:
+			if is_instance_valid(held):
+				held.visible = false
 			continue
+		var label: Label = held
 		var box := _bounds(node)
 		var top := box.get_center() + Vector3.UP * (box.size.y * 0.5 + ABOVE)
 		if camera.is_position_behind(top):

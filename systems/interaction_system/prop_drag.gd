@@ -1,7 +1,12 @@
 class_name PropDrag
 extends Node3D
-## One MovableProp being dragged: the ghost that follows the cursor, and
-## whether it may be dropped where it is.
+## One thing being dragged over the ground: the ghost that follows the
+## cursor, and whether it may be dropped where it is.
+##
+## What can be dragged: a MovableProp, or a GroundItem (an item lying in
+## the world). Both answer the same calls (can_drag: refusal_for,
+## in_reach, resting_transform, turned_basis, shapes, fly_to); a ground
+## item has no shapes, so it fits anywhere in reach.
 ##
 ## The ghost is a see-through copy of the prop's meshes resting on the
 ## cursor's surface point, outlined white where the prop fits and is in
@@ -38,7 +43,8 @@ const TURN_STEP: float = deg_to_rad(15.0)
 ## How long the mover takes to turn toward the drop.
 const FACE_TIME: float = 0.25
 
-var prop: MovableProp
+## A MovableProp or a GroundItem (see can_drag).
+var prop: Node3D
 var mover: Unit
 var collision_mask: int = 1
 
@@ -54,7 +60,12 @@ var _ghost_material: StandardMaterial3D
 var _arc: PathTube
 
 
-func _init(dragged: MovableProp, by: Unit, mask: int = 1) -> void:
+## Whether `node` is something this can carry.
+static func can_drag(node: Object) -> bool:
+	return node is MovableProp or node is GroundItem
+
+
+func _init(dragged: Node3D, by: Unit, mask: int = 1) -> void:
 	prop = dragged
 	mover = by
 	collision_mask = mask
@@ -67,13 +78,16 @@ func _ready() -> void:
 	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_material.albedo_color = Color(1, 1, 1, 0.35)
-	for child in prop.get_children():
+	# Every mesh under it, not only its own children: an item's model is
+	# a scene of its own.
+	var to_local: Transform3D = prop.global_transform.affine_inverse()
+	for child in prop.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := child as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null:
+		if mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
 			continue
 		var ghost := MeshInstance3D.new()
 		ghost.mesh = mesh_instance.mesh
-		ghost.transform = mesh_instance.transform
+		ghost.transform = to_local * mesh_instance.global_transform
 		ghost.material_override = _ghost_material
 		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# The prop's own layers, so the sneak cones' eyes skip the preview
@@ -134,7 +148,7 @@ func fits(at: Vector3) -> bool:
 		query.shape = cs.shape
 		query.transform = resting * cs.transform
 		query.collision_mask = collision_mask
-		query.exclude = [prop.get_rid()]
+		query.exclude = [(prop as CollisionObject3D).get_rid()] if prop is CollisionObject3D else []
 		if not space.intersect_shape(query, 1).is_empty():
 			return false
 	return true

@@ -55,6 +55,26 @@ func run() -> void:
 	_clear_ground(world)
 	await get_tree().process_frame
 
+	# Lying there, it is dragged to a new spot and turned (PropDrag).
+	var lying: GroundItem = GroundItem.spawn(sword, world, Vector3(1, 0, 0))
+	var drag := PropDrag.new(lying, _ada)
+	_root.add_child(drag)
+	check("a placed item can be dragged", PropDrag.can_drag(lying) and lying.refusal_for(_ada) == "")
+	drag.follow(Vector3(6, 0, 0))
+	check("not to a spot out of reach", not drag.valid and not drag.drop())
+	drag.follow(Vector3(-1, 0, 1))
+	drag.turn(2.0)
+	check("in reach it may go", drag.valid and drag.drop())
+	check("where it will lie is what is saved mid-flight", lying.in_flight
+			and Vector3(GroundItem.records(world)[0].at[0], 0, GroundItem.records(world)[0].at[2]).is_equal_approx(Vector3(-1, 0, 1)))
+	await get_tree().create_timer(1.0).timeout
+	check("it lands there, turned by the wheel", lying.global_position.is_equal_approx(Vector3(-1, 0, 1))
+			and is_equal_approx(lying.rotation.y, 2.0 * PropDrag.TURN_STEP), "%s %s" % [lying.global_position, lying.rotation.y])
+	check("and can still be picked up", lying.click_interaction(_ada) != null)
+	drag.free()
+	_clear_ground(world)
+	await get_tree().process_frame
+
 	# Drag onto the box: the sheet hides and the item goes where it is let go.
 	_camera = Camera3D.new()
 	_root.add_child(_camera)

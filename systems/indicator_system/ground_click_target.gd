@@ -124,7 +124,7 @@ var _held_units: Array[Unit] = []
 
 ## The MovableProp a left press landed on, while that press may still turn
 ## into dragging it (see _begin_prop_drag). Null otherwise.
-var _press_prop: MovableProp = null
+var _press_prop: Node3D = null
 
 ## The drag in progress, and the intent pushed for it - null when nothing
 ## is being dragged. The release drops it, right-click cancels it.
@@ -779,7 +779,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_press_intent = intent()
 		_press_cursor = resolve_cursor(_press_intent)
 		_press_position = event.position if event is InputEventMouse else get_viewport().get_mouse_position()
-		_press_prop = _press_cursor.interactable as MovableProp if _press_intent == _idle else null
+		_press_prop = null
+		if _press_intent == _idle and PropDrag.can_drag(_press_cursor.interactable):
+			_press_prop = _press_cursor.interactable
 		_press_msec = Time.get_ticks_msec()
 		_end_hold_move()
 		return
@@ -794,12 +796,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _can_hold_move():
 				_begin_hold_move()
 				return
-			var prop: MovableProp = _press_prop
+			var prop: Node3D = _press_prop
 			var at: Cursor = _press_cursor
 			_press_cursor = null
 			_press_intent = null
 			_press_prop = null
-			if prop:
+			if is_instance_valid(prop):
 				_begin_prop_drag(prop, at)
 				get_viewport().set_input_as_handled()
 		return
@@ -938,7 +940,7 @@ func claims_drag() -> bool:
 ## A press on prop moved past CLICK_DRAG_THRESHOLD: pick it up, unless the
 ## acting unit can't (too heavy, too far - MovableProp.refusal_for), which
 ## is said where the prop is.
-func _begin_prop_drag(prop: MovableProp, at: Cursor) -> void:
+func _begin_prop_drag(prop: Node3D, at: Cursor) -> void:
 	# Nobody selected (a fresh arrival): the party leader carries it, as
 	# long as they stand in this world and can be directed.
 	var mover: Unit = active_unit()
@@ -963,7 +965,8 @@ func _finish_prop_drag() -> void:
 	var point = drag.point
 	var dropped: bool = drag.drop()
 	if not dropped and point != null:
-		_feedback.refuse(point, "Not enough space" if drag.prop.in_reach(drag.mover, point) else "Too far away", point)
+		var near: bool = is_instance_valid(drag.prop) and drag.prop.in_reach(drag.mover, point)
+		_feedback.refuse(point, "Not enough space" if near else "Too far away", point)
 	_end_prop_drag()
 
 
@@ -985,8 +988,8 @@ func _end_prop_drag() -> void:
 ## behind it.
 func _drag_exclusions() -> Array[RID]:
 	var out: Array[RID] = []
-	if _drag and is_instance_valid(_drag.prop):
-		out.append(_drag.prop.get_rid())
+	if _drag and is_instance_valid(_drag.prop) and _drag.prop is CollisionObject3D:
+		out.append((_drag.prop as CollisionObject3D).get_rid())
 	return out
 
 

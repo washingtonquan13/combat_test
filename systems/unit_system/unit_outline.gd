@@ -119,10 +119,12 @@ static func is_marked(mesh: MeshInstance3D) -> bool:
 ## only then). Forgets freed meshes.
 static func any_shown(world: World3D) -> bool:
 	for id in _marked.keys():
-		var mesh: MeshInstance3D = _marked[id]
-		if not is_instance_valid(mesh):
+		# Untyped until known alive: a freed object can't go in a typed var.
+		var marked = _marked[id]
+		if not is_instance_valid(marked):
 			_marked.erase(id)
 			continue
+		var mesh: MeshInstance3D = marked
 		if mesh.is_visible_in_tree() and mesh.get_world_3d() == world:
 			return true
 	return false

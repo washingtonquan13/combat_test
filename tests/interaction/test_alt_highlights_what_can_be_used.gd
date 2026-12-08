@@ -1,7 +1,8 @@
 extends AiTestCase
 ## Holding Highlight interactables (InteractableHighlight) outlines and
 ## labels what the active unit could use in view, never a thing the party
-## hasn't found, nor one behind a wall; letting go takes it all down.
+## hasn't found, nor one behind a wall; letting go takes it all down, also
+## when a lit thing was freed meanwhile.
 
 const STASH: PackedScene = preload("res://systems/interaction_system/props/hidden_stash.tscn")
 
@@ -44,6 +45,14 @@ func run() -> void:
 	highlight.clear()
 	check("letting go takes the outline off", not UnitOutline.is_marked(mesh))
 	check("and the label", highlight._labels.is_empty())
+
+	# A lit thing freed while lit (an item picked up) must not jam it.
+	highlight._show(lit)
+	found_one.free()
+	highlight.clear()
+	check("a lit thing going away leaves nothing behind", highlight._labels.is_empty()
+			and highlight._lit.is_empty() and highlight.shown.is_empty())
+	check("and the outline list forgets it", not UnitOutline.any_shown(highlight.get_world_3d()))
 
 
 func _stash(at: Vector3, found: bool) -> Node3D:

@@ -13,8 +13,6 @@ extends Control
 signal finished
 
 const RAY_LENGTH: float = 500.0
-## How far above or below the member's feet the spot may be.
-const MAX_STEP: float = 2.5
 const OK_COLOR: Color = Color(1, 1, 1, 0.55)
 const BLOCKED_COLOR: Color = Color(0.9, 0.2, 0.2, 0.55)
 
@@ -75,8 +73,7 @@ func aim(at: Vector2) -> bool:
 
 
 func in_reach(point: Vector3) -> bool:
-	var gap: Vector3 = point - actor.global_position
-	return Vector2(gap.x, gap.z).length() - actor.radius <= GroundItem.PLACE_REACH and absf(gap.y) <= MAX_STEP
+	return GroundItem.in_reach(actor, point)
 
 
 ## Re-aimed every frame, so the camera or the member moving under a

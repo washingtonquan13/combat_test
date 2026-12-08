@@ -10,6 +10,11 @@ extends Node3D
 ## highlight_interactables. Not solid: nothing walks into it and the grid
 ## never sees it.
 ##
+## Pressed and dragged, it is moved the way a MovableProp is (PropDrag,
+## which this answers the same calls as): a ghost follows the cursor, the
+## wheel turns it, the release puts it there. Only within PLACE_REACH of
+## the member moving it, both where it lies and where it goes.
+##
 ## Saved with its area, though it is spawned: WorldManager keeps every
 ## area's ground items as one list (records / restore) under STATE_ID.
 
@@ -21,10 +26,16 @@ const PICK_SIZE: Vector3 = Vector3(0.5, 0.3, 0.5)
 const PLACE_REACH: float = 3.0
 ## Items dropped at the same feet land around them, not in one heap.
 const FEET_RING: float = 0.45
+## How far above or below a member's feet a spot it is put on may be.
+const MAX_STEP: float = 2.5
 const SACK_COLOR: Color = Color(0.55, 0.43, 0.28)
 
 var instance: ItemInstance
 var interactions: Array[InteractionOption] = [PICK_UP]
+
+## Being moved to a new spot now (fly_to); saved as already there.
+var in_flight: bool = false
+var _landing: Transform3D
 
 
 func _init() -> void:
@@ -120,6 +131,60 @@ func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	return result
 
 
+## Whether `point` is a spot `unit` can put an item on: within PLACE_REACH
+## of its body and near its own level.
+static func in_reach(unit: Unit, point: Vector3) -> bool:
+	if not is_instance_valid(unit):
+		return false
+	var gap: Vector3 = point - unit.global_position
+	return Vector2(gap.x, gap.z).length() - unit.radius <= PLACE_REACH and absf(gap.y) <= MAX_STEP
+
+
+## Why `mover` can't pick this up to move it; "" when they can.
+func refusal_for(mover: Unit) -> String:
+	if mover == null:
+		return "No one to move it"
+	if in_flight:
+		return "Still in the air"
+	if not in_reach(mover, global_position):
+		return "Too far away"
+	return ""
+
+
+## Lying on `point`, turned to `basis` (its own rotation if none).
+func resting_transform(point: Vector3, basis = null) -> Transform3D:
+	return Transform3D(basis if basis is Basis else global_basis, point)
+
+
+## Its rotation turned `yaw` radians about the vertical.
+func turned_basis(yaw: float) -> Basis:
+	return Basis(Vector3.UP, yaw) * global_basis
+
+
+## Nothing solid: it fits wherever it can be reached.
+func shapes() -> Array[CollisionShape3D]:
+	return []
+
+
+## Tosses it to `point`, turned to `basis`, along the arc a moved prop
+## takes.
+func fly_to(point: Vector3, basis = null) -> void:
+	var start: Transform3D = global_transform
+	_landing = resting_transform(point, basis)
+	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
+	var to_turn: Quaternion = _landing.basis.get_rotation_quaternion()
+	in_flight = true
+	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_method(func(t: float) -> void:
+		global_transform = Transform3D(
+			Basis(from_turn.slerp(to_turn, t)),
+			MovableProp.arc_point(start.origin, _landing.origin, t)),
+		0.0, 1.0, MovableProp.flight_time(start.origin, _landing.origin))
+	tween.tween_callback(func() -> void:
+		in_flight = false
+		global_transform = _landing)
+
+
 ## What a left click on this does (IdleIntent): pick it up.
 func click_interaction(actor: Unit) -> InteractionOption:
 	return PICK_UP if PICK_UP.is_available(actor, self) else null
@@ -130,8 +195,11 @@ static func records(world: Node) -> Array:
 	var list: Array = []
 	for child in world.get_children():
 		if child is GroundItem and child.instance and not child.is_queued_for_deletion():
-			var p: Vector3 = child.position
-			list.append({"item": child.instance.to_dict(), "at": [p.x, p.y, p.z], "yaw": child.rotation.y})
+			var lying: Transform3D = child.transform
+			if child.in_flight:
+				lying = world.global_transform.affine_inverse() * child._landing if world is Node3D else child._landing
+			var p: Vector3 = lying.origin
+			list.append({"item": child.instance.to_dict(), "at": [p.x, p.y, p.z], "yaw": lying.basis.get_euler().y})
 	return list
 
 
