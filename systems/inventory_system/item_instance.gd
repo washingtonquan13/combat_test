@@ -206,12 +206,23 @@ func attacks() -> Array[AttackRow]:
 	return _attacks
 
 
+## The attacks of one kind this copy makes while held. A thrown row is
+## not one of them: see thrown_row().
 func rows_of(kind: AttackRow.Kind) -> Array[AttackRow]:
 	var rows: Array[AttackRow] = []
 	for row in attacks():
-		if row and row.kind == kind:
+		if row and row.kind == kind and not row.thrown:
 			rows.append(row)
 	return rows
+
+
+## The numbers this copy is thrown with when it was made for throwing
+## (AttackRow.thrown), else null.
+func thrown_row() -> AttackRow:
+	for row in attacks():
+		if row and row.thrown:
+			return row
+	return null
 
 
 func prefixes() -> Array[Affix]:

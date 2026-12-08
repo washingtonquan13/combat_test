@@ -9,6 +9,15 @@ extends Ability
 ## an item arms a copy bound to it (bound()), and that copy is thrown once
 ## and disarmed.
 ##
+## A weapon made for throwing (a row with AttackRow.thrown, the throwing
+## axe) is thrown with that row: its own damage, Acc and ranges, at full
+## skill.
+##
+## An item that breaks (ItemDefinition.breaks_when_thrown, a potion) is
+## aimed at the ground, not at a body, and rolls nothing: where it lands
+## its use goes off on everyone within SHATTER_RADIUS (ShatterEffect),
+## and nothing is left lying there.
+##
 ## Numbers, for an item not made for throwing (GURPS B355-356): range is
 ## the thrower's ST times the weight row of MovableProp.THROW_TABLE;
 ## damage is thrust crushing, adjusted per die by weight against Basic
@@ -24,10 +33,16 @@ const UNSKILLED: int = -3
 const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 0]]
 ## How far short of a unit's body a throw at it comes to rest, metres.
 const FEET_GAP: float = 0.25
+## How far from where it lands a breaking item reaches, metres.
+const SHATTER_RADIUS: float = 1.5
 
-## The stack one is thrown from, and the container holding it.
+## The stack one is thrown from, and the container holding it; null for
+## a weapon in the thrower's hand, which leaves that hand.
 var payload: ItemInstance
 var source: ItemContainer
+
+## held(): [thrower, ability] per held item's instance id.
+static var _held: Dictionary = {}
 
 
 static func template() -> ThrowAbility:
@@ -59,12 +74,49 @@ static func throwables(thrower: Unit, bag: ItemContainer) -> Array[ItemInstance]
 	return list
 
 
-## Throw, ready to arm: one of `item` (held by `container`) by `thrower`.
+## What `thrower` holds in the hands of the drawn set, main hand first.
+static func in_hand(thrower: Unit) -> Array[ItemInstance]:
+	var list: Array[ItemInstance] = []
+	for off_hand in [false, true]:
+		var item: ItemInstance = thrower.get_equipped_item(EquipSlot.hand_slot(thrower.active_weapon_set, off_hand))
+		if item and not list.has(item) and refusal_for(thrower, item) == "":
+			list.append(item)
+	return list
+
+
+## The throws of the made-for-throwing weapons `thrower` holds, the same
+## ability each time it is asked: what the AI picks from (AiScorer),
+## since the player's come from the picker.
+static func held(thrower: Unit) -> Array[Ability]:
+	var list: Array[Ability] = []
+	for item in in_hand(thrower):
+		if item.thrown_row() == null:
+			continue
+		var cached: Array = _held.get(item.get_instance_id(), [])
+		if cached.is_empty() or cached[0] != thrower or cached[1].payload != item:
+			cached = [thrower, bound(thrower, item, null)]
+			_held[item.get_instance_id()] = cached
+		list.append(cached[1])
+	return list
+
+
+## Throw, ready to arm: one of `item` by `thrower`, out of `container`,
+## or out of the hand when `container` is null.
 static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -> ThrowAbility:
 	var copy: ThrowAbility = template().duplicate()
 	copy.payload = item
 	copy.source = container
-	var row: AttackRow = improvised_row(thrower, item)
+	if item.definition.breaks_when_thrown:
+		return _breaking(copy, thrower, item)
+	var row: AttackRow = item.thrown_row()
+	if row:
+		# The item itself is the projectile (launched()), so the row's
+		# own is not shown as well.
+		row = row.duplicate()
+		row.cast_vfx = null
+		row.thrown = false
+	else:
+		row = improvised_row(thrower, item)
 	var damage := GearDamageEffect.new()
 	damage.category = GearDamageEffect.WeaponCategory.RANGED
 	damage.row = row
@@ -72,6 +124,27 @@ static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -
 	copy.targeting = copy.targeting.duplicate()
 	copy.targeting.max_range = row.max_range
 	return copy
+
+
+## `copy` as the throw of an item that breaks: an area on the ground in
+## place of an attack on a body.
+static func _breaking(copy: ThrowAbility, thrower: Unit, item: ItemInstance) -> ThrowAbility:
+	var shatter := ShatterEffect.new()
+	shatter.label = item.display_name()
+	if item.definition.use:
+		shatter.inner = item.definition.use.effects
+	copy.effects = [shatter]
+	copy.requires_to_hit = false
+	var area := AreaTargeting.new()
+	area.max_range = improvised_range(thrower, item)
+	area.radius = SHATTER_RADIUS
+	copy.targeting = area
+	return copy
+
+
+## How far `thrower` throws an item not made for throwing (B355).
+static func improvised_range(thrower: Unit, item: ItemInstance) -> float:
+	return MovableProp.throw_distance(int(thrower.get_stat_unhalved(StatIds.ST)), thrower.basic_lift(), weight_of(item))
 
 
 ## The attack an item not made for throwing makes in `thrower`'s hand.
@@ -85,7 +158,7 @@ static func improvised_row(thrower: Unit, item: ItemInstance) -> AttackRow:
 	row.damage_base = AttackRow.DamageBase.THRUST
 	row.wound_type = DamageResolver.WoundType.CRUSHING
 	row.damage_bonus = per_die(weight, lift) * int(CharacterCombatMath._thrust_dice(st).count)
-	row.max_range = MovableProp.throw_distance(st, lift, weight)
+	row.max_range = improvised_range(thrower, item)
 	row.to_hit_bonus = UNSKILLED
 	row.motion = &"attack.throw"
 	return row
@@ -101,15 +174,15 @@ static func per_die(weight: float, basic_lift: float) -> int:
 
 
 ## One leaves the bag, hit or miss, and waits out of sight until the
-## throw's release; it then flies to where it will lie, and its landing
-## is the attack's impact.
+## throw's release; it then flies to where it will lie (or break), and
+## its landing is the attack's impact.
 func launched(action: AbilityAction) -> void:
 	if payload == null:
 		return
 	var thrower: Unit = action.attacker
-	var ground: GroundItem = GroundItem.spawn(_take_one(), WorldManager.world_of(thrower),
+	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
 			thrower.global_position, thrower.rotation.y)
-	ground.hold_for_throw(landing_point(thrower, action.target))
+	ground.hold_for_throw(landing_point(thrower, action.target), payload.definition.breaks_when_thrown)
 	ground.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		if is_instance_valid(ground) and not ground.visible:
@@ -137,12 +210,17 @@ static func landing_point(thrower: Unit, target) -> Vector3:
 	return at
 
 
-func _take_one() -> ItemInstance:
+func _take_one(thrower: Unit) -> ItemInstance:
+	if source == null:
+		for slot in EquipSlot.HAND_SLOTS:
+			if thrower.get_equipped_item(slot) == payload:
+				thrower.unequip_item(slot)
+		_held.erase(payload.get_instance_id())
+		return payload
 	if payload.count > 1:
 		payload.count -= 1
 		var one: ItemInstance = payload.copy()
 		one.count = 1
 		return one
-	if source:
-		source.remove(payload)
+	source.remove(payload)
 	return payload

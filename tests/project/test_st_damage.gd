@@ -135,7 +135,7 @@ func run() -> void:
 	SelectionManager.deselect_all()
 	fighter.unequip_item(main)
 	fighter.equip_item(main, ItemInstance.new(load("res://data/items/throwing_axe.tres")))
-	check("a throwing axe swings and throws", names.call(fighter) == ["Swing", "Throw", "Shoot"], "got %s" % [names.call(fighter)])
+	check("a throwing axe swings; its throw is the Throw action's", names.call(fighter) == ["Swing", "Shoot"], "got %s" % [names.call(fighter)])
 
 	# Firearms: a magazine runs dry and Reload fills it; RoF buys to-hit.
 	fighter.unequip_item(ranged_main)

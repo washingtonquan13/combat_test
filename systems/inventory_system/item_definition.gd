@@ -31,6 +31,10 @@ extends Resource
 ## user casts, one copy spent each time it actually goes off (ItemUse).
 ## Empty: the item can't be used on its own.
 @export var use: Ability
+## Thrown (ThrowAbility), it breaks where it lands: its `use` goes off on
+## everyone within ThrowAbility.SHATTER_RADIUS, any side, and nothing is
+## left lying there. A potion.
+@export var breaks_when_thrown: bool = false
 
 
 ## Crafting items (a rune, a socket tool) are dragged onto another item

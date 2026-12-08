@@ -304,7 +304,9 @@ static func _enumerate_baseline_candidates(unit: Unit, tree: SceneTree) -> Array
 ## (threat_output below).
 static func _damaging_abilities(unit: Unit) -> Array[Ability]:
 	var abilities: Array[Ability] = []
-	for ability in unit.combat_abilities():
+	# A weapon made for throwing is thrown through the common Throw
+	# action, not an attack row of its own.
+	for ability in unit.combat_abilities() + ThrowAbility.held(unit):
 		if not ability.targeting:
 			continue
 		if not ability.targeting.targets_single_enemy():

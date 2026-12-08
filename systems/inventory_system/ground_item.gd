@@ -38,6 +38,9 @@ var interactions: Array[InteractionOption] = [PICK_UP]
 
 ## Being moved to a new spot now (fly_to); saved as already there.
 var in_flight: bool = false
+## Thrown and about to break where it lands (hold_for_throw): gone on
+## landing, and never saved.
+var shatters: bool = false
 var _landing: Transform3D
 
 
@@ -186,12 +189,16 @@ func fly_to(point: Vector3, basis = null) -> void:
 	tween.tween_callback(func() -> void:
 		in_flight = false
 		global_transform = _landing
-		landed.emit())
+		landed.emit()
+		if shatters:
+			queue_free())
 
 
 ## Thrown but not yet out of the hand (ThrowAbility): out of sight, and
-## already saved as lying on `point`, until thrown_from.
-func hold_for_throw(point: Vector3) -> void:
+## already saved as lying on `point`, until thrown_from. `breaks`: it
+## will not lie there at all (shatters).
+func hold_for_throw(point: Vector3, breaks: bool = false) -> void:
+	shatters = breaks
 	in_flight = true
 	_landing = resting_transform(point)
 	visible = false
@@ -213,7 +220,7 @@ func click_interaction(actor: Unit) -> InteractionOption:
 static func records(world: Node) -> Array:
 	var list: Array = []
 	for child in world.get_children():
-		if child is GroundItem and child.instance and not child.is_queued_for_deletion():
+		if child is GroundItem and child.instance and not child.shatters and not child.is_queued_for_deletion():
 			var lying: Transform3D = child.transform
 			if child.in_flight:
 				lying = world.global_transform.affine_inverse() * child._landing if world is Node3D else child._landing

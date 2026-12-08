@@ -377,7 +377,9 @@ func _show_demon_picker() -> void:
 ## with it, and the next click throws.
 func _show_throw_picker() -> void:
 	var bag: ItemContainer = PartyManager.inventory
-	var items: Array[ItemInstance] = ThrowAbility.throwables(unit, bag)
+	# What is in hand first, then the bag.
+	var held: Array[ItemInstance] = ThrowAbility.in_hand(unit)
+	var items: Array[ItemInstance] = held + ThrowAbility.throwables(unit, bag)
 	if items.is_empty():
 		SystemLog.print("Nothing to throw.")
 		return
@@ -386,8 +388,13 @@ func _show_throw_picker() -> void:
 	for i in items.size():
 		var item: ItemInstance = items[i]
 		var label: String = item.display_name()
+		if i < held.size():
+			label += " (in hand)"
+		elif i == held.size() and i > 0:
+			popup.add_separator()
 		popup.add_item("%s x%d" % [label, item.count] if item.count > 1 else label, i)
-	popup.id_pressed.connect(func(id: int): AbilityManager.arm(ThrowAbility.bound(unit, items[id], bag)))
+	popup.id_pressed.connect(func(id: int): AbilityManager.arm(
+			ThrowAbility.bound(unit, items[id], null if id < held.size() else bag)))
 	popup.popup_hide.connect(popup.queue_free)
 	popup.popup(Rect2(get_screen_position(), Vector2.ZERO))
 

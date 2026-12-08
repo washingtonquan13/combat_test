@@ -14,3 +14,4 @@ width = 1
 height = 1
 maximum_stack_count = 99
 use = ExtResource("3_use")
+breaks_when_thrown = true

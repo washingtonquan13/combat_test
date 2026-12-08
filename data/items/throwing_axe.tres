@@ -46,6 +46,7 @@ to_hit_bonus = 0
 acc = 2
 half_damage_range = 10.0
 max_range = 20.0
+thrown = true
 weapon_st = 0
 rof = 1
 recoil = 1

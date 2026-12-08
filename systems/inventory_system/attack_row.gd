@@ -58,6 +58,10 @@ enum DamageBase { SWING, THRUST, FIXED }
 ## GURPS Max: the farthest this row can be fired. 0 keeps the generic
 ## ranged attack's own range.
 @export var max_range: float = 0.0
+## The weapon itself is what flies: this row is not an attack of its own
+## but the numbers the common Throw action uses for this weapon
+## (ThrowAbility), which leaves the hand empty.
+@export var thrown: bool = false
 ## A muscle-powered weapon's own ST (a bow's draw weight, B270): SWING/
 ## THRUST dice come from this instead of the wielder's ST. 0 is the
 ## wielder's own — a thrown axe, a sling.
