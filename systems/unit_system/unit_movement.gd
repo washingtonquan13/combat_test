@@ -223,8 +223,8 @@ func climbing_on() -> int:
 	return 1 if _climb_up else -1
 
 
-## How long the mount (or dismount) takes: its clip's own length
-## (Ladder.mount_seconds), so it plays at 1x, and its leg is walked in it
+## How long the mount (or dismount) takes: its clip at the game
+## pace (Ladder.mount_seconds), and its leg is walked in it
 ## (_climb_step). Without the clip, the leg at climb_speed.
 func climb_mount_seconds() -> float:
 	if _climb_first < 0:
@@ -238,8 +238,8 @@ func _climb_mount_length() -> float:
 	return _current_path[target - 1].distance_to(_current_path[target])
 
 
-## How long the climb over the top edge takes: the clip's own length
-## (Ladder.over_seconds), so it plays at 1x, and its two legs are walked in
+## How long the climb over the top edge takes: the clip at the game
+## pace (Ladder.over_seconds), and its two legs are walked in
 ## it (_climb_step). A clip without one has the legs at climb_speed.
 func climb_over_seconds() -> float:
 	if _climb_first < 0:

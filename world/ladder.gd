@@ -52,12 +52,19 @@ extends Node3D
 ## like a real commitment.
 @export var required_move: float = 0.0
 
+## How much faster than the takes' own pace a ladder is climbed. The
+## Mixamo takes climb as a careful person does (~0.64 m/s on the rungs,
+## 4 s over the top): a game pace is these times that. The clips' rates
+## follow (UnitAnimator), so hands and feet stay in step; LadderGrip
+## holds them on the rungs. Tuned by eye, three numbers, here only.
+const RUNG_PACE: float = 2.5
+const OVER_PACE: float = 3.0
+const MOUNT_PACE: float = 2.0
+
 ## Climbing speed in m/s, along UnitMovement's route (the climb is part
-## of the move, see _ladder_route there). 0, the default, is the climb
-## clip's own pace (natural_climb_speed: the Mixamo take's, ~0.64 m/s, a
-## rung every 0.38 s), so it plays at 1x. The clip's rate follows any other
-## value, so hands and feet stay in step; LadderGrip holds them on the
-## rungs. The climb over the top always plays at 1x (UnitMovement).
+## of the move, see _ladder_route there). 0, the default, is the game
+## pace: the climb clip's own (natural_climb_speed, ~0.64 m/s) times
+## RUNG_PACE, ~1.6 m/s. The clip's rate follows whatever this is.
 @export var climb_speed: float = 0.0
 
 ## One climber at a time: the last unit to step onto the rungs. Never
@@ -141,11 +148,12 @@ static func over_reach() -> float:
 	return float(clip.get_meta("over_reach", OVER_REACH)) if clip else OVER_REACH
 
 
-## The climb over the top's own length (s): UnitMovement takes its two
-## legs in this, so it plays at 1x.
+## How long the climb over the top takes (s): its clip's length at
+## OVER_PACE. UnitMovement takes its two legs in this and UnitAnimator
+## plays the clip to it.
 static func over_seconds() -> float:
 	var clip: Animation = _clip("Climb_Over_Top")
-	return clip.length if clip else 0.0
+	return clip.length / OVER_PACE if clip else 0.0
 
 
 ## The climb clip's own pace (m/s): a cycle's rise in a cycle.
@@ -156,10 +164,10 @@ static func natural_climb_speed() -> float:
 	return float(clip.get_meta("rise", 0.3)) / clip.length
 
 
-## The speed this ladder is climbed at (m/s): climb_speed, or the clip's
-## own pace when that is 0.
+## The speed this ladder is climbed at (m/s): climb_speed, or the game
+## pace (the clip's own times RUNG_PACE) when that is 0.
 func speed() -> float:
-	return climb_speed if climb_speed > 0.0 else natural_climb_speed()
+	return climb_speed if climb_speed > 0.0 else natural_climb_speed() * RUNG_PACE
 
 
 ## The world heights of the rungs, top first, as _build lays them.
@@ -176,11 +184,12 @@ func rung_heights() -> PackedFloat32Array:
 	return out
 
 
-## The mount's own length (s): UnitMovement walks its leg in this, so it
-## plays at 1x. 0 with no mount clip.
+## How long the mount takes (s): its clip's length at MOUNT_PACE.
+## UnitMovement walks its leg in this and UnitAnimator plays the clip to
+## it. 0 with no mount clip.
 static func mount_seconds() -> float:
 	var clip: Animation = _clip("Climb_Mount")
-	return clip.length if clip else 0.0
+	return clip.length / MOUNT_PACE if clip else 0.0
 
 
 ## How far short of the mount's start the walk comes in along its heading

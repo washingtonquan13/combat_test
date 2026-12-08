@@ -101,15 +101,15 @@ func walking_clip() -> String:
 @export var climb_animation: String = ""
 ## Off the top onto the landing, and on from it (the same motion run
 ## backwards), in place over the last Ladder.over_rungs() rungs and the
-## step off; played at 1x, the unit taking the clip's length over the
-## edge (UnitMovement.climb_over_seconds). Empty means
+## step off; played at Ladder.OVER_PACE, the unit going over the
+## edge in UnitMovement.climb_over_seconds. Empty means
 ## the climbing loop and the walk there instead.
 @export var climb_off_animation: String = ""
 @export var climb_on_animation: String = ""
 ## On at the foot, from the ground beside the ladder up onto its rungs,
 ## and off there (the same motion run backwards), in place over the
-## mount's leg (Ladder.climb_waypoints); played at 1x, the unit taking the
-## clip's length over it (UnitMovement.climb_mount_seconds). A body
+## mount's leg (Ladder.climb_waypoints); played at Ladder.MOUNT_PACE, the unit taking
+## UnitMovement.climb_mount_seconds over it. A body
 ## without the clip climbs from the foot. Every body shares the Ladder
 ## library's, so these name it by default.
 @export var climb_mount_animation: String = "Ladder/Climb_Mount"

@@ -98,7 +98,7 @@ func run() -> void:
 					near = minf(near, absf(y - h))
 				worst_rung = maxf(worst_rung, near)
 	print("  grip: %d limb-frames held, worst miss %.1f cm, worst off a rung %.1f cm" % [held, worst_miss * 100.0, worst_rung * 100.0])
-	check("planted hands and feet hold their rungs on the way down", held > 60 and worst_miss < 0.02 and worst_rung < 0.01,
+	check("planted hands and feet hold their rungs on the way down", held > 30 and worst_miss < 0.02 and worst_rung < 0.01,
 			"%d held, missed %.3f, off a rung %.3f" % [held, worst_miss, worst_rung])
 	var seconds: float = float(Engine.get_physics_frames() - climb_frame) / Engine.physics_ticks_per_second
 	var climb_length: float = 0.0
