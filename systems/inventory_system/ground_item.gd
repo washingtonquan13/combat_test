@@ -20,6 +20,8 @@ extends Node3D
 
 const PICK_UP: InteractionOption = preload("res://data/interactions/pick_up.tres")
 ## The AreaState entity id an area's ground items are stored under.
+## load(), not preload: ThrowInteraction names GroundItem back.
+const THROW_PATH: String = "res://data/interactions/throw.tres"
 const STATE_ID: StringName = &"ground_items"
 const PICK_SIZE: Vector3 = Vector3(0.5, 0.3, 0.5)
 ## How far from a member's body an item can be placed, metres.
@@ -131,7 +133,7 @@ func get_display_name() -> String:
 ## Same shape as InteractableProp.get_interactions.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var result: Array[InteractionOption] = []
-	for option in interactions:
+	for option in interactions + [load(THROW_PATH)]:
 		if option.is_available(actor, self):
 			result.append(option)
 	return result

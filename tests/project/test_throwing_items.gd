@@ -5,6 +5,7 @@ extends AiTestCase
 
 const SWORD: ItemDefinition = preload("res://data/items/iron_sword.tres")
 const POTION: ItemDefinition = preload("res://data/items/healing_potion.tres")
+const CRATE: PackedScene = preload("res://systems/interaction_system/props/crate.tscn")
 const AXE: ItemDefinition = preload("res://data/items/throwing_axe.tres")
 
 
@@ -84,6 +85,49 @@ func run() -> void:
 	await _free_to_act(ada)
 	await ada.use_ability(ThrowAbility.bound(ada, potions, bag), foe.global_position)
 	check("a foe it lands on is healed as well", foe.get_pool(StatIds.HP) > 5, str(foe.get_pool(StatIds.HP)))
+
+	# From the world: an item lying there, and a crate, without the bag.
+	CombatManager.end_combat(&"")
+	await _free_to_act(ada)
+	var world: Node = ada.get_parent()
+	var near: GroundItem = GroundItem.spawn(ItemInstance.new(SWORD), world, Vector3(1, 0, 0))
+	var out: GroundItem = GroundItem.spawn(ItemInstance.new(SWORD), world, Vector3(8, 0, 0))
+	var verb: InteractionOption = load(GroundItem.THROW_PATH)
+	check("an item on the ground and a crate offer Throw", near.get_interactions(ada).has(verb))
+	check("out of arm's reach is refused", ThrowAbility.refusal_for_thing(ada, out) != ""
+			and ThrowAbility.bound_thing(ada, out).out_of_ammo(ada)
+			and ThrowAbility.refusal_for_thing(ada, near) == "")
+	var aim := Vector3(-3, 0, 2)
+	var held_before: int = bag.items().size()
+	await ada.use_ability(ThrowAbility.bound_thing(ada, near), aim)
+	await ada.get_tree().process_frame
+	lying = world.get_children().filter(func(n): return n is GroundItem and not n.is_queued_for_deletion() and n != out)
+	check("thrown from the ground it lies where aimed, never in the bag", lying.size() == 1
+			and lying[0] != near and lying[0].global_position.distance_to(aim) < 0.1 and bag.items().size() == held_before,
+			str(lying.size()))
+	var crate: MovableProp = CRATE.instantiate()
+	world.add_child(crate)
+	crate.global_position = Vector3(0, 0, -1.5)
+	crate.weight_lb = 10.0
+	var heave: ThrowAbility = ThrowAbility.bound_thing(ada, crate)
+	check("a crate is thrown at its own weight", crate.get_interactions(ada).has(verb)
+			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), 10.0)))
+	crate.weight_lb = ada.basic_lift() * 3.0
+	check("one too heavy to lift is refused", ThrowAbility.refusal_for_thing(ada, crate) == "Too heavy to throw.")
+	crate.weight_lb = 10.0
+	await _free_to_act(ada)
+	await ada.use_ability(heave, aim + Vector3(0, 0, -4))
+	for _frame in 120:
+		if not crate.in_flight:
+			break
+		await ada.get_tree().process_frame
+	check("it flies itself to where it was aimed", Vector2(crate.global_position.x - aim.x,
+			crate.global_position.z - (aim.z - 4)).length() < 0.1, str(crate.global_position))
+	crate.queue_free()
+	out.queue_free()
+	for item in lying:
+		item.queue_free()
+
 	# The throws at the foe started a fight; the next suite must not inherit it.
 	CombatManager.end_combat(&"")
 

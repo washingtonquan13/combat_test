@@ -67,6 +67,15 @@ func _ready() -> void:
 	SightTags.mark_see_through(self)
 
 
+## Its own verbs, and Throw (ThrowInteraction) unless it is hidden.
+func get_interactions(actor: Unit) -> Array[InteractionOption]:
+	var result: Array[InteractionOption] = super(actor)
+	var throw: InteractionOption = load(GroundItem.THROW_PATH)
+	if not Hidden.conceals(self) and throw.is_available(actor, self):
+		result.append(throw)
+	return result
+
+
 ## Why mover can't pick this up, or "" when they can.
 func refusal_for(mover: Unit) -> String:
 	if mover == null:

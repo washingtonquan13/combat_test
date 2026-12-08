@@ -18,6 +18,12 @@ extends Ability
 ## its use goes off on everyone within SHATTER_RADIUS (ShatterEffect),
 ## and nothing is left lying there.
 ##
+## A thing lying in the world is thrown from where it lies, without
+## passing through the bag (ThrowInteraction, bound_thing()): an item on
+## the ground is taken up and thrown like one from the bag; a prop that
+## can be moved (MovableProp) flies itself, on the improvised numbers at
+## its own weight.
+##
 ## Numbers, for an item not made for throwing (GURPS B355-356): range is
 ## the thrower's ST times the weight row of MovableProp.THROW_TABLE;
 ## damage is thrust crushing, adjusted per die by weight against Basic
@@ -40,6 +46,11 @@ const SHATTER_RADIUS: float = 1.5
 ## a weapon in the thrower's hand, which leaves that hand.
 var payload: ItemInstance
 var source: ItemContainer
+## What is thrown from where it lies in the world (bound_thing): a
+## GroundItem, whose instance is the payload, or a MovableProp, which has
+## no payload.
+var thing: Node3D
+var _from_world: bool = false
 
 ## held(): [thrower, ability] per held item's instance id.
 static var _held: Dictionary = {}
@@ -62,6 +73,29 @@ static func refusal_for(thrower: Unit, item: ItemInstance) -> String:
 		return "Nothing to throw."
 	if weight_of(item) > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
 		return "Too heavy to throw."
+	return ""
+
+
+## Why `thrower` can't throw `thing` from where it lies; "" when they
+## can. It has to be within arm's reach (GroundItem.in_reach).
+static func refusal_for_thing(thrower: Unit, thing) -> String:
+	if not is_instance_valid(thrower):
+		return "No one is here to throw it."
+	if not is_instance_valid(thing) or thing.is_queued_for_deletion():
+		return "Nothing to throw."
+	if thing is GroundItem:
+		var refusal: String = refusal_for(thrower, thing.instance)
+		if refusal != "":
+			return refusal
+	elif thing is MovableProp:
+		if thing.weight_lb > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
+			return "Too heavy to throw."
+	else:
+		return "Nothing to throw."
+	if thing.in_flight:
+		return "Nothing to throw."
+	if not GroundItem.in_reach(thrower, thing.global_position):
+		return "%s is too far away to throw that." % LogFormat.unit_name(thrower)
 	return ""
 
 
@@ -117,6 +151,25 @@ static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -
 		row.thrown = false
 	else:
 		row = improvised_row(thrower, item)
+	return _attacking(copy, row)
+
+
+## Throw, ready to arm: `thing` (a GroundItem or a MovableProp) by
+## `thrower`, from where it lies.
+static func bound_thing(thrower: Unit, thing: Node3D) -> ThrowAbility:
+	var copy: ThrowAbility
+	if thing is GroundItem:
+		copy = bound(thrower, thing.instance, null)
+	else:
+		copy = _attacking(template().duplicate(),
+				improvised(thrower, String(thing.name), (thing as MovableProp).weight_lb))
+	copy.thing = thing
+	copy._from_world = true
+	return copy
+
+
+## `copy` as an attack with `row` on whatever it is thrown at.
+static func _attacking(copy: ThrowAbility, row: AttackRow) -> ThrowAbility:
 	var damage := GearDamageEffect.new()
 	damage.category = GearDamageEffect.WeaponCategory.RANGED
 	damage.row = row
@@ -149,16 +202,21 @@ static func improvised_range(thrower: Unit, item: ItemInstance) -> float:
 
 ## The attack an item not made for throwing makes in `thrower`'s hand.
 static func improvised_row(thrower: Unit, item: ItemInstance) -> AttackRow:
+	return improvised(thrower, item.display_name(), weight_of(item))
+
+
+## The attack a thing of `weight` lb, not made for throwing, makes thrown
+## by `thrower`.
+static func improvised(thrower: Unit, label: String, weight: float) -> AttackRow:
 	var st: int = int(thrower.get_stat_unhalved(StatIds.ST))
 	var lift: float = thrower.basic_lift()
-	var weight: float = weight_of(item)
 	var row := AttackRow.new()
-	row.label = item.display_name()
+	row.label = label
 	row.kind = AttackRow.Kind.RANGED
 	row.damage_base = AttackRow.DamageBase.THRUST
 	row.wound_type = DamageResolver.WoundType.CRUSHING
 	row.damage_bonus = per_die(weight, lift) * int(CharacterCombatMath._thrust_dice(st).count)
-	row.max_range = improvised_range(thrower, item)
+	row.max_range = MovableProp.throw_distance(st, lift, weight)
 	row.to_hit_bonus = UNSKILLED
 	row.motion = &"attack.throw"
 	return row
@@ -177,9 +235,12 @@ static func per_die(weight: float, basic_lift: float) -> int:
 ## throw's release; it then flies to where it will lie (or break), and
 ## its landing is the attack's impact.
 func launched(action: AbilityAction) -> void:
+	var thrower: Unit = action.attacker
+	if thing is MovableProp:
+		_launch_prop(action, thing)
+		return
 	if payload == null:
 		return
-	var thrower: Unit = action.attacker
 	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
 			thrower.global_position, thrower.rotation.y)
 	ground.hold_for_throw(landing_point(thrower, action.target), payload.definition.breaks_when_thrown)
@@ -195,15 +256,40 @@ func launched(action: AbilityAction) -> void:
 		AbilityManager.disarm()
 
 
+## A prop flies itself, from where it lies, on the throw's release.
+func _launch_prop(action: AbilityAction, prop: MovableProp) -> void:
+	var thrower: Unit = action.attacker
+	var box: AABB = prop.grid_aabb()
+	var at: Vector3 = landing_point(thrower, action.target, maxf(box.size.x, box.size.z) * 0.5)
+	prop.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
+	var leave := func() -> void:
+		if is_instance_valid(prop) and not prop.in_flight:
+			prop.fly_to(at)
+	if action.is_released():
+		leave.call()
+	else:
+		action.released.connect(leave, CONNECT_ONE_SHOT)
+	if AbilityManager.armed_ability == self:
+		AbilityManager.disarm()
+
+
+## A thing thrown from the world has to be there still, and in reach.
+func out_of_ammo(unit: Unit) -> bool:
+	if _from_world:
+		return refusal_for_thing(unit, thing) != ""
+	return super(unit)
+
+
 ## Where a throw at `target` comes to rest: the point aimed at, or the
-## thrower's side of a body's feet. A miss lands there too.
-static func landing_point(thrower: Unit, target) -> Vector3:
+## thrower's side of a body's feet, `clear` further out for a thing with
+## a width of its own. A miss lands there too.
+static func landing_point(thrower: Unit, target, clear: float = 0.0) -> Vector3:
 	if target is Vector3:
 		return target
 	var at: Vector3 = target.global_position
 	var back: Vector3 = thrower.global_position - at
 	back.y = 0.0
-	var radius: float = target.radius if target is Unit else 0.5
+	var radius: float = (target.radius if target is Unit else 0.5) + clear
 	if back.length() > radius + FEET_GAP:
 		at += back.normalized() * (radius + FEET_GAP)
 	at.y = GroundItem.floor_under(thrower, at)
@@ -211,6 +297,16 @@ static func landing_point(thrower: Unit, target) -> Vector3:
 
 
 func _take_one(thrower: Unit) -> ItemInstance:
+	if _from_world:
+		var lying := thing as GroundItem
+		if payload.count > 1:
+			payload.count -= 1
+			var single: ItemInstance = payload.copy()
+			single.count = 1
+			return single
+		lying.instance = null
+		lying.queue_free()
+		return payload
 	if source == null:
 		for slot in EquipSlot.HAND_SLOTS:
 			if thrower.get_equipped_item(slot) == payload:
