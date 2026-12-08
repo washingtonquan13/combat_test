@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ThrowAbility" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://systems/ability_system/ability_effect.gd" id="1_effect"]
+[ext_resource type="Script" path="res://systems/ability_system/throw_ability.gd" id="2_throw"]
+[ext_resource type="Script" path="res://systems/ability_system/gear_damage_effect.gd" id="3_gear"]
+[ext_resource type="Script" path="res://systems/ability_system/ranged_enemy_targeting.gd" id="4_ranged"]
+[ext_resource type="Script" path="res://systems/ability_system/ability_timing.gd" id="5_timing"]
+[ext_resource type="Texture2D" path="res://assets/ability_icon/attack_icon_ranged.png" id="6_icon"]
+
+[sub_resource type="Resource" id="Resource_damage"]
+script = ExtResource("3_gear")
+category = 1
+off_hand = false
+
+[sub_resource type="Resource" id="Resource_aim"]
+script = ExtResource("4_ranged")
+max_range = 10.0
+requires_line_of_sight = true
+los_obstruction_mask = 1
+requires_ally = false
+any_unit = true
+aims_at_ground = true
+
+[sub_resource type="Resource" id="Resource_timing"]
+script = ExtResource("5_timing")
+waits_for_impact = true
+impact_timeout = 3.0
+
+[resource]
+script = ExtResource("2_throw")
+ability_name = "Throw"
+icon = ExtResource("6_icon")
+icon_color = Color(0.82, 0.62, 0.42, 1)
+category = 0
+targeting = SubResource("Resource_aim")
+effects = Array[ExtResource("1_effect")]([SubResource("Resource_damage")])
+requires_to_hit = true
+uses_attack_action = true
+timing = SubResource("Resource_timing")
+motion = &"attack.throw"
+plays_cast_animation = true

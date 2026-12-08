@@ -3,6 +3,7 @@ extends PopupPanel
 @onready var use_button: Button = $VBoxContainer/Use
 @onready var pin_button: Button = $VBoxContainer/Pin
 @onready var equip_button: Button = $VBoxContainer/Equip
+@onready var throw_button: Button = $VBoxContainer/Throw
 @onready var drop_button: Button = $VBoxContainer/Drop
 @onready var inspect_button: Button = $VBoxContainer/Inspect
 
@@ -12,6 +13,7 @@ func _ready() -> void:
 	use_button.pressed.connect(_on_use_pressed)
 	pin_button.pressed.connect(_on_pin_pressed)
 	equip_button.pressed.connect(_on_equip_pressed)
+	throw_button.pressed.connect(_on_throw_pressed)
 	drop_button.pressed.connect(_on_drop_pressed)
 	inspect_button.pressed.connect(_on_inspect_pressed)
 	popup_hide.connect(queue_free)
@@ -32,6 +34,9 @@ func setup(item: Item) -> void:
 	# Dropping needs a body to drop it by: there is none on the overworld.
 	drop_button.disabled = _user() == null
 	drop_button.tooltip_text = "No one is here to drop it." if drop_button.disabled else ""
+	var throw_refusal: String = ThrowAbility.refusal_for(_user(), item.instance) if grid != null else "Take it off first."
+	throw_button.disabled = throw_refusal != ""
+	throw_button.tooltip_text = throw_refusal
 
 
 ## The member the character sheet is showing.
@@ -73,6 +78,23 @@ func _on_equip_pressed() -> void:
 				target_item.detach_from_current_location()
 				slot.equip(instance)
 				break
+	hide()
+
+## Arms Throw with this item for the shown member and closes the sheet,
+## so the next click in the world throws it. Only for the member being
+## commanded: in a fight that is whoever's turn it is.
+func _on_throw_pressed() -> void:
+	var user := _user()
+	if is_instance_valid(target_item) and user:
+		SelectionManager.select(user)
+		if PlayerInteractionState.get_active_unit() != user:
+			SystemLog.print("It is not %s's turn." % LogFormat.unit_name(user))
+		else:
+			var container: ItemContainer = target_item.owning_inventory().get_container()
+			AbilityManager.arm(ThrowAbility.bound(user, target_item.instance, container))
+			var sheet := get_tree().get_first_node_in_group("party_overview") as PartyOverview
+			if sheet:
+				sheet.close()
 	hide()
 
 func _on_drop_pressed() -> void:

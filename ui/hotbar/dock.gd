@@ -225,7 +225,7 @@ func _disconnect_current_unit() -> void:
 ## rather than left pointing at a weapon that was put away.
 func _on_loadout_changed(unit: Unit) -> void:
 	var armed: Ability = AbilityManager.armed_ability
-	if armed and armed.effects.any(func(e): return e is GearDamageEffect) \
+	if armed and not armed is ThrowAbility and armed.effects.any(func(e): return e is GearDamageEffect) \
 			and not armed in unit.combat_abilities():
 		AbilityManager.disarm()
 	_rebuild(unit)
@@ -282,6 +282,8 @@ func _rebuild(unit: Unit) -> void:
 
 	for ability in rest:
 		_page_slots.append(_add_slot(_page_grid, unit, ability, DockSlot.Look.PLAIN))
+	# Everyone can throw; not in combat_abilities(), which the AI picks from.
+	_page_slots.append(_add_slot(_page_grid, unit, ThrowAbility.template(), DockSlot.Look.PLAIN))
 	for i in unit.custom_slots.size():
 		_page_slots.append(_add_slot(_page_grid, unit, unit.custom_slots[i], DockSlot.Look.PLAIN, false, i))
 	for item in unit.character.pinned_items:

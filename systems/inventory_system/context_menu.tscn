@@ -28,6 +28,11 @@ layout_mode = 2
 size_flags_vertical = 3
 text = "EQUIP"
 
+[node name="Throw" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "THROW"
+
 [node name="Drop" type="Button" parent="VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3

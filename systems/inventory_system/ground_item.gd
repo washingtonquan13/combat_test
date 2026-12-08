@@ -30,6 +30,9 @@ const FEET_RING: float = 0.45
 const MAX_STEP: float = 2.5
 const SACK_COLOR: Color = Color(0.55, 0.43, 0.28)
 
+## It has come to rest after fly_to.
+signal landed
+
 var instance: ItemInstance
 var interactions: Array[InteractionOption] = [PICK_UP]
 
@@ -182,7 +185,23 @@ func fly_to(point: Vector3, basis = null) -> void:
 		0.0, 1.0, MovableProp.flight_time(start.origin, _landing.origin))
 	tween.tween_callback(func() -> void:
 		in_flight = false
-		global_transform = _landing)
+		global_transform = _landing
+		landed.emit())
+
+
+## Thrown but not yet out of the hand (ThrowAbility): out of sight, and
+## already saved as lying on `point`, until thrown_from.
+func hold_for_throw(point: Vector3) -> void:
+	in_flight = true
+	_landing = resting_transform(point)
+	visible = false
+
+
+## Leaves `hand` (world space) for the spot hold_for_throw named.
+func thrown_from(hand: Vector3) -> void:
+	global_position = hand
+	visible = true
+	fly_to(_landing.origin, _landing.basis)
 
 
 ## What a left click on this does (IdleIntent): pick it up.

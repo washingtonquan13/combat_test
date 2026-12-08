@@ -269,7 +269,9 @@ func _refresh_state() -> void:
 		_set_style(style_round_lit if on else style_round)
 		disabled = false
 		return
-	var armed: bool = ability == AbilityManager.armed_ability
+	# Throw arms a copy bound to the picked item, never the slot's own.
+	var armed: bool = ability == AbilityManager.armed_ability \
+			or (ability is ThrowAbility and AbilityManager.armed_ability is ThrowAbility)
 	_set_style(style_armed if armed else (style_weapon if look == Look.WEAPON else style_plain))
 	# A toggle cast that is on is judged by what using it now does.
 	var form: Ability = ability.form_for(unit)
@@ -314,6 +316,12 @@ func activate() -> void:
 		return
 	if _summon_demon_effect():
 		_show_demon_picker()
+		return
+	if ability is ThrowAbility:
+		if AbilityManager.armed_ability is ThrowAbility:
+			AbilityManager.disarm()
+		else:
+			_show_throw_picker()
 		return
 	if ability.targeting and ability.targeting.resolves_immediately():
 		unit.use_ability(ability, unit)
@@ -361,6 +369,25 @@ func _show_demon_picker() -> void:
 		var entry: OwnedDemon = available[i]
 		popup.add_item("%s (HP %d/%d)" % [entry.species.display_name, entry.get_pool(StatIds.HP), entry.species.stat_value(StatIds.HP)], i)
 	popup.id_pressed.connect(func(id: int): _on_demon_picked(available[id]))
+	popup.popup_hide.connect(popup.queue_free)
+	popup.popup(Rect2(get_screen_position(), Vector2.ZERO))
+
+
+## What this unit could throw, to pick one from: the pick arms Throw
+## with it, and the next click throws.
+func _show_throw_picker() -> void:
+	var bag: ItemContainer = PartyManager.inventory
+	var items: Array[ItemInstance] = ThrowAbility.throwables(unit, bag)
+	if items.is_empty():
+		SystemLog.print("Nothing to throw.")
+		return
+	var popup := PopupMenu.new()
+	add_child(popup)
+	for i in items.size():
+		var item: ItemInstance = items[i]
+		var label: String = item.display_name()
+		popup.add_item("%s x%d" % [label, item.count] if item.count > 1 else label, i)
+	popup.id_pressed.connect(func(id: int): AbilityManager.arm(ThrowAbility.bound(unit, items[id], bag)))
 	popup.popup_hide.connect(popup.queue_free)
 	popup.popup(Rect2(get_screen_position(), Vector2.ZERO))
 

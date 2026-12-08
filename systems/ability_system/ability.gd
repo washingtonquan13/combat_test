@@ -320,6 +320,13 @@ func attack_action_spent_by(unit: Unit) -> bool:
 	return unit.in_combat() and uses_attack_action and unit.has_attacked
 
 
+## Called by UnitCombat.use_ability once a use is decided and certain to
+## happen, hit or miss, before anything is shown. For an ability that
+## spends something of its own on every use (ThrowAbility: the item).
+func launched(_action: AbilityAction) -> void:
+	pass
+
+
 ## Fires from a magazine with nothing left in it (WeaponData.shots).
 ## Checked by the same three callers as attack_action_spent_by.
 func out_of_ammo(unit: Unit) -> bool:

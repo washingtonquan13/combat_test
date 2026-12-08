@@ -317,6 +317,9 @@ func use_ability(ability: Ability, target) -> Dictionary:
 	# Presentation only shows what was decided.
 	var action := AbilityAction.new(_owner, target, ability, result)
 	_decide(action)
+	# What the use spends of its own goes now, hit or miss (a thrown
+	# item leaves the bag).
+	ability.launched(action)
 	# Each status decides whether this use ends it (InvisibleBehavior's
 	# ends_on_action): after the rolls,
 	# so the attack that breaks it still has its edge, and before the

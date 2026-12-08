@@ -1,0 +1,148 @@
+class_name ThrowAbility
+extends Ability
+## The one Throw action (data/abilities/throw.tres), everyone's: it owns
+## the act — the aim, the attack action it costs in a fight, the item
+## leaving the bag and lying where it lands. The item only supplies
+## numbers.
+##
+## The hotbar slot holds the template, which is never used itself: picking
+## an item arms a copy bound to it (bound()), and that copy is thrown once
+## and disarmed.
+##
+## Numbers, for an item not made for throwing (GURPS B355-356): range is
+## the thrower's ST times the weight row of MovableProp.THROW_TABLE;
+## damage is thrust crushing, adjusted per die by weight against Basic
+## Lift (DAMAGE_TABLE).
+
+const TEMPLATE_PATH: String = "res://data/abilities/throw.tres"
+## What an item with no weight of its own (anything not gear) weighs, lb.
+const DEFAULT_WEIGHT: float = 1.0
+## To-hit penalty standing in for the Throwing skill's default (DX-3):
+## the game has one attack skill and no Throwing.
+const UNSKILLED: int = -3
+## [weight as a multiple of Basic Lift, damage per die of thrust].
+const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 0]]
+## How far short of a unit's body a throw at it comes to rest, metres.
+const FEET_GAP: float = 0.25
+
+## The stack one is thrown from, and the container holding it.
+var payload: ItemInstance
+var source: ItemContainer
+
+
+static func template() -> ThrowAbility:
+	return load(TEMPLATE_PATH)
+
+
+static func weight_of(item: ItemInstance) -> float:
+	var gear: GearItem = item.gear_data
+	return gear.weight if gear and gear.weight > 0.0 else DEFAULT_WEIGHT
+
+
+## Why `thrower` can't throw `item`; "" when they can.
+static func refusal_for(thrower: Unit, item: ItemInstance) -> String:
+	if not is_instance_valid(thrower):
+		return "No one is here to throw it."
+	if item == null or item.definition == null:
+		return "Nothing to throw."
+	if weight_of(item) > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
+		return "Too heavy to throw."
+	return ""
+
+
+## Every stack in `bag` that `thrower` could throw.
+static func throwables(thrower: Unit, bag: ItemContainer) -> Array[ItemInstance]:
+	var list: Array[ItemInstance] = []
+	for item in bag.items():
+		if refusal_for(thrower, item) == "":
+			list.append(item)
+	return list
+
+
+## Throw, ready to arm: one of `item` (held by `container`) by `thrower`.
+static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -> ThrowAbility:
+	var copy: ThrowAbility = template().duplicate()
+	copy.payload = item
+	copy.source = container
+	var row: AttackRow = improvised_row(thrower, item)
+	var damage := GearDamageEffect.new()
+	damage.category = GearDamageEffect.WeaponCategory.RANGED
+	damage.row = row
+	copy.effects = [damage]
+	copy.targeting = copy.targeting.duplicate()
+	copy.targeting.max_range = row.max_range
+	return copy
+
+
+## The attack an item not made for throwing makes in `thrower`'s hand.
+static func improvised_row(thrower: Unit, item: ItemInstance) -> AttackRow:
+	var st: int = int(thrower.get_stat_unhalved(StatIds.ST))
+	var lift: float = thrower.basic_lift()
+	var weight: float = weight_of(item)
+	var row := AttackRow.new()
+	row.label = item.display_name()
+	row.kind = AttackRow.Kind.RANGED
+	row.damage_base = AttackRow.DamageBase.THRUST
+	row.wound_type = DamageResolver.WoundType.CRUSHING
+	row.damage_bonus = per_die(weight, lift) * int(CharacterCombatMath._thrust_dice(st).count)
+	row.max_range = MovableProp.throw_distance(st, lift, weight)
+	row.to_hit_bonus = UNSKILLED
+	row.motion = &"attack.throw"
+	return row
+
+
+## Damage per die of thrust for a thrown `weight` (B356).
+static func per_die(weight: float, basic_lift: float) -> int:
+	var ratio: float = weight / maxf(basic_lift, 0.01)
+	for entry in DAMAGE_TABLE:
+		if ratio <= entry[0]:
+			return entry[1]
+	return 0
+
+
+## One leaves the bag, hit or miss, and waits out of sight until the
+## throw's release; it then flies to where it will lie, and its landing
+## is the attack's impact.
+func launched(action: AbilityAction) -> void:
+	if payload == null:
+		return
+	var thrower: Unit = action.attacker
+	var ground: GroundItem = GroundItem.spawn(_take_one(), WorldManager.world_of(thrower),
+			thrower.global_position, thrower.rotation.y)
+	ground.hold_for_throw(landing_point(thrower, action.target))
+	ground.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
+	var leave := func() -> void:
+		if is_instance_valid(ground) and not ground.visible:
+			ground.thrown_from(thrower.anchor(CharacterModel.Anchor.HAND) if is_instance_valid(thrower) else ground.global_position)
+	if action.is_released():
+		leave.call()
+	else:
+		action.released.connect(leave, CONNECT_ONE_SHOT)
+	if AbilityManager.armed_ability == self:
+		AbilityManager.disarm()
+
+
+## Where a throw at `target` comes to rest: the point aimed at, or the
+## thrower's side of a body's feet. A miss lands there too.
+static func landing_point(thrower: Unit, target) -> Vector3:
+	if target is Vector3:
+		return target
+	var at: Vector3 = target.global_position
+	var back: Vector3 = thrower.global_position - at
+	back.y = 0.0
+	var radius: float = target.radius if target is Unit else 0.5
+	if back.length() > radius + FEET_GAP:
+		at += back.normalized() * (radius + FEET_GAP)
+	at.y = GroundItem.floor_under(thrower, at)
+	return at
+
+
+func _take_one() -> ItemInstance:
+	if payload.count > 1:
+		payload.count -= 1
+		var one: ItemInstance = payload.copy()
+		one.count = 1
+		return one
+	if source:
+		source.remove(payload)
+	return payload
