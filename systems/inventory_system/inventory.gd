@@ -278,6 +278,7 @@ func bind(container: ItemContainer) -> void:
 		_container.item_added.disconnect(_on_item_added)
 		_container.item_removed.disconnect(_on_item_removed)
 		_container.item_moved.disconnect(_on_item_moved)
+		_container.grid_resized.disconnect(_on_grid_resized)
 	for widget in _widgets.values():
 		_free_widget(widget)
 	_widgets.clear()
@@ -288,8 +289,16 @@ func bind(container: ItemContainer) -> void:
 	container.item_added.connect(_on_item_added)
 	container.item_removed.connect(_on_item_removed)
 	container.item_moved.connect(_on_item_moved)
+	container.grid_resized.connect(_on_grid_resized)
 	for instance in container.items():
 		_on_item_added(instance)
+
+## A growing container (the party bag) gained or lost rows: the content
+## follows, the viewport (visible_height) stays put and the scrollbar
+## comes and goes.
+func _on_grid_resized() -> void:
+	height = _container.height
+
 
 func get_container() -> ItemContainer:
 	if not _container:

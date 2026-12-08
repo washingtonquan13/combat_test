@@ -14,9 +14,19 @@ signal item_removed(item: ItemInstance)
 signal item_moved(item: ItemInstance)
 ## A held instance changed (ItemInstance.changed: its stack count, say).
 signal item_changed(item: ItemInstance)
+## height changed: a growing grid gained or lost rows.
+signal grid_resized()
 
 var width: int
 var height: int
+## 0: a fixed grid. Above 0, the grid grows downward without end (the
+## party bag): there is no bottom edge to place against, and height is
+## always the lowest item's bottom plus this many empty rows, never under
+## min_height. Rows only exist while something needs them, so a grid can
+## never lose a row with an item in it. Items stay in the grid while
+## dragged and leave only on the drop, so no row vanishes mid-drag.
+var spare_rows: int = 0
+var min_height: int
 
 var _cells: Dictionary = {}  # ItemInstance -> Vector2i
 var _relays: Dictionary = {}  # ItemInstance -> its changed relay
@@ -25,6 +35,26 @@ var _relays: Dictionary = {}  # ItemInstance -> its changed relay
 func _init(grid_width: int = 12, grid_height: int = 6) -> void:
 	width = grid_width
 	height = grid_height
+	min_height = grid_height
+
+
+## A grid that grows and shrinks with its contents; see spare_rows.
+static func growing(grid_width: int, shown_rows: int, spare: int) -> ItemContainer:
+	var container := ItemContainer.new(grid_width, shown_rows)
+	container.spare_rows = spare
+	return container
+
+
+## An empty grid of the same shape and growth, to try placements on.
+func empty_copy() -> ItemContainer:
+	var trial := ItemContainer.new(width, height)
+	trial.min_height = min_height
+	trial.spare_rows = spare_rows
+	return trial
+
+
+func grows() -> bool:
+	return spare_rows > 0
 
 
 func items() -> Array:
@@ -51,6 +81,7 @@ func place(item: ItemInstance, cell: Vector2i) -> bool:
 		return false
 	var moving := _cells.has(item)
 	_cells[item] = cell
+	_fit_height()
 	if moving:
 		item_moved.emit(item)
 	else:
@@ -63,6 +94,7 @@ func place(item: ItemInstance, cell: Vector2i) -> bool:
 
 func remove(item: ItemInstance) -> void:
 	if _cells.erase(item):
+		_fit_height()
 		item.changed.disconnect(_relays[item])
 		_relays.erase(item)
 		item_removed.emit(item)
@@ -105,6 +137,7 @@ func sort() -> void:
 		if packed[item] != _cells[item]:
 			_cells[item] = packed[item]
 			item_moved.emit(item)
+	_fit_height()
 
 
 func clear() -> void:
@@ -180,7 +213,8 @@ func load_state(state: Dictionary) -> void:
 
 func _fits_in(cells: Dictionary, item: ItemInstance, cell: Vector2i) -> bool:
 	var rect := Rect2i(cell, item.size())
-	if not Rect2i(Vector2i.ZERO, Vector2i(width, height)).encloses(rect):
+	var bounds_height: int = rect.end.y if grows() else height
+	if not Rect2i(Vector2i.ZERO, Vector2i(width, bounds_height)).encloses(rect):
 		return false
 	for other in cells:
 		if other == item:
@@ -192,8 +226,31 @@ func _fits_in(cells: Dictionary, item: ItemInstance, cell: Vector2i) -> bool:
 
 func _first_free_in(cells: Dictionary, item: ItemInstance) -> Vector2i:
 	var footprint := item.size()
-	for y in range(height - footprint.y + 1):
+	var last_row: int = height - footprint.y
+	if grows():
+		# The row under everything is always free, so a growing grid
+		# always finds a place for anything narrow enough.
+		last_row = maxi(last_row, _bottom_of(cells, item))
+	for y in range(last_row + 1):
 		for x in range(width - footprint.x + 1):
 			if _fits_in(cells, item, Vector2i(x, y)):
 				return Vector2i(x, y)
 	return Vector2i(-1, -1)
+
+
+## The first row below every item but skip.
+func _bottom_of(cells: Dictionary, skip: ItemInstance = null) -> int:
+	var bottom: int = 0
+	for other in cells:
+		if other != skip:
+			bottom = maxi(bottom, cells[other].y + other.size().y)
+	return bottom
+
+
+func _fit_height() -> void:
+	if not grows():
+		return
+	var fitted: int = maxi(min_height, _bottom_of(_cells) + spare_rows)
+	if fitted != height:
+		height = fitted
+		grid_resized.emit()

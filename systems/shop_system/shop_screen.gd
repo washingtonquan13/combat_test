@@ -201,7 +201,7 @@ func _send_back(instance: ItemInstance, from: ItemContainer, to: ItemContainer) 
 
 ## A free cell in to that isn't the home of anything still in offer.
 func _free_cell(instance: ItemInstance, to: ItemContainer, offer: ItemContainer) -> Vector2i:
-	var trial := ItemContainer.new(to.width, to.height)
+	var trial := to.empty_copy()
 	for held: ItemInstance in to.items():
 		trial.place(held.copy(), to.cell_of(held))
 	for offered: ItemInstance in offer.items():
@@ -313,7 +313,7 @@ static func _price_note(verb: String, total: int, count: int) -> String:
 
 ## Whether every item in offer would fit into into, on a copy of it.
 static func _all_fit(offer: ItemContainer, into: ItemContainer) -> bool:
-	var trial := ItemContainer.new(into.width, into.height)
+	var trial := into.empty_copy()
 	for held: ItemInstance in into.items():
 		trial.place(held.copy(), into.cell_of(held))
 	for instance: ItemInstance in offer.items():

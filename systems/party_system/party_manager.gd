@@ -40,7 +40,11 @@ signal defeated()
 ## Inventory widget, which only draws it (see Inventory.bind()), so the
 ## items exist, save and load whether or not any screen is up. Saved as
 ## its own [inventory] section, the same one the widget used to register.
-var inventory := ItemContainer.new(10, 13)
+## It never fills: it grows a row at a time as items reach the bottom and
+## gives rows back as they empty, keeping BAG_SPARE_ROWS free below the
+## lowest item and never fewer than the 13 rows the sheet shows.
+const BAG_SPARE_ROWS := 3
+var inventory := ItemContainer.growing(10, 13, BAG_SPARE_ROWS)
 
 ## Every group the party is currently divided into - see PartyGroup. One
 ## while the party is together, which is the ordinary case and the only
