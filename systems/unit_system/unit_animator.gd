@@ -349,6 +349,9 @@ func _check_clip(anim_name: String, label: String) -> void:
 ## overwriting the clip) is what stops _on_status_removed from later
 ## trying to play a recovery animation for a pose the unit already
 ## visually got up out of by walking away.
+var _ladder_wait: int = 0   # Unit.ladder_wait() as last polled
+
+
 func _on_movement_started(_u: Unit) -> void:
 	if _cutscene_claimed:
 		return
@@ -836,10 +839,22 @@ func _physics_process(delta: float) -> void:
 	if locomotion:
 		# A body locomotion does not show lets go of the lean, the lead and
 		# the foot pins (relax); a standing one settles and turns (tick).
-		if taken or (unit.is_moving() and not locomotion.drives()):
+		# On the rungs it lets go too: a stop that walked the unit to the
+		# ladder would otherwise still count as driving.
+		var wait: int = 0 if taken else unit.ladder_wait()
+		var on_rungs: bool = unit.is_climbing() and not unit.stepping_off_top()
+		if wait == 2:
+			# Held short of a busy ladder: it stands there as at a move's end.
+			locomotion.tick(delta)
+		elif taken or (unit.is_moving() and (on_rungs or not locomotion.drives())):
 			locomotion.relax(delta)
 		elif not unit.is_moving():
 			locomotion.tick(delta)
+		# The ladder ahead came free: on to it, from the stop or the wait.
+		if _ladder_wait != 0 and wait == 0 and not _aloft and unit.walks_on_foot():
+			locomotion.begin(unit.remaining_distance(), unit.first_leg())
+			_carry_stance()
+		_ladder_wait = wait
 	if taken:
 		return
 	_show_turning()

@@ -752,7 +752,7 @@ func _step(delta: float) -> void:
 		var tolerance: float = _owner.arrival_tolerance
 		if climb_point:
 			tolerance = CLIMB_ARRIVAL
-		elif lands and _path_index == _current_path.size() - 1:
+		elif lands and (_path_index == _current_path.size() - 1 or _path_index == _climb_first - 1):
 			tolerance = LANDED
 		if to_waypoint.length() > tolerance:
 			break
@@ -830,17 +830,35 @@ func _walk_step(delta: float) -> void:
 	_last_progress_position = _owner.global_position
 
 
-## Metres of route left on the ground, from where the unit stands.
+## Metres of route left on the ground, from where the unit stands. On the
+## way to a ladder that is the walk to where it gets on (the climb is not
+## walked), and short of that by where it waits (LADDER_STAND_OFF) while
+## the ladder is busy.
 func remaining_distance() -> float:
 	if not _moving:
 		return 0.0
 	var from: Vector3 = _owner.global_position
 	var left: float = 0.0
-	for i in range(_path_index, _current_path.size()):
+	for i in range(_path_index, _walk_end()):
 		var p: Vector3 = _current_path[i]
 		left += Vector2(p.x - from.x, p.z - from.z).length()
 		from = p
+	if ladder_wait() != 0:
+		left = maxf(left - LADDER_STAND_OFF, 0.0)
 	return left
+
+
+## Where a unit stops short of a busy ladder: just inside
+## Ladder.WAIT_DISTANCE, so the stop ends where the walk is held.
+const LADDER_STAND_OFF: float = Ladder.WAIT_DISTANCE - 0.05
+
+
+## One past the last route point of the walk under way: where the unit
+## gets on the ladder ahead, or the route's end.
+func _walk_end() -> int:
+	if _climb_first >= 0 and _path_index < _climb_first:
+		return _climb_first + 1
+	return _current_path.size()
 
 
 ## The point `metres` further along the route from where the unit stands
@@ -850,7 +868,7 @@ func point_ahead(metres: float) -> Vector3:
 		return Vector3.INF
 	var from: Vector3 = _owner.global_position
 	var left: float = metres
-	for i in range(_path_index, _current_path.size()):
+	for i in range(_path_index, _walk_end()):
 		var p: Vector3 = _current_path[i]
 		var leg := Vector3(p.x - from.x, 0.0, p.z - from.z)
 		var length: float = leg.length()
@@ -870,10 +888,15 @@ func first_leg() -> Vector3:
 	return Vector3(to.x, 0.0, to.z).normalized()
 
 
-## Whether this move is all walked on the ground: no ladder, wall or flight
-## in it. Only such a move is shown by the body's locomotion set.
+## Whether the unit is walking on the ground right now, on a move with no
+## wall or flight in it: what the body's locomotion set shows. On a move
+## with a ladder that is the walk to where it gets on (if there is any).
 func walks_on_foot() -> bool:
-	return _moving and _climb_first < 0 and not _route_crawls and not _owner.is_flying()
+	if not _moving or _route_crawls or _owner.is_flying():
+		return false
+	if _climb_first < 0:
+		return true
+	return _path_index < _climb_first and remaining_distance() > 0.05
 
 
 ## Up or down a slope as fast as the walk climbs it (twice its speed:
@@ -967,11 +990,19 @@ func _crawl_step(delta: float) -> void:
 ## Whether this unit is walking to a ladder it may not get on yet and has
 ## come within Ladder.WAIT_DISTANCE of its near end — where it waits.
 func _waiting_for_ladder() -> bool:
-	if _climb_ladder == null or _path_index >= _climb_first:
-		return false
+	return ladder_wait() == 2
+
+
+## How the ladder ahead stands for this unit: 0 free (or no ladder ahead),
+## 1 busy (it will stop short of it), 2 busy and the unit is held there.
+func ladder_wait() -> int:
+	if not _moving or _climb_ladder == null or _path_index >= _climb_first:
+		return 0
+	if not _climb_ladder.is_busy_for(_owner, _climb_up, _current_path[_climb_first]):
+		return 0
 	var to_near: Vector3 = _current_path[_climb_first] - _owner.global_position
 	to_near.y = 0.0
-	return to_near.length() <= Ladder.WAIT_DISTANCE 			and _climb_ladder.is_busy_for(_owner, _climb_up, _current_path[_climb_first])
+	return 2 if to_near.length() <= Ladder.WAIT_DISTANCE else 1
 
 
 ## One frame waiting for the ladder: standing on its ground, and never

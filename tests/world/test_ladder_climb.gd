@@ -174,27 +174,54 @@ func run() -> void:
 	check("and both get down", walker.global_position.y < base.y + 0.5 and second.global_position.y < base.y + 0.5,
 		"walker %s, second %s" % [walker.global_position, second.global_position])
 
-	# One up, one down: never on the rungs together, and both arrive.
-	walker.move_to(base + Vector3(3.0, 0.0, 2.0))
+	# One up, one down: never on the rungs together, and both arrive. The
+	# one going up has a real body, whose locomotion set walks it to the
+	# foot, stands it there while it waits and walks it on.
+	walker.global_position = top + onto_landing * 6.0
+	var body := UnitDefinition.new()
+	body.model_scene = load("res://scenes/character_models/cc_male_model.tscn")
+	var runner: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
+	runner.definition = body
+	_spawn_parent().add_child(runner)
+	runner.faction = &"player"
+	_spawned.append(runner)
+	runner.global_position = base + Vector3(3.0, 0.0, 2.0)
 	second.global_position = top + onto_landing * 0.9
-	await get_tree().physics_frame
-	guard = 0
-	while walker.is_moving() and guard < 600:
+	pair = [runner, second]
+	for i in 10:
 		await get_tree().physics_frame
-		guard += 1
+	var loco: LocomotionDriver = runner.animator().locomotion
+	check("SETUP: the runner has a locomotion set", loco != null)
+	walker = runner
 	walker.move_to(top)
 	second.move_to(base + Vector3(3.0, 0.0, 3.5))
 	most_on_rungs = 0
+	var slid: int = 0
+	var held_frames: int = 0
+	var driven_on_rungs: int = 0
+	var last: Vector3 = runner.global_position
 	guard = 0
 	while (walker.is_moving() or second.is_moving()) and guard < 3000:
 		await get_tree().physics_frame
 		guard += 1
+		var moved: float = runner.global_position.distance_to(last)
+		last = runner.global_position
+		if runner.ladder_wait() == 2:
+			held_frames += 1
+		if loco and loco.drives() and runner.climb_direction() != 0:
+			driven_on_rungs += 1
+		# Walking on the ground with no locomotion clip under it: a slide.
+		if loco and moved > 0.005 and not runner.is_climbing() and not loco.drives():
+			slid += 1
 		var on: int = 0
 		for unit: Unit in pair:
 			if unit.climbing_ladder() == ladder:
 				on += 1
 		most_on_rungs = maxi(most_on_rungs, on)
 	check("going opposite ways one waits for the other", most_on_rungs == 1, "%d on the rungs at once" % most_on_rungs)
+	check("SETUP: the runner was held at the ladder", held_frames > 0)
+	check("the locomotion set walks it to the foot, before and after the wait", slid <= 2, "%d frames slid" % slid)
+	check("and lets go on the rungs", driven_on_rungs == 0, "%d frames" % driven_on_rungs)
 	check("and both arrive", walker.global_position.distance_to(top) < 0.6 and second.global_position.y < base.y + 0.5,
 		"walker %s, second %s" % [walker.global_position, second.global_position])
 	CombatAi.ai_factions = _saved_factions

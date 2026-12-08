@@ -1463,6 +1463,12 @@ func walks_on_foot() -> bool:
 	return _movement.walks_on_foot()
 
 
+## 0, 1 or 2: the ladder ahead is free, busy, or busy and holding this unit
+## short of it (UnitMovement.ladder_wait).
+func ladder_wait() -> int:
+	return _movement.ladder_wait()
+
+
 func climb_over_seconds() -> float:
 	return _movement.climb_over_seconds()
 
