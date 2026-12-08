@@ -1,4 +1,4 @@
-[gd_scene load_steps=45 format=3 uid="uid://cu821ekvs0wu5"]
+[gd_scene load_steps=46 format=3 uid="uid://cu821ekvs0wu5"]
 
 [ext_resource type="Script" uid="uid://ck400elf1ig6t" path="res://main_root.gd" id="1_mainroot"]
 [ext_resource type="Script" uid="uid://cnhu6m5vcycx6" path="res://systems/cinematic_system/cinematic_camera.gd" id="2_cinecam"]
@@ -29,6 +29,7 @@
 [ext_resource type="Script" uid="uid://4wfur7tp2sya" path="res://systems/indicator_system/aerial_area_indicator.gd" id="29_aerialind"]
 [ext_resource type="Script" uid="uid://cerqx50othpf3" path="res://systems/indicator_system/seeking_indicator.gd" id="30_seekind"]
 [ext_resource type="Script" uid="uid://buam2rvsmlr8" path="res://systems/sight_system/vision_cones.gd" id="30_sightcone"]
+[ext_resource type="Script" uid="uid://byhgmvp5vio2x" path="res://systems/interaction_system/interactable_highlight.gd" id="30_highlight"]
 [ext_resource type="Script" uid="uid://dtl0kpo00xbxt" path="res://debug/nav_debug_overlay.gd" id="31_navdbg"]
 [ext_resource type="Script" uid="uid://dwxlhcmxv7u8v" path="res://systems/interaction_system/interact_prompt.gd" id="32_interactprompt"]
 [ext_resource type="Script" uid="uid://cu2efa5w2hpro" path="res://debug/debug_combat_harness.gd" id="33_debugharness"]
@@ -113,6 +114,9 @@ script = ExtResource("40_coneind")
 
 [node name="VisionCones" type="Node3D" parent="Indicators"]
 script = ExtResource("30_sightcone")
+
+[node name="InteractableHighlight" type="Node3D" parent="Indicators"]
+script = ExtResource("30_highlight")
 
 [node name="SeekingIndicator" type="Node3D" parent="Indicators"]
 script = ExtResource("30_seekind")

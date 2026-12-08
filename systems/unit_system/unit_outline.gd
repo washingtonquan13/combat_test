@@ -110,6 +110,11 @@ static func unmark(mesh: MeshInstance3D) -> void:
 	_marked.erase(mesh.get_instance_id())
 
 
+## Whether `mesh` shows an outline now, put on by anyone.
+static func is_marked(mesh: MeshInstance3D) -> bool:
+	return _marked.has(mesh.get_instance_id())
+
+
 ## Whether any mesh in `world` shows an outline now (ScreenOutlines draws
 ## only then). Forgets freed meshes.
 static func any_shown(world: World3D) -> bool:

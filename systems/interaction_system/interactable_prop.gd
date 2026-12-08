@@ -28,6 +28,10 @@ extends StaticBody3D
 @export var see_through: bool = false
 
 
+func _init() -> void:
+	add_to_group(InteractableHighlight.GROUP)
+
+
 func _ready() -> void:
 	if see_through:
 		SightTags.mark_see_through(self)

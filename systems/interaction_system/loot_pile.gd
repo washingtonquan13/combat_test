@@ -14,6 +14,10 @@ var interactions: Array[InteractionOption] = [LOOT]
 var _pick: Area3D
 
 
+func _init() -> void:
+	add_to_group(InteractableHighlight.GROUP)
+
+
 ## Moves stash here and names it for what it came out of.
 func take(stash: StashComponent, from_name: String) -> void:
 	stash.display_name = "%s (broken)" % from_name

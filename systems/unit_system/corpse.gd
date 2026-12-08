@@ -104,6 +104,10 @@ static func leave(unit: Unit) -> void:
 	_leave_now(unit)
 
 
+func _init() -> void:
+	add_to_group(InteractableHighlight.GROUP)
+
+
 ## The lootable corpse a pick area belongs to, or null for anything else.
 static func from_pick_area(area: Object) -> Corpse:
 	var node := area as Node
