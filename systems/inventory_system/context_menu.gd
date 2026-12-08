@@ -29,6 +29,9 @@ func setup(item: Item) -> void:
 	if pin_button.visible:
 		var pinned: bool = item.instance.definition in member.pinned_items
 		pin_button.text = "UNPIN" if pinned else "PIN TO HOTBAR"
+	# Dropping needs a body to drop it by: there is none on the overworld.
+	drop_button.disabled = _user() == null
+	drop_button.tooltip_text = "No one is here to drop it." if drop_button.disabled else ""
 
 
 ## The member the character sheet is showing.
@@ -73,9 +76,13 @@ func _on_equip_pressed() -> void:
 	hide()
 
 func _on_drop_pressed() -> void:
-	# No world-drop system exists yet, so this discards the item outright.
-	if is_instance_valid(target_item):
+	# At the shown member's feet. The bag stays open, so several can be
+	# dropped one after another.
+	var user := _user()
+	if is_instance_valid(target_item) and user:
+		var instance: ItemInstance = target_item.instance
 		target_item.detach_from_current_location()
+		GroundItem.drop_at_feet(instance, user)
 	hide()
 
 func _on_inspect_pressed() -> void:

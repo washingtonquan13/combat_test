@@ -769,6 +769,9 @@ func _enter_world(scene: PackedScene, spawn_point_name: StringName, area: AreaDe
 	# it again would re-apply a saved state over live changes.
 	if area:
 		_reconcile_area_state(world, area.id)
+		var dropped: Variant = AreaState.stored_state(area.id, GroundItem.STATE_ID)
+		if dropped is Dictionary:
+			GroundItem.restore(world, dropped.get("items", []))
 
 	var resident := ResidentWorld.new()
 	resident.name = "Resident_%s" % (area.id if area else &"anonymous")
@@ -818,6 +821,10 @@ func _capture_area_state(resident: ResidentWorld, skip_party: bool = false) -> v
 		var state: Variant = _entity_state(node)
 		if state != null:
 			AreaState.store_state(resident.area.id, node.persistent_id, state)
+	# Dropped items are spawned, so the walk above never meets them: the
+	# area keeps them as one list. Written even when empty, so an item
+	# picked up again is not still lying there after a reload.
+	AreaState.store_state(resident.area.id, GroundItem.STATE_ID, {"items": GroundItem.records(resident.world)})
 
 
 ## What a persistent node records: its own save_state() if it has one.
@@ -1037,6 +1044,19 @@ func context_for(node: Node) -> WorldContext:
 		if is_instance_valid(resident) and resident.context and resident.context.contains(node):
 			return resident.context
 	return context()
+
+
+## The world `node` stands in: its resident world, or spawn_parent() when
+## no resident claims it (its own parent with no world at all). What something left behind by a unit (a dropped
+## item) is parented to, so it stays in that unit's area and not the one
+## on screen.
+func world_of(node: Node) -> Node:
+	for resident in _residents.values():
+		if is_instance_valid(resident) and is_instance_valid(resident.world) \
+				and (resident.world == node or resident.world.is_ancestor_of(node)):
+			return resident.world
+	var fallback: Node = spawn_parent()
+	return fallback if fallback else node.get_parent()
 
 
 ## Where a spawned Node belongs — the loaded world if one exists, the

@@ -26,6 +26,8 @@
 [ext_resource type="Texture2D" path="res://assets/ui_icon/equip_slot/ring.svg" id="slot_ring"]
 [ext_resource type="Texture2D" path="res://assets/ui_icon/equip_slot/undershirt.svg" id="slot_undershirt"]
 
+[ext_resource type="Script" path="res://ui/place_box.gd" id="10_place_box"]
+
 [sub_resource type="ButtonGroup" id="ButtonGroup_spawn_faction"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_bag_filter"]
@@ -500,6 +502,11 @@ width = 10
 height = 13
 visible_width = 10
 visible_height = 13
+
+[node name="PlaceBox" type="PanelContainer" parent="ContentArea/InventoryPanel/InventoryColumn/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("10_place_box")
 
 [node name="FooterRow" type="HBoxContainer" parent="ContentArea/InventoryPanel/InventoryColumn/VBoxContainer"]
 layout_mode = 2

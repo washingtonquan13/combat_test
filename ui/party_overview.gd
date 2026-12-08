@@ -172,6 +172,8 @@ var _grantable_abilities: Array[Ability] = []
 
 ## The member on the page.
 var _shown: Character = null
+## The world half of a drag onto the PlaceBox, while one is going on.
+var _placer: ItemPlacer = null
 ## _quest_list's items are just text/index — this is the actual Quest
 ## each row refers to, index-for-index, so a click on row i can look up
 ## _journal_quests[i] without QuestDatabase needing to expose "the Nth
@@ -308,6 +310,29 @@ func get_inventory() -> Inventory:
 	return _inventory
 
 
+## Whether an item can be put down in the world: only by a member who
+## has a body here (no one does on the overworld).
+func can_place() -> bool:
+	return _placer == null and is_instance_valid(_shown) and _shown.body != null
+
+
+## A held item reached the PlaceBox. The sheet hides (still open, so the
+## world stays unclickable and the HUD stays away) and the drag goes on
+## over the ground; when it ends, however it ends, the sheet comes back.
+func begin_place(item: Item) -> void:
+	if not can_place() or not get_viewport().gui_is_dragging():
+		return
+	_placer = ItemPlacer.new(item, _shown.body)
+	_placer.finished.connect(_end_place)
+	get_parent().add_child(_placer)
+	visible = false
+
+
+func _end_place() -> void:
+	_placer = null
+	visible = UIStack.is_open(self)
+
+
 ## Where get_inventory()'s node belongs when nothing has borrowed it —
 ## StashPanel reparents it back here on close.
 func get_inventory_slot() -> VBoxContainer:
@@ -355,6 +380,7 @@ func show_character(member: Character) -> void:
 		_show_tab("inventory")
 	_music_panel.refresh()
 	_alignment_panel.refresh()
+	%PlaceBox.set_usable(member.body != null)
 	_highlight_rail()
 
 
