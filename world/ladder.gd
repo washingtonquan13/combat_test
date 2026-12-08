@@ -67,15 +67,20 @@ const MOUNT_PACE: float = 2.0
 ## RUNG_PACE, ~1.6 m/s. The clip's rate follows whatever this is.
 @export var climb_speed: float = 0.0
 
-## One climber at a time: the last unit to step onto the rungs. Never
-## released explicitly — a holder that has stepped off, died or been freed
-## simply stops counting (see climber()), so no exit path can leak a
-## claim and lock the ladder.
-var _climber_id: int = 0
+## Who is on the rungs: instance id -> whether it climbs up. Several may
+## be, all going the same way, each FOLLOW_DISTANCE behind the one before
+## (is_busy_for). Never released explicitly — a holder that has stepped
+## off, died or been freed simply stops counting (see climbers()), so no
+## exit path can leak a claim and lock the ladder.
+var _climbers: Dictionary = {}
 
-## How far short of the near end a unit waits while someone else is on
-## the ladder: off the foot, so the one climbing down lands clear of it.
+## How far short of the near end a unit waits while it may not get on
+## (is_busy_for): off the foot, so one climbing down lands clear of it.
 const WAIT_DISTANCE: float = 1.2
+## How far from the end it gets on at everyone already on the ladder must
+## be before the next may follow: a body's height, so a follower's head
+## stays under the feet above it.
+const FOLLOW_DISTANCE: float = 2.0
 
 
 ## How far in front of the climb line (the base marker's XZ, where the
@@ -299,23 +304,35 @@ func _build() -> void:
 	visual.mesh = tool.commit()
 
 
-## The unit on this ladder right now, or null.
-func climber() -> Unit:
-	var holder := instance_from_id(_climber_id) as Unit if _climber_id != 0 else null
-	if holder and holder.climbing_ladder() == self:
-		return holder
-	return null
+## The units on this ladder right now. Forgets whoever has left it.
+func climbers() -> Array[Unit]:
+	var on: Array[Unit] = []
+	for id: int in _climbers.keys():
+		var holder := instance_from_id(id) as Unit
+		if holder and holder.climbing_ladder() == self:
+			on.append(holder)
+		else:
+			_climbers.erase(id)
+	return on
 
 
-## Called by UnitMovement as `unit` steps onto the rungs.
-func claim(unit: Unit) -> void:
-	_climber_id = unit.get_instance_id()
+## Called by UnitMovement while `unit` is on the ladder, going `up` or down.
+func claim(unit: Unit, up: bool) -> void:
+	_climbers[unit.get_instance_id()] = up
 
 
-## Whether `unit` must wait for someone else to get off first.
-func is_busy_for(unit: Unit) -> bool:
-	var holder: Unit = climber()
-	return holder != null and holder != unit
+## Whether `unit`, about to get on at `entry` going `up` (or down), must
+## wait: someone is coming the other way, or the one ahead is still
+## within FOLLOW_DISTANCE of where it gets on.
+func is_busy_for(unit: Unit, up: bool, entry: Vector3) -> bool:
+	for other: Unit in climbers():
+		if other == unit:
+			continue
+		if _climbers[other.get_instance_id()] != up:
+			return true
+		if other.global_position.distance_to(entry) < FOLLOW_DISTANCE:
+			return true
+	return false
 
 
 func base_position() -> Vector3:

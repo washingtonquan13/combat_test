@@ -1418,7 +1418,7 @@ func is_climbing() -> bool:
 	return _movement.is_climbing()
 
 
-## The ladder this unit is on right now, or null (see Ladder.climber).
+## The ladder this unit is on right now, or null (see Ladder.climbers).
 func climbing_ladder() -> Ladder:
 	return _movement.climbing_ladder()
 

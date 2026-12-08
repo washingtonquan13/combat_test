@@ -87,9 +87,10 @@ var _climb_facing: Vector3 = Vector3.ZERO
 ## An order given while climbing: {destination, ignore}, run by
 ## _finish_move once the far end is reached. Empty when none.
 var _after_climb: Dictionary = {}
-## The ladder the route climbs, null when it has none. One climber at a
-## time (Ladder.climber): the walk holds short of the near end while
-## someone else is on it, and claims it on stepping onto the rungs.
+## The ladder the route climbs, null when it has none. The walk holds
+## short of the near end while it may not get on (Ladder.is_busy_for:
+## someone coming the other way, or the one ahead not yet clear), and
+## claims its place on stepping onto the rungs.
 var _climb_ladder: Ladder = null
 ## Whether the climb goes up the ladder (false: down). With _climb_first
 ## it names the legs of Ladder.climb_waypoints (six points, reversed going
@@ -766,7 +767,7 @@ func _step(delta: float) -> void:
 		return
 
 	if is_climbing():
-		_climb_ladder.claim(_owner)
+		_climb_ladder.claim(_owner, _climb_up)
 		_climb_step(delta)
 		return
 
@@ -963,14 +964,14 @@ func _crawl_step(delta: float) -> void:
 	_last_progress_position = _owner.global_position
 
 
-## Whether this unit is walking to a ladder someone else is on and has
+## Whether this unit is walking to a ladder it may not get on yet and has
 ## come within Ladder.WAIT_DISTANCE of its near end — where it waits.
 func _waiting_for_ladder() -> bool:
 	if _climb_ladder == null or _path_index >= _climb_first:
 		return false
 	var to_near: Vector3 = _current_path[_climb_first] - _owner.global_position
 	to_near.y = 0.0
-	return to_near.length() <= Ladder.WAIT_DISTANCE and _climb_ladder.is_busy_for(_owner)
+	return to_near.length() <= Ladder.WAIT_DISTANCE 			and _climb_ladder.is_busy_for(_owner, _climb_up, _current_path[_climb_first])
 
 
 ## One frame waiting for the ladder: standing on its ground, and never

@@ -141,8 +141,8 @@ func run() -> void:
 	if fight.is_running:
 		fight.finish(&"")
 
-	# Two going down together: one on the rungs at a time, the other
-	# waits off the foot, and both get down.
+	# Two going down together: the second follows the first onto the
+	# rungs a body's height behind, and both get down.
 	var second: Unit = spawn_brute(top.x, top.z)
 	# Behind the top, away from the drop: (top - base) points onto the landing.
 	var onto_landing: Vector3 = Vector3(top.x - base.x, 0.0, top.z - base.z).normalized()
@@ -152,6 +152,7 @@ func run() -> void:
 	walker.move_to(base + Vector3(3.0, 0.0, 2.0), pair)
 	second.move_to(base + Vector3(3.0, 0.0, 3.5), pair)
 	var most_on_rungs: int = 0
+	var closest: float = INF
 	var both_used: Dictionary = {}
 	guard = 0
 	while (walker.is_moving() or second.is_moving()) and guard < 3000:
@@ -163,10 +164,38 @@ func run() -> void:
 				on += 1
 				both_used[unit] = true
 		most_on_rungs = maxi(most_on_rungs, on)
+		if on == 2:
+			closest = minf(closest, walker.global_position.distance_to(second.global_position))
 	check("SETUP: both took the ladder", both_used.size() == 2,
 		"used %s; walker %s, second %s" % [both_used.size(), walker.global_position, second.global_position])
-	check("one climber at a time", most_on_rungs == 1, "%d on the rungs at once" % most_on_rungs)
+	check("going the same way they share the ladder", most_on_rungs == 2, "%d on the rungs at once" % most_on_rungs)
+	print("  following: closest %.2f m" % closest)
+	check("the follower keeps clear of the one ahead (closest %.2f m)" % closest, closest > 1.2)
 	check("and both get down", walker.global_position.y < base.y + 0.5 and second.global_position.y < base.y + 0.5,
+		"walker %s, second %s" % [walker.global_position, second.global_position])
+
+	# One up, one down: never on the rungs together, and both arrive.
+	walker.move_to(base + Vector3(3.0, 0.0, 2.0))
+	second.global_position = top + onto_landing * 0.9
+	await get_tree().physics_frame
+	guard = 0
+	while walker.is_moving() and guard < 600:
+		await get_tree().physics_frame
+		guard += 1
+	walker.move_to(top)
+	second.move_to(base + Vector3(3.0, 0.0, 3.5))
+	most_on_rungs = 0
+	guard = 0
+	while (walker.is_moving() or second.is_moving()) and guard < 3000:
+		await get_tree().physics_frame
+		guard += 1
+		var on: int = 0
+		for unit: Unit in pair:
+			if unit.climbing_ladder() == ladder:
+				on += 1
+		most_on_rungs = maxi(most_on_rungs, on)
+	check("going opposite ways one waits for the other", most_on_rungs == 1, "%d on the rungs at once" % most_on_rungs)
+	check("and both arrive", walker.global_position.distance_to(top) < 0.6 and second.global_position.y < base.y + 0.5,
 		"walker %s, second %s" % [walker.global_position, second.global_position])
 	CombatAi.ai_factions = _saved_factions
 
