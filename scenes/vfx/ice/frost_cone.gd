@@ -1,6 +1,6 @@
 extends Node3D
 ## A cone of frost blasted from this node's position, for a cone attack
-## like ConeTargeting's (pass its length and half_angle()). The ice
+## like ConeTargeting's (pass its shape(); the node sits at its top). The ice
 ## counterpart of lightning_cone.gd.
 ##
 ##  - a cold mist rolling out from the hand, filling the cone
@@ -31,6 +31,8 @@ var _light: OmniLight3D
 var _direction: Vector3 = Vector3.FORWARD
 var _length: float = 9.0
 var _half_angle: float = 0.45
+## World vector from the cone's top to the low end of its origin line.
+var _drop: Vector3 = Vector3.ZERO
 var _age: float = 0.0
 var _playing: bool = false
 
@@ -66,12 +68,13 @@ func _ready() -> void:
 	set_process(_playing)
 
 
-## Starts the blast. `direction` is the cone's axis in world space.
-## `_targets` is unused: the same signature as lightning_cone.gd's.
-func play(direction: Vector3, length: float, half_angle: float, _targets: PackedVector3Array = PackedVector3Array()) -> void:
-	_direction = direction.normalized()
-	_length = length
-	_half_angle = half_angle
+## Starts the blast through shape, whose top this node is at. `_targets`
+## is unused: the same signature as lightning_cone.gd's.
+func play(shape: ConeShape, _targets: PackedVector3Array = PackedVector3Array()) -> void:
+	_direction = shape.aim
+	_length = shape.length
+	_half_angle = shape.half_angle()
+	_drop = shape.foot() - shape.top
 	_age = 0.0
 	_playing = true
 	if is_node_ready():
@@ -83,7 +86,8 @@ func _start() -> void:
 	_mist.visible = true
 	_shape_mist()
 	var axis: Vector3 = (global_basis.inverse() * _direction).normalized()
-	_spray.direction = axis
+	# Blown a little down the origin line, into the low half the mist fills.
+	_spray.direction = (axis * _length + global_basis.inverse() * _drop * 0.5).normalized()
 	_spray.spread = rad_to_deg(_half_angle) * 0.8
 	_spray.emitting = true
 	_light.position = axis * _length * 0.3
@@ -112,15 +116,18 @@ func _process(delta: float) -> void:
 ## Sizes and aims the mist to the cone being played.
 func _shape_mist() -> void:
 	var r: float = tan(_half_angle) * _length * 1.02
-	# The shader moves the box's corners, so culling needs the real size.
-	_mist.custom_aabb = AABB(Vector3(-r, -r, -_length), Vector3(2.0 * r, 2.0 * r, _length))
+	var axis: Vector3 = (global_basis.inverse() * _direction).normalized()
+	var up: Vector3 = Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT
+	# The mist's -Z runs along the cone, its origin at the hand. The
+	# shader moves the box's corners, so culling needs the real size.
+	_mist.transform = Transform3D(Basis.looking_at(axis, up), Vector3.ZERO)
+	var drop_local: Vector3 = _mist.basis.inverse() * (global_basis.inverse() * _drop)
+	_mist.custom_aabb = AABB(Vector3(-r, -r, -_length), Vector3(2.0 * r, 2.0 * r, _length)).expand(Vector3(-r, -r, -_length) + drop_local).expand(Vector3(r, r, 0.0) + drop_local)
+	_mist_material.set_shader_parameter("drop_local", drop_local)
+	_mist_material.set_shader_parameter("drop_fall", ConeShape.EFFECT_FALL)
 	_mist_material.set_shader_parameter("cone_length", _length)
 	_mist_material.set_shader_parameter("half_angle", _half_angle)
 	_mist_material.set_shader_parameter("noise_offset", Vector3(randf(), randf(), randf()))
-	var axis: Vector3 = (global_basis.inverse() * _direction).normalized()
-	var up: Vector3 = Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT
-	# The mist's -Z runs along the cone, its origin at the hand.
-	_mist.transform = Transform3D(Basis.looking_at(axis, up), Vector3.ZERO)
 
 
 ## Glittering frost blown along the cone.

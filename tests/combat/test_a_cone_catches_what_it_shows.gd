@@ -32,6 +32,7 @@ func run() -> void:
 	check("the floor beside it does not", SurfaceManager.surface_at(Vector3(0.0, 0.0, 6.0), context) == null)
 	check("a level breath burns the floor from the feet out", SurfaceManager.surface_at(Vector3(1.5, 0.0, 0.0), context) == ground)
 	check("but not the floor behind", SurfaceManager.surface_at(Vector3(-1.5, 0.0, 0.0), context) == null)
+	check("nor the floor the caster stands on", SurfaceManager.surfaces_under(caster).is_empty())
 
 	var level: ConeShape = cone.shape(caster, aim)
 	check("level, the origin line reaches the feet", absf(level.foot().y - caster.global_position.y) < 0.05, "foot y %.2f" % level.foot().y)

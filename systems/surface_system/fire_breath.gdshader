@@ -3,7 +3,8 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_front, depth_te
 
 // Fire Breath's gust as one live volume (fire_breath.gd), marched the way
 // the wall's is (fire_march.gdshaderinc). The flame streams out along the
-// cone from its apex, thick and hot at the mouth, thinning to ragged
+// cone from its apex (let down to the floor as it goes: cone_drop), thick
+// and hot at the mouth, thinning to ragged
 // tongues at the rim and the far end, which lifts as the hot gas rises.
 // age runs its life: the front shoots out to the cone's length, holds,
 // then the tail lets go of the mouth and chases it out, and what is left
@@ -47,6 +48,7 @@ uniform float contrast = 4.0;
 uniform float mouth_heat = 1.2;
 // The whole breath's burn, faded out at its end.
 uniform float strength = 1.0;
+#include "res://scenes/vfx/cone_drop.gdshaderinc"
 
 float sample_noise(vec3 p) {
 	return texture(noise, p).r;
@@ -58,6 +60,7 @@ float fire_heat(vec3 p, out float flash) {
 	float u = clamp(q.x / cone_length, 0.0, 1.0);
 	// Undo the lift, so the cone curls up toward its end.
 	q -= up_local * lift * u * u;
+	q = cone_undrop(q, q.x, cone_length);
 	float d = q.x;
 	if (d < -nozzle) {
 		return 0.0;

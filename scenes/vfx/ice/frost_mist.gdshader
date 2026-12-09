@@ -36,6 +36,7 @@ void vertex() {
 }
 
 float mist(vec3 p, float tan_half) {
+	p = cone_undrop(p, -p.z, cone_length);
 	float depth = -p.z;
 	float along = depth / cone_length;
 	float rr = length(p.xy) / max(depth * tan_half, 0.05);

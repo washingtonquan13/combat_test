@@ -41,12 +41,15 @@ func _ready() -> void:
 	set_process(false)
 
 
-## Breathes the fire out from apex along direction (a unit vector), as
-## far as length, within half_angle of it. Called once, right after it is
-## added to the tree.
-func breathe(apex: Vector3, direction: Vector3, length: float, half_angle: float) -> void:
+## Breathes the fire out through shape: from its top along its aim, and
+## down its origin line to the floor as it goes. Called once, right
+## after it is added to the tree.
+func breathe(shape: ConeShape) -> void:
+	var apex: Vector3 = shape.top
+	var length: float = shape.length
+	var half_angle: float = shape.half_angle()
 	_length = length
-	var along := direction.normalized()
+	var along := shape.aim
 	var side := along.cross(Vector3.UP)
 	if side.length_squared() < 0.0001:
 		side = Vector3.RIGHT
@@ -60,6 +63,10 @@ func breathe(apex: Vector3, direction: Vector3, length: float, half_angle: float
 	# Room for the far end to rise into.
 	low = low.min(low + up_local * lift)
 	high = high.max(high + up_local * lift)
+	# And for the fire let down to the floor.
+	var drop_local: Vector3 = frame.inverse() * (shape.foot() - shape.top)
+	low = low.min(low + drop_local)
+	high = high.max(high + drop_local)
 	var size := high - low
 	var centre := (low + high) * 0.5
 	var mesh := BoxMesh.new()
@@ -74,6 +81,8 @@ func breathe(apex: Vector3, direction: Vector3, length: float, half_angle: float
 	_material.set_shader_parameter("world_offset", Vector3(randf(), randf(), randf()) * 10.0)
 	_material.set_shader_parameter("cone_length", length)
 	_material.set_shader_parameter("half_angle", half_angle)
+	_material.set_shader_parameter("drop_local", drop_local)
+	_material.set_shader_parameter("drop_fall", ConeShape.EFFECT_FALL)
 	_material.set_shader_parameter("front_seconds", front_seconds)
 	_material.set_shader_parameter("hold_seconds", hold_seconds)
 	_material.set_shader_parameter("tail_speed", tail_speed)

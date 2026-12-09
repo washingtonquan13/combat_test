@@ -1,6 +1,6 @@
 extends Node3D
 ## A cone of electricity blasted from this node's position, for a cone
-## attack like ConeTargeting's (pass its length and half_angle()).
+## attack like ConeTargeting's (pass its shape(); the node sits at its top).
 ##
 ## The blast has a source and a body:
 ##  - a churning plasma orb at the hand (ball_lightning.gd's core),
@@ -66,6 +66,7 @@ var _trunk_arcs: Array[Arcs.Arc] = []
 var _direction: Vector3 = Vector3.FORWARD
 var _length: float = 9.0
 var _half_angle: float = 0.45
+var _shape: ConeShape
 var _targets: PackedVector3Array = PackedVector3Array()
 var _age: float = 0.0
 var _since_reroll: float = 0.0
@@ -112,12 +113,13 @@ func _ready() -> void:
 	set_process(_playing)
 
 
-## Starts the spray. `direction` is the cone's axis in world space,
-## `targets` the world points (e.g. chests) of the units it catches.
-func play(direction: Vector3, length: float, half_angle: float, targets: PackedVector3Array = PackedVector3Array()) -> void:
-	_direction = direction.normalized()
-	_length = length
-	_half_angle = half_angle
+## Starts the spray through shape, whose top this node is at. `targets`
+## are the world points (e.g. chests) of the units it catches.
+func play(shape: ConeShape, targets: PackedVector3Array = PackedVector3Array()) -> void:
+	_shape = shape
+	_direction = shape.aim
+	_length = shape.length
+	_half_angle = shape.half_angle()
 	_targets = targets
 	_age = 0.0
 	_playing = true
@@ -189,8 +191,11 @@ func _reroll() -> void:
 		_trunk_arcs.append(trunk)
 		arcs.append(trunk)
 	for i in spray_arcs:
-		# Reach mostly far.
-		_add_arc(arcs, _cone_direction(axis, side, up, 1.0) * _length * randf_range(0.35, 1.0), randf_range(0.45, 1.0))
+		# Reach mostly far, and anywhere down the origin line the body
+		# has come by there, so they strike the floor in front too.
+		var end: Vector3 = _cone_direction(axis, side, up, 1.0) * _length * randf_range(0.35, 1.0)
+		end += to_local * Vector3.DOWN * _shape.effect_drop(end.dot(axis)) * randf()
+		_add_arc(arcs, end, randf_range(0.45, 1.0))
 	for target in _targets:
 		var local: Vector3 = to_local * (target - global_position)
 		for i in arcs_per_target:
@@ -236,8 +241,6 @@ func _add_arc(arcs: Array[Arcs.Arc], end: Vector3, weight: float) -> void:
 ## Sizes and aims the glowing body to the cone being played.
 func _shape_haze() -> void:
 	var r: float = tan(_half_angle) * _length * 1.02
-	# The shader moves the box's corners, so culling needs the real size.
-	_haze.custom_aabb = AABB(Vector3(-r, -r, -_length), Vector3(2.0 * r, 2.0 * r, _length))
 	_haze_material.set_shader_parameter("cone_length", _length)
 	_haze_material.set_shader_parameter("half_angle", _half_angle)
 	_haze_material.set_shader_parameter("noise_offset", Vector3(randf(), randf(), randf()))
@@ -245,3 +248,8 @@ func _shape_haze() -> void:
 	var up: Vector3 = Vector3.UP if absf(axis.y) < 0.99 else Vector3.RIGHT
 	# The body's -Z runs along the cone, its origin at the hand.
 	_haze.transform = Transform3D(Basis.looking_at(axis, up), Vector3.ZERO)
+	var drop_local: Vector3 = _haze.basis.inverse() * (global_basis.inverse() * (_shape.foot() - _shape.top))
+	# The shader moves the box's corners, so culling needs the real size.
+	_haze.custom_aabb = AABB(Vector3(-r, -r, -_length), Vector3(2.0 * r, 2.0 * r, _length)).expand(Vector3(-r, -r, -_length) + drop_local).expand(Vector3(r, r, 0.0) + drop_local)
+	_haze_material.set_shader_parameter("drop_local", drop_local)
+	_haze_material.set_shader_parameter("drop_fall", ConeShape.EFFECT_FALL)

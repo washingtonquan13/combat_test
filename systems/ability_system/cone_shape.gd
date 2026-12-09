@@ -15,6 +15,11 @@ extends RefCounted
 
 ## Around-segments of the mesh's far end.
 const SEGMENTS: int = 48
+## Meters out by which a cone's effects (the flame, the mist: see
+## cone_drop.gdshaderinc) have come down the whole origin line. They
+## leave the mouth and reach the floor this far out, so they cover the
+## floor in front of the caster and not the caster.
+const EFFECT_FALL: float = 1.2
 
 var top: Vector3
 ## Unit vector the cone points along.
@@ -42,6 +47,17 @@ func foot() -> Vector3:
 ## The middle of the far end.
 func end() -> Vector3:
 	return top + aim * length
+
+
+## The angle between aim and the side of the plain cone from top.
+func half_angle() -> float:
+	return atan2(radius, length)
+
+
+## How far down the origin line, in meters, an effect has come by depth
+## meters out along aim (EFFECT_FALL).
+func effect_drop(depth: float) -> float:
+	return drop * clampf(minf(1.0 - depth / length, depth / EFFECT_FALL), 0.0, 1.0)
 
 
 ## The farthest any of it is from top.

@@ -141,7 +141,7 @@ func spawn_wall(surface: Surface, from: Vector3, to: Vector3, caster: Node = nul
 func spawn_cone(surface: Surface, cone: ConeShape, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
 	var parent: Node = _parent_for(context, caster)
-	var reached: Dictionary = _cone_cells(_space_of(parent), cone)
+	var reached: Dictionary = _cone_cells(_space_of(parent), cone, caster as Unit)
 	if reached.is_empty():
 		return null
 	if front_seconds > 0.0:
@@ -189,7 +189,7 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target) -
 			var volume: ConeShape = cone.shape(attacker, target)
 			position = volume.top
 			radius = volume.reach()
-			reached = _cone_cells(space, volume)
+			reached = _cone_cells(space, volume, attacker)
 		elif area is AerialAreaTargeting:
 			radius = area.radius
 			reached = _burst_cells(space, position, radius)
@@ -362,8 +362,10 @@ func _body_cells(grid: SurfaceGrid, unit: Unit) -> Dictionary:
 
 
 ## The floor cells (SurfaceGrid key -> floor y) cone washes over, as
-## spawn_cone lays them. Empty with no physics space.
-func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape) -> Dictionary:
+## spawn_cone lays them, less the cells caster stands on: its own breath
+## starts at its feet but is not laid under them. Empty with no physics
+## space.
+func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit = null) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
@@ -372,6 +374,7 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape) -> Dictionar
 		exclude.append(unit.get_rid())
 	# From the highest the cone reaches, so a floor under any of it is
 	# found from above and a ceiling over it is not mistaken for one.
+	var body: UnitBody = caster.body_shape() if is_instance_valid(caster) else null
 	var box: AABB = cone.bounds()
 	var top: float = box.end.y + 0.1
 	var low: Vector2i = SurfaceGrid.key_of(box.position)
@@ -379,6 +382,8 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape) -> Dictionar
 	for x in range(low.x, high.x + 1):
 		for z in range(low.y, high.y + 1):
 			var key := Vector2i(x, z)
+			if body and body.ground_touches_rect(Rect2(x * SurfaceGrid.CELL, z * SurfaceGrid.CELL, SurfaceGrid.CELL, SurfaceGrid.CELL)):
+				continue
 			var column: Vector3 = SurfaceGrid.centre_of(key, box.position.y)
 			var down := PhysicsRayQueryParameters3D.create(Vector3(column.x, top, column.z), Vector3(column.x, box.position.y - 0.1, column.z), 1, exclude)
 			var hit: Dictionary = space.intersect_ray(down)

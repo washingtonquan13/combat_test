@@ -16,20 +16,42 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 // -Z, and its half-angle in radians. (Not "length": that is a built-in.)
 uniform float cone_length = 9.0;
 uniform float half_angle = 0.45;
+#include "res://scenes/vfx/cone_drop.gdshaderinc"
 
 varying vec3 local_vertex;
 varying vec3 local_camera;
 
 // Stretches the unit box to bound the cone: x and y out to the far end's
-// radius, z from the hand (0) to the far end (-cone_length).
+// radius, z from the hand (0) to the far end (-cone_length), and each
+// side on by as far as the origin line (drop_local) reaches past it.
 vec3 cone_box(vec3 v) {
 	float radius = tan(half_angle) * cone_length * 1.02;
-	return vec3(v.xy * 2.0 * radius, (v.z - 0.5) * cone_length);
+	vec3 corner = vec3(v.xy * 2.0 * radius, (v.z - 0.5) * cone_length);
+	return corner + mix(min(drop_local, vec3(0.0)), max(drop_local, vec3(0.0)), step(vec3(0.0), v));
+}
+
+// The stretch of the ray o + t * d inside cone_box's box: what a dropped
+// cone is marched through, its density being zero outside its own shape.
+bool box_interval(vec3 o, vec3 d, out float t_in, out float t_out) {
+	float radius = tan(half_angle) * cone_length * 1.02;
+	vec3 low = vec3(-radius, -radius, -cone_length) + min(drop_local, vec3(0.0));
+	vec3 high = vec3(radius, radius, 0.0) + max(drop_local, vec3(0.0));
+	vec3 safe = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
+	vec3 a = (low - o) / safe;
+	vec3 b = (high - o) / safe;
+	vec3 near = min(a, b);
+	vec3 far = max(a, b);
+	t_in = max(near.x, max(near.y, near.z));
+	t_out = min(far.x, min(far.y, far.z));
+	return t_out > t_in;
 }
 
 // The stretch of the ray o + t * d that lies inside the cone, between the
 // hand and the far end. False if the ray misses it.
 bool cone_interval(vec3 o, vec3 d, out float t_in, out float t_out) {
+	if (dot(drop_local, drop_local) > 1e-6) {
+		return box_interval(o, d, t_in, t_out);
+	}
 	// First between the planes z = 0 and z = -cone_length.
 	if (abs(d.z) < 1e-6) {
 		t_in = -1e6;

@@ -56,6 +56,7 @@ void vertex() {
 
 // Light given off at p, in the node's local space.
 vec3 glow(vec3 p, float tan_half) {
+	p = cone_undrop(p, -p.z, cone_length);
 	float depth = -p.z;
 	float along = depth / cone_length;
 	// How far out from the axis, as a fraction of the cone's radius here.

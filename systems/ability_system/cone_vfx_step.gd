@@ -1,9 +1,8 @@
 class_name ConeVfxStep
 extends VfxStep
 ## Plays a cone blast (frost_cone.tscn, lightning_cone.tscn: any scene
-## whose root has play(direction, length, half_angle, targets) and frees
-## itself when done) down the ability's cone, from the caster's chest
-## along its aim, with the chests of the units the cone catches as its
+## whose root has play(shape, targets) and frees itself when done)
+## through the ability's cone (ConeTargeting.shape), from its top, with the chests of the units the cone catches as its
 ## targets. It lands the cast as the blast leaves the hand (notify_impact:
 ## the damage, and any surface, whose SpawnSurfaceEffect.front_seconds
 ## should match the blast's spread), and returns once the blast is gone.
@@ -20,19 +19,18 @@ func play(context: Node, _from: Vector3, to: Vector3, ability: Ability = null, c
 	var cone := ability.targeting as ConeTargeting
 	if not cone:
 		return
-	var apex: Vector3 = cone.origin(caster, to)
-	var along: Vector3 = cone.direction(caster, to)
+	var shape: ConeShape = cone.shape(caster, to)
 	var targets := PackedVector3Array()
 	for unit in cone.units_caught(caster, to, true, true):
 		targets.append(unit.anchor(CharacterModel.Anchor.CHEST))
 	var blast: Node3D = scene.instantiate()
 	context.add_child(blast)
-	blast.global_position = apex
-	blast.play(along, cone.length, cone.half_angle(), targets)
+	blast.global_position = shape.top
+	blast.play(shape, targets)
 	caster.notify_impact()
 	var gaze := Node3D.new()
 	context.add_child(gaze)
-	gaze.global_position = apex + along * cone.length
+	gaze.global_position = shape.end()
 	var gazing: bool = caster.gaze_at(gaze)
 	if is_instance_valid(blast) and blast.is_inside_tree():
 		await blast.tree_exited

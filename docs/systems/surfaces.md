@@ -93,7 +93,7 @@ Every surface belongs to a world.
 ## Public surface
 - **Calls in**
   - `spawn(surface, position, radius, caster)` and `spawn_wall(surface, from, to, caster)` (for a LineTarget) are called by spawn_surface_effect.gd; so are `spawn_cone` (`surface_manager.gd:146`), `spawn_burst` (`:415`) and `touch` (`:167`); `lay_fixed` (`:780`) is called by `FixedSurfaceLayer`.
-  - `spawn_cone(surface, cone, caster, front_seconds)` takes a `ConeShape` (abilities.md, Cone volume); `_cone_cells` scans the shape's `bounds()` and keeps floor points `cone.contains()` holds, in sight of its top. `touch` and `_cloud_reach` ask the same shape.
+  - `spawn_cone(surface, cone, caster, front_seconds)` takes a `ConeShape` (abilities.md, Cone volume); `_cone_cells` scans the shape's `bounds()` and keeps floor points `cone.contains()` holds, in sight of its top, and skips every cell the caster's own ground footprint touches (`body_shape().ground_touches_rect`), so a cone never lays a surface under its caster. `touch` and `_cloud_reach` ask the same shape; `_cloud_reach` has no caster skip.
   - `cost_sampler(mover)` returns `movement_cost_multiplier_at` bound to the mover's world. It is used as the RoutePlanner cost_sampler by:
     - unit_movement.gd:405
     - movement_indicator.gd (reads `cloud_at`/`surface_at` at :267-282)
