@@ -137,7 +137,27 @@ func run() -> void:
 		await ada.get_tree().process_frame
 	check("it flies itself to where it was aimed", Vector2(crate.global_position.x - aim.x,
 			crate.global_position.z - (aim.z - 4)).length() < 0.1, str(crate.global_position))
-	crate.queue_free()
+	# A thrown crate takes what it deals, and a long drop hurts it.
+	var wood: Breakable = Breakable.of(crate)
+	wood.max_hp = 200
+	wood.hp = 200
+	var hard := func() -> bool: return SystemLog.lines.any(func(line: String) -> bool: return line.contains("lands hard"))
+	for _frame in 240:
+		if hard.call():
+			break
+		await ada.get_tree().process_frame
+	check("a thrown crate lands hard", hard.call())
+	wood.hp = wood.full_hp()
+	ThrowAbility._strike_thrown(crate, ada, 20)
+	check("and is hurt by its own landing", wood.hp < wood.full_hp(), str(wood.hp))
+	wood.hp = wood.full_hp()
+	crate._take_fall(2.0)
+	check("a short drop does nothing to it", wood.hp == wood.full_hp())
+	wood.dr = 0
+	crate._take_fall(12.0)
+	check("a long one hurts it", wood.hp < wood.full_hp(), str(wood.hp))
+	if is_instance_valid(crate):
+		crate.queue_free()
 	out.queue_free()
 	for item in lying:
 		item.queue_free()

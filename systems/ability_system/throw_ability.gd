@@ -28,6 +28,11 @@ extends Ability
 ## the thrower's ST times the weight row of MovableProp.THROW_TABLE;
 ## damage is thrust crushing, adjusted per die by weight against Basic
 ## Lift (DAMAGE_TABLE).
+##
+## A thrown prop that can break (Breakable) takes what it deals, rolled
+## again for itself (B356, a fragile object), when it lands: on a body or
+## on the ground, hit or miss. A long way down hurts it too, which is the
+## prop's own rule (MovableProp._take_fall).
 
 const TEMPLATE_PATH: String = "res://data/abilities/throw.tres"
 ## What an item with no weight of its own (anything not gear) weighs, lb.
@@ -278,6 +283,10 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 		clear = maxf(box.size.x, box.size.z) * 0.5
 	var at: Vector3 = landing_point(thrower, action.target, clear)
 	prop.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
+	if prop is MovableProp:
+		# After the impact above: what it was thrown at is hit by a whole prop.
+		var bonus: int = improvised(thrower, "", prop.weight_lb).damage_bonus
+		prop.landed.connect(_strike_thrown.bind(prop, thrower, bonus), CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		if is_instance_valid(prop) and not prop.in_flight:
 			prop.fly_to(at)
@@ -287,6 +296,17 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 		action.released.connect(leave, CONNECT_ONE_SHOT)
 	if AbilityManager.armed_ability == self:
 		AbilityManager.disarm()
+
+
+## The landing's damage to the thrown prop itself: the throw's damage,
+## rolled for it.
+static func _strike_thrown(prop: MovableProp, thrower: Unit, bonus: int) -> void:
+	var breakable := Breakable.of(prop)
+	if breakable == null or not breakable.is_alive() or not is_instance_valid(thrower):
+		return
+	var raw: int = maxi(thrower.roll_damage(UnitCombat.DamageType.THRUST, bonus), 0)
+	SystemLog.print("%s lands hard (%d)." % [breakable.display_name, raw])
+	breakable.injure(raw, DamageResolver.WoundType.CRUSHING)
 
 
 ## A thing thrown from the world has to be there still, and in reach.

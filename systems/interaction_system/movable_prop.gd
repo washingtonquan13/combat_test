@@ -195,7 +195,7 @@ func _world_root() -> Node:
 ## Sends it from where it is to rest on point along arc_point(), turning
 ## to basis on the way if given, then places it there (place_at, so the
 ## grid re-bakes on landing, not on takeoff). Emits landed when it
-## arrives.
+## arrives, then takes the fall if it came down far enough (_take_fall).
 func fly_to(point: Vector3, basis = null) -> void:
 	var start: Transform3D = global_transform
 	# Where the grid last saw it: by landing, the tween has moved it away.
@@ -214,7 +214,25 @@ func fly_to(point: Vector3, basis = null) -> void:
 	tween.tween_callback(func() -> void:
 		in_flight = false
 		_set_down(start_box, resting_transform(point, _landing.basis))
-		landed.emit())
+		landed.emit()
+		_take_fall(start.origin.y - _landing.origin.y))
+
+
+## What landing `drop` metres lower does to one that can break (Breakable):
+## a unit's fall rule (ArcFlight.fall_dice, GURPS B431) on its own HP,
+## crushing, through its DR. Nothing within ArcFlight.SAFE_FALL.
+func _take_fall(drop: float) -> void:
+	var breakable := Breakable.of(self)
+	if breakable == null or not breakable.is_alive():
+		return
+	var dice: int = ArcFlight.fall_dice(breakable.full_hp(), drop)
+	if dice <= 0:
+		return
+	var raw: int = 0
+	for _i in dice:
+		raw += randi_range(1, 6)
+	SystemLog.print("%s falls %.1f m (%dd6: %d)." % [breakable.display_name, drop, dice, raw])
+	breakable.injure(raw, DamageResolver.WoundType.CRUSHING)
 
 
 ## Its transform, local as authored, for AreaState. Mid-flight it is where
