@@ -6,9 +6,13 @@ extends AbilityTargeting
 ## A Ctrl height drag pitches it up or down (see resolve_target_point),
 ## clamped to max_pitch_degrees.
 ##
-## The shape is a round cone with a rounded end: everything within length
-## of the origin and within the half-angle of the aim. Walls shadow it,
-## checked per target from the origin.
+## The shape is a ConeShape (shape()): a round, flat far end, end_width
+## across at length, joined to a vertical line that hangs from the mouth
+## to the caster's feet. So a level breath covers the floor from the feet
+## out, with no bare wedge in front of the caster. As the aim pitches up
+## or down the line shortens, and by point_pitch_degrees it is a plain
+## cone from the mouth. Walls shadow it, checked per target from the
+## mouth.
 ##
 ## Effects ask units_caught() who it hits, the same scan the preview
 ## outlines, so the two cannot disagree.
@@ -17,6 +21,9 @@ extends AbilityTargeting
 ## Width across the far end, at length: sets the half-angle.
 @export var end_width: float = 9.0
 @export var max_pitch_degrees: float = 60.0
+## The pitch, up or down, at which the origin line has shrunk to nothing
+## and the cone comes from the mouth alone. Level, the line is whole.
+@export var point_pitch_degrees: float = 45.0
 @export var requires_line_of_sight: bool = true
 @export var los_obstruction_mask: int = 1
 
@@ -46,6 +53,17 @@ func direction(attacker: Unit, target: Vector3) -> Vector3:
 	# An aim inside the snout's reach still breathes forward, steeply.
 	var pitch: float = clampf(atan2(to.y, maxf(to.dot(flat), 0.001)), -limit, limit)
 	return flat * cos(pitch) + Vector3.UP * sin(pitch)
+
+
+## The volume the cone fills for an aim at target: the one answer to
+## what it reaches, for the hit test, the preview and the floor it burns.
+func shape(attacker: Unit, target: Vector3) -> ConeShape:
+	var from: Vector3 = origin(attacker, target)
+	var aim: Vector3 = direction(attacker, target)
+	var pitch: float = absf(asin(clampf(aim.y, -1.0, 1.0)))
+	var whole: float = maxf(0.0, from.y - attacker.global_position.y)
+	var drop: float = whole * (1.0 - smoothstep(0.0, deg_to_rad(point_pitch_degrees), pitch))
+	return ConeShape.new(from, aim, length, end_width * 0.5, drop)
 
 
 ## The body's own vertical axis at the mouth's height.
@@ -111,9 +129,7 @@ func units_caught(attacker: Unit, target, affects_hostiles: bool, affects_allies
 	var caught: Array[Unit] = []
 	if not target is Vector3:
 		return caught
-	var from: Vector3 = origin(attacker, target)
-	var aim: Vector3 = direction(attacker, target)
-	var half: float = half_angle()
+	var cone: ConeShape = shape(attacker, target)
 	for unit in UnitQuery.living_units_near(attacker):
 		if unit == attacker:
 			continue
@@ -122,28 +138,29 @@ func units_caught(attacker: Unit, target, affects_hostiles: bool, affects_allies
 			continue
 		if not is_hostile and not affects_allies:
 			continue
-		if _catches(attacker, unit, from, aim, half):
+		if _catches(attacker, unit, cone):
 			caught.append(unit)
 	return caught
 
 
-## Every prop in the attacker's world whose middle is in the cone and in
-## sight of its origin (walls shadow it as they do a unit).
+## Every prop in the attacker's world the cone touches, in sight of its
+## origin (walls shadow it as they do a unit). Touching is judged at the
+## prop's nearest point to the cone's middle line and to its floor line,
+## each taken as far out as the prop is.
 func breakables_caught(attacker: Unit, target) -> Array[Breakable]:
 	var caught: Array[Breakable] = []
 	if not target is Vector3:
 		return caught
-	var from: Vector3 = origin(attacker, target)
-	var aim: Vector3 = direction(attacker, target)
-	var half: float = half_angle()
+	var cone: ConeShape = shape(attacker, target)
 	var context: WorldContext = WorldManager.context_for(attacker)
 	for node in attacker.get_tree().get_nodes_in_group(&"breakables"):
 		var prop := node as Breakable
 		if prop == null or not prop.is_alive() or WorldManager.context_for(prop) != context:
 			continue
-		var point: Vector3 = prop.closest_point(from + aim * minf(length, from.distance_to(prop.aim_point())))
-		var to: Vector3 = point - from
-		if to.length() > length or (to.length() > 0.01 and aim.angle_to(to) > half):
+		var out: float = clampf((prop.aim_point() - cone.top).dot(cone.aim) / length, 0.0, 1.0)
+		var middle: Vector3 = cone.top.lerp(cone.end(), out)
+		var low: Vector3 = cone.foot().lerp(cone.end(), out)
+		if not cone.contains(prop.closest_point(middle)) and not cone.contains(prop.closest_point(low)):
 			continue
 		if requires_line_of_sight and not LineOfSight.has_clear_shot_to_breakable(attacker, prop, los_obstruction_mask):
 			continue
@@ -151,19 +168,13 @@ func breakables_caught(attacker: Unit, target) -> Array[Breakable]:
 	return caught
 
 
-func _catches(attacker: Unit, unit: Unit, from: Vector3, aim: Vector3, half: float) -> bool:
+func _catches(attacker: Unit, unit: Unit, cone: ConeShape) -> bool:
 	for sample in unit.body_shape().samples():
 		var point := Vector3(sample.x, sample.y, sample.z)
-		var to: Vector3 = point - from
-		var dist: float = to.length()
-		if dist - sample.w > length:
+		# The part's radius widens what grazes it.
+		if not cone.contains(point, sample.w):
 			continue
-		if dist > sample.w:
-			# The part's radius widens the angle it can be grazed at.
-			var slack: float = asin(clampf(sample.w / dist, 0.0, 1.0))
-			if aim.angle_to(to) > half + slack:
-				continue
-		if requires_line_of_sight and not _clear(attacker, unit, from, point):
+		if requires_line_of_sight and not _clear(attacker, unit, cone.top, point):
 			continue
 		return true
 	return false

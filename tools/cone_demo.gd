@@ -19,7 +19,7 @@ func _run() -> void:
 		enemy.global_position = _hero.global_position + fwd * 5.0 + side * 1.0
 	await _wait(1.0)
 
-	_say("Fire Breath: a cone from the chest, turned by the cursor")
+	_say("Fire Breath: a cone from the feet up, turned by the cursor")
 	var breath: Ability = load("res://data/abilities/fire_breath.tres")
 	AbilityManager.arm(breath)
 	await _glide(_screen(_hero.global_position + fwd * 4.0 - side * 5.0), 0, 30)

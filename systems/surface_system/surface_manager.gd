@@ -131,24 +131,23 @@ func spawn_wall(surface: Surface, from: Vector3, to: Vector3, caster: Node = nul
 	return patch
 
 
-## Lays a ground surface (Fire Breath's burning ground) wherever a cone
-## from apex along direction (a unit vector), length long and opening at
-## half_angle radians, washes over the floor: every cell whose floor is
-## inside the cone with no wall between it and the apex, the same shadow
-## the cone's damage casts. It spreads out from the apex, or, given
+## Lays a ground surface (Fire Breath's burning ground) wherever cone
+## (ConeTargeting.shape) washes over the floor: every cell whose floor is
+## inside it with no wall between it and the cone's top, the same shadow
+## the cone's damage casts. It spreads out from the top, or, given
 ## front_seconds, with a front reaching the cone's end in that long (see
 ## DecalSurface.show_cells). Returns its SurfacePatch, or null if the cone
 ## touches no floor (breathed into the air).
-func spawn_cone(surface: Surface, apex: Vector3, direction: Vector3, length: float, half_angle: float, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
+func spawn_cone(surface: Surface, cone: ConeShape, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
 	var parent: Node = _parent_for(context, caster)
-	var reached: Dictionary = _cone_cells(_space_of(parent), apex, direction, length, half_angle)
+	var reached: Dictionary = _cone_cells(_space_of(parent), cone)
 	if reached.is_empty():
 		return null
 	if front_seconds > 0.0:
-		return _land(surface, reached, context, parent, apex, length, 0, front_seconds)
-	var ground_apex := Vector3(apex.x, reached.values().min(), apex.z)
-	return _land(surface, reached, context, parent, ground_apex, length)
+		return _land(surface, reached, context, parent, cone.top, cone.reach(), 0, front_seconds)
+	var ground_apex := Vector3(cone.top.x, reached.values().min(), cone.top.z)
+	return _land(surface, reached, context, parent, ground_apex, cone.reach())
 
 
 ## An attack of element landing without leaving a surface of its own
@@ -187,9 +186,10 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target) -
 		var cone := ability.targeting as ConeTargeting
 		var area := ability.targeting as AreaTargeting
 		if cone:
-			position = cone.origin(attacker, target)
-			radius = cone.length
-			reached = _cone_cells(space, position, cone.direction(attacker, target), cone.length, cone.half_angle())
+			var volume: ConeShape = cone.shape(attacker, target)
+			position = volume.top
+			radius = volume.reach()
+			reached = _cone_cells(space, volume)
 		elif area is AerialAreaTargeting:
 			radius = area.radius
 			reached = _burst_cells(space, position, radius)
@@ -277,18 +277,11 @@ func _cloud_reach(grid: CloudGrid, ability: Ability, attacker: Unit, target) -> 
 	var point: Vector3 = target.global_position if target is Unit else (target if target is Vector3 else Vector3.ZERO)
 	var half_cube: float = CloudGrid.CELL * 0.87
 	if cone and attacker:
-		var apex: Vector3 = cone.origin(attacker, point)
-		var aim: Vector3 = cone.direction(attacker, point)
-		var half: float = cone.half_angle()
+		var volume: ConeShape = cone.shape(attacker, point)
 		for cell: CloudCell in grid.cells.values():
-			var to: Vector3 = cell.centre() - apex
-			var dist: float = to.length()
-			if dist - half_cube > cone.length:
-				continue
-			if dist > half_cube and aim.angle_to(to) > half + asin(half_cube / dist):
-				continue
-			cells.append(cell)
-		return {cells = cells, sight_from = apex}
+			if volume.contains(cell.centre(), half_cube):
+				cells.append(cell)
+		return {cells = cells, sight_from = volume.top}
 	if area:
 		# Lifted a little, as _burst_cells sees the floor round a burst.
 		var centre: Vector3 = point + Vector3.UP * 0.3
@@ -368,35 +361,33 @@ func _body_cells(grid: SurfaceGrid, unit: Unit) -> Dictionary:
 	return reached
 
 
-## The floor cells (SurfaceGrid key -> floor y) a cone from apex washes
-## over, as spawn_cone lays them. Empty with no physics space.
-func _cone_cells(space: PhysicsDirectSpaceState3D, apex: Vector3, direction: Vector3, length: float, half_angle: float) -> Dictionary:
+## The floor cells (SurfaceGrid key -> floor y) cone washes over, as
+## spawn_cone lays them. Empty with no physics space.
+func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
 	var exclude: Array[RID] = []
 	for unit in UnitQuery.all_units(get_tree()):
 		exclude.append(unit.get_rid())
-	# The highest the cone reaches, so a floor under any of it is found
-	# from above and a ceiling over the apex is not mistaken for one.
-	var top: float = apex.y + maxf(0.0, length * sin(asin(clampf(direction.y, -1.0, 1.0)) + half_angle)) + 0.1
-	var low: Vector2i = SurfaceGrid.key_of(apex - Vector3(length, 0.0, length))
-	var high: Vector2i = SurfaceGrid.key_of(apex + Vector3(length, 0.0, length))
+	# From the highest the cone reaches, so a floor under any of it is
+	# found from above and a ceiling over it is not mistaken for one.
+	var box: AABB = cone.bounds()
+	var top: float = box.end.y + 0.1
+	var low: Vector2i = SurfaceGrid.key_of(box.position)
+	var high: Vector2i = SurfaceGrid.key_of(box.end)
 	for x in range(low.x, high.x + 1):
 		for z in range(low.y, high.y + 1):
 			var key := Vector2i(x, z)
-			var column: Vector3 = SurfaceGrid.centre_of(key, apex.y)
-			if Vector2(column.x - apex.x, column.z - apex.z).length() > length:
-				continue
-			var down := PhysicsRayQueryParameters3D.create(Vector3(column.x, top, column.z), Vector3(column.x, apex.y - length, column.z), 1, exclude)
+			var column: Vector3 = SurfaceGrid.centre_of(key, box.position.y)
+			var down := PhysicsRayQueryParameters3D.create(Vector3(column.x, top, column.z), Vector3(column.x, box.position.y - 0.1, column.z), 1, exclude)
 			var hit: Dictionary = space.intersect_ray(down)
 			if hit.is_empty() or hit.normal.y < FLOOR_NORMAL:
 				continue
 			var floor_point: Vector3 = hit.position + Vector3.UP * 0.05
-			var to: Vector3 = floor_point - apex
-			if to.length() > length or direction.angle_to(to) > half_angle:
+			if not cone.contains(floor_point):
 				continue
-			var sight := PhysicsRayQueryParameters3D.create(apex, floor_point, 1, exclude)
+			var sight := PhysicsRayQueryParameters3D.create(cone.top, floor_point, 1, exclude)
 			if not space.intersect_ray(sight).is_empty():
 				continue
 			reached[key] = hit.position.y

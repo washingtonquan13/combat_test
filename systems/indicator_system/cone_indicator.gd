@@ -1,7 +1,7 @@
 class_name ConeIndicator
 extends IndicatorBase
 ## Cone ability preview (ConeTargeting, Fire Breath): the cone's volume as
-## an AoeShell, apex at the caster's chest, turned toward the aim and
+## an AoeShell drawn from ConeTargeting.shape(), turned toward the aim and
 ## pitched by a Ctrl height drag. Its cut line is where the breath washes
 ## over the floor and walls. No aim line: a cone always fires, so there
 ## is no reach to colour. Units it would catch are outlined.
@@ -35,5 +35,5 @@ func draw(aim: Aim) -> void:
 		hide_visuals()
 		return
 	var point: Vector3 = aim.point
-	_shell.show_cone(targeting.origin(unit, point), targeting.direction(unit, point), targeting.length, targeting.half_angle())
+	_shell.show_cone(targeting.shape(unit, point))
 	_outline_caught(unit, ability, point)
