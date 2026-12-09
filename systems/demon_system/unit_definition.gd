@@ -139,8 +139,9 @@ extends Resource
 ## behaves identically whether or not this line exists in its .tres.
 @export var ai_smartness: int = 2
 
-## What its dead body weighs, lb (Corpse, for throwing it). 0 takes it
-## from its ST (Corpse.body_weight_for).
+## What its body weighs, lb, at the SM it is authored with
+## (Unit.body_weight_lb scales it when its size changes). 0 takes it from
+## its ST (Corpse.body_weight_for).
 @export var body_weight: float = 0.0
 
 @export_group("Loot")

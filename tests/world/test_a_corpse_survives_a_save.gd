@@ -83,6 +83,14 @@ func run() -> void:
 	# What it holds is rolled, so how far it goes is too: aim inside that.
 	var aim: Vector3 = ada.global_position + Vector3(0, 0, heave.effects[0].row.max_range * 0.8)
 	aim.y = 0.0
+	# A body grown or shrunk weighs by the cube of the change, once.
+	var plain: float = ada.body_weight_lb()
+	var bigger: StatusEffect = load("res://data/statuses/enlarged.tres")
+	ada.apply_status(bigger)
+	var grown: float = pow(SizeModifier.scale_for(floori(ada.get_stat(StatIds.SM))), 3.0)
+	check("a bigger body is heavier by the cube of its size", grown > 1.0 and is_equal_approx(plain, 125.0)
+			and is_equal_approx(ada.body_weight_lb(), 125.0 * grown), "%s then %s" % [plain, ada.body_weight_lb()])
+	ada.remove_status(bigger)
 	var came_down := [false]
 	body.landed.connect(func() -> void: came_down[0] = true, CONNECT_ONE_SHOT)
 	await ada.use_ability(heave, aim)

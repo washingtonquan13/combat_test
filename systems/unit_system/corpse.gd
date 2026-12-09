@@ -55,8 +55,8 @@ extends Node3D
 ## (ThrowInteraction, ThrowAbility's numbers at weight_lb). fly_to()
 ## carries it along the same arc a thrown prop takes, stiff in the pose it
 ## lay in, and where it lands it goes limp again (fall_again). Its weight
-## is the body's (UnitDefinition.body_weight, else body_weight_for its ST)
-## plus what it holds.
+## is the body's as it died (Unit.body_weight_lb: its definition's, scaled
+## by any change of size) plus what it holds.
 
 ## The layer a lootable corpse's click area is on. Free of everything else:
 ## the world and units are 1, a unit's pick area is 1 << 19.
@@ -297,8 +297,7 @@ func _add_stash() -> StashComponent:
 func _remember_source(unit: Unit) -> void:
 	_unit_scene = unit.scene_file_path
 	_definition = unit.definition.resource_path if unit.definition else ""
-	body_weight_lb = unit.definition.body_weight if unit.definition and unit.definition.body_weight > 0.0 \
-			else body_weight_for(unit.get_stat_unhalved(StatIds.ST))
+	body_weight_lb = unit.body_weight_lb()
 	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
 		var item: ItemInstance = unit.get_equipped_item(slot)
 		var gear := item.definition as GearItem if item else null

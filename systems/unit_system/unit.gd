@@ -897,6 +897,19 @@ func _fit_size_strength() -> void:
 	stats.set_current(StatIds.HP, stats.get_current(StatIds.HP))
 
 
+## What this body weighs now, lb: its definition's body_weight, else
+## Corpse.body_weight_for its ST before size's share, at its own base SM -
+## times the cube of how much longer it is at the SM it has (a body twice
+## as long is eight times as heavy). Enlarged it is heavier, Reduced
+## lighter; a creature authored big is not counted twice.
+func body_weight_lb() -> float:
+	var stats := _unit_stats()
+	var own: float = definition.body_weight if definition and definition.body_weight > 0.0 else 0.0
+	if own <= 0.0:
+		own = Corpse.body_weight_for(stats.get_unhalved(StatIds.ST) - (_size_strength.amount if _size_strength else 0))
+	return own * pow(SizeModifier.scale_for(floori(get_stat(StatIds.SM)), stats.get_base(StatIds.SM)), 3.0)
+
+
 func _on_own_stat_changed(_unit: Unit, id: StringName) -> void:
 	if id == StatIds.SM:
 		_wear_size(true)
