@@ -1,6 +1,6 @@
 extends AiTestCase
 ## Outside a fight the camera follows the selected unit (BG3). WASD lets
-## go; a move order from that unit, or a new selection, picks it up again.
+## go; a new selection or Home picks it up again, a move order never does.
 ## A unit in another world never pulls it.
 
 
@@ -19,15 +19,12 @@ func run() -> void:
 	Input.action_release("camera_pan_forward")
 	check("panning outside a fight lets go of it", camera.focus_target == null)
 	first.movement_started.emit(first)
-	check("a move order from the selected unit picks it up again", camera.focus_target == first)
-	check("centred on it, with the pan dropped",
-		camera.target_anchor_offset == Vector3.ZERO and camera.current_anchor_offset == Vector3.ZERO)
+	check("a move order leaves the view where the player put it", camera.focus_target == null)
 
 	SelectionManager.select(second)
 	check("a new selection moves the camera to it", camera.focus_target == second)
-	camera.focus_target = null
-	first.movement_started.emit(first)
-	check("a unit no longer selected does not pull the camera", camera.focus_target == null)
+	check("centred on it, with the pan dropped",
+		camera.target_anchor_offset == Vector3.ZERO and camera.current_anchor_offset == Vector3.ZERO)
 
 	# In a fight here turn order owns the camera; a selection does not
 	# take it, and only this world's fight ending lets go.

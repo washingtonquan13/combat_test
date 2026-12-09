@@ -16,7 +16,8 @@ class_name CRPGCamera
 ##
 ##   UNBOUND (focus_target is null):
 ##     anchor = a free point in space that WASD moves directly, with no
-##     leash. A move order, a new selection or camera_center binds again.
+##     leash. A new selection or camera_center binds again; a move order
+##     does not, the view stays where the player put it.
 ##
 ## Controls — InputMap actions (see project.godot > Input Map) rather
 ## than hardcoded keys, except the middle-mouse drag:
@@ -237,9 +238,6 @@ var _ground_lift: float = 0.0
 var _sweep := PhysicsShapeQueryParameters3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 
-## The selected unit whose move orders re-centre the camera
-## (_on_selected_moved): the first selected one in this camera's world.
-var _watched: Unit
 ## True from a turn in this camera's world until a fight ends: turn_started
 ## and combat_ended are global relays, and a fight elsewhere is not ours.
 var _fight_here: bool = false
@@ -382,7 +380,6 @@ func _on_world_focused(world: Node) -> void:
 	if not world.is_ancestor_of(self):
 		return
 	var unit := _selected_here()
-	_watch(unit)
 	if unit == null and _is_here(PartyManager.leader):
 		unit = PartyManager.leader
 	if unit:
@@ -393,12 +390,12 @@ func _on_world_focused(world: Node) -> void:
 #
 # Outside a fight the camera follows the first selected unit in its own
 # world. WASD lets go (the anchor stays where it is and pans freely); a
-# move order from that unit, a new selection or camera_center (Home)
-# picks it up again, centred. In a fight turn order owns the camera
+# new selection or camera_center (Home) picks it up again, centred. A
+# move order never does: the player panned away to look at something,
+# and ordering a move there is no reason to take the view back. In a fight turn order owns the camera
 # (_on_turn_started), and WASD pans on the max_pan_radius leash instead.
 
 func _on_selection_changed(_units: Array[Unit]) -> void:
-	_watch(_selected_here())
 	_follow_selection()
 
 
@@ -435,21 +432,6 @@ func _centre_on(target: Node3D) -> void:
 	focus_target = target
 	current_anchor_offset = Vector3.ZERO
 	target_anchor_offset = Vector3.ZERO
-
-
-func _watch(unit: Unit) -> void:
-	if _watched == unit:
-		return
-	if is_instance_valid(_watched) and _watched.movement_started.is_connected(_on_selected_moved):
-		_watched.movement_started.disconnect(_on_selected_moved)
-	_watched = unit
-	if unit:
-		unit.movement_started.connect(_on_selected_moved)
-
-
-## A move order (one movement_started per move, ladders included).
-func _on_selected_moved(_unit: Unit) -> void:
-	_follow_selection()
 
 
 func _unhandled_input(event: InputEvent) -> void:

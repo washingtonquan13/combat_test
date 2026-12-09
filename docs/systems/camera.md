@@ -9,7 +9,7 @@ CameraDirector does three things:
 - hands the view to cinematic cameras and back (camera_director.gd:65-75)
 - answers `has_control()`: may the 3D camera, selection and ground clicks take input (:55-58)
 
-CRPGCamera is the BG3-style orbit camera in areas (crpg_camera.gd:1-62). Outside a fight it follows the selected unit; WASD lets go and pans freely; a move order from that unit, a new selection or Home (`camera_center`) picks it up again, centred. In a fight it follows whoever's turn it is, and WASD pans on a `max_pan_radius` leash. Q/E or a middle-mouse drag turns it. Zoom runs 5-25 m in 2 m notches, with pitch tied to zoom from 30° to 55°. There is no tactical top-down mode. OverworldCamera is a fixed-pitch follow camera, with a tactical top-down toggle, for the overworld (overworld_camera.gd:1-16).
+CRPGCamera is the BG3-style orbit camera in areas (crpg_camera.gd:1-62). Outside a fight it follows the selected unit; WASD lets go and pans freely; a new selection or Home (`camera_center`) picks it up again, centred. A move order does not: the view stays where the player panned it. In a fight it follows whoever's turn it is, and WASD pans on a `max_pan_radius` leash. Q/E or a middle-mouse drag turns it. Zoom runs 5-25 m in 2 m notches, with pitch tied to zoom from 30° to 55°. There is no tactical top-down mode. OverworldCamera is a fixed-pitch follow camera, with a tactical top-down toggle, for the overworld (overworld_camera.gd:1-16).
 
 It is NOT responsible for:
 - which world is visible (WorldManager / ResidentWorld.set_focused)
@@ -21,7 +21,6 @@ It is NOT responsible for:
 | Registered tactical camera (single slot) | camera_director.gd:26 | no |
 | CRPG follow target (BOUND when set) | crpg_camera.gd:83 `focus_target`, mode derived at :249-250 | no |
 | CRPG yaw/pitch/distance/anchor, target and current values | crpg_camera.gd:211-233 | no |
-| The watched selected unit (its `movement_started` re-centres) | crpg_camera.gd:241 `_watched`, :420-428 | no |
 | Whether a turn in this world has bound the camera since the last fight ended | crpg_camera.gd:244 `_fight_here` | no |
 | Overworld yaw, tactical toggle, blend, range | overworld_camera.gd:41-48, :33 | no |
 
@@ -56,7 +55,6 @@ It is NOT responsible for:
   - `WorldManager.world_loaded` → `_on_world_loaded` (:260, :354), which hands on to `_on_world_focused`, guarded by `world.is_ancestor_of(self)`
   - `WorldManager.world_focused` → `_on_world_focused` (:263, :361-368): the same framing on travel back into a resident world
   - `SelectionManager.selection_changed` → `_on_selection_changed` (:264, :380): follows the first selected unit in this camera's own World3D (`_selected_here`, :387), unless it is in a fight
-  - `Unit.movement_started` of that unit → `_on_selected_moved` (:431): a move order re-centres after a WASD pan
 - **Input (CRPGCamera)**
   - `camera_rotate_left/right` (Q/E), or a middle-mouse drag (:440). The drag is read by button mask, because an InputMap action can't express a drag.
   - `camera_pan_*` (WASD), `camera_zoom_in/out` (wheel)
@@ -90,7 +88,7 @@ It is NOT responsible for:
 - Each area .tscn instantiates its own camera.
 - On focus, WorldManager registers it and calls `make_current` (world_manager.gd:569-572). On leaving focus, it unregisters it (:375-378).
 - On `world_loaded` for its own world, or `world_focused` on travel back into it, CRPGCamera glides to the selected unit there, else `PartyManager.leader`, and keeps following it (crpg_camera.gd:354-368); the leader only if it is in this world.
-- Exploring: it follows the selected unit. WASD unbinds; a move order, a new selection or Home binds again, centred (:370-432, :675-682).
+- Exploring: it follows the selected unit. WASD unbinds; a new selection or Home binds again, centred; a move order does not (:370-432, :675-682).
 - Combat: every turn start in this world binds `focus_target` to the acting unit. The end of that fight unbinds it and goes back to following the selection (:327-348).
 - A focus target leaving the tree (travel, death, an expired summon, a reparent) is let go where it stood, via its `tree_exiting` (:83-117, :399). Without that, a freed target would make the anchor read its relative offset as absolute and glide to the origin.
 - Cutscene: a cinematic camera takes `make_current`, then `deactivate` returns to the registered tactical camera (camera_director.gd:65-75).
@@ -118,6 +116,6 @@ It is NOT responsible for:
 - tests/world/test_the_cathedral_is_a_room_not_a_menu.gd:150
 - tests/world/test_the_tactical_view_clears_the_haze.gd (overworld tactical view)
 - tests/interaction/test_the_camera_stays_above_ground.gd (turned round on a 40° slope it stays above the ground and is lifted, not pulled in; under a roof it stays below it; a wall still pulls it in; a new focus glides over a ridge; a glide to a unit indoors ends inside, not on the roof)
-- tests/interaction/test_the_camera_follows_the_selection.gd (selecting binds it; after a WASD-style unbind a move order binds it again, centred; a new selection moves it; a deselected unit no longer pulls it; a selection in another world does not; a turn here binds it and a selection mid-fight does not take it; another world's fight ending does not let go, this world's goes back to the selection; a followed unit freed is let go where it stood)
+- tests/interaction/test_the_camera_follows_the_selection.gd (selecting binds it; after a WASD-style unbind a move order leaves it unbound; a new selection moves it, centred; a selection in another world does not; a turn here binds it and a selection mid-fight does not take it; another world's fight ending does not let go, this world's goes back to the selection; a followed unit freed is let go where it stood)
 
 Gaps: nothing covers the middle-mouse drag, Home, the no-unbind leash in a fight, travel back into a resident world (C3), or input to unfocused cameras (C2).
