@@ -86,7 +86,9 @@ func _hide_all() -> void:
 
 func _update_line(unit: Unit, ability: Ability, hover_point: Vector3) -> void:
 	var targeting := ability.targeting as AreaTargeting
-	if not targeting:
+	# A thing that is thrown (a potion) is aimed with the arc it flies,
+	# JumpIndicator's; a straight line beside it would be a second answer.
+	if not targeting or ability.indicator_ids().has(&"flight"):
 		_line_mesh.visible = false
 		return
 

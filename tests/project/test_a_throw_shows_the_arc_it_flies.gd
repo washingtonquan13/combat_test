@@ -3,6 +3,7 @@ extends AiTestCase
 ## indicator), and ThrowAbility.flight_path cuts that curve at the first
 ## solid thing in its way, so a throw a wall will stop shows it.
 
+const POTION: ItemDefinition = preload("res://data/items/healing_potion.tres")
 const SWORD: ItemDefinition = preload("res://data/items/iron_sword.tres")
 
 
@@ -43,3 +44,14 @@ func run() -> void:
 	check("a wall in the way stops the curve at the wall", blocked["stopped"]
 			and cut[cut.size() - 1].x < 2.0, str(cut[cut.size() - 1]))
 	wall.queue_free()
+
+	# A potion bursts over an area: the ring stays, the straight line goes.
+	var potion := ItemInstance.new(POTION)
+	bag.add(potion)
+	var lob: ThrowAbility = ThrowAbility.bound(ada, potion, bag)
+	var ring := AreaIndicator.new()
+	ada.get_parent().add_child(ring)
+	ring._update_line(ada, lob, spot)
+	check("a thrown potion has the arc and no straight line beside it",
+			lob.indicator_ids().has(&"flight") and not ring._line_mesh.visible)
+	ring.queue_free()
