@@ -50,6 +50,11 @@ const FEET_GAP: float = 0.25
 ## How far short of a body one thrown at it lands, on top of FEET_GAP.
 const CORPSE_CLEAR: float = 0.5
 
+## What stops a thrown thing in the air: the world.
+const FLIGHT_MASK: int = 1
+## A flight ending this near where it was aimed has arrived, metres.
+const FLIGHT_STOP_SLACK: float = 0.6
+
 ## The stack one is thrown from, and the container holding it; null for
 ## a weapon in the thrower's hand, which leaves that hand.
 var payload: ItemInstance
@@ -377,6 +382,73 @@ static func _strike_thrown(prop: MovableProp, thrower: Unit, bonus: int) -> void
 
 
 ## A thing thrown from the world has to be there still, and in reach.
+## The aim preview is the curve the thing will fly (JumpIndicator), not
+## the straight line of a shot.
+func indicator_ids() -> Array[StringName]:
+	var ids: Array[StringName] = super()
+	ids.erase(&"line_of_sight")
+	if not ids.has(&"flight"):
+		ids.append(&"flight")
+	return ids
+
+
+## Where the thrown thing leaves from: where it lies, or the thrower's
+## hand for one out of the bag.
+func flight_start(thrower: Unit) -> Vector3:
+	if is_instance_valid(thing) and not thing is GroundItem:
+		return thing.global_position
+	return thrower.anchor(CharacterModel.Anchor.HAND)
+
+
+## Where a throw at `target` is aimed to land (the point launched() uses).
+func flight_end(thrower: Unit, target) -> Vector3:
+	var clear: float = 0.0
+	if thing is MovableProp:
+		var box: AABB = thing.grid_aabb()
+		clear = maxf(box.size.x, box.size.z) * 0.5
+	elif thing is Corpse or (payload and payload.carried):
+		clear = CORPSE_CLEAR
+	return landing_point(thrower, target, clear)
+
+
+## The curve a throw at `target` is let go on (MovableProp.arc_point, what
+## fly_to() launches along), in `steps` pieces, cut at the first solid
+## thing in its way: {"points": PackedVector3Array, "stopped": bool}.
+## "stopped" is true when it ends short of where it was aimed. A prop is
+## traced along its top as well as its base, so a beam it would not clear
+## stops it; its width is not traced.
+func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
+	var start: Vector3 = flight_start(thrower)
+	var landing: Vector3 = flight_end(thrower, target)
+	var exclude: Array[RID] = [thrower.get_rid()]
+	if target is CollisionObject3D:
+		exclude.append(target.get_rid())
+	if thing is CollisionObject3D:
+		exclude.append(thing.get_rid())
+	var tall: float = thing.grid_aabb().size.y if thing is MovableProp else 0.0
+	var space: PhysicsDirectSpaceState3D = thrower.get_world_3d().direct_space_state
+	var points := PackedVector3Array([start])
+	for i in range(1, steps + 1):
+		var from: Vector3 = points[points.size() - 1]
+		var next: Vector3 = MovableProp.arc_point(start, landing, float(i) / steps)
+		var hit = _first_hit(space, from, next, exclude)
+		if hit == null and tall > 0.0:
+			var lift := Vector3(0.0, tall, 0.0)
+			var top = _first_hit(space, from + lift, next + lift, exclude)
+			if top is Vector3:
+				hit = top - lift
+		if hit is Vector3:
+			points.append(hit)
+			return {"points": points, "stopped": hit.distance_to(landing) > FLIGHT_STOP_SLACK}
+		points.append(next)
+	return {"points": points, "stopped": false}
+
+
+static func _first_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID]):
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, FLIGHT_MASK, exclude))
+	return null if hit.is_empty() else hit.position
+
+
 func out_of_ammo(unit: Unit) -> bool:
 	if _from_world:
 		return refusal_for_thing(unit, thing) != ""
