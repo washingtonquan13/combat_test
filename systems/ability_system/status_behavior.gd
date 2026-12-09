@@ -133,6 +133,13 @@ func jump_distance_multiplier() -> float:
 	return 1.0
 
 
+## Multiplies how far this unit throws anything (see
+## MovableProp.throw_reach). Distance only: what a throw deals stays what
+## the thrower's strength makes it. Multiplied across active statuses.
+func throw_distance_multiplier() -> float:
+	return 1.0
+
+
 ## Metres of any fall this unit doesn't count. Summed across active
 ## statuses; see Unit.counted_fall.
 func ignored_fall_distance() -> float:

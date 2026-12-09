@@ -29,6 +29,7 @@ func run() -> void:
 	_test_hard_to_kill()
 	_test_charismatic()
 	await _test_super_jump()
+	_test_super_throw()
 	free_spawned()
 
 
@@ -83,6 +84,16 @@ func _test_charismatic() -> void:
 	var gain: int = SkillCalculator.get_skill_level(hero.character, "Persuasion").skill_level - SkillCalculator.get_skill_level(plain.character, "Persuasion").skill_level
 	check("Charismatic adds to Persuasion", gain == 2, str(gain))
 	check("and not to Stealth", SkillCalculator.get_skill_level(hero.character, "Stealth").skill_level == SkillCalculator.get_skill_level(plain.character, "Stealth").skill_level)
+
+
+func _test_super_throw() -> void:
+	var hero: Unit = spawn_unit(&"player", 10, 10, 10, [], Vector3(40, 0, 0))
+	var plain: AttackRow = ThrowAbility.improvised(hero, "rock", 5.0)
+	hero.set_advantage_level(AdvantageDatabase.find(&"super_throw"), 2)
+	var far: AttackRow = ThrowAbility.improvised(hero, "rock", 5.0)
+	check("two levels of Super Throw throw four times as far", is_equal_approx(far.max_range, plain.max_range * 4.0), str(far.max_range))
+	check("and deal what the throw dealt before", far.damage_bonus == plain.damage_bonus and far.damage_base == plain.damage_base)
+	hero.queue_free()
 
 
 func _test_super_jump() -> void:

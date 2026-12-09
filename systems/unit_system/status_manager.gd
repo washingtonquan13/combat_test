@@ -387,6 +387,15 @@ func jump_distance_multiplier() -> float:
 	return total
 
 
+## See StatusBehavior.throw_distance_multiplier.
+func throw_distance_multiplier() -> float:
+	var total: float = 1.0
+	for a in active:
+		for behavior in a.effect.behaviors:
+			total *= behavior.throw_distance_multiplier()
+	return total
+
+
 ## See StatusBehavior.ignored_fall_distance.
 func ignored_fall_distance() -> float:
 	var total: float = 0.0

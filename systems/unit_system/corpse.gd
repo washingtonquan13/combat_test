@@ -223,8 +223,7 @@ func in_reach(mover: Unit, point: Vector3) -> bool:
 	if not is_instance_valid(mover):
 		return false
 	var gap: Vector3 = point - mover.global_position
-	return Vector2(gap.x, gap.z).length() <= MovableProp.throw_distance(
-		mover.get_stat_unhalved(StatIds.ST), mover.basic_lift(), weight_lb)
+	return Vector2(gap.x, gap.z).length() <= MovableProp.throw_reach(mover, weight_lb)
 
 
 ## Lying on point, turned to basis (its own rotation if none). Its origin

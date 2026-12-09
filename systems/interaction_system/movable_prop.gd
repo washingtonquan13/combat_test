@@ -219,7 +219,14 @@ func refusal_for(mover: Unit) -> String:
 
 ## How far from mover this can be moved, in metres.
 func reach_for(mover: Unit) -> float:
-	return throw_distance(mover.get_stat_unhalved(StatIds.ST), mover.basic_lift(), weight_lb)
+	return throw_reach(mover, weight_lb)
+
+
+## How far `thrower` throws a thing of `weight` lb, metres: the table's
+## distance for their strength, times their Super Throw. Every throw's
+## range comes from here; damage never does (ThrowAbility.improvised).
+static func throw_reach(thrower: Unit, weight: float) -> float:
+	return throw_distance(thrower.get_stat_unhalved(StatIds.ST), thrower.basic_lift(), weight) * thrower.throw_distance_multiplier()
 
 
 static func throw_distance(st: float, basic_lift: float, weight: float) -> float:

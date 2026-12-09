@@ -171,6 +171,11 @@ static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -
 		row = row.duplicate()
 		row.cast_vfx = null
 		row.thrown = false
+		# Super Throw stretches a throwing weapon's ranges as it does any
+		# throw's; its damage is the row's own.
+		var further: float = thrower.throw_distance_multiplier()
+		row.max_range *= further
+		row.half_damage_range *= further
 	else:
 		row = improvised_row(thrower, item)
 	return _attacking(copy, row)
@@ -232,7 +237,7 @@ static func _breaking(copy: ThrowAbility, thrower: Unit, item: ItemInstance) -> 
 
 ## How far `thrower` throws an item not made for throwing (B355).
 static func improvised_range(thrower: Unit, item: ItemInstance) -> float:
-	return MovableProp.throw_distance(int(thrower.get_stat_unhalved(StatIds.ST)), thrower.basic_lift(), weight_of(item))
+	return MovableProp.throw_reach(thrower, weight_of(item))
 
 
 ## The attack an item not made for throwing makes in `thrower`'s hand.
@@ -251,7 +256,7 @@ static func improvised(thrower: Unit, label: String, weight: float) -> AttackRow
 	row.damage_base = AttackRow.DamageBase.THRUST
 	row.wound_type = DamageResolver.WoundType.CRUSHING
 	row.damage_bonus = per_die(weight, lift) * int(CharacterCombatMath._thrust_dice(st).count)
-	row.max_range = MovableProp.throw_distance(st, lift, weight)
+	row.max_range = MovableProp.throw_reach(thrower, weight)
 	row.motion = &"attack.throw"
 	return row
 

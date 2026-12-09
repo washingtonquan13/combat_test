@@ -1838,6 +1838,10 @@ func jump_distance_multiplier() -> float:
 	return _status_manager.jump_distance_multiplier()
 
 
+func throw_distance_multiplier() -> float:
+	return _status_manager.throw_distance_multiplier()
+
+
 ## The part of a drop of metres that counts as a fall, once this unit's
 ## Catfall or Super Jump has taken its share. Both kinds of fall and the
 ## AI's previews ask here, so they can't disagree.
