@@ -34,9 +34,15 @@ extends Node3D
 ## built once the body settles, and removed (with the stash) once the
 ## stash is emptied. The body stays.
 ##
-## Spawned at runtime, so not persistent: like any spawned thing a corpse
-## isn't in an area's save (spawned_units_dont_persist). An authored unit's
-## death is recorded by UnitDeath, so it isn't there to die again.
+## SAVED WITH THE AREA. A corpse is spawned, so the walk over persistent
+## nodes never meets it; like GroundItem, the area keeps its corpses as one
+## list (records / restore) under STATE_ID. A record holds where it lies,
+## what its body is rebuilt from (the unit's scene and definition, what it
+## wore), every bone's pose, and its stash. On a load the body is made
+## again, dressed, and laid in that pose with no physics. Not rebuilt: what
+## it held in its hands, and a body whose definition was made at runtime
+## (a created character) when its scene has none of its own. A corpse
+## saved while still falling is restored in the pose of that moment.
 
 ## The layer a lootable corpse's click area is on. Free of everything else:
 ## the world and units are 1, a unit's pick area is 1 << 19.
@@ -69,6 +75,9 @@ const PART_LINEAR_DAMP: float = 0.2
 const PART_ANGULAR_DAMP: float = 2.0
 const PART_FRICTION: float = 0.9
 
+## The AreaState entity id an area's corpses are stored under.
+const STATE_ID: StringName = &"corpses"
+
 ## Who this was, for the stash title.
 var display_name: String = ""
 var interactions: Array[InteractionOption] = []
@@ -80,6 +89,14 @@ var _joints: Array[Joint3D] = []
 var _falling: float = 0.0
 var _still: float = 0.0
 var _pick: Area3D = null
+
+## What the body is made from again after a load: the unit's scene, its
+## definition, and the Wearables it had on (resource paths).
+var _unit_scene: String = ""
+var _definition: String = ""
+var _wearing: Array = []
+## A record restore() handed over, built into a body once in the tree.
+var _pending: Dictionary = {}
 
 
 ## One falling piece: the rigid body standing in for a bone, and where the
@@ -150,6 +167,7 @@ static func _leave_now(unit: Unit) -> void:
 	corpse.display_name = unit.get_display_name()
 	unit.get_parent().add_child(corpse)
 	corpse.global_position = unit.global_position
+	corpse._remember_source(unit)
 	if body:
 		corpse._take_body(unit, body)
 	if not drops.is_empty():
@@ -185,14 +203,195 @@ func _take_body(unit: Unit, body: Node3D) -> void:
 
 
 func _hold(drops: Array[ItemInstance]) -> void:
+	var stash := _add_stash()
+	for item in drops:
+		stash.put(item)
+
+
+func _add_stash() -> StashComponent:
 	var stash: StashComponent = STASH_SCENE.instantiate()
 	stash.name = "Stash"
 	add_child(stash)
 	stash.display_name = "Remains of %s" % display_name
-	for item in drops:
-		stash.put(item)
 	interactions = [LOOT]
 	StashManager.stash_closed.connect(_on_stash_closed)
+	return stash
+
+
+func _remember_source(unit: Unit) -> void:
+	_unit_scene = unit.scene_file_path
+	_definition = unit.definition.resource_path if unit.definition else ""
+	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
+		var item: ItemInstance = unit.get_equipped_item(slot)
+		var gear := item.definition as GearItem if item else null
+		if gear and gear.wearable and gear.wearable.resource_path != "":
+			_wearing.append(gear.wearable.resource_path)
+
+
+## Every corpse in world as a list a save can hold.
+static func records(world: Node) -> Array:
+	var list: Array = []
+	_collect(world, world, list)
+	return list
+
+
+static func _collect(node: Node, world: Node, list: Array) -> void:
+	for child in node.get_children():
+		if child is Corpse:
+			if not child.is_queued_for_deletion():
+				list.append((child as Corpse)._record(world))
+		else:
+			_collect(child, world, list)
+
+
+## Puts records() back into a world just built. Each body is made when its
+## corpse enters the tree with the world.
+static func restore(world: Node, list: Array) -> void:
+	for entry in list:
+		if not (entry is Dictionary) or not (entry.get("at") is Transform3D):
+			continue
+		var corpse := Corpse.new()
+		corpse.name = "Corpse"
+		corpse._pending = entry
+		corpse.transform = entry["at"]
+		world.add_child(corpse)
+
+
+func _record(world: Node) -> Dictionary:
+	if not _pending.is_empty():
+		return _pending
+	var lying: Transform3D = global_transform
+	if world is Node3D:
+		lying = (world as Node3D).global_transform.affine_inverse() * lying
+	var entry := {
+		"name": display_name,
+		"at": lying,
+		"scene": _unit_scene,
+		"definition": _definition,
+		"wearing": _wearing.duplicate(),
+	}
+	if is_instance_valid(_body):
+		entry["body"] = _body.transform
+		entry["pose"] = _pose_record()
+	var stash := _stash()
+	if stash:
+		entry["stash"] = stash.save_state()
+	return entry
+
+
+## Each skeleton of the body, by its path from the body: every bone that
+## is off its rest, as [position, rotation].
+func _pose_record() -> Dictionary:
+	var pose := {}
+	for skeleton: Skeleton3D in _body.find_children("*", "Skeleton3D", true, false):
+		var bones := {}
+		for bone in skeleton.get_bone_count():
+			var rest: Transform3D = skeleton.get_bone_rest(bone)
+			var at: Vector3 = skeleton.get_bone_pose_position(bone)
+			var turn: Quaternion = skeleton.get_bone_pose_rotation(bone)
+			if not at.is_equal_approx(rest.origin) or not turn.is_equal_approx(rest.basis.get_rotation_quaternion()):
+				bones[skeleton.get_bone_name(bone)] = [at, turn]
+		pose[String(_body.get_path_to(skeleton))] = bones
+	return pose
+
+
+func _rebuild(entry: Dictionary) -> void:
+	display_name = String(entry.get("name", ""))
+	_unit_scene = String(entry.get("scene", ""))
+	_definition = String(entry.get("definition", ""))
+	_wearing = (entry.get("wearing", []) as Array).duplicate()
+	var body: CharacterModel = _make_body() if entry.get("body") is Transform3D else null
+	if body:
+		_body = body
+		body.name = StandIn.BODY_NAME
+		add_child(body)
+		body.transform = entry["body"]
+		_dress(body)
+		_lay_out(body, entry.get("pose", {}))
+	var state: Variant = entry.get("stash")
+	if state is Dictionary:
+		_add_stash().load_state(state)
+		_make_pickable(_rest_points())
+	elif _body == null:
+		queue_free()
+
+
+## The body the unit had: its definition's look, else its model_scene, else
+## the one its own scene was authored with (Unit._enter_tree's order).
+func _make_body() -> CharacterModel:
+	var definition: UnitDefinition = null
+	if _definition != "" and ResourceLoader.exists(_definition):
+		definition = load(_definition) as UnitDefinition
+	var body: CharacterModel = definition.look.make_body() if definition and definition.look else null
+	if body == null and definition and definition.model_scene:
+		var made: Node = definition.model_scene.instantiate()
+		body = made as CharacterModel
+		if body == null:
+			made.free()
+	if body == null and _unit_scene != "" and ResourceLoader.exists(_unit_scene):
+		# Never in the tree, so nothing of the unit runs.
+		var unit: Node = (load(_unit_scene) as PackedScene).instantiate()
+		body = unit.get_node_or_null(NodePath(StandIn.BODY_NAME)) as CharacterModel
+		if body:
+			unit.remove_child(body)
+		unit.free()
+	return body
+
+
+func _dress(body: CharacterModel) -> void:
+	var items: Array[Wearable] = []
+	for path in _wearing:
+		var item := load(path) as Wearable if ResourceLoader.exists(path) else null
+		if item:
+			items.append(item)
+	for child in body.get_children():
+		if child is CCLook and not items.is_empty():
+			(child as CCLook).wear(items)
+
+
+## Leaves body as a settled corpse's is: nothing animating it, nothing
+## solid, its bones as recorded.
+func _lay_out(body: CharacterModel, pose: Dictionary) -> void:
+	for mixer: AnimationMixer in body.find_children("*", "AnimationMixer", true, false):
+		mixer.active = false
+	for solid: CollisionObject3D in body.find_children("*", "CollisionObject3D", true, false):
+		solid.collision_layer = 0
+		solid.collision_mask = 0
+	body.stop_gazing(0.0)
+	if is_instance_valid(body.highlight_mesh):
+		body.highlight_mesh.visible = false
+	Unit.wear_render_layer(body)
+	for skeleton: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+		for modifier: SkeletonModifier3D in skeleton.find_children("*", "SkeletonModifier3D", true, false):
+			modifier.active = false
+		var bones: Variant = pose.get(String(body.get_path_to(skeleton)))
+		if not (bones is Dictionary):
+			continue
+		skeleton.reset_bone_poses()
+		for bone_name in bones:
+			var bone: int = skeleton.find_bone(bone_name)
+			var value: Variant = bones[bone_name]
+			if bone == -1 or not (value is Array) or value.size() != 2:
+				continue
+			skeleton.set_bone_pose_position(bone, value[0])
+			skeleton.set_bone_pose_rotation(bone, value[1])
+
+
+## Where the ragdoll's parts would lie on the body as it is posed now, for
+## the click area. Empty for a body with no profile.
+func _rest_points() -> PackedVector3Array:
+	var points: PackedVector3Array = []
+	var profile: RagdollProfile = (_body as CharacterModel).ragdoll if _body is CharacterModel else null
+	if profile == null:
+		return points
+	_skeleton = _skeleton_for(profile)
+	if _skeleton == null:
+		return points
+	for part in profile.parts:
+		var bone: int = _skeleton.find_bone(part.bone)
+		if bone != -1:
+			points.append(_bone_world(bone).origin)
+	return points
 
 
 func _stash() -> StashComponent:
@@ -348,6 +547,10 @@ func _join(parent: _Part, child: _Part, part: RagdollPart) -> void:
 
 func _ready() -> void:
 	set_physics_process(false)
+	if not _pending.is_empty():
+		var entry: Dictionary = _pending
+		_pending = {}
+		_rebuild(entry)
 
 
 func _physics_process(delta: float) -> void:

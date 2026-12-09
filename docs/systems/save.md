@@ -33,6 +33,8 @@ All autoload registrants call `register` from `_register_persistence`, deferred 
 | `inventory` | party_manager.gd:478 | `PartyManager.inventory`, an ItemContainer (RefCounted), registered alongside `party`. No screen involved |
 | `meta`, `world`, `combat` | save_manager.gd:144 (derived) | Written inline at :332-356 |
 
+Spawned things have no `persistent_id`, so an area keeps each kind as one list under its own AreaState id, written by `WorldManager._capture_area_state` and read in `_enter_world`: dropped items (`GroundItem.STATE_ID`) and corpses (`Corpse.STATE_ID`, 2026-12-08; owner and record contents in unit.md). Not yet kept this way: a LootPile (what a broken container leaves).
+
 ## Derived / cached state
 - `[world] party_transforms` is a snapshot of member positions (`_capture_party_transforms` :695). It is applied only on REBUILD (`_on_world_loaded` :716-735).
 - The `list_saves` metadata (:646-666) duplicates the leader name and area display name at save time.
@@ -120,6 +122,7 @@ All autoload registrants call `register` from `_register_persistence`, deferred 
 - tests/world/:
   - test_persistence_is_a_registry
   - test_persistence
+  - test_a_corpse_survives_a_save
   - test_a_new_game_is_new
   - test_a_refused_load_changes_nothing
   - test_a_failed_load_leaves_a_usable_front_end
