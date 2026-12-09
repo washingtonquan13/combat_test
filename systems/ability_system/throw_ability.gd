@@ -21,8 +21,8 @@ extends Ability
 ## A thing lying in the world is thrown from where it lies, without
 ## passing through the bag (ThrowInteraction, bound_thing()): an item on
 ## the ground is taken up and thrown like one from the bag; a prop that
-## can be moved (MovableProp) flies itself, on the improvised numbers at
-## its own weight.
+## can be moved (MovableProp) or a dead body (Corpse) flies itself, on
+## the improvised numbers at its own weight.
 ##
 ## Numbers, for an item not made for throwing (GURPS B355-356): range is
 ## the thrower's ST times the weight row of MovableProp.THROW_TABLE;
@@ -36,6 +36,8 @@ const DEFAULT_WEIGHT: float = 1.0
 const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 0]]
 ## How far short of a unit's body a throw at it comes to rest, metres.
 const FEET_GAP: float = 0.25
+## How far short of a body one thrown at it lands, on top of FEET_GAP.
+const CORPSE_CLEAR: float = 0.5
 ## How far from where it lands a breaking item reaches, metres.
 const SHATTER_RADIUS: float = 1.5
 
@@ -44,8 +46,8 @@ const SHATTER_RADIUS: float = 1.5
 var payload: ItemInstance
 var source: ItemContainer
 ## What is thrown from where it lies in the world (bound_thing): a
-## GroundItem, whose instance is the payload, or a MovableProp, which has
-## no payload.
+## GroundItem, whose instance is the payload, or a MovableProp or a
+## Corpse, which have no payload.
 var thing: Node3D
 var _from_world: bool = false
 
@@ -84,7 +86,7 @@ static func refusal_for_thing(thrower: Unit, thing) -> String:
 		var refusal: String = refusal_for(thrower, thing.instance)
 		if refusal != "":
 			return refusal
-	elif thing is MovableProp:
+	elif thing is MovableProp or thing is Corpse:
 		if thing.weight_lb > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
 			return "Too heavy to throw."
 	else:
@@ -151,7 +153,7 @@ static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -
 	return _attacking(copy, row)
 
 
-## Throw, ready to arm: `thing` (a GroundItem or a MovableProp) by
+## Throw, ready to arm: `thing` (a GroundItem, a MovableProp or a Corpse) by
 ## `thrower`, from where it lies.
 static func bound_thing(thrower: Unit, thing: Node3D) -> ThrowAbility:
 	var copy: ThrowAbility
@@ -159,10 +161,16 @@ static func bound_thing(thrower: Unit, thing: Node3D) -> ThrowAbility:
 		copy = bound(thrower, thing.instance, null)
 	else:
 		copy = _attacking(template().duplicate(),
-				improvised(thrower, String(thing.name), (thing as MovableProp).weight_lb))
+				improvised(thrower, _thing_label(thing), thing.weight_lb))
 	copy.thing = thing
 	copy._from_world = true
 	return copy
+
+
+static func _thing_label(thing: Node3D) -> String:
+	if thing is Corpse and thing.display_name != "":
+		return "Body of %s" % thing.display_name
+	return String(thing.name)
 
 
 ## `copy` as an attack with `row` on whatever it is thrown at.
@@ -232,8 +240,8 @@ static func per_die(weight: float, basic_lift: float) -> int:
 ## its landing is the attack's impact.
 func launched(action: AbilityAction) -> void:
 	var thrower: Unit = action.attacker
-	if thing is MovableProp:
-		_launch_prop(action, thing)
+	if thing is MovableProp or thing is Corpse:
+		_launch_thing(action, thing)
 		return
 	if payload == null:
 		return
@@ -252,11 +260,15 @@ func launched(action: AbilityAction) -> void:
 		AbilityManager.disarm()
 
 
-## A prop flies itself, from where it lies, on the throw's release.
-func _launch_prop(action: AbilityAction, prop: MovableProp) -> void:
+## A prop or a body flies itself, from where it lies, on the throw's
+## release.
+func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 	var thrower: Unit = action.attacker
-	var box: AABB = prop.grid_aabb()
-	var at: Vector3 = landing_point(thrower, action.target, maxf(box.size.x, box.size.z) * 0.5)
+	var clear: float = CORPSE_CLEAR
+	if prop is MovableProp:
+		var box: AABB = prop.grid_aabb()
+		clear = maxf(box.size.x, box.size.z) * 0.5
+	var at: Vector3 = landing_point(thrower, action.target, clear)
 	prop.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		if is_instance_valid(prop) and not prop.in_flight:

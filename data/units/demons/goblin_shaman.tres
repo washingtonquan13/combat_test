@@ -25,6 +25,7 @@ script = ExtResource("1_def")
 id = "goblin_shaman"
 display_name = "Goblin Shaman"
 stats = Dictionary[StringName, int]({})
+body_weight = 70.0
 advantages = Dictionary[ExtResource("3_vg5kd"), int]({})
 vision_cone_degrees = 120.0
 max_sight_range = 18.0

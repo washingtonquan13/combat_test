@@ -1,13 +1,16 @@
 class_name ThrowInteraction
 extends InteractionOption
 ## "Throw": arms the one Throw action (ThrowAbility) on a thing lying in
-## the world, an item on the ground or a prop that can be moved, without
+## the world, an item on the ground, a prop that can be moved or a dead
+## body, without
 ## it passing through the bag. The aim, the cost and the flight are
 ## ThrowAbility's; this only picks what is thrown.
 
 
 func is_available(_actor: Unit, target) -> bool:
-	return (target is GroundItem or target is MovableProp) \
+	if target is Corpse and not target.has_body():
+		return false
+	return (target is GroundItem or target is MovableProp or target is Corpse) \
 			and not target.in_flight and not target.is_queued_for_deletion()
 
 

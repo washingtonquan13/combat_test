@@ -18,6 +18,7 @@ script = ExtResource("1_species")
 id = "test_pixie"
 display_name = "Pixie"
 stats = Dictionary[StringName, int]({&"HP": -2, &"SM": -4})
+body_weight = 5.0
 faction = &"player"
 order = &"Fairy"
 personality = &"Foolish"

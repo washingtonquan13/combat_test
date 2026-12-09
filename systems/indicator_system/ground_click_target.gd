@@ -658,8 +658,7 @@ func _unit_under_mouse(world_hit: Dictionary) -> Unit:
 
 
 ## The lootable corpse - or LootPile, a broken container's contents - the
-## mouse is over, by its pick area (Corpse.PICK_LAYER; only one holding
-## something has one), nearer the camera than the world behind it. Neither
+## mouse is over, by its pick area (Corpse.PICK_LAYER), nearer the camera than the world behind it. Neither
 ## is solid, so the world ray goes straight through it.
 func _corpse_under_mouse(world_hit: Dictionary) -> Node3D:
 	var hit: Dictionary = _raycast(Corpse.PICK_LAYER, [], true)

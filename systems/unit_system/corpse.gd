@@ -31,8 +31,8 @@ extends Node3D
 ## StashComponent on the corpse, and the corpse offers LootInteraction like
 ## a chest does. Its click target is an Area3D on PICK_LAYER over where the
 ## body came to rest, found by GroundClickTarget._corpse_under_mouse; it is
-## built once the body settles, and removed (with the stash) once the
-## stash is emptied. The body stays.
+## built once the body settles. Emptied, the stash and the Loot option go;
+## the body and its click area stay (it can still be thrown).
 ##
 ## SAVED WITH THE AREA. A corpse is spawned, so the walk over persistent
 ## nodes never meets it; like GroundItem, the area keeps its corpses as one
@@ -49,6 +49,14 @@ extends Node3D
 ## now. For a corpse put down or thrown somewhere new (decided 2026-12-08;
 ## nothing carries a corpse yet). A reload never does this to a settled
 ## corpse: its saved pose is put back as it was.
+##
+## THROWN. A corpse with a body is a thing in the world like a crate: it
+## is clicked whether or not it holds anything, and offers Throw
+## (ThrowInteraction, ThrowAbility's numbers at weight_lb). fly_to()
+## carries it along the same arc a thrown prop takes, stiff in the pose it
+## lay in, and where it lands it goes limp again (fall_again). Its weight
+## is the body's (UnitDefinition.body_weight, else body_weight_for its ST)
+## plus what it holds.
 
 ## The layer a lootable corpse's click area is on. Free of everything else:
 ## the world and units are 1, a unit's pick area is 1 << 19.
@@ -83,10 +91,25 @@ const PART_FRICTION: float = 0.9
 
 ## The AreaState entity id an area's corpses are stored under.
 const STATE_ID: StringName = &"corpses"
+## Loaded on use, as GroundItem does: the option names this script.
+const THROW_PATH: String = "res://data/interactions/throw.tres"
+## How fast a thrown body is still going along the ground as it lands, m/s.
+const LAND_PUSH: float = 2.0
+
+## A thrown corpse has come down (fly_to).
+signal landed
 
 ## Who this was, for the stash title.
 var display_name: String = ""
 var interactions: Array[InteractionOption] = []
+## The body alone, lb.
+var body_weight_lb: float = 0.0
+## The body and everything on it, lb: what a throw of it goes by.
+var weight_lb: float:
+	get = _total_weight
+## In the air, thrown (fly_to). Nothing can be done with it until it lands.
+var in_flight: bool = false
+var _landing: Vector3 = Vector3.ZERO
 
 var _body: Node3D = null
 var _skeleton: Skeleton3D = null
@@ -140,10 +163,58 @@ static func from_pick_area(area: Object) -> Corpse:
 ## Same shape as InteractableProp.get_interactions.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var result: Array[InteractionOption] = []
-	for option in interactions:
+	if in_flight:
+		return result
+	for option in interactions + [load(THROW_PATH)]:
 		if option.is_available(actor, self):
 			result.append(option)
 	return result
+
+
+## Whether there is a body here at all (a unit with none leaves only what
+## it dropped).
+func has_body() -> bool:
+	return is_instance_valid(_body)
+
+
+## What a body of strength st weighs, lb, when its definition does not
+## say: GURPS's rule of thumb for a creature, ST = 2 x the cube root of
+## its weight.
+static func body_weight_for(st: float) -> float:
+	return pow(maxf(st, 1.0) * 0.5, 3.0)
+
+
+func _total_weight() -> float:
+	var total: float = body_weight_lb
+	var stash := _stash()
+	if stash:
+		for item in stash.inventory.get_container().items():
+			total += ThrowAbility.weight_of(item) * item.count
+	return total
+
+
+## Carries it to point along the arc a thrown prop takes (MovableProp),
+## stiff as it lay; landing, it goes limp again and emits landed.
+func fly_to(point: Vector3) -> void:
+	if in_flight or not is_inside_tree() or not _parts.is_empty():
+		return
+	if is_instance_valid(_pick):
+		_pick.queue_free()
+	_pick = null
+	var start: Vector3 = global_position
+	_landing = point
+	in_flight = true
+	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_method(func(t: float) -> void:
+		global_position = MovableProp.arc_point(start, point, t),
+		0.0, 1.0, MovableProp.flight_time(start, point))
+	tween.tween_callback(func() -> void:
+		in_flight = false
+		global_position = point
+		var along := Vector3(point.x - start.x, 0.0, point.z - start.z)
+		if not fall_again(along.normalized() * LAND_PUSH):
+			_make_pickable(_rest_points())
+		landed.emit())
 
 
 ## What unit drops: UnitDefinition.max_drops rolls at its level, each
@@ -185,8 +256,7 @@ static func _leave_now(unit: Unit) -> void:
 	if profile == null or not corpse._fall(profile, unit.visual_forward()):
 		# The death clip plays on and holds its last frame (the body's own
 		# AnimationTree advances itself); click it once it has lain down.
-		if corpse._stash():
-			corpse.get_tree().create_timer(CLIP_SETTLE_SECONDS).timeout.connect(corpse._make_pickable)
+		corpse.get_tree().create_timer(CLIP_SETTLE_SECONDS).timeout.connect(corpse._make_pickable)
 
 
 func _take_body(unit: Unit, body: Node3D) -> void:
@@ -227,6 +297,8 @@ func _add_stash() -> StashComponent:
 func _remember_source(unit: Unit) -> void:
 	_unit_scene = unit.scene_file_path
 	_definition = unit.definition.resource_path if unit.definition else ""
+	body_weight_lb = unit.definition.body_weight if unit.definition and unit.definition.body_weight > 0.0 \
+			else body_weight_for(unit.get_stat_unhalved(StatIds.ST))
 	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
 		var item: ItemInstance = unit.get_equipped_item(slot)
 		var gear := item.definition as GearItem if item else null
@@ -267,6 +339,9 @@ func _record(world: Node) -> Dictionary:
 	if not _pending.is_empty():
 		return _pending
 	var lying: Transform3D = global_transform
+	if in_flight:
+		# Saved in the air, it is where it will land.
+		lying.origin = _landing
 	if world is Node3D:
 		lying = (world as Node3D).global_transform.affine_inverse() * lying
 	var entry := {
@@ -275,6 +350,7 @@ func _record(world: Node) -> Dictionary:
 		"scene": _unit_scene,
 		"definition": _definition,
 		"wearing": _wearing.duplicate(),
+		"weight": body_weight_lb,
 	}
 	if is_instance_valid(_body):
 		entry["body"] = _body.transform
@@ -308,6 +384,7 @@ func _rebuild(entry: Dictionary) -> void:
 	_unit_scene = String(entry.get("scene", ""))
 	_definition = String(entry.get("definition", ""))
 	_wearing = (entry.get("wearing", []) as Array).duplicate()
+	body_weight_lb = float(entry.get("weight", 0.0))
 	var body: CharacterModel = _make_body() if entry.get("body") is Transform3D else null
 	if body:
 		_body = body
@@ -323,9 +400,9 @@ func _rebuild(entry: Dictionary) -> void:
 		# Deferred: the world is still being built, and the parts must
 		# not collide with units that are not in it yet.
 		fall_again.call_deferred()
-	elif state is Dictionary:
+	elif body or state is Dictionary:
 		_make_pickable(_rest_points())
-	elif _body == null:
+	else:
 		queue_free()
 
 
@@ -465,8 +542,7 @@ func fall_again(push: Vector3 = Vector3.ZERO) -> bool:
 	_falling = 0.0
 	_still = 0.0
 	if not _fall(profile, Vector3.ZERO):
-		if _stash():
-			_make_pickable()
+		_make_pickable()
 		return false
 	for made in _parts:
 		made.rigid.linear_velocity = push
@@ -641,14 +717,13 @@ func _settle() -> void:
 	var body_xf: Transform3D = _body.global_transform
 	global_position = Vector3(centre.x, lowest, centre.z)
 	_body.global_transform = body_xf
-	if _stash():
-		_make_pickable(points)
+	_make_pickable(points)
 
 
 ## The click area over the body: round its rest points when it fell as a
 ## ragdoll, round its meshes otherwise.
 func _make_pickable(points: PackedVector3Array = []) -> void:
-	if not is_inside_tree() or is_instance_valid(_pick) or _stash() == null:
+	if not is_inside_tree() or is_instance_valid(_pick) or in_flight or (_stash() == null and not has_body()):
 		return
 	var box := AABB(Vector3.ZERO, Vector3.ZERO)
 	if not points.is_empty():
@@ -689,8 +764,5 @@ func _on_stash_closed() -> void:
 	StashManager.stash_closed.disconnect(_on_stash_closed)
 	interactions = []
 	stash.queue_free()
-	if is_instance_valid(_pick):
-		_pick.queue_free()
-	_pick = null
-	if _body == null:
+	if not has_body():
 		queue_free()

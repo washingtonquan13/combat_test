@@ -17,6 +17,7 @@ script = ExtResource("1_def")
 id = "skeleton"
 display_name = "Skeleton"
 stats = Dictionary[StringName, int]({&"ST": 10, &"DX": 11, &"IQ": 6, &"HT": 10})
+body_weight = 30.0
 faction = &"enemy"
 dark_vision = true
 injury_preset = ExtResource("7_injury")

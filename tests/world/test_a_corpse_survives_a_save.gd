@@ -65,6 +65,37 @@ func run() -> void:
 	check("it comes to rest", not back[0].is_physics_processing(), "%d frames" % frames)
 	check("on the floor, not through it", back[0].global_position.y > -0.5 and back[0].global_position.y < 0.9, str(back[0].global_position))
 	check("and is clicked again", back[0].get_node_or_null("PickArea") != null)
+
+	# Thrown: at its own weight, by someone who can lift it, and it comes
+	# down limp where it was aimed.
+	var body: Corpse = back[0]
+	var ada: Unit = spawn_unit(&"player", 10, 10, 20, [melee()], body.global_position + Vector3(1.2, 0, 0))
+	var verb: InteractionOption = load(Corpse.THROW_PATH)
+	check("a corpse offers Throw", body.get_interactions(ada).has(verb))
+	body.body_weight_lb = 500.0
+	check("its weight is the body and what it holds", body.weight_lb > 500.0 and not its.inventory.get_container().items().is_empty(),
+			"%s lb, %d things" % [body.weight_lb, its.inventory.get_container().items().size()])
+	check("one too heavy to lift is refused", ThrowAbility.refusal_for_thing(ada, body) == "Too heavy to throw.")
+	body.body_weight_lb = 10.0
+	var heave: ThrowAbility = ThrowAbility.bound_thing(ada, body)
+	check("it is thrown at that weight", ThrowAbility.refusal_for_thing(ada, body) == ""
+			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), body.weight_lb)))
+	var aim: Vector3 = body.global_position + Vector3(0, 0, 4)
+	aim.y = 0.0
+	var came_down := [false]
+	body.landed.connect(func() -> void: came_down[0] = true, CONNECT_ONE_SHOT)
+	await ada.use_ability(heave, aim)
+	var flying := 0
+	while not came_down[0] and flying < 600:
+		await get_tree().physics_frame
+		flying += 1
+	check("it lands and goes limp", came_down[0] and not body.in_flight and body.is_physics_processing(), "%d frames" % flying)
+	frames = 0
+	while body.is_physics_processing() and frames < 400:
+		await get_tree().physics_frame
+		frames += 1
+	check("and rests near where it was aimed, clickable", Vector2(body.global_position.x - aim.x, body.global_position.z - aim.z).length() < 1.5
+			and body.get_node_or_null("PickArea") != null, str(body.global_position))
 	back[0].free()
 
 	# What a broken container leaves is kept the same way.

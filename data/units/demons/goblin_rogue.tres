@@ -27,6 +27,7 @@ script = ExtResource("1_def")
 id = "goblin_rogue"
 display_name = "Goblin Rogue"
 stats = Dictionary[StringName, int]({})
+body_weight = 70.0
 advantages = Dictionary[ExtResource("adv_script"), int]({
 ExtResource("adv_catfall"): 1
 })

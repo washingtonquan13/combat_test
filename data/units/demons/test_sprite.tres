@@ -12,6 +12,7 @@ script = ExtResource("1_species")
 id = "test_sprite"
 display_name = "Sprite"
 stats = Dictionary[StringName, int]({&"HP": 1})
+body_weight = 5.0
 faction = &"player"
 order = &"Fairy"
 rank = 3
