@@ -2590,6 +2590,10 @@ func _save_grass() -> PackedScene:
 	var err := ResourceSaver.save(packed, OUT + "grass.scn", ResourceSaver.FLAG_COMPRESS | ResourceSaver.FLAG_CHANGE_PATH)
 	print("grass.scn: err %d, %d KB" % [err, FileAccess.get_file_as_bytes(OUT + "grass.scn").size() / 1024])
 	grass.free()
+	# FLAG_CHANGE_PATH only lends the path for the save and puts the old
+	# (empty) one back. Without a path an instance has no scene_file_path,
+	# and terrain.scn would pack Grass as a bare node with no grass under it.
+	packed.take_over_path(OUT + "grass.scn")
 	return packed
 
 
