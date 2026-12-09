@@ -71,18 +71,31 @@ vec3 grass_root(vec3 g) {
 // field's hollow (+1) or rise (-1). `lod` is the mip: a clump reads one point
 // (0), the ground reads an average over many clumps. `dry` comes back for the
 // wind.
-vec3 grass_top(sampler2D soil, vec2 xz, vec3 tint, float dip, float lod, out float dry) {
-	float macro = textureLod(soil, xz * 0.031, lod).g;
-	dry = smoothstep(0.38, 0.62, textureLod(soil, xz * 0.013 + vec2(0.37, 0.71), lod).r);
-	float l = textureLod(soil, xz * 0.019 + vec2(0.61, 0.13), lod).b;
-	vec3 green = mix(lush, fresh, smoothstep(0.2, 0.45, l));
-	green = mix(green, sunny, smoothstep(0.45, 0.7, l));
+// The three slow masks grass_top reads from the soil albedo: x brightness,
+// y dry patches (0-1), z lush against sunny.
+vec3 grass_masks(sampler2D soil, vec2 xz, float lod) {
+	return vec3(
+		textureLod(soil, xz * 0.031, lod).g,
+		smoothstep(0.38, 0.62, textureLod(soil, xz * 0.013 + vec2(0.37, 0.71), lod).r),
+		textureLod(soil, xz * 0.019 + vec2(0.61, 0.13), lod).b);
+}
+
+// grass_top from masks already read, so one read can serve several tints.
+vec3 grass_top_of(vec3 masks, vec3 tint, float dip) {
+	vec3 green = mix(lush, fresh, smoothstep(0.2, 0.45, masks.z));
+	green = mix(green, sunny, smoothstep(0.45, 0.7, masks.z));
 	// The per-clump tint rides on top, a little stronger than on the roots.
 	green *= 1.0 + (tint - 1.0) * 1.5;
-	vec3 top = mix(green * mix(0.9, 1.1, smoothstep(0.08, 0.34, macro)), dry_tip, dry * 0.4) * 0.8;
+	vec3 top = mix(green * mix(0.9, 1.1, smoothstep(0.08, 0.34, masks.x)), dry_tip, masks.y * 0.4) * 0.8;
 	top *= 1.0 - 0.16 * dip;
 	top = mix(top, lush * 0.8, max(dip, 0.0) * 0.4);
 	return mix(top, sunny * 0.8, max(-dip, 0.0) * 0.4);
+}
+
+vec3 grass_top(sampler2D soil, vec2 xz, vec3 tint, float dip, float lod, out float dry) {
+	vec3 masks = grass_masks(soil, xz, lod);
+	dry = masks.y;
+	return grass_top_of(masks, tint, dip);
 }
 
 // The ground under grass: `root` is grass_root() of the ground's grass

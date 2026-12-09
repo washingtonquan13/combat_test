@@ -2364,6 +2364,139 @@ func _emit_scatter(parent: Node3D, node_name: String, mesh: Mesh, sc: Scatter, r
 	return sc.xforms.size()
 
 
+## The grass is single blades (world/goblin_quarry/quarry_blades.gdshader),
+## not tuft cards. False bakes the cards (quarry_grass.gdshader) instead.
+const BLADES := true
+## The blades' levels of detail, nearest first: where each ends (m, from the
+## cell's centre; the last ends where the grass does), blades in a patch, and
+## segments in a blade (1 is a single triangle). A farther level's blades are
+## wider by the share it has fewer of them, and a little more.
+const BLADE_LODS := [[11.0, 160, 2], [24.0, 80, 1], [48.0, 40, 1]]
+## A grass chunk (12 m) is cut into cells this wide, each its own MultiMesh:
+## the levels switch, and the frustum culls, cell by cell.
+const BLADE_CELL := 4.0
+const BLADE_VARIANTS := 3
+
+
+func _blade_patch(seed_: int, count: int, segments: int) -> ArrayMesh:
+	# `count` blades rooted on a jittered grid over a 1.1 m square (patches
+	# stand 0.84 m apart, so they overlap and no seams show). A blade is
+	# `segments` pairs of vertices and a tip; the shader shapes it from its
+	# root and four random numbers (CUSTOM0, CUSTOM1). Positions here only
+	# give the mesh its box.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	var n := ceili(sqrt(float(count)))
+	var order := range(n * n)
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: int = order[i]
+		order[i] = order[j]
+		order[j] = t
+	var size := 1.1
+	for b in count:
+		var cell: int = order[b]
+		var root := Vector3(((cell % n) + rng.randf()) / n - 0.5, 0.0, ((cell / n) + rng.randf()) / n - 0.5) * size
+		var h := [rng.randf(), rng.randf(), rng.randf(), rng.randf()]
+		var first := verts.size()
+		for s in segments + 1:
+			var t := float(s) / segments
+			var ends := [0.5] if s == segments else [0.0, 1.0]
+			for x: float in ends:
+				verts.append(root + Vector3(0.0, t * 0.7, 0.0))
+				norms.append(Vector3.UP)
+				uvs.append(Vector2(x, t))
+				c0.append_array([root.x, root.y, root.z, h[0]])
+				c1.append_array([h[1], h[2], h[3], 0.0])
+		for s in segments - 1:
+			var a := first + s * 2
+			idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+		var last := first + (segments - 1) * 2
+		idx.append_array([last, last + 1, last + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_CUSTOM0] = c0
+	arrays[Mesh.ARRAY_CUSTOM1] = c1
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	mesh.custom_aabb = AABB(Vector3(-1.3, -0.1, -1.3), Vector3(2.6, 1.1, 2.6))
+	return mesh
+
+
+func _blade_meshes() -> Array:
+	# One material and BLADE_VARIANTS patch meshes for each level of detail.
+	var meshes := []
+	for l in BLADE_LODS.size():
+		var mat := ShaderMaterial.new()
+		mat.shader = load(OUT + "quarry_blades.gdshader")
+		mat.set_shader_parameter("ground_grass", load(T + "grass_path_2_diff_2k.jpg"))
+		mat.set_shader_parameter("ground_soil", load(T + "forest_ground_04_diff_2k.jpg"))
+		_set_relief(mat)
+		mat.set_shader_parameter("lod_width", 1.0 if l == 0 else sqrt(float(BLADE_LODS[0][1]) / BLADE_LODS[l][1]) * 1.2)
+		var set_ := []
+		for v in BLADE_VARIANTS:
+			var mesh := _blade_patch(500 + l * 100 + v, BLADE_LODS[l][1], BLADE_LODS[l][2])
+			mesh.surface_set_material(0, mat)
+			set_.append(mesh)
+		meshes.append(set_)
+	return meshes
+
+
+func _emit_blades(parent: Node3D, tag: String, meshes: Array, sc: Scatter, pick: int) -> int:
+	# A chunk's patches, sorted into cells by where they stand; each cell is
+	# one MultiMesh for each level of detail, shown over that level's range.
+	var cells := {}
+	for i in sc.xforms.size():
+		var o := sc.xforms[i].origin
+		var key := Vector2i(floori(o.x / BLADE_CELL), floori(o.z / BLADE_CELL))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(i)
+	for key: Vector2i in cells:
+		var ids: Array = cells[key]
+		# The node sits at the cell's centre, so the ranges are measured from
+		# there; the patches keep their places.
+		var centre := Vector3((key.x + 0.5) * BLADE_CELL, sc.xforms[ids[0]].origin.y, (key.y + 0.5) * BLADE_CELL)
+		var from := 0.0
+		for l in BLADE_LODS.size():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.use_custom_data = true
+			mm.mesh = meshes[l][(pick + key.x * 5 + key.y * 3) % BLADE_VARIANTS]
+			mm.instance_count = ids.size()
+			for j in ids.size():
+				var xf := sc.xforms[ids[j]]
+				xf.origin -= centre
+				mm.set_instance_transform(j, xf)
+				mm.set_instance_color(j, sc.tints[ids[j]])
+				mm.set_instance_custom_data(j, sc.cells[ids[j]])
+			var inst := MultiMeshInstance3D.new()
+			inst.name = "Blades_L%d_%s_%d_%d" % [l, tag, key.x, key.y]
+			inst.multimesh = mm
+			inst.position = centre
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			inst.layers = SEE_THROUGH
+			inst.extra_cull_margin = 0.8
+			inst.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			inst.visibility_range_begin = from
+			from = BLADE_LODS[l][0]
+			inst.visibility_range_end = from
+			parent.add_child(inst)
+	return sc.xforms.size()
+
+
 ## Grass patch grid spacing: one patch per 0.84 m cell, 1.42 a square metre,
 ## under 5.2's 1.5 with room for a 10 m square catching an extra row. The
 ## grid is the quarry's, not the chunk's: 12 m is not a whole number of steps.
@@ -2428,6 +2561,9 @@ func _build_grass() -> Node3D:
 	upright.surface_set_material(0, meadow_mat)
 	flat.surface_set_material(0, meadow_mat)
 	var counts := {"patches": 0, "flat": 0, "upright": 0}
+	var blade_meshes := _blade_meshes() if BLADES else []
+	if BLADES:
+		grass.set_script(load(OUT + "grass_trample.gd"))
 
 	var chunk := 12.0
 	var ring: Array[Vector2] = []
@@ -2476,10 +2612,17 @@ func _build_grass() -> Node3D:
 				var tall := lerpf(0.55, 0.95, stand) * smoothstep(0.15, 0.6, g)
 				var share := clampf(tall + (_grng.randf() - 0.5) * 0.2, 0.0, 1.0)
 				var size := _grng.randf_range(0.9, 1.1)
-				sc.add(Transform3D(tilt * spin.scaled(Vector3.ONE * size), at), tint * lerpf(0.94, 1.0, share), Color(share, 2, 4, density))
+				# Cover: how much of the ground here is grass and not soil
+				# showing through. The blades thin and shorten by it; the
+				# cards read atlas cells from the same two numbers instead.
+				var cover := smoothstep(0.22, 0.62, g)
+				sc.add(Transform3D(tilt * spin.scaled(Vector3.ONE * size), at), tint * lerpf(0.94, 1.0, share), Color(share, cover, 0, density) if BLADES else Color(share, 2, 4, density))
 			var tag := "%d_%d" % [int(cx), int(cz)]
 			var ci := int((cx - CX0) / chunk) * 7 + int((cz - CZ0) / chunk) * 3
-			counts.patches += _emit_scatter(grass, "Grass_" + tag, variants[ci % PATCH_VARIANTS], sc, 48.0)
+			if BLADES:
+				counts.patches += _emit_blades(grass, tag, blade_meshes, sc, ci)
+			else:
+				counts.patches += _emit_scatter(grass, "Grass_" + tag, variants[ci % PATCH_VARIANTS], sc, 48.0)
 			cz += chunk
 		cx += chunk
 
