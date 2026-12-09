@@ -195,24 +195,77 @@ func _total_weight() -> float:
 	return total
 
 
+## Dragged over the ground like a MovableProp (PropDrag), by a
+## MovableProp's rules at the body's weight: no more than MAX_LIFT_BL x
+## Basic Lift, and both the body and where it is set down within the
+## mover's throwing distance for that weight. Why mover can't; "" when
+## they can.
+func refusal_for(mover: Unit) -> String:
+	if mover == null:
+		return "No one to move it"
+	if in_flight or not _parts.is_empty():
+		return "Still in the air"
+	if weight_lb > mover.basic_lift() * MovableProp.MAX_LIFT_BL:
+		return "Too heavy to lift"
+	if not in_reach(mover, global_position):
+		return "Too far away"
+	return ""
+
+
+func in_reach(mover: Unit, point: Vector3) -> bool:
+	if not is_instance_valid(mover):
+		return false
+	var gap: Vector3 = point - mover.global_position
+	return Vector2(gap.x, gap.z).length() <= MovableProp.throw_distance(
+		mover.get_stat_unhalved(StatIds.ST), mover.basic_lift(), weight_lb)
+
+
+## Lying on point, turned to basis (its own rotation if none). Its origin
+## is already the middle of the body at its lowest (_settle).
+func resting_transform(point: Vector3, basis = null) -> Transform3D:
+	return Transform3D(basis if basis is Basis else global_basis, point)
+
+
+## Its rotation turned yaw radians about the vertical.
+func turned_basis(yaw: float) -> Basis:
+	return Basis(Vector3.UP, yaw) * global_basis
+
+
+## Nothing solid: it fits wherever it can be reached.
+func shapes() -> Array[CollisionShape3D]:
+	return []
+
+
+## What PropDrag shows under the cursor: the body as it lies, about this
+## corpse's own origin. Null when there is no body.
+func drag_ghost() -> Node3D:
+	var lying: Node3D = Corpse.make_visual(carry_record()) if has_body() else null
+	if lying:
+		lying.transform = Transform3D.IDENTITY
+	return lying
+
+
 ## Carries it to point along the arc a thrown prop takes (MovableProp),
-## stiff as it lay; landing, it goes limp again and emits landed.
-func fly_to(point: Vector3) -> void:
+## stiff as it lay and turning to basis if one is given; landing, it goes
+## limp again and emits landed.
+func fly_to(point: Vector3, basis = null) -> void:
 	if in_flight or not is_inside_tree() or not _parts.is_empty():
 		return
 	if is_instance_valid(_pick):
 		_pick.queue_free()
 	_pick = null
 	var start: Vector3 = global_position
+	var from_turn: Quaternion = global_basis.get_rotation_quaternion()
+	var to_turn: Quaternion = (basis as Basis).get_rotation_quaternion() if basis is Basis else from_turn
 	_landing = point
 	in_flight = true
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
-		global_position = MovableProp.arc_point(start, point, t),
+		global_transform = Transform3D(Basis(from_turn.slerp(to_turn, t)), MovableProp.arc_point(start, point, t)),
 		0.0, 1.0, MovableProp.flight_time(start, point))
 	tween.tween_callback(func() -> void:
 		in_flight = false
-		global_position = point
+		global_transform = Transform3D(Basis(to_turn), point)
 		var along := Vector3(point.x - start.x, 0.0, point.z - start.z)
 		if not fall_again(along.normalized() * LAND_PUSH):
 			_make_pickable(_rest_points())

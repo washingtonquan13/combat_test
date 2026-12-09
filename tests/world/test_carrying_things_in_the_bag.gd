@@ -82,6 +82,7 @@ func run() -> void:
 		corpse._hold([] as Array[ItemInstance])
 	StashComponent.find_on(corpse).put(ItemInstance.new(SWORD))
 	var corpse_held: int = StashComponent.find_on(corpse)._get_inventory().get_container().items().size()
+	await _a_body_is_dragged(world, corpse, ada)
 	# It fell where the ragdoll took it: stand by it.
 	ada.global_position = corpse.global_position + Vector3(0.8, 0, 0)
 	check("a body offers Pick up", corpse.get_interactions(ada).has(pick_up))
@@ -115,6 +116,41 @@ func run() -> void:
 			laid.free()
 	_a_changed_copy_stays_changed(world, ada.global_position + Vector3(2.0, 0, 2.0))
 	WorldManager.record_area_states()
+
+
+## A body is dragged like a movable prop: the ghost is the body, and it
+## lands where the ghost was, turned as the ghost was.
+func _a_body_is_dragged(world: Node, corpse: Corpse, ada: Unit) -> void:
+	ada.global_position = corpse.global_position + Vector3(0.8, 0, 0)
+	var weight: float = corpse.body_weight_lb
+	corpse.body_weight_lb = ada.basic_lift() * 10.0
+	check("a body too heavy to lift is not dragged", corpse.refusal_for(ada) == "Too heavy to lift", corpse.refusal_for(ada))
+	corpse.body_weight_lb = 1.0
+	check("a body can be dragged", PropDrag.can_drag(corpse) and corpse.refusal_for(ada) == "", corpse.refusal_for(ada))
+	var drag := PropDrag.new(corpse, ada, 1)
+	world.add_child(drag)
+	var to: Vector3 = corpse.global_position + Vector3(0, 0, 1.0)
+	drag.turn(2.0)
+	drag.follow(to)
+	check("its ghost is the body, where the cursor is", drag.valid
+			and drag.find_children("*", "Skeleton3D", true, false).size() > 0
+			and drag.global_position.is_equal_approx(to))
+	var turned: Basis = drag.global_basis
+	var dropped: bool = drag.drop()
+	drag.free()
+	var frames := 0
+	while corpse.in_flight and frames < 400:
+		await get_tree().physics_frame
+		frames += 1
+	check("dropped, it lands there turned as the ghost was", dropped and not corpse.in_flight
+			and corpse.global_position.distance_to(to) < 0.05
+			and corpse.global_basis.is_equal_approx(turned),
+			"%s from the spot" % (corpse.global_position - to))
+	frames = 0
+	while corpse.is_physics_processing() and frames < 400:
+		await get_tree().physics_frame
+		frames += 1
+	corpse.body_weight_lb = weight
 
 
 ## What an area changed on one copy of a crate is still changed after a

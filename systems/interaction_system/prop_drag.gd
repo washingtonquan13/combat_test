@@ -3,10 +3,12 @@ extends Node3D
 ## One thing being dragged over the ground: the ghost that follows the
 ## cursor, and whether it may be dropped where it is.
 ##
-## What can be dragged: a MovableProp, or a GroundItem (an item lying in
-## the world). Both answer the same calls (can_drag: refusal_for,
-## in_reach, resting_transform, turned_basis, shapes, fly_to); a ground
-## item has no shapes, so it fits anywhere in reach.
+## What can be dragged: a MovableProp, a GroundItem (an item lying in
+## the world) or a Corpse with a body. All answer the same calls
+## (can_drag: refusal_for, in_reach, resting_transform, turned_basis,
+## shapes, fly_to); a ground item and a body have no shapes, so they fit
+## anywhere in reach. A thing whose meshes can't be copied as they stand
+## (a body: skinned and posed) hands over its own ghost, drag_ghost().
 ##
 ## The ghost is a see-through copy of the prop's meshes resting on the
 ## cursor's surface point, outlined white where the prop fits and is in
@@ -62,7 +64,7 @@ var _arc: PathTube
 
 ## Whether `node` is something this can carry.
 static func can_drag(node: Object) -> bool:
-	return node is MovableProp or node is GroundItem
+	return node is MovableProp or node is GroundItem or (node is Corpse and (node as Corpse).has_body())
 
 
 func _init(dragged: Node3D, by: Unit, mask: int = 1) -> void:
@@ -81,7 +83,15 @@ func _ready() -> void:
 	# Every mesh under it, not only its own children: an item's model is
 	# a scene of its own.
 	var to_local: Transform3D = prop.global_transform.affine_inverse()
-	for child in prop.find_children("*", "MeshInstance3D", true, false):
+	var own: Node3D = prop.drag_ghost() if prop.has_method(&"drag_ghost") else null
+	if own:
+		# Tinted once it is in the tree: a body is only dressed there.
+		add_child(own)
+		for mesh: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_override = _ghost_material
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_ghosts.append(mesh)
+	for child in ([] if own else prop.find_children("*", "MeshInstance3D", true, false)):
 		var mesh_instance := child as MeshInstance3D
 		if mesh_instance.mesh == null or not mesh_instance.is_visible_in_tree():
 			continue

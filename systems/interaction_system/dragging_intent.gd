@@ -1,6 +1,6 @@
 class_name DraggingIntent
 extends PlayerIntent
-## A MovableProp or a GroundItem is being dragged (see PropDrag): the release drops it,
+## A MovableProp, a GroundItem or a Corpse is being dragged (see PropDrag): the release drops it,
 ## right-click puts it back, the wheel turns it. Pushed by ClickRouter when a press on a
 ## movable prop turns into a drag, popped on drop or cancel.
 ##
