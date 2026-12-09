@@ -1408,11 +1408,17 @@ func _dry_stone(mesh: Mesh, file: String) -> void:
 		rock.set_shader_parameter("flat_roughness", 0.92 if file in POLISHED_ROCKS or mat.roughness_texture == null else -1.0)
 		rock.set_shader_parameter("arm_occlusion", mat.roughness_texture != null and mat.roughness_texture.resource_path.contains("_arm_"))
 		rock.set_shader_parameter("rock_height", mesh.get_aabb().size.y)
+		# The stone's face is the cliffs' own rock; the scan gives the relief.
+		rock.set_shader_parameter("stone_albedo", load(T + "rock_face_03_diff_2k.jpg"))
+		rock.set_shader_parameter("stone_normal", load(T + "rock_face_03_nor_gl_2k.jpg"))
+		rock.set_shader_parameter("scan_mean", SCAN_MEAN.get(file, 0.12))
 		_set_rock_ground(rock)
 		mesh.surface_set_material(s, rock)
 
 
 var _rock_ground: Array[Texture2D] = []
+## Each scan's mean brightness (linear), so the shader reads its light and dark as a share.
+const SCAN_MEAN := {"rock_moss_set_01": 0.054, "rock_moss_set_02": 0.08, "rock_face_01": 0.135, "rock_face_02": 0.148, "rock_07": 0.133, "rock_09": 0.053, "coast_rocks_01": 0.12, "coast_rocks_02": 0.12}
 
 
 # The ground as the rocks read it: heights and paint weights, one texel per
@@ -1538,6 +1544,12 @@ func _open_dir(mesh: Mesh) -> Vector3:
 func _is_upright(mesh: Mesh, away: Vector3) -> bool:
 	var size := (Transform3D(Basis(Quaternion(_open_dir(mesh), away.normalized())), Vector3.ZERO) * mesh.get_aabb()).size
 	return size.y > 1.1 * minf(size.x, size.z)
+
+
+func _is_plate(mesh: Mesh, away: Vector3) -> bool:
+	# A scan's thin flake, lying flat: it reads as a sheet of card, not a stone.
+	var size := (Transform3D(Basis(Quaternion(_open_dir(mesh), away.normalized())), Vector3.ZERO) * mesh.get_aabb()).size
+	return size.y < 0.4 * minf(size.x, size.z)
 
 
 func _xf_place(mesh: Mesh, at: Vector3, yaw: float, size: float, tilt := 0.0) -> Transform3D:
@@ -1669,20 +1681,25 @@ func _at_wall_foot(x: float, z: float) -> bool:
 func _place_group(pool: Array[Mesh], c: Vector2, big: Vector2, small: Vector2, want: int) -> void:
 	var placed := 0
 	var attempts := 0
+	var reach := 1.0
 	while placed < want and attempts < 14:
 		attempts += 1
 		var m: Mesh = pool[_rng.randi() % pool.size()]
 		var away := Vector3.DOWN + Vector3(_rng.randf_range(-0.15, 0.15), 0.0, _rng.randf_range(-0.15, 0.15))
-		if _is_upright(m, away):
+		if _is_upright(m, away) or _is_plate(m, away):
 			continue
-		var off := Vector2.ZERO if placed == 0 else Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.6, 1.5)
+		var off := Vector2.ZERO if placed == 0 else Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.7, 1.1) * reach
 		var p := c + off
 		# The group's middle was checked; a member a stride off may be on a wall.
 		if _n_at(p.x, p.y).y < 0.8:
 			continue
-		var size := _rng.randf_range(big.x, big.y) if placed == 0 else _rng.randf_range(small.x, small.y)
-		var xf := _xf_shut(m, _ground_at(p.x, p.y), away, _rng.randf() * TAU, size, 0.3)
+		# One parent, then each follower smaller than the last, leaning on it.
+		var size := _rng.randf_range(big.x, big.y) if placed == 0 else lerpf(small.y, small.x, float(placed - 1) / maxf(want - 2.0, 1.0)) * _rng.randf_range(0.85, 1.15)
+		var xf := _xf_shut(m, _ground_at(p.x, p.y), away, _rng.randf() * TAU, size, 0.36 if placed == 0 else 0.3)
 		_add(m, xf, true, _height_of(m, xf) > 0.7)
+		if placed == 0:
+			var box := (Transform3D(xf.basis, Vector3.ZERO) * m.get_aabb()).size
+			reach = maxf(box.x, box.z) * 0.5 + 0.2
 		placed += 1
 
 
@@ -1700,7 +1717,7 @@ func _dress() -> void:
 	# Boulder groups: mossy on the grass and the hills, broken blocks in the pit.
 	var groups: Array[Vector2] = []
 	var tries := 0
-	while groups.size() < 60 and tries < 4500:
+	while groups.size() < 46 and tries < 4500:
 		tries += 1
 		var c := Vector2(_rng.randf_range(X0 + 6.0, X1 - 6.0), _rng.randf_range(Z0 + 6.0, Z1 - 6.0))
 		var d := _pit_d(c.x, c.y)
@@ -1709,19 +1726,19 @@ func _dress() -> void:
 		# floor. Never by distance from the rim, which lands on the wall itself.
 		if in_pit and not (_at_wall_foot(c.x, c.y) or (_rng.randf() < 0.2 and _n_at(c.x, c.y).y > 0.85)):
 			continue
-		if not _clear(c.x, c.y, 2.0) or _n_at(c.x, c.y).y < 0.6:
+		if not _clear(c.x, c.y, 3.0) or _n_at(c.x, c.y).y < 0.6:
 			continue
 		var crowded := false
 		for other: Vector2 in groups:
-			if other.distance_to(c) < 7.0:
+			if other.distance_to(c) < 9.0:
 				crowded = true
 		if crowded:
 			continue
 		groups.append(c)
 		if in_pit:
-			_place_group(blocks, c, Vector2(0.3, 0.45), Vector2(0.12, 0.22), _rng.randi_range(2, 4))
+			_place_group(blocks, c, Vector2(0.36, 0.55), Vector2(0.12, 0.26), _rng.randi_range(2, 4))
 		else:
-			_place_group(moss, c, Vector2(0.32, 0.55), Vector2(0.14, 0.26), _rng.randi_range(2, 5))
+			_place_group(moss, c, Vector2(0.6, 0.95), Vector2(0.18, 0.6), _rng.randi_range(3, 6))
 
 	# Fallen stones heaped along the foot of every wall.
 	var placed := 0
@@ -3135,7 +3152,14 @@ func _bank_point(pond_share: float, near: Vector2, far: Vector2) -> Vector2:
 	return _along(STREAM, _trng.randf() * _stream_len) + Vector2.from_angle(_trng.randf() * TAU) * _trng.randf_range(near.y, far.y)
 
 
+## The firs and broadleaves are cut (12-09) until the trees are rebuilt: none
+## are planned, so no canopy thins the grass and no understory grows.
+const TREES := false
+
+
 func _plan_trees() -> void:
+	if not TREES:
+		return
 	# A dark fir treeline on the hills closes the map; inside the valley,
 	# clumps of three to eight with open clearings between them for fights;
 	# a few trees lean over the water.
@@ -3493,7 +3517,7 @@ func _dress_trees() -> void:
 	var pools := {"sap": _meshes_of("fir_sapling", d)}
 	# Firs and broadleaves come from our own generator, each as a near and a
 	# far mesh.
-	var lods := _gen_trees()
+	var lods := _gen_trees() if TREES else {}
 	var roots: Array[Mesh] = _meshes_of("pine_roots", d)
 	var bark: Array[Mesh] = _meshes_of("bark_debris_01", d)
 	var nettle: Array[Mesh] = _meshes_of("nettle_plant", d)

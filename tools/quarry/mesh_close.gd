@@ -241,7 +241,8 @@ static func close(src: Mesh) -> Dictionary:
 		full[k] = out[k]
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, full, [], {}, src.surface_get_material(0))
-	im.generate_lods(25.0, 60.0, [])
+	# No generated levels of detail: at a thousand triangles the simplifier
+	# folds a stone into black shards, and there is nothing to save.
 	return {
 		"mesh": im.get_mesh(),
 		"open_dir": open_dir.normalized() if open_dir.length_squared() > 0.0 else Vector3.DOWN,

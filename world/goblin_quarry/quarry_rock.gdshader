@@ -1,13 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-// A scanned rock set down in the quarry. The scan alone looks dropped in from
-// somewhere else: every copy the same colour, clean on top, a hard line where
-// it meets the ground. This ties it to the place:
+// A scanned rock set down in the quarry. The scans alone are dark, muddy and
+// low in detail once scaled, and look dropped in from somewhere else. So:
+//   - the stone's face is the quarry's own rock (the cliffs' texture), laid on
+//     from three sides in world space, so it is as sharp on a pebble as on a
+//     boulder; the scan gives the larger light and dark and its own relief;
 //   - each copy takes its own shade, and a slow drift of colour runs across
 //     the valley through all of them;
-//   - what the ground is made of here settles on the faces that look up:
-//     dust in the pit, moss in the grass;
+//   - on grass, moss grows in broken patches on the faces that look up and in
+//     the cracks first; in the pit, dust settles there instead;
 //   - the foot of the rock fades into the ground's own colour and darkens
 //     where the two meet.
 // The ground's colour is read from the bake's paint weights and the ground's
@@ -20,6 +22,20 @@ uniform sampler2D arm_tex : hint_default_white, filter_linear_mipmap_anisotropic
 // Below zero: read roughness from arm_tex.
 uniform float flat_roughness = -1.0;
 uniform bool arm_occlusion = false;
+
+// The quarry's rock, projected from three sides. stone_mix is how much of the
+// face it takes over from the scan; stone_tint brings it to a pale grey that
+// stands off the grass.
+uniform sampler2D stone_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float stone_tile = 0.55;
+uniform float stone_mix : hint_range(0.0, 1.0) = 0.75;
+uniform vec3 stone_tint : source_color = vec3(0.96, 0.9, 0.8);
+uniform float stone_bump : hint_range(0.0, 2.0) = 1.0;
+// The scan's mean brightness, so its light and dark can be read as a share.
+uniform float scan_mean = 0.12;
+uniform vec3 moss_dark : source_color = vec3(0.07, 0.11, 0.04);
+uniform vec3 moss_light : source_color = vec3(0.17, 0.25, 0.07);
 
 // The bake's ground: height in metres and paint weights (rock, soil, grass,
 // dirt), one texel per mesh cell. ground_rect is x0, z0, 1/width, 1/depth.
@@ -37,13 +53,13 @@ uniform float dirt_tile = 0.36;
 uniform float copy_variation : hint_range(0.0, 1.0) = 0.16;
 uniform float drift_variation : hint_range(0.0, 1.0) = 0.14;
 // How much settles on upward faces, and how level a face must be.
-uniform float settle_amount : hint_range(0.0, 1.0) = 0.6;
-uniform float settle_slope : hint_range(0.0, 1.0) = 0.62;
+uniform float settle_amount : hint_range(0.0, 1.0) = 0.9;
+uniform float settle_slope : hint_range(0.0, 1.5) = 0.45;
 // The foot: the rock's unscaled height, and the share of it that fades.
 uniform float rock_height = 1.0;
-uniform float foot_share : hint_range(0.0, 1.0) = 0.22;
-uniform float foot_max = 0.4;
-uniform float foot_amount : hint_range(0.0, 1.0) = 0.85;
+uniform float foot_share : hint_range(0.0, 1.0) = 0.12;
+uniform float foot_max = 0.22;
+uniform float foot_amount : hint_range(0.0, 1.0) = 0.8;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -73,12 +89,52 @@ void vertex() {
 	foot = clamp(rock_height * length(MODEL_MATRIX[1].xyz) * foot_share, 0.03, foot_max);
 }
 
+vec3 unpack(vec2 rg, float depth) {
+	vec2 xy = (rg * 2.0 - 1.0) * depth;
+	return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.05)));
+}
+
 void fragment() {
-	vec3 albedo = texture(albedo_tex, UV).rgb;
+	vec3 scan = texture(albedo_tex, UV).rgb;
 	vec3 arm = texture(arm_tex, UV).rgb;
 	float rough = flat_roughness < 0.0 ? arm.g : flat_roughness;
 	float occ = arm_occlusion ? arm.r : 1.0;
 	vec3 n = normalize(wnrm) * (FRONT_FACING ? 1.0 : -1.0);
+	// A capped hole borrows its rim's normals and texture, and both lie about
+	// which way the cap looks: where they disagree with the face itself, the
+	// face wins and the scan is left out.
+	vec3 gn = normalize(cross(dFdx(wpos), dFdy(wpos)));
+	gn *= sign(dot(gn, CAMERA_POSITION_WORLD - wpos));
+	float capped = 1.0 - smoothstep(0.0, 0.5, dot(gn, n));
+	n = normalize(mix(n, gn, capped));
+
+	// The quarry's rock from three sides, weighted to the side each face looks.
+	vec3 bw = pow(abs(n), vec3(4.0));
+	bw /= bw.x + bw.y + bw.z;
+	// Each copy starts somewhere else in the texture.
+	vec3 sp = wpos * stone_tile + copy_seed * 17.0;
+	vec3 stone = texture(stone_albedo, sp.zy).rgb * bw.x
+		+ texture(stone_albedo, sp.xz).rgb * bw.y
+		+ texture(stone_albedo, sp.xy).rgb * bw.z;
+	vec3 tx = unpack(texture(stone_normal, sp.zy).rg, stone_bump);
+	vec3 ty = unpack(texture(stone_normal, sp.xz).rg, stone_bump);
+	vec3 tz = unpack(texture(stone_normal, sp.xy).rg, stone_bump);
+	tx = vec3(tx.xy + n.zy, tx.z * abs(n.x));
+	ty = vec3(ty.xy + n.xz, ty.z * abs(n.y));
+	tz = vec3(tz.xy + n.xy, tz.z * abs(n.z));
+	vec3 bumped = normalize(vec3(tx.z * sign(n.x), tx.y, tx.x) * bw.x
+		+ vec3(ty.x, ty.z * sign(n.y), ty.y) * bw.y
+		+ vec3(tz.x, tz.y, tz.z * sign(n.z)) * bw.z);
+
+	// The scan's light and dark, as a share of its mean: its cracks stay dark,
+	// its worn faces pale, whatever the stone is coloured.
+	float scan_lum = dot(scan, vec3(0.3, 0.55, 0.15));
+	float relief = mix(clamp(scan_lum / scan_mean, 0.45, 1.5), 1.0, capped);
+	float stone_lum = dot(stone, vec3(0.3, 0.55, 0.15));
+	// Half way to grey: the cliff's rock is a warm brown, a loose boulder
+	// weathers paler.
+	vec3 face = mix(stone, vec3(stone_lum), 0.5) * stone_tint * 1.08 * mix(1.0, relief, 0.7);
+	vec3 albedo = mix(scan, face, max(stone_mix, capped));
 
 	// Each copy its own shade, a little warmer or cooler; the drift on top.
 	float shade = 1.0 + (copy_seed - 0.5) * 2.0 * copy_variation;
@@ -99,29 +155,38 @@ void fragment() {
 	vec3 ground = texture(soil_albedo, wpos.xz * soil_tile).rgb * w.x
 		+ texture(grass_albedo, wpos.xz * grass_tile).rgb * w.y
 		+ texture(dirt_albedo, wpos.xz * dirt_tile).rgb * w.z;
-	// Settled dust is finer and paler than the ground it blew off.
-	vec3 dust = textureLod(soil_albedo, wpos.xz * soil_tile, 5.0).rgb * w.x
-		+ textureLod(grass_albedo, wpos.xz * grass_tile, 5.0).rgb * w.y * 0.8
-		+ textureLod(dirt_albedo, wpos.xz * dirt_tile, 5.0).rgb * w.z * 1.25;
 
+	// What settles on top. On grass and soil, moss: cushions with a pale
+	// crown and a dark edge. In the pit, the floor's dust, finer and paler.
 	float grain = noise(wpos * 5.0) * 0.6 + noise(wpos * 17.0) * 0.4;
-	// Dust keeps to the cracks and pits first: where the scan is darker.
-	float pits = 1.0 - clamp(dot(albedo, vec3(0.333)) * 2.2, 0.0, 1.0);
-	float settle = smoothstep(settle_slope - 0.18, settle_slope + 0.2, n.y + (grain - 0.5) * 0.5 + pits * 0.15);
-	settle *= settle_amount * (0.55 + 0.45 * noise(wpos * 1.3 + 9.0));
+	float fine = noise(wpos * 43.0) * 0.6 + noise(wpos * 97.0) * 0.4;
+	float patches = noise(wpos * 1.1 + 9.0) * 0.6 + noise(wpos * 2.9 + 3.0) * 0.4;
+	float green = w.x * 0.7 + w.y;
+	// Cracks and pits first: where the stone is darker.
+	float pits = 1.0 - clamp(stone_lum * relief * 2.4, 0.0, 1.0);
+	// The patches decide; facing up only lets them in.
+	float grow = min(bumped.y * 0.6 + n.y * 0.4, 1.0) - 1.0 + smoothstep(0.38, 0.66, patches) + (grain - 0.5) * 0.3 + pits * 0.2;
+	// Moss ends at a hard edge; dust thins out.
+	float moss = smoothstep(settle_slope, settle_slope + 0.3, grow - (1.0 - green) * 0.5) * settle_amount * green;
+	float dusted = smoothstep(0.35, 0.85, n.y + (grain - 0.5) * 0.5 + pits * 0.2) * 0.45 * w.z;
+	float crown = smoothstep(settle_slope, settle_slope + 0.6, grow);
+	vec3 moss_col = mix(moss_dark, moss_light, clamp(crown * 0.7 + fine * 0.55 - 0.1, 0.0, 1.0));
+	vec3 dust = texture(dirt_albedo, wpos.xz * dirt_tile * 2.0).rgb * 1.1;
 
 	float lift = above + (grain - 0.5) * foot * 0.9;
 	float base = (1.0 - smoothstep(0.0, foot, lift)) * foot_amount;
 
-	albedo = mix(albedo, dust, settle);
+	albedo = mix(albedo, dust, dusted);
+	albedo = mix(albedo, moss_col, moss);
 	albedo = mix(albedo, ground, base);
 	// Where rock meets ground little light gets in.
-	float contact = mix(0.62, 1.0, smoothstep(-0.02, foot * 1.6, above));
+	float contact = mix(0.78, 1.0, smoothstep(-0.02, foot * 1.6, above));
 
-	float cover = max(settle, base);
+	float cover = max(max(moss, dusted), base);
 	ALBEDO = albedo * contact;
-	ROUGHNESS = mix(rough, 0.96, cover);
+	ROUGHNESS = mix(max(rough, 0.8), 0.97, cover);
 	AO = occ * contact;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * mix(bumped, n, cover * 0.6));
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = 1.0 - 0.6 * cover;
+	NORMAL_MAP_DEPTH = (1.0 - 0.5 * cover) * (1.0 - capped);
 }
