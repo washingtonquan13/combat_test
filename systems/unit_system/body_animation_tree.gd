@@ -295,10 +295,11 @@ func _physics_process(delta: float) -> void:
 
 
 ## Whether anything shown still changes. With nothing layered this is the
-## player's own rule: it processes while its clip plays.
+## player's own rule: it processes while its clip plays. Made inactive
+## (a body gone limp, Corpse._fall) it shows nothing, as any mixer.
 func _changing() -> bool:
-	return _playback.playing or (_upper != null
-		and (_upper.playing or _upper_weight != _upper_target))
+	return active and (_playback.playing or (_upper != null
+		and (_upper.playing or _upper_weight != _upper_target)))
 
 
 func _advance(delta: float) -> void:
