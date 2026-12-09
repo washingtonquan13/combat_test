@@ -15,11 +15,11 @@ script = ExtResource("1_def")
 id = "quarry_watchman"
 display_name = "Town Watchman"
 stats = Dictionary[StringName, int]({
-body_weight = 180.0
 &"DX": 12,
 &"HT": 12,
 &"ST": 12
 })
+body_weight = 180.0
 faction = &"townsfolk"
 portrait_texture = ExtResource("4_portrait")
 unit_scene = ExtResource("2_scene")
