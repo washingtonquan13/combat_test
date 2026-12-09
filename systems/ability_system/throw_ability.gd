@@ -332,7 +332,8 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 
 
 ## A living unit flies as a shoved one does, to the nearest place it can
-## stand by where it was aimed, on the throw's release. Landing is the
+## stand by where it was aimed, on the throw's release. Something solid
+## on the way stops it there and it drops (ArcFlight.fly_into). Landing is the
 ## attack's impact and its own hurt (_strike_unit).
 func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 	var thrower: Unit = action.attacker
@@ -346,7 +347,10 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 			return
 		if unit.faction != thrower.faction:
 			thrower.hostile_act_on(unit)
-		var flight: Tween = LimpBody.throw(unit, at, MovableProp.arc_height(unit.global_position, at))
+		var from: Vector3 = unit.global_position
+		var height: float = MovableProp.arc_height(from, at)
+		var clear: float = ArcFlight.clear_fraction(unit, from, at, height)
+		var flight: Tween = LimpBody.throw(unit, at, height, clear, _under(unit, ArcFlight.point(from, at, height, clear)))
 		flight.finished.connect(func() -> void:
 			if is_instance_valid(thrower):
 				thrower.notify_impact()
@@ -357,6 +361,16 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 		action.released.connect(leave, CONNECT_ONE_SHOT)
 	if AbilityManager.armed_ability == self:
 		AbilityManager.disarm()
+
+
+## Where a thrown unit stopped in the air at `point` comes down: the
+## nearest place it can stand below there, or where it is with none.
+static func _under(unit: Unit, point: Vector3) -> Vector3:
+	var tree: SceneTree = unit.get_tree()
+	point.y = NavigationGrid.ground_height_at(tree, point, unit)
+	var snap: Dictionary = NavigationGrid.nearest_valid_point(tree, point,
+			unit.radius + unit.avoidance_margin, false, unit)
+	return snap.point if snap.found else unit.global_position
 
 
 ## The landing's damage to a thrown unit: the throw's damage, rolled for

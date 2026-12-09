@@ -54,9 +54,20 @@ var _time: float = 0.0
 
 
 ## ArcFlight.fly(), with the unit limp on the way and getting up after.
-static func throw(unit: Unit, to: Vector3, height: float) -> Tween:
+## With `clear` under 1 something solid stops it that far along the curve
+## (ArcFlight.fly_into) and it drops to `landing`: the hips are held where
+## the flight puts them, a body's width off the wall, and the rest of the
+## body swings on into it.
+static func throw(unit: Unit, to: Vector3, height: float, clear: float = 1.0, landing: Vector3 = Vector3.ZERO) -> Tween:
 	var from: Vector3 = unit.global_position
-	var flight: Tween = ArcFlight.fly(unit, to, height)
+	var time: float = ArcFlight.duration(from, to)
+	var flight: Tween
+	if clear < 1.0:
+		time = ArcFlight.stopped_duration(from, to, height, clear, landing)
+		flight = ArcFlight.fly_into(unit, to, height, clear, landing)
+		to = landing
+	else:
+		flight = ArcFlight.fly(unit, to, height)
 	var body := unit.get_node_or_null(NodePath(StandIn.BODY_NAME)) as CharacterModel
 	if body == null or body.ragdoll == null or StandIn.of(unit) != null:
 		return flight
@@ -65,12 +76,12 @@ static func throw(unit: Unit, to: Vector3, height: float) -> Tween:
 		return flight
 	var limp := LimpBody.new()
 	unit.get_parent().add_child(limp)
-	limp._start(unit, body, skeleton, from, to, flight)
+	limp._start(unit, body, skeleton, from, to, flight, time)
 	return flight
 
 
 func _start(unit: Unit, body: CharacterModel, skeleton: Skeleton3D, from: Vector3, to: Vector3,
-		flight: Tween) -> void:
+		flight: Tween, time: float) -> void:
 	global_transform = Transform3D.IDENTITY
 	var built: Dictionary = RagdollParts.build(self, body, skeleton, body.ragdoll, Corpse.BODY_LAYER,
 			Corpse.WORLD_MASK)
@@ -89,7 +100,7 @@ func _start(unit: Unit, body: CharacterModel, skeleton: Skeleton3D, from: Vector
 	_away = _away.normalized() if _away.length() > 0.01 else unit.visual_forward()
 	_upright = _parts[0].rigid.global_basis
 	_hip_height = _parts[0].rigid.global_position.y - unit.global_position.y
-	_flight_time = ArcFlight.duration(from, to)
+	_flight_time = time
 	unit.begin_busy()
 	unit.died.connect(_on_died)
 	flight.finished.connect(_landed)

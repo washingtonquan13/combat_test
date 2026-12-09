@@ -88,6 +88,34 @@ static func fly(unit: Unit, to: Vector3, height: float) -> Tween:
 	return tween
 
 
+## fly(), stopped by something solid `clear` (0..1) of the way along: the
+## unit follows the same curve that far at the same speed, then drops from
+## there to `landing`. clear_fraction() gives `clear`; the caller picks a
+## `landing` it can stand on.
+static func fly_into(unit: Unit, to: Vector3, height: float, clear: float, landing: Vector3) -> Tween:
+	var from: Vector3 = unit.global_position
+	var hit: Vector3 = point(from, to, height, clear)
+	unit.begin_busy()
+	var tween: Tween = unit.carry_tween()
+	tween.tween_method(
+		func(t: float): unit.global_position = point(from, to, height, t),
+		0.0, clear, duration(from, to) * clear
+	)
+	tween.tween_method(
+		func(t: float): unit.global_position = point(hit, landing, 0.0, t),
+		0.0, 1.0, duration(hit, landing)
+	)
+	tween.tween_callback(func() -> void:
+		take_fall(unit, from.y - landing.y)
+		unit.end_busy())
+	return tween
+
+
+## Seconds fly_into() takes.
+static func stopped_duration(from: Vector3, to: Vector3, height: float, clear: float, landing: Vector3) -> float:
+	return duration(from, to) * clear + duration(point(from, to, height, clear), landing)
+
+
 # --- Walls on the way -------------------------------------------------
 
 ## How many straight pieces the curve is checked in.
