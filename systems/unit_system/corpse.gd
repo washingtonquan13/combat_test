@@ -42,7 +42,13 @@ extends Node3D
 ## again, dressed, and laid in that pose with no physics. Not rebuilt: what
 ## it held in its hands, and a body whose definition was made at runtime
 ## (a created character) when its scene has none of its own. A corpse
-## saved while still falling is restored in the pose of that moment.
+## saved while still falling goes on falling from the pose of that moment.
+##
+## GOING LIMP AGAIN. fall_again() drops a lying corpse through the ragdoll
+## once more from the pose it has, so it lands on the ground that is there
+## now. For a corpse put down or thrown somewhere new (decided 2026-12-08;
+## nothing carries a corpse yet). A reload never does this to a settled
+## corpse: its saved pose is put back as it was.
 
 ## The layer a lootable corpse's click area is on. Free of everything else:
 ## the world and units are 1, a unit's pick area is 1 << 19.
@@ -273,6 +279,8 @@ func _record(world: Node) -> Dictionary:
 	if is_instance_valid(_body):
 		entry["body"] = _body.transform
 		entry["pose"] = _pose_record()
+		if not _parts.is_empty():
+			entry["falling"] = true
 	var stash := _stash()
 	if stash:
 		entry["stash"] = stash.save_state()
@@ -311,6 +319,11 @@ func _rebuild(entry: Dictionary) -> void:
 	var state: Variant = entry.get("stash")
 	if state is Dictionary:
 		_add_stash().load_state(state)
+	if body and entry.get("falling", false):
+		# Deferred: the world is still being built, and the parts must
+		# not collide with units that are not in it yet.
+		fall_again.call_deferred()
+	elif state is Dictionary:
 		_make_pickable(_rest_points())
 	elif _body == null:
 		queue_free()
@@ -436,6 +449,27 @@ func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
 	if push.length() > 0.001:
 		_parts[0].rigid.apply_central_impulse(push.normalized() * FALL_PUSH * _parts[0].rigid.mass)
 	set_physics_process(true)
+	return true
+
+
+## Lets a lying corpse fall again from the pose it is in, pushed by push
+## (a velocity for the whole body, m/s). False for a body with no ragdoll,
+## which stays as it is.
+func fall_again(push: Vector3 = Vector3.ZERO) -> bool:
+	var profile: RagdollProfile = (_body as CharacterModel).ragdoll if _body is CharacterModel else null
+	if profile == null or not is_inside_tree() or not _parts.is_empty():
+		return false
+	if is_instance_valid(_pick):
+		_pick.queue_free()
+	_pick = null
+	_falling = 0.0
+	_still = 0.0
+	if not _fall(profile, Vector3.ZERO):
+		if _stash():
+			_make_pickable()
+		return false
+	for made in _parts:
+		made.rigid.linear_velocity = push
 	return true
 
 
