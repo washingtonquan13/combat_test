@@ -58,16 +58,17 @@ var _time: float = 0.0
 ## (ArcFlight.fly_into) and it drops to `landing`: the hips are held where
 ## the flight puts them, a body's width off the wall, and the rest of the
 ## body swings on into it.
-static func throw(unit: Unit, to: Vector3, height: float, clear: float = 1.0, landing: Vector3 = Vector3.ZERO) -> Tween:
+static func throw(unit: Unit, to: Vector3, height: float, clear: float = 1.0, landing: Vector3 = Vector3.ZERO,
+		seconds: float = -1.0) -> Tween:
 	var from: Vector3 = unit.global_position
-	var time: float = ArcFlight.duration(from, to)
+	var time: float = seconds if seconds > 0.0 else ArcFlight.duration(from, to)
 	var flight: Tween
 	if clear < 1.0:
-		time = ArcFlight.stopped_duration(from, to, height, clear, landing)
-		flight = ArcFlight.fly_into(unit, to, height, clear, landing)
+		time = ArcFlight.stopped_duration(from, to, height, clear, landing, seconds)
+		flight = ArcFlight.fly_into(unit, to, height, clear, landing, seconds)
 		to = landing
 	else:
-		flight = ArcFlight.fly(unit, to, height)
+		flight = ArcFlight.fly(unit, to, height, seconds)
 	var body := unit.get_node_or_null(NodePath(StandIn.BODY_NAME)) as CharacterModel
 	if body == null or body.ragdoll == null or StandIn.of(unit) != null:
 		return flight

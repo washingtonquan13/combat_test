@@ -355,7 +355,8 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 		var from: Vector3 = unit.global_position
 		var height: float = MovableProp.arc_height(from, at)
 		var clear: float = ArcFlight.clear_fraction(unit, from, at, height)
-		var flight: Tween = LimpBody.throw(unit, at, height, clear, _under(unit, ArcFlight.point(from, at, height, clear)))
+		var flight: Tween = LimpBody.throw(unit, at, height, clear, _under(unit, ArcFlight.point(from, at, height, clear)),
+				MovableProp.launch_time(from, at))
 		flight.finished.connect(func() -> void:
 			if is_instance_valid(thrower):
 				thrower.notify_impact()

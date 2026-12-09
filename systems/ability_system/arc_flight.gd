@@ -73,14 +73,16 @@ static func duration(from: Vector3, to: Vector3) -> float:
 ## Flies unit from where it is to `to`, for duration(). The unit is busy
 ## until it lands, and landing well below where it took off hurts
 ## (take_fall). Doesn't check the way is clear: callers pick a `to` that
-## is (clear_fraction).
-static func fly(unit: Unit, to: Vector3, height: float) -> Tween:
+## is (clear_fraction). `seconds` replaces duration() for a flight with
+## its own pace: a thrown unit takes as long as gravity gives its curve
+## (MovableProp.launch_time), the same as a thrown prop.
+static func fly(unit: Unit, to: Vector3, height: float, seconds: float = -1.0) -> Tween:
 	var from: Vector3 = unit.global_position
 	unit.begin_busy()
 	var tween: Tween = unit.carry_tween()
 	tween.tween_method(
 		func(t: float): unit.global_position = point(from, to, height, t),
-		0.0, 1.0, duration(from, to)
+		0.0, 1.0, seconds if seconds > 0.0 else duration(from, to)
 	)
 	tween.tween_callback(func() -> void:
 		take_fall(unit, from.y - to.y)
@@ -92,14 +94,15 @@ static func fly(unit: Unit, to: Vector3, height: float) -> Tween:
 ## unit follows the same curve that far at the same speed, then drops from
 ## there to `landing`. clear_fraction() gives `clear`; the caller picks a
 ## `landing` it can stand on.
-static func fly_into(unit: Unit, to: Vector3, height: float, clear: float, landing: Vector3) -> Tween:
+static func fly_into(unit: Unit, to: Vector3, height: float, clear: float, landing: Vector3,
+		seconds: float = -1.0) -> Tween:
 	var from: Vector3 = unit.global_position
 	var hit: Vector3 = point(from, to, height, clear)
 	unit.begin_busy()
 	var tween: Tween = unit.carry_tween()
 	tween.tween_method(
 		func(t: float): unit.global_position = point(from, to, height, t),
-		0.0, clear, duration(from, to) * clear
+		0.0, clear, (seconds if seconds > 0.0 else duration(from, to)) * clear
 	)
 	tween.tween_method(
 		func(t: float): unit.global_position = point(hit, landing, 0.0, t),
@@ -112,8 +115,9 @@ static func fly_into(unit: Unit, to: Vector3, height: float, clear: float, landi
 
 
 ## Seconds fly_into() takes.
-static func stopped_duration(from: Vector3, to: Vector3, height: float, clear: float, landing: Vector3) -> float:
-	return duration(from, to) * clear + duration(point(from, to, height, clear), landing)
+static func stopped_duration(from: Vector3, to: Vector3, height: float, clear: float, landing: Vector3,
+		seconds: float = -1.0) -> float:
+	return (seconds if seconds > 0.0 else duration(from, to)) * clear + duration(point(from, to, height, clear), landing)
 
 
 # --- Walls on the way -------------------------------------------------
