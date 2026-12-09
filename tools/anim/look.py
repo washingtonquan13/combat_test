@@ -5,6 +5,8 @@
         --takes tools/locomotion/takes/mixamo_duel.glb --action ss_slash_1 \
         --out recordings/anim_look/ss_slash_1 [--frames 1,8,12,14,20,30] [--count 8]
         [--track Hips,Spine2,Head,RightHand,LeftFoot,RightFoot] [--tip RightHand:0,0.9,0]
+        [--views front,side,3/4,top]   (also game = behind and above, back, left)
+        [--closeup LeftHand,RightHand [--closeup-views game,front,3/4] [--closeup-size 0.9]]
 
 --src is a .glb or .blend holding the character (mesh + armature).
 tools/rig/humanoid_rig.glb is the game's rig with no body, so only the
@@ -332,8 +334,12 @@ cam.data.ortho_scale = span * max(1.0, CELL[0] / CELL[1]) * (CELL[1] / CELL[0] i
 cam.data.ortho_scale = span * (CELL[0] / CELL[1]) if CELL[0] > CELL[1] else span
 cam.data.clip_end = 100
 # The character faces -Y (glTF +Z). Eye directions from the centre.
-VIEWS = [("front", Vector((0, -1, 0.0))), ("side", Vector((1, 0, 0.0))),
-         ("3/4", Vector((0.8, -1, 0.45))), ("top", Vector((0, -0.001, 1)))]
+ALL_VIEWS = {"front": Vector((0, -1, 0.0)), "side": Vector((1, 0, 0.0)),
+             "3/4": Vector((0.8, -1, 0.45)), "top": Vector((0, -0.001, 1)),
+             # behind and above, as the gameplay camera sees the character
+             "game": Vector((0.45, 1.0, 0.85)), "back": Vector((0, 1, 0.15)),
+             "left": Vector((-1, 0, 0.0))}
+VIEWS = [(n, ALL_VIEWS[n]) for n in arg("--views", "front,side,3/4,top").split(",")]
 
 
 def render(view_dir, path):
@@ -353,7 +359,10 @@ FONT = {"0": "111101101101111", "1": "010110010010111", "2": "111001111100111", 
         "8": "111101111101111", "9": "111101111001111", "/": "001001010100100", " ": "0" * 15,
         "f": "011100110100100", "s": "011100010001110", "t": "010111010010011", "o": "000010101101010",
         "p": "000110101110100", "i": "010000010010010", "d": "001001011101011", "e": "010101111100011",
-        "r": "000110101100100", "n": "000110101101101", "3": "111001111001111"}
+        "r": "000110101100100", "n": "000110101101101", "3": "111001111001111",
+        "a": "000011101101011", "b": "100110101101110", "c": "000011100100011",
+        "g": "011101011001110", "k": "100101110101101", "l": "110010010010111",
+        "m": "000111111101101", "h": "100110101101101"}
 
 
 def stamp(img, text, x, y, s=3, color=(0, 0, 0)):
@@ -418,6 +427,27 @@ for c, f in enumerate(picks):
         sil[r * H:(r + 1) * H, c * W] = 0.6
 save(sheet, "poses.png")
 save(sil, "silhouette.png")
+
+# closeup.png: the hands, framed tight, for contact (a palm on a blade, a grip).
+CLOSE = arg("--closeup")
+if CLOSE:
+    a_name, b_name = CLOSE.split(",")[:2]
+    cviews = [(n, ALL_VIEWS[n]) for n in arg("--closeup-views", "game,front,3/4").split(",")]
+    keep = (centre.copy(), cam.data.ortho_scale)
+    cam.data.ortho_scale = float(arg("--closeup-size", "0.9"))
+    close = np.ones((H * len(cviews), W * len(picks), 3), dtype=np.float32)
+    for c, f in enumerate(picks):
+        scene.frame_set(f)
+        bpy.context.view_layer.update()
+        i = frames.index(f)
+        centre = (track[a_name][i] + track[b_name][i]) / 2
+        for r, (vname, vdir) in enumerate(cviews):
+            cell = flatten(render(vdir, tmp))
+            stamp(cell, "f%d %s" % (f, vname), 6, 6)
+            close[r * H:(r + 1) * H, c * W:(c + 1) * W] = cell
+            close[r * H:(r + 1) * H, c * W] = 0.6
+    save(close, "closeup.png")
+    centre, cam.data.ortho_scale = keep
 
 # trails: body at the frame of the fastest tracked point, every path on top.
 for t in trails:

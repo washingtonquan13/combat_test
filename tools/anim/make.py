@@ -28,6 +28,10 @@ forward, roll + leans to the character's left.
              only, the joints decide (see below)
     hand_l   (x, y, z) of the left wrist
     wrist_l  optional (roll, flex, side bend) of the left hand on its forearm
+    curl_l   optional (fingers, thumb[, close]) curl of the left hand in degrees, 0 = flat;
+             close pulls the fingers together at the first knuckle (SPREAD_AXIS); carries forward
+    palm_l   optional (fx, fy, fz, px, py, pz): the left hand held with fingers toward f, palm facing p,
+             instead of wrist_l; the wrist bends only as far as it can ("PALM GAVE")
     A key may leave out anything but frame; it then keeps the previous key's.
 
 Legs solve by IK to foot controls, so planted feet stay planted between keys.
@@ -285,6 +289,7 @@ ARMS = {n: Limb(s, s + "Arm", s + "ForeArm", s + "Hand", (0, -1, 0), (knuckle(s,
         for s, n in (("Left", "l"), ("Right", "r"))}
 LEGS = {n: Limb(s, s + "UpLeg", s + "Leg", s + "Foot", (0, 1, 0)) for s, n in (("Left", "l"), ("Right", "r"))}
 prev_elbow = {}
+PALM0_L = perp(Vector((0, 0, -1)), ARMS["l"].f0)   # the left palm's normal at rest (T-pose, palms down)
 # Knees: the shin turns only on its hinge, and the pole angle is tuned so the knee sits exactly
 # toward the pole (a quarter-turn guess leaves it some degrees off, which shows up as a rolled ankle).
 for _n, _L in LEGS.items():
@@ -610,15 +615,33 @@ def build(p):
     got = h @ R3["RightHand"].inverted() @ S0
     blade_off, edge_off = angle(got.col[2], blade), angle(-got.col[1], edge)
     # off hand: follows the forearm, turned by wrist_l = (roll, flex, side bend) degrees
-    c = solve_arm(pose, "l", g("hand_l"), None, g("elbow_l"))
-    apply_arm(pose, "l", c, hand_from(ARMS["l"], c, *[math.radians(v) for v in g("wrist_l", (0, 0, 0))]))
+    palm_note = ""
+    if g("palm_l"):
+        # or held as asked: fingers toward palm_l[0], palm facing palm_l[1]; the wrist bends as far as it can
+        L = ARMS["l"]
+        fing, palm = Vector(g("palm_l")[:3]), Vector(g("palm_l")[3:])
+        want = frame(fing, palm) @ frame(L.f0, PALM0_L).transposed() @ R3["LeftHand"]
+        c = solve_arm(pose, "l", g("hand_l"), want, g("elbow_l"))
+        hl = wrist_within(L, c)
+        for _ in range(3):
+            c = solve_arm(pose, "l", g("hand_l"), hl, g("elbow_l"))
+            hl = wrist_within(L, c)
+        apply_arm(pose, "l", c, hl)
+        got = hl @ R3["LeftHand"].inverted()
+        f_off, p_off = angle(got @ L.f0, fing), angle(got @ PALM0_L, palm)
+        if f_off > 8 or p_off > 15:
+            palm_note = "   <-- PALM GAVE fingers %.0f deg, palm %.0f" % (f_off, p_off)
+    else:
+        c = solve_arm(pose, "l", g("hand_l"), None, g("elbow_l"))
+        apply_arm(pose, "l", c, hand_from(ARMS["l"], c, *[math.radians(v) for v in g("wrist_l", (0, 0, 0))]))
     reach["arm_l"] = c["reach"]
     sh = pose.pre("RightArm").translation
     notes.append("f%-3d leg reach L %.2f R %.2f   arm reach R %.2f L %.2f   r.shoulder (%.2f %.2f %.2f)%s%s" % (
         state["frame"], reach["l"], reach["r"], reach["arm_r"], reach["arm_l"], sh.x, sh.y, sh.z,
         "   <-- OUT OF REACH" if max(reach.values()) > 1.0 else "",
         ("   <-- BLADE GAVE %.0f deg, edge %.0f" % (blade_off, edge_off)) if blade_off > 4 or edge_off > 45 else "")
-        + (("   grip moved %.2f to (%.2f, %.2f, %.2f)" % (moved, grip.x, grip.y, grip.z)) if moved > 0.005 else ""))
+        + (("   grip moved %.2f to (%.2f, %.2f, %.2f)" % (moved, grip.x, grip.y, grip.z)) if moved > 0.005 else "")
+        + palm_note)
     return pose
 
 
@@ -704,8 +727,32 @@ def curl(side, deg, thumb):
 
 
 CURL_AXIS = Vector(spec.get("CURL_AXIS", (1, 0, 0)))
+SPREAD_AXIS = Vector(spec.get("SPREAD_AXIS", (0, 0, 1)))
 curl("Right", spec.get("CURL", 75.0), spec.get("CURL_THUMB", 25.0))
-curl("Left", spec.get("CURL_OFF", 25.0), 10.0)
+if any("curl_l" in p for p in POSES):
+    # the off hand's curl keyed with the poses: curl_l = (fingers, thumb) degrees, 0 = flat
+    held = (spec.get("CURL_OFF", 25.0), 10.0)
+    for p in (every_frame(POSES) if DENSE else POSES):
+        held = p.get("curl_l") or held
+        fingers, thumb = held[0], held[1]
+        # optional third value: degrees the fingers close together at the first knuckle
+        close = held[2] if len(held) > 2 else 0.0
+        for b in PB:
+            if not b.name.startswith("Left"):
+                continue
+            if any(k in b.name for k in ("Index", "Middle", "Ring", "Pinky")):
+                q = Quaternion(CURL_AXIS, math.radians(fingers))
+                if close and b.name.endswith("1"):
+                    k = {"Index": 1.0, "Ring": -0.6, "Pinky": -1.0}.get(next((n for n in ("Index", "Ring", "Pinky") if n in b.name), ""), 0.0)
+                    q = q @ Quaternion(SPREAD_AXIS, math.radians(-close * k))
+                b.rotation_quaternion = q
+            elif "Thumb" in b.name:
+                b.rotation_quaternion = Quaternion(CURL_AXIS, math.radians(thumb))
+            else:
+                continue
+            b.keyframe_insert("rotation_quaternion", frame=p["frame"])
+else:
+    curl("Left", spec.get("CURL_OFF", 25.0), 10.0)
 
 
 def fcurves(act):
