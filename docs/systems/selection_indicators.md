@@ -90,6 +90,7 @@ None of these validate or execute actions. Execution goes to CombatManager, Abil
     - ground_click_target.gd:308
 - **Weapon-set swap (F) is handled here, not by the router** (`selection_manager.gd:217-221,239-245`): weapon sets were built with the dock hotbar and the key went where the selected units are (f31df5fe). Tab cycling is also here (`:223-231`).
 - Router cites at HEAD: intent `ground_click_target.gd:256-280`, world focus `:288-289`, `click_unit` `:866-902`, `use_ground_targeted` `:909-933`. Not described above: `click_feedback.gd`, `aoe_shell.gd` + shader, `cone_indicator.gd`, `hit_chance_indicator.gd`, `indicator_palette.gd`, `ClickAnswer` and the context cursor, the latched height plane and Ctrl-wheel, the arc cursor, press/release clicks, body-sized pick areas (8cdf7f8e), the pre-combat selection snapshot and restore, and the "selection never empty" rule (c4d350c7).
+- Cone preview: `cone_indicator.gd` passes `ConeTargeting.shape()` to `AoeShell.show_cone(shape)`, which shows `ConeShape.mesh()` in `ConeShape.frame()` and rebuilds the mesh only when `mesh_key()` (length, radius, drop, pitch) changes. The shell's floor cut line so starts at the caster's feet on a level aim.
 - **The selection is world-agnostic storage.** Nothing stops it from holding units in a non-focused world. The turn hook filters (selection_manager.gd:64-72), and travel empties it (world_manager.gd:379).
 
 ## Lifecycle
