@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## What can be dragged: a MovableProp, a GroundItem (an item lying in
 ## the world) or a Corpse with a body. All answer the same calls
-## (can_drag: refusal_for, in_reach, resting_transform, turned_basis,
+## (can_drag: refusal_for, in_reach, resting_transform,
 ## shapes, fly_to); a ground item and a body have no shapes, so they fit
 ## anywhere in reach. A thing whose meshes can't be copied as they stand
 ## (a body: skinned and posed) hands over its own ghost, drag_ghost().
@@ -23,8 +23,11 @@ extends Node3D
 ## it may go, red where not. The line stops at the first thing in the way
 ## (_blocked_at), which is where the throw would hit.
 ##
-## The wheel turns it (turn()): the ghost, the fit and the landing all
-## use the turned rotation, and the prop turns to it on the way.
+## The wheel turns it (turn()) about one world axis at a time, and
+## next_axis() steps through them (up, then the two level ones); the
+## turns add up in `spin`. The ghost, the fit and the landing all use
+## the turned rotation, and the prop turns to it on the way. Only a
+## thing that says it tips (tips()) leaves the vertical axis.
 ##
 ## On a drop the mover raises a hand (its body's &"gesture" motion) and
 ## turns to face where it goes.
@@ -55,8 +58,15 @@ var collision_mask: int = 1
 var point = null
 var valid: bool = false
 
-## How far the wheel has turned it from its own rotation, radians.
-var yaw: float = 0.0
+## The world axes the wheel turns it about, in the order next_axis()
+## steps through them. The first is the vertical.
+const AXES: Array[Vector3] = [Vector3.UP, Vector3.RIGHT, Vector3.BACK]
+
+## Every wheel turn so far, on top of the prop's own rotation.
+var spin: Basis = Basis.IDENTITY
+
+## Which of AXES the wheel turns it about now.
+var axis: int = 0
 
 var _ghosts: Array[MeshInstance3D] = []
 var _ghost_material: StandardMaterial3D
@@ -120,7 +130,7 @@ func follow(ground) -> void:
 		visible = false
 		valid = false
 		return
-	global_transform = prop.resting_transform(point, prop.turned_basis(yaw))
+	global_transform = prop.resting_transform(point, turned_basis())
 	valid = mover != null and prop.in_reach(mover, point) and fits(point)
 	# Outlined on the screen (UnitOutline, ScreenOutlines) with the solid
 	# pass: the see-through ghost writes no depth for the body pass to match.
@@ -172,7 +182,7 @@ func _local_middle() -> Vector3:
 ## Whether the prop's shapes, resting on at, overlap nothing but itself.
 func fits(at: Vector3) -> bool:
 	var space: PhysicsDirectSpaceState3D = prop.get_world_3d().direct_space_state
-	var resting: Transform3D = prop.resting_transform(at, prop.turned_basis(yaw))
+	var resting: Transform3D = prop.resting_transform(at, turned_basis())
 	resting.origin.y += FIT_LIFT
 	for cs in prop.shapes():
 		var query := PhysicsShapeQueryParameters3D.new()
@@ -188,8 +198,22 @@ func fits(at: Vector3) -> bool:
 ## One wheel notch: +1 turns it counter-clockwise seen from above.
 ## Re-checks the fit at once, since a long prop may not fit turned.
 func turn(steps: float) -> void:
-	yaw = wrapf(yaw + steps * TURN_STEP, -PI, PI)
+	spin = (Basis(AXES[axis], steps * TURN_STEP) * spin).orthonormalized()
 	follow(point)
+
+
+## The wheel's axis moves on to the next of AXES, and back to the
+## vertical after the last. Only for a thing that tips; false otherwise.
+func next_axis() -> bool:
+	if not (prop.has_method(&"tips") and prop.tips()):
+		return false
+	axis = (axis + 1) % AXES.size()
+	return true
+
+
+## The prop's rotation with every wheel turn so far on top.
+func turned_basis() -> Basis:
+	return spin * prop.global_basis
 
 
 ## Flies the prop to where the ghost is, turned as the ghost is
@@ -200,9 +224,9 @@ func drop() -> bool:
 		return false
 	var at: Vector3 = point
 	if prop is MovableProp:
-		prop.fly_to(at, prop.turned_basis(yaw), mover)
+		prop.fly_to(at, turned_basis(), mover)
 	else:
-		prop.fly_to(at, prop.turned_basis(yaw))
+		prop.fly_to(at, turned_basis())
 	_gesture_toward(at)
 	return true
 

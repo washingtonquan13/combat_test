@@ -359,6 +359,8 @@ func _input(event: InputEvent) -> void:
 	if (up or event.is_action_pressed("camera_zoom_out")) and not Input.is_action_pressed("fly_altitude_modifier"):
 		if intent().handle_wheel(self, 1.0 if up else -1.0):
 			get_viewport().set_input_as_handled()
+	if event.is_action_pressed("prop_turn_axis") and intent().handle_turn_axis(self):
+		get_viewport().set_input_as_handled()
 
 
 ## What the mouse is over right now, on the height plane if one is up.

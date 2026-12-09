@@ -174,11 +174,6 @@ func resting_transform(point: Vector3, basis = null) -> Transform3D:
 	return Transform3D(basis if basis is Basis else global_basis, point)
 
 
-## Its rotation turned `yaw` radians about the vertical.
-func turned_basis(yaw: float) -> Basis:
-	return Basis(Vector3.UP, yaw) * global_basis
-
-
 ## Nothing solid: it fits wherever it can be reached.
 func shapes() -> Array[CollisionShape3D]:
 	return []

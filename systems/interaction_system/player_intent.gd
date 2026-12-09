@@ -59,6 +59,11 @@ func handle_wheel(_router, _steps: float) -> bool:
 	return false
 
 
+## The prop_turn_axis key. True when it was used.
+func handle_turn_axis(_router) -> bool:
+	return false
+
+
 ## Whether this intent takes a height right now: Ctrl + wheel steps a
 ## height plane, a Ctrl hold drags it, and the cursor meets the plane
 ## (see ClickRouter.resolve_cursor). While this says no there is no

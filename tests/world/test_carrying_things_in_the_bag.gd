@@ -29,6 +29,16 @@ func run() -> void:
 		stash.put(ItemInstance.new(SWORD))
 	var held: int = stash._get_inventory().get_container().items().size() if stash else 0
 	check("a crate offers Pick up", crate.get_interactions(ada).has(pick_up))
+	# Held, the wheel turns it about the next axis once the axis key is pressed.
+	var held_crate := PropDrag.new(crate, ada, 1)
+	world.add_child(held_crate)
+	var tipped: bool = held_crate.next_axis()
+	held_crate.turn(3.0)
+	var lying: Transform3D = crate.resting_transform(Vector3(6, 0, 4), held_crate.turned_basis())
+	check("a held crate tips over on the next axis and still rests on the floor", tipped
+			and absf(lying.basis.y.angle_to(Vector3.UP) - 3.0 * PropDrag.TURN_STEP) < 0.01
+			and absf(crate._bottom_under(lying.basis) + lying.origin.y) < 0.001, str(lying))
+	held_crate.free()
 	pick_up.execute(ada, crate)
 	var item: ItemInstance = _carried_in(bag)
 	check("picked up, it is in the bag and out of the world", item != null and not crate.is_inside_tree())

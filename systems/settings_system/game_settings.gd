@@ -38,6 +38,7 @@ const ACTIONS: Array = [
 	[&"end_turn", "End turn", "Actions"],
 	[&"delay_turn", "Delay turn", "Actions"],
 	[&"swap_weapon_set", "Swap weapon set", "Actions"],
+	[&"prop_turn_axis", "Held prop: next turn axis", "Actions"],
 	[&"make_camp", "Make or break camp", "Actions"],
 	[&"open_party_overview", "Character sheet", "Actions"],
 	[&"hotbar_1", "Hotbar slot 1", "Hotbar"],

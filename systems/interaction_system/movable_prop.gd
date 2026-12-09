@@ -237,18 +237,20 @@ func in_reach(mover: Unit, point: Vector3) -> bool:
 
 ## The transform this prop would have resting on point: its lowest
 ## collision point on point, turned to basis (its own rotation if none).
-## Turns are about the vertical, so the lowest point stays the lowest.
+## The lowest point is found for that rotation, so a prop tipped onto
+## its side rests on its side.
 func resting_transform(point: Vector3, basis = null) -> Transform3D:
 	var t: Transform3D = global_transform
 	if basis is Basis:
 		t.basis = basis
-	t.origin = point + Vector3(0, -_local_bottom() * t.basis.get_scale().y, 0)
+	t.origin = point + Vector3(0, -_bottom_under(t.basis), 0)
 	return t
 
 
-## Its rotation turned yaw radians about the vertical.
-func turned_basis(yaw: float) -> Basis:
-	return Basis(Vector3.UP, yaw) * global_basis
+## A held prop may be turned about any axis, not just the vertical
+## (PropDrag.next_axis): it has shapes, so it rests on whatever is lowest.
+func tips() -> bool:
+	return true
 
 
 ## Puts it down at point (turned to basis, if given) and lets go of it
@@ -629,6 +631,17 @@ func _local_bottom() -> float:
 		var aabb: AABB = cs.shape.get_debug_mesh().get_aabb()
 		var lowest: float = (cs.transform * aabb).position.y
 		bottom = minf(bottom, lowest)
+	return 0.0 if bottom == INF else bottom
+
+
+## How far below its origin its lowest collision point is (negative
+## below) when turned to `turned`: the lowest corner of its shapes' boxes.
+func _bottom_under(turned: Basis) -> float:
+	var bottom: float = INF
+	for cs in shapes():
+		var aabb: AABB = cs.shape.get_debug_mesh().get_aabb()
+		for i in 8:
+			bottom = minf(bottom, (turned * (cs.transform * aabb.get_endpoint(i))).y)
 	return 0.0 if bottom == INF else bottom
 
 
