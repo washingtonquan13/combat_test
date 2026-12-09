@@ -2,7 +2,8 @@ class_name CarriedPanel
 extends PanelContainer
 ## What a carried crate, barrel or body holds, as a small window over the
 ## character sheet: "Open" on it in the bag (ContextMenu). Items drag
-## between it and the bag like between any two grids. It closes with the
+## between it and the bag like between any two grids. Dragging its title
+## bar moves it about the sheet. It closes with the
 ## sheet, with its own button, or when the thing is put back in the world.
 
 const INVENTORY_SCENE: String = "res://systems/inventory_system/inventory.tscn"
@@ -10,6 +11,7 @@ const CELL: int = 48
 const MAX_ROWS: int = 6
 
 var _carried: Carried = null
+var _moving: bool = false
 
 
 ## Opens `carried` over `sheet`, near `at` (screen). One window per thing.
@@ -32,6 +34,9 @@ func _build() -> void:
 	add_child(column)
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	bar.gui_input.connect(_on_bar_input)
 	var title := Label.new()
 	title.text = _carried.label
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -57,6 +62,18 @@ func _build() -> void:
 
 	_carried.put_back.connect(queue_free)
 	get_parent().visibility_changed.connect(_on_sheet_visibility)
+
+
+## The title bar is the handle: held, the window follows the mouse and
+## stays inside the sheet.
+func _on_bar_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_moving = event.pressed
+		if _moving:
+			move_to_front()
+	elif event is InputEventMouseMotion and _moving:
+		var room: Vector2 = ((get_parent() as Control).size - size).max(Vector2.ZERO)
+		position = (position + event.relative).clamp(Vector2.ZERO, room)
 
 
 func _on_sheet_visibility() -> void:

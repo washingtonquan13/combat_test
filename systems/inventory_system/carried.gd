@@ -19,8 +19,9 @@ extends RefCounted
 enum Kind { PROP, CORPSE }
 
 const ITEM_ID: StringName = &"carried"
-## A man-sized body, in cells; other sizes scale by SizeModifier.
-const CORPSE_CELLS: Vector2i = Vector2i(2, 3)
+## A man-sized body, in cells, lying across: wider than tall. Other sizes
+## scale by SizeModifier.
+const CORPSE_CELLS: Vector2i = Vector2i(3, 2)
 ## No bigger than the bag is wide.
 const MAX_CELLS: Vector2i = Vector2i(10, 12)
 

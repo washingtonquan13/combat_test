@@ -63,7 +63,7 @@ func run() -> void:
 		for prop in back:
 			prop.free()
 
-	# A body: 2x3 for a man-sized one, back with its body and what it held.
+	# A body: 3 wide by 2 tall for a man-sized one, back with its body and what it held.
 	var unit: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
 	unit.definition = GOBLIN
 	world.add_child(unit)
@@ -86,11 +86,11 @@ func run() -> void:
 	ada.global_position = corpse.global_position + Vector3(0.8, 0, 0)
 	check("a body offers Pick up", corpse.get_interactions(ada).has(pick_up))
 	corpse.size_modifier = 1
-	check("a bigger body takes more room", Carried.of(corpse).cells == Vector2i(3, 5), str(Carried.of(corpse).cells))
+	check("a bigger body takes more room", Carried.of(corpse).cells == Vector2i(5, 3), str(Carried.of(corpse).cells))
 	corpse.size_modifier = 0
 	pick_up.execute(ada, corpse)
 	var body_item: ItemInstance = _carried_in(bag)
-	check("a man-sized body is carried as a 2x3 thing", body_item != null and body_item.size() == Vector2i(2, 3)
+	check("a man-sized body is carried 3 wide by 2 tall", body_item != null and body_item.size() == Vector2i(3, 2)
 			and body_item.carried.contents.items().size() == corpse_held,
 			"%s, holds %s of %d, corpse %s from ada" % [body_item.size() if body_item else "none",
 			body_item.carried.contents.items().size() if body_item and body_item.carried.contents else -1, corpse_held,
