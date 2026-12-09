@@ -94,7 +94,10 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 		return
 	var instance: ItemInstance = item.instance
 	item.detach_from_current_location()
-	GroundItem.spawn(instance, WorldManager.world_of(actor), _point)
+	if instance.carried:
+		instance.carried.put_down(WorldManager.world_of(actor), _point)
+	else:
+		GroundItem.spawn(instance, WorldManager.world_of(actor), _point)
 
 
 ## A right click or Escape lets go of it without putting it down. Taken

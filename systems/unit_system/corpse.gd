@@ -104,6 +104,8 @@ var display_name: String = ""
 var interactions: Array[InteractionOption] = []
 ## The body alone, lb.
 var body_weight_lb: float = 0.0
+## The Size Modifier the unit had: how big a body this is (Carried).
+var size_modifier: int = 0
 ## The body and everything on it, lb: what a throw of it goes by.
 var weight_lb: float:
 	get = _total_weight
@@ -165,7 +167,7 @@ func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var result: Array[InteractionOption] = []
 	if in_flight:
 		return result
-	for option in interactions + [load(THROW_PATH)]:
+	for option in interactions + [load(THROW_PATH), load(GroundItem.PICK_UP_PATH)]:
 		if option.is_available(actor, self):
 			result.append(option)
 	return result
@@ -298,6 +300,7 @@ func _remember_source(unit: Unit) -> void:
 	_unit_scene = unit.scene_file_path
 	_definition = unit.definition.resource_path if unit.definition else ""
 	body_weight_lb = unit.body_weight_lb()
+	size_modifier = floori(unit.get_stat(StatIds.SM))
 	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
 		var item: ItemInstance = unit.get_equipped_item(slot)
 		var gear := item.definition as GearItem if item else null
@@ -325,13 +328,25 @@ static func _collect(node: Node, world: Node, list: Array) -> void:
 ## corpse enters the tree with the world.
 static func restore(world: Node, list: Array) -> void:
 	for entry in list:
-		if not (entry is Dictionary) or not (entry.get("at") is Transform3D):
-			continue
-		var corpse := Corpse.new()
-		corpse.name = "Corpse"
-		corpse._pending = entry
-		corpse.transform = entry["at"]
-		world.add_child(corpse)
+		if entry is Dictionary and entry.get("at") is Transform3D:
+			from_record(world, entry)
+
+
+## One corpse from its record, added to world.
+static func from_record(world: Node, entry: Dictionary) -> Corpse:
+	var corpse := Corpse.new()
+	corpse.name = "Corpse"
+	corpse._pending = entry
+	corpse.transform = entry["at"]
+	world.add_child(corpse)
+	return corpse
+
+
+## Its record as a thing carried in a bag: lying as it lies now, at rest.
+func carry_record() -> Dictionary:
+	var entry: Dictionary = _record(get_parent()).duplicate(true)
+	entry.erase("falling")
+	return entry
 
 
 func _record(world: Node) -> Dictionary:
@@ -350,6 +365,7 @@ func _record(world: Node) -> Dictionary:
 		"definition": _definition,
 		"wearing": _wearing.duplicate(),
 		"weight": body_weight_lb,
+		"sm": size_modifier,
 	}
 	if is_instance_valid(_body):
 		entry["body"] = _body.transform
@@ -384,6 +400,7 @@ func _rebuild(entry: Dictionary) -> void:
 	_definition = String(entry.get("definition", ""))
 	_wearing = (entry.get("wearing", []) as Array).duplicate()
 	body_weight_lb = float(entry.get("weight", 0.0))
+	size_modifier = int(entry.get("sm", 0))
 	var body: CharacterModel = _make_body() if entry.get("body") is Transform3D else null
 	if body:
 		_body = body

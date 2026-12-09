@@ -1,5 +1,6 @@
 extends PopupPanel
 
+@onready var open_button: Button = $VBoxContainer/Open
 @onready var use_button: Button = $VBoxContainer/Use
 @onready var pin_button: Button = $VBoxContainer/Pin
 @onready var equip_button: Button = $VBoxContainer/Equip
@@ -10,6 +11,7 @@ extends PopupPanel
 var target_item: Item = null
 
 func _ready() -> void:
+	open_button.pressed.connect(_on_open_pressed)
 	use_button.pressed.connect(_on_use_pressed)
 	pin_button.pressed.connect(_on_pin_pressed)
 	equip_button.pressed.connect(_on_equip_pressed)
@@ -23,6 +25,8 @@ func setup(item: Item) -> void:
 	var grid := item.owning_inventory()
 	var usable: bool = item.instance != null and item.instance.definition != null 			and item.instance.definition.use != null and grid != null 			and Item._usable_where(item)
 	use_button.visible = usable
+	# A carried crate or body that holds things opens (CarriedPanel).
+	open_button.visible = item.instance != null and item.instance.carried != null and item.instance.carried.contents != null
 	use_button.disabled = not ItemUse.can_use(_user(), item.instance) if usable else true
 	# Pinning needs no body: it is the shown member's hotbar, kept on the
 	# Character, so it works on the overworld too.
@@ -50,6 +54,13 @@ func _member() -> Character:
 func _user() -> Unit:
 	var member := _member()
 	return member.body if member else null
+
+
+func _on_open_pressed() -> void:
+	var sheet := get_tree().get_first_node_in_group("party_overview") as PartyOverview
+	if is_instance_valid(target_item) and sheet:
+		CarriedPanel.open(target_item.instance.carried, sheet, Vector2(position))
+	hide()
 
 
 func _on_use_pressed() -> void:

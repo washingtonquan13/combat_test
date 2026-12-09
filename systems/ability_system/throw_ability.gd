@@ -60,6 +60,8 @@ static func template() -> ThrowAbility:
 
 
 static func weight_of(item: ItemInstance) -> float:
+	if item.carried:
+		return item.carried.weight_lb
 	var gear: GearItem = item.gear_data
 	return gear.weight if gear and gear.weight > 0.0 else DEFAULT_WEIGHT
 
@@ -244,6 +246,12 @@ func launched(action: AbilityAction) -> void:
 		_launch_thing(action, thing)
 		return
 	if payload == null:
+		return
+	if payload.carried:
+		# Out of the bag as itself, at the thrower's feet, and thrown from there.
+		var put: Node3D = _take_one(thrower).carried.put_down(WorldManager.world_of(thrower), thrower.global_position)
+		if put:
+			_launch_thing(action, put)
 		return
 	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
 			thrower.global_position, thrower.rotation.y)

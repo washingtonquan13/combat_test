@@ -77,6 +77,10 @@ var instance: ItemInstance:
 		if instance:
 			instance.changed.connect(_on_instance_changed)
 			definition = instance.definition
+			# A carried crate or body has its own size (Carried.cells).
+			var cells: Vector2i = instance.size()
+			width = cells.x
+			height = cells.y
 		_on_instance_changed()
 
 ## The grid this widget's instance sits in, or null when it's shown in

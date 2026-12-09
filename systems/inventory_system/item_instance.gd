@@ -76,12 +76,19 @@ var gear_data: GearItem:
 	get: return definition as GearItem
 
 
+## The crate, barrel or body this copy is, when it is one carried in a
+## bag (Carried); its name and size in cells then come from there.
+var carried: Carried = null
+
+
 func _init(item_definition: ItemDefinition = null, stack: int = 1) -> void:
 	definition = item_definition
 	count = stack
 
 
 func size() -> Vector2i:
+	if carried:
+		return carried.cells
 	if not definition:
 		return Vector2i.ONE
 	return Vector2i(definition.width, definition.height)
@@ -249,6 +256,8 @@ func identify() -> void:
 ## Unidentified, only the base's name. Magic: "Sharp Iron Sword of the
 ## Hawk". Rare and unique: their own name (the tooltip adds the base).
 func display_name() -> String:
+	if carried:
+		return carried.label
 	if not definition:
 		return ""
 	if not identified:
@@ -305,6 +314,8 @@ func to_dict() -> Dictionary:
 		entry["sockets"] = sockets
 	if not runes.is_empty():
 		entry["runes"] = runes.map(func(r): return r.id)
+	if carried:
+		entry["carried"] = carried.to_dict()
 	return entry
 
 
@@ -332,6 +343,8 @@ static func from_dict(entry: Variant) -> ItemInstance:
 		var rune := ItemDatabase.find(id) as RuneItem
 		if rune:
 			item.runes.append(rune)
+	if entry.has("carried"):
+		item.carried = Carried.from_dict(entry["carried"])
 	return item
 
 
@@ -347,4 +360,6 @@ func copy() -> ItemInstance:
 	twin.sockets = sockets
 	twin.runes = runes.duplicate()
 	twin._shots_left = _shots_left
+	if carried:
+		twin.carried = Carried.from_dict(carried.to_dict())
 	return twin

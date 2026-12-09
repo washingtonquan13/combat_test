@@ -12,6 +12,9 @@ func wants_world() -> bool:
 
 func run() -> void:
 	var world: Node = _spawn_parent()
+	# Bodies left by earlier suites' fights are not this test's.
+	for old in _corpses(world):
+		old.free()
 	var unit: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
 	unit.definition = GOBLIN
 	world.add_child(unit)

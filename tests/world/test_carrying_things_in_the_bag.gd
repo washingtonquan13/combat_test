@@ -1,0 +1,114 @@
+extends AiTestCase
+## A crate or a body is picked up into the bag whole (Carried), keeps what
+## it holds through a save, and is put back in the world as itself.
+
+const CRATE: PackedScene = preload("res://systems/interaction_system/props/crate.tscn")
+const GOBLIN: UnitDefinition = preload("res://data/units/demons/goblin_rogue.tres")
+const SWORD: ItemDefinition = preload("res://data/items/iron_sword.tres")
+
+
+func wants_world() -> bool:
+	return true
+
+
+func run() -> void:
+	var world: Node = _spawn_parent()
+	var bag: ItemContainer = PartyManager.inventory
+	var ada: Unit = spawn_unit(&"player", 10, 10, 20, [melee()], Vector3(4, 0, 4))
+	var pick_up: InteractionOption = load(GroundItem.PICK_UP_PATH)
+
+	var crate: MovableProp = CRATE.instantiate()
+	world.add_child(crate)
+	crate.place_at(ada.global_position + Vector3(1.0, 0, 0))
+	var stash: StashComponent = StashComponent.find_on(crate)
+	if stash:
+		stash.roll_loot()
+		stash.put(ItemInstance.new(SWORD))
+	var held: int = stash._get_inventory().get_container().items().size() if stash else 0
+	check("a crate offers Pick up", crate.get_interactions(ada).has(pick_up))
+	pick_up.execute(ada, crate)
+	var item: ItemInstance = _carried_in(bag)
+	check("picked up, it is in the bag and out of the world", item != null and not crate.is_inside_tree())
+	if item == null:
+		return
+	check("as a 2x2 thing under its own name", item.size() == Vector2i(2, 2) and item.display_name() != "Carried thing")
+	check("holding what it held", held > 0 and item.carried.contents != null and item.carried.contents.items().size() == held)
+	check("it can't go inside itself", item.carried.holds(item.carried))
+
+	# Through a save of the bag.
+	var again: ItemInstance = ItemInstance.from_dict(str_to_var(var_to_str(item.to_dict())))
+	check("a save keeps it and what it holds", again.carried != null and again.size() == Vector2i(2, 2)
+			and again.carried.contents.items().size() == held)
+	bag.remove(item)
+	# Something put in it while it is carried goes down with it.
+	again.carried.contents.add(ItemInstance.new(SWORD))
+	held += 1
+
+	# Put down, from the saved copy: the same crate, saved with its area.
+	var spot: Vector3 = ada.global_position + Vector3(0, 0, 2.0)
+	var put: MovableProp = again.carried.put_down(world, spot) as MovableProp
+	var its: StashComponent = StashComponent.find_on(put) if put else null
+	check("put down, it is a crate again where it was put", put != null and put.scene_file_path == CRATE.resource_path
+			and Vector2(put.global_position.x - spot.x, put.global_position.z - spot.z).length() < 0.05)
+	check("with what it held", its != null and its._get_inventory().get_container().items().size() == held)
+	var saved: Array = str_to_var(var_to_str(MovableProp.records(world)))
+	check("the area records the crate that was put down", saved.size() == 1)
+	if put:
+		var was: Transform3D = put.transform
+		put.free()
+		MovableProp.restore(world, saved)
+		var back: Array = world.find_children("*", "MovableProp", true, false)
+		check("and brings it back where it stood", back.size() == 1 and back[0].placed and back[0].transform.is_equal_approx(was)
+				and StashComponent.find_on(back[0])._get_inventory().get_container().items().size() == held)
+		for prop in back:
+			prop.free()
+
+	# A body: 2x3 for a man-sized one, back with its body and what it held.
+	var unit: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
+	unit.definition = GOBLIN
+	world.add_child(unit)
+	unit.global_position = ada.global_position + Vector3(-1.0, 0, 0)
+	Corpse.leave(unit)
+	_spawned.append(unit)
+	var corpse: Corpse = null
+	for child in world.get_children():
+		if child is Corpse:
+			corpse = child
+	var frames := 0
+	while corpse and corpse.is_physics_processing() and frames < 400:
+		await get_tree().physics_frame
+		frames += 1
+	if StashComponent.find_on(corpse) == null:
+		corpse._hold([] as Array[ItemInstance])
+	StashComponent.find_on(corpse).put(ItemInstance.new(SWORD))
+	var corpse_held: int = StashComponent.find_on(corpse)._get_inventory().get_container().items().size()
+	# It fell where the ragdoll took it: stand by it.
+	ada.global_position = corpse.global_position + Vector3(0.8, 0, 0)
+	check("a body offers Pick up", corpse.get_interactions(ada).has(pick_up))
+	corpse.size_modifier = 1
+	check("a bigger body takes more room", Carried.of(corpse).cells == Vector2i(3, 5), str(Carried.of(corpse).cells))
+	corpse.size_modifier = 0
+	pick_up.execute(ada, corpse)
+	var body_item: ItemInstance = _carried_in(bag)
+	check("a man-sized body is carried as a 2x3 thing", body_item != null and body_item.size() == Vector2i(2, 3)
+			and body_item.carried.contents.items().size() == corpse_held,
+			"%s, holds %s of %d, corpse %s from ada" % [body_item.size() if body_item else "none",
+			body_item.carried.contents.items().size() if body_item and body_item.carried.contents else -1, corpse_held,
+			corpse.global_position - ada.global_position if is_instance_valid(corpse) else "gone"])
+	if body_item:
+		bag.remove(body_item)
+		var twin: ItemInstance = ItemInstance.from_dict(str_to_var(var_to_str(body_item.to_dict())))
+		var laid: Corpse = twin.carried.put_down_by(ada) as Corpse
+		check("put down, it is a body again with what it held", laid != null and laid.has_body()
+				and StashComponent.find_on(laid) != null
+				and StashComponent.find_on(laid)._get_inventory().get_container().items().size() == corpse_held)
+		if laid:
+			laid.free()
+	WorldManager.record_area_states()
+
+
+func _carried_in(bag: ItemContainer) -> ItemInstance:
+	for item in bag.items():
+		if item.carried:
+			return item
+	return null

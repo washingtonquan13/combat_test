@@ -23,7 +23,7 @@ const AFFIX_COLOR := Color(0.55, 0.65, 1.0)
 func show_item(item: ItemInstance) -> void:
 	_art_plate.visible = item.definition.icon != null
 	_art.texture = item.definition.icon
-	_art.custom_minimum_size = Vector2(item.definition.width, item.definition.height) * ART_CELL
+	_art.custom_minimum_size = Vector2(item.size()) * ART_CELL
 	_art_sockets.show_sockets(item, ART_CELL)
 	_name.text = item.display_name()
 	_name.add_theme_color_override("font_color", item.rarity_color())

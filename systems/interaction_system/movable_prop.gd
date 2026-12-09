@@ -51,10 +51,16 @@ const FLIGHT_MAX_TIME: float = 0.8
 signal landed
 
 @export var weight_lb: float = 10.0
+## The cells it takes up carried in a bag (Carried).
+@export var bag_size: Vector2i = Vector2i(2, 2)
 
 ## True while it is in the air after a drop; it can't be picked up
 ## again until it lands.
+const STATE_ID: StringName = &"placed_props"
+
 var in_flight: bool = false
+## Put down out of a bag, so not one the area authored: saved by records().
+var placed: bool = false
 
 ## Where the flight in progress will set it down (global), so a save taken
 ## mid-air records where it is going rather than a point in the air.
@@ -67,13 +73,38 @@ func _ready() -> void:
 	SightTags.mark_see_through(self)
 
 
-## Its own verbs, and Throw (ThrowInteraction) unless it is hidden.
+## Its own verbs, then Throw (ThrowInteraction) and Pick up
+## (PickUpInteraction, into the bag) unless it is hidden.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var result: Array[InteractionOption] = super(actor)
-	var throw: InteractionOption = load(GroundItem.THROW_PATH)
-	if not Hidden.conceals(self) and throw.is_available(actor, self):
-		result.append(throw)
+	if Hidden.conceals(self):
+		return result
+	for option: InteractionOption in [load(GroundItem.THROW_PATH), load(GroundItem.PICK_UP_PATH)]:
+		if option.is_available(actor, self):
+			result.append(option)
 	return result
+
+
+## Every prop in world that was put down out of a bag, as a list a save
+## can hold. The area did not author these, so its own walk never meets
+## them (WorldManager).
+static func records(world: Node) -> Array:
+	var list: Array = []
+	for prop: MovableProp in world.find_children("*", "MovableProp", true, false):
+		if prop.placed and not prop.is_queued_for_deletion():
+			var carried: Carried = Carried.of(prop)
+			if carried:
+				list.append(carried.to_dict())
+	return list
+
+
+## Puts records() back into a world just built.
+static func restore(world: Node, list: Array) -> void:
+	for entry in list:
+		var carried: Carried = Carried.from_dict(entry)
+		var prop: MovableProp = carried._make_prop() if carried else null
+		if prop:
+			world.add_child(prop, true)
 
 
 ## Why mover can't pick this up, or "" when they can.

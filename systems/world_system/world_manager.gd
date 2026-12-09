@@ -778,6 +778,9 @@ func _enter_world(scene: PackedScene, spawn_point_name: StringName, area: AreaDe
 		var piles: Variant = AreaState.stored_state(area.id, LootPile.STATE_ID)
 		if piles is Dictionary:
 			LootPile.restore(world, piles.get("piles", []))
+		var placed: Variant = AreaState.stored_state(area.id, MovableProp.STATE_ID)
+		if placed is Dictionary:
+			MovableProp.restore(world, placed.get("props", []))
 
 	var resident := ResidentWorld.new()
 	resident.name = "Resident_%s" % (area.id if area else &"anonymous")
@@ -834,6 +837,8 @@ func _capture_area_state(resident: ResidentWorld, skip_party: bool = false) -> v
 	# Corpses the same way, and for the same reason.
 	AreaState.store_state(resident.area.id, Corpse.STATE_ID, {"corpses": Corpse.records(resident.world)})
 	AreaState.store_state(resident.area.id, LootPile.STATE_ID, {"piles": LootPile.records(resident.world)})
+	# Crates and barrels put down out of the bag: the area never authored them.
+	AreaState.store_state(resident.area.id, MovableProp.STATE_ID, {"props": MovableProp.records(resident.world)})
 
 
 ## What a persistent node records: its own save_state() if it has one.

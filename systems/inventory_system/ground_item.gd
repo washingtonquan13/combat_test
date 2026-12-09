@@ -18,7 +18,11 @@ extends Node3D
 ## Saved with its area, though it is spawned: WorldManager keeps every
 ## area's ground items as one list (records / restore) under STATE_ID.
 
-const PICK_UP: InteractionOption = preload("res://data/interactions/pick_up.tres")
+const PICK_UP_PATH: String = "res://data/interactions/pick_up.tres"
+## Loaded, not preloaded: PickUpInteraction names MovableProp and Corpse,
+## which name this class, so a preload here closes a cycle.
+static var PICK_UP: InteractionOption:
+	get: return load(PICK_UP_PATH)
 ## The AreaState entity id an area's ground items are stored under.
 ## load(), not preload: ThrowInteraction names GroundItem back.
 const THROW_PATH: String = "res://data/interactions/throw.tres"
@@ -36,7 +40,7 @@ const SACK_COLOR: Color = Color(0.55, 0.43, 0.28)
 signal landed
 
 var instance: ItemInstance
-var interactions: Array[InteractionOption] = [PICK_UP]
+var interactions: Array[InteractionOption] = [load(PICK_UP_PATH)]
 
 ## Being moved to a new spot now (fly_to); saved as already there.
 var in_flight: bool = false
@@ -66,6 +70,10 @@ static func spawn(item: ItemInstance, world: Node, at: Vector3, yaw: float = 0.0
 ## Drops `item` by `unit`'s feet. Each one lands a step further round
 ## them than the last.
 static func drop_at_feet(item: ItemInstance, unit: Unit) -> GroundItem:
+	if item.carried:
+		# A crate or a body goes back as itself, not as an item lying there.
+		item.carried.put_down_by(unit)
+		return null
 	var world: Node = WorldManager.world_of(unit)
 	var already: int = 0
 	for child in world.get_children():
@@ -103,6 +111,8 @@ static func ray_past_units(space: PhysicsDirectSpaceState3D, query: PhysicsRayQu
 ## What `item` looks like lying down: a weapon's own model on its side,
 ## a sack for anything else.
 static func make_visual(item: ItemInstance) -> Node3D:
+	if item.carried:
+		return item.carried.make_visual()
 	var gear: GearItem = item.gear_data
 	if gear and gear.weapon_data and gear.weapon_data.model_scene:
 		var model: Node3D = gear.weapon_data.model_scene.instantiate()
