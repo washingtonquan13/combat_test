@@ -568,6 +568,10 @@ func _excluded_units() -> Array[RID]:
 	for body in get_tree().get_nodes_in_group(WallCutaway.GROUP):
 		if body is CollisionObject3D:
 			excluded.append(body.get_rid())
+	# Nor does a prop that is flying or tumbling past.
+	for body in get_tree().get_nodes_in_group(MovableProp.MOVING_GROUP):
+		if body is CollisionObject3D:
+			excluded.append(body.get_rid())
 	return excluded
 
 

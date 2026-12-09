@@ -50,11 +50,14 @@ const THROW_TABLE: Array = [
 
 const METRES_PER_YARD: float = 0.9144
 
+## The physics bodies of props that are moving (_let_go).
+const MOVING_GROUP: StringName = &"moving_prop_bodies"
+
 ## The flight's peak above the straight line between its ends: a floor,
 ## plus a share of the distance, capped so a long toss stays readable.
-const ARC_MIN_HEIGHT: float = 0.6
-const ARC_HEIGHT_PER_METRE: float = 0.25
-const ARC_MAX_HEIGHT: float = 3.0
+const ARC_MIN_HEIGHT: float = 0.3
+const ARC_HEIGHT_PER_METRE: float = 0.1
+const ARC_MAX_HEIGHT: float = 1.5
 
 ## Flight time: a floor, plus this much per metre, capped.
 ## Thrown with no rotation to arrive in, it turns over forwards this
@@ -398,6 +401,8 @@ func _let_go(velocity: Vector3, spin: Vector3, was: AABB, thrown: bool = false) 
 	body.global_transform = Transform3D(global_basis.orthonormalized(), global_position)
 	body.linear_velocity = velocity if thrown else velocity.limit_length(MAX_SPEED)
 	body.angular_velocity = spin.limit_length(MAX_SPIN)
+	# A prop in flight or tumbling never moves the camera (CRPGCamera).
+	body.add_to_group(MOVING_GROUP)
 	_tumble = body
 	_still = 0.0
 	_from_y = global_position.y
