@@ -436,6 +436,20 @@ const OAK := {"r0": [0.032, 0.1], "fork": [0.15, 0.22], "lean": [0.02, 0.07], "w
 		"crown_y": 0.5, "limbs": [5, 7], "lead": [0.3, 0.55], "tilt": [0.95, 1.25], "card": 0.1, "gnarl": 2.2, "far": [3, 0.55]}
 
 
+# The landmark tree: one stands where a dozen small ones did. A trunk wider
+# than a person that leans and bends on its way to a fork above head height,
+# a few heavy limbs, and a closed crown of large clusters wider than tall.
+#   bend    the trunk's S-bend, in trunk radii
+#   gap     how close leaf clusters sit, in cards (see _gap)
+const ELDER := {"r0": [0.048, 0.12], "fork": [0.36, 0.44], "lean": [0.34, 0.5], "wide": [0.46, 0.56],
+		"crown_y": 0.62, "limbs": [5, 6], "lead": [0.2, 0.45], "tilt": [0.8, 1.15], "card": 0.15, "gnarl": 2.0, "far": [3, 0.55],
+		"bend": 0.4, "gap": 0.2}
+
+
+func elder(seed: int, height: float, detail := 1.0) -> Array:
+	return _broadleaf(seed, height, detail, ELDER)
+
+
 func broadleaf(seed: int, height: float, detail := 1.0) -> Array:
 	# A trunk that forks into limbs, each limb branching recursively into an
 	# ellipsoid crown; twigs carry the leaf cards. Returns [bark, leaf] like
@@ -460,7 +474,7 @@ func _broadleaf(seed: int, height: float, detail: float, shape: Dictionary) -> A
 	_tube_max = 2 if detail >= 1.0 else 1
 	_leaf_l = clampf(height * 0.1, 0.65, 1.2) / sqrt(detail)
 	_card_l = height * shape.card / pow(detail, shape.far[1])
-	_gap = 0.3
+	_gap = shape.get("gap", 0.3)
 	_cand = []
 	var bark := Surf.new()
 	var leaf := Surf.new()
@@ -471,6 +485,8 @@ func _broadleaf(seed: int, height: float, detail: float, shape: Dictionary) -> A
 	# and its collision cylinder.
 	var lean := _h_dir(rng.randf() * TAU) * rng.randf_range(shape.lean[0], shape.lean[1])
 	var top := Vector3(lean.x * fork, fork, lean.z * fork)
+	# The S-bend: sideways to the lean, nothing at the root or the fork.
+	var bend: Vector3 = Vector3(-lean.z, 0.0, lean.x).normalized() * r0 * float(shape.get("bend", 0.0))
 	var wide := height * rng.randf_range(shape.wide[0], shape.wide[1])
 	_cr = Vector3(wide, (height - fork) * shape.crown_y, wide * rng.randf_range(0.85, 1.15))
 	_cc = Vector3(top.x, height - _cr.y, top.z)
@@ -484,7 +500,7 @@ func _broadleaf(seed: int, height: float, detail: float, shape: Dictionary) -> A
 	var y := r0 * ROOT_JOIN
 	while true:
 		var f := clampf(y / fork, 0.0, 1.0)
-		pts.append(Vector3(top.x * f * f, top.y * f, top.z * f * f))
+		pts.append(Vector3(top.x * f * f, top.y * f, top.z * f * f) + bend * sin(TAU * f) * smoothstep(0.0, 0.3, f))
 		radii.append(r0 * lerpf(1.0, 0.8, f))
 		flare.append(_flare(y, r0) * 1.1)
 		if y >= fork:

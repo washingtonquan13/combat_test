@@ -4,7 +4,7 @@ extends "res://tools/quarry/grass_bench.gd"
 ## windowed on the Forward+ build:
 ##   godot --path <project> res://tools/quarry/dress_snap.tscn -- <out_dir>
 
-const KINDS := ["rock_moss_set_01", "rock_moss_set_02", "rock_face", "rock_07", "rock_09", "coast_rocks"]
+const KINDS := ["gen_elder_0_near", "gen_elder_1_near", "gen_elder_2_near", "rock_moss_set_01", "rock_moss_set_02", "rock_face", "rock_07", "rock_09", "coast_rocks"]
 ## Name, distance, pitch.
 const VIEWS := [["game", 14.0, 50.0], ["close", 5.0, 16.0]]
 
@@ -50,8 +50,8 @@ func _run() -> void:
 		var tree := k.begins_with("gen_")
 		var p: Vector3 = spots[k][0]
 		for v in VIEWS:
-			var dist: float = v[1] * (2.0 if tree else 1.0)
-			var focus := p + Vector3(0, 3.0 if tree else 0.3, 0)
+			var dist: float = v[1] * ((3.2 if v[0] == "game" else 6.5) if tree else 1.0)
+			var focus := p + Vector3(0, 8.0 if tree else 0.3, 0)
 			var pitch := deg_to_rad(v[2])
 			cam.position = focus + Vector3(0.0, sin(pitch), cos(pitch)) * dist
 			cam.look_at(focus, Vector3.UP)

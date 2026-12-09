@@ -22,9 +22,11 @@ uniform float moss_amount = 1.0;
 
 varying float above_ground;
 varying vec3 world_n;
+varying vec3 rest_p;
 
 void vertex() {
 	above_ground = VERTEX.y * length(MODEL_MATRIX[1].xyz);
+	rest_p = VERTEX;
 	world_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	VERTEX = tree_wind(VERTEX, UV2, COLOR.a, MODEL_MATRIX, TIME);
 }
@@ -51,8 +53,12 @@ void fragment() {
 	float low = 1.0 - smoothstep(0.1, 2.0, above_ground);
 	float m = max(up * 0.8, side * mix(0.3, 0.85, low)) * mix(0.4, 1.0, low) + low * 0.2;
 	// Patches a hand or two across, so it grows in clumps, not a coat of paint.
-	float patches = vnoise(UV * 3.0) * 0.65 + vnoise(UV * 9.0) * 0.35;
-	m = smoothstep(0.5, 0.8, m * moss_amount + (patches - 0.5) * 0.7 + furrow * 0.3);
+	// Laid out in the tree's own space: a root's top has next to no UV spread.
+	vec2 pp = rest_p.xz + rest_p.y * vec2(0.7, 0.4);
+	float patches = vnoise(pp * 1.6) * 0.65 + vnoise(pp * 5.0) * 0.35;
+	// Never a full coat, however well placed: the patches decide, so bark shows
+	// between them even on a root's flat top.
+	m = smoothstep(0.5, 0.8, min(m * moss_amount, 0.5) + (patches - 0.5) * 0.9 + furrow * 0.12);
 
 	vec3 moss = mix(moss_dark, moss_light, smoothstep(0.05, 0.3, lum) * 0.6 + vnoise(UV * 23.0) * 0.4);
 	vec3 c = mix(bark * tint, moss, m);

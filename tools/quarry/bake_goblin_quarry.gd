@@ -3189,8 +3189,8 @@ func _camp_people() -> Array[String]:
 
 # ---------------------------------------------------------------- trees
 
-const TREE_SHADE := {"fir": 3.2, "firm": 2.4, "isle": 2.3, "sap": 0.0}
-const TREE_TRUNK := {"fir": 0.32, "firm": 0.13, "isle": 0.16, "sap": 0.0}
+const TREE_SHADE := {"fir": 3.2, "firm": 2.4, "isle": 2.3, "sap": 0.0, "elder": 10.5}
+const TREE_TRUNK := {"fir": 0.32, "firm": 0.13, "isle": 0.16, "sap": 0.0, "elder": 1.0}
 
 
 func _bank_point(pond_share: float, near: Vector2, far: Vector2) -> Vector2:
@@ -3201,120 +3201,33 @@ func _bank_point(pond_share: float, near: Vector2, far: Vector2) -> Vector2:
 	return _along(STREAM, _trng.randf() * _stream_len) + Vector2.from_angle(_trng.randf() * TAU) * _trng.randf_range(near.y, far.y)
 
 
-## The firs and broadleaves are cut (12-09) until the trees are rebuilt: none
-## are planned, so no canopy thins the grass and no understory grows.
-const TREES := false
+## The quarry's trees are a few landmarks (12-09), not a wood: the fir
+## treeline, the mixed clumps and the saplings are cut. Each elder stands
+## alone with open ground round it, well off the roads, the pit and the camp.
+const TREES := true
+const ELDERS := 6
+const ELDER_GAP := 44.0
 
 
 func _plan_trees() -> void:
 	if not TREES:
 		return
-	# A dark fir treeline on the hills closes the map; inside the valley,
-	# clumps of three to eight with open clearings between them for fights;
-	# a few trees lean over the water.
 	_trng.seed = 5
 	var t0 := Time.get_ticks_msec()
-	var tries := 0
-	# Out past the steep bank too: the bank itself is a rock face trees can't
-	# stand on, so the treeline carries on along the hilltops above it.
-	while tries < 32000:
-		tries += 1
-		var x := _trng.randf_range(X0 + 1.0, X1 - 1.0)
-		var z := _trng.randf_range(Z0 + 1.0, Z1 - 1.0)
-		var v := _valley_d(x, z)
-		if v < 2.0 or v > 20.0 or _pit_d(x, z) < 3.0 or _water_at(x, z).y < 2.0 or not _clear(x, z, 1.0):
-			continue
-		var deep := smoothstep(2.0, 9.0, v)
-		if _trng.randf() > lerpf(0.5, 1.0, deep):
-			continue
-		# Tall firs behind, the cheaper young ones packed in front of them.
-		if _trng.randf() < lerpf(0.25, 0.55, deep):
-			_try_tree(Vector2(x, z), "fir", 4.6, _trng.randf_range(0.7, 1.0))
-		else:
-			_try_tree(Vector2(x, z), "firm", 2.8, _trng.randf_range(0.8, 1.2))
-
 	var clumps: Array[Vector2] = []
-	tries = 0
-	while clumps.size() < 20 and tries < 6000:
+	var tries := 0
+	# The first leans out over the pond's bank.
+	while _trees.is_empty() and tries < 400:
 		tries += 1
-		var c := Vector2(_trng.randf_range(-34.0, 90.0), _trng.randf_range(-80.0, 62.0))
-		if _valley_d(c.x, c.y) > 0.0 or _pit_d(c.x, c.y) < 5.0 or not _clear(c.x, c.y, 3.0) or _camp_sdf(c.x, c.y) < 8.0:
-			continue
-		if _rect_sdf(c.x, c.y, 0.0, 30.0, 20.0, 16.0) < 2.0 or _line_dist(c, ROAD) < 6.0 or _n_at(c.x, c.y).y < 0.85:
-			continue
-		if _line_dist(c, SADDLE_ROAD) < 6.0 or _line_dist(c, CAMP_ROAD) < 6.0 or _line_dist(c, TOWN_PATH) < 5.0:
-			continue
-		var crowded := false
-		for o: Vector2 in clumps:
-			crowded = crowded or o.distance_to(c) < 19.0
-		if crowded:
-			continue
-		clumps.append(c)
-		var want := _trng.randi_range(3, 8)
-		var got := 0
-		for k in 30:
-			if got >= want:
-				break
-			var p := c + Vector2.from_angle(_trng.randf() * TAU) * _trng.randf_range(0.0, 2.0 + want * 0.6)
-			var roll := _trng.randf()
-			var kind := "fir"
-			var size := _trng.randf_range(0.5, 0.68)
-			if roll < 0.5:
-				kind = "isle"
-				size = _trng.randf_range(1.0, 1.5)
-			elif roll < 0.82:
-				kind = "firm"
-				size = _trng.randf_range(0.7, 1.0)
-			if _try_tree(p, kind, 2.4, size, 1.2):
-				got += 1
-
-	# Leaning over the pond and the stream.
-	var banked := 0
+		var p := POND + Vector2.from_angle(_trng.randf() * TAU) * _trng.randf_range(9.0, 13.0)
+		if _elder_site(p):
+			_try_tree(p, "elder", ELDER_GAP, _trng.randf_range(0.9, 1.1), 2.0, (POND - p).normalized() * 0.05)
 	tries = 0
-	while banked < 9 and tries < 2000:
+	while _trees.size() < ELDERS and tries < 8000:
 		tries += 1
-		var p := _bank_point(0.5, Vector2(5.0, 1.5), Vector2(11.0, 4.0))
-		var w := _water_at(p.x, p.y).y
-		if w < 1.0 or w > 3.0:
-			continue
-		var s := _line_param(p, STREAM)
-		var to := _along(STREAM, s.y) - p
-		if _pond_d(p.x, p.y) < s.x - _stream_hw(s.y):
-			to = POND - p
-		if _try_tree(p, "isle", 2.6, _trng.randf_range(1.1, 1.6), 1.0, to.normalized() * _trng.randf_range(0.08, 0.16)):
-			banked += 1
-
-	# Firs along the ridge's crest, thinning toward the saddle.
-	var crest := 0
-	tries = 0
-	while crest < 26 and tries < 1500:
-		tries += 1
-		var z := _trng.randf_range(-66.0, 12.0)
-		var p := Vector2(_ridge_x(z) + _trng.randf_range(-3.5, 3.5), z)
-		if _line_dist(p, SADDLE_ROAD) < 9.0 or _trng.randf() > smoothstep(4.0, 14.0, absf(z - SADDLE_Z)):
-			continue
-		if _trng.randf() < 0.45:
-			crest += int(_try_tree(p, "fir", 4.0, _trng.randf_range(0.7, 1.0)))
-		else:
-			crest += int(_try_tree(p, "firm", 2.6, _trng.randf_range(0.8, 1.2)))
-
-	# Saplings at the clumps' and the treeline's edges.
-	var saps := 0
-	tries = 0
-	while saps < 130 and tries < 9000:
-		tries += 1
-		var x := _trng.randf_range(-44.0, 100.0)
-		var z := _trng.randf_range(-100.0, 72.0)
-		var v := _valley_d(x, z)
-		var near_clump := false
-		for c: Vector2 in clumps:
-			near_clump = near_clump or c.distance_to(Vector2(x, z)) < 9.0
-		if not (near_clump or (v > -2.0 and v < 6.0)):
-			continue
-		if _pit_d(x, z) < 1.5 or not _clear(x, z, 0.6) or _n_at(x, z).y < 0.8:
-			continue
-		if _try_tree(Vector2(x, z), "sap", 1.3, _trng.randf_range(0.9, 1.8), 0.0):
-			saps += 1
+		var p := Vector2(_trng.randf_range(X0 + 8.0, X1 - 8.0), _trng.randf_range(Z0 + 8.0, Z1 - 8.0))
+		if _elder_site(p):
+			_try_tree(p, "elder", ELDER_GAP, _trng.randf_range(0.85, 1.15), 2.0)
 
 	# How shaded the floor is, so the grass thins under the trees.
 	_cnx = int((X1 - X0) / CAN) + 2
@@ -3337,6 +3250,24 @@ func _plan_trees() -> void:
 	for t: Dictionary in _trees:
 		counts[t.kind] = counts.get(t.kind, 0) + 1
 	print("trees: %s, %d clumps, %d spots on bad footing, in %d ms" % [counts, clumps.size(), _unfooted, Time.get_ticks_msec() - t0])
+
+
+func _elder_site(p: Vector2) -> bool:
+	# Flat ground, in the valley or on the near hills, with nothing built or walked within a crown's reach.
+	if _valley_d(p.x, p.y) > 14.0 or _pit_d(p.x, p.y) < 8.0 or _camp_sdf(p.x, p.y) < 12.0 or _n_at(p.x, p.y).y < 0.9:
+		return false
+	if _rect_sdf(p.x, p.y, 0.0, 30.0, 20.0, 16.0) < 6.0:
+		return false
+	for road: Array in [ROAD, SADDLE_ROAD, CAMP_ROAD, TOWN_PATH]:
+		if _line_dist(p, road) < 7.0:
+			return false
+	# Room for the crown: no cliff rising into it or falling away under it.
+	var y0 := _gy(p.x, p.y)
+	for k in 12:
+		var q := p + Vector2.from_angle(TAU * k / 12.0) * 10.0
+		if absf(_gy(q.x, q.y) - y0) > 2.5:
+			return false
+	return true
 
 
 func _try_tree(p: Vector2, kind: String, gap: float, size: float, trunk := 1.0, lean := Vector2.ZERO) -> bool:
@@ -3420,7 +3351,7 @@ func _add_trunk(at: Vector3, radius: float) -> void:
 # Each kind: the height it's generated at (placement scales it by `size`) and
 # how many variants.
 const FIR_GEN := {"fir": [17.0, 4], "firm": [8.0, 3]}
-const BROAD_GEN := {"isle": [6.0, 4]}
+const BROAD_GEN := {"isle": [6.0, 4], "elder": [19.0, 3]}
 const BUSH_GEN := [1.5, 5]
 const FERN_GEN := [0.6, 5]
 
@@ -3527,7 +3458,12 @@ func _gen_trees() -> Dictionary:
 	var bark: Material = gen.bark_material(load(tex + "bark_diff_2k.jpg"), load(tex + "bark_nor_gl_2k.jpg"))
 	var out := {}
 	var seed := 7100
+	var used := {}
+	for t: Dictionary in _trees:
+		used[t.kind] = true
 	for kind: String in FIR_GEN:
+		if not used.has(kind):
+			continue
 		var h: float = FIR_GEN[kind][0]
 		out[kind] = []
 		for v in int(FIR_GEN[kind][1]):
@@ -3545,12 +3481,16 @@ func _gen_trees() -> Dictionary:
 	leaf = mats[1]
 	seed = 7200
 	for kind: String in BROAD_GEN:
+		if not used.has(kind):
+			continue
 		var h: float = BROAD_GEN[kind][0]
 		out[kind] = []
 		for v in int(BROAD_GEN[kind][1]):
 			var pair := []
 			for lod in 2:
-				var m: ArrayMesh = gen.mesh(gen.broadleaf(seed, h, 1.0 if lod == 0 else 0.4), bark, leaf)
+				var detail := 1.0 if lod == 0 else 0.4
+				var parts: Array = gen.elder(seed, h, detail) if kind == "elder" else gen.broadleaf(seed, h, detail)
+				var m: ArrayMesh = gen.mesh(parts, bark, leaf)
 				var path := OUT + "meshes/gen_%s_%d_%s.res" % [kind, v, "near" if lod == 0 else "far"]
 				ResourceSaver.save(m, path, ResourceSaver.FLAG_CHANGE_PATH | ResourceSaver.FLAG_COMPRESS)
 				m.take_over_path(path)
@@ -3602,8 +3542,10 @@ func _dress_trees() -> void:
 			_add(r, _xf_tree(Vector3(p.x, _gy(p.x, p.y) - 0.04, p.y), t.yaw, size * (1.3 if t.kind == "fir" else 0.7), Vector2.ZERO), true, false, 40.0)
 		if _valley_d(p.x, p.y) > 10.0:
 			continue
-		for k in _trng.randi_range(2, 5):
-			var q := p + Vector2.from_angle(_trng.randf() * TAU) * _trng.randf_range(0.8, 3.2)
+		# An elder's roots run three metres out; its plants grow beyond them.
+		var elder: bool = t.kind == "elder"
+		for k in _trng.randi_range(6, 10) if elder else _trng.randi_range(2, 5):
+			var q := p + Vector2.from_angle(_trng.randf() * TAU) * (_trng.randf_range(3.0, 8.0) if elder else _trng.randf_range(0.8, 3.2))
 			if not _clear(q.x, q.y, 0.15) or _n_at(q.x, q.y).y < 0.72:
 				continue
 			var g := _ground_at(q.x, q.y)
