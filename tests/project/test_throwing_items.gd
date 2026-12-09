@@ -130,13 +130,22 @@ func run() -> void:
 	var picked: ThrowAbility = AbilityManager.armed_ability as ThrowAbility
 	check("a click on the crate while picking arms Throw with it", picked != null and picked.thing == crate)
 	AbilityManager.disarm()
+	# Physics carries it, turning over: its middle first touches down
+	# where it was aimed, give or take its own size.
+	var touched: Array[Vector3] = []
+	crate.landed.connect(func() -> void: touched.append(crate.grid_aabb().get_center()), CONNECT_ONE_SHOT)
 	await ada.use_ability(heave, aim + Vector3(0, 0, -4))
-	for _frame in 120:
+	for _frame in 600:
+		if not touched.is_empty():
+			break
+		await ada.get_tree().physics_frame
+	check("thrown, physics brings it down where it was aimed", not touched.is_empty()
+			and Vector2(touched[0].x - aim.x, touched[0].z - (aim.z - 4)).length() < 0.5,
+			"%s, aimed at %s" % [touched, aim + Vector3(0, 0, -4)])
+	for _frame in 600:
 		if not crate.in_flight:
 			break
-		await ada.get_tree().process_frame
-	check("it flies itself to where it was aimed", Vector2(crate.global_position.x - aim.x,
-			crate.global_position.z - (aim.z - 4)).length() < 0.1, str(crate.global_position))
+		await ada.get_tree().physics_frame
 	# A thrown crate takes what it deals, and a long drop hurts it.
 	var wood: Breakable = Breakable.of(crate)
 	wood.max_hp = 200

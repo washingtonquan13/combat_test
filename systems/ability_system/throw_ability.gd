@@ -315,7 +315,10 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 		prop.landed.connect(_strike_thrown.bind(prop, thrower, bonus), CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		if is_instance_valid(prop) and not prop.in_flight:
-			prop.fly_to(at)
+			if prop is MovableProp:
+				prop.fly_to(at, null, thrower)
+			else:
+				prop.fly_to(at)
 	if action.is_released():
 		leave.call()
 	else:

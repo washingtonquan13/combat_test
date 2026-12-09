@@ -19,8 +19,9 @@ extends Node3D
 ## units).
 ##
 ## A line arcs from the prop to the ghost along MovableProp.arc_point(),
-## the path a drop flies it along, in the indicator colours: white where
-## it may go, red where not.
+## the curve a drop throws it along, in the indicator colours: white where
+## it may go, red where not. The line stops at the first thing in the way
+## (_blocked_at), which is where the throw would hit.
 ##
 ## The wheel turns it (turn()): the ghost, the fit and the landing all
 ## use the turned rotation, and the prop turns to it on the way.
@@ -137,8 +138,28 @@ func _draw_arc() -> void:
 	var middle: Vector3 = prop.global_basis * _local_middle()
 	var points := PackedVector3Array()
 	for i in range(ARC_SEGMENTS + 1):
-		points.append(MovableProp.arc_point(from, to, float(i) / ARC_SEGMENTS) + middle)
+		var next: Vector3 = MovableProp.arc_point(from, to, float(i) / ARC_SEGMENTS) + middle
+		if i > 0:
+			var hit = _blocked_at(points[points.size() - 1], next)
+			if hit is Vector3:
+				points.append(hit)
+				break
+		points.append(next)
 	_arc.show_line(points, IndicatorPalette.OK if valid else IndicatorPalette.BLOCKED)
+
+
+## Where the straight piece a..b of the flight first meets something
+## solid other than the prop and its mover, or null when it is clear.
+func _blocked_at(a: Vector3, b: Vector3):
+	var query := PhysicsRayQueryParameters3D.create(a, b, collision_mask)
+	var exclude: Array[RID] = []
+	if prop is CollisionObject3D:
+		exclude.append((prop as CollisionObject3D).get_rid())
+	if is_instance_valid(mover):
+		exclude.append(mover.get_rid())
+	query.exclude = exclude
+	var hit: Dictionary = prop.get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.position if not hit.is_empty() else null
 
 
 func _local_middle() -> Vector3:
@@ -178,7 +199,10 @@ func drop() -> bool:
 	if not valid or point == null or not is_instance_valid(prop):
 		return false
 	var at: Vector3 = point
-	prop.fly_to(at, prop.turned_basis(yaw))
+	if prop is MovableProp:
+		prop.fly_to(at, prop.turned_basis(yaw), mover)
+	else:
+		prop.fly_to(at, prop.turned_basis(yaw))
 	_gesture_toward(at)
 	return true
 

@@ -122,7 +122,7 @@ func run() -> void:
 
 
 ## A body is dragged like a movable prop: the ghost is the body, and it
-## lands where the ghost was, turned as the ghost was.
+## is thrown to where the ghost was.
 func _a_body_is_dragged(world: Node, corpse: Corpse, ada: Unit) -> void:
 	ada.global_position = corpse.global_position + Vector3(0.8, 0, 0)
 	var weight: float = corpse.body_weight_lb
@@ -138,21 +138,16 @@ func _a_body_is_dragged(world: Node, corpse: Corpse, ada: Unit) -> void:
 	check("its ghost is the body, where the cursor is", drag.valid
 			and drag.find_children("*", "Skeleton3D", true, false).size() > 0
 			and drag.global_position.is_equal_approx(to))
-	var turned: Basis = drag.global_basis
 	var dropped: bool = drag.drop()
 	drag.free()
+	# It is thrown there limp, so it comes to rest near the spot, not on it.
 	var frames := 0
-	while corpse.in_flight and frames < 400:
+	while (corpse.in_flight or corpse.is_physics_processing()) and frames < 900:
 		await get_tree().physics_frame
 		frames += 1
-	check("dropped, it lands there turned as the ghost was", dropped and not corpse.in_flight
-			and corpse.global_position.distance_to(to) < 0.05
-			and corpse.global_basis.is_equal_approx(turned),
+	check("dropped, it is thrown there and comes to rest by the spot", dropped and not corpse.in_flight
+			and corpse.global_position.distance_to(to) < 0.75,
 			"%s from the spot" % (corpse.global_position - to))
-	frames = 0
-	while corpse.is_physics_processing() and frames < 400:
-		await get_tree().physics_frame
-		frames += 1
 	corpse.body_weight_lb = weight
 
 

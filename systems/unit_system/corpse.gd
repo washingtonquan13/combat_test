@@ -94,7 +94,6 @@ const STATE_ID: StringName = &"corpses"
 ## Loaded on use, as GroundItem does: the option names this script.
 const THROW_PATH: String = "res://data/interactions/throw.tres"
 ## How fast a thrown body is still going along the ground as it lands, m/s.
-const LAND_PUSH: float = 2.0
 
 ## A thrown corpse has come down (fly_to).
 signal landed
@@ -245,9 +244,12 @@ func drag_ghost() -> Node3D:
 	return lying
 
 
-## Carries it to point along the arc a thrown prop takes (MovableProp),
-## stiff as it lay and turning to basis if one is given; landing, it goes
-## limp again and emits landed.
+## Throws it to come down on point, limp from the moment it leaves: the
+## ragdoll is let go at the velocity a thrown prop gets
+## (MovableProp.launch_velocity), turning toward basis if one is given,
+## and nothing slows it until a part first touches something
+## (_touch_down), which emits landed. A body with no ragdoll is carried
+## along the same curve stiff as it lay.
 func fly_to(point: Vector3, basis = null) -> void:
 	if in_flight or not is_inside_tree() or not _parts.is_empty():
 		return
@@ -255,21 +257,49 @@ func fly_to(point: Vector3, basis = null) -> void:
 		_pick.queue_free()
 	_pick = null
 	var start: Vector3 = global_position
-	var from_turn: Quaternion = global_basis.get_rotation_quaternion()
-	var to_turn: Quaternion = (basis as Basis).get_rotation_quaternion() if basis is Basis else from_turn
+	var to_turn: Basis = basis if basis is Basis else global_basis
 	_landing = point
 	in_flight = true
+	if fall_again(Vector3.ZERO, true):
+		# Aimed from the middle of the body as it lies, not the corpse's
+		# own origin, which may be off to one side of it.
+		var middle := Vector3.ZERO
+		for made in _parts:
+			middle += made.rigid.global_position
+		middle /= _parts.size()
+		var to := Vector3(point.x, point.y + middle.y - start.y, point.z)
+		var spin: Vector3 = MovableProp.turn_rate(global_basis, to_turn, MovableProp.launch_time(middle, to))
+		var push: Vector3 = MovableProp.launch_velocity(middle, to) + MovableProp.step_lift()
+		for made in _parts:
+			made.rigid.linear_velocity = push + spin.cross(made.rigid.global_position - middle)
+			made.rigid.angular_velocity = spin
+		return
+	var seconds: float = MovableProp.launch_time(start, point)
+	var velocity: Vector3 = MovableProp.launch_velocity(start, point)
+	var from_turn: Quaternion = global_basis.get_rotation_quaternion()
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
-		global_transform = Transform3D(Basis(from_turn.slerp(to_turn, t)), MovableProp.arc_point(start, point, t)),
-		0.0, 1.0, MovableProp.flight_time(start, point))
+		global_transform = Transform3D(Basis(from_turn.slerp(to_turn.get_rotation_quaternion(), t)),
+				MovableProp.launch_point(start, velocity, t * seconds)),
+		0.0, 1.0, seconds)
 	tween.tween_callback(func() -> void:
 		in_flight = false
-		global_transform = Transform3D(Basis(to_turn), point)
-		var along := Vector3(point.x - start.x, 0.0, point.z - start.z)
-		if not fall_again(along.normalized() * LAND_PUSH):
-			_make_pickable(_rest_points())
+		global_transform = Transform3D(to_turn, point)
+		_make_pickable(_rest_points())
 		landed.emit())
+
+
+## A thrown body's first touch: it is slowed like any falling body from
+## here on.
+func _touch_down() -> void:
+	in_flight = false
+	for made in _parts:
+		made.rigid.linear_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
+		made.rigid.angular_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
+		made.rigid.linear_damp = PART_LINEAR_DAMP
+		made.rigid.angular_damp = PART_ANGULAR_DAMP
+		made.rigid.contact_monitor = false
+	landed.emit()
 
 
 ## What unit drops: UnitDefinition.max_drops rolls at its level, each
@@ -627,9 +657,10 @@ func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
 
 
 ## Lets a lying corpse fall again from the pose it is in, pushed by push
-## (a velocity for the whole body, m/s). False for a body with no ragdoll,
-## which stays as it is.
-func fall_again(push: Vector3 = Vector3.ZERO) -> bool:
+## (a velocity for the whole body, m/s). `thrown`: nothing slows a part,
+## and each reports what it touches, until _touch_down. False for a body
+## with no ragdoll, which stays as it is.
+func fall_again(push: Vector3 = Vector3.ZERO, thrown: bool = false) -> bool:
 	var profile: RagdollProfile = (_body as CharacterModel).ragdoll if _body is CharacterModel else null
 	if profile == null or not is_inside_tree() or not _parts.is_empty():
 		return false
@@ -643,6 +674,13 @@ func fall_again(push: Vector3 = Vector3.ZERO) -> bool:
 		return false
 	for made in _parts:
 		made.rigid.linear_velocity = push
+		if thrown:
+			made.rigid.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+			made.rigid.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+			made.rigid.linear_damp = 0.0
+			made.rigid.angular_damp = 0.0
+			made.rigid.contact_monitor = true
+			made.rigid.max_contacts_reported = 1
 	return true
 
 
@@ -766,6 +804,15 @@ func _physics_process(delta: float) -> void:
 		return
 	_pose_from_parts()
 	_falling += delta
+	if in_flight:
+		# Thrown: its touches count once it has left the ground it lay on.
+		if _falling >= MovableProp.LAUNCH_GRACE:
+			for made in _parts:
+				if made.rigid.get_contact_count() > 0:
+					_touch_down()
+					break
+		if in_flight and _falling < MAX_FALL_SECONDS:
+			return
 	var resting := true
 	for made in _parts:
 		if made.rigid.linear_velocity.length() > SETTLE_SPEED or made.rigid.angular_velocity.length() > SETTLE_SPEED * 4.0:
@@ -794,6 +841,10 @@ func _pose_from_parts() -> void:
 ## the body staying where it lies.
 func _settle() -> void:
 	set_physics_process(false)
+	if in_flight:
+		# Thrown and never touched anything in MAX_FALL_SECONDS.
+		in_flight = false
+		landed.emit.call_deferred()
 	_pose_from_parts()
 	var points: PackedVector3Array = []
 	for made in _parts:

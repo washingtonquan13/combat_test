@@ -14,7 +14,7 @@ extends InteractableProp
 ## Still a StaticBody3D, so the navigation grid bakes it as an obstacle
 ## (and its top as somewhere to stand); moving it re-bakes the grid.
 ##
-## A drop doesn't teleport it: it flies there along arc_point(), the same
+## A drop doesn't teleport it: it is thrown there along arc_point(), the same
 ## curve PropDrag draws while it is held, so the line shows the path it
 ## will take.
 ##
@@ -57,11 +57,14 @@ const ARC_HEIGHT_PER_METRE: float = 0.25
 const ARC_MAX_HEIGHT: float = 3.0
 
 ## Flight time: a floor, plus this much per metre, capped.
-const FLIGHT_MIN_TIME: float = 0.3
-const FLIGHT_TIME_PER_METRE: float = 0.04
-const FLIGHT_MAX_TIME: float = 0.8
+## Thrown with no rotation to arrive in, it turns over forwards this
+## fast (radians a second).
+const THROW_TUMBLE: float = 2.0
+## A thrown one's touches don't count for this long after it leaves: it
+## starts out resting on the ground it is thrown from.
+const LAUNCH_GRACE: float = 0.1
 
-## A drop's flight (fly_to) has set it down.
+## A thrown one (fly_to) has touched something for the first time.
 signal landed
 ## It was moving by physics and no longer is: it lies still, or it left
 ## the world. A fight's turn waits on this (Encounter.end_turn).
@@ -119,8 +122,11 @@ var tweaks: Array = []
 ## Where the flight in progress will set it down (global), so a save taken
 ## mid-air records where it is going rather than a point in the air.
 var _landing: Transform3D
-## Flying a drop's arc (fly_to).
+## Thrown (fly_to) and not yet touched anything.
 var _arcing: bool = false
+## Seconds since it was thrown, and who threw it.
+var _air: float = 0.0
+var _thrower: Node3D = null
 
 ## The body that carries it while physics moves it (let_go), or null.
 var _tumble: RigidBody3D = null
@@ -153,6 +159,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_arcing = false
 	if _tumble:
 		_end_tumble()
 		stopped.emit()
@@ -270,31 +277,56 @@ func _world_root() -> Node:
 	return self
 
 
-## Sends it from where it is to rest on point along arc_point(), turning
-## to basis on the way if given, then lets go of it there (let_go, so the
-## grid re-bakes on landing, not on takeoff). Emits landed when it
-## arrives, then takes the fall if it came down far enough (_take_fall).
-func fly_to(point: Vector3, basis = null) -> void:
-	var start: Transform3D = global_transform
-	# Where the grid last saw it: by landing, the tween has moved it away.
+## Throws it from where it is to come down on point. It is let go to
+## physics (let_go) at launch_velocity(), so gravity alone carries it
+## there: nothing slows it and no speed limit holds it until it first
+## touches something. It turns to basis on the way if one is given, and
+## tumbles forwards (THROW_TUMBLE) if not. `by`, the thrower, can't be hit
+## until then. The first touch emits landed and takes the fall if it came
+## down far enough (_take_fall); after it, it slides, rolls and settles
+## like any prop physics is moving.
+func fly_to(point: Vector3, basis = null, by: Node3D = null) -> void:
+	if _tumble:
+		_end_tumble()
+	var from: Vector3 = global_position
 	var start_box: AABB = grid_aabb()
 	_landing = resting_transform(point, basis)
-	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
-	var to_turn: Quaternion = _landing.basis.get_rotation_quaternion()
-	var scale: Vector3 = start.basis.get_scale()
+	var to: Vector3 = _landing.origin
+	var spin: Vector3 = turn_rate(global_basis, _landing.basis, launch_time(from, to))
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if not basis is Basis and flat.length() > 0.01:
+		spin = Vector3.UP.cross(flat.normalized()) * THROW_TUMBLE
 	_arcing = true
-	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_method(func(t: float) -> void:
-		global_transform = Transform3D(
-			Basis(from_turn.slerp(to_turn, t)).scaled(scale),
-			arc_point(start.origin, _landing.origin, t)),
-		0.0, 1.0, flight_time(start.origin, _landing.origin))
-	tween.tween_callback(func() -> void:
+	_air = 0.0
+	_let_go(launch_velocity(from, to) + step_lift(), spin, start_box, true)
+	if _tumble == null:
+		# Nothing for physics to hold: it is simply there.
 		_arcing = false
-		global_transform = resting_transform(point, _landing.basis)
-		_let_go(Vector3.ZERO, Vector3.ZERO, start_box)
+		global_transform = _landing
 		landed.emit()
-		_take_fall(start.origin.y - _landing.origin.y))
+		return
+	if by is PhysicsBody3D:
+		_tumble.add_collision_exception_with(by)
+		_thrower = by
+
+
+## A thrown one's first touch: it is slowed and held under the speed
+## limits from here on, the thrower can be hit again, and it takes the
+## fall from where it was thrown.
+func _touch_down() -> void:
+	_arcing = false
+	var drop: float = _from_y - global_position.y
+	_peak_y = global_position.y
+	if is_instance_valid(_tumble):
+		_tumble.linear_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
+		_tumble.angular_damp_mode = RigidBody3D.DAMP_MODE_COMBINE
+		_tumble.linear_damp = SLIDE_DAMP
+		_tumble.angular_damp = ROLL_DAMP
+		if is_instance_valid(_thrower):
+			_tumble.remove_collision_exception_with(_thrower)
+	_thrower = null
+	landed.emit()
+	_take_fall(drop)
 
 
 ## Whether physics is moving it right now.
@@ -321,8 +353,9 @@ func let_go(velocity: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO) -> v
 	_let_go(velocity, spin, grid_aabb())
 
 
-## let_go, for one the grid last saw at `was` (fly_to has moved it since).
-func _let_go(velocity: Vector3, spin: Vector3, was: AABB) -> void:
+## let_go, for one the grid last saw at `was`. `thrown`: nothing slows it
+## and no speed limit holds it (fly_to), until _touch_down.
+func _let_go(velocity: Vector3, spin: Vector3, was: AABB, thrown: bool = false) -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if _tumble:
@@ -339,8 +372,12 @@ func _let_go(velocity: Vector3, spin: Vector3, was: AABB) -> void:
 	var body := RigidBody3D.new()
 	body.name = String(name) + "Moving"
 	body.mass = maxf(weight_lb * KG_PER_LB, 1.0)
-	body.linear_damp = SLIDE_DAMP
-	body.angular_damp = ROLL_DAMP
+	body.linear_damp = 0.0 if thrown else SLIDE_DAMP
+	body.angular_damp = 0.0 if thrown else ROLL_DAMP
+	if thrown:
+		# Replace, so the world's own damping doesn't bend the arc either.
+		body.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+		body.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	body.continuous_cd = true
 	# Whether it lies still is decided here (_physics_process), not by the
 	# engine putting it to sleep.
@@ -359,12 +396,14 @@ func _let_go(velocity: Vector3, spin: Vector3, was: AABB) -> void:
 		body.add_child(twin)
 	get_parent().add_child(body)
 	body.global_transform = Transform3D(global_basis.orthonormalized(), global_position)
-	body.linear_velocity = velocity.limit_length(MAX_SPEED)
+	body.linear_velocity = velocity if thrown else velocity.limit_length(MAX_SPEED)
 	body.angular_velocity = spin.limit_length(MAX_SPIN)
 	_tumble = body
 	_still = 0.0
 	_from_y = global_position.y
 	_peak_y = _from_y
+	# The prop itself rides along inside it and is no touch.
+	body.add_collision_exception_with(self)
 	_layer = collision_layer
 	# Off every layer: the body beside it is what things hit now, and the
 	# grid's bake passes over it.
@@ -398,7 +437,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var speed: float = _tumble.linear_velocity.length()
 	var turning: float = _tumble.angular_velocity.length()
-	if speed > MAX_SPEED:
+	if not _arcing and speed > MAX_SPEED:
 		_tumble.linear_velocity = _tumble.linear_velocity * (MAX_SPEED / speed)
 	if turning > MAX_SPIN:
 		_tumble.angular_velocity = _tumble.angular_velocity * (MAX_SPIN / turning)
@@ -406,6 +445,11 @@ func _physics_process(delta: float) -> void:
 	_peak_y = maxf(_peak_y, global_position.y)
 	if global_position.y < _from_y - FALL_OUT_DROP:
 		_fall_out()
+		return
+	if _arcing:
+		_air += delta
+		if _air >= LAUNCH_GRACE and _tumble.get_contact_count() > 0:
+			_touch_down()
 		return
 	var lying: bool = speed <= SETTLE_SPEED and turning <= SETTLE_SPIN and _tumble.get_contact_count() > 0
 	_still = _still + delta if lying else 0.0
@@ -442,6 +486,9 @@ func _fall_out() -> void:
 	if persistent_id != &"" and area:
 		AreaState.mark_removed(area.id, persistent_id)
 	SystemLog.print("%s falls out of sight." % name)
+	if _arcing:
+		_arcing = false
+		landed.emit()
 	# Leaving the tree ends the move and says so (_exit_tree).
 	get_parent().remove_child(self)
 	queue_free()
@@ -472,7 +519,7 @@ func save_state() -> Dictionary:
 		var parent := get_parent() as Node3D
 		t = parent.global_transform.affine_inverse() * _landing if parent else _landing
 	var state := {"transform": t}
-	if _tumble:
+	if _tumble and not _arcing:
 		state["moving"] = [_tumble.linear_velocity, _tumble.angular_velocity]
 	# WorldManager saves only the node's own save_state when it has one, so
 	# the parts a prop is built from are saved here: what a crate holds,
@@ -506,18 +553,52 @@ func load_state(state: Dictionary) -> void:
 		breakable.hp = state["hp"]
 
 
-## Where a flight from `from` to `to` is at t (0..1): a parabola over the
-## straight line, peaking at t 0.5 (same shape as MoveCasterEffect's).
+## Where a throw from `from` to `to` is at t (0..1 of launch_time): the
+## curve gravity gives a thing let go at launch_velocity(). The throw
+## itself (fly_to) and the line drawn for it (PropDrag) both come from here.
 static func arc_point(from: Vector3, to: Vector3, t: float) -> Vector3:
-	return ArcFlight.point(from, to, arc_height(from, to), t)
+	return launch_point(from, launch_velocity(from, to), t * launch_time(from, to))
 
 
+## How far above the higher of its two ends a throw's top is.
 static func arc_height(from: Vector3, to: Vector3) -> float:
 	return minf(ARC_MIN_HEIGHT + ARC_HEIGHT_PER_METRE * _horizontal_distance(from, to), ARC_MAX_HEIGHT)
 
 
-static func flight_time(from: Vector3, to: Vector3) -> float:
-	return minf(FLIGHT_MIN_TIME + FLIGHT_TIME_PER_METRE * from.distance_to(to), FLIGHT_MAX_TIME)
+## The velocity that takes a thing let go at `from` to `to` under gravity
+## alone (ArcFlight.GRAVITY), over a top arc_height() above the higher end.
+static func launch_velocity(from: Vector3, to: Vector3) -> Vector3:
+	var top: float = maxf(from.y, to.y) + arc_height(from, to)
+	var across := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	return across / launch_time(from, to) + Vector3.UP * sqrt(2.0 * ArcFlight.GRAVITY * (top - from.y))
+
+
+## Seconds that throw is in the air: up to its top, and down to `to`.
+static func launch_time(from: Vector3, to: Vector3) -> float:
+	var top: float = maxf(from.y, to.y) + arc_height(from, to)
+	return sqrt(2.0 * (top - from.y) / ArcFlight.GRAVITY) + sqrt(2.0 * (top - to.y) / ArcFlight.GRAVITY)
+
+
+## Where a thing let go at `from` moving at velocity is after `seconds`.
+static func launch_point(from: Vector3, velocity: Vector3, seconds: float) -> Vector3:
+	return from + velocity * seconds + Vector3.DOWN * (0.5 * ArcFlight.GRAVITY * seconds * seconds)
+
+
+## Physics moves a body in steps, gravity first, which leaves it half a
+## step's fall behind launch_point(); this much more upward speed at the
+## start puts it back on the curve.
+static func step_lift() -> Vector3:
+	return Vector3.UP * (0.5 * ArcFlight.GRAVITY / Engine.physics_ticks_per_second)
+
+
+## The spin (radians a second, world axes) that turns `from` into `to` in
+## `seconds`.
+static func turn_rate(from: Basis, to: Basis, seconds: float) -> Vector3:
+	var turn: Quaternion = (to.orthonormalized() * from.orthonormalized().inverse()).get_rotation_quaternion()
+	var angle: float = wrapf(turn.get_angle(), -PI, PI)
+	if absf(angle) < 0.001 or seconds <= 0.0:
+		return Vector3.ZERO
+	return turn.get_axis() * (angle / seconds)
 
 
 ## The collision shapes this prop occupies, each with its transform

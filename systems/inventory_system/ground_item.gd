@@ -184,26 +184,57 @@ func shapes() -> Array[CollisionShape3D]:
 	return []
 
 
-## Tosses it to `point`, turned to `basis`, along the arc a moved prop
-## takes.
+## Throws it to `point`, turned to `basis`, along the curve gravity gives
+## a thrown prop (MovableProp.launch_velocity). It has no body for physics
+## to hold, so it is moved along that curve here, and stops at the first
+## solid thing in the way that is not a unit (_stopped_by): one that
+## shatters lands right there, any other on the ground under that spot.
 func fly_to(point: Vector3, basis = null) -> void:
 	var start: Transform3D = global_transform
 	_landing = resting_transform(point, basis)
 	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
 	var to_turn: Quaternion = _landing.basis.get_rotation_quaternion()
+	var velocity: Vector3 = MovableProp.launch_velocity(start.origin, _landing.origin)
+	var seconds: float = MovableProp.launch_time(start.origin, _landing.origin)
 	in_flight = true
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
-		global_transform = Transform3D(
-			Basis(from_turn.slerp(to_turn, t)),
-			MovableProp.arc_point(start.origin, _landing.origin, t)),
-		0.0, 1.0, MovableProp.flight_time(start.origin, _landing.origin))
-	tween.tween_callback(func() -> void:
-		in_flight = false
-		global_transform = _landing
-		landed.emit()
-		if shatters:
-			queue_free())
+		var next: Vector3 = MovableProp.launch_point(start.origin, velocity, t * seconds)
+		var hit = _stopped_by(global_position, next) if t < 1.0 else null
+		if hit is Vector3:
+			_landing.origin = hit
+			tween.kill()
+			_land()
+			return
+		global_transform = Transform3D(Basis(from_turn.slerp(to_turn, t)), next),
+		0.0, 1.0, seconds)
+	tween.tween_callback(_land)
+
+
+func _land() -> void:
+	in_flight = false
+	global_transform = _landing
+	landed.emit()
+	if shatters:
+		queue_free()
+
+
+## Where the straight piece a..b of its flight ends against something
+## solid that is not a unit, or null when it is clear: the spot itself
+## for one that shatters, the ground under it (a hand's width back from
+## the thing it hit) for one that doesn't.
+func _stopped_by(a: Vector3, b: Vector3):
+	if a.is_equal_approx(b):
+		return null
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var hit: Dictionary = ray_past_units(space, PhysicsRayQueryParameters3D.create(a, b, 1))
+	if hit.is_empty():
+		return null
+	if shatters:
+		return hit.position
+	var back: Vector3 = hit.position + hit.normal * 0.1
+	var under: Dictionary = ray_past_units(space, PhysicsRayQueryParameters3D.create(back, back + Vector3.DOWN * 50.0, 1))
+	return under.position if not under.is_empty() else hit.position
 
 
 ## Thrown but not yet out of the hand (ThrowAbility): out of sight, and
