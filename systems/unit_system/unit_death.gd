@@ -121,13 +121,18 @@ func handle_death() -> void:
 ## defender cut down early in a raid lies there until the scene ends, then
 ## the usual time, rather than vanishing from the middle of a shot.
 static func _clear_corpse_after(corpse: Unit, seconds: float) -> void:
+	# The timer outlives a load or an area change that frees the unit, and a
+	# lambda that captured the freed unit itself is an engine error when run.
+	var id: int = corpse.get_instance_id()
 	corpse.get_tree().create_timer(seconds).timeout.connect(func() -> void:
-		if not is_instance_valid(corpse):
+		var dead: Unit = instance_from_id(id) as Unit
+		if not is_instance_valid(dead):
 			return
-		var stand: StandIn = StandIn.of(corpse)
+		var stand: StandIn = StandIn.of(dead)
 		if stand:
 			stand.tree_exited.connect(func() -> void:
-				if is_instance_valid(corpse) and corpse.is_inside_tree():
-					_clear_corpse_after(corpse, seconds), CONNECT_ONE_SHOT)
+				var still: Unit = instance_from_id(id) as Unit
+				if is_instance_valid(still) and still.is_inside_tree():
+					_clear_corpse_after(still, seconds), CONNECT_ONE_SHOT)
 		else:
-			corpse.queue_free())
+			dead.queue_free())

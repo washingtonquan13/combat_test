@@ -38,7 +38,9 @@ func _process(delta: float) -> void:
 		worlds.append(null)
 	var held: Array = _held_worlds()
 	for key in _elapsed.keys():
-		if not worlds.has(key):
+		# A world freed since last frame is still a key here, and asking a
+		# typed array about a freed object is an engine error.
+		if (typeof(key) == TYPE_OBJECT and not is_instance_valid(key)) or not worlds.has(key):
 			_elapsed.erase(key)
 	for context in worlds:
 		if held.has(context):
