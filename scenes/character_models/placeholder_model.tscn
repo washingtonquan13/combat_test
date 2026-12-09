@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=4 uid="uid://btnqexsmk20xa"]
+[gd_scene load_steps=17 format=4 uid="uid://btnqexsmk20xa"]
 
 [ext_resource type="Script" uid="uid://ee0ub37ip226" path="res://systems/unit_system/character_model.gd" id="1_cm"]
 [ext_resource type="PackedScene" uid="uid://bsk4jx2fxytqm" path="res://assets/UAL1_Standard.glb" id="3_glb"]
@@ -9,6 +9,7 @@
 [ext_resource type="AnimationLibrary" uid="uid://p1mjjjfv2c1l" path="res://assets/weapon_animations.tres" id="8_weapon"]
 [ext_resource type="AnimationLibrary" uid="uid://c830lmh1rnky7" path="res://assets/ladder_animations.tres" id="9_ladder"]
 [ext_resource type="AnimationLibrary" path="res://assets/getup_animations.tres" id="99_getup"]
+[ext_resource type="AnimationLibrary" path="res://assets/unarmed_animations.tres" id="99_unarmed"]
 [ext_resource type="Resource" uid="uid://xcf1aqwqwvph" path="res://data/ragdolls/humanoid.tres" id="9_ragdoll"]
 [ext_resource type="Resource" path="res://data/motion_sets/humanoid.tres" id="10_motions"]
 [ext_resource type="AnimationLibrary" uid="uid://bv35e0eggopoa" path="res://assets/paired_animations.tres" id="11_paired"]
@@ -133,6 +134,7 @@ libraries = {
 &"Paired": ExtResource("11_paired"),
 &"Scene": ExtResource("12_scene"),
 &"UAL2_Standard": ExtResource("5_ual2"),
+&"Unarmed": ExtResource("99_unarmed"),
 &"Weapon": ExtResource("8_weapon")
 }
 

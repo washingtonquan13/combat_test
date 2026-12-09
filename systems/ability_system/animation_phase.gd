@@ -34,16 +34,35 @@ enum AdvanceTrigger {
 ## left hand does what the clip keys for the right. A one-handed weapon in
 ## the hand its clip wasn't made for (a pistol in the off hand).
 @export var mirrored: bool = false
+## Clips this phase takes in turn instead of animation_name, one per play:
+## each unit keeps its own place in the list (UnitAnimator), so a unit's
+## successive punches go jab, kick, hook, kick... Animation only: whatever
+## the phase starts (its row's damage, its impact) is the same for every
+## variant. Empty = always animation_name.
+@export var animation_variants: PackedStringArray = []
+
+
+## The clip for the `turn`th play of this phase (0 first).
+func clip_for_turn(turn: int) -> String:
+	if animation_variants.is_empty():
+		return animation_name
+	return animation_variants[posmod(turn, animation_variants.size())]
+
+
+## Every clip this phase can play.
+func all_clips() -> PackedStringArray:
+	return animation_variants if not animation_variants.is_empty() else PackedStringArray([animation_name])
 
 
 func describe() -> String:
+	var clip: String = animation_name if animation_variants.is_empty() else "%s in turn" % ", ".join(animation_variants)
 	match advance_trigger:
 		AdvanceTrigger.ON_FINISH:
-			return "%s (until finished)" % animation_name
+			return "%s (until finished)" % clip
 		AdvanceTrigger.ON_TIMER:
-			return "%s (%.2fs)" % [animation_name, duration]
+			return "%s (%.2fs)" % [clip, duration]
 		AdvanceTrigger.EXTERNAL:
-			return "%s (external)" % animation_name
+			return "%s (external)" % clip
 		AdvanceTrigger.ON_CAST_VFX:
-			return "%s (until the cast's visuals are done)" % animation_name
-	return animation_name
+			return "%s (until the cast's visuals are done)" % clip
+	return clip

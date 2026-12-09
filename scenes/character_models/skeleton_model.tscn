@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://systems/unit_system/character_model.gd" id="1_cm"]
 [ext_resource type="Resource" path="res://data/ragdolls/humanoid.tres" id="9_ragdoll"]
@@ -13,6 +13,7 @@
 [ext_resource type="AnimationLibrary" path="res://assets/duel_animations.tres" id="24_duel"]
 [ext_resource type="AnimationLibrary" path="res://assets/ladder_animations.tres" id="8_ladder"]
 [ext_resource type="AnimationLibrary" path="res://assets/getup_animations.tres" id="99_getup"]
+[ext_resource type="AnimationLibrary" path="res://assets/unarmed_animations.tres" id="99_unarmed"]
 [ext_resource type="Resource" path="res://data/motion_sets/humanoid.tres" id="9_motions"]
 [ext_resource type="Script" path="res://systems/unit_system/face_driver.gd" id="10_face"]
 [ext_resource type="Script" path="res://systems/unit_system/cc_look.gd" id="14_look"]
@@ -66,6 +67,7 @@ libraries = {
 &"Ladder": ExtResource("8_ladder"),
 &"Locomotion": ExtResource("20_loco_lib"),
 &"UAL2_Standard": ExtResource("4_ual2"),
+&"Unarmed": ExtResource("99_unarmed"),
 &"Weapon": ExtResource("7_weapon")
 }
 

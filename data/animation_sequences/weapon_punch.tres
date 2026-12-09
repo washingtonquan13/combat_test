@@ -8,6 +8,7 @@ script = ExtResource("2_phase")
 animation_name = "Weapon/Punch"
 advance_trigger = 0
 duration = 0.3
+animation_variants = PackedStringArray("Unarmed/Jab_Right", "Unarmed/Front_Kick", "Unarmed/Hook_Left", "Unarmed/Front_Kick")
 
 [resource]
 script = ExtResource("1_sequence")

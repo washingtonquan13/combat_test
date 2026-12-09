@@ -101,6 +101,19 @@ if MOTIFECT:
     MOTIFECT_DIR = os.environ.get("MOTIFECT_DIR", "D:/ai_motion/motifect/BVH/")
     CLIPS = {"idle": (MOTIFECT_DIR + "idle_neutral", False)}
 
+# MOTIFECT_COMBAT=1: the unarmed punches and kicks (Motifect "combat complete"
+# pack, same skeleton and licence as the locomotion pack) into their own glb
+# for land_unarmed.gd. Only the clips the game plays are copied into
+# assets/motifect_combat/ (see its SOURCE.txt); COMBAT_CLIPS=a,b,c retargets
+# any others from MOTIFECT_COMBAT_DIR for review.
+MOTIFECT_COMBAT = os.environ.get("MOTIFECT_COMBAT") == "1"
+if MOTIFECT_COMBAT:
+    MOTIFECT = True
+    OUT = os.path.join(HERE, "takes", "motifect_combat.glb")
+    _MC = os.environ.get("MOTIFECT_COMBAT_DIR", os.path.join(HERE, "..", "..", "assets", "motifect_combat") + "/")
+    _names = os.environ.get("COMBAT_CLIPS", "jab_right,hook_left,front_kick").split(",")
+    CLIPS = {n: (_MC + n, False) for n in _names}
+
 # ARM SPACE, degrees per clip (Mixamo's "Character Arm-Space"): each whole arm,
 # upper arm to fingertips, swung out from the body about the chest's forward
 # axis at the shoulder, every frame. Not a posture correction but a
@@ -110,7 +123,7 @@ if MOTIFECT:
 # untracked probe skinning each body per frame: the female's hands sank 42 mm
 # into her thighs at 0, 9 mm at 4, cleared at 5; 6 leaves ~1 cm. A
 # MOTIFECT=1 ARM_SPACE=<deg> run overrides it for every clip.
-ARM_SPACE = {"idle": 6.0} if MOTIFECT else {}
+ARM_SPACE = {"idle": 6.0} if MOTIFECT and not MOTIFECT_COMBAT else {}
 if os.environ.get("ARM_SPACE"):
     ARM_SPACE = {n: float(os.environ["ARM_SPACE"]) for n in CLIPS}
 

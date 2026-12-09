@@ -334,7 +334,8 @@ func _check_sequence(sequence: AnimationSequence, label: String) -> void:
 	for i in sequence.phases.size():
 		var phase: AnimationPhase = sequence.phases[i]
 		if phase:
-			_check_clip(phase.animation_name, "%s phase %d (%s)" % [label, i, phase.animation_name])
+			for clip in phase.all_clips():
+				_check_clip(clip, "%s phase %d (%s)" % [label, i, clip])
 
 
 func _check_clip(anim_name: String, label: String) -> void:
@@ -1060,7 +1061,7 @@ func _on_animation_finished(anim_name: StringName) -> void:
 
 	var blend := -1.0
 	var phase: AnimationPhase = _active_phase()
-	if phase and anim_name == _phase_clip(phase):
+	if phase and anim_name == _active_clip:
 		if phase.advance_trigger == AnimationPhase.AdvanceTrigger.ON_FINISH:
 			if _advance_to_next_phase(phase_blend_time):
 				return
@@ -1197,13 +1198,29 @@ func _sequence_for(motion: StringName) -> AnimationSequence:
 	return _motions.sequence_for(StringName(motion + place))
 
 
-## The clip a phase plays on this body: its own, or for a mirrored phase
-## the ClipMirror _build_mirrored_clips made of it.
+## The clip a phase plays on this body this time: its own, or the next of
+## its animation_variants (this unit's turn through them, kept here so two
+## units punching don't share one count), or for a mirrored phase the
+## ClipMirror _build_mirrored_clips made of that. A variant this body lacks
+## (warned at spawn by _check_sequence) plays the phase's animation_name.
 func _phase_clip(phase: AnimationPhase) -> String:
+	var clip: String = phase.animation_name
+	if not phase.animation_variants.is_empty():
+		var turn: int = _phase_turns.get(phase, 0)
+		_phase_turns[phase] = turn + 1
+		clip = phase.clip_for_turn(turn)
+		if not animation_player.has_animation(clip):
+			clip = phase.animation_name
 	if not phase.mirrored:
-		return phase.animation_name
-	var full: String = MIRRORED_LIBRARY + "/" + phase.animation_name.replace("/", "_")
-	return full if animation_player.has_animation(full) else phase.animation_name
+		return clip
+	var full: String = MIRRORED_LIBRARY + "/" + clip.replace("/", "_")
+	return full if animation_player.has_animation(full) else clip
+
+
+## Each varied phase's next turn on this unit (AnimationPhase.animation_variants).
+var _phase_turns: Dictionary[AnimationPhase, int] = {}
+## The clip the active phase is playing: what its animation_finished names.
+var _active_clip: String = ""
 
 
 ## Every mirrored phase in this body's motion set, built once on its own
@@ -1217,19 +1234,22 @@ func _build_mirrored_clips() -> void:
 	var skeleton: Skeleton3D = null
 	for sequence in _motions.sequences.values():
 		for phase: AnimationPhase in (sequence.phases if sequence else []):
-			if not phase or not phase.mirrored or not animation_player.has_animation(phase.animation_name):
+			if not phase or not phase.mirrored:
 				continue
-			var mirrored_name: String = phase.animation_name.replace("/", "_")
-			if animation_player.has_animation(MIRRORED_LIBRARY + "/" + mirrored_name):
-				continue
-			if skeleton == null:
-				skeleton = BodyAnimationTree._skeleton_under(animation_player.get_node(animation_player.root_node))
+			for clip in phase.all_clips():
+				if not animation_player.has_animation(clip):
+					continue
+				var mirrored_name: String = clip.replace("/", "_")
+				if animation_player.has_animation(MIRRORED_LIBRARY + "/" + mirrored_name):
+					continue
 				if skeleton == null:
-					return
-			if not animation_player.has_animation_library(MIRRORED_LIBRARY):
-				animation_player.add_animation_library(MIRRORED_LIBRARY, AnimationLibrary.new())
-			animation_player.get_animation_library(MIRRORED_LIBRARY).add_animation(mirrored_name,
-				ClipMirror.mirrored(animation_player.get_animation(phase.animation_name), skeleton))
+					skeleton = BodyAnimationTree._skeleton_under(animation_player.get_node(animation_player.root_node))
+					if skeleton == null:
+						return
+				if not animation_player.has_animation_library(MIRRORED_LIBRARY):
+					animation_player.add_animation_library(MIRRORED_LIBRARY, AnimationLibrary.new())
+				animation_player.get_animation_library(MIRRORED_LIBRARY).add_animation(mirrored_name,
+					ClipMirror.mirrored(animation_player.get_animation(clip), skeleton))
 
 
 const MIRRORED_LIBRARY := &"Mirrored"
@@ -1336,7 +1356,8 @@ func _advance_to_next_phase(blend: float = -1.0) -> bool:
 		_active_phase_index = -1
 		return false
 
-	var started: bool = _play(_phase_clip(next), blend)
+	_active_clip = _phase_clip(next)
+	var started: bool = _play(_active_clip, blend)
 
 	match next.advance_trigger:
 		AnimationPhase.AdvanceTrigger.ON_FINISH:
