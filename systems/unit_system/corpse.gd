@@ -78,6 +78,22 @@ const MIN_FALL_SECONDS: float = 0.5
 const MAX_FALL_SECONDS: float = 5.0
 ## The push the torso gets as the unit dies: back, away from where it faced.
 const FALL_PUSH: float = 1.2
+## Dying by a drop (ledge_push): a body within LEDGE_REACH metres of ground
+## at least LEDGE_DROP metres lower is sent toward it at LEDGE_PUSH m/s
+## instead of falling back. First values, tuned by feel. Set ledge_falls
+## false to turn the whole thing off.
+static var ledge_falls: bool = true
+const LEDGE_REACH: float = 1.5
+const LEDGE_DROP: float = 2.0
+const LEDGE_PUSH: float = 4.0
+const LEDGE_DIRECTIONS: int = 16
+## How many places along each direction are looked at.
+const LEDGE_STEPS: int = 3
+## How far below the body a landing is looked for, metres.
+const LEDGE_DEPTH: float = 40.0
+## The landing has to be within this of ground a unit can stand on, so the
+## body and its loot do not end up out of reach.
+const LEDGE_LANDING_SLACK: float = 1.0
 ## A body with no ragdoll is clickable once its death clip has had time.
 const CLIP_SETTLE_SECONDS: float = 2.0
 ## The click area: the resting body's bounds, this much wider each way,
@@ -650,10 +666,59 @@ func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
 			_join(parent_part, by_bone[bone], part)
 
 	var push := Vector3(-facing.x, 0.0, -facing.z)
-	if push.length() > 0.001:
+	var over: Vector3 = ledge_push(self, global_position, push) if facing != Vector3.ZERO else Vector3.ZERO
+	if over != Vector3.ZERO:
+		for made in _parts:
+			made.rigid.linear_velocity = over * LEDGE_PUSH
+	elif push.length() > 0.001:
 		_parts[0].rigid.apply_central_impulse(push.normalized() * FALL_PUSH * _parts[0].rigid.mass)
 	set_physics_process(true)
 	return true
+
+
+## The level direction a body dying at `feet` is sent in to go over a drop,
+## or zero when there is none by it (or ledge_falls is off). A drop counts
+## when, LEDGE_REACH away, the ground is LEDGE_DROP or more lower, nothing
+## stands in the way at knee and chest height, and the landing is by ground
+## a unit can stand on. Of several, the nearest drop, then the one nearest
+## `prefer` (the way the body falls anyway).
+static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector3.ZERO) -> Vector3:
+	if not ledge_falls or not in_world.is_inside_tree():
+		return Vector3.ZERO
+	var space: PhysicsDirectSpaceState3D = in_world.get_world_3d().direct_space_state
+	var best: Vector3 = Vector3.ZERO
+	var best_score: float = -INF
+	for i in LEDGE_DIRECTIONS:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / LEDGE_DIRECTIONS)
+		var score: float = 0.0
+		for step in range(1, LEDGE_STEPS + 1):
+			var out: Vector3 = feet + dir * (LEDGE_REACH * step / LEDGE_STEPS)
+			if _hit(space, feet + Vector3.UP * 0.4, out + Vector3.UP * 0.4) 					or _hit(space, feet + Vector3.UP * 1.2, out + Vector3.UP * 1.2):
+				break
+			var ground = _hit(space, out + Vector3.UP * 0.4, out + Vector3.DOWN * LEDGE_DEPTH)
+			if ground == null:
+				break
+			if ground.y > feet.y - LEDGE_DROP:
+				continue
+			var stand: Dictionary = NavigationGrid.nearest_valid_point(in_world.get_tree(), ground, 0.3, false, null)
+			if stand.found and (stand.point as Vector3).distance_to(ground) <= LEDGE_LANDING_SLACK:
+				score = LEDGE_STEPS + 1 - step
+			break
+		if score == 0.0:
+			continue
+		if prefer.length() > 0.001:
+			score += 0.5 * dir.dot(prefer.normalized())
+		if score > best_score:
+			best_score = score
+			best = dir
+	return best
+
+
+## Where a ray from `from` to `to` first meets the world, or null.
+static func _hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3):
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK)
+	var result: Dictionary = space.intersect_ray(query)
+	return result.position if result else null
 
 
 ## Lets a lying corpse fall again from the pose it is in, pushed by push
