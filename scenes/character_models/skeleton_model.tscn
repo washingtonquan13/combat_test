@@ -12,6 +12,7 @@
 [ext_resource type="AnimationLibrary" path="res://assets/exchange_animations.tres" id="23_exchange"]
 [ext_resource type="AnimationLibrary" path="res://assets/duel_animations.tres" id="24_duel"]
 [ext_resource type="AnimationLibrary" path="res://assets/ladder_animations.tres" id="8_ladder"]
+[ext_resource type="AnimationLibrary" path="res://assets/getup_animations.tres" id="99_getup"]
 [ext_resource type="Resource" path="res://data/motion_sets/humanoid.tres" id="9_motions"]
 [ext_resource type="Script" path="res://systems/unit_system/face_driver.gd" id="10_face"]
 [ext_resource type="Script" path="res://systems/unit_system/cc_look.gd" id="14_look"]
@@ -61,6 +62,7 @@ libraries = {
 &"Duel": ExtResource("24_duel"),
 &"Fireball": ExtResource("6_fireball"),
 &"Flight": ExtResource("5_flight"),
+&"GetUp": ExtResource("99_getup"),
 &"Ladder": ExtResource("8_ladder"),
 &"Locomotion": ExtResource("20_loco_lib"),
 &"UAL2_Standard": ExtResource("4_ual2"),

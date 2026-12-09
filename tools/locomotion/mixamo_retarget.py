@@ -151,6 +151,17 @@ if CROUCH:
              "crouch_down": (C + "Stand To Crouch", False),
              "crouch_up": (C + "Crouch To Standing Idle", False)}
 
+# GETUP=1: the two get-ups a thrown unit stands with (LimpBody), into their
+# own glb for land_getup.gd. From D:/ai_motion/mixamo/getup (Mixamo "Getting
+# Up": from back, from stomach). They start lying, so the drop is taken from
+# the LAST frame, where the take stands.
+GETUP = os.environ.get("GETUP") == "1"
+if GETUP:
+    OUT = os.path.join(HERE, "takes", "mixamo_getup.glb")
+    GU = os.environ.get("GETUP_DIR", "D:/ai_motion/mixamo/getup/")
+    CLIPS = {"get_up_back": (GU + "getup_back", False),
+             "get_up_front": (GU + "getup_front", False)}
+
 P = "mixamorig:"
 # the child that sets a bone's direction where it has several (or none, in the target)
 AIM = {"Hips": "Spine", "Spine2": "Neck", "LeftHand": "LeftHandMiddle1", "RightHand": "RightHandMiddle1",
@@ -289,7 +300,8 @@ def retarget(fbx, action, mirror=False):
             M.translation = hip_w if b == "Hips" else (W[p] @ rel).translation
             W[b] = M
         out.append(W)
-    drop = min(out[0]["LeftFoot"].translation.z, out[0]["RightFoot"].translation.z) - REST["LeftFoot"].translation.z
+    stood = out[-1] if GETUP else out[0]
+    drop = min(stood["LeftFoot"].translation.z, stood["RightFoot"].translation.z) - REST["LeftFoot"].translation.z
     for W in out:
         for b in W:
             if PARENT[b] is not None:

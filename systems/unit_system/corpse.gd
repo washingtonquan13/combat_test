@@ -103,9 +103,8 @@ const CLIP_SETTLE_SECONDS: float = 2.0
 const PICK_MARGIN: float = 0.15
 const PICK_MIN: Vector3 = Vector3(0.6, 0.3, 0.6)
 
-const PART_LINEAR_DAMP: float = 0.2
-const PART_ANGULAR_DAMP: float = 2.0
-const PART_FRICTION: float = 0.9
+const PART_LINEAR_DAMP: float = RagdollParts.LINEAR_DAMP
+const PART_ANGULAR_DAMP: float = RagdollParts.ANGULAR_DAMP
 
 ## The AreaState entity id an area's corpses are stored under.
 const STATE_ID: StringName = &"corpses"
@@ -132,7 +131,7 @@ var _landing: Vector3 = Vector3.ZERO
 
 var _body: Node3D = null
 var _skeleton: Skeleton3D = null
-var _parts: Array[_Part] = []
+var _parts: Array[RagdollParts.Part] = []
 var _joints: Array[Joint3D] = []
 var _falling: float = 0.0
 var _still: float = 0.0
@@ -145,15 +144,6 @@ var _definition: String = ""
 var _wearing: Array = []
 ## A record restore() handed over, built into a body once in the tree.
 var _pending: Dictionary = {}
-
-
-## One falling piece: the rigid body standing in for a bone, and where the
-## bone sits in that body's frame.
-class _Part:
-	var bone: int = -1
-	var rigid: RigidBody3D = null
-	var offset: Transform3D = Transform3D.IDENTITY
-	var depth: int = 0
 
 
 ## Leaves unit's corpse where it fell, holding what it dropped. Waits for a
@@ -635,36 +625,14 @@ func _stash() -> StashComponent:
 ## Builds the ragdoll and lets go. False when the body has no skeleton
 ## carrying the profile's bones, which leaves it to its death clip.
 func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
-	_skeleton = _skeleton_for(profile)
+	_skeleton = RagdollParts.skeleton_for(_body, profile)
 	if _skeleton == null:
 		return false
-	for mixer: AnimationMixer in _body.find_children("*", "AnimationMixer", true, false):
-		mixer.active = false
-	for modifier: SkeletonModifier3D in _skeleton.find_children("*", "SkeletonModifier3D", true, false):
-		modifier.active = false
-
-	var by_bone: Dictionary = {}
-	for part in profile.parts:
-		var made := _make_part(part)
-		if made:
-			by_bone[made.bone] = made
-			_parts.append(made)
-	if _parts.is_empty():
+	var built: Dictionary = RagdollParts.build(self, _body, _skeleton, profile, BODY_LAYER, WORLD_MASK)
+	if built.is_empty():
 		return false
-	_parts.sort_custom(func(a: _Part, b: _Part) -> bool: return a.depth < b.depth)
-
-	var live: Array[Node] = get_tree().get_nodes_in_group("units")
-	for made in _parts:
-		for unit in live:
-			if unit is PhysicsBody3D:
-				made.rigid.add_collision_exception_with(unit)
-	for part in profile.parts:
-		var bone: int = _skeleton.find_bone(part.bone)
-		if not by_bone.has(bone):
-			continue
-		var parent_part: _Part = _parent_part(bone, by_bone)
-		if parent_part:
-			_join(parent_part, by_bone[bone], part)
+	_parts = built.parts
+	_joints.append_array(built.joints)
 
 	var push := Vector3(-facing.x, 0.0, -facing.z)
 	var over: Vector3 = ledge_push(self, global_position, push) if facing != Vector3.ZERO else Vector3.ZERO
@@ -751,109 +719,11 @@ func fall_again(push: Vector3 = Vector3.ZERO, thrown: bool = false) -> bool:
 
 
 func _skeleton_for(profile: RagdollProfile) -> Skeleton3D:
-	if profile.parts.is_empty():
-		return null
-	for skeleton: Skeleton3D in _body.find_children("*", "Skeleton3D", true, false):
-		if skeleton.find_bone(profile.parts[0].bone) != -1:
-			return skeleton
-	return null
+	return RagdollParts.skeleton_for(_body, profile)
 
 
 func _bone_world(bone: int) -> Transform3D:
-	return _skeleton.global_transform * _skeleton.get_bone_global_pose(bone)
-
-
-func _make_part(part: RagdollPart) -> _Part:
-	var bone: int = _skeleton.find_bone(part.bone)
-	if bone == -1:
-		return null
-	var bone_xf: Transform3D = _bone_world(bone)
-	var scale: float = _skeleton.global_basis.get_scale().x
-	var tip: int = _skeleton.find_bone(part.tip) if part.tip != &"" else -1
-	var tip_b: int = _skeleton.find_bone(part.tip_b) if part.tip_b != &"" else -1
-
-	var shape: Shape3D
-	var frame: Transform3D
-	if tip != -1:
-		var from: Vector3 = _bone_world(tip).origin if tip_b != -1 else bone_xf.origin
-		var to: Vector3 = _bone_world(tip_b).origin if tip_b != -1 else _bone_world(tip).origin
-		var length: float = maxf(from.distance_to(to), 0.01)
-		var capsule := CapsuleShape3D.new()
-		capsule.radius = length * part.radius_ratio
-		capsule.height = length + capsule.radius * 2.0
-		shape = capsule
-		frame = Transform3D(_basis_along(to - from, bone_xf.basis), (from + to) * 0.5)
-	else:
-		var sphere := SphereShape3D.new()
-		sphere.radius = part.sphere_radius * scale
-		shape = sphere
-		var up: Vector3 = bone_xf.basis.y.normalized()
-		frame = Transform3D(bone_xf.basis.orthonormalized(), bone_xf.origin + up * sphere.radius)
-
-	var rigid := RigidBody3D.new()
-	rigid.name = "Part" + String(part.bone)
-	rigid.collision_layer = BODY_LAYER
-	rigid.collision_mask = WORLD_MASK
-	rigid.mass = part.mass
-	rigid.linear_damp = PART_LINEAR_DAMP
-	rigid.angular_damp = PART_ANGULAR_DAMP
-	rigid.continuous_cd = true
-	var material := PhysicsMaterial.new()
-	material.friction = PART_FRICTION
-	rigid.physics_material_override = material
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	rigid.add_child(collider)
-	add_child(rigid)
-	rigid.global_transform = frame
-
-	var made := _Part.new()
-	made.bone = bone
-	made.rigid = rigid
-	made.offset = frame.affine_inverse() * bone_xf
-	var walk: int = bone
-	while walk != -1:
-		made.depth += 1
-		walk = _skeleton.get_bone_parent(walk)
-	return made
-
-
-## An orthonormal basis whose Y runs along `along`, turned to match
-## `hint`'s X as near as it can, so a part starts out facing its bone.
-static func _basis_along(along: Vector3, hint: Basis) -> Basis:
-	var y: Vector3 = along.normalized()
-	var x: Vector3 = hint.x - y * y.dot(hint.x)
-	if x.length() < 0.001:
-		x = y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT)
-	x = x.normalized()
-	return Basis(x, y, x.cross(y))
-
-
-func _parent_part(bone: int, by_bone: Dictionary) -> _Part:
-	var walk: int = _skeleton.get_bone_parent(bone)
-	while walk != -1:
-		if by_bone.has(walk):
-			return by_bone[walk]
-		walk = _skeleton.get_bone_parent(walk)
-	return null
-
-
-## A cone at the child bone's origin, its X (the twist axis) along the
-## child part's length.
-func _join(parent: _Part, child: _Part, part: RagdollPart) -> void:
-	var at: Vector3 = _bone_world(child.bone).origin
-	var along: Vector3 = child.rigid.global_basis.y
-	var x: Vector3 = along.normalized()
-	var y: Vector3 = x.cross(Vector3.UP if absf(x.dot(Vector3.UP)) < 0.9 else Vector3.FORWARD).normalized()
-	var joint := ConeTwistJoint3D.new()
-	joint.name = "Joint" + String(part.bone)
-	add_child(joint)
-	joint.global_transform = Transform3D(Basis(x, y, x.cross(y)), at)
-	joint.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, deg_to_rad(part.swing_degrees))
-	joint.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, deg_to_rad(part.twist_degrees))
-	joint.node_a = joint.get_path_to(parent.rigid)
-	joint.node_b = joint.get_path_to(child.rigid)
-	_joints.append(joint)
+	return RagdollParts.bone_world(_skeleton, bone)
 
 
 func _ready() -> void:
@@ -893,13 +763,7 @@ func _physics_process(delta: float) -> void:
 ## bone's local pose is taken against its parent's new one. Bones with no
 ## part keep their local pose and ride along.
 func _pose_from_parts() -> void:
-	var to_skeleton: Transform3D = _skeleton.global_transform.affine_inverse()
-	for made in _parts:
-		var wanted: Transform3D = to_skeleton * made.rigid.global_transform * made.offset
-		var parent: int = _skeleton.get_bone_parent(made.bone)
-		var local: Transform3D = wanted if parent == -1 else _skeleton.get_bone_global_pose(parent).affine_inverse() * wanted
-		_skeleton.set_bone_pose_position(made.bone, local.origin)
-		_skeleton.set_bone_pose_rotation(made.bone, local.basis.get_rotation_quaternion())
+	RagdollParts.pose(_skeleton, _parts)
 
 
 ## Frees the physics and keeps the pose. The corpse's own origin moves to

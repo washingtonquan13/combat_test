@@ -8,6 +8,7 @@
 [ext_resource type="AnimationLibrary" uid="uid://cvojeprtllue0" path="res://assets/fireball_animations.tres" id="7_fireball"]
 [ext_resource type="AnimationLibrary" uid="uid://p1mjjjfv2c1l" path="res://assets/weapon_animations.tres" id="8_weapon"]
 [ext_resource type="AnimationLibrary" uid="uid://c830lmh1rnky7" path="res://assets/ladder_animations.tres" id="9_ladder"]
+[ext_resource type="AnimationLibrary" path="res://assets/getup_animations.tres" id="99_getup"]
 [ext_resource type="Resource" uid="uid://xcf1aqwqwvph" path="res://data/ragdolls/humanoid.tres" id="9_ragdoll"]
 [ext_resource type="Resource" path="res://data/motion_sets/humanoid.tres" id="10_motions"]
 [ext_resource type="AnimationLibrary" uid="uid://bv35e0eggopoa" path="res://assets/paired_animations.tres" id="11_paired"]
@@ -127,6 +128,7 @@ libraries = {
 &"": ExtResource("4_anims"),
 &"Fireball": ExtResource("7_fireball"),
 &"Flight": ExtResource("6_flight"),
+&"GetUp": ExtResource("99_getup"),
 &"Ladder": ExtResource("9_ladder"),
 &"Paired": ExtResource("11_paired"),
 &"Scene": ExtResource("12_scene"),

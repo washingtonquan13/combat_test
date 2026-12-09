@@ -185,6 +185,11 @@ func run() -> void:
 			break
 		await ada.get_tree().process_frame
 	check("its landing is counted against it", down.call())
+	check("it lies where it landed until it has got up", imp.is_busy() or imp.get_node_or_null("CharacterModel") == null)
+	for _frame in 1200:
+		if not imp.is_busy():
+			break
+		await ada.get_tree().process_frame
 	ThrowAbility._strike_unit(imp, ada, 20)
 	check("thrown, it lands by where it was aimed", Vector2(imp.global_position.x - to.x, imp.global_position.z - to.z).length() < 1.0
 			and not imp.is_busy(), str(imp.global_position))

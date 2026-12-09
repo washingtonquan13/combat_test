@@ -1235,6 +1235,13 @@ func _build_mirrored_clips() -> void:
 const MIRRORED_LIBRARY := &"Mirrored"
 
 
+## The clip this body plays for `motion` ("" when it has none), for a
+## caller that needs the clip itself (LimpBody reads its length and where
+## it lies).
+func motion_clip(motion: StringName) -> String:
+	return _clip(motion)
+
+
 ## This body's clip for `motion`, or "" when it has none.
 func _clip(motion: StringName) -> String:
 	if motion == &"" or _motions == null:

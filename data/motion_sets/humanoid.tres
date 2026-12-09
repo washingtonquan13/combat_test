@@ -59,6 +59,8 @@ clips = Dictionary[StringName, String]({
 &"armed.hold.charged": "Fireball/Hold",
 &"gesture": "Spell_Simple_Shoot",
 &"get_up": "UAL2_Standard/LayToIdle",
+&"get_up.back": "GetUp/Get_Up_Back",
+&"get_up.front": "GetUp/Get_Up_Front",
 &"knockdown": "UAL2_Standard/Hit_Knockback",
 &"stance.bow": "Weapon/Stance_Bow",
 &"stance.crossbow": "Weapon/Stance_Crossbow",

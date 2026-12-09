@@ -346,7 +346,7 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 			return
 		if unit.faction != thrower.faction:
 			thrower.hostile_act_on(unit)
-		var flight: Tween = ArcFlight.fly(unit, at, MovableProp.arc_height(unit.global_position, at))
+		var flight: Tween = LimpBody.throw(unit, at, MovableProp.arc_height(unit.global_position, at))
 		flight.finished.connect(func() -> void:
 			if is_instance_valid(thrower):
 				thrower.notify_impact()
