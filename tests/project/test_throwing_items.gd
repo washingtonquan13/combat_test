@@ -159,6 +159,28 @@ func run() -> void:
 	if is_instance_valid(crate):
 		crate.queue_free()
 	out.queue_free()
+
+	# A living unit is thrown by its weight, and is hurt landing.
+	await _free_to_act(ada)
+	var imp: Unit = spawn_unit(&"player", 4, 10, 20, [melee()], Vector3(0, 0, 1.2))
+	check("a body too heavy is refused, a light one offers Throw",
+			ThrowAbility.refusal_for_thing(ada, foe) != "" and imp.get_interactions(ada).has(verb)
+			and not ada.get_interactions(ada).has(verb) and ThrowAbility.refusal_for_thing(ada, imp) == "",
+			ThrowAbility.refusal_for_thing(ada, imp))
+	var hp_before: int = imp.get_pool(StatIds.HP)
+	var to := Vector3(-3, 0, 0)
+	await ada.use_ability(ThrowAbility.bound_thing(ada, imp), to)
+	var down := func() -> bool: return SystemLog.lines.any(func(line: String) -> bool: return line.contains("lands hard (") and line.contains("takes"))
+	for _frame in 600:
+		if down.call():
+			break
+		await ada.get_tree().process_frame
+	check("its landing is counted against it", down.call())
+	ThrowAbility._strike_unit(imp, ada, 20)
+	check("thrown, it lands by where it was aimed", Vector2(imp.global_position.x - to.x, imp.global_position.z - to.z).length() < 1.0
+			and not imp.is_busy(), str(imp.global_position))
+	check("and is hurt landing", imp.get_pool(StatIds.HP) < hp_before, str(imp.get_pool(StatIds.HP)))
+	imp.queue_free()
 	for item in lying:
 		item.queue_free()
 

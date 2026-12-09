@@ -33,6 +33,12 @@ extends Ability
 ## again for itself (B356, a fragile object), when it lands: on a body or
 ## on the ground, hit or miss. A long way down hurts it too, which is the
 ## prop's own rule (MovableProp._take_fall).
+##
+## A living unit is thrown the same way (BG3: no contest, only weight):
+## its body and what it wears against the same cap, flown as Shove flies
+## one (ArcFlight.fly, so a long way down is a fall), taking the throw's
+## damage itself on landing. Thrown at someone not on the thrower's side
+## it is an attack on them both.
 
 const TEMPLATE_PATH: String = "res://data/abilities/throw.tres"
 ## What an item with no weight of its own (anything not gear) weighs, lb.
@@ -93,14 +99,21 @@ static func refusal_for_thing(thrower: Unit, thing) -> String:
 		var refusal: String = refusal_for(thrower, thing.instance)
 		if refusal != "":
 			return refusal
-	elif thing is MovableProp or thing is Corpse:
-		if thing.weight_lb > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
+	elif thing is MovableProp or thing is Corpse or thing is Unit:
+		if thing_weight(thing) > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
 			return "Too heavy to throw."
 	else:
 		return "Nothing to throw."
-	if thing.in_flight:
+	if thing is Unit:
+		if thing == thrower or not thing.is_alive() or thing.is_busy():
+			return "Nothing to throw."
+	elif thing.in_flight:
 		return "Nothing to throw."
-	if not GroundItem.in_reach(thrower, thing.global_position):
+	# A body is reached at its edge, not its middle.
+	var edge: Vector3 = thing.global_position
+	if thing is Unit:
+		edge = edge.move_toward(Vector3(thrower.global_position.x, edge.y, thrower.global_position.z), thing.radius)
+	if not GroundItem.in_reach(thrower, edge):
 		return "%s is too far away to throw that." % LogFormat.unit_name(thrower)
 	return ""
 
@@ -168,13 +181,23 @@ static func bound_thing(thrower: Unit, thing: Node3D) -> ThrowAbility:
 		copy = bound(thrower, thing.instance, null)
 	else:
 		copy = _attacking(template().duplicate(),
-				improvised(thrower, _thing_label(thing), thing.weight_lb))
+				improvised(thrower, _thing_label(thing), thing_weight(thing)))
 	copy.thing = thing
 	copy._from_world = true
 	return copy
 
 
+## What a prop, a dead body or a living one weighs to throw, lb: a
+## living one is its body and what it wears.
+static func thing_weight(thing: Node3D) -> float:
+	if thing is Unit:
+		return thing.body_weight_lb() + thing.worn_weight()
+	return thing.weight_lb
+
+
 static func _thing_label(thing: Node3D) -> String:
+	if thing is Unit:
+		return thing.display_name if thing.display_name != "" else String(thing.name)
 	if thing is Corpse and thing.display_name != "":
 		return "Body of %s" % thing.display_name
 	return String(thing.name)
@@ -247,6 +270,9 @@ static func per_die(weight: float, basic_lift: float) -> int:
 ## its landing is the attack's impact.
 func launched(action: AbilityAction) -> void:
 	var thrower: Unit = action.attacker
+	if thing is Unit:
+		_launch_unit(action, thing)
+		return
 	if thing is MovableProp or thing is Corpse:
 		_launch_thing(action, thing)
 		return
@@ -296,6 +322,45 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 		action.released.connect(leave, CONNECT_ONE_SHOT)
 	if AbilityManager.armed_ability == self:
 		AbilityManager.disarm()
+
+
+## A living unit flies as a shoved one does, to the nearest place it can
+## stand by where it was aimed, on the throw's release. Landing is the
+## attack's impact and its own hurt (_strike_unit).
+func _launch_unit(action: AbilityAction, unit: Unit) -> void:
+	var thrower: Unit = action.attacker
+	var at: Vector3 = landing_point(thrower, action.target, unit.radius)
+	var snap: Dictionary = NavigationGrid.nearest_valid_point(unit.get_tree(), at,
+			unit.radius + unit.avoidance_margin, false, unit)
+	at = snap.point if snap.found else unit.global_position
+	var bonus: int = improvised(thrower, "", thing_weight(unit)).damage_bonus
+	var leave := func() -> void:
+		if not is_instance_valid(unit) or not unit.is_alive() or unit.is_busy() or not is_instance_valid(thrower):
+			return
+		if unit.faction != thrower.faction:
+			thrower.hostile_act_on(unit)
+		var flight: Tween = ArcFlight.fly(unit, at, MovableProp.arc_height(unit.global_position, at))
+		flight.finished.connect(func() -> void:
+			if is_instance_valid(thrower):
+				thrower.notify_impact()
+				_strike_unit(unit, thrower, bonus))
+	if action.is_released():
+		leave.call()
+	else:
+		action.released.connect(leave, CONNECT_ONE_SHOT)
+	if AbilityManager.armed_ability == self:
+		AbilityManager.disarm()
+
+
+## The landing's damage to a thrown unit: the throw's damage, rolled for
+## it, crushing, through its armour.
+static func _strike_unit(unit: Unit, thrower: Unit, bonus: int) -> void:
+	if not is_instance_valid(unit) or not unit.is_alive():
+		return
+	var raw: int = maxi(thrower.roll_damage(UnitCombat.DamageType.THRUST, bonus), 0)
+	var injury: int = DamageResolver.injury(raw, unit, DamageResolver.WoundType.CRUSHING)
+	SystemLog.print("%s lands hard (%d) and takes %d." % [LogFormat.unit_name(unit), raw, injury])
+	unit.take_damage(injury)
 
 
 ## The landing's damage to the thrown prop itself: the throw's damage,

@@ -1154,7 +1154,17 @@ func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	for option in interactions:
 		if option.is_available(actor, self):
 			result.append(option)
+	# Anyone can be picked up and thrown (ThrowAbility, by weight).
+	var throw: InteractionOption = load(GroundItem.THROW_PATH)
+	if throw.is_available(actor, self):
+		result.append(throw)
 	return result
+
+
+## An act against `target` that was not an attack on it by the usual road
+## (being thrown): starts the fight an attack would (UnitCombat).
+func hostile_act_on(target: Unit) -> void:
+	_unit_combat()._maybe_trigger_combat(target)
 
 
 ## First dialogue_options entry whose prerequisite is satisfied (or has
