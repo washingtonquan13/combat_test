@@ -19,8 +19,9 @@ extends Node3D
 ##
 ## Breaking (0 HP or less): it is recorded as removed from the area
 ## (AreaState, as a dead unit is), leaves debris, drops what its
-## StashComponent held as a LootPile, re-bakes the navigation grid where
-## it stood, and is freed. Damage short of that is saved only on a
+## StashComponent held onto the ground (_drop_contents; worse for the
+## contents of one still locked), re-bakes the navigation grid where it
+## stood, and is freed. Damage short of that is saved only on a
 ## MovableProp (MovableProp.save_state writes `hp`).
 ## One with a `spill` lays it where it stood (an oil barrel's oil). One
 ## with an `explosion` that fire reaches goes off instead (heat/ignite):
@@ -322,21 +323,73 @@ func _world_root() -> Node:
 	return p if p else self
 
 
-## What the prop's StashComponent held, as a LootPile where it stood.
-## Rolled first if it never was, so a crate broken unopened still drops
-## its loot. Nothing is left when it held nothing.
-func _drop_contents(parent: Node, was: AABB) -> void:
-	var stash: StashComponent = StashComponent.find_on(prop())
+## How far from the middle of where it stood its contents land.
+const SPILL_RING: float = 0.35
+
+## What the prop's StashComponent held, thrown out onto the ground where
+## it stood: each item lies there by itself (GroundItem), a carried crate
+## or body as itself (Carried.put_down). Rolled first if it never was, so
+## a crate broken unopened still drops its loot.
+## Broken while its Lock is still locked, the contents suffer (forcing it
+## is the worse way in): what would shatter if thrown (ItemDefinition.
+## shatter, a potion) is destroyed, and the rest drops a rarity
+## (LootRoller.downgrade).
+func _drop_contents(_parent: Node, was: AABB) -> void:
+	var p := prop()
+	var stash: StashComponent = StashComponent.find_on(p)
 	if stash == null:
 		return
 	stash.roll_loot()
-	if stash.inventory.get_container().items().is_empty():
+	var items: Array[ItemInstance] = []
+	items.assign(stash.inventory.get_container().items())
+	if items.is_empty():
 		return
-	var pile := LootPile.new()
-	pile.name = "%sLoot" % display_name.replace(" ", "")
-	parent.add_child(pile)
-	pile.global_position = Vector3(was.get_center().x, was.position.y, was.get_center().z)
-	pile.take(stash, display_name)
+	var lock := Lock.find_on(p)
+	if lock and lock.locked:
+		items = _forced_open(items)
+	var world: Node = WorldManager.world_of(p)
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var middle := Vector3(was.get_center().x, was.position.y, was.get_center().z)
+	var turn: float = randf() * TAU
+	for i in items.size():
+		var angle: float = turn + TAU * i / items.size()
+		var at: Vector3 = middle
+		if items.size() > 1:
+			at += Vector3(sin(angle), 0.0, cos(angle)) * minf(SPILL_RING, maxf(was.size.x, was.size.z) * 0.5)
+		# The ground under it, past the prop itself (still in the tree).
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * (was.size.y + 0.1), at + Vector3.DOWN * 2.0, 1)
+		query.exclude = [p.get_rid()] if p is CollisionObject3D else []
+		var hit: Dictionary = space.intersect_ray(query)
+		if not hit.is_empty() and not hit.collider is Unit:
+			at.y = hit.position.y
+		stash.inventory.get_container().remove(items[i])
+		if items[i].carried:
+			items[i].carried.put_down(world, at)
+		else:
+			GroundItem.spawn(items[i], world, (world as Node3D).to_local(at) if world is Node3D else at, angle)
+
+
+## What is left of `items` after their locked container was broken open,
+## with a line in the log for what was lost.
+func _forced_open(items: Array[ItemInstance]) -> Array[ItemInstance]:
+	var kept: Array[ItemInstance] = []
+	var smashed: int = 0
+	var worse: int = 0
+	for item in items:
+		if item.carried == null and item.definition and item.definition.shatter:
+			smashed += item.count
+			continue
+		if item.carried == null and LootRoller.downgrade(item):
+			worse += 1
+		kept.append(item)
+	if smashed > 0 or worse > 0:
+		var parts: Array[String] = []
+		if smashed > 0:
+			parts.append("%d smashed" % smashed)
+		if worse > 0:
+			parts.append("%d damaged" % worse)
+		SystemLog.print("Breaking the %s open ruins what it held: %s." % [display_name.to_lower(), ", ".join(parts)])
+	return kept
 
 
 ## Pieces the size of a slat, thrown out a little from where it stood,

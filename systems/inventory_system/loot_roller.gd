@@ -81,6 +81,32 @@ static func roll(level: int, rng: RandomNumberGenerator) -> ItemInstance:
 	return item
 
 
+## Knocks item down a rarity, the cost of breaking its locked container
+## open (Breakable): rare becomes magic and keeps its first prefix and
+## first suffix, magic becomes normal and keeps none. Normal has nothing
+## to lose and a unique is left as it is. True when it changed.
+static func downgrade(item: ItemInstance) -> bool:
+	match item.rarity:
+		ItemInstance.Rarity.RARE:
+			var kept: Array[Affix] = []
+			var kinds: Dictionary = {}
+			for affix in item.affixes:
+				if not kinds.has(affix.kind):
+					kinds[affix.kind] = true
+					kept.append(affix)
+			item.affixes = kept
+			item.rare_name = ""
+			item.rarity = ItemInstance.Rarity.MAGIC if not kept.is_empty() else ItemInstance.Rarity.NORMAL
+		ItemInstance.Rarity.MAGIC:
+			item.affixes.clear()
+			item.rarity = ItemInstance.Rarity.NORMAL
+		_:
+			return false
+	if item.rarity == ItemInstance.Rarity.NORMAL:
+		item.identified = true
+	return true
+
+
 ## Fills item with its rarity's number of affixes, by weight, one per
 ## group and no more prefixes or suffixes than the rarity allows. A magic
 ## or rare copy nothing can roll on comes out normal.

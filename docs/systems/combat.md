@@ -165,7 +165,8 @@ A `Breakable` is a child Node3D of a prop, such as a crate or a barrel. It makes
 - **Breaking (0 HP):**
   - `AreaState.mark_removed`, keyed by the prop's persistent_id, so an authored prop stays broken.
   - It spawns debris: rigid bodies on Corpse.BODY_LAYER that freeze after 3 s and that the grid never sees.
-  - Its StashComponent becomes a `LootPile`. The pile is spawned; the area keeps its piles as a list (`LootPile.records` / `restore`), so it is there after a reload.
+  - What its StashComponent held is thrown onto the ground where it stood (`Breakable._drop_contents`, 2026-12-09): each item lies there by itself as a `GroundItem`, a carried crate or body as itself (`Carried.put_down`). Rolled first if it never was. `LootPile` is no longer made by a break; the class and its area list stay so a save with a pile in it still loads.
+  - Broken while its `Lock` is still locked, the contents suffer (`_forced_open`): anything that would shatter if thrown (`ItemDefinition.shatter`, a potion) is destroyed, and the rest drops a rarity (`LootRoller.downgrade`: rare to magic keeping its first prefix and first suffix, magic to normal; normal and unique unchanged). One log line says what was lost. Unlocked first (pick, key, lever), nothing is harmed.
   - The prop leaves the tree, then `NavigationGrid.invalidate_region` re-bakes its box, then the prop is freed.
 - **Spill and explosion (oil barrels):**
   - `spill` (a Surface, `spill_radius`) is laid where the prop stood when it breaks cold: a smashed oil barrel leaves grease.

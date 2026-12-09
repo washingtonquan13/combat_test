@@ -535,6 +535,9 @@ func save_state() -> Dictionary:
 	var breakable := Breakable.of(self)
 	if breakable:
 		state["hp"] = breakable.hp
+	var lock := Lock.find_on(self)
+	if lock:
+		state["lock"] = lock.save_state()
 	return state
 
 
@@ -556,6 +559,9 @@ func load_state(state: Dictionary) -> void:
 	var breakable := Breakable.of(self)
 	if breakable and state.get("hp") is int and state["hp"] > 0:
 		breakable.hp = state["hp"]
+	var lock := Lock.find_on(self)
+	if lock and state.get("lock") is Dictionary:
+		lock.load_state(state["lock"])
 
 
 ## Where a throw from `from` to `to` is at t (0..1 of launch_time): the

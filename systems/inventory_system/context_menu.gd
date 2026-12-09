@@ -58,7 +58,10 @@ func _user() -> Unit:
 
 func _on_open_pressed() -> void:
 	var sheet := get_tree().get_first_node_in_group("party_overview") as PartyOverview
-	if is_instance_valid(target_item) and sheet:
+	if is_instance_valid(target_item) and sheet and target_item.instance.carried.is_locked():
+		# Carrying a chest is no way past its lock: put it down to pick it.
+		SystemLog.print("It's locked.")
+	elif is_instance_valid(target_item) and sheet:
 		CarriedPanel.open(target_item.instance.carried, sheet, Vector2(position))
 	hide()
 

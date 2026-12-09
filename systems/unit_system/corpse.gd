@@ -31,8 +31,10 @@ extends Node3D
 ## StashComponent on the corpse, and the corpse offers LootInteraction like
 ## a chest does. Its click target is an Area3D on PICK_LAYER over where the
 ## body came to rest, found by GroundClickTarget._corpse_under_mouse; it is
-## built once the body settles. Emptied, the stash and the Loot option go;
-## the body and its click area stay (it can still be thrown).
+## built once the body settles. A body always has the stash, dropped
+## anything or not: it opens like a crate, in the world and in the bag,
+## and things can be put in it. Only loose remains (no body) go once
+## emptied.
 ##
 ## SAVED WITH THE AREA. A corpse is spawned, so the walk over persistent
 ## nodes never meets it; like GroundItem, the area keeps its corpses as one
@@ -348,7 +350,8 @@ static func _leave_now(unit: Unit) -> void:
 	corpse._remember_source(unit)
 	if body:
 		corpse._take_body(unit, body)
-	if not drops.is_empty():
+	# A body opens like a crate whether or not it dropped anything.
+	if body or not drops.is_empty():
 		corpse._hold(drops)
 	if body == null:
 		corpse._make_pickable()
@@ -539,6 +542,9 @@ func _rebuild(entry: Dictionary) -> void:
 	var state: Variant = entry.get("stash")
 	if state is Dictionary:
 		_add_stash().load_state(state)
+	elif body:
+		# Saved before every body had one.
+		_add_stash()
 	if body and entry.get("falling", false):
 		# Deferred: the world is still being built, and the parts must
 		# not collide with units that are not in it yet.
@@ -973,6 +979,10 @@ func _make_pickable(points: PackedVector3Array = []) -> void:
 func _on_stash_closed() -> void:
 	var stash := _stash()
 	if stash == null or not stash.inventory.get_container().items().is_empty():
+		return
+	# A body stays something to open, and to put things in; only loose
+	# remains go once they are emptied.
+	if has_body():
 		return
 	StashManager.stash_closed.disconnect(_on_stash_closed)
 	interactions = []

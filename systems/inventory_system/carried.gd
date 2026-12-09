@@ -290,6 +290,14 @@ func _contents_state() -> Dictionary:
 	return state
 
 
+## Still locked (a chest picked up without opening it): its Lock's state
+## travels in the prop's saved state (MovableProp.save_state).
+func is_locked() -> bool:
+	var state: Variant = record.get("state")
+	var lock: Variant = state.get("lock") if state is Dictionary else null
+	return lock is Dictionary and bool(lock.get("locked", false))
+
+
 ## Whether `other` is this, or is somewhere inside it.
 func holds(other: Carried) -> bool:
 	if other == self:
@@ -374,4 +382,7 @@ static func from_dict(entry: Variant) -> Carried:
 		var size: Vector2i = entry["contents_size"] if entry.get("contents_size") is Vector2i else Vector2i(6, 6)
 		carried.contents = ItemContainer.new(size.x, size.y)
 		carried.contents.load_state(entry["contents"])
+	elif carried.kind == Kind.CORPSE:
+		# Saved before every body could be opened.
+		carried.contents = ItemContainer.new(6, 6)
 	return carried
