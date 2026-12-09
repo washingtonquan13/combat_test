@@ -164,7 +164,7 @@ A `Breakable` is a child Node3D of a prop, such as a crate or a barrel. It makes
 - **Breaking (0 HP):**
   - `AreaState.mark_removed`, keyed by the prop's persistent_id, so an authored prop stays broken.
   - It spawns debris: rigid bodies on Corpse.BODY_LAYER that freeze after 3 s and that the grid never sees.
-  - Its StashComponent becomes a `LootPile`. The pile is spawned, so it is not saved and is lost on reload.
+  - Its StashComponent becomes a `LootPile`. The pile is spawned; the area keeps its piles as a list (`LootPile.records` / `restore`), so it is there after a reload.
   - The prop leaves the tree, then `NavigationGrid.invalidate_region` re-bakes its box, then the prop is freed.
 - **Spill and explosion (oil barrels):**
   - `spill` (a Surface, `spill_radius`) is laid where the prop stood when it breaks cold: a smashed oil barrel leaves grease.
