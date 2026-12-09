@@ -388,6 +388,14 @@ func end_turn() -> void:
 			unit.became_idle.connect(end_turn, CONNECT_ONE_SHOT)
 		return
 
+	# Something thrown or blown about is still moving: the turn waits
+	# until it lies still, however long that is.
+	var rolling: MovableProp = MovableProp.moving_with(unit)
+	if rolling:
+		if not rolling.stopped.is_connected(end_turn):
+			rolling.stopped.connect(end_turn, CONNECT_ONE_SHOT)
+		return
+
 	phase = Phase.TURN_ENDING
 
 	turn_ended.emit(unit)

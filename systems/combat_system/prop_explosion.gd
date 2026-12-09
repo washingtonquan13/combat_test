@@ -75,6 +75,17 @@ func detonate(source: Breakable, centre: Vector3) -> void:
 			continue
 		prop.heat()
 		prop.injure(roll(), wound_type, 1.0, false)
+	# What is left standing is thrown back by it (MovableProp.shove_from).
+	var blown: Node = source.prop() if source else null
+	for node in tree.get_nodes_in_group(MovableProp.GROUP):
+		var movable := node as MovableProp
+		if movable == null or movable == blown or not movable.is_inside_tree() or movable.is_queued_for_deletion():
+			continue
+		if WorldManager.context_for(movable) != context:
+			continue
+		if movable.grid_aabb().get_center().distance_to(centre) > radius:
+			continue
+		movable.shove_from(centre, radius)
 
 
 func _play(source: Breakable, centre: Vector3) -> void:

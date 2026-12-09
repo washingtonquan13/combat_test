@@ -20,6 +20,9 @@ func run() -> void:
 	var crate: MovableProp = CRATE.instantiate()
 	world.add_child(crate)
 	crate.place_at(ada.global_position + Vector3(1.0, 0, 0))
+	# Just set down it is still moving (MovableProp.let_go): no Pick up until it lies still.
+	while crate.is_moving():
+		await get_tree().physics_frame
 	var stash: StashComponent = StashComponent.find_on(crate)
 	if stash:
 		stash.roll_loot()

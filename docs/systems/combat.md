@@ -105,6 +105,7 @@ Each fight is an `Encounter` Node. It owns its turn order, round counter, phase 
   1. `_advance_turn` refreshes occupancy, then calls `reset_turn_actions` / `tick_statuses` (encounter.gd:419-491).
   2. `turn_started` fires.
   3. `end_turn` waits for idle, refreshes occupancy, fires `turn_ended`, tries disengage, then defers the next advance (341-361).
+     - `end_turn` also waits while any MovableProp in the unit's world is still moving by physics (`MovableProp.moving_with`): it connects ONE_SHOT to that prop's `stopped` and re-calls itself, the same pattern as `became_idle`. There is no time limit on the wait (2026-12-09; a limit for a prop that never settles is parked).
 - **Combat end:**
   - `finish` stabilizes downed units, releases everyone and emits `combat_ended` (encounter.gd:312-326).
   - CombatManager then erases the encounter, refocuses, emits both end signals and calls `queue_free` (combat_manager.gd:386-406).

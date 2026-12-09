@@ -18,8 +18,22 @@ extends InteractableProp
 ## curve PropDrag draws while it is held, so the line shows the path it
 ## will take.
 ##
+## Once it is down, physics has it (let_go): it tumbles, slides or rolls
+## from there until it lies still on something that holds it, and only
+## then is it a still obstacle again (_settle). A blast shoves it the same
+## way (shove_from). While it moves, a RigidBody3D beside it carries its
+## shapes and this node follows that body; this node is off every
+## collision layer meanwhile, so the grid does not see it: the grid is
+## re-baked once when it starts moving and once where it stops.
+##
+## It always stops by itself, because what it can be given is limited,
+## not because a clock runs out: a speed ceiling (MAX_SPEED), no bounce,
+## a capped shove (SHOVE_MAX_SPEED) and a drag on rolling (ROLL_DAMP). One
+## that drops out of the level is removed (FALL_OUT_DROP).
+##
 ## Where it was put down is saved: save_state() records its transform
-## (see AreaState), so a box moved and left stays moved.
+## (see AreaState), so a box moved and left stays moved. Saved while it
+## moves, it carries on from there at the speed it had.
 
 ## One-handed lift (B353): 2 x BL.
 const MAX_LIFT_BL: float = 2.0
@@ -49,16 +63,53 @@ const FLIGHT_MAX_TIME: float = 0.8
 
 ## A drop's flight (fly_to) has set it down.
 signal landed
+## It was moving by physics and no longer is: it lies still, or it left
+## the world. A fight's turn waits on this (Encounter.end_turn).
+signal stopped
+
+## Every MovableProp is in this group (PropExplosion finds them by it).
+const GROUP: StringName = &"movable_props"
+
+## Nothing moves faster than this, whatever hit it, so no fall or launch
+## lasts long: thrown straight up at it, a prop is down again in 3 s.
+const MAX_SPEED: float = 15.0
+## Radians a second, the same ceiling for turning.
+const MAX_SPIN: float = 25.0
+## What it loses each second moving, and turning. The turning one is the
+## drag on a rolling barrel: on the flat it stops within a few metres,
+## on a real slope gravity beats it and it rolls to the bottom.
+const SLIDE_DAMP: float = 0.1
+const ROLL_DAMP: float = 0.8
+const FRICTION: float = 0.8
+## It lies still: slower than this (m/s, and rad/s turning) and touching
+## something, for SETTLE_SECONDS.
+const SETTLE_SPEED: float = 0.1
+const SETTLE_SPIN: float = 0.5
+const SETTLE_SECONDS: float = 0.4
+## A blast's push (kg m/s) at its middle: the speed it gives is this over
+## the prop's mass, never more than SHOVE_MAX_SPEED, and SHOVE_EDGE of
+## that at the blast's rim. SHOVE_LIFT is how much of the push is upward.
+const SHOVE_PUSH: float = 120.0
+const SHOVE_MAX_SPEED: float = 7.0
+const SHOVE_EDGE: float = 0.4
+const SHOVE_LIFT: float = 0.6
+## This far below where it started moving, it has left the level.
+const FALL_OUT_DROP: float = 60.0
+const KG_PER_LB: float = 0.4536
 
 @export var weight_lb: float = 10.0
 ## The cells it takes up carried in a bag (Carried).
 @export var bag_size: Vector2i = Vector2i(2, 2)
 
-## True while it is in the air after a drop; it can't be picked up
-## again until it lands.
 const STATE_ID: StringName = &"placed_props"
 
-var in_flight: bool = false
+## True while it is in the air after a drop or moving by physics; it
+## can't be picked up again until it lies still.
+var in_flight: bool:
+	get:
+		return _arcing or is_moving()
+	set(value):
+		_arcing = value
 ## Put down out of a bag, so not one the area authored: saved by records().
 var placed: bool = false
 ## What its area changed on this one copy of its scene (Carried.tweaks_of),
@@ -68,12 +119,43 @@ var tweaks: Array = []
 ## Where the flight in progress will set it down (global), so a save taken
 ## mid-air records where it is going rather than a point in the air.
 var _landing: Transform3D
+## Flying a drop's arc (fly_to).
+var _arcing: bool = false
+
+## The body that carries it while physics moves it (let_go), or null.
+var _tumble: RigidBody3D = null
+## Seconds it has lain still, its scale, the layers it is on at rest, and
+## where it started moving and the highest it has been since.
+var _still: float = 0.0
+var _size: Vector3 = Vector3.ONE
+var _layer: int = 1
+var _from_y: float = 0.0
+var _peak_y: float = 0.0
+## [linear, angular] it was saved moving at, taken up again in _ready.
+var _resume: Array = []
+
+## Every prop physics is moving right now, in any world.
+static var _moving: Array[MovableProp] = []
+
+
+func _init() -> void:
+	add_to_group(GROUP)
 
 
 ## BG3: a crate, barrel or chest you can move never blocks an enemy's eye,
 ## even stacked into a wall. Shots and movement still stop at it.
 func _ready() -> void:
 	SightTags.mark_see_through(self)
+	set_physics_process(false)
+	if _resume.size() == 2:
+		let_go.call_deferred(_resume[0], _resume[1])
+		_resume = []
+
+
+func _exit_tree() -> void:
+	if _tumble:
+		_end_tumble()
+		stopped.emit()
 
 
 ## Its own verbs, then Throw (ThrowInteraction) and Pick up
@@ -114,8 +196,10 @@ static func restore(world: Node, list: Array) -> void:
 func refusal_for(mover: Unit) -> String:
 	if mover == null:
 		return "No one to move it"
-	if in_flight:
+	if _arcing:
 		return "Still in the air"
+	if is_moving():
+		return "Still moving"
 	if weight_lb > mover.basic_lift() * MAX_LIFT_BL:
 		return "Too heavy to lift"
 	if _horizontal_distance(mover.global_position, global_position) > reach_for(mover):
@@ -157,18 +241,12 @@ func turned_basis(yaw: float) -> Basis:
 	return Basis(Vector3.UP, yaw) * global_basis
 
 
-## Puts it down at point (turned to basis, if given) and has the
-## navigation grid re-bake around it.
+## Puts it down at point (turned to basis, if given) and lets go of it
+## there (let_go): on the flat it stays, on a slope it goes.
 func place_at(point: Vector3, basis = null) -> void:
-	_set_down(grid_aabb(), resting_transform(point, basis))
-
-
-## Moves it to t and re-bakes the grid where it was (was, its grid_aabb()
-## when the grid last saw it) and where it now is. Only those chunks are
-## re-baked, in this prop's own world (see NavigationGrid.invalidate_region).
-func _set_down(was: AABB, t: Transform3D) -> void:
-	global_transform = t
-	NavigationGrid.invalidate_region(_world_root(), was.merge(grid_aabb()))
+	var was: AABB = grid_aabb()
+	global_transform = resting_transform(point, basis)
+	_let_go(Vector3.ZERO, Vector3.ZERO, was)
 
 
 ## The world-space box around every shape the navigation grid scans of this
@@ -193,7 +271,7 @@ func _world_root() -> Node:
 
 
 ## Sends it from where it is to rest on point along arc_point(), turning
-## to basis on the way if given, then places it there (place_at, so the
+## to basis on the way if given, then lets go of it there (let_go, so the
 ## grid re-bakes on landing, not on takeoff). Emits landed when it
 ## arrives, then takes the fall if it came down far enough (_take_fall).
 func fly_to(point: Vector3, basis = null) -> void:
@@ -204,7 +282,7 @@ func fly_to(point: Vector3, basis = null) -> void:
 	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
 	var to_turn: Quaternion = _landing.basis.get_rotation_quaternion()
 	var scale: Vector3 = start.basis.get_scale()
-	in_flight = true
+	_arcing = true
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
 		global_transform = Transform3D(
@@ -212,10 +290,161 @@ func fly_to(point: Vector3, basis = null) -> void:
 			arc_point(start.origin, _landing.origin, t)),
 		0.0, 1.0, flight_time(start.origin, _landing.origin))
 	tween.tween_callback(func() -> void:
-		in_flight = false
-		_set_down(start_box, resting_transform(point, _landing.basis))
+		_arcing = false
+		global_transform = resting_transform(point, _landing.basis)
+		_let_go(Vector3.ZERO, Vector3.ZERO, start_box)
 		landed.emit()
 		_take_fall(start.origin.y - _landing.origin.y))
+
+
+## Whether physics is moving it right now.
+func is_moving() -> bool:
+	return _tumble != null
+
+
+## The first prop physics is still moving in the world `node` is in, or
+## null when all of them lie still.
+static func moving_with(node: Node3D) -> MovableProp:
+	if not is_instance_valid(node) or not node.is_inside_tree():
+		return null
+	var world: World3D = node.get_world_3d()
+	for prop in _moving:
+		if is_instance_valid(prop) and prop.is_inside_tree() and prop.get_world_3d() == world:
+			return prop
+	return null
+
+
+## Hands it to physics where it is, moving at velocity and turning at
+## spin: it leaves the grid now and comes back where it stops (_settle).
+## One already moving is given the push on top of what it has.
+func let_go(velocity: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO) -> void:
+	_let_go(velocity, spin, grid_aabb())
+
+
+## let_go, for one the grid last saw at `was` (fly_to has moved it since).
+func _let_go(velocity: Vector3, spin: Vector3, was: AABB) -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	if _tumble:
+		_tumble.linear_velocity = (_tumble.linear_velocity + velocity).limit_length(MAX_SPEED)
+		_tumble.angular_velocity = (_tumble.angular_velocity + spin).limit_length(MAX_SPIN)
+		_still = 0.0
+		return
+	var mine: Array[CollisionShape3D] = shapes()
+	if mine.is_empty():
+		# Nothing for physics to hold: it stays where it was put.
+		NavigationGrid.invalidate_region(_world_root(), was.merge(grid_aabb()))
+		return
+	_size = global_basis.get_scale()
+	var body := RigidBody3D.new()
+	body.name = String(name) + "Moving"
+	body.mass = maxf(weight_lb * KG_PER_LB, 1.0)
+	body.linear_damp = SLIDE_DAMP
+	body.angular_damp = ROLL_DAMP
+	body.continuous_cd = true
+	# Whether it lies still is decided here (_physics_process), not by the
+	# engine putting it to sleep.
+	body.can_sleep = false
+	body.contact_monitor = true
+	body.max_contacts_reported = 4
+	var material := PhysicsMaterial.new()
+	material.friction = FRICTION
+	material.bounce = 0.0
+	body.physics_material_override = material
+	for shape in mine:
+		var twin := CollisionShape3D.new()
+		twin.shape = shape.shape
+		# A physics body can't be scaled, so the prop's scale goes on its shapes.
+		twin.transform = Transform3D(Basis.from_scale(_size)) * shape.transform
+		body.add_child(twin)
+	get_parent().add_child(body)
+	body.global_transform = Transform3D(global_basis.orthonormalized(), global_position)
+	body.linear_velocity = velocity.limit_length(MAX_SPEED)
+	body.angular_velocity = spin.limit_length(MAX_SPIN)
+	_tumble = body
+	_still = 0.0
+	_from_y = global_position.y
+	_peak_y = _from_y
+	_layer = collision_layer
+	# Off every layer: the body beside it is what things hit now, and the
+	# grid's bake passes over it.
+	collision_layer = 0
+	_moving.append(self)
+	NavigationGrid.invalidate_region(_world_root(), was.merge(grid_aabb()))
+	set_physics_process(true)
+
+
+## A blast at centre reaching radius shoves it away and up: SHOVE_PUSH
+## over its mass, capped, and less toward the rim.
+func shove_from(centre: Vector3, radius: float) -> void:
+	var away: Vector3 = grid_aabb().get_center() - centre
+	var near: float = clampf(1.0 - away.length() / maxf(radius, 0.01), 0.0, 1.0)
+	var flat := Vector3(away.x, 0.0, away.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.ZERO
+	var speed: float = minf(SHOVE_PUSH / maxf(weight_lb * KG_PER_LB, 1.0), SHOVE_MAX_SPEED) \
+			* lerpf(SHOVE_EDGE, 1.0, near)
+	var push: Vector3 = (flat + Vector3.UP * SHOVE_LIFT).normalized() * speed
+	# Turning over forwards, the way it is going.
+	let_go(push, Vector3.UP.cross(flat) * speed)
+
+
+## Follows the body physics is moving, holds it under the ceilings, and
+## settles once it lies still: slow, and touching something, for
+## SETTLE_SECONDS. In the air, or still rolling down a slope, it is not.
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(_tumble):
+		_tumble = null
+		set_physics_process(false)
+		return
+	var speed: float = _tumble.linear_velocity.length()
+	var turning: float = _tumble.angular_velocity.length()
+	if speed > MAX_SPEED:
+		_tumble.linear_velocity = _tumble.linear_velocity * (MAX_SPEED / speed)
+	if turning > MAX_SPIN:
+		_tumble.angular_velocity = _tumble.angular_velocity * (MAX_SPIN / turning)
+	global_transform = Transform3D(_tumble.global_basis * Basis.from_scale(_size), _tumble.global_position)
+	_peak_y = maxf(_peak_y, global_position.y)
+	if global_position.y < _from_y - FALL_OUT_DROP:
+		_fall_out()
+		return
+	var lying: bool = speed <= SETTLE_SPEED and turning <= SETTLE_SPIN and _tumble.get_contact_count() > 0
+	_still = _still + delta if lying else 0.0
+	if _still >= SETTLE_SECONDS:
+		_settle()
+
+
+## It lies still: a still obstacle again where it is, baked into the grid
+## there, and hurt by the drop if it came down far (_take_fall).
+func _settle() -> void:
+	var drop: float = _peak_y - global_position.y
+	_end_tumble()
+	NavigationGrid.invalidate_region(_world_root(), grid_aabb())
+	stopped.emit()
+	_take_fall(drop)
+
+
+## Frees the body that carried it and puts it back on its layers.
+func _end_tumble() -> void:
+	if is_instance_valid(_tumble):
+		_tumble.queue_free()
+	_tumble = null
+	collision_layer = _layer
+	_moving.erase(self)
+	set_physics_process(false)
+
+
+## It dropped out of the level: gone, and gone from its area's save. The
+## grid has not held it since it started moving.
+func _fall_out() -> void:
+	var area: AreaDefinition = WorldManager.area_of(self)
+	if area == null:
+		area = WorldManager.current_area()
+	if persistent_id != &"" and area:
+		AreaState.mark_removed(area.id, persistent_id)
+	SystemLog.print("%s falls out of sight." % name)
+	# Leaving the tree ends the move and says so (_exit_tree).
+	get_parent().remove_child(self)
+	queue_free()
 
 
 ## What landing `drop` metres lower does to one that can break (Breakable):
@@ -236,13 +465,15 @@ func _take_fall(drop: float) -> void:
 
 
 ## Its transform, local as authored, for AreaState. Mid-flight it is where
-## it will land.
+## it will land; moved by physics, where it is now and how fast.
 func save_state() -> Dictionary:
 	var t: Transform3D = transform
-	if in_flight:
+	if _arcing:
 		var parent := get_parent() as Node3D
 		t = parent.global_transform.affine_inverse() * _landing if parent else _landing
 	var state := {"transform": t}
+	if _tumble:
+		state["moving"] = [_tumble.linear_velocity, _tumble.angular_velocity]
 	# WorldManager saves only the node's own save_state when it has one, so
 	# the parts a prop is built from are saved here: what a crate holds,
 	# and how damaged it is (a broken one is removed, not saved).
@@ -260,6 +491,13 @@ func save_state() -> Dictionary:
 func load_state(state: Dictionary) -> void:
 	if state.get("transform") is Transform3D:
 		transform = state["transform"]
+	var moving = state.get("moving")
+	if moving is Array and moving.size() == 2 and moving[0] is Vector3 and moving[1] is Vector3:
+		_resume = moving
+		# Loaded after it was already in the world: carry on now.
+		if is_node_ready() and is_inside_tree():
+			let_go.call_deferred(_resume[0], _resume[1])
+			_resume = []
 	var stash := StashComponent.find_on(self)
 	if stash and state.get("stash") is Dictionary:
 		stash.load_state(state["stash"])
