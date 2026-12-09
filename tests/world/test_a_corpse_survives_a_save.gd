@@ -80,7 +80,8 @@ func run() -> void:
 	var heave: ThrowAbility = ThrowAbility.bound_thing(ada, body)
 	check("it is thrown at that weight", ThrowAbility.refusal_for_thing(ada, body) == ""
 			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), body.weight_lb)))
-	var aim: Vector3 = body.global_position + Vector3(0, 0, 4)
+	# What it holds is rolled, so how far it goes is too: aim inside that.
+	var aim: Vector3 = ada.global_position + Vector3(0, 0, heave.effects[0].row.max_range * 0.8)
 	aim.y = 0.0
 	var came_down := [false]
 	body.landed.connect(func() -> void: came_down[0] = true, CONNECT_ONE_SHOT)
@@ -89,7 +90,7 @@ func run() -> void:
 	while not came_down[0] and flying < 600:
 		await get_tree().physics_frame
 		flying += 1
-	check("it lands and goes limp", came_down[0] and not body.in_flight and body.is_physics_processing(), "%d frames" % flying)
+	check("it lands and goes limp", came_down[0] and not body.in_flight and body.is_physics_processing(), "%d frames, %s lb, refusal '%s', act %s, combat %s, range %s, dist %s" % [flying, body.weight_lb, ThrowAbility.refusal_for_thing(ada, body), ada.can_act(), ada.in_combat(), heave.effects[0].row.max_range, ada.global_position.distance_to(aim)])
 	frames = 0
 	while body.is_physics_processing() and frames < 400:
 		await get_tree().physics_frame
