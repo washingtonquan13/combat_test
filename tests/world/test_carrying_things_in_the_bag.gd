@@ -98,13 +98,61 @@ func run() -> void:
 	if body_item:
 		bag.remove(body_item)
 		var twin: ItemInstance = ItemInstance.from_dict(str_to_var(var_to_str(body_item.to_dict())))
+		# While placing, it is shown as the body it is, not a box.
+		var ghost: Node3D = twin.carried.make_visual()
+		world.add_child(ghost)
+		var clothed := false
+		for mesh: MeshInstance3D in ghost.find_children("*", "MeshInstance3D", true, false):
+			clothed = clothed or mesh.skeleton != NodePath("")
+		check("its placing ghost is the body itself", ghost.find_children("*", "Skeleton3D", true, false).size() > 0
+				and clothed and ghost.find_children("*", "Corpse", true, false).is_empty())
+		ghost.free()
 		var laid: Corpse = twin.carried.put_down_by(ada) as Corpse
 		check("put down, it is a body again with what it held", laid != null and laid.has_body()
 				and StashComponent.find_on(laid) != null
 				and StashComponent.find_on(laid)._get_inventory().get_container().items().size() == corpse_held)
 		if laid:
 			laid.free()
+	_a_changed_copy_stays_changed(world, ada.global_position + Vector3(2.0, 0, 2.0))
 	WorldManager.record_area_states()
+
+
+## What an area changed on one copy of a crate is still changed after a
+## trip through the bag and a save.
+func _a_changed_copy_stays_changed(world: Node, spot: Vector3) -> void:
+	var path := "user://carried_tweak_area.tscn"
+	var area := Node3D.new()
+	area.name = "TweakArea"
+	var odd: MovableProp = CRATE.instantiate()
+	odd.name = "Odd"
+	area.add_child(odd)
+	odd.owner = area
+	odd.set_meta("tag", "odd one")
+	var extra := Node3D.new()
+	extra.name = "Extra"
+	extra.position = Vector3(0, 1, 0)
+	odd.add_child(extra)
+	extra.owner = area
+	var packed := PackedScene.new()
+	packed.pack(area)
+	ResourceSaver.save(packed, path)
+	area.free()
+	var live: Node3D = (load(path) as PackedScene).instantiate()
+	world.add_child(live)
+	var carried: Carried = Carried.of(live.get_node("Odd"))
+	Carried.lift(live.get_node("Odd"))
+	var put: MovableProp = Carried.from_dict(str_to_var(var_to_str(carried.to_dict()))).put_down(world, spot) as MovableProp
+	check("a crate its area changed is put down still changed", put != null and put.get_meta("tag", "") == "odd one"
+			and put.get_node_or_null("Extra") != null and (put.get_node("Extra") as Node3D).position.y == 1.0)
+	var again: MovableProp = Carried.of(put)._make_prop() if put else null
+	check("and stays so however often it is carried", again != null and again.get_meta("tag", "") == "odd one"
+			and again.get_node_or_null("Extra") != null)
+	if again:
+		again.free()
+	if put:
+		put.free()
+	live.free()
+	DirAccess.remove_absolute(path)
 
 
 func _carried_in(bag: ItemContainer) -> ItemInstance:

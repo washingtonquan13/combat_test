@@ -61,6 +61,9 @@ const STATE_ID: StringName = &"placed_props"
 var in_flight: bool = false
 ## Put down out of a bag, so not one the area authored: saved by records().
 var placed: bool = false
+## What its area changed on this one copy of its scene (Carried.tweaks_of),
+## kept so it is still changed after a trip through a bag.
+var tweaks: Array = []
 
 ## Where the flight in progress will set it down (global), so a save taken
 ## mid-air records where it is going rather than a point in the air.

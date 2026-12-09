@@ -11,7 +11,10 @@ extends RefCounted
 ##
 ## A prop is rebuilt from its own scene, so only a MovableProp that is the
 ## root of a scene can be carried (`of` answers null for one authored
-## inside an area). A body is rebuilt the way a saved one is (Corpse).
+## inside an area). What its area changed on that one copy (a scale, a
+## material, a node added under it) is read from the area's scene at
+## pick-up and put back on the new one (tweaks_of). A body is rebuilt the
+## way a saved one is (Corpse).
 
 enum Kind { PROP, CORPSE }
 
@@ -30,7 +33,7 @@ var cells: Vector2i = Vector2i(2, 2)
 var weight_lb: float = 0.0
 ## Its box on the ground, for the ghost shown while placing it.
 var extent: Vector3 = Vector3.ONE
-## PROP: {"scene": path, "state": MovableProp.save_state()}.
+## PROP: {"scene": path, "state": MovableProp.save_state(), "tweaks": tweaks_of()}.
 ## CORPSE: Corpse's own record.
 var record: Dictionary = {}
 var contents: ItemContainer = null
@@ -60,7 +63,7 @@ static func _of_prop(prop: MovableProp) -> Carried:
 	if stash:
 		stash.roll_loot()
 		carried.label = stash.display_name
-	carried.record = {"scene": prop.scene_file_path, "state": prop.save_state()}
+	carried.record = {"scene": prop.scene_file_path, "state": prop.save_state(), "tweaks": tweaks_of(prop)}
 	if stash:
 		carried._take_contents(stash)
 	return carried
@@ -82,6 +85,100 @@ static func _of_corpse(corpse: Corpse) -> Carried:
 	if stash:
 		carried._take_contents(stash)
 	return carried
+
+
+## Set by the prop's own state, not by a tweak.
+const UNTWEAKED: Array[StringName] = [&"transform", &"persistent_id"]
+
+## What the scene `prop` was placed in changed on this copy of it, as a
+## list a save can hold: one entry per node, parents first, as
+## {"node": path from the prop, "type" or "scene": for a node added under
+## it, "groups": [...], "props": {name: value}}. A resource is kept by its
+## path; one with no path of its own is left out. A prop out of a bag
+## answers the list it came with.
+static func tweaks_of(prop: MovableProp) -> Array:
+	var owner: Node = prop.owner
+	if owner == null or owner == prop or owner.scene_file_path == "":
+		return prop.tweaks.duplicate(true)
+	var placed_in := load(owner.scene_file_path) as PackedScene
+	if placed_in == null:
+		return []
+	var state: SceneState = placed_in.get_state()
+	var at: String = String(owner.get_path_to(prop))
+	var list: Array = []
+	for i in state.get_node_count():
+		var where: String = String(state.get_node_path(i)).trim_prefix("./")
+		if where != at and not where.begins_with(at + "/"):
+			continue
+		var entry := {"node": "." if where == at else where.substr(at.length() + 1), "props": {}}
+		if where != at:
+			var made_from: PackedScene = state.get_node_instance(i)
+			if made_from:
+				entry["scene"] = made_from.resource_path
+			elif state.get_node_type(i) != &"":
+				entry["type"] = String(state.get_node_type(i))
+			if not state.get_node_groups(i).is_empty():
+				entry["groups"] = Array(state.get_node_groups(i))
+		for p in state.get_node_property_count(i):
+			var property: StringName = state.get_node_property_name(i, p)
+			if where == at and UNTWEAKED.has(property):
+				continue
+			var value: Variant = state.get_node_property_value(i, p)
+			if value is Resource:
+				if (value as Resource).resource_path == "":
+					continue
+				value = {"_resource": (value as Resource).resource_path}
+			elif value is Object:
+				continue
+			entry["props"][String(property)] = value
+		if not entry["props"].is_empty() or entry.has("scene") or entry.has("type"):
+			list.append(entry)
+	return list
+
+
+## Puts tweaks_of's list onto `prop`, a fresh copy of its scene.
+static func _tweak(prop: MovableProp, list: Array) -> void:
+	for entry in list:
+		if not (entry is Dictionary):
+			continue
+		var path := NodePath(String(entry.get("node", ".")))
+		var node: Node = prop.get_node_or_null(path)
+		if node == null:
+			node = _added(entry)
+			var under: Node = prop.get_node_or_null(_parent_of(path))
+			if node == null or under == null:
+				if node:
+					node.free()
+				continue
+			node.name = path.get_name(path.get_name_count() - 1)
+			under.add_child(node)
+			for group in entry.get("groups", []):
+				node.add_to_group(group)
+		var props: Dictionary = entry.get("props", {})
+		for property in props:
+			var value: Variant = props[property]
+			if value is Dictionary and value.has("_resource"):
+				if not ResourceLoader.exists(value["_resource"]):
+					continue
+				value = load(value["_resource"])
+			node.set(property, value)
+	prop.tweaks = list.duplicate(true)
+
+
+static func _added(entry: Dictionary) -> Node:
+	var scene_path: String = String(entry.get("scene", ""))
+	if scene_path != "":
+		var scene := load(scene_path) as PackedScene if ResourceLoader.exists(scene_path) else null
+		return scene.instantiate() if scene else null
+	var type: String = String(entry.get("type", ""))
+	return ClassDB.instantiate(type) as Node if ClassDB.can_instantiate(type) else null
+
+
+static func _parent_of(path: NodePath) -> NodePath:
+	var names: PackedStringArray = []
+	for i in path.get_name_count() - 1:
+		names.append(path.get_name(i))
+	return NodePath("/".join(names)) if not names.is_empty() else NodePath(".")
 
 
 ## The stash's items, moved into a grid of this thing's own.
@@ -161,6 +258,7 @@ func _make_prop() -> MovableProp:
 	var state: Dictionary = (record.get("state", {}) as Dictionary).duplicate()
 	if contents:
 		state["stash"] = _contents_state()
+	_tweak(prop, record.get("tweaks", []))
 	prop.persistent_id = &""
 	prop.placed = true
 	prop.weight_lb = weight_lb
@@ -203,14 +301,19 @@ func holds(other: Carried) -> bool:
 
 
 ## Its shape for the ground, with nothing that collides: the prop's own
-## meshes, or a box the size of the body.
+## meshes, or the body lying as it will (a box its size if it can't be made).
 func make_visual() -> Node3D:
+	var lying: Node3D = Corpse.make_visual(record) if kind == Kind.CORPSE else null
+	if lying:
+		return lying
 	var root := Node3D.new()
 	var prop: MovableProp = _make_prop() if kind == Kind.PROP else null
 	if prop:
 		for mesh: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
 			var twin := MeshInstance3D.new()
 			twin.mesh = mesh.mesh
+			for surface in mesh.get_surface_override_material_count():
+				twin.set_surface_override_material(surface, mesh.get_surface_override_material(surface))
 			twin.transform = _transform_within(mesh, prop)
 			root.add_child(twin)
 		var lift_by: float = -prop._local_bottom() * prop.basis.get_scale().y

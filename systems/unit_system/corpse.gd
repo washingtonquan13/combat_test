@@ -342,6 +342,34 @@ static func from_record(world: Node, entry: Dictionary) -> Corpse:
 	return corpse
 
 
+## The body in `entry` to look at, dressed and lying as recorded: nothing
+## to loot, nothing solid, nothing a save sees. Null when it has no body.
+## It is dressed and posed once it is in the tree, as a restored corpse is.
+static func make_visual(entry: Dictionary) -> Node3D:
+	if not (entry.get("body") is Transform3D):
+		return null
+	var maker := Corpse.new()
+	maker._unit_scene = String(entry.get("scene", ""))
+	maker._definition = String(entry.get("definition", ""))
+	maker._wearing = (entry.get("wearing", []) as Array).duplicate()
+	var body: CharacterModel = maker._make_body()
+	if body == null:
+		maker.free()
+		return null
+	var root := Node3D.new()
+	root.name = "BodyVisual"
+	var lying: Transform3D = entry.get("at", Transform3D.IDENTITY)
+	root.basis = lying.basis
+	body.name = StandIn.BODY_NAME
+	root.add_child(body)
+	body.transform = entry["body"]
+	root.ready.connect(func() -> void:
+		maker._dress(body)
+		maker._lay_out(body, entry.get("pose", {}))
+		maker.free(), CONNECT_ONE_SHOT)
+	return root
+
+
 ## Its record as a thing carried in a bag: lying as it lies now, at rest.
 func carry_record() -> Dictionary:
 	var entry: Dictionary = _record(get_parent()).duplicate(true)

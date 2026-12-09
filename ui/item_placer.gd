@@ -41,14 +41,15 @@ func _ready() -> void:
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_tint.albedo_color = BLOCKED_COLOR
 	_ghost = GroundItem.make_visual(item.instance)
-	for mesh in _ghost.find_children("*", "MeshInstance3D", true, false) + [_ghost]:
-		if mesh is MeshInstance3D:
-			mesh.material_override = _tint
 	var holder := Node3D.new()
 	holder.name = "PlaceGhost"
 	holder.add_child(_ghost)
 	holder.visible = false
 	WorldManager.world_of(actor).add_child(holder)
+	# Tinted once it is in the world: a body is only dressed there.
+	for mesh in _ghost.find_children("*", "MeshInstance3D", true, false) + [_ghost]:
+		if mesh is MeshInstance3D:
+			mesh.material_override = _tint
 	_ghost = holder
 	_mouse = get_viewport().get_mouse_position()
 
