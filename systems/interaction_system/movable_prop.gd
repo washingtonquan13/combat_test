@@ -70,7 +70,7 @@ signal landed
 ## the world. A fight's turn waits on this (Encounter.end_turn).
 signal stopped
 
-## Every MovableProp is in this group (PropExplosion finds them by it).
+## Every MovableProp is in this group (ShovePropsEffect finds them by it).
 const GROUP: StringName = &"movable_props"
 
 ## Nothing moves faster than this, whatever hit it, so no fall or launch

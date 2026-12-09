@@ -13,10 +13,10 @@ extends Ability
 ## axe) is thrown with that row: its own damage, Acc and ranges, at full
 ## skill.
 ##
-## An item that breaks (ItemDefinition.breaks_when_thrown, a potion) is
-## aimed at the ground, not at a body, and rolls nothing: where it lands
-## its use goes off on everyone within SHATTER_RADIUS (ShatterEffect),
-## and nothing is left lying there.
+## An item that breaks (ItemDefinition.shatter, a potion) is aimed at
+## the ground, not at a body, and rolls nothing: the throw takes on that
+## ability's effects, element and area, so where it lands the thrower
+## has cast it, and nothing is left lying there.
 ##
 ## A thing lying in the world is thrown from where it lies, without
 ## passing through the bag (ThrowInteraction, bound_thing()): an item on
@@ -49,8 +49,6 @@ const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 
 const FEET_GAP: float = 0.25
 ## How far short of a body one thrown at it lands, on top of FEET_GAP.
 const CORPSE_CLEAR: float = 0.5
-## How far from where it lands a breaking item reaches, metres.
-const SHATTER_RADIUS: float = 1.5
 
 ## The stack one is thrown from, and the container holding it; null for
 ## a weapon in the thrower's hand, which leaves that hand.
@@ -159,7 +157,7 @@ static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -
 	var copy: ThrowAbility = template().duplicate()
 	copy.payload = item
 	copy.source = container
-	if item.definition.breaks_when_thrown:
+	if item.definition.shatter:
 		return _breaking(copy, thrower, item)
 	var row: AttackRow = item.thrown_row()
 	if row:
@@ -217,15 +215,12 @@ static func _attacking(copy: ThrowAbility, row: AttackRow) -> ThrowAbility:
 ## `copy` as the throw of an item that breaks: an area on the ground in
 ## place of an attack on a body.
 static func _breaking(copy: ThrowAbility, thrower: Unit, item: ItemInstance) -> ThrowAbility:
-	var shatter := ShatterEffect.new()
-	shatter.label = item.display_name()
-	if item.definition.use:
-		shatter.inner = item.definition.use.effects
-	copy.effects = [shatter]
+	var shatter: Ability = item.definition.shatter
+	copy.effects = shatter.effects
+	copy.element = shatter.element
 	copy.requires_to_hit = false
-	var area := AreaTargeting.new()
+	var area: AbilityTargeting = shatter.targeting.duplicate()
 	area.max_range = improvised_range(thrower, item)
-	area.radius = SHATTER_RADIUS
 	copy.targeting = area
 	return copy
 
@@ -286,7 +281,11 @@ func launched(action: AbilityAction) -> void:
 		return
 	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
 			thrower.global_position, thrower.rotation.y)
-	ground.hold_for_throw(landing_point(thrower, action.target), payload.definition.breaks_when_thrown)
+	var shatter: Ability = payload.definition.shatter
+	ground.hold_for_throw(landing_point(thrower, action.target), shatter != null)
+	if shatter:
+		# The break's own look and sound, where it lands.
+		ground.landed.connect(func() -> void: AbilityRunner.play(shatter, ground, ground.global_position), CONNECT_ONE_SHOT)
 	ground.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		if is_instance_valid(ground) and not ground.visible:

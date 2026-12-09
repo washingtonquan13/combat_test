@@ -82,7 +82,9 @@ func play(context: Node, from: Vector3, to: Vector3, ability: Ability = null, ca
 	if at == At.CASTER and caster_anchor != CharacterModel.Anchor.GROUND and is_instance_valid(caster):
 		position = caster.anchor(caster_anchor)
 	var instance := scene.instantiate()
-	WorldManager.spawn_parent().add_child(instance)
+	# Into the world it happens in, which need not be the one on screen.
+	var parent: Node = WorldManager.world_of(context) if is_instance_valid(context) else WorldManager.spawn_parent()
+	parent.add_child(instance)
 
 	if instance is Node3D:
 		instance.global_position = position

@@ -211,14 +211,8 @@ func fire(by: Unit = null) -> void:
 		hidden.reveal()
 	var point: Vector3 = landing_point()
 	_play(prop, point)
-	if ability:
-		for effect in ability.effects:
-			if effect == null or not effect.can_apply_from():
-				continue
-			var result: Dictionary = effect.apply_from(prop, point, ability)
-			for entry in result.get("affected", []):
-				if is_instance_valid(entry.unit):
-					SystemLog.print("%s hits %s for %d." % [description.capitalize(), LogFormat.unit_name(entry.unit), entry.damage])
+	# Nobody's act: walking into a trap is not an attack on who it hits.
+	AbilityRunner.run_at(ability, prop, point, null, description.capitalize())
 	triggered.emit(by)
 	for path in linked:
 		var other := find_on(get_node_or_null(path))

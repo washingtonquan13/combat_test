@@ -5,7 +5,7 @@
 [ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
 [ext_resource type="Script" path="res://systems/combat_system/breakable.gd" id="4_breakable"]
 [ext_resource type="Resource" path="res://data/surfaces/grease.tres" id="5_oil"]
-[ext_resource type="Resource" path="res://data/explosions/oil_barrel.tres" id="6_explosion"]
+[ext_resource type="Resource" path="res://data/abilities/props/oil_barrel_blast.tres" id="6_explosion"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tar"]
 albedo_color = Color(0.13, 0.12, 0.12, 1)

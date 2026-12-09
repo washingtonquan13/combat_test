@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="Ability" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://systems/ability_system/ability.gd" id="1_ability"]
+[ext_resource type="Script" path="res://systems/ability_system/area_targeting.gd" id="2_targeting"]
+[ext_resource type="Script" path="res://systems/ability_system/ability_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://systems/ability_system/area_restore_pool_effect.gd" id="4_eff"]
+
+[sub_resource type="Resource" id="Resource_eff"]
+script = ExtResource("4_eff")
+pool = &"FP"
+dice_count = 2
+dice_sides = 4
+dice_bonus = 2
+affects_hostiles = true
+affects_allies = true
+
+[sub_resource type="Resource" id="Resource_targeting"]
+script = ExtResource("2_targeting")
+max_range = 0.0
+radius = 1.5
+
+[resource]
+script = ExtResource("1_ability")
+ability_name = "Mana Potion Breaks"
+targeting = SubResource("Resource_targeting")
+effects = Array[ExtResource("3_effect")]([SubResource("Resource_eff")])
+requires_to_hit = false

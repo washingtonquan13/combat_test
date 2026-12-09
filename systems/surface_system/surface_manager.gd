@@ -1173,7 +1173,7 @@ func _burn_breakables(ground: SurfaceGrid) -> void:
 		return
 	# Who stands in what is read before anything burns: a barrel going off
 	# here lays fresh fire, which must not catch the rest this same round
-	# (what it catches goes off on PropExplosion's chain delay).
+	# (what it catches goes off on Breakable's fuse).
 	var standing: Array = []
 	for node in get_tree().get_nodes_in_group(&"breakables"):
 		var prop := node as Breakable

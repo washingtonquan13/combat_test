@@ -31,10 +31,13 @@ extends Resource
 ## user casts, one copy spent each time it actually goes off (ItemUse).
 ## Empty: the item can't be used on its own.
 @export var use: Ability
-## Thrown (ThrowAbility), it breaks where it lands: its `use` goes off on
-## everyone within ThrowAbility.SHATTER_RADIUS, any side, and nothing is
-## left lying there. A potion.
-@export var breaks_when_thrown: bool = false
+## Thrown (ThrowAbility), it breaks where it lands and this goes off
+## there, cast by the thrower: an authored Ability with an AreaTargeting
+## (its radius is how far the break reaches; its range is ignored, the
+## throw's is used). Nothing is left lying there. A potion. Empty: the
+## item lands whole. Never derived from `use`: what a potion does drunk
+## and what it does broken are two abilities.
+@export var shatter: Ability
 
 
 ## Crafting items (a rune, a socket tool) are dragged onto another item

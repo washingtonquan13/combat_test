@@ -23,9 +23,17 @@ extends Node3D
 ## it stood, and is freed. Damage short of that is saved only on a
 ## MovableProp (MovableProp.save_state writes `hp`).
 ## One with a `spill` lays it where it stood (an oil barrel's oil). One
-## with an `explosion` that fire reaches goes off instead (heat/ignite,
-## PropExplosion): a fire hit, a blast, or burning ground sets it off
-## whatever its HP, and a blast sets off the next one a beat later.
+## with an `explosion` that fire reaches goes off instead (heat/ignite):
+## a fire hit or burning ground sets it off whatever its HP, and a blast
+## sets off the next one a beat later (light_fuse). The explosion is an
+## authored Ability, run where it stood with nobody casting it
+## (AbilityRunner): its damage, fire and shove are the ability's effects.
+##
+## Blame: whoever's fire reached it is remembered (set_off_by) and is who
+## set the blast off - its hostile act on those it catches, and the one
+## in whose name the next barrel's fuse is lit. Fire nobody can be named
+## for (burning ground: a surface keeps no record of who laid it) is
+## nobody's act.
 ##
 ## What hurts it: single-target attacks (UnitCombat.use_ability), area
 ## spells (AbilityTargeting.breakables_caught), and ground surfaces each
@@ -40,6 +48,9 @@ const ATTACK_PATH: String = "res://data/interactions/attack.tres"
 ## frozen where they lie.
 const DEBRIS_PIECES: int = 6
 const DEBRIS_SETTLE_SECONDS: float = 3.0
+## Seconds between a blast reaching an explosive prop and it going off:
+## the beat between barrels in a row.
+const FUSE_SECONDS: float = 0.35
 
 signal damaged(amount: int)
 signal broken
@@ -61,14 +72,21 @@ signal broken
 @export var spill_radius: float = 2.0
 ## What it does when fire breaks it, or reaches it at all (see ignite):
 ## an oil barrel's blast. Breaking it any other way spills instead.
-@export var explosion: PropExplosion
+## An Ability with an AreaTargeting, run by AbilityRunner: only effects
+## that need no caster do anything.
+@export var explosion: Ability
 
 var hp: int = 0
+## Who set it off, if anyone can be named: see the header.
+var set_off_by: Unit
 
 var _profile: InjuryProfile
 var _broken: bool = false
 ## Fire has reached it: the next break is a blast, not a spill.
 var _heated: bool = false
+## A blast has reached it: it goes off when the fuse runs out, and takes
+## nothing until then.
+var _fused: bool = false
 var _last_box: AABB
 
 
@@ -156,7 +174,7 @@ func multiplier(wound_type: DamageResolver.WoundType) -> float:
 
 ## Same shape as Unit.take_damage. Breaks it at 0 HP.
 func take_damage(amount: int, _critical: bool = false) -> void:
-	if not is_alive() or amount <= 0:
+	if not is_alive() or amount <= 0 or _fused:
 		return
 	hp -= amount
 	damaged.emit(amount)
@@ -175,18 +193,44 @@ func injure(raw: int, wound_type: DamageResolver.WoundType, armor_divisor: float
 
 ## Fire is touching it (a fire hit, a blast, burning ground). Called
 ## before that fire's damage lands, so a break from it is a blast.
-func heat() -> void:
+func heat(by: Unit = null) -> void:
 	_heated = true
+	_blame(by)
 
 
 ## Fire has reached it and it is still standing: one with an explosion
 ## goes off now, whatever HP it has left (BG3's barrel). Others are
 ## untouched; the fire's own damage is all they take.
-func ignite() -> void:
+func ignite(by: Unit = null) -> void:
 	if explosion == null or not is_alive():
 		return
 	_heated = true
+	_blame(by)
 	break_apart()
+
+
+## A blast has reached it (AbilityRunner): one with an explosion goes off
+## FUSE_SECONDS later, so a row goes up one after another and never in
+## the one frame. Until then nothing hurts it.
+func light_fuse(by: Unit = null) -> void:
+	if explosion == null or not is_alive():
+		return
+	# Already lit by a blast nobody set off: it is still this one's act.
+	_blame(by)
+	if _fused:
+		return
+	_fused = true
+	get_tree().create_timer(FUSE_SECONDS).timeout.connect(_fuse_out)
+
+
+func _fuse_out() -> void:
+	_fused = false
+	ignite()
+
+
+func _blame(by: Unit) -> void:
+	if is_instance_valid(by):
+		set_off_by = by
 
 
 ## The world box round the prop's collision shapes - what the grid baked,
@@ -254,7 +298,10 @@ func break_apart() -> void:
 	broken.emit()
 	# While the prop is still in the tree: both need its world and ground.
 	if _heated and explosion:
-		explosion.detonate(self, was.get_center())
+		SystemLog.print("%s explodes!" % display_name)
+		AbilityRunner.play(explosion, self, was.get_center())
+		AbilityRunner.run_at(explosion, self, was.get_center(),
+				set_off_by if is_instance_valid(set_off_by) else null, "The blast")
 	elif spill and p:
 		SurfaceManager.spawn(spill, ground_point(), spill_radius, p)
 	if parent:

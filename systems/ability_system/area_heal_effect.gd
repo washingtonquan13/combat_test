@@ -39,7 +39,7 @@ func resolve(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Di
 
 
 ## Anyone freed before it lands is skipped.
-func commit(attacker: Unit, _target, _ability: Ability, _is_critical: bool, plan: Dictionary) -> Dictionary:
+func commit(attacker: Unit, _target, ability: Ability, _is_critical: bool, plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
 
@@ -52,10 +52,27 @@ func commit(attacker: Unit, _target, _ability: Ability, _is_critical: bool, plan
 		affected.append({"unit": entry.unit, "raw_heal": entry.raw_heal, "healed": applied})
 		total_healed += applied
 
-	if total_healed > 0:
+	if total_healed > 0 and attacker:
 		SystemLog.print("%s's area heal restores %s HP." % [LogFormat.unit_name(attacker), LogFormat.heal(total_healed)])
+	elif total_healed > 0:
+		SystemLog.print("%s restores %s HP." % [ability.ability_name if ability else "It", LogFormat.heal(total_healed)])
 
 	return {"affected": affected, "healed": total_healed}
+
+
+## Nobody cast it (AbilityRunner): everyone in the area, any side.
+func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
+	var area := ability.targeting as AreaTargeting
+	if area == null:
+		return {}
+	var affected: Array = []
+	for unit in area.units_around(source, point):
+		affected.append({"unit": unit, "raw_heal": roll_heal()})
+	return commit(null, point, ability, false, {"affected": affected})
+
+
+func can_apply_from() -> bool:
+	return true
 
 
 func roll_heal() -> int:

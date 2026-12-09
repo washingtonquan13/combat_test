@@ -24,6 +24,10 @@ extends AbilityEffect
 ## match their fire's front_seconds (fire_breath.tscn, fireball_blast.gd),
 ## so the ground catches as the fire reaches it. 0 for the usual spread.
 @export var front_seconds: float = 0.0
+## How far a disc or a burst reaches, when that is not the ability's own
+## radius (an oil barrel burns a smaller patch than its blast hurts).
+## 0 takes the ability's.
+@export var radius: float = 0.0
 
 
 func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dictionary:
@@ -44,10 +48,10 @@ func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dict
 
 	if targeting is AerialAreaTargeting and surface.shape == Surface.Shape.DISC:
 		# A blast aimed anywhere in the air: only the floor its sphere reaches.
-		if SurfaceManager.spawn_burst(surface, target, targeting.radius, attacker, front_seconds) == null:
+		if SurfaceManager.spawn_burst(surface, target, _reach(targeting), attacker, front_seconds) == null:
 			return {}
 		return {"spawned_surface": surface.surface_name}
-	SurfaceManager.spawn(surface, target, targeting.radius, attacker)
+	SurfaceManager.spawn(surface, target, _reach(targeting), attacker)
 	return {"spawned_surface": surface.surface_name}
 
 
@@ -58,11 +62,15 @@ func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
 	if targeting == null or not surface:
 		return {}
 	if targeting is AerialAreaTargeting and surface.shape == Surface.Shape.DISC:
-		if SurfaceManager.spawn_burst(surface, point, targeting.radius, source, front_seconds) == null:
+		if SurfaceManager.spawn_burst(surface, point, _reach(targeting), source, front_seconds) == null:
 			return {}
 	else:
-		SurfaceManager.spawn(surface, point, targeting.radius, source)
+		SurfaceManager.spawn(surface, point, _reach(targeting), source)
 	return {"spawned_surface": surface.surface_name}
+
+
+func _reach(targeting: AreaTargeting) -> float:
+	return radius if radius > 0.0 else targeting.radius
 
 
 func can_apply_from() -> bool:

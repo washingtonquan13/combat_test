@@ -668,7 +668,7 @@ func _apply_effects(action: AbilityAction, hit: int = -1) -> Dictionary:
 	if hit <= 0:
 		burning = _fire_reaches(action)
 	for prop in burning:
-		prop.heat()
+		prop.heat(_owner)
 	for i in effects.size():
 		var plan: Dictionary = action.plans[i]
 		if hit >= 0 and effects[i] is GearDamageEffect:
@@ -684,7 +684,7 @@ func _apply_effects(action: AbilityAction, hit: int = -1) -> Dictionary:
 		_touch_ground(action)
 	for prop in burning:
 		if is_instance_valid(prop):
-			prop.ignite()
+			prop.ignite(_owner)
 	return {"effects": effect_results, "damage": total_damage}
 
 
