@@ -121,7 +121,11 @@ void vertex() {
 
 		// Clumps: height and lean direction drift over the field, so
 		// neighbouring blades agree. Long grass by the patch's tall share.
-		float len = (h1 < INSTANCE_CUSTOM.r ? long_len : short_len) * mix(0.6, 1.15, clump) * mix(0.75, 1.1, h2) * mix(0.6, 1.0, cover) * shown;
+		// Fields: whole stretches stand taller or lie cropped (drift_field's
+		// pale fields are the tall, seeded ones), and swathes a few metres
+		// across inside them.
+		float field = mix(0.55, 1.5, drift_field(root.xz)) * mix(0.8, 1.15, value_noise(root.xz / 5.1 + vec2(19.0, 3.0)));
+		float len = (h1 < INSTANCE_CUSTOM.r ? long_len : short_len) * mix(0.6, 1.15, clump) * mix(0.75, 1.1, h2) * mix(0.6, 1.0, cover) * field * shown;
 		float ang = sweep * 12.566 + (fine - 0.5) * 4.0 + (h4 - 0.5) * 5.0;
 		vec3 dir = vec3(cos(ang), 0.0, sin(ang));
 		vec3 side = vec3(-dir.z, 0.0, dir.x);
@@ -170,7 +174,8 @@ void vertex() {
 		// Width: at least a pixel wide, tapering to the tip. Seen edge-on,
 		// the blade turns part of the way to face the camera.
 		float pixel = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-		float w = max(blade_width * lod_width * mix(0.7, 1.3, h4), pixel * min_pixels);
+		// Mostly fine blades, one in six a broad one.
+		float w = max(blade_width * lod_width * mix(0.6, 1.1, h4) * mix(1.0, 1.9, step(0.84, fract(h2 * 13.7))), pixel * min_pixels);
 		vec3 view = (CAMERA_POSITION_WORLD - root) / max(dist, 1e-4);
 		vec3 across_view = cross(end / len, view);
 		float al = length(across_view);
@@ -201,7 +206,7 @@ void fragment() {
 	// camera, shallow from the game's height, where it reads as dark spots.
 	col *= mix(1.0, mix(0.86, 1.0, smoothstep(0.0, 0.5, x)), near);
 	col *= mix(mix(0.6, 0.92, up), mix(0.4, 0.95, up), near);
-	col = mix(vec3(dot(col, vec3(0.3, 0.6, 0.1))), col, 1.2) * 0.86;
+	col = mix(vec3(dot(col, vec3(0.3, 0.6, 0.1))), col, 1.08) * 0.86;
 	ALBEDO = max(col, vec3(0.0)) * mix(0.9, 1.0, sky);
 	ROUGHNESS = 0.6;
 	AO = mix(0.85, 1.0, tip) * sky;

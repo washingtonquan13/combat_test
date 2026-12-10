@@ -271,7 +271,11 @@ void fragment() {
 		// more) and the mesh is flat enough (up 0.84, the bake's rule).
 		float g = COLOR.b;
 		float up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
-		float cover = step(0.08, g) * min(1.0, g * 2.0) * pow(mix(0.55, 1.0, g), 2.0) * smoothstep(0.8, 0.86, up);
+		float cover = step(0.08, g) * min(1.0, g * 2.0) * pow(mix(0.55, 1.0, g), 2.0) * smoothstep(0.74, 0.86, up);
+		// Painted grass no blade stands on (too thin, too steep) is worn
+		// turf, dull and olive: the scan's own lime read as a halo round
+		// every bare patch.
+		g_a *= mix(vec3(0.62, 0.58, 0.46), vec3(1.0), cover);
 		// Under the cards, at every distance, the grass floor: the blades'
 		// own green, shaded (grass_floor()). Past the fade, the field's
 		// colour on top of it.

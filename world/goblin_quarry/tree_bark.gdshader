@@ -13,7 +13,9 @@ render_mode diffuse_lambert_wrap;
 
 uniform sampler2D albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 tint = vec3(0.85, 0.82, 0.8);
+// Lifts the scan: its furrows are near black and the trunk stands in its own
+// crown's shade, so at the scan's own value it reads as a black post.
+uniform vec3 tint = vec3(1.02, 0.9, 0.76);
 uniform vec3 moss_dark = vec3(0.09, 0.12, 0.04);
 uniform vec3 moss_light = vec3(0.22, 0.27, 0.09);
 // The side moss favours, in world space (away from the quarry's sun).
@@ -63,9 +65,9 @@ void fragment() {
 	vec3 moss = mix(moss_dark, moss_light, smoothstep(0.05, 0.3, lum) * 0.6 + vnoise(UV * 23.0) * 0.4);
 	vec3 c = mix(bark * tint, moss, m);
 	float damp = 1.0 - smoothstep(0.0, 0.6, above_ground);
-	c *= mix(1.0, 0.6, damp);
+	c *= mix(1.0, 0.8, damp);
 
-	ALBEDO = c * COLOR.r;
+	ALBEDO = c * mix(1.0, COLOR.r, 0.7);
 	// Moss is soft: it smooths the bark's relief under it.
 	NORMAL_MAP = mix(texture(normal_map, UV).rgb, vec3(0.5, 0.5, 1.0), m * 0.3);
 	ROUGHNESS = mix(0.9, 1.0, m);

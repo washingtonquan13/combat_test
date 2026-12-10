@@ -187,6 +187,7 @@ func _initialize() -> void:
 	root.add_child(_obstacles)
 	_dress()
 	_dress_trees()
+	_dress_open()
 	_vines(root)
 	_build_campfire(root)
 	_flush_batches(clutter)
@@ -699,6 +700,107 @@ func _gy(x: float, z: float) -> float:
 	return hd + (hc - hd) * (1.0 - fx) + (hb - hd) * (1.0 - fz)
 
 
+func _dress_open() -> void:
+	# The middle layer away from the trees: between the grass and the crowns
+	# the open ground had nothing. Thickets (bushes, ferns, nettles, tall
+	# tufts) in broad patches a noise picks; ferns, tufts and low bushes up
+	# the hillsides; weeds and dead twigs on the bare soil; tufts along the
+	# road's verge; and the odd tall tuft or nettle bed anywhere else. One
+	# try per cell of a jittered grid, kept by how much the spot wants.
+	var d := F + "models/"
+	var nettle: Array[Mesh] = _meshes_of("nettle_plant", d)
+	var celandine: Array[Mesh] = _meshes_of("celandine_01", d)
+	var tufts: Array[Mesh] = _meshes_of("grass_medium_01", d)
+	tufts.append_array(_meshes_of("grass_medium_02", d))
+	var twigs: Array[Mesh] = _meshes_of("dry_branches_medium_01")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4141
+	var counts := {"bush": 0, "fern": 0, "nettle": 0, "tuft": 0, "flower": 0, "twig": 0}
+	var step := 1.5
+	var x0 := X0 + 2.0
+	while x0 < X1 - 2.0:
+		var z0 := Z0 + 2.0
+		while z0 < Z1 - 2.0:
+			var x := x0 + rng.randf() * step
+			var z := z0 + rng.randf() * step
+			z0 += step
+			var up := _n_at(x, z).y
+			if up < 0.72 or _pit_d(x, z) < 0.6 or _indoors(x, z) or _water_at(x, z).y < 0.6:
+				continue
+			# Not on a lip or against a face: the ground a step away, every
+			# way, is still ground a plant could stand on.
+			var lip := false
+			for k in 4:
+				var o := Vector2.from_angle(k * PI * 0.5) * 0.7
+				if _n_at(x + o.x, z + o.y).y < 0.66 or absf(_gy(x + o.x, z + o.y) - _gy(x, z)) > 0.6:
+					lip = true
+					break
+			if lip:
+				continue
+			if _canopy_at(x, z) > 0.35 or not _clear(x, z, 0.35):
+				continue
+			var g := _grassiness(x, z)
+			var thicket := smoothstep(0.08, 0.36, _patch.get_noise_2d(x * 0.3 + 410.0, z * 0.3 - 77.0))
+			var slope := 1.0 - smoothstep(0.74, 0.88, up)
+			var bare := 1.0 - smoothstep(0.08, 0.35, g)
+			var verge := smoothstep(0.0, 0.06, _road(x, z))
+			# Bare rock grows nothing: a slope's plants need soil or turf.
+			if slope > 0.5 and g < 0.1:
+				continue
+			var want := 0.04 + thicket * 0.8 + slope * 0.4 + bare * 0.32 + verge * 0.4
+			if rng.randf() > want:
+				continue
+			var at := _ground_at(x, z)
+			var yaw := rng.randf() * TAU
+			var roll := rng.randf()
+			# What grows: by what the spot is, strongest reason first.
+			var kind := "tuft"
+			if slope > 0.5:
+				kind = "fern" if roll < 0.4 else "tuft" if roll < 0.72 else "bush" if roll < 0.87 else "nettle"
+			elif verge > 0.5:
+				kind = "tuft" if roll < 0.7 else "nettle" if roll < 0.88 else "flower"
+			elif bare > 0.5:
+				kind = "nettle" if roll < 0.34 else "tuft" if roll < 0.64 else "flower" if roll < 0.8 else "twig"
+			elif thicket > 0.5:
+				kind = "bush" if roll < 0.22 else "fern" if roll < 0.52 else "nettle" if roll < 0.72 else "tuft"
+			else:
+				kind = "tuft" if roll < 0.65 else "nettle"
+			match kind:
+				"bush":
+					if not _clear(x, z, 0.9):
+						continue
+					# Never on the road or the camp's floor, nor leaning over them.
+					var trodden := 0.0
+					for k in 6:
+						var o := Vector2.from_angle(k * TAU / 6.0) * 1.3
+						trodden = maxf(trodden, maxf(_worn(x + o.x, z + o.y), _worn_camp(x + o.x, z + o.y)))
+					if trodden > 0.05:
+						continue
+					var size := rng.randf_range(0.7, 1.7) if thicket > 0.5 else rng.randf_range(0.45, 1.0)
+					_add_bush(at, yaw, size, rng.randi(), size > 1.05)
+				"fern":
+					_add_fern(at, rng.randi(), yaw, rng.randf_range(0.85, 1.45))
+				"nettle":
+					# A bed of three to five, not one stem.
+					for k in rng.randi_range(3, 5):
+						var q := Vector2(x, z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 0.7)
+						if _clear(q.x, q.y, 0.2) and _n_at(q.x, q.y).y > 0.72:
+							var m: Mesh = nettle[rng.randi() % nettle.size()]
+							_add(m, _xf_tree(_ground_at(q.x, q.y) - Vector3.UP * 0.02, rng.randf() * TAU, rng.randf_range(4.5, 7.5), Vector2.ZERO), false)
+				"tuft":
+					var m: Mesh = tufts[rng.randi() % tufts.size()]
+					_add(m, _xf_tree(at - Vector3.UP * 0.02, yaw, rng.randf_range(2.2, 3.8), Vector2.ZERO), false)
+				"flower":
+					var m: Mesh = celandine[rng.randi() % celandine.size()]
+					_add(m, _xf_tree(at - Vector3.UP * 0.01, yaw, rng.randf_range(1.8, 2.8), Vector2.ZERO), false)
+				"twig":
+					var m: Mesh = twigs[rng.randi() % twigs.size()]
+					_add(m, _xf_on_ground(m, at + Vector3.UP * 0.02, yaw, rng.randf_range(0.5, 0.9)), false)
+			counts[kind] += 1
+		x0 += step
+	print("open ground: %s" % counts)
+
+
 func _grid_normal(ix: int, iz: int) -> Vector3:
 	return Vector3(_hv(ix - 1, iz) - _hv(ix + 1, iz), 2.0 * CELL, _hv(ix, iz - 1) - _hv(ix, iz + 1)).normalized()
 
@@ -713,11 +815,32 @@ func _n_at(x: float, z: float) -> Vector3:
 func _grassiness(x: float, z: float) -> float:
 	var d := _pit_d(x, z)
 	var n := _patch.get_noise_2d(x, z)
-	var rim := smoothstep(0.1, 1.5, d) * smoothstep(-0.75, -0.1, n)
+	var rim := smoothstep(0.1, 1.5, d) * smoothstep(-0.9, -0.3, n)
 	var edge := smoothstep(-7.5, -3.0, d) * smoothstep(-1.0, -2.2, d) * smoothstep(0.05, 0.4, n)
-	var path := maxf(maxf(maxf(_road(x, z), _floor_path(x, z)), _cave_path(x, z)), _camp_floor(x, z))
+	var path := maxf(maxf(maxf(_worn(x, z), _floor_path(x, z)), _cave_path(x, z)), _worn_camp(x, z))
 	path = maxf(path, _bench_zone(x, z, d))
 	return clampf(maxf(rim, edge) - path * 1.5 - _on_ramp(x, z) * 2.0, 0.0, 1.0) * (1.0 - 0.8 * _canopy_at(x, z))
+
+
+func _worn(x: float, z: float) -> float:
+	# The road as the paint and the grass see it: the same road, its edge
+	# wandering half a metre and the grass biting into it in places, so the
+	# verge is not a ruled line. Walking and the terrain's shape still read
+	# _road().
+	var w := Vector2(_warp.get_noise_2d(x * 4.0 + 31.0, z * 4.0), _warp.get_noise_2d(x * 4.0, z * 4.0 - 57.0)) * 1.1
+	w += Vector2(_warp.get_noise_2d(x * 13.0 - 9.0, z * 13.0), _warp.get_noise_2d(x * 13.0, z * 13.0 + 23.0)) * 0.35
+	var r := _road(x + w.x, z + w.y)
+	var bite := smoothstep(0.1, 0.5, _patch.get_noise_2d(x * 2.6 + 140.0, z * 2.6 - 60.0))
+	return r * lerpf(1.0, lerpf(0.55, 1.0, smoothstep(0.5, 0.95, r)), bite)
+
+
+func _worn_camp(x: float, z: float) -> float:
+	# The camp's floor as the paint sees it: trodden hard inside the palisade,
+	# and outside it fraying into the grass over a couple of metres, unevenly,
+	# not ending on the palisade's ruled square.
+	var d := _camp_sdf(x, z)
+	d += _warp.get_noise_2d(x * 3.0 + 80.0, z * 3.0) * 1.6 + _patch.get_noise_2d(x * 9.0, z * 9.0 + 12.0) * 0.5
+	return maxf(_camp_floor(x, z), _smooth(1.6, -0.6, d))
 
 
 func _cave_path(x: float, z: float) -> float:
@@ -738,7 +861,7 @@ func _splat(x: float, z: float, n: Vector3) -> Color:
 	rock = maxf(rock, bedrock * 0.8 * (1.0 - ramp))
 	var bench := _bench_zone(x, z, d)
 	rock = maxf(rock, bench * lerpf(0.35, 0.8, mottle))
-	var path := maxf(maxf(_road(x, z), _floor_path(x, z)), maxf(_camp_floor(x, z) * 0.9, bench))
+	var path := maxf(maxf(_worn(x, z), _floor_path(x, z)), maxf(_worn_camp(x, z) * 0.9, bench))
 	var dirt := maxf(maxf(ramp * lerpf(0.5, 1.0, mottle), path), floor_zone * lerpf(0.25, 1.0, mottle))
 	var soil := clampf(1.0 - dirt - grass, 0.0, 1.0)
 	return Color(rock, soil * (1.0 - rock), grass * (1.0 - rock), dirt * (1.0 - rock))
@@ -2602,9 +2725,11 @@ func _grass_room(x: float, z: float) -> float:
 	# and rising with grassiness over 0.08-0.25. The old clumps (15 a square
 	# metre, kept with chance grassiness / 0.5) already covered the ground
 	# fully from about 0.15, so the field reaches as far as it did.
-	if _n_at(x, z).y < 0.84 or _water_at(x, z).y < 0.5 or _indoors(x, z):
+	# Grass climbs the hillsides, thinning as they steepen into rock.
+	var up := _n_at(x, z).y
+	if up < 0.74 or _water_at(x, z).y < 0.5 or _indoors(x, z):
 		return 0.0
-	return smoothstep(0.08, 0.25, _grassiness(x, z))
+	return smoothstep(0.08, 0.25, _grassiness(x, z)) * smoothstep(0.74, 0.86, up)
 
 
 func _build_grass() -> Node3D:
@@ -3380,7 +3505,8 @@ func _broad_mats() -> Array:
 		var relief: Texture2D = _gen.surface_texture("res://assets/level/quarry/foliage/broadleaf_cards_surface.png")
 		ResourceSaver.save(relief, OUT + "meshes/broadleaf_cards_surface.res", ResourceSaver.FLAG_CHANGE_PATH | ResourceSaver.FLAG_COMPRESS)
 		relief.take_over_path(OUT + "meshes/broadleaf_cards_surface.res")
-		var tex := F + "models/island_tree_01_island_tree_01_"
+		# Furrowed brown bark, no lichen: it reads as bark from the game camera.
+		var tex := T + "bark_brown_02/bark_brown_02_"
 		_broad_mat = [_gen.bark_material(load(tex + "diff_2k.jpg"), load(tex + "nor_gl_2k.jpg")), _gen.leaf_material(atlas, relief)]
 	return _broad_mat
 

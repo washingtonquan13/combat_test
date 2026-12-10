@@ -54,9 +54,19 @@ float drift_tone(vec2 xz) {
 	return clamp(0.5 + (n - 0.5) * 0.89, 0.0, 1.0);
 }
 
+// The meadow's fields, 0..1: stretches some 30 m across that differ as a
+// whole, deep and green against pale and going to seed. Without them every
+// part of the valley averages to the same green and it reads as a lawn.
+float drift_field(vec2 xz) {
+	vec2 p = GRASS_COLOUR_TURN * xz / 31.0 + vec2(2.7, 8.4);
+	float n = 0.7 * value_noise(p) + 0.3 * value_noise(p * 2.3 + 4.1);
+	return smoothstep(0.3, 0.7, n);
+}
+
 // The colour drift across the valley, a multiplier near 1.
 vec3 ground_drift(vec2 xz) {
 	vec3 d = mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.25, 0.75, drift_slow(xz)));
+	d *= mix(vec3(0.84, 0.93, 0.96), vec3(1.14, 1.06, 0.9), drift_field(xz));
 	return d * mix(0.86, 1.12, smoothstep(0.2, 0.8, drift_tone(xz)));
 }
 
@@ -74,9 +84,11 @@ vec3 grass_root(vec3 g) {
 // The three slow masks grass_top reads from the soil albedo: x brightness,
 // y dry patches (0-1), z lush against sunny.
 vec3 grass_masks(sampler2D soil, vec2 xz, float lod) {
+	// Dry patches: the soil's own, and more of them in the pale fields.
+	float seeded = smoothstep(0.45, 0.8, value_noise(xz / 6.3 + vec2(71.0, 13.0))) * drift_field(xz);
 	return vec3(
 		textureLod(soil, xz * 0.031, lod).g,
-		smoothstep(0.38, 0.62, textureLod(soil, xz * 0.013 + vec2(0.37, 0.71), lod).r),
+		max(smoothstep(0.38, 0.62, textureLod(soil, xz * 0.013 + vec2(0.37, 0.71), lod).r), seeded),
 		textureLod(soil, xz * 0.019 + vec2(0.61, 0.13), lod).b);
 }
 
@@ -86,7 +98,7 @@ vec3 grass_top_of(vec3 masks, vec3 tint, float dip) {
 	green = mix(green, sunny, smoothstep(0.45, 0.7, masks.z));
 	// The per-clump tint rides on top, a little stronger than on the roots.
 	green *= 1.0 + (tint - 1.0) * 1.5;
-	vec3 top = mix(green * mix(0.9, 1.1, smoothstep(0.08, 0.34, masks.x)), dry_tip, masks.y * 0.4) * 0.8;
+	vec3 top = mix(green * mix(0.9, 1.1, smoothstep(0.08, 0.34, masks.x)), dry_tip, masks.y * 0.7) * 0.8;
 	top *= 1.0 - 0.16 * dip;
 	top = mix(top, lush * 0.8, max(dip, 0.0) * 0.4);
 	return mix(top, sunny * 0.8, max(-dip, 0.0) * 0.4);
