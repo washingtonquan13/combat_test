@@ -3,7 +3,8 @@ extends AiTestCase
 ## stolen item keeps who it was taken from through a save; the owner, not
 ## a stranger, witnesses; a seen crime is a confrontation, where handing
 ## the goods back returns them and warns; a second crime while warned is
-## a fight.
+## a fight. Unseen, a theft in the open is noticed on the owner's next
+## turn; they forget after SEARCH_ROUNDS, or confront a thief they spot.
 
 const OWNER := &"crime_test_owner"
 
@@ -11,6 +12,8 @@ const OWNER := &"crime_test_owner"
 func run() -> void:
 	_a_stolen_item_saves_its_owner()
 	await _a_seen_crime_is_confronted()
+	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
+	await _an_unseen_theft_is_noticed()
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
 
 
@@ -65,6 +68,51 @@ func _a_seen_crime_is_confronted() -> void:
 	for encounter in CombatManager.encounters.duplicate():
 		if is_instance_valid(encounter) and encounter.is_running:
 			encounter.finish(&"")
+	PartyManager.remove_member(thief)
+	free_spawned()
+
+
+func _an_unseen_theft_is_noticed() -> void:
+	var thief: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO)
+	var owner: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(0.0, 0.0, 2.0))
+	owner.persistent_id = OWNER
+	owner.look_at(Vector3(0.0, 0.0, 4.0), Vector3.UP, true)
+	PartyManager.add_member(thief)
+
+	var cup: ItemInstance = ItemInstance.from_dict({"id": &"healing_potion"})
+	var crime: Dictionary = CrimeManager.took_item(thief, cup, OWNER)
+	PartyManager.inventory.add(cup)
+	check("taken behind the owner's back: unseen, not noticed yet",
+			crime.get("witnesses", [1]).is_empty() and not CrimeManager.is_searching(OWNER))
+	RoundClock.tick()
+	check("on their next turn they find it gone and look out", CrimeManager.is_searching(OWNER))
+	for i in CrimeManager.SEARCH_ROUNDS:
+		RoundClock.tick()
+	check("and forget after the search", not CrimeManager.is_searching(OWNER))
+
+	var plate: ItemInstance = ItemInstance.from_dict({"id": &"healing_potion"})
+	CrimeManager.took_item(thief, plate, OWNER)
+	PartyManager.inventory.add(plate)
+	RoundClock.tick()
+	owner.look_at(thief.global_position, Vector3.UP, true)
+	for i in 90:
+		if Conversations.current:
+			break
+		await get_tree().physics_frame
+	var talk: Conversation = Conversations.current
+	check("searching, they spot the thief with it and confront them",
+			talk != null and talk.cast.get("npc") == owner and not CrimeManager.is_searching(OWNER))
+	if talk:
+		talk.choose(await _choice_saying(talk, "take it back"))
+		for i in 200:
+			if talk.ended:
+				break
+			talk.complete()
+			talk.advance()
+			await get_tree().process_frame
+	for item in PartyManager.inventory.items():
+		if item == cup:
+			PartyManager.inventory.remove(cup)
 	PartyManager.remove_member(thief)
 	free_spawned()
 

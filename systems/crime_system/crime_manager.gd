@@ -26,6 +26,14 @@ extends Node
 ## Talked down, the owner's people watch the party: the saved flag
 ## "crime_warned_<owner_id>". A second crime they see, or a failed lift
 ## (PickpocketInteraction.caught), while warned is a fight, no talking.
+##
+## Unseen, a theft in the open (an item or a prop picked up where it lay)
+## is noticed: on the owner's next quiet turn (RoundClock.turn_passed)
+## they find it gone and shout (Barks "thief"), then look out for the
+## party for SEARCH_ROUNDS rounds. Seeing a party member while the bag
+## holds something stolen from them is being caught (react). Then they
+## forget. Taking from a container, or any other unseen crime, goes
+## unnoticed. The search is not saved: a load forgets it.
 
 const THEFT := &"theft"
 const DESECRATE := &"desecrate"
@@ -42,10 +50,20 @@ const CONFRONT_NODE := "crime_caught"
 ## Its peaceful endings: the node the conversation ended on starts so.
 const LET_GO_PREFIX := "crime_let_go"
 const WARNED_FLAG := "crime_warned_"
+## Quiet rounds (6 s each) an owner who found their things gone keeps
+## looking out for the thief, after the round they noticed.
+const SEARCH_ROUNDS: int = 5
+## Seconds between a searcher's looks for the party.
+const SEARCH_LOOK_SECONDS: float = 0.5
 
 ## The confrontation going on now: {conversation, witness, criminal,
 ## owner_id}, or empty.
 var _confronting: Dictionary = {}
+
+## owner_id -> {owner (Unit), what (label), noticed (bool), rounds_left}:
+## owners who will notice, or are searching.
+var _searching: Dictionary = {}
+var _look_timer: float = 0.0
 
 var _watched: ItemContainer
 var _watched_by: Unit
@@ -56,6 +74,7 @@ func _ready() -> void:
 	StashManager.stash_opened.connect(_on_stash_opened)
 	StashManager.stash_closed.connect(_on_stash_closed)
 	Conversations.ended.connect(_on_conversation_ended)
+	RoundClock.turn_passed.connect(_on_turn_passed)
 
 
 ## criminal laid hands on `thing` (a prop, door, container, body, or a
@@ -72,7 +91,8 @@ func laid_hands(kind: StringName, criminal: Unit, thing: Node) -> Dictionary:
 ## naming it in the log. Finds the witnesses and says so. Empty, and
 ## nothing happens, when it is no crime (no owner, the owner is in the
 ## party, or the criminal is not).
-func commit(kind: StringName, criminal: Unit, owner_id: StringName, what: String) -> Dictionary:
+func commit(kind: StringName, criminal: Unit, owner_id: StringName, what: String,
+		from_container: bool = false) -> Dictionary:
 	if not is_instance_valid(criminal) or owner_id == &"" or Owned.is_party_id(owner_id):
 		return {}
 	if not PartyManager.is_member(criminal):
@@ -87,6 +107,8 @@ func commit(kind: StringName, criminal: Unit, owner_id: StringName, what: String
 	}
 	if seen.is_empty():
 		SystemLog.print("Nobody saw %s %s." % [LogFormat.unit_name(criminal), _verb(kind, what)])
+		if kind == THEFT and not from_container:
+			_will_notice(criminal, owner_id, what)
 	else:
 		SystemLog.print("[b]%s sees %s %s.[/b]" % [LogFormat.unit_name(seen[0]), LogFormat.unit_name(criminal), _verb(kind, what)])
 		for witness in seen:
@@ -213,6 +235,86 @@ func _on_conversation_ended(c: Conversation) -> void:
 		fight(witness, criminal)
 
 
+# --- Noticing later ------------------------------------------------------
+
+## owner_id's `what` went missing in the open, unseen: the owner, if they
+## are about in the thief's world, will notice on their next turn.
+func _will_notice(criminal: Unit, owner_id: StringName, what: String) -> void:
+	var owner: Unit = Owned.unit_with_id(get_tree(), owner_id)
+	if not is_instance_valid(owner) or not owner.is_alive() or not owner.is_inside_tree():
+		return
+	if owner.get_world_3d() != criminal.get_world_3d():
+		return
+	var search: Dictionary = _searching.get(owner_id, {})
+	if search.get("noticed", false):
+		search["rounds_left"] = SEARCH_ROUNDS
+		return
+	_searching[owner_id] = {"owner": owner, "what": what, "noticed": false, "rounds_left": SEARCH_ROUNDS}
+
+
+## A searcher's quiet turn: the first notices, each after counts down.
+func _on_turn_passed(unit: Unit) -> void:
+	for owner_id in _searching.keys():
+		var search: Dictionary = _searching[owner_id]
+		if search.owner != unit:
+			continue
+		if not search.noticed:
+			if unit.is_asleep() or unit.is_downed():
+				return
+			search.noticed = true
+			Barks.say(unit, &"thief")
+			SystemLog.print("[b]%s finds the %s gone.[/b]" % [LogFormat.unit_name(unit), search.what])
+			_look_for_thief(owner_id)
+			return
+		search.rounds_left -= 1
+		if search.rounds_left <= 0:
+			_searching.erase(owner_id)
+			SystemLog.print("%s gives up looking for the thief." % LogFormat.unit_name(unit))
+		return
+
+
+func _physics_process(delta: float) -> void:
+	if _searching.is_empty():
+		return
+	_look_timer -= delta
+	if _look_timer > 0.0:
+		return
+	_look_timer = SEARCH_LOOK_SECONDS
+	for owner_id in _searching.keys():
+		_look_for_thief(owner_id)
+
+
+## A searching owner who sees a party member while the bag holds their
+## things has caught the thief. The search ends there; a gone owner's too.
+func _look_for_thief(owner_id: StringName) -> void:
+	var search: Dictionary = _searching.get(owner_id, {})
+	var owner: Unit = search.get("owner")
+	if not is_instance_valid(owner) or not owner.is_alive():
+		_searching.erase(owner_id)
+		return
+	if not search.noticed or owner.is_asleep() or owner.is_downed() or owner.in_combat():
+		return
+	if _stolen_from(owner_id).is_empty():
+		return
+	for body in PartyManager.everyone():
+		var member := body as Unit
+		if member == null or not member.is_alive() or not member.is_inside_tree():
+			continue
+		if member.get_world_3d() != owner.get_world_3d():
+			continue
+		if DetectionManager.sees(owner, member):
+			_searching.erase(owner_id)
+			SystemLog.print("[b]%s spots %s with the %s.[/b]" % [LogFormat.unit_name(owner), LogFormat.unit_name(member), search.what])
+			DetectionManager.notices(owner, member)
+			react(owner, member, owner_id)
+			return
+
+
+## owner_id's owner is looking for a thief now (noticed, still searching).
+func is_searching(owner_id: StringName) -> bool:
+	return _searching.get(owner_id, {}).get("noticed", false)
+
+
 ## Everyone who cares about owner_id's things (the owner, and the owner's
 ## faction) and sees criminal now. Sleepers, the downed, anyone fighting
 ## and the party don't count.
@@ -280,7 +382,7 @@ func _on_stash_item_removed(item: ItemInstance) -> void:
 		return
 	mark_stolen(item, whose)
 	var kind: StringName = DESECRATE if _watched_owner is Corpse else THEFT
-	commit(kind, _watched_by, whose, item.display_name())
+	commit(kind, _watched_by, whose, item.display_name(), true)
 
 
 # --- Wording ------------------------------------------------------------

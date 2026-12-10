@@ -57,7 +57,7 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
   - Priority (`OverheadLine.Priority`): BANTER < REMARK < WARNING < STORY. A line of the same or higher priority replaces the one up; a lower one is dropped, never queued (L4D, TLOU and Halo drop stale barks the same way).
   - Barks (REMARK, WARNING) have a 6 s per-speaker cooldown (`BARK_COOLDOWN`); within it only a higher bark than the last may cut in. BANTER and STORY are paced by their owners.
   - Layout: once a frame every line up is laid out in screen space like a VBoxContainer across speakers: lowest on screen first, each label pushed up (4 px gap) above any already placed that it would overlap, so lines never cover each other. A line jumps up at once and settles back down slowly when room frees. Lines with their head behind the camera are skipped.
-  - `Barks.say(unit, pool)` picks a line from a named pool (`found_secret` REMARK, `found_trap` and `warn_off` WARNING), never the same line twice running. Hidden things and detection's neutral warn-off use it (the warn-off keeps its own 15 s cooldown on top).
+  - `Barks.say(unit, pool)` picks a line from a named pool (`found_secret` REMARK, `found_trap`, `warn_off` and `thief` WARNING), never the same line twice running. Hidden things, detection's neutral warn-off and an owner finding a theft (crime.md) use it (the warn-off keeps its own 15 s cooldown on top).
   - Banter speaks at BANTER: if its line isn't said, or is replaced by something more important, the exchange ends (`BanterGroup._stop`).
 
 ## Lifecycle

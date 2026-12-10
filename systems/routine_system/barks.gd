@@ -24,11 +24,18 @@ const POOLS: Dictionary = {
 		"You, skulking about. Stop that.",
 		"Whatever you're sneaking around for, don't.",
 	],
+	&"thief": [
+		"Thief!",
+		"Hey! Where'd it go? Thief!",
+		"Someone's had my things!",
+		"Who took it? Thief!",
+	],
 }
 const PRIORITY: Dictionary = {
 	&"found_secret": OverheadLine.Priority.REMARK,
 	&"found_trap": OverheadLine.Priority.WARNING,
 	&"warn_off": OverheadLine.Priority.WARNING,
+	&"thief": OverheadLine.Priority.WARNING,
 }
 
 ## The index each pool gave last.
