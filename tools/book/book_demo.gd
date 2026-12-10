@@ -29,9 +29,57 @@ func _ready() -> void:
 	_show_spread()
 
 
-## The book body modelled in Blender (tools/book/make_book.py).
+## The book body modelled in Blender (tools/book/make_book.py), dressed
+## with the leather and page-edge shaders.
+const BLOCK_H := 0.012  # make_book.py GUTTER_H: a block at full thickness
+var _blocks := {}
+
 func _build_book() -> void:
-	add_child(preload("res://assets/props/book/open_book.glb").instantiate())
+	var book := preload("res://assets/props/book/open_book.glb").instantiate()
+	add_child(book)
+	var leather := ShaderMaterial.new()
+	leather.shader = preload("res://tools/book/book_leather.gdshader")
+	var grain := NoiseTexture2D.new()
+	grain.noise = FastNoiseLite.new()
+	grain.noise.frequency = 0.08
+	grain.seamless = true
+	grain.as_normal_map = true
+	grain.bump_strength = 6.0
+	leather.set_shader_parameter("grain", grain)
+	var mottle := NoiseTexture2D.new()
+	mottle.noise = FastNoiseLite.new()
+	mottle.noise.frequency = 0.01
+	mottle.seamless = true
+	leather.set_shader_parameter("mottle", mottle)
+	var edges := ShaderMaterial.new()
+	edges.shader = preload("res://tools/book/book_page_block.gdshader")
+	for mi in book.find_children("*", "MeshInstance3D", true, false):
+		if mi.name.begins_with("Cover"):
+			mi.material_override = leather
+		else:
+			mi.material_override = edges
+			_blocks[-1 if mi.name.begins_with("PagesLeft") else 1] = mi
+
+
+## How thick each page block is: the left one holds the pages already read.
+func _block_height(side: int, spread: int) -> float:
+	var done := clampf(float(spread * 2) / maxf(TEXTS.size(), 1.0), 0.0, 1.0)
+	var f := done if side < 0 else 1.0 - done
+	return BLOCK_H * lerpf(0.25, 1.0, f)
+
+
+func _fit_blocks() -> void:
+	for side in _blocks:
+		var h := _block_height(side, _spread)
+		_blocks[side].scale.y = h / BLOCK_H
+	_gutter(_left, _block_height(-1, _spread), _block_height(-1, _spread))
+	_gutter(_right, _block_height(1, _spread), _block_height(1, _spread))
+
+
+func _gutter(mi: MeshInstance3D, start: float, end: float) -> void:
+	var mat := mi.material_override as ShaderMaterial
+	mat.set_shader_parameter("gutter_height", start)
+	mat.set_shader_parameter("gutter_height_end", end)
 
 
 func _page(side: int) -> MeshInstance3D:
@@ -84,6 +132,7 @@ func _show_spread() -> void:
 	_set_tex(_left, "back_tex", _spread * 2 - 1)
 	_set_tex(_right, "front_tex", _spread * 2)
 	_turner.visible = false
+	_fit_blocks()
 
 
 func turn(forward: bool) -> void:
@@ -104,6 +153,8 @@ func turn(forward: bool) -> void:
 		_set_tex(_left, "back_tex", _spread * 2 - 1)
 		mat.set_shader_parameter("progress", 1.0)
 	_turner.visible = true
+	var from := _spread if forward else _spread + 1
+	_gutter(_turner, _block_height(1, from), _block_height(-1, from + (1 if forward else 0)))
 	_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("progress", v),
 		0.0 if forward else 1.0, 1.0 if forward else 0.0, TURN_TIME)

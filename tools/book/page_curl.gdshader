@@ -16,7 +16,8 @@ uniform float bend_skew = 0.35;    // extra trail on the far corner
 uniform float rest_lift = 0.0015;  // keeps the flat page off the one below
 // The page block under a lying page dips into the gutter (make_book.py
 // builds the same curve): full height past gutter_width, 0 at the spine.
-uniform float gutter_height = 0.012;
+uniform float gutter_height = 0.012;      // block under the page at progress 0
+uniform float gutter_height_end = 0.012;  // ...and at progress 1
 uniform float gutter_width = 0.03;
 
 varying float v_shade;
@@ -40,7 +41,8 @@ void vertex() {
 	VERTEX.x = p.x;
 	float t = min(s / gutter_width, 1.0);
 	float lying = 1.0 - sin(turn);  // 1 flat on either side, 0 upright
-	VERTEX.y = p.y + (gutter_height * (1.0 - (1.0 - t) * (1.0 - t)) + rest_lift) * lying;
+	float gh = mix(gutter_height, gutter_height_end, progress);
+	VERTEX.y = p.y + (gh * (1.0 - (1.0 - t) * (1.0 - t)) + rest_lift) * lying;
 	NORMAL = vec3(-sin(a), cos(a), 0.0);
 	v_shade = 1.0 - 0.25 * sin(turn);
 }
@@ -52,7 +54,14 @@ void fragment() {
 		c = texture(front_tex, uv).rgb;
 	} else {
 		c = texture(back_tex, vec2(1.0 - uv.x, uv.y)).rgb;
+		uv.x = 1.0 - uv.x;
 	}
+	// Aged paper: fibre noise and a faint yellowing toward the edges.
+	float fib = fract(sin(dot(floor(uv * vec2(400.0, 560.0)), vec2(12.9898, 78.233))) * 43758.5453);
+	vec2 e = min(uv, 1.0 - uv);
+	float age = 1.0 - smoothstep(0.0, 0.12, min(e.x * 1.4, e.y));
+	c *= 0.97 + 0.04 * fib;
+	c = mix(c, c * vec3(0.92, 0.82, 0.62), age * 0.6);
 	ALBEDO = c * v_shade;
 	ROUGHNESS = 0.9;
 }
