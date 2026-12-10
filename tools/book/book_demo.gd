@@ -1,0 +1,120 @@
+extends Node3D
+## Page-curl proof of concept (2026-12-09). Open tools/book/book_demo.tscn
+## and run it (F6). Space / click turns the page; R turns it back.
+## Page text is laid out live in SubViewports and used as page textures,
+## so any book's text can go on the same mesh.
+
+const PAGE := Vector2(0.2, 0.28)
+const TURN_TIME := 0.9
+
+const TEXTS := [
+	"[center][b]On the Quarry Goblins[/b][/center]\n\nThe clans of the lower pits keep no written law. What they keep instead is a tally of debts, scratched into the cut stone where the water runs...",
+	"...and every winter the tally is read aloud. Those who owe too much are given to the deep shafts, and those owed too much are feared. [i]A wise goblin keeps level.[/i]",
+	"[center][b]II. Of Fire[/b][/center]\n\nThey do not fear fire as beasts do. They fear smoke, which they say carries the names of the dead up and out of the quarry, where no one will remember them.",
+	"So their fires burn low and hot, banked with slate. A traveller who sees black smoke over the quarry should know that someone there is being forgotten on purpose.",
+]
+
+var _turner: MeshInstance3D
+var _left: MeshInstance3D
+var _right: MeshInstance3D
+var _spread := 0
+var _tween: Tween
+
+
+func _ready() -> void:
+	_build_book()
+	_left = _page(-1)
+	_right = _page(1)
+	_turner = _page(1)
+	_show_spread()
+
+
+## The book body modelled in Blender (tools/book/make_book.py).
+func _build_book() -> void:
+	add_child(preload("res://assets/props/book/open_book.glb").instantiate())
+
+
+func _page(side: int) -> MeshInstance3D:
+	var mesh := PlaneMesh.new()
+	mesh.size = PAGE
+	mesh.subdivide_width = 48
+	mesh.subdivide_depth = 8
+	mesh.center_offset = Vector3(PAGE.x * 0.5, 0, 0)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://tools/book/page_curl.gdshader")
+	mat.set_shader_parameter("page_size", PAGE)
+	mat.set_shader_parameter("bend", 0.0 if side < 0 else 1.6)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	if side < 0:
+		# Left page: a page already turned all the way, showing its back.
+		mat.set_shader_parameter("progress", 1.0)
+	add_child(mi)
+	return mi
+
+
+func _text_texture(index: int) -> Texture2D:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(512, 716)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var bg := ColorRect.new()
+	bg.color = Color(0.93, 0.88, 0.76)
+	bg.size = Vector2(vp.size)
+	vp.add_child(bg)
+	var label := RichTextLabel.new()
+	label.bbcode_enabled = true
+	label.position = Vector2(40, 48)
+	label.size = Vector2(vp.size) - Vector2(80, 96)
+	label.add_theme_color_override("default_color", Color(0.18, 0.12, 0.08))
+	label.add_theme_font_size_override("normal_font_size", 26)
+	label.add_theme_font_size_override("bold_font_size", 30)
+	label.text = TEXTS[index] if index >= 0 and index < TEXTS.size() else ""
+	vp.add_child(label)
+	add_child(vp)
+	return vp.get_texture()
+
+
+func _set_tex(mi: MeshInstance3D, param: String, index: int) -> void:
+	(mi.material_override as ShaderMaterial).set_shader_parameter(param, _text_texture(index))
+
+
+## Spread n shows page 2n on the left and 2n+1 on the right.
+func _show_spread() -> void:
+	_set_tex(_left, "back_tex", _spread * 2 - 1)
+	_set_tex(_right, "front_tex", _spread * 2)
+	_turner.visible = false
+
+
+func turn(forward: bool) -> void:
+	if _tween and _tween.is_running():
+		return
+	var mat := _turner.material_override as ShaderMaterial
+	if forward:
+		if _spread * 2 + 1 >= TEXTS.size(): return
+		_set_tex(_turner, "front_tex", _spread * 2)
+		_set_tex(_turner, "back_tex", _spread * 2 + 1)
+		_set_tex(_right, "front_tex", _spread * 2 + 2)
+		mat.set_shader_parameter("progress", 0.0)
+	else:
+		if _spread == 0: return
+		_spread -= 1
+		_set_tex(_turner, "front_tex", _spread * 2)
+		_set_tex(_turner, "back_tex", _spread * 2 + 1)
+		_set_tex(_left, "back_tex", _spread * 2 - 1)
+		mat.set_shader_parameter("progress", 1.0)
+	_turner.visible = true
+	_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("progress", v),
+		0.0 if forward else 1.0, 1.0 if forward else 0.0, TURN_TIME)
+	_tween.tween_callback(func() -> void:
+		if forward: _spread += 1
+		_show_spread())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE: turn(true)
+		elif event.keycode == KEY_R: turn(false)
+	elif event is InputEventMouseButton and event.pressed:
+		turn(event.button_index == MOUSE_BUTTON_LEFT)
