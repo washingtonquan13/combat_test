@@ -442,14 +442,15 @@ func _lowest(table: PointBuyTable, floors: Dictionary, key: String) -> int:
 	return floors.get(key, table.min_value)
 
 
-## Skills have no cap at level-up (2026-12-09): each +1 is a plain point,
-## so there is no table price to run out of. Creation keeps the table's.
-const SKILL_LEVEL_UP_CAP: int = 99
+## Skills and attributes have no cap at level-up (2026-12-09): each +1
+## is a plain point, so there is no table price to run out of. Creation
+## keeps the table's.
+const LEVEL_UP_CAP: int = 99
 
 
 func _highest(table: PointBuyTable, floors: Dictionary, key: String) -> int:
-	if _level_up_member != null and table == SKILL_TABLE:
-		return SKILL_LEVEL_UP_CAP
+	if _level_up_member != null:
+		return LEVEL_UP_CAP
 	return maxi(table.max_value, floors.get(key, table.min_value))
 
 
