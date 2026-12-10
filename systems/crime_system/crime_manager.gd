@@ -55,6 +55,9 @@ const WARNED_FLAG := "crime_warned_"
 const SEARCH_ROUNDS: int = 5
 ## Seconds between a searcher's looks for the party.
 const SEARCH_LOOK_SECONDS: float = 0.5
+## The least a witness takes to look away (crime.dlg "can_bribe"): a
+## minor sum, raised to what the stolen goods are worth.
+const BRIBE_FLOOR: int = 10
 
 ## The confrontation going on now: {conversation, witness, criminal,
 ## owner_id}, or empty.
@@ -75,6 +78,7 @@ func _ready() -> void:
 	StashManager.stash_closed.connect(_on_stash_closed)
 	Conversations.ended.connect(_on_conversation_ended)
 	RoundClock.turn_passed.connect(_on_turn_passed)
+	get_tree().node_added.connect(_on_node_added)
 
 
 ## criminal laid hands on `thing` (a prop, door, container, body, or a
@@ -197,6 +201,24 @@ func give_back() -> void:
 		SystemLog.print("%s hands back the %s." % [LogFormat.unit_name(_confronting.get("criminal")), item.display_name()])
 
 
+## What the confrontation's witness takes to look away: BRIBE_FLOOR, or
+## the worth of what the party holds stolen from the owner if more.
+func bribe_price() -> int:
+	var worth: int = 0
+	for item in _stolen_from(_confronting.get("owner_id", &"")):
+		if item.definition:
+			worth += item.definition.value * maxi(item.count, 1)
+	return maxi(BRIBE_FLOOR, worth)
+
+
+## Pays the bribe from the party's gold; the goods stay in the bag.
+func pay_bribe() -> void:
+	var price: int = bribe_price()
+	if CurrencyManager.spend_gold(price):
+		SystemLog.print("%s pays %s %d gold to look away." % [LogFormat.unit_name(_confronting.get("criminal")),
+				LogFormat.unit_name(_confronting.get("witness")), price])
+
+
 func _stolen_from(owner_id: StringName) -> Array[ItemInstance]:
 	var found: Array[ItemInstance] = []
 	if owner_id == &"":
@@ -233,6 +255,27 @@ func _on_conversation_ended(c: Conversation) -> void:
 		warn(was.owner_id)
 	elif witness.is_alive() and criminal.is_alive():
 		fight(witness, criminal)
+
+
+# --- Witnesses dying ------------------------------------------------------
+
+func _on_node_added(node: Node) -> void:
+	if node is Unit and not node.died.is_connected(_on_unit_died):
+		node.died.connect(_on_unit_died)
+
+
+## Dead owners tell no tales: their search ends and the warning they gave
+## the party is forgotten. Killing a witness in front of others is its
+## own crime: the attack already turned their people hostile
+## (attacked_non_hostile_unit).
+func _on_unit_died(unit: Unit) -> void:
+	var id: StringName = unit.persistent_id
+	if id == &"" or PartyManager.is_member(unit):
+		return
+	_searching.erase(id)
+	if is_warned(id):
+		FlagManager.clear_flag(WARNED_FLAG + String(id))
+		SystemLog.print("With %s dead, nobody remembers the party's crimes against them." % LogFormat.unit_name(unit))
 
 
 # --- Noticing later ------------------------------------------------------

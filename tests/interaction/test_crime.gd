@@ -15,6 +15,8 @@ func run() -> void:
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
 	await _an_unseen_theft_is_noticed()
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
+	await _a_bribe_then_a_dead_owner()
+	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
 
 
 func _a_stolen_item_saves_its_owner() -> void:
@@ -113,6 +115,46 @@ func _an_unseen_theft_is_noticed() -> void:
 	for item in PartyManager.inventory.items():
 		if item == cup:
 			PartyManager.inventory.remove(cup)
+	PartyManager.remove_member(thief)
+	free_spawned()
+
+
+func _a_bribe_then_a_dead_owner() -> void:
+	var thief: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO)
+	var owner: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(0.0, 0.0, 2.0))
+	owner.persistent_id = OWNER
+	owner.look_at(thief.global_position, Vector3.UP, true)
+	PartyManager.add_member(thief)
+	var gold_was: int = CurrencyManager.gold
+	CurrencyManager.add_gold(100)
+
+	var cup: ItemInstance = ItemInstance.from_dict({"id": &"healing_potion"})
+	CrimeManager.took_item(thief, cup, OWNER)
+	PartyManager.inventory.add(cup)
+	await get_tree().process_frame
+	var talk: Conversation = Conversations.current
+	var price: int = CrimeManager.bribe_price()
+	check("the bribe is the floor or the goods' worth, whichever is more",
+			price == maxi(CrimeManager.BRIBE_FLOOR, cup.definition.value), str(price))
+	if talk:
+		talk.choose(await _choice_saying(talk, "Buy yourself"))
+		for i in 200:
+			if talk.ended:
+				break
+			talk.complete()
+			talk.advance()
+			await get_tree().process_frame
+	check("paid, they look away: gold spent, goods kept, the party warned",
+			CurrencyManager.gold == gold_was + 100 - price and PartyManager.inventory.has_instance(cup)
+			and CrimeManager.is_warned(OWNER) and not owner.in_combat(),
+			"gold %d->%d price %d kept %s warned %s fight %s talk %s" % [gold_was + 100, CurrencyManager.gold, price,
+			PartyManager.inventory.has_instance(cup), CrimeManager.is_warned(OWNER), owner.in_combat(),
+			talk.current_node.id if talk and talk.current_node else "none"])
+	owner.die()
+	check("killed, the owner forgets: the warning is gone", not CrimeManager.is_warned(OWNER))
+
+	PartyManager.inventory.remove(cup)
+	CurrencyManager.gold = gold_was
 	PartyManager.remove_member(thief)
 	free_spawned()
 

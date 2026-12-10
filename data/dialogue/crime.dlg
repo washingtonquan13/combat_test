@@ -12,6 +12,9 @@ npc: What do you think you're doing?  #close  #line:1cf957
 * [check Persuasion] It's not what it looks like. I was only looking.  #line:5c61f5
     success -> let_go_persuaded
     failure -> refused
+* [can_bribe] Here. Buy yourself something nice and forget you saw me.  #line:b81e4a
+    pay_bribe
+    -> let_go_bribed
 * [check Intimidation] Walk away. You didn't see anything.  #line:f781ea
     success -> let_go_intimidated
     failure -> refused
@@ -26,6 +29,9 @@ npc: ...Fine. But I'll be watching you.  #wary  #line:6d8db8
 
 == let_go_intimidated
 npc: I... fine. Just go.  #wary  #line:7306d8
+
+== let_go_bribed
+npc: ...I didn't see a thing. Don't make me regret it.  #wary  #line:c2a7f0
 
 == refused
 npc: Do you take me for a fool? Thief!  #angry  #line:5b04e9
