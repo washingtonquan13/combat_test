@@ -24,6 +24,11 @@ const POOLS: Dictionary = {
 		"You, skulking about. Stop that.",
 		"Whatever you're sneaking around for, don't.",
 	],
+	&"trespass": [
+		"You're not supposed to be back here.",
+		"Hey. Out. This isn't for you.",
+		"Off limits. Turn around.",
+	],
 	&"thief": [
 		"Thief!",
 		"Hey! Where'd it go? Thief!",
@@ -35,6 +40,7 @@ const PRIORITY: Dictionary = {
 	&"found_secret": OverheadLine.Priority.REMARK,
 	&"found_trap": OverheadLine.Priority.WARNING,
 	&"warn_off": OverheadLine.Priority.WARNING,
+	&"trespass": OverheadLine.Priority.WARNING,
 	&"thief": OverheadLine.Priority.WARNING,
 }
 

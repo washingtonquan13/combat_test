@@ -17,6 +17,7 @@ func run() -> void:
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
 	await _a_bribe_then_a_dead_owner()
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
+	_trespass_is_warned_then_fought()
 
 
 func _a_stolen_item_saves_its_owner() -> void:
@@ -155,6 +156,30 @@ func _a_bribe_then_a_dead_owner() -> void:
 
 	PartyManager.inventory.remove(cup)
 	CurrencyManager.gold = gold_was
+	PartyManager.remove_member(thief)
+	free_spawned()
+
+
+func _trespass_is_warned_then_fought() -> void:
+	var thief: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO)
+	var owner: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(0.0, 0.0, 3.0))
+	owner.persistent_id = OWNER
+	owner.look_at(thief.global_position, Vector3.UP, true)
+	PartyManager.add_member(thief)
+	var area := TrespassArea.new()
+	area.owner_id = OWNER
+	area.size = Vector3(2.0, 4.0, 2.0)
+	owner.get_parent().add_child(area)
+	area.global_position = thief.global_position
+
+	area.look()
+	check("seen trespassing, they are warned off, no fight",
+			area.has_warned(thief) and not owner.in_combat())
+	area._warned[thief] = TrespassArea.GRACE_ROUNDS * RoundClock.ROUND_SECONDS
+	area.look()
+	check("still there after the grace, it's a fight", owner.in_combat())
+
+	area.queue_free()
 	PartyManager.remove_member(thief)
 	free_spawned()
 
