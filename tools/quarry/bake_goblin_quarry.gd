@@ -4,9 +4,12 @@ extends SceneTree
 # rocks and plants, with collision the nav grid reads as exact triangles.
 # Writes world/goblin_quarry/terrain.scn (which instances grass.scn, the grass
 # saved on its own; tools/quarry/regen_grass.gd remakes it without a rebake)
-# and rewrites world/goblin_quarry.tscn
+# and, only when asked (`-- --rewrite-scene`), rewrites world/goblin_quarry.tscn
 # from the retired blockout: the blockout's ground goes, its town, camp,
-# units, exit and ladder stay and are seated on the new ground. Across a ridge
+# units, exit and ladder stay and are seated on the new ground. That rewrite
+# throws away everything placed in goblin_quarry.tscn by hand since (props,
+# routines, traps, cutscenes, unit edits): it cost the level 12-01..12-06 work
+# on 12-09 (b670998b), so a plain bake leaves the scene alone. Across a ridge
 # to the east stands the palisade camp (tools/quarry/raid_camp_builder.gd),
 # saved as world/goblin_quarry/raid_camp.scn, with its people and the raiders.
 #
@@ -215,7 +218,10 @@ func _initialize() -> void:
 
 	_save_environment()
 	RaidCampBuilder.new().save_dusk(OUT + "quarry_environment.tres", OUT + "dusk_environment.tres")
-	_patch_scene()
+	if args.has("--rewrite-scene"):
+		_patch_scene()
+	else:
+		print("scene: left alone (pass -- --rewrite-scene to rebuild it from the blockout)")
 	print("bake %s in %d ms" % ["OK" if ok else "WITH FLOOD FAILURES", Time.get_ticks_msec() - t0])
 	quit(0 if ok else 1)
 
