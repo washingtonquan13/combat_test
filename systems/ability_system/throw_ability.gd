@@ -284,8 +284,9 @@ func launched(action: AbilityAction) -> void:
 	if payload == null:
 		return
 	if payload.carried:
-		# Out of the bag as itself, at the thrower's feet, and thrown from there.
-		var put: Node3D = _take_one(thrower).carried.put_down(WorldManager.world_of(thrower), thrower.global_position)
+		# Out of the bag as itself, a step in front of the thrower toward
+		# where it is aimed, and thrown from there.
+		var put: Node3D = _take_one(thrower).carried.put_down_toward(thrower, landing_point(thrower, action.target))
 		if put:
 			_launch_thing(action, put)
 		return

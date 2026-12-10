@@ -227,8 +227,17 @@ func put_down(world: Node, at: Vector3) -> Node3D:
 
 ## Puts it down a step in front of `unit`, clear of their body.
 func put_down_by(unit: Unit) -> Node3D:
+	return put_down_toward(unit, unit.global_position + Vector3(sin(unit.rotation.y), 0.0, cos(unit.rotation.y)))
+
+
+## Puts it down a step from `unit` toward `point`, clear of their body (a
+## throw's: it leaves from in front of the thrower, not from under them).
+func put_down_toward(unit: Unit, point: Vector3) -> Node3D:
+	var dir := Vector3(point.x - unit.global_position.x, 0.0, point.z - unit.global_position.z)
+	if dir.length() < 0.01:
+		dir = Vector3(sin(unit.rotation.y), 0.0, cos(unit.rotation.y))
 	var out: float = unit.radius + maxf(extent.x, extent.z) * 0.5 + 0.2
-	var at: Vector3 = unit.global_position + Vector3(sin(unit.rotation.y), 0.0, cos(unit.rotation.y)) * out
+	var at: Vector3 = unit.global_position + dir.normalized() * out
 	at.y = GroundItem.floor_under(unit, at)
 	return put_down(WorldManager.world_of(unit), at)
 

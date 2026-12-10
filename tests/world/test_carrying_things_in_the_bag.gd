@@ -128,7 +128,41 @@ func run() -> void:
 		if laid:
 			laid.free()
 	_a_changed_copy_stays_changed(world, ada.global_position + Vector3(2.0, 0, 2.0))
+	await _a_thrown_crate_leaves_from_in_front(world, bag, ada)
 	WorldManager.record_area_states()
+
+
+## Thrown out of the bag, a crate comes out a step in front of the
+## thrower toward where it is aimed, not under their feet.
+func _a_thrown_crate_leaves_from_in_front(world: Node, bag: ItemContainer, ada: Unit) -> void:
+	var crate: MovableProp = CRATE.instantiate()
+	world.add_child(crate)
+	crate.place_at(ada.global_position + Vector3(-1.0, 0, 0))
+	while crate.is_moving():
+		await get_tree().physics_frame
+	(load(GroundItem.PICK_UP_PATH) as InteractionOption).execute(ada, crate)
+	var item: ItemInstance = _carried_in(bag)
+	if item == null:
+		check("a crate picked up to throw", false)
+		return
+	var out: Array[Vector3] = []
+	var seen := func(node: Node) -> void:
+		if node is MovableProp:
+			out.append((node as Node3D).global_position)
+	world.child_entered_tree.connect(seen)
+	for _frame in 600:
+		if ada.can_act():
+			break
+		await get_tree().process_frame
+	ada.has_attacked = false
+	var throw: ThrowAbility = ThrowAbility.bound(ada, item, bag)
+	var spot: Vector3 = ada.global_position + Vector3(0, 0, minf(3.0, throw.targeting.max_range * 0.8))
+	await ada.use_ability(throw, spot)
+	world.child_entered_tree.disconnect(seen)
+	var off: Vector3 = out[0] - ada.global_position if out.size() > 0 else Vector3.ZERO
+	check("thrown, a crate leaves from in front of the thrower, toward the spot", out.size() == 1
+			and Vector2(off.x, off.z).length() > ada.radius and off.z > 0.5,
+			"%s, %d seen, in bag %s, range %.1f" % [off, out.size(), bag.items().has(item), throw.targeting.max_range])
 
 
 ## A body is dragged like a movable prop: the ghost is the body, and it
