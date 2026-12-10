@@ -1209,6 +1209,11 @@ func _answer(current: PlayerIntent, at: Cursor) -> ClickAnswer:
 		if at.unit:
 			return _unit_answer(at.unit, false)
 		if at.interactable:
+			# A hand only where the click runs a verb (on_click_of, the
+			# rule IdleIntent acts on); a thing with only a menu keeps
+			# the arrow.
+			if InteractionOption.on_click_of(at.interactable, PlayerInteractionState.get_active_unit()) == null:
+				return ClickAnswer.new()
 			return ClickAnswer.new(&"interact")
 		if at.ground == null:
 			return ClickAnswer.new()

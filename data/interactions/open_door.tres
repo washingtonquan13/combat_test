@@ -7,3 +7,4 @@ script = ExtResource("1_panel")
 opens = true
 label = "Open"
 reach = 1.0
+on_click = true
