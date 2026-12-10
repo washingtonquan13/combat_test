@@ -1161,19 +1161,20 @@ func click_ability_for(actor: Unit) -> Ability:
 ## InteractionOption.is_available. Called fresh every time the context
 ## menu opens (InteractionMenu.open_for), never cached.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
-	var result: Array[InteractionOption] = []
-	for option in interactions:
-		if option.is_available(actor, self):
-			result.append(option)
-	# Anyone can be picked up and thrown (ThrowAbility, by weight).
-	var throw: InteractionOption = load(GroundItem.THROW_PATH)
-	if throw.is_available(actor, self):
-		result.append(throw)
-	# Anyone's pockets can be picked, by a sneaker out of a fight.
-	var pickpocket: InteractionOption = load(PickpocketInteraction.PATH)
-	if pickpocket.is_available(actor, self):
-		result.append(pickpocket)
-	return result
+	# Anyone can be picked up and thrown (ThrowAbility, by weight), and
+	# anyone's pockets can be picked, by a sneaker out of a fight.
+	return InteractionOption.available(
+			interactions + [load(GroundItem.THROW_PATH), load(PickpocketInteraction.PATH)], actor, self)
+
+
+## Thrown like anything else hands can move (Liftable), by anyone but
+## themselves, on their feet or not.
+func can_be_thrown(by: Unit) -> bool:
+	return by != self and is_alive() and not is_busy()
+
+
+func throw_label() -> String:
+	return display_name if display_name != "" else String(name)
 
 
 ## An act against `target` that was not an attack on it by the usual road

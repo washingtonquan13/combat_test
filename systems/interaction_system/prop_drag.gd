@@ -75,7 +75,7 @@ var _arc: PathTube
 
 ## Whether `node` is something this can carry.
 static func can_drag(node: Object) -> bool:
-	return node is MovableProp or node is GroundItem or (node is Corpse and (node as Corpse).has_body())
+	return Liftable.draggable(node)
 
 
 func _init(dragged: Node3D, by: Unit, mask: int = 1) -> void:

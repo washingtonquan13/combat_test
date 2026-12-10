@@ -154,11 +154,25 @@ func get_display_name() -> String:
 
 ## Same shape as InteractableProp.get_interactions.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
-	var result: Array[InteractionOption] = []
-	for option in interactions + [load(READ_PATH), load(THROW_PATH)]:
-		if option.is_available(actor, self):
-			result.append(option)
-	return result
+	return InteractionOption.available(interactions + Liftable.verbs(), actor, self)
+
+
+## What hands can do with it (Liftable).
+func can_be_thrown(_by: Unit) -> bool:
+	return instance != null and not in_flight
+
+
+func can_be_dragged() -> bool:
+	return true
+
+
+func can_be_bagged() -> bool:
+	return instance != null
+
+
+## One of them, lb: a stack is thrown one at a time.
+func weight() -> float:
+	return instance.weight() if instance else 0.0
 
 
 ## Whether `point` is a spot `unit` can put an item on: within PLACE_REACH

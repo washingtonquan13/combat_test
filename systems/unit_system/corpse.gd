@@ -109,8 +109,6 @@ const PART_ANGULAR_DAMP: float = RagdollParts.ANGULAR_DAMP
 
 ## The AreaState entity id an area's corpses are stored under.
 const STATE_ID: StringName = &"corpses"
-## Loaded on use, as GroundItem does: the option names this script.
-const THROW_PATH: String = "res://data/interactions/throw.tres"
 ## How fast a thrown body is still going along the ground as it lands, m/s.
 
 ## A thrown corpse has come down (fly_to).
@@ -169,13 +167,34 @@ static func from_pick_area(area: Object) -> Corpse:
 
 ## Same shape as InteractableProp.get_interactions.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
-	var result: Array[InteractionOption] = []
 	if in_flight:
-		return result
-	for option in interactions + [load(THROW_PATH), load(GroundItem.PICK_UP_PATH)]:
-		if option.is_available(actor, self):
-			result.append(option)
-	return result
+		return []
+	return InteractionOption.available(interactions + Liftable.verbs(), actor, self)
+
+
+## What hands can do with it (Liftable): nothing, once the body is gone.
+func can_be_thrown(_by: Unit) -> bool:
+	return has_body() and not in_flight
+
+
+func can_be_dragged() -> bool:
+	return has_body()
+
+
+func can_be_bagged() -> bool:
+	return has_body() and not in_flight
+
+
+func as_carried() -> Carried:
+	return Carried.of_corpse(self)
+
+
+func throw_label() -> String:
+	return "Body of %s" % display_name if display_name != "" else String(name)
+
+
+func throw_clearance() -> float:
+	return ThrowAbility.CORPSE_CLEAR
 
 
 ## Whether there is a body here at all (a unit with none leaves only what

@@ -73,7 +73,7 @@ func run() -> void:
 	# down limp where it was aimed.
 	var body: Corpse = back[0]
 	var ada: Unit = spawn_unit(&"player", 10, 10, 20, [melee()], body.global_position + Vector3(1.2, 0, 0))
-	var verb: InteractionOption = load(Corpse.THROW_PATH)
+	var verb: InteractionOption = load(GroundItem.THROW_PATH)
 	check("a corpse offers Throw", body.get_interactions(ada).has(verb))
 	body.body_weight_lb = 500.0
 	check("its weight is the body and what it holds", body.weight() > 500.0 and not its.inventory.get_container().items().is_empty(),

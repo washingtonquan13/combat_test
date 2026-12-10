@@ -90,22 +90,10 @@ static func refusal_for(thrower: Unit, item: ItemInstance) -> String:
 static func refusal_for_thing(thrower: Unit, thing) -> String:
 	if not is_instance_valid(thrower):
 		return "No one is here to throw it."
-	if not is_instance_valid(thing) or thing.is_queued_for_deletion():
+	if not Liftable.throwable(thing, thrower):
 		return "Nothing to throw."
-	if thing is GroundItem:
-		var refusal: String = refusal_for(thrower, thing.instance)
-		if refusal != "":
-			return refusal
-	elif thing is MovableProp or thing is Corpse or thing is Unit:
-		if not thrower.can_lift(thing.weight()):
-			return "Too heavy to throw."
-	else:
-		return "Nothing to throw."
-	if thing is Unit:
-		if thing == thrower or not thing.is_alive() or thing.is_busy():
-			return "Nothing to throw."
-	elif thing.in_flight:
-		return "Nothing to throw."
+	if not thrower.can_lift(thing.weight()):
+		return "Too heavy to throw."
 	# A body is reached at its edge, not its middle.
 	var edge: Vector3 = thing.global_position
 	if thing is Unit:
@@ -183,20 +171,12 @@ static func bound_thing(thrower: Unit, thing: Node3D) -> ThrowAbility:
 		copy = bound(thrower, thing.instance, null)
 	else:
 		copy = _attacking(template().duplicate(),
-				improvised(thrower, _thing_label(thing), thing.weight()))
+				improvised(thrower, Liftable.label(thing), thing.weight()))
 	copy.thing = thing
 	copy._from_world = true
 	return copy
 
 
-
-
-static func _thing_label(thing: Node3D) -> String:
-	if thing is Unit:
-		return thing.display_name if thing.display_name != "" else String(thing.name)
-	if thing is Corpse and thing.display_name != "":
-		return "Body of %s" % thing.display_name
-	return String(thing.name)
 
 
 ## `copy` as an attack with `row` on whatever it is thrown at.
@@ -270,7 +250,7 @@ func launched(action: AbilityAction) -> void:
 	if thing is Unit:
 		_launch_unit(action, thing)
 		return
-	if thing is MovableProp or thing is Corpse:
+	if is_instance_valid(thing) and not thing is GroundItem:
 		_launch_thing(action, thing)
 		return
 	if payload == null:
@@ -322,15 +302,11 @@ func launched(action: AbilityAction) -> void:
 ## release.
 func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 	var thrower: Unit = action.attacker
-	var clear: float = CORPSE_CLEAR
-	if prop is MovableProp:
-		var box: AABB = prop.grid_aabb()
-		clear = maxf(box.size.x, box.size.z) * 0.5
-	var at: Vector3 = landing_for(action, clear)
+	var at: Vector3 = landing_for(action, Liftable.clearance(prop))
 	var via = via_for(action)
-	if via is Vector3 and prop is MovableProp:
+	if via is Vector3 and Liftable.height(prop) > 0.0:
 		# Its base passes low enough that the middle of it meets the body.
-		via = _lowered(via, prop.grid_aabb().size.y * 0.5, at.y)
+		via = _lowered(via, Liftable.height(prop) * 0.5, at.y)
 	prop.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	if prop is MovableProp:
 		# After the impact above: what it was thrown at is hit by a whole prop.
@@ -476,11 +452,8 @@ func flight_start(thrower: Unit) -> Vector3:
 
 ## Where a throw at `target` is aimed to land (the point launched() uses).
 func flight_end(thrower: Unit, target) -> Vector3:
-	var clear: float = 0.0
-	if thing is MovableProp:
-		var box: AABB = thing.grid_aabb()
-		clear = maxf(box.size.x, box.size.z) * 0.5
-	elif thing is Corpse or (payload and payload.carried):
+	var clear: float = Liftable.clearance(thing) if is_instance_valid(thing) else 0.0
+	if not is_instance_valid(thing) and payload and payload.carried:
 		clear = CORPSE_CLEAR
 	return landing_point(thrower, target, clear)
 
@@ -502,7 +475,7 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 		exclude.append(target.get_rid())
 	if thing is CollisionObject3D:
 		exclude.append(thing.get_rid())
-	var tall: float = thing.grid_aabb().size.y if thing is MovableProp else 0.0
+	var tall: float = Liftable.height(thing) if is_instance_valid(thing) else 0.0
 	var space: PhysicsDirectSpaceState3D = thrower.get_world_3d().direct_space_state
 	var up: Vector3 = MovableProp.launch_velocity(start, via)
 	var seconds: float = MovableProp.launch_time(start, via)
@@ -533,8 +506,8 @@ func flight_via(thrower: Unit, target, landing: Vector3) -> Vector3:
 	var via: Vector3 = LineOfSight.shot_to(target, thrower, 1, location)
 	if thing is Unit:
 		return _lowered(via, _middle_height(thing), landing.y)
-	if thing is MovableProp:
-		return _lowered(via, thing.grid_aabb().size.y * 0.5, landing.y)
+	if is_instance_valid(thing) and Liftable.height(thing) > 0.0:
+		return _lowered(via, Liftable.height(thing) * 0.5, landing.y)
 	return via
 
 

@@ -9,12 +9,7 @@ extends InteractionOption
 
 
 func is_available(_actor: Unit, target) -> bool:
-	if target is MovableProp:
-		return target.scene_file_path != "" and not target.in_flight \
-				and not target.is_queued_for_deletion() and not Hidden.conceals(target)
-	if target is Corpse:
-		return target.has_body() and not target.in_flight and not target.is_queued_for_deletion()
-	return target is GroundItem and target.instance != null and not target.is_queued_for_deletion()
+	return Liftable.baggable(target)
 
 
 func springs_traps() -> bool:
@@ -22,14 +17,17 @@ func springs_traps() -> bool:
 
 
 func execute(actor: Unit, target) -> void:
-	if target is MovableProp or target is Corpse:
-		_carry(actor, target)
+	if not Liftable.baggable(target):
+		return
+	if not in_reach(actor, target):
+		SystemLog.print("%s is too far away to pick that up." % LogFormat.unit_name(actor))
+		return
+	var carried: Carried = Liftable.carried(target)
+	if carried:
+		_carry(actor, target, carried)
 		return
 	var ground := target as GroundItem
-	if ground == null or ground.instance == null:
-		return
-	if not in_reach(actor, ground):
-		SystemLog.print("%s is too far away to pick that up." % LogFormat.unit_name(actor))
+	if ground == null:
 		return
 	var item: ItemInstance = ground.instance
 	var whose: StringName = item.owner_id
@@ -42,13 +40,7 @@ func execute(actor: Unit, target) -> void:
 	CrimeManager.took_item(actor, item, whose)
 
 
-func _carry(actor: Unit, thing: Node3D) -> void:
-	if not in_reach(actor, thing):
-		SystemLog.print("%s is too far away to pick that up." % LogFormat.unit_name(actor))
-		return
-	var carried: Carried = Carried.of(thing)
-	if carried == null:
-		return
+func _carry(actor: Unit, thing: Node3D, carried: Carried) -> void:
 	var item: ItemInstance = carried.as_item()
 	if not PartyManager.inventory.add(item):
 		SystemLog.print("The bag has no room for it.")

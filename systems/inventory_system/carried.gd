@@ -51,14 +51,10 @@ func weight() -> float:
 ## nothing but a container's first-open loot roll, made now so what it
 ## holds is settled before it leaves the area.
 static func of(thing: Node) -> Carried:
-	if thing is MovableProp:
-		return _of_prop(thing)
-	if thing is Corpse:
-		return _of_corpse(thing)
-	return null
+	return Liftable.carried(thing)
 
 
-static func _of_prop(prop: MovableProp) -> Carried:
+static func of_prop(prop: MovableProp) -> Carried:
 	if prop.scene_file_path == "":
 		return null
 	var carried := Carried.new()
@@ -77,7 +73,7 @@ static func _of_prop(prop: MovableProp) -> Carried:
 	return carried
 
 
-static func _of_corpse(corpse: Corpse) -> Carried:
+static func of_corpse(corpse: Corpse) -> Carried:
 	if not corpse.has_body() or corpse.in_flight or corpse.is_queued_for_deletion():
 		return null
 	var carried := Carried.new()

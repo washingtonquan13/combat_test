@@ -247,6 +247,28 @@ func _make_custom_tooltip(for_text: String) -> Object:
 		tooltip.ready.connect(tooltip.set_text.bind(for_text))
 	return tooltip
 
+## The verbs an item in the bag is offered, each of which asks the item
+## (the world's things do the same: Liftable.verbs). Loaded on use.
+const VERB_PATHS: Array[String] = [
+	"res://data/interactions/open_carried.tres",
+	"res://data/interactions/read.tres",
+	"res://data/interactions/use_item.tres",
+	"res://data/interactions/pin_item.tres",
+	"res://data/interactions/equip.tres",
+	"res://data/interactions/throw.tres",
+	"res://data/interactions/drop.tres",
+]
+
+
+## What `actor` (the shown member's body; null on the overworld) can do
+## with this item: its right-click menu (ContextMenu).
+func get_interactions(actor: Unit) -> Array[InteractionOption]:
+	var verbs: Array[InteractionOption] = []
+	for path in VERB_PATHS:
+		verbs.append(load(path))
+	return InteractionOption.available(verbs, actor, self)
+
+
 ## Right-click menu, shown via a Window-based Popup — rendered as a top-most
 ## overlay by the engine (embedded in the main viewport per project settings),
 ## with built-in click-outside/Escape-to-close. No manual layer node needed,

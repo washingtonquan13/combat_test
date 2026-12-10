@@ -172,13 +172,40 @@ func _exit_tree() -> void:
 ## Its own verbs, then Throw (ThrowInteraction) and Pick up
 ## (PickUpInteraction, into the bag) unless it is hidden.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
-	var result: Array[InteractionOption] = super(actor)
 	if Hidden.conceals(self):
-		return result
-	for option: InteractionOption in [load(GroundItem.THROW_PATH), load(GroundItem.PICK_UP_PATH)]:
-		if option.is_available(actor, self):
-			result.append(option)
-	return result
+		return super(actor)
+	return InteractionOption.available(interactions + Liftable.verbs(), actor, self)
+
+
+## What hands can do with it (Liftable).
+func can_be_thrown(_by: Unit) -> bool:
+	return not in_flight
+
+
+func can_be_dragged() -> bool:
+	return true
+
+
+## One that is no scene of its own can't be made again out of the bag.
+func can_be_bagged() -> bool:
+	return scene_file_path != "" and not in_flight and not Hidden.conceals(self)
+
+
+func as_carried() -> Carried:
+	return Carried.of_prop(self)
+
+
+func throw_label() -> String:
+	return String(name)
+
+
+func throw_clearance() -> float:
+	var box: AABB = grid_aabb()
+	return maxf(box.size.x, box.size.z) * 0.5
+
+
+func throw_height() -> float:
+	return grid_aabb().size.y
 
 
 ## Every prop in world that was put down out of a bag, as a list a save

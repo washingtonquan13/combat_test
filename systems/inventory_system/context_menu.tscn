@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://b65otqu8fy2y" path="res://systems/inventory_system/context_menu.gd" id="1_ctxmenu"]
 
 [node name="ContextMenu" type="PopupPanel"]
-size = Vector2i(100, 109)
+size = Vector2i(100, 30)
 visible = true
 script = ExtResource("1_ctxmenu")
 
@@ -11,44 +11,4 @@ script = ExtResource("1_ctxmenu")
 offset_left = 4.0
 offset_top = 4.0
 offset_right = 96.0
-offset_bottom = 105.0
-
-[node name="Open" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "OPEN"
-
-[node name="Read" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "READ"
-
-[node name="Use" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "USE"
-
-[node name="Pin" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "PIN TO HOTBAR"
-
-[node name="Equip" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "EQUIP"
-
-[node name="Throw" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "THROW"
-
-[node name="Drop" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "DROP"
-
-[node name="Inspect" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-size_flags_vertical = 3
-text = "INSPECT"
+offset_bottom = 26.0

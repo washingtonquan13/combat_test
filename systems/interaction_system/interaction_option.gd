@@ -25,6 +25,17 @@ extends Resource
 @export var reach: float = 0.0
 
 
+## The verbs of `options` that apply to `target` for `actor` right now,
+## in order, each once: the one way a thing's menu is put together
+## (every get_interactions).
+static func available(options: Array, actor: Unit, target) -> Array[InteractionOption]:
+	var result: Array[InteractionOption] = []
+	for option: InteractionOption in options:
+		if option != null and not result.has(option) and option.is_available(actor, target):
+			result.append(option)
+	return result
+
+
 ## Whether this verb should appear in actor's context menu for target
 ## right now. Called fresh every time the menu opens (see
 ## InteractionMenu.open_for) — never cached, so it can't go stale between
@@ -33,6 +44,18 @@ extends Resource
 func is_available(_actor: Unit, _target) -> bool:
 	push_error("%s doesn't implement is_available() yet" % get_script().resource_path)
 	return false
+
+
+## Why the verb is shown but can't be run right now, for a menu that
+## greys it with the reason (the bag's, ContextMenu); "" when it can.
+func refusal(_actor: Unit, _target) -> String:
+	return ""
+
+
+## What the menu calls the verb for this target: `label`, unless it
+## changes with the target (Pin to hotbar / Unpin).
+func label_for(_actor: Unit, _target) -> String:
+	return label
 
 
 ## Whether actor stands close enough to target to run this verb: the gap
