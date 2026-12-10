@@ -66,12 +66,6 @@ const THROW_TUMBLE: float = 2.0
 ## A thrown one's touches don't count for this long after it leaves: it
 ## starts out resting on the ground it is thrown from.
 const LAUNCH_GRACE: float = 0.1
-## A thrown one passes through everything until it is this close to where
-## it was aimed (plus half its own width): the aim arc already refused any
-## throw something solid would stop (ThrowAbility.flight_path), so what
-## it would brush on the way (a ledge, a rock, a unit's shoulder) can't
-## knock it off the path it was shown on. Physics still flies it.
-const SOLID_NEAR: float = 0.75
 
 ## A thrown one (fly_to) has touched something for the first time.
 signal landed
@@ -136,15 +130,9 @@ var _arcing: bool = false
 ## Seconds since it was thrown, and who threw it.
 var _air: float = 0.0
 var _thrower: Node3D = null
-## Where a throw in progress was aimed (the body it meets, or the landing),
-## the seconds it takes to get there, and the collision mask its moving
-## body gets back once it is near (_solidify); -1 while it is solid.
-var _aim: Vector3
-var _aim_time: float = 0.0
-## Thrown at a body (fly_to's via): it stops at the first one it meets
-## near there and drops (_solidify).
+## Thrown at a body (fly_to's via): the first unit it touches is where
+## it meets them, and it drops there (_meets_unit).
 var _at_body: bool = false
-var _ghost_mask: int = -1
 
 ## The body that carries it while physics moves it (let_go), or null.
 var _tumble: RigidBody3D = null
@@ -339,73 +327,18 @@ func fly_to(point: Vector3, basis = null, by: Node3D = null, via = null) -> void
 	if by is PhysicsBody3D:
 		_tumble.add_collision_exception_with(by)
 		_thrower = by
-	# Through everything until near where it was aimed (SOLID_NEAR).
-	_aim = via if via is Vector3 else to
 	_at_body = via is Vector3
-	_aim_time = launch_time(from, _aim)
-	_ghost_mask = _tumble.collision_mask
-	_tumble.collision_mask = 0
 
 
-## A thrown one passing through everything (fly_to) turns solid again
-## once it is within SOLID_NEAR of where it was aimed, or its flight time
-## there is up, and only where it overlaps nothing, so physics never has
-## to shove it out of something. When its time is up inside a body (the
-## unit it was thrown at, met at the chest), that body is let pass and it
-## drops through to the ground; inside the level itself, it is put where
-## it was going (_landing), which is clear.
-func _solidify() -> void:
-	var box: AABB = grid_aabb()
-	var near: float = SOLID_NEAR + maxf(box.size.x, box.size.z) * 0.5
-	var due: bool = _air >= _aim_time
-	if not due and _tumble.global_position.distance_to(_aim) > near:
-		return
-	var inside: Array[CollisionObject3D] = _overlapping()
-	if _at_body and inside.any(func(t): return t is PhysicsBody3D and not t is StaticBody3D):
-		# The hit: it meets the body it was thrown at and drops there, as in
-		# BG3, rather than flying on through and past them.
-		var v: Vector3 = _tumble.linear_velocity
-		_tumble.linear_velocity = Vector3(0.0, minf(v.y, 0.0), 0.0)
-		due = true
-	if not inside.is_empty():
-		if not due:
-			return
-		var level: bool = false
-		for thing in inside:
-			if thing is PhysicsBody3D and not thing is StaticBody3D:
-				_tumble.add_collision_exception_with(thing)
-			else:
-				level = true
-		if level:
-			_tumble.global_transform = Transform3D(_landing.basis.orthonormalized(), _landing.origin)
-			_tumble.linear_velocity = Vector3.ZERO
-			global_transform = _landing
-	_tumble.collision_mask = _ghost_mask
-	_ghost_mask = -1
-
-
-## What the moving body's shapes, where they are now, overlap among the
-## things it collides with (not itself or the thrower).
-func _overlapping() -> Array[CollisionObject3D]:
-	var found: Array[CollisionObject3D] = []
-	var space: PhysicsDirectSpaceState3D = _tumble.get_world_3d().direct_space_state
-	var exclude: Array[RID] = [_tumble.get_rid(), get_rid()]
-	if is_instance_valid(_thrower) and _thrower is CollisionObject3D:
-		exclude.append(_thrower.get_rid())
-	for child in _tumble.get_children():
-		var shape := child as CollisionShape3D
-		if shape == null or shape.shape == null:
-			continue
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = shape.shape
-		query.transform = shape.global_transform
-		query.collision_mask = _ghost_mask
-		query.exclude = exclude
-		for hit in space.intersect_shape(query, 8):
-			var thing := hit.collider as CollisionObject3D
-			if thing and not found.has(thing):
-				found.append(thing)
-	return found
+## Whether the moving body is touching a unit (a CharacterBody3D, which
+## physics never pushes): a thrown prop that meets one loses its speed
+## across the ground and drops by them, as in BG3, rather than glancing
+## off or flying on past.
+func _meets_unit() -> bool:
+	for thing in _tumble.get_colliding_bodies():
+		if thing is CharacterBody3D:
+			return true
+	return false
 
 
 ## A thrown one's first touch: it is slowed and held under the speed
@@ -554,10 +487,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if _arcing:
 		_air += delta
-		if _ghost_mask >= 0:
-			_solidify()
-			return
 		if _air >= LAUNCH_GRACE and _tumble.get_contact_count() > 0:
+			if _at_body and _meets_unit():
+				var v: Vector3 = _tumble.linear_velocity
+				_tumble.linear_velocity = Vector3(0.0, minf(v.y, 0.0), 0.0)
 			_touch_down()
 		return
 	var lying: bool = speed <= SETTLE_SPEED and turning <= SETTLE_SPIN and _tumble.get_contact_count() > 0
@@ -581,7 +514,6 @@ func _end_tumble() -> void:
 	if is_instance_valid(_tumble):
 		_tumble.queue_free()
 	_tumble = null
-	_ghost_mask = -1
 	collision_layer = _layer
 	_moving.erase(self)
 	set_physics_process(false)
