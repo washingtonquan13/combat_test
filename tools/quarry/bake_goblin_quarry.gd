@@ -116,6 +116,7 @@ var _hA := 0.0
 var _hB := 0.0
 ## Poly Haven scans that come cracked and backless; MeshClose seals them.
 const MeshCloser := preload("res://tools/quarry/mesh_close.gd")
+const PlantWind := preload("res://tools/quarry/scanned_plant_wind.gd")
 const SCANNED_ROCKS := ["rock_moss_set_01", "rock_moss_set_02", "rock_face_01", "rock_face_02", "rock_07", "rock_09", "coast_rocks_01", "coast_rocks_02"]
 # Scans whose gloss map says polished stone; see _dry_stone.
 const POLISHED_ROCKS := ["rock_07", "rock_09"]
@@ -1641,12 +1642,16 @@ func _meshes_of(file: String, dir := M) -> Array[Mesh]:
 				mesh = _thinned(mesh, CLUTTER_TRIS[file])
 			_open_cache[mesh] = shut.open_dir
 			_dry_stone(mesh, file)
+		if PlantWind.is_windy(file):
+			PlantWind.apply(mesh)
 		var path := OUT + "meshes/%s_%d.res" % [file, i]
 		ResourceSaver.save(mesh, path, ResourceSaver.FLAG_CHANGE_PATH | ResourceSaver.FLAG_COMPRESS)
 		mesh.take_over_path(path)
 		for dep: String in ResourceLoader.get_dependencies(path):
-			# A rock's own shader and the ground it reads are expected.
+			# A rock's own shader and the ground it reads are expected, and
+			# a windy plant's wind shader.
 			var known := file in SCANNED_ROCKS and (dep.contains(OUT.trim_prefix("res://")) or dep.contains(T.trim_prefix("res://")))
+			known = known or (PlantWind.is_windy(file) and dep == PlantWind.SHADER)
 			if not known and not dep.contains(dir.trim_prefix("res://")):
 				print("  WARNING %s depends on %s" % [path, dep])
 		out.append(mesh)
