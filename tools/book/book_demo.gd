@@ -28,7 +28,26 @@ var _spread := 0
 var _tween: Tween
 
 
+## Which readable to show: a bound "book", or a loose handwritten "note".
+@export_enum("book", "note") var format := "book"
+
+const NOTE_SIZE := Vector2(0.2, 0.26)
+const NOTE_TEXT := "[right]Third night of thaw[/right]
+
+Mara,
+
+Don't wait at the rim for me. The cutters have closed the east gallery and Brask says nobody climbs out that way till the tally's read. I've food enough, and lamp oil, and the goblins here are decent if you take nothing from them. Mind that. [i]Take nothing.[/i]
+
+If I'm not back by the first market, sell the mule and go down to your sister's. Don't come looking. I mean it.
+
+[right]Your loving brother,
+Tam[/right]"
+
+
 func _ready() -> void:
+	if format == "note":
+		_build_note()
+		return
 	_build_book()
 	_left = _page(-1)
 	_right = _page(1)
@@ -170,6 +189,64 @@ func _body_bbcode(page: Dictionary) -> String:
 	return out
 
 
+## A loose sheet lying on the desk: one handwritten page, nothing to turn.
+func _build_note() -> void:
+	var mesh := PlaneMesh.new()
+	mesh.size = NOTE_SIZE
+	mesh.subdivide_width = 24
+	mesh.subdivide_depth = 24
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _note_texture()
+	mat.roughness = 0.9
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.rotation.y = deg_to_rad(-2.0)  # set down by hand, not squared up
+	add_child(mi)
+	var desk := MeshInstance3D.new()
+	var dm := PlaneMesh.new()
+	dm.size = Vector2(1, 1)
+	desk.mesh = dm
+	desk.position.y = -0.001
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.2, 0.12, 0.07)
+	wood.roughness = 0.7
+	desk.material_override = wood
+	add_child(desk)
+
+
+func _note_texture() -> Texture2D:
+	var size := Vector2(512, 666)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(size * 2)
+	vp.size_2d_override = Vector2i(size)
+	vp.size_2d_override_stretch = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var bg := ColorRect.new()
+	bg.color = Color(0.9, 0.85, 0.73)
+	bg.size = size
+	vp.add_child(bg)
+	var hand := FontVariation.new()
+	hand.base_font = load("res://assets/fonts/caveat/Caveat.ttf")
+	hand.variation_opentype = {"wght": 450}
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.scroll_active = false
+	l.position = Vector2(44, 40)
+	l.size = size - Vector2(88, 80)
+	# Iron-gall ink: brown-black, not the printed page's ink.
+	l.add_theme_color_override("default_color", Color(0.17, 0.12, 0.14))
+	for k in ["normal_font", "italics_font", "bold_font"]:
+		l.add_theme_font_override(k, hand)
+	for k in ["normal_font_size", "italics_font_size", "bold_font_size"]:
+		l.add_theme_font_size_override(k, 27)
+	l.add_theme_constant_override("line_separation", -2)
+	l.text = NOTE_TEXT
+	vp.add_child(l)
+	add_child(vp)
+	return vp.get_texture()
+
+
 func _text_texture(index: int) -> Texture2D:
 	var vp := SubViewport.new()
 	# Laid out at 512x716, rendered at 2x so the text stays sharp full-screen.
@@ -220,6 +297,7 @@ func _show_spread() -> void:
 
 
 func turn(forward: bool) -> void:
+	if format == "note": return
 	if _tween and _tween.is_running():
 		return
 	var mat := _turner.material_override as ShaderMaterial
