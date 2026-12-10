@@ -316,11 +316,8 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 		# Not already thrown. A prop just out of the bag is still settling
 		# where it was put (place_at), so in_flight is true; checking that
 		# skipped the throw and it never left the thrower.
-		if is_instance_valid(prop) and not (prop.is_arcing() if prop is MovableProp else prop.in_flight):
-			if prop is MovableProp:
-				prop.fly_to(at, null, thrower, via)
-			else:
-				prop.fly_to(at, null, via)
+		if is_instance_valid(prop) and not prop.is_arcing():
+			prop.fly_to(at, null, thrower, via)
 	if action.is_released():
 		leave.call()
 	else:

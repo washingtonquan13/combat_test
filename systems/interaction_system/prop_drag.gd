@@ -224,10 +224,7 @@ func drop() -> bool:
 		return false
 	var at: Vector3 = point
 	CrimeManager.laid_hands(CrimeManager.MOVE, mover, prop)
-	if prop is MovableProp:
-		prop.fly_to(at, turned_basis(), mover)
-	else:
-		prop.fly_to(at, turned_basis())
+	prop.fly_to(at, turned_basis(), mover)
 	_gesture_toward(at)
 	return true
 

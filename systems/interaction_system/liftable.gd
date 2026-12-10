@@ -13,6 +13,11 @@ extends RefCounted
 ##   throw_label() -> String           its name in the log
 ##   throw_clearance() -> float        how far from a wall it has to land, m
 ##   throw_height() -> float           how tall it flies, m
+##   fly_to(point, basis, by, via)     flies itself there (a throw, a drag):
+##                                     turned to `basis` if given, `by` who
+##                                     moved it, `via` a point to pass first
+##   is_arcing() -> bool               in that flight now
+##   signal landed                     it has come down
 ##
 ## A thing answers only what applies to it: a living unit can be thrown
 ## and nothing else. A new kind of thing joins by answering them; no verb,

@@ -54,6 +54,8 @@ var in_flight: bool = false
 ## Thrown and about to break where it lands (hold_for_throw): gone on
 ## landing, and never saved.
 var shatters: bool = false
+## How the next flight turns it (thrown_from); a drag has none.
+var _spin: ThrowSpin = null
 var _landing: Transform3D
 ## Where a throw held by hold_for_throw meets what it was thrown at on
 ## its way down to _landing (fly_to's via), or null.
@@ -220,7 +222,9 @@ func shapes() -> Array[CollisionShape3D]:
 ##
 ## With `via` (a throw at a body: ThrowAbility) it flies to that point
 ## first and falls from there to `point` (MovableProp.via_state).
-func fly_to(point: Vector3, basis = null, spin: ThrowSpin = null, via = null) -> void:
+func fly_to(point: Vector3, basis = null, _by: Node3D = null, via = null) -> void:
+	var spin: ThrowSpin = _spin
+	_spin = null
 	var start: Transform3D = global_transform
 	_landing = resting_transform(point, basis)
 	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
@@ -302,7 +306,13 @@ func thrown_from(hand: Vector3) -> void:
 	global_position = hand
 	visible = true
 	var spin: ThrowSpin = instance.definition.throw_spin if instance and instance.definition else null
-	fly_to(_landing.origin, _landing.basis, spin if spin else ThrowSpin.default_spin(), _via)
+	_spin = spin if spin else ThrowSpin.default_spin()
+	fly_to(_landing.origin, _landing.basis, null, _via)
+
+
+## Flying a throw or a move now (Liftable.is_arcing).
+func is_arcing() -> bool:
+	return in_flight
 
 
 ## What a left click on this does (IdleIntent): pick it up.

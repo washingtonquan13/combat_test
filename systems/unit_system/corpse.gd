@@ -271,7 +271,7 @@ func drag_ghost() -> Node3D:
 ## first: the ragdoll is let go to pass it and falls on from there by
 ## itself; a stiff body flies to it and falls to point
 ## (MovableProp.via_state).
-func fly_to(point: Vector3, basis = null, via = null) -> void:
+func fly_to(point: Vector3, basis = null, _by: Node3D = null, via = null) -> void:
 	if in_flight or not is_inside_tree() or not _parts.is_empty():
 		return
 	if is_instance_valid(_pick):
@@ -441,6 +441,11 @@ static func restore(world: Node, list: Array) -> void:
 	for entry in list:
 		if entry is Dictionary and entry.get("at") is Transform3D:
 			from_record(world, entry)
+
+
+## Flying a throw now (Liftable.is_arcing).
+func is_arcing() -> bool:
+	return in_flight
 
 
 ## One corpse from its record, added to world.
