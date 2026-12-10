@@ -1,0 +1,20 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/movable_prop.gd" id="1_movable"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_option"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
+[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/meshes/rock_07_0.res" id="4_mesh"]
+[ext_resource type="Shape3D" path="res://systems/interaction_system/props/large_boulder_shape.res" id="5_shape"]
+
+[node name="Large Boulder" type="StaticBody3D"]
+script = ExtResource("1_movable")
+weight_lb = 300.0
+bag_size = Vector2i(4, 4)
+interactions = Array[ExtResource("2_option")]([ExtResource("3_examine")])
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(6.0, 0, 0, 0, 6.0, 0, 0, 0, 6.0, 0, 0, 0)
+mesh = ExtResource("4_mesh")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = ExtResource("5_shape")

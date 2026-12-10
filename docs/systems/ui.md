@@ -44,7 +44,7 @@ Everything else is view state: the open tab, row caches and the selected slot.
 
 ## Depends on
 Writes that go from a screen straight into a system:
-- The PartyOverview debug grant writes the shown Character's abilities (`_shown.add_ability`).
+- The PartyOverview debug grant writes the shown Character's abilities (`_shown.add_ability`). Under it, "Advantages (debug)" (2026-12-09, built in code by `_build_debug_advantages`) lists every advantage in `data/advantages` with the shown member's level; + and - step it through `UnitAdvantages.set_level` (0 removes it and the abilities it granted).
 - DemonCompendiumPanel writes DemonRoster.max_active_summons (60) and calls release (165), recruit (182) and FusionRitual.perform (129).
 - CathedralMenu calls FusionRitual.perform (cathedral_menu.gd:80) and travels to the overworld (105).
 - HotbarSlot arms and disarms through AbilityManager (ui/hotbar/dock_slot.gd:107-110, 169).

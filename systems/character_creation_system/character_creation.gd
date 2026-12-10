@@ -146,6 +146,10 @@ var _floor_skills: Dictionary = {}  # String -> int
 var _points: Dictionary = {}
 var _picked_abilities: Array[Ability] = []
 var _ability_boxes: Dictionary = {}  # Ability -> CheckBox
+## Advantages bought at level-up, one level each. They spend the same
+## ability picks (a placeholder rule until advantages get their own cost).
+var _picked_advantages: Array[Advantage] = []
+var _advantage_boxes: Dictionary = {}  # Advantage -> CheckBox
 
 
 func _enter_tree() -> void:
@@ -213,6 +217,7 @@ func reset() -> void:
 	_floor_attributes.clear()
 	_floor_skills.clear()
 	_picked_abilities.clear()
+	_picked_advantages.clear()
 	if levelling:
 		_reset_level_up()
 	else:
@@ -287,6 +292,27 @@ func _reset_level_up() -> void:
 		box.toggled.connect(_on_ability_toggled.bind(ability))
 		_abilities_list.add_child(box)
 		_ability_boxes[ability] = box
+
+	_advantage_boxes.clear()
+	var raisable: Array[Advantage] = []
+	for advantage in AdvantageDatabase.get_all():
+		if unit.advantages().level_of(advantage.id) < advantage.max_level:
+			raisable.append(advantage)
+	raisable.sort_custom(func(a: Advantage, b: Advantage) -> bool: return a.advantage_name < b.advantage_name)
+	if not raisable.is_empty():
+		var header := Label.new()
+		header.text = "ADVANTAGES"
+		_abilities_list.add_child(header)
+	for advantage in raisable:
+		var level: int = unit.advantages().level_of(advantage.id)
+		var box := CheckBox.new()
+		box.text = advantage.advantage_name
+		if advantage.max_level > 1:
+			box.text += "  (level %d → %d)" % [level, level + 1]
+		box.tooltip_text = advantage.description
+		box.toggled.connect(_on_advantage_toggled.bind(advantage))
+		_abilities_list.add_child(box)
+		_advantage_boxes[advantage] = box
 
 	_tabs.current_tab = TAB_ATTRIBUTES
 
@@ -416,7 +442,14 @@ func _lowest(table: PointBuyTable, floors: Dictionary, key: String) -> int:
 	return floors.get(key, table.min_value)
 
 
+## Skills have no cap at level-up (2026-12-09): each +1 is a plain point,
+## so there is no table price to run out of. Creation keeps the table's.
+const SKILL_LEVEL_UP_CAP: int = 99
+
+
 func _highest(table: PointBuyTable, floors: Dictionary, key: String) -> int:
+	if _level_up_member != null and table == SKILL_TABLE:
+		return SKILL_LEVEL_UP_CAP
 	return maxi(table.max_value, floors.get(key, table.min_value))
 
 
@@ -454,7 +487,7 @@ func _cost_text(table: PointBuyTable, floors: Dictionary, key: String, value: in
 
 
 func _picks_left() -> int:
-	return int(_points.get(&"abilities", 0)) - _picked_abilities.size()
+	return int(_points.get(&"abilities", 0)) - _picked_abilities.size() - _picked_advantages.size()
 
 
 ## Refuses a "+" the instant the NEXT step's marginal cost would exceed
@@ -519,8 +552,12 @@ func _refresh_abilities() -> void:
 		var box: CheckBox = _ability_boxes[ability]
 		box.set_pressed_no_signal(ability in _picked_abilities)
 		box.disabled = left <= 0 and not box.button_pressed
+	for advantage in _advantage_boxes:
+		var box: CheckBox = _advantage_boxes[advantage]
+		box.set_pressed_no_signal(advantage in _picked_advantages)
+		box.disabled = left <= 0 and not box.button_pressed
 	_abilities_header.text = "ABILITIES  —  Picks remaining: %d" % left
-	if _level_up_member != null and _ability_boxes.is_empty():
+	if _level_up_member != null and _ability_boxes.is_empty() and _advantage_boxes.is_empty():
 		_abilities_header.text += "  (nothing left to learn)"
 	_update_confirm_state()
 
@@ -530,6 +567,14 @@ func _on_ability_toggled(on: bool, ability: Ability) -> void:
 		_picked_abilities.append(ability)
 	elif not on:
 		_picked_abilities.erase(ability)
+	_refresh_abilities()
+
+
+func _on_advantage_toggled(on: bool, advantage: Advantage) -> void:
+	if on and not advantage in _picked_advantages and _picks_left() > 0:
+		_picked_advantages.append(advantage)
+	elif not on:
+		_picked_advantages.erase(advantage)
 	_refresh_abilities()
 
 
@@ -604,7 +649,7 @@ func _update_confirm_state() -> void:
 func _update_level_up_confirm_state() -> void:
 	var attributes_spent: int = _spent(ATTRIBUTE_TABLE, _attribute_values, _floor_attributes)
 	var skills_spent: int = _spent(SKILL_TABLE, _skill_values, _floor_skills)
-	_confirm_button.disabled = attributes_spent == 0 and skills_spent == 0 and _picked_abilities.is_empty()
+	_confirm_button.disabled = attributes_spent == 0 and skills_spent == 0 and _picked_abilities.is_empty() and _picked_advantages.is_empty()
 	var lines: PackedStringArray = []
 	lines.append("Attributes: %d points left" % _remaining(ATTRIBUTE_TABLE, _attribute_values, _floor_attributes, ATTRIBUTE_POOL))
 	lines.append("Skills: %d points left" % _remaining(SKILL_TABLE, _skill_values, _floor_skills, SKILL_POOL))
@@ -706,7 +751,7 @@ func _confirm_level_up() -> void:
 		return
 	var attributes_spent: int = _spent(ATTRIBUTE_TABLE, _attribute_values, _floor_attributes)
 	var skills_spent: int = _spent(SKILL_TABLE, _skill_values, _floor_skills)
-	if not Progression.spend(unit, attributes_spent, skills_spent, _picked_abilities.size()):
+	if not Progression.spend(unit, attributes_spent, skills_spent, _picked_abilities.size() + _picked_advantages.size()):
 		push_warning("Level up: spent more than %s had." % unit.get_display_name())
 		return
 
@@ -741,6 +786,8 @@ func _confirm_level_up() -> void:
 
 	for ability in _picked_abilities:
 		unit.add_ability(ability)
+	for advantage in _picked_advantages:
+		unit.advantages().set_level(advantage, unit.advantages().level_of(advantage.id) + 1)
 
 	SystemLog.print("[b]%s levelled up.[/b]" % unit.get_display_name())
 	close()

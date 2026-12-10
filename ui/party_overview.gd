@@ -223,6 +223,7 @@ func _ready() -> void:
 		for ability in _grantable_abilities:
 			_grant_ability_list.add_item(ability.ability_name)
 		_grant_ability_button.pressed.connect(_on_grant_ability_pressed)
+		_build_debug_advantages()
 
 	_show_tab("inventory")
 
@@ -368,6 +369,7 @@ func show_character(member: Character) -> void:
 	_refresh_alignment_grid(member)
 	_refresh_skill_list(member)
 	_refresh_ability_list(member)
+	_refresh_debug_advantages()
 	_refresh_journal_list()
 	_demon_panel.refresh()
 	# The spawn panel works on bodies in this world; with none there is
@@ -579,6 +581,55 @@ func _on_grant_ability_pressed() -> void:
 		return
 	_shown.add_ability(_grantable_abilities[selected[0]])
 	_refresh_ability_list(_shown)
+
+
+## Debug: every advantage in data/advantages with the shown member's
+## level of it; + raises it one level (to its max), - lowers it (0 takes
+## it away, and the abilities it gave). Built in code under the ability
+## grant, so it shares that section's debug-only visibility.
+var _advantage_rows: VBoxContainer
+
+
+func _build_debug_advantages() -> void:
+	var header := Label.new()
+	header.text = "Advantages (debug)"
+	_debug_grant_section.add_child(header)
+	_advantage_rows = VBoxContainer.new()
+	_debug_grant_section.add_child(_advantage_rows)
+
+
+func _refresh_debug_advantages() -> void:
+	if _advantage_rows == null:
+		return
+	for child in _advantage_rows.get_children():
+		child.queue_free()
+	if not _shown:
+		return
+	var levels: UnitAdvantages = _shown.advantages()
+	for advantage in AdvantageDatabase.get_all():
+		var level: int = levels.level_of(advantage.id)
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.text = "%s  %d/%d" % [advantage.advantage_name, level, advantage.max_level]
+		label.tooltip_text = advantage.description
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(label)
+		for step in [-1, 1]:
+			var button := Button.new()
+			button.text = "-" if step < 0 else "+"
+			button.disabled = level + step < 0 or level + step > advantage.max_level
+			button.pressed.connect(_on_advantage_step.bind(advantage, level + step))
+			row.add_child(button)
+		_advantage_rows.add_child(row)
+
+
+func _on_advantage_step(advantage: Advantage, level: int) -> void:
+	if not _shown:
+		return
+	_shown.advantages().set_level(advantage, level)
+	_refresh_ability_list(_shown)
+	_refresh_debug_advantages()
 
 
 ## Unlike _refresh_skill_list/_refresh_alignment_grid, takes no unit — a

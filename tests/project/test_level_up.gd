@@ -59,6 +59,21 @@ func run() -> void:
 		Progression.unspent(hero)[Progression.ABILITIES] == table.ability_picks - 1
 		and Progression.unspent(hero)[Progression.SKILLS] == table.skill_points)
 
+	# An advantage spends an ability pick and lands on the character.
+	Progression.award_xp(table.xp_for(3) - table.xp_for(2), "test")
+	why = screen.open_level_up(hero.character)
+	var advantage: Advantage = screen._advantage_boxes.keys()[0] if not screen._advantage_boxes.is_empty() else null
+	check("the level-up screen offers advantages", advantage != null)
+	if advantage:
+		var before: int = hero.advantage_level(advantage.id)
+		screen._on_advantage_toggled(true, advantage)
+		screen._confirm_level_up()
+		check("the picked advantage rose a level", hero.advantage_level(advantage.id) == before + 1,
+			"%s %d" % [advantage.id, hero.advantage_level(advantage.id)])
+		check("it spent an ability pick",
+			Progression.unspent(hero)[Progression.ABILITIES] == 2 * table.ability_picks - 2,
+			str(Progression.unspent(hero)))
+
 	screen.queue_free()
 	PartyManager.remove_member(hero)
 	free_spawned()

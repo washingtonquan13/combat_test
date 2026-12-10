@@ -1,4 +1,4 @@
-[gd_scene load_steps=94 format=3]
+[gd_scene load_steps=96 format=3]
 
 [ext_resource type="Script" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -39,6 +39,8 @@
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/tent_west.res" id="p_tent_west"]
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/tent_east.res" id="p_tent_east"]
 
+[ext_resource type="PackedScene" path="res://systems/interaction_system/props/boulder.tscn" id="b_boulder"]
+[ext_resource type="PackedScene" path="res://systems/interaction_system/props/large_boulder.tscn" id="b_large_boulder"]
 [sub_resource type="Resource" id="Resource_raids_resolved"]
 script = ExtResource("22_flag")
 flag_name = "townsperson_raids_resolved"
@@ -567,6 +569,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.8, -5.51, -25.2)
 [node name="MovableBox" parent="." instance=ExtResource("23_box")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 0.35, 32.0)
 persistent_id = &"quarry_box"
+
+[node name="Boulder" parent="." instance=ExtResource("b_boulder")]
+transform = Transform3D(0.8660, 0, 0.5000, 0, 1, 0, -0.5000, 0, 0.8660, 4.5, 0.05, 30.5)
+persistent_id = &"quarry_boulder"
+
+[node name="LargeBoulder" parent="." instance=ExtResource("b_large_boulder")]
+transform = Transform3D(0.6428, 0, -0.7660, 0, 1, 0, 0.7660, 0, 0.6428, -2.5, 0.04, 29.5)
+persistent_id = &"quarry_large_boulder"
 
 [node name="OverworldExit" parent="." instance=ExtResource("24_prop")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 1.05, 43.0)
