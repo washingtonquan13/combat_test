@@ -1,6 +1,8 @@
 """Draws placeholder icons for the ranged example weapons into
 assets/test_item_icons/, 98 px per inventory cell like test_sword.png.
-Run from the project root: python tools/make_ranged_icons.py"""
+Run from the project root: python tools/make_ranged_icons.py [name ...]
+(names limit it to those icons, e.g. test_javelin)."""
+import sys
 from PIL import Image, ImageDraw
 
 CELL = 98
@@ -72,7 +74,20 @@ def rifle():
     return im
 
 
+def javelin():
+    im = canvas(1, 4)
+    d = ImageDraw.Draw(im)
+    W, H = im.size
+    d.rectangle([W * 0.45, H * 0.2, W * 0.55, H * 0.97], fill=DARK_STEEL)
+    d.polygon([(W * 0.5, H * 0.02), (W * 0.62, H * 0.2), (W * 0.5, H * 0.24), (W * 0.38, H * 0.2)], fill=STEEL)
+    d.line([(W * 0.5, H * 0.03), (W * 0.5, H * 0.22)], fill=(235, 240, 245, 255), width=3)
+    d.rectangle([W * 0.42, H * 0.5, W * 0.58, H * 0.62], fill=GRIP)
+    return im
+
+
 for name, draw in [("test_bow", bow), ("test_crossbow", crossbow), ("test_throwing_axe", throwing_axe),
-                   ("test_pistol", pistol), ("test_rifle", rifle)]:
+                   ("test_pistol", pistol), ("test_rifle", rifle), ("test_javelin", javelin)]:
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        continue
     draw().save(f"assets/test_item_icons/{name}.png")
     print(name)

@@ -55,6 +55,11 @@ extends VfxStep
 ## feet; a point on the ground is still landed on as aimed.
 @export var lands_on_chest: bool = false
 
+## How it turns about its line of flight (ThrowSpin): only ROLL is read
+## here, turning the scene about its own -Z as it flies, which is how the
+## fletching spins an arrow or a bolt. Empty: it does not turn.
+@export var spin: ThrowSpin
+
 ## A projectile scene with an arrive() coroutine or an "arrive" animation
 ## plays it on arrival instead of vanishing (see VfxStep.arrive_and_free).
 
@@ -78,6 +83,7 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, c
 
 	var instance := projectile_scene.instantiate()
 	wrapper.add_child(instance)
+	var authored: Transform3D = instance.transform if instance is Node3D else Transform3D.IDENTITY
 
 	var flight_time: float = duration if duration > 0.0 else from.distance_to(to) / max(speed, 0.01)
 
@@ -85,7 +91,10 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, c
 	tween.tween_method(
 		func(t: float):
 			if is_instance_valid(wrapper):
-				_update_transform(wrapper, from, to, t),
+				_update_transform(wrapper, from, to, t)
+				if spin and spin.axis == ThrowSpin.Axis.ROLL and is_instance_valid(instance):
+					var roll: float = TAU * spin.turns_per_second * t * flight_time
+					instance.transform = Transform3D(Basis(Vector3.BACK, roll)) * authored,
 		0.0, 1.0, flight_time
 	)
 	await tween.finished

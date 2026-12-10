@@ -44,6 +44,10 @@ extends Resource
 ## (ReadableView) and is free: never through `use`, it costs no action
 ## and spends no copy. Empty: nothing to read.
 @export var readable: ReadableDefinition
+## How it turns in the air when thrown (GroundItem.fly_to): an axe end
+## over end, a javelin point first. Empty: a slow tumble
+## (ThrowSpin.default_spin).
+@export var throw_spin: ThrowSpin
 
 
 ## Crafting items (a rune, a socket tool) are dragged onto another item

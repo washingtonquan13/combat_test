@@ -15,3 +15,6 @@ All CC0 (public domain) unless noted. Re-fitted in Blender so the grip is the or
 - broadsword (worn by the Iron Sword item): generated in Tripo Studio
   (concept image, Smart Mesh, texture), not CC0. 10.7k tris, base colour map
   only; metallic and roughness are flat constants. 1.0 m long.
+- javelin: MetalJavelin.fbx, supplied by the project owner (source and license to
+  confirm). 2.6 m as supplied, point along +Y; scaled 0.69 to 1.8 m in
+  scenes/weapons/javelin.tscn with the grip 45% up from the butt.

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ThrowSpin" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/inventory_system/throw_spin.gd" id="1_spin"]
+
+[resource]
+script = ExtResource("1_spin")
+axis = 0
+turns_per_second = 2.6
+pivot = 0.22
+trail_width = 0.06
+trail_from = 0.32

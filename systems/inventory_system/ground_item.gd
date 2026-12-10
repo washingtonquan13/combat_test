@@ -37,6 +37,9 @@ const FEET_RING: float = 0.45
 ## How far above or below a member's feet a spot it is put on may be.
 const MAX_STEP: float = 2.5
 const SACK_COLOR: Color = Color(0.55, 0.43, 0.28)
+## The last share of a spinning flight in which it settles into the way
+## it will lie.
+const SETTLE: float = 0.15
 
 ## It has come to rest after fly_to.
 signal landed
@@ -50,6 +53,9 @@ var in_flight: bool = false
 ## landing, and never saved.
 var shatters: bool = false
 var _landing: Transform3D
+## What it looks like (make_visual), as laid in it.
+var _visual: Node3D
+var _trail: ThrowTrail
 
 
 func _init() -> void:
@@ -63,7 +69,8 @@ static func spawn(item: ItemInstance, world: Node, at: Vector3, yaw: float = 0.0
 	ground.instance = item
 	ground.position = at
 	ground.rotation.y = yaw
-	ground.add_child(make_visual(item))
+	ground._visual = make_visual(item)
+	ground.add_child(ground._visual)
 	ground._add_pick_area()
 	world.add_child(ground, true)
 	return ground
@@ -186,7 +193,12 @@ func shapes() -> Array[CollisionShape3D]:
 ## to hold, so it is moved along that curve here, and stops at the first
 ## solid thing in the way that is not a unit (_stopped_by): one that
 ## shatters lands right there, any other on the ground under that spot.
-func fly_to(point: Vector3, basis = null) -> void:
+##
+## With `spin` (thrown_from) it turns in the air as that says, its model's
+## long axis set by the spin, and settles into `basis` over the last
+## SETTLE of the flight; without (a drag across the floor, PropDrag) it
+## only turns from its own rotation to `basis`.
+func fly_to(point: Vector3, basis = null, spin: ThrowSpin = null) -> void:
 	var start: Transform3D = global_transform
 	_landing = resting_transform(point, basis)
 	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
@@ -194,22 +206,40 @@ func fly_to(point: Vector3, basis = null) -> void:
 	var velocity: Vector3 = MovableProp.launch_velocity(start.origin, _landing.origin)
 	var seconds: float = MovableProp.launch_time(start.origin, _landing.origin)
 	in_flight = true
+	# With a spin the path is the pivot's, and this node's origin follows
+	# from it; `was` is where the path last reached.
+	var lay: Transform3D = _visual.transform if is_instance_valid(_visual) else Transform3D.IDENTITY
+	var was: Array[Vector3] = [start.origin]
+	if spin:
+		_trail = ThrowTrail.behind(_visual, spin) if spin.trail_width > 0.0 and is_instance_valid(_visual) else null
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
 		var next: Vector3 = MovableProp.launch_point(start.origin, velocity, t * seconds)
-		var hit = _stopped_by(global_position, next) if t < 1.0 else null
+		var hit = _stopped_by(was[0], next) if t < 1.0 else null
+		was[0] = next
 		if hit is Vector3:
 			_landing.origin = hit
 			tween.kill()
 			_land()
 			return
-		global_transform = Transform3D(Basis(from_turn.slerp(to_turn, t)), next),
+		if spin == null:
+			global_transform = Transform3D(Basis(from_turn.slerp(to_turn, t)), next)
+			return
+		var heading: Vector3 = velocity + Vector3.DOWN * ArcFlight.GRAVITY * t * seconds
+		var model: Basis = spin.turn(heading, t * seconds)
+		var turned: Basis = model * lay.basis.inverse()
+		var flying := Transform3D(turned, spin.origin_for(next, model) - turned * lay.origin)
+		var settle: float = clampf((t - (1.0 - SETTLE)) / SETTLE, 0.0, 1.0)
+		global_transform = flying.interpolate_with(_landing, settle * settle) if settle > 0.0 else flying,
 		0.0, 1.0, seconds)
 	tween.tween_callback(_land)
 
 
 func _land() -> void:
 	in_flight = false
+	if is_instance_valid(_trail):
+		_trail.finish()
+	_trail = null
 	global_transform = _landing
 	landed.emit()
 	if shatters:
@@ -248,7 +278,8 @@ func hold_for_throw(point: Vector3, breaks: bool = false) -> void:
 func thrown_from(hand: Vector3) -> void:
 	global_position = hand
 	visible = true
-	fly_to(_landing.origin, _landing.basis)
+	var spin: ThrowSpin = instance.definition.throw_spin if instance and instance.definition else null
+	fly_to(_landing.origin, _landing.basis, spin if spin else ThrowSpin.default_spin())
 
 
 ## What a left click on this does (IdleIntent): pick it up.

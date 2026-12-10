@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="GearItem" load_steps=10 format=3]
+
+[ext_resource type="Script" uid="uid://clhao6yvv8b25" path="res://systems/inventory_system/gear_item.gd" id="1_gear"]
+[ext_resource type="Texture2D" path="res://assets/test_item_icons/test_javelin.png" id="2_icon"]
+[ext_resource type="Script" uid="uid://bgd2vy28ksd3v" path="res://systems/ability_system/stat_modifier_behavior.gd" id="3_s3sab"]
+[ext_resource type="Script" uid="uid://dcesewmrnfa2m" path="res://systems/inventory_system/weapon_data.gd" id="3_weapon"]
+[ext_resource type="Script" uid="uid://kj230cxxaog0" path="res://systems/inventory_system/attack_row.gd" id="4_row"]
+[ext_resource type="PackedScene" path="res://scenes/weapons/javelin.tscn" id="w_model"]
+[ext_resource type="Resource" path="res://data/throw_spins/point_first.tres" id="spin_point"]
+
+[sub_resource type="Resource" id="Resource_thrust"]
+script = ExtResource("4_row")
+label = "Thrust"
+kind = 0
+damage_base = 1
+damage_bonus = 1
+wound_type = 2
+armor_divisor = 1.0
+reach = 1.0
+min_st = 6
+off_hand_ok = false
+to_hit_bonus = 0
+motion = &""
+
+[sub_resource type="Resource" id="Resource_throw"]
+script = ExtResource("4_row")
+label = "Throw"
+kind = 1
+damage_base = 1
+damage_bonus = 1
+wound_type = 2
+armor_divisor = 1.0
+reach = 1.0
+min_st = 6
+off_hand_ok = false
+to_hit_bonus = 0
+acc = 3
+half_damage_range = 15.0
+max_range = 25.0
+thrown = true
+motion = &"attack.throw"
+
+[sub_resource type="Resource" id="Resource_weapon"]
+script = ExtResource("3_weapon")
+attacks = Array[ExtResource("4_row")]([SubResource("Resource_thrust"), SubResource("Resource_throw")])
+two_handed = false
+shots = 0
+model_scene = ExtResource("w_model")
+held_in_off_hand = false
+stance_motion = &"stance.sword"
+reload_motion = &""
+sheath = 0
+
+[resource]
+script = ExtResource("1_gear")
+slot_type = 11
+weight = 2.0
+stat_modifiers = Array[ExtResource("3_s3sab")]([])
+is_shield = false
+weapon_data = SubResource("Resource_weapon")
+id = &"javelin"
+item_name = "Javelin"
+value = 8
+icon = ExtResource("2_icon")
+width = 1
+height = 4
+maximum_stack_count = 1
+throw_spin = ExtResource("spin_point")
