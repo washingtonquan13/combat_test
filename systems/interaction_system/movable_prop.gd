@@ -106,6 +106,8 @@ const KG_PER_LB: float = 0.4536
 @export var bag_size: Vector2i = Vector2i(2, 2)
 
 const STATE_ID: StringName = &"placed_props"
+## The name of the list in that entry (WorldManager.SPAWNED_KINDS).
+const STATE_KEY: String = "props"
 
 ## True while it is in the air after a drop or moving by physics; it
 ## can't be picked up again until it lies still.

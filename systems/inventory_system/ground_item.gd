@@ -29,6 +29,8 @@ const READ_PATH: String = "res://data/interactions/read.tres"
 ## load(), not preload: ThrowInteraction names GroundItem back.
 const THROW_PATH: String = "res://data/interactions/throw.tres"
 const STATE_ID: StringName = &"ground_items"
+## The name of the list in that entry (WorldManager.SPAWNED_KINDS).
+const STATE_KEY: String = "items"
 const PICK_SIZE: Vector3 = Vector3(0.5, 0.3, 0.5)
 ## How far from a member's body an item can be placed, metres.
 const PLACE_REACH: float = 3.0

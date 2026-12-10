@@ -109,6 +109,8 @@ const PART_ANGULAR_DAMP: float = RagdollParts.ANGULAR_DAMP
 
 ## The AreaState entity id an area's corpses are stored under.
 const STATE_ID: StringName = &"corpses"
+## The name of the list in that entry (WorldManager.SPAWNED_KINDS).
+const STATE_KEY: String = "corpses"
 ## How fast a thrown body is still going along the ground as it lands, m/s.
 
 ## A thrown corpse has come down (fly_to).

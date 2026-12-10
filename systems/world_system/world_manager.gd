@@ -769,18 +769,10 @@ func _enter_world(scene: PackedScene, spawn_point_name: StringName, area: AreaDe
 	# it again would re-apply a saved state over live changes.
 	if area:
 		_reconcile_area_state(world, area.id)
-		var dropped: Variant = AreaState.stored_state(area.id, GroundItem.STATE_ID)
-		if dropped is Dictionary:
-			GroundItem.restore(world, dropped.get("items", []))
-		var bodies: Variant = AreaState.stored_state(area.id, Corpse.STATE_ID)
-		if bodies is Dictionary:
-			Corpse.restore(world, bodies.get("corpses", []))
-		var piles: Variant = AreaState.stored_state(area.id, LootPile.STATE_ID)
-		if piles is Dictionary:
-			LootPile.restore(world, piles.get("piles", []))
-		var placed: Variant = AreaState.stored_state(area.id, MovableProp.STATE_ID)
-		if placed is Dictionary:
-			MovableProp.restore(world, placed.get("props", []))
+		for kind in SPAWNED_KINDS:
+			var kept: Variant = AreaState.stored_state(area.id, kind.STATE_ID)
+			if kept is Dictionary:
+				kind.restore(world, kept.get(kind.STATE_KEY, []))
 
 	var resident := ResidentWorld.new()
 	resident.name = "Resident_%s" % (area.id if area else &"anonymous")
@@ -820,6 +812,16 @@ func _enter_world(scene: PackedScene, spawn_point_name: StringName, area: AreaDe
 ## Uses the same walk as reconciliation, and the same duck-typed
 ## save_state()-on-the-node-or-its-children convention (_entity_state),
 ## so a component that already answers load_state() is captured too.
+## The kinds of thing that are spawned into a world at run time and so
+## saved as a list per area, not by persistent_id: dropped items, bodies,
+## loot piles, and crates put down out of a bag. Each answers the same
+## four: STATE_ID (the AreaState id the list is kept under), STATE_KEY
+## (the list's name in it), records(world) -> Array and
+## restore(world, list). A new spawned kind is one more entry here.
+static var SPAWNED_KINDS: Array:
+	get: return [GroundItem, Corpse, LootPile, MovableProp]
+
+
 func _capture_area_state(resident: ResidentWorld, skip_party: bool = false) -> void:
 	if resident == null or resident.area == null or not is_instance_valid(resident.world):
 		return
@@ -830,15 +832,12 @@ func _capture_area_state(resident: ResidentWorld, skip_party: bool = false) -> v
 		var state: Variant = _entity_state(node)
 		if state != null:
 			AreaState.store_state(resident.area.id, node.persistent_id, state)
-	# Dropped items are spawned, so the walk above never meets them: the
-	# area keeps them as one list. Written even when empty, so an item
-	# picked up again is not still lying there after a reload.
-	AreaState.store_state(resident.area.id, GroundItem.STATE_ID, {"items": GroundItem.records(resident.world)})
-	# Corpses the same way, and for the same reason.
-	AreaState.store_state(resident.area.id, Corpse.STATE_ID, {"corpses": Corpse.records(resident.world)})
-	AreaState.store_state(resident.area.id, LootPile.STATE_ID, {"piles": LootPile.records(resident.world)})
-	# Crates and barrels put down out of the bag: the area never authored them.
-	AreaState.store_state(resident.area.id, MovableProp.STATE_ID, {"props": MovableProp.records(resident.world)})
+	# Spawned things have no persistent_id, so the walk above never meets
+	# them: the area keeps each kind as one list (SPAWNED_KINDS). Written
+	# even when empty, so an item picked up again is not still lying there
+	# after a reload.
+	for kind in SPAWNED_KINDS:
+		AreaState.store_state(resident.area.id, kind.STATE_ID, {kind.STATE_KEY: kind.records(resident.world)})
 
 
 ## What a persistent node records: its own save_state() if it has one.

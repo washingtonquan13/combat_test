@@ -11,6 +11,7 @@ const PICK_SIZE: Vector3 = Vector3(0.7, 0.35, 0.7)
 const STASH_SCENE: PackedScene = preload("res://systems/inventory_system/stash_component.tscn")
 ## The AreaState entity id an area's loot piles are stored under.
 const STATE_ID: StringName = &"loot_piles"
+const STATE_KEY: String = "piles"
 
 var interactions: Array[InteractionOption] = [LOOT]
 

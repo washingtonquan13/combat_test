@@ -33,7 +33,7 @@ All autoload registrants call `register` from `_register_persistence`, deferred 
 | `inventory` | party_manager.gd:478 | `PartyManager.inventory`, an ItemContainer (RefCounted), registered alongside `party`. No screen involved |
 | `meta`, `world`, `combat` | save_manager.gd:144 (derived) | Written inline at :332-356 |
 
-Spawned things have no `persistent_id`, so an area keeps each kind as one list under its own AreaState id, written by `WorldManager._capture_area_state` and read in `_enter_world`: dropped items (`GroundItem.STATE_ID`) corpses (`Corpse.STATE_ID`, 2026-12-08; owner and record contents in unit.md) and loot piles, what a broken container leaves (`LootPile.STATE_ID`, 2026-12-08: where it lies, the container's name, its stash).
+Spawned things have no `persistent_id`, so an area keeps each kind as one list under its own AreaState id, written by `WorldManager._capture_area_state` and read in `_enter_world`: dropped items (`GroundItem.STATE_ID`) corpses (`Corpse.STATE_ID`, 2026-12-08; owner and record contents in unit.md) and loot piles, what a broken container leaves (`LootPile.STATE_ID`, 2026-12-08: where it lies, the container's name, its stash). Crates put down out of a bag are a fourth (`MovableProp.STATE_ID`). The kinds are one list, `WorldManager.SPAWNED_KINDS` (2026-12-10), and the save and the load both walk it; each kind answers `STATE_ID`, `STATE_KEY`, `records(world)` and `restore(world, list)`, so a new spawned kind is one entry there and nothing else in WorldManager.
 
 ## Derived / cached state
 - `[world] party_transforms` is a snapshot of member positions (`_capture_party_transforms` :695). It is applied only on REBUILD (`_on_world_loaded` :716-735).
