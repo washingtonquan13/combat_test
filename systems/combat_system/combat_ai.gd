@@ -103,6 +103,15 @@ func _attempt_action(unit: Unit) -> void:
 		unit.set_deceptive_level(plan.deceptive_level)
 	unit.use_ability(plan.ability, plan.target)
 
+	# Extra Attack: attacks still to make keep the turn going. Not counted
+	# as free actions: extra_attacks_left falls with each, so it ends.
+	if spends_turn and unit.extra_attacks_left > 0 and unit.is_alive():
+		if unit.is_busy():
+			unit.became_idle.connect(_on_free_action_finished.bind(unit), CONNECT_ONE_SHOT)
+		else:
+			_attempt_action(unit)
+		return
+
 	if spends_turn:
 		CombatManager.end_turn(unit)
 		return

@@ -305,7 +305,8 @@ func get_knockback_effect() -> KnockbackEffect:
 
 
 ## Whether unit has already spent its once-per-turn attack action on
-## THIS ability's own economy — true only if uses_attack_action is set
+## THIS ability's own economy. An attack after the first, while Extra
+## Attack has some left (Unit.extra_attacks_left), is not spent — true only if uses_attack_action is set
 ## AND unit.has_attacked AND there's an actual turn for that to mean
 ## anything (unit.in_combat()). has_attacked is never reset
 ## outside a real combat's turn-advance, so without that gate
@@ -317,7 +318,19 @@ func get_knockback_effect() -> KnockbackEffect:
 ## without the in_combat gate — safe only by accident of its one caller's
 ## context, not because it actually encoded the same rule.
 func attack_action_spent_by(unit: Unit) -> bool:
-	return unit.in_combat() and uses_attack_action and unit.has_attacked
+	if not (unit.in_combat() and uses_attack_action and unit.has_attacked):
+		return false
+	return not (is_attack() and unit.extra_attacks_left > 0)
+
+
+## A strike with a weapon, a limb or the body (GearDamageEffect,
+## StDamageEffect): what Extra Attack gives more of. Spells and other
+## actions are not.
+func is_attack() -> bool:
+	for effect in effects:
+		if effect is GearDamageEffect or effect is StDamageEffect:
+			return true
+	return false
 
 
 ## Called by UnitCombat.use_ability once a use is decided and certain to

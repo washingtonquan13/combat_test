@@ -400,6 +400,15 @@ func jump_distance_multiplier() -> float:
 	return total
 
 
+## See StatusBehavior.extra_attacks.
+func extra_attacks() -> int:
+	var total: int = 0
+	for a in active:
+		for behavior in a.effect.behaviors:
+			total += behavior.extra_attacks()
+	return total
+
+
 ## See StatusBehavior.throw_distance_multiplier.
 func throw_distance_multiplier() -> float:
 	var total: float = 1.0

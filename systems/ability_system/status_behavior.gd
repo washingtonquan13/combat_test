@@ -158,6 +158,12 @@ func survival_roll_bonus() -> int:
 	return 0
 
 
+## Attacks this unit makes a turn beyond the first. Summed across active
+## statuses; see UnitActionState.spend_action.
+func extra_attacks() -> int:
+	return 0
+
+
 ## Added to this unit's level in skill. Summed across active statuses; see
 ## SkillCalculator.get_skill_level.
 func skill_bonus(_skill: Skill) -> int:

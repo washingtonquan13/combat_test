@@ -479,6 +479,9 @@ func _begin_unit_turn_actions(unit: Unit) -> void:
 	unit.reset_turn_actions()
 	if unit == _skip_first_action_for:
 		unit.has_attacked = true
+		# The opener counts as the first attack: Extra Attack's are still
+		# to come (whatever the opener was; it is not remembered here).
+		unit.extra_attacks_left = unit.extra_attacks()
 		_skip_first_action_for = null
 
 

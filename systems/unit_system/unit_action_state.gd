@@ -28,6 +28,10 @@ signal became_idle()
 
 var move_remaining: float = 0.0
 var has_attacked: bool = false
+## Attacks still to make this turn after the action went on one: Extra
+## Attack (StatusBehavior.extra_attacks). Only attacks may use them
+## (Ability.is_attack); the action went on something else, there are none.
+var extra_attacks_left: int = 0
 ## Walked (or jumped) any distance this turn. With has_attacked, what
 ## has_spent_turn() reads. Not set by forfeit_move: a status taking the
 ## move away is not the unit acting.
@@ -46,7 +50,19 @@ func _init(owner: Unit) -> void:
 func reset_turn_actions(move_stat: float) -> void:
 	move_remaining = move_stat
 	has_attacked = false
+	extra_attacks_left = 0
 	has_moved = false
+
+
+## Spends the attack action on ability. The first use takes the action;
+## if it was an attack, `extra` more attacks may follow it this turn,
+## from any weapon or limb (Multi-Strike always). Each of those takes one.
+func spend_action(ability: Ability, extra: int) -> void:
+	if not has_attacked:
+		has_attacked = true
+		extra_attacks_left = extra if ability.is_attack() else 0
+	elif ability.is_attack() and extra_attacks_left > 0:
+		extra_attacks_left -= 1
 
 
 ## Whether this unit has done anything with its turn yet: moved or used

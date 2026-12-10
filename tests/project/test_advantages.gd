@@ -30,6 +30,7 @@ func run() -> void:
 	_test_charismatic()
 	await _test_super_jump()
 	_test_super_throw()
+	_test_extra_attack()
 	free_spawned()
 
 
@@ -93,6 +94,26 @@ func _test_super_throw() -> void:
 	var far: AttackRow = ThrowAbility.improvised(hero, "rock", 5.0)
 	check("two levels of Super Throw throw four times as far", is_equal_approx(far.max_range, plain.max_range * 4.0), str(far.max_range))
 	check("and deal what the throw dealt before", far.damage_bonus == plain.damage_bonus and far.damage_base == plain.damage_base)
+	hero.queue_free()
+
+
+## Two levels: three attacks a turn, the same attack each time; a spell
+## first leaves none.
+func _test_extra_attack() -> void:
+	var hero: Unit = spawn_unit(&"player", 10, 10, 10, [melee()], Vector3(48, 0, 0))
+	hero.set_advantage_level(AdvantageDatabase.find(&"extra_attack"), 2)
+	var punch: Ability = melee()
+	var spell: Ability = load("res://data/abilities/fire_bolt.tres")
+	check("a weapon attack is an attack, a spell is not", punch.is_attack() and not spell.is_attack())
+	hero.reset_turn_actions()
+	var swings: int = 0
+	while swings < 5 and (swings == 0 or hero.extra_attacks_left > 0):
+		hero.spend_action(punch)
+		swings += 1
+	check("two levels of Extra Attack swing the same fist three times", swings == 3, str(swings))
+	hero.reset_turn_actions()
+	hero.spend_action(spell)
+	check("a spell first leaves no extra attacks", hero.has_attacked and hero.extra_attacks_left == 0)
 	hero.queue_free()
 
 

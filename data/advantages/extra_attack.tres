@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="Advantage" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://systems/ability_system/status_behavior.gd" id="1_base"]
+[ext_resource type="Script" path="res://systems/ability_system/extra_attack_behavior.gd" id="2_behavior"]
+[ext_resource type="Script" path="res://systems/advantage_system/advantage.gd" id="3_advantage"]
+
+[sub_resource type="Resource" id="Resource_behavior"]
+script = ExtResource("2_behavior")
+attacks = 1
+
+[resource]
+script = ExtResource("3_advantage")
+id = &"extra_attack"
+advantage_name = "Extra Attack"
+description = "You strike more than once a turn. Each level gives one more attack after your first, with any weapon or limb: the same fist twice is fine. Only attacks: once your action goes on a spell or anything else, there are no extra attacks that turn."
+max_level = 3
+behaviors = Array[ExtResource("1_base")]([SubResource("Resource_behavior")])

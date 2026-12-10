@@ -291,7 +291,7 @@ func use_ability(ability: Ability, target) -> Dictionary:
 		_owner.set_active_weapon_set(weapon_set)
 
 	if _owner.in_combat() and ability.uses_attack_action:
-		_owner.has_attacked = true
+		_owner.spend_action(ability)
 
 	if _owner.in_combat() and ability.move_cost > 0.0:
 		_owner.spend_move(ability.move_cost)

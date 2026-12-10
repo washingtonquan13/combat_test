@@ -604,6 +604,11 @@ var has_attacked: bool:
 	get: return _action_state.has_attacked
 	set(value): _action_state.has_attacked = value
 
+## See UnitActionState.extra_attacks_left.
+var extra_attacks_left: int:
+	get: return _action_state.extra_attacks_left
+	set(value): _action_state.extra_attacks_left = value
+
 var _action_state: UnitActionState
 var _facing: UnitFacing
 var _selection: UnitSelection
@@ -1866,6 +1871,17 @@ func throw_distance_multiplier() -> float:
 	return _status_manager.throw_distance_multiplier()
 
 
+## Attacks a turn beyond the first (Extra Attack). See
+## StatusBehavior.extra_attacks.
+func extra_attacks() -> int:
+	return _status_manager.extra_attacks()
+
+
+## Spends the attack action on ability; see UnitActionState.spend_action.
+func spend_action(ability: Ability) -> void:
+	_action_state.spend_action(ability, extra_attacks())
+
+
 ## The part of a drop of metres that counts as a fall, once this unit's
 ## Catfall or Super Jump has taken its share. Both kinds of fall and the
 ## AI's previews ask here, so they can't disagree.
@@ -2739,6 +2755,7 @@ func save_state() -> Dictionary:
 		"flight_altitude": flight_target_altitude,
 		"move_remaining": move_remaining,
 		"has_attacked": has_attacked,
+		"extra_attacks_left": extra_attacks_left,
 		"has_moved": _action_state.has_moved,
 		"parries": _combat.parries,
 		"blocked": _combat.blocked,
@@ -2776,6 +2793,7 @@ func _apply_pending_state() -> void:
 	flight_target_altitude = float(state.get("flight_altitude", flight_target_altitude))
 	move_remaining = float(state.get("move_remaining", move_remaining))
 	has_attacked = bool(state.get("has_attacked", has_attacked))
+	extra_attacks_left = int(state.get("extra_attacks_left", 0))
 	_action_state.has_moved = bool(state.get("has_moved", _action_state.has_moved))
 	_combat.parries = int(state.get("parries", 0))
 	_combat.blocked = bool(state.get("blocked", false))
