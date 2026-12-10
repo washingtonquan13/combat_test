@@ -50,6 +50,24 @@ func describe() -> String:
 	return ""
 
 
+## Where a missile or beam played toward `to` ends. The caster's use in
+## flight (Unit.released_action) aimed there ends where it struck
+## (AbilityAction.struck_point): the aimed part on a hit, beside the body
+## on a miss. With none, a unit at `to` (or `target`) is shot where the
+## caster can see it (LineOfSight.shot_to), at `location` if given; a
+## spot is itself.
+static func aim_end(to: Vector3, caster: Unit, target: Unit = null, location: HitLocation = null) -> Vector3:
+	var shooter: Unit = caster if is_instance_valid(caster) else null
+	var action: AbilityAction = shooter.released_action if shooter else null
+	if action and action.aims_at(to):
+		return action.struck_point()
+	if target == null:
+		target = unit_at(Engine.get_main_loop() as SceneTree, to)
+	if target:
+		return LineOfSight.shot_to(target, shooter, 1, location)
+	return to
+
+
 ## The unit standing exactly at point, or null. UnitVfx passes a unit
 ## target as its global_position, so that is the one aimed at.
 static func unit_at(tree: SceneTree, point: Vector3) -> Unit:

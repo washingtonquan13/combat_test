@@ -186,7 +186,10 @@ func _on_cast_released(action: AbilityAction) -> void:
 		return
 	var ability: Ability = action.ability
 	var sequence: VfxEffect = ability.cast_vfx if ability.cast_vfx else default_cast_vfx
+	attacker.released_action = action
 	await _play(sequence, attacker.global_position, _get_target_position(action.target, attacker), ability, attacker)
+	if is_instance_valid(attacker) and attacker.released_action == action:
+		attacker.released_action = null
 	action.finish_visuals()
 
 

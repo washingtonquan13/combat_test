@@ -47,14 +47,6 @@ extends VfxStep
 ## hand out first (see Unit.anchor). GROUND, the default, is the position
 ## the sequence was played from, as it always was.
 @export var launch_from: CharacterModel.Anchor = CharacterModel.Anchor.GROUND
-## Raises the landing point above the target's feet: an arrow meant for
-## the chest lands at about 1.1.
-@export var lands_at_height: float = 0.0
-
-## Lands on the chest of a unit aimed at (LineOfSight.shot_to), not its
-## feet; a point on the ground is still landed on as aimed.
-@export var lands_on_chest: bool = false
-
 ## How it turns about its line of flight (ThrowSpin): only ROLL is read
 ## here, turning the scene about its own -Z as it flies, which is how the
 ## fletching spins an arrow or a bolt. Empty: it does not turn.
@@ -69,11 +61,7 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, c
 		return
 	if launch_from != CharacterModel.Anchor.GROUND and is_instance_valid(caster):
 		from = caster.anchor(launch_from)
-	if lands_on_chest:
-		var target: Unit = unit_at(context.get_tree(), to)
-		if target:
-			to = LineOfSight.shot_to(target, caster if is_instance_valid(caster) else null)
-	to.y += lands_at_height
+	to = aim_end(to, caster)
 
 	var wrapper := Node3D.new()
 	WorldManager.spawn_parent().add_child(wrapper)

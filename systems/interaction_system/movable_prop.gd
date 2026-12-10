@@ -297,7 +297,11 @@ func _world_root() -> Node:
 ## until then. The first touch emits landed and takes the fall if it came
 ## down far enough (_take_fall); after it, it slides, rolls and settles
 ## like any prop physics is moving.
-func fly_to(point: Vector3, basis = null, by: Node3D = null) -> void:
+##
+## With `via` (a throw at a body: ThrowAbility) it is let go to pass that
+## point instead, its base there, and physics carries it on: it meets the
+## body and drops by it, or flies past one it misses.
+func fly_to(point: Vector3, basis = null, by: Node3D = null, via = null) -> void:
 	if _tumble:
 		_end_tumble()
 	var from: Vector3 = global_position
@@ -310,7 +314,7 @@ func fly_to(point: Vector3, basis = null, by: Node3D = null) -> void:
 		spin = Vector3.UP.cross(flat.normalized()) * THROW_TUMBLE
 	_arcing = true
 	_air = 0.0
-	_let_go(launch_velocity(from, to) + step_lift(), spin, start_box, true)
+	_let_go(launch_velocity(from, via if via is Vector3 else to) + step_lift(), spin, start_box, true)
 	if _tumble == null:
 		# Nothing for physics to hold: it is simply there.
 		_arcing = false
@@ -597,6 +601,45 @@ static func launch_velocity(from: Vector3, to: Vector3) -> Vector3:
 static func launch_time(from: Vector3, to: Vector3) -> float:
 	var top: float = maxf(from.y, to.y) + arc_height(from, to)
 	return sqrt(2.0 * (top - from.y) / ArcFlight.GRAVITY) + sqrt(2.0 * (top - to.y) / ArcFlight.GRAVITY)
+
+
+## The least drop the second leg of a throw through a point is timed for,
+## so one passing a body at its feet still takes a moment to come down.
+const DROP_MIN: float = 0.05
+
+## Seconds a thing at `via`, moving only sideways, takes to fall to `to`:
+## the second leg of a throw that meets a body on its way (via_point).
+static func drop_time(via: Vector3, to: Vector3) -> float:
+	return sqrt(2.0 * maxf(via.y - to.y, DROP_MIN) / ArcFlight.GRAVITY)
+
+
+## Its sideways speed on that leg, to come down on `to`.
+static func drop_velocity(via: Vector3, to: Vector3) -> Vector3:
+	return Vector3(to.x - via.x, 0.0, to.z - via.z) / drop_time(via, to)
+
+
+## Seconds a throw let go at `from`, flying to `via` and falling from
+## there to `to`, is in the air.
+static func via_time(from: Vector3, via: Vector3, to: Vector3) -> float:
+	return launch_time(from, via) + drop_time(via, to)
+
+
+## Where that throw is at `seconds` and which way it moves there:
+## {"point": Vector3, "heading": Vector3}. Up to `via` it is the arc a
+## throw at via flies (launch_velocity); from there it falls to `to`.
+static func via_state(from: Vector3, via: Vector3, to: Vector3, seconds: float) -> Dictionary:
+	var first: float = launch_time(from, via)
+	if seconds <= first:
+		var up: Vector3 = launch_velocity(from, via)
+		return {"point": launch_point(from, up, seconds), "heading": up + Vector3.DOWN * ArcFlight.GRAVITY * seconds}
+	var left: float = seconds - first
+	var across: Vector3 = drop_velocity(via, to)
+	return {"point": launch_point(via, across, left), "heading": across + Vector3.DOWN * ArcFlight.GRAVITY * left}
+
+
+## via_state's point at `t` (0..1) of the throw's time.
+static func via_point(from: Vector3, via: Vector3, to: Vector3, t: float) -> Vector3:
+	return via_state(from, via, to, t * via_time(from, via, to)).point
 
 
 ## Where a thing let go at `from` moving at velocity is after `seconds`.

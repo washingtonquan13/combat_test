@@ -36,18 +36,24 @@ static func shot_from(attacker: Unit, eye_height: float = NAN) -> Vector3:
 
 
 ## Where a shot at target lands. A Vector3 is exactly where it was aimed.
-## A Unit is its first point (UnitBody.sight_points: chest, then head,
+## A Unit aimed at a `location` (the skull) is that part
+## (UnitBody.strike_point) when the attacker can see it; otherwise, or
+## with none, its first point (UnitBody.sight_points: chest, then head,
 ## then down a tail) the attacker can see - a man behind a low wall is
 ## shot in the head, a dragon round a corner in the tail - or its chest
 ## when none is clear or no attacker is given. The one answer the rule
 ## traces and every indicator and missile follows, so the line on screen
 ## is the line tested.
-static func shot_to(target, attacker: Unit = null, obstruction_mask: int = 1) -> Vector3:
+static func shot_to(target, attacker: Unit = null, obstruction_mask: int = 1, location: HitLocation = null) -> Vector3:
 	if target is Breakable:
 		return target.aim_point()
 	if not target is Unit:
 		return target
 	var body := target as Unit
+	if location:
+		var part: Vector3 = body.body_shape().strike_point(location)
+		if attacker == null or _clear(attacker, shot_from(attacker), part, obstruction_mask, [body.get_rid()]):
+			return part
 	if attacker:
 		var seen = _first_visible(attacker, shot_from(attacker), body, obstruction_mask)
 		if seen != null:

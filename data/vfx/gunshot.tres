@@ -27,8 +27,6 @@ speed = 90.0
 arc_height = 0.0
 facing_offset_degrees = 0.0
 launch_from = 5
-lands_at_height = 1.1
-lands_on_chest = false
 
 [sub_resource type="Resource" id="Resource_imp"]
 script = ExtResource("4_imp")

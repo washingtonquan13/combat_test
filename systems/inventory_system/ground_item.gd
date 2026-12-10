@@ -53,6 +53,9 @@ var in_flight: bool = false
 ## landing, and never saved.
 var shatters: bool = false
 var _landing: Transform3D
+## Where a throw held by hold_for_throw meets what it was thrown at on
+## its way down to _landing (fly_to's via), or null.
+var _via = null
 ## What it looks like (make_visual), as laid in it.
 var _visual: Node3D
 var _trail: ThrowTrail
@@ -198,13 +201,16 @@ func shapes() -> Array[CollisionShape3D]:
 ## long axis set by the spin, and settles into `basis` over the last
 ## SETTLE of the flight; without (a drag across the floor, PropDrag) it
 ## only turns from its own rotation to `basis`.
-func fly_to(point: Vector3, basis = null, spin: ThrowSpin = null) -> void:
+##
+## With `via` (a throw at a body: ThrowAbility) it flies to that point
+## first and falls from there to `point` (MovableProp.via_state).
+func fly_to(point: Vector3, basis = null, spin: ThrowSpin = null, via = null) -> void:
 	var start: Transform3D = global_transform
 	_landing = resting_transform(point, basis)
 	var from_turn: Quaternion = start.basis.get_rotation_quaternion()
 	var to_turn: Quaternion = _landing.basis.get_rotation_quaternion()
-	var velocity: Vector3 = MovableProp.launch_velocity(start.origin, _landing.origin)
-	var seconds: float = MovableProp.launch_time(start.origin, _landing.origin)
+	var through: Vector3 = via if via is Vector3 else _landing.origin
+	var seconds: float = MovableProp.via_time(start.origin, through, _landing.origin)
 	in_flight = true
 	# With a spin the path is the pivot's, and this node's origin follows
 	# from it; `was` is where the path last reached.
@@ -214,7 +220,8 @@ func fly_to(point: Vector3, basis = null, spin: ThrowSpin = null) -> void:
 		_trail = ThrowTrail.behind(_visual, spin) if spin.trail_width > 0.0 and is_instance_valid(_visual) else null
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
-		var next: Vector3 = MovableProp.launch_point(start.origin, velocity, t * seconds)
+		var state: Dictionary = MovableProp.via_state(start.origin, through, _landing.origin, t * seconds)
+		var next: Vector3 = state.point
 		var hit = _stopped_by(was[0], next) if t < 1.0 else null
 		was[0] = next
 		if hit is Vector3:
@@ -225,8 +232,7 @@ func fly_to(point: Vector3, basis = null, spin: ThrowSpin = null) -> void:
 		if spin == null:
 			global_transform = Transform3D(Basis(from_turn.slerp(to_turn, t)), next)
 			return
-		var heading: Vector3 = velocity + Vector3.DOWN * ArcFlight.GRAVITY * t * seconds
-		var model: Basis = spin.turn(heading, t * seconds)
+		var model: Basis = spin.turn(state.heading, t * seconds)
 		var turned: Basis = model * lay.basis.inverse()
 		var flying := Transform3D(turned, spin.origin_for(next, model) - turned * lay.origin)
 		var settle: float = clampf((t - (1.0 - SETTLE)) / SETTLE, 0.0, 1.0)
@@ -267,8 +273,9 @@ func _stopped_by(a: Vector3, b: Vector3):
 ## Thrown but not yet out of the hand (ThrowAbility): out of sight, and
 ## already saved as lying on `point`, until thrown_from. `breaks`: it
 ## will not lie there at all (shatters).
-func hold_for_throw(point: Vector3, breaks: bool = false) -> void:
+func hold_for_throw(point: Vector3, breaks: bool = false, via = null) -> void:
 	shatters = breaks
+	_via = via
 	in_flight = true
 	_landing = resting_transform(point)
 	visible = false
@@ -279,7 +286,7 @@ func thrown_from(hand: Vector3) -> void:
 	global_position = hand
 	visible = true
 	var spin: ThrowSpin = instance.definition.throw_spin if instance and instance.definition else null
-	fly_to(_landing.origin, _landing.basis, spin if spin else ThrowSpin.default_spin())
+	fly_to(_landing.origin, _landing.basis, spin if spin else ThrowSpin.default_spin(), _via)
 
 
 ## What a left click on this does (IdleIntent): pick it up.

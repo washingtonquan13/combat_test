@@ -413,6 +413,7 @@ func _decide(action: AbilityAction) -> void:
 	if item:
 		shots = item.fire(shots)
 	action.shots = maxi(shots, 1)
+	action.location = _owner.hit_location_for(ability) if target is Unit else null
 	_hits = 1
 
 	# A swing or shot at the ground (AbilityTargeting.aims_at_ground) has
@@ -501,7 +502,8 @@ func to_hit_target(target, ability: Ability) -> int:
 			number += range_penalty(_owner.edge_distance_to(target))
 		if ranged:
 			# A wall it shoots through (Wall of Water) deflects the shot.
-			number += SurfaceManager.ranged_penalty_between(_owner, LineOfSight.shot_from(_owner), LineOfSight.shot_to(target, _owner))
+			number += SurfaceManager.ranged_penalty_between(_owner, LineOfSight.shot_from(_owner),
+					LineOfSight.shot_to(target, _owner, 1, _owner.hit_location_for(ability)))
 	elif target is Breakable:
 		# An object has no SM or statuses of its own; a shot at it still
 		# takes the range and anything it is fired through. (No GURPS bonus

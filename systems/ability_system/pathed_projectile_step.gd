@@ -134,9 +134,9 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, _
 ## body and the goal inside the target's. Without the ignore the start
 ## cell is blocked, find_path returns nothing, and the bolt flies a
 ## straight line through every wall.
-func route(caster: Unit, from: Vector3, target: Unit, to: Vector3) -> PackedVector3Array:
+func route(caster: Unit, from: Vector3, target: Unit, to: Vector3, location: HitLocation = null) -> PackedVector3Array:
 	var launch_point: Vector3 = from + Vector3(0, launch_height_offset, 0)
-	var end: Vector3 = LineOfSight.shot_to(target, caster if is_instance_valid(caster) else null) if target else to
+	var end: Vector3 = aim_end(to, caster, target, location)
 	var ignore: Array = []
 	if caster:
 		ignore.append(caster)

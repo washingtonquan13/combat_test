@@ -46,6 +46,7 @@ var _last_query_unit: Unit = null
 var _last_query_step: PathedProjectileStep = null
 var _last_query_start_cell: Vector3i
 var _last_query_dest_cell: Vector3i
+var _last_query_location: HitLocation = null
 var _last_waypoints: PackedVector3Array = PackedVector3Array()
 
 
@@ -82,8 +83,10 @@ func _update_path_preview(unit: Unit, ability: Ability, step: PathedProjectileSt
 
 	var start_cell: Vector3i = NavigationGrid.world_to_cell(launch_point, unit)
 	var dest_cell: Vector3i = NavigationGrid.world_to_cell(aim_point, unit)
+	var location: HitLocation = unit.hit_location_for(ability) if hovered_unit else null
 	var query_unchanged: bool = (
 		unit == _last_query_unit
+		and location == _last_query_location
 		and step == _last_query_step
 		and start_cell == _last_query_start_cell
 		and dest_cell == _last_query_dest_cell
@@ -94,8 +97,9 @@ func _update_path_preview(unit: Unit, ability: Ability, step: PathedProjectileSt
 		waypoints = _last_waypoints
 	else:
 		# The cast flies this same route (PathedProjectileStep.route).
-		waypoints = step.route(unit, unit.global_position, hovered_unit, aim_point)
+		waypoints = step.route(unit, unit.global_position, hovered_unit, aim_point, location)
 		_last_query_unit = unit
+		_last_query_location = location
 		_last_query_step = step
 		_last_query_start_cell = start_cell
 		_last_query_dest_cell = dest_cell

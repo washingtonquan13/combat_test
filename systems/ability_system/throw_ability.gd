@@ -49,6 +49,9 @@ const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 
 const FEET_GAP: float = 0.25
 ## How far short of a body one thrown at it lands, on top of FEET_GAP.
 const CORPSE_CLEAR: float = 0.5
+## How far along its curve a thrown unit that meets a body in the air
+## stops and drops (LimpBody.throw's clear): all but the very end.
+const MET_IN_AIR: float = 0.999
 
 ## What stops a thrown thing in the air: the world.
 const FLIGHT_MASK: int = 1
@@ -286,14 +289,14 @@ func launched(action: AbilityAction) -> void:
 	if payload.carried:
 		# Out of the bag as itself, a step in front of the thrower toward
 		# where it is aimed, and thrown from there.
-		var put: Node3D = _take_one(thrower).carried.put_down_toward(thrower, landing_point(thrower, action.target))
+		var put: Node3D = _take_one(thrower).carried.put_down_toward(thrower, landing_for(action))
 		if put:
 			_launch_thing(action, put)
 		return
 	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
 			thrower.global_position, thrower.rotation.y)
 	var shatter: Ability = payload.definition.shatter
-	ground.hold_for_throw(landing_point(thrower, action.target), shatter != null)
+	ground.hold_for_throw(landing_for(action), shatter != null, via_for(action))
 	if shatter:
 		# The break's own look and sound, where it lands.
 		ground.landed.connect(func() -> void: AbilityRunner.play(shatter, ground, ground.global_position), CONNECT_ONE_SHOT)
@@ -317,7 +320,11 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 	if prop is MovableProp:
 		var box: AABB = prop.grid_aabb()
 		clear = maxf(box.size.x, box.size.z) * 0.5
-	var at: Vector3 = landing_point(thrower, action.target, clear)
+	var at: Vector3 = landing_for(action, clear)
+	var via = via_for(action)
+	if via is Vector3 and prop is MovableProp:
+		# Its base passes low enough that the middle of it meets the body.
+		via = _lowered(via, prop.grid_aabb().size.y * 0.5, at.y)
 	prop.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	if prop is MovableProp:
 		# After the impact above: what it was thrown at is hit by a whole prop.
@@ -326,9 +333,9 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 	var leave := func() -> void:
 		if is_instance_valid(prop) and not prop.in_flight:
 			if prop is MovableProp:
-				prop.fly_to(at, null, thrower)
+				prop.fly_to(at, null, thrower, via)
 			else:
-				prop.fly_to(at)
+				prop.fly_to(at, null, via)
 	if action.is_released():
 		leave.call()
 	else:
@@ -343,10 +350,13 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 ## attack's impact and its own hurt (_strike_unit).
 func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 	var thrower: Unit = action.attacker
-	var at: Vector3 = landing_point(thrower, action.target, unit.radius)
+	var at: Vector3 = landing_for(action, unit.radius)
 	var snap: Dictionary = NavigationGrid.nearest_valid_point(unit.get_tree(), at,
 			unit.radius + unit.avoidance_margin, false, unit)
 	at = snap.point if snap.found else unit.global_position
+	var via = via_for(action)
+	# Its feet fly low enough that its middle meets what it was thrown at.
+	var aim: Vector3 = _lowered(via, _middle_height(unit), at.y) if via is Vector3 else at
 	var bonus: int = improvised(thrower, "", thing_weight(unit)).damage_bonus
 	var leave := func() -> void:
 		if not is_instance_valid(unit) or not unit.is_alive() or unit.is_busy() or not is_instance_valid(thrower):
@@ -354,10 +364,14 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 		if unit.faction != thrower.faction:
 			thrower.hostile_act_on(unit)
 		var from: Vector3 = unit.global_position
-		var height: float = MovableProp.arc_height(from, at)
-		var clear: float = ArcFlight.clear_fraction(unit, from, at, height)
-		var flight: Tween = LimpBody.throw(unit, at, height, clear, _under(unit, ArcFlight.point(from, at, height, clear)),
-				MovableProp.launch_time(from, at))
+		var height: float = MovableProp.arc_height(from, aim)
+		var clear: float = ArcFlight.clear_fraction(unit, from, aim, height)
+		var down: Vector3 = _under(unit, ArcFlight.point(from, aim, height, clear))
+		if clear >= 1.0 and aim != at:
+			# Met the body in the air: it drops from there to where it lands.
+			clear = MET_IN_AIR
+			down = at
+		var flight: Tween = LimpBody.throw(unit, aim, height, clear, down, MovableProp.launch_time(from, aim))
 		flight.finished.connect(func() -> void:
 			if is_instance_valid(thrower):
 				thrower.notify_impact()
@@ -368,6 +382,45 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 		action.released.connect(leave, CONNECT_ONE_SHOT)
 	if AbilityManager.armed_ability == self:
 		AbilityManager.disarm()
+
+
+## Where a throw in `action` comes to rest: by the body it hits, on the
+## thrower's side (landing_point); past one it misses, beyond where it
+## went by (AbilityAction.struck_point); on a spot, on it. `clear` is how
+## far the thrown thing reaches out from its middle.
+static func landing_for(action: AbilityAction, clear: float = 0.0) -> Vector3:
+	var thrower: Unit = action.attacker
+	if action.hit or not action.target is Unit or not is_instance_valid(action.target):
+		return landing_point(thrower, action.target, clear)
+	var past: Vector3 = action.struck_point()
+	var along: Vector3 = past - thrower.global_position
+	along.y = 0.0
+	if along.length() > 0.01:
+		past += along.normalized() * (clear + FEET_GAP)
+	past.y = GroundItem.floor_under(thrower, past)
+	return past
+
+
+## The point a throw in `action` flies to on its way down, where it meets
+## what it was thrown at (AbilityAction.struck_point): the part of the
+## body aimed at, beside it on a miss, a prop's middle. Null for a throw
+## at a spot, which flies straight to it.
+static func via_for(action: AbilityAction):
+	var target = action.target
+	if target is Vector3 or not is_instance_valid(target) or target is LineTarget:
+		return null
+	return action.struck_point()
+
+
+## `via` lowered by `middle`, the height of a thrown thing's middle above
+## its base, so that middle passes through it; never below `floor`.
+static func _lowered(via: Vector3, middle: float, floor_y: float) -> Vector3:
+	return Vector3(via.x, maxf(via.y - middle, floor_y), via.z)
+
+
+## How high a unit's middle is above its feet.
+static func _middle_height(unit: Unit) -> float:
+	return maxf(unit.anchor(CharacterModel.Anchor.CHEST).y - unit.global_position.y, 0.0)
 
 
 ## Where a thrown unit stopped in the air at `point` comes down: the
@@ -432,8 +485,9 @@ func flight_end(thrower: Unit, target) -> Vector3:
 	return landing_point(thrower, target, clear)
 
 
-## The curve a throw at `target` is let go on (MovableProp.arc_point, what
-## fly_to() launches along), in `steps` pieces, cut at the first solid
+## The curve a throw at `target` is let go on, in `steps` pieces: up to
+## where it meets the body or prop aimed at (flight_via) and down from
+## there (MovableProp.via_point, what fly_to() flies), cut at the first solid
 ## thing in its way: {"points": PackedVector3Array, "stopped": bool}.
 ## "stopped" is true when it ends short of where it was aimed. A prop is
 ## traced along its top as well as its base, so a beam it would not clear
@@ -441,6 +495,7 @@ func flight_end(thrower: Unit, target) -> Vector3:
 func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 	var start: Vector3 = flight_start(thrower)
 	var landing: Vector3 = flight_end(thrower, target)
+	var via: Vector3 = flight_via(thrower, target, landing)
 	var exclude: Array[RID] = [thrower.get_rid()]
 	if target is CollisionObject3D:
 		exclude.append(target.get_rid())
@@ -451,7 +506,7 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 	var points := PackedVector3Array([start])
 	for i in range(1, steps + 1):
 		var from: Vector3 = points[points.size() - 1]
-		var next: Vector3 = MovableProp.arc_point(start, landing, float(i) / steps)
+		var next: Vector3 = MovableProp.via_point(start, via, landing, float(i) / steps)
 		var hit = _first_hit(space, from, next, exclude)
 		if hit == null and tall > 0.0:
 			var lift := Vector3(0.0, tall, 0.0)
@@ -463,6 +518,21 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 			return {"points": points, "stopped": hit.distance_to(landing) > FLIGHT_STOP_SLACK}
 		points.append(next)
 	return {"points": points, "stopped": false}
+
+
+## Where a throw at `target` will meet it, as the throw itself flies
+## (via_for, assuming a hit), lowered for the thrown thing's middle; a
+## spot, or the landing, is flown straight to.
+func flight_via(thrower: Unit, target, landing: Vector3) -> Vector3:
+	if target is Vector3 or not is_instance_valid(target) or target is LineTarget:
+		return landing
+	var location: HitLocation = thrower.hit_location_for(self) if target is Unit else null
+	var via: Vector3 = LineOfSight.shot_to(target, thrower, 1, location)
+	if thing is Unit:
+		return _lowered(via, _middle_height(thing), landing.y)
+	if thing is MovableProp:
+		return _lowered(via, thing.grid_aabb().size.y * 0.5, landing.y)
+	return via
 
 
 static func _first_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID]):

@@ -69,6 +69,10 @@ var _pending_state: Dictionary = {}
 ## until just after ability_used — already decided, for presentation to
 ## read (see AbilityAction). Null between actions.
 var current_action: AbilityAction = null
+## The use whose cast_vfx is playing (UnitVfx), kept until it has played:
+## current_action may be cleared before the missile lands. VfxStep.aim_end
+## reads it for where the shot ends (AbilityAction.struck_point).
+var released_action: AbilityAction = null
 
 ## Per-placement stat bases over the definition's — a hand-placed unit
 ## that should be quicker than its species (test_arena's Scared

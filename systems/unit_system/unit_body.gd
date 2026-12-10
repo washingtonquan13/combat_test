@@ -141,6 +141,15 @@ func samples() -> Array[Vector4]:
 	return points
 
 
+## Where on this body a blow or missile aimed at `location` arrives: the
+## anchor its BodyPlan row names (BodyRow.point), read live off the model
+## so it follows the pose. The torso's (the chest) for null or for a
+## location this body doesn't have.
+func strike_point(location: HitLocation = null) -> Vector3:
+	var plan: BodyPlan = _unit.body_plan if _unit.body_plan else BodyPlan.human()
+	return _unit.anchor(plan.row(location).point)
+
+
 ## Where a shot can be aimed at this body, most-wanted first: the chest,
 ## the head over cover, then down each capsule. LineOfSight takes the
 ## first one it can see.

@@ -253,7 +253,12 @@ func drag_ghost() -> Node3D:
 ## and nothing slows it until a part first touches something
 ## (_touch_down), which emits landed. A body with no ragdoll is carried
 ## along the same curve stiff as it lay.
-func fly_to(point: Vector3, basis = null) -> void:
+##
+## With `via` (a throw at a body: ThrowAbility) it flies to that point
+## first: the ragdoll is let go to pass it and falls on from there by
+## itself; a stiff body flies to it and falls to point
+## (MovableProp.via_state).
+func fly_to(point: Vector3, basis = null, via = null) -> void:
 	if in_flight or not is_inside_tree() or not _parts.is_empty():
 		return
 	if is_instance_valid(_pick):
@@ -270,20 +275,21 @@ func fly_to(point: Vector3, basis = null) -> void:
 		for made in _parts:
 			middle += made.rigid.global_position
 		middle /= _parts.size()
-		var to := Vector3(point.x, point.y + middle.y - start.y, point.z)
+		var aim: Vector3 = via if via is Vector3 else point
+		var to := Vector3(aim.x, aim.y + middle.y - start.y, aim.z)
 		var spin: Vector3 = MovableProp.turn_rate(global_basis, to_turn, MovableProp.launch_time(middle, to))
 		var push: Vector3 = MovableProp.launch_velocity(middle, to) + MovableProp.step_lift()
 		for made in _parts:
 			made.rigid.linear_velocity = push + spin.cross(made.rigid.global_position - middle)
 			made.rigid.angular_velocity = spin
 		return
-	var seconds: float = MovableProp.launch_time(start, point)
-	var velocity: Vector3 = MovableProp.launch_velocity(start, point)
+	var through: Vector3 = via if via is Vector3 else point
+	var seconds: float = MovableProp.via_time(start, through, point)
 	var from_turn: Quaternion = global_basis.get_rotation_quaternion()
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_method(func(t: float) -> void:
 		global_transform = Transform3D(Basis(from_turn.slerp(to_turn.get_rotation_quaternion(), t)),
-				MovableProp.launch_point(start, velocity, t * seconds)),
+				MovableProp.via_state(start, through, point, t * seconds).point),
 		0.0, 1.0, seconds)
 	tween.tween_callback(func() -> void:
 		in_flight = false
