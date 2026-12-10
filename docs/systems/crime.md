@@ -52,6 +52,8 @@ PartyManager.everyone() (party ids), PartyManager.inventory (give back), Convers
 ## Lifecycle
 Authored in the inspector (add an Owned child, set owner_id). Saved with the area; new game resets with the area scenes.
 
+Authored owners in content: the goblin quarry's town props (MovableBox, QuarryCrate, QuarryBarrel, both oil barrels, LockedChest) belong to `goblin_quarry_watchman`; the human camp's supply crates (RaidCrateGate1-4, RaidCrateStore1-4, RaidCrateFire) to `goblin_quarry_guard_gate`. Both are townsfolk, so the watchman and every camp guard witness for each other. The goblin camp's crates, the hidden stash and the reading crate by the party spawn have no owner.
+
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|

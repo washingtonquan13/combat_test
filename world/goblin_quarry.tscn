@@ -1,4 +1,4 @@
-[gd_scene load_steps=129 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=130 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -69,6 +69,7 @@
 [ext_resource type="PackedScene" path="res://systems/interaction_system/props/large_boulder.tscn" id="b_large_boulder"]
 [ext_resource type="Resource" path="res://data/items/survey_of_the_lower_pits.tres" id="r_survey"]
 [ext_resource type="Resource" path="res://data/items/tams_note.tres" id="r_note"]
+[ext_resource type="Script" path="res://systems/crime_system/owned.gd" id="c_owned"]
 
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
@@ -1159,3 +1160,63 @@ persistent_id = &"quarry_reading_crate"
 [node name="StashComponent" parent="ReadingCrate"]
 loot_rolls = 0
 contents = [ExtResource("r_survey"), ExtResource("r_note")]
+
+[node name="Owned" type="Node" parent="MovableBox"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_watchman"
+
+[node name="Owned" type="Node" parent="QuarryCrate"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_watchman"
+
+[node name="Owned" type="Node" parent="QuarryBarrel"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_watchman"
+
+[node name="Owned" type="Node" parent="QuarryOilBarrel"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_watchman"
+
+[node name="Owned" type="Node" parent="QuarryOilBarrel2"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_watchman"
+
+[node name="Owned" type="Node" parent="LockedChest"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_watchman"
+
+[node name="Owned" type="Node" parent="RaidCrateGate"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateGate2"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateGate3"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateGate4"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateStore"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateStore2"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateStore3"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateStore4"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
+
+[node name="Owned" type="Node" parent="RaidCrateFire"]
+script = ExtResource("c_owned")
+owner_id = &"goblin_quarry_guard_gate"
