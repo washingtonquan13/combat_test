@@ -126,7 +126,6 @@ Checked and ruled out: the suspicion that `FLIGHT_MIN_ALTITUDE` / `FLIGHT_CEILIN
 - tests/world/test_nav_grid_worlds.gd (multi-world registry)
 - test_member_reachability.gd
 - test_arrival_placement.gd
-- test_jackson_square_paths.gd. This one is OSM-blockout overworld work, so it is not evidence for combat navigation.
 - ai_test_case.gd harness.
 
 **Gaps:**
