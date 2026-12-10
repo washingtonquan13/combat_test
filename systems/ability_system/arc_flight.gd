@@ -196,19 +196,38 @@ static func fall_dice(hp: float, drop: float) -> int:
 	return maxi(roundi(hp * velocity / 100.0), 1)
 
 
-## Crushing damage to unit for landing drop metres below where it took
-## off: rolled, then through DR like any hit. Returns the injury.
-static func take_fall(unit: Unit, drop: float) -> int:
-	if not is_instance_valid(unit) or unit.is_flying() or not unit.is_alive():
+## The one fall rule, for whatever lands drop metres below where it left:
+## crushing damage on its own HP, rolled, then through its DR like any
+## hit. A unit takes it itself; anything else takes it on its Breakable,
+## and a thing with neither is not hurt. Returns the injury.
+static func take_fall(thing: Node, drop: float) -> int:
+	if not is_instance_valid(thing):
 		return 0
-	var dice: int = fall_dice(unit.get_stat(StatIds.HP), unit.counted_fall(drop))
-	if dice <= 0:
+	if thing is Unit:
+		var unit := thing as Unit
+		if unit.is_flying() or not unit.is_alive():
+			return 0
+		var dice: int = fall_dice(unit.get_stat(StatIds.HP), unit.counted_fall(drop))
+		if dice <= 0:
+			return 0
+		var raw: int = unit.soften_fall(_roll(dice))
+		var injury: int = DamageResolver.injury(raw, unit, DamageResolver.WoundType.CRUSHING)
+		SystemLog.print("%s falls %.1f m (%dd6: %d) and takes %d." % [LogFormat.unit_name(unit), drop, dice, raw, injury])
+		unit.take_damage(injury)
+		return injury
+	var breakable := Breakable.of(thing)
+	if breakable == null or not breakable.is_alive():
 		return 0
-	var raw: int = 0
+	var prop_dice: int = fall_dice(breakable.full_hp(), drop)
+	if prop_dice <= 0:
+		return 0
+	var rolled: int = _roll(prop_dice)
+	SystemLog.print("%s falls %.1f m (%dd6: %d)." % [breakable.display_name, drop, prop_dice, rolled])
+	return breakable.injure(rolled, DamageResolver.WoundType.CRUSHING)
+
+
+static func _roll(dice: int) -> int:
+	var total: int = 0
 	for _i in dice:
-		raw += randi_range(1, 6)
-	raw = unit.soften_fall(raw)
-	var injury: int = DamageResolver.injury(raw, unit, DamageResolver.WoundType.CRUSHING)
-	SystemLog.print("%s falls %.1f m (%dd6: %d) and takes %d." % [LogFormat.unit_name(unit), drop, dice, raw, injury])
-	unit.take_damage(injury)
-	return injury
+		total += randi_range(1, 6)
+	return total

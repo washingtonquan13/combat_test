@@ -277,8 +277,18 @@ func give_back() -> void:
 	for item in _stolen_from(owner_id):
 		PartyManager.inventory.remove(item)
 		item.stolen_from = &""
-		item.owner_id = owner_id
-		to.pockets().put(item)
+		if item.carried:
+			# A crate or body goes back on the ground by them, theirs again
+			# by its own record, and so is what it still holds.
+			if item.carried.contents:
+				for held in item.carried.contents.items():
+					if held.stolen_from != &"":
+						held.owner_id = held.stolen_from
+						held.stolen_from = &""
+			item.carried.put_down_by(to)
+		else:
+			item.owner_id = owner_id
+			to.pockets().put(item)
 		SystemLog.print("%s hands back the %s." % [LogFormat.unit_name(_confronting.get("criminal")), item.display_name()])
 
 
@@ -287,8 +297,7 @@ func give_back() -> void:
 func bribe_price() -> int:
 	var worth: int = 0
 	for item in _stolen_from(_confronting.get("owner_id", &"")):
-		if item.definition:
-			worth += item.definition.value * maxi(item.count, 1)
+		worth += worth_of(item)
 	return maxi(BRIBE_FLOOR, worth)
 
 
@@ -470,6 +479,45 @@ static func mark_stolen(item: ItemInstance, owner_id: StringName) -> void:
 	item.owner_id = &""
 
 
+## What taking `from` (or taking out of it) is called: robbing the dead
+## for a body, theft for anything else. The one place that says so.
+static func taking_kind(from: Node) -> StringName:
+	return DESECRATE if from is Corpse else THEFT
+
+
+## `thing` (a crate, a body) went into the bag whole as `item`: a crime
+## when it is someone's. It and all it holds are then stolen goods, so
+## they count toward the bribe and nothing more is owed for emptying it.
+func took_thing(criminal: Unit, thing: Node, item: ItemInstance) -> Dictionary:
+	var whose: StringName = Owned.owner_of(thing)
+	var crime: Dictionary = laid_hands(taking_kind(thing), criminal, thing)
+	if crime.is_empty():
+		return crime
+	item.stolen_from = whose
+	if item.carried and item.carried.contents:
+		for held in item.carried.contents.items():
+			mark_stolen(held, held.owner_id if held.owner_id != &"" else whose)
+	return crime
+
+
+## A stolen crate or body thrown out of the bag: moving it again, a crime
+## of its own against whoever it was taken from.
+func threw_stolen(criminal: Unit, item: ItemInstance) -> Dictionary:
+	if item == null or item.carried == null or item.stolen_from == &"":
+		return {}
+	return commit(MOVE, criminal, item.stolen_from, item.display_name())
+
+
+## What stolen goods are worth to their owner: the shop's price for one
+## (Shop.value_of_one) by the count, and for a crate or body what it holds.
+static func worth_of(item: ItemInstance) -> int:
+	var worth: int = Shop.value_of_one(item) * maxi(item.count, 1)
+	if item.carried and item.carried.contents:
+		for held in item.carried.contents.items():
+			worth += worth_of(held)
+	return worth
+
+
 ## A loose item went into the bag: a theft if it was someone's.
 func took_item(criminal: Unit, item: ItemInstance, owner_id: StringName) -> Dictionary:
 	if owner_id == &"" or Owned.is_party_id(owner_id):
@@ -508,8 +556,7 @@ func _on_stash_item_removed(item: ItemInstance) -> void:
 	if whose == &"" or Owned.is_party_id(whose):
 		return
 	mark_stolen(item, whose)
-	var kind: StringName = DESECRATE if _watched_owner is Corpse else THEFT
-	commit(kind, _watched_by, whose, item.display_name(), true)
+	commit(taking_kind(_watched_owner), _watched_by, whose, item.display_name(), true)
 
 
 # --- Wording ------------------------------------------------------------

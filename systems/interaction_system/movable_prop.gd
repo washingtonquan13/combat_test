@@ -5,7 +5,8 @@ extends InteractableProp
 ##
 ## Who may move it and how far are GURPS rules, read off the mover's
 ## strength:
-## - Weight: up to a one-handed lift, MAX_LIFT_BL x Basic Lift (B353).
+## - Weight: up to a one-handed lift (Unit.can_lift), of the prop and
+##   what it holds (weight()).
 ## - Distance: the throwing distance for that weight (B355), ST x the
 ##   table's multiplier for weight / BL. A light crate goes a long way, a
 ##   heavy one barely leaves the mover's side. Both the prop and the spot
@@ -34,9 +35,6 @@ extends InteractableProp
 ## Where it was put down is saved: save_state() records its transform
 ## (see AreaState), so a box moved and left stays moved. Saved while it
 ## moves, it carries on from there at the speed it had.
-
-## One-handed lift (B353): 2 x BL.
-const MAX_LIFT_BL: float = 2.0
 
 ## Throwing distance (B355): weight / BL up to the first column, distance
 ## = ST x the second, in yards.
@@ -213,7 +211,7 @@ func refusal_for(mover: Unit) -> String:
 		return "Still in the air"
 	if is_moving():
 		return "Still moving"
-	if weight_lb > mover.basic_lift() * MAX_LIFT_BL:
+	if not mover.can_lift(weight()):
 		return "Too heavy to lift"
 	if _horizontal_distance(mover.global_position, global_position) > reach_for(mover):
 		return "Too far away"
@@ -222,7 +220,14 @@ func refusal_for(mover: Unit) -> String:
 
 ## How far from mover this can be moved, in metres.
 func reach_for(mover: Unit) -> float:
-	return throw_reach(mover, weight_lb)
+	return throw_reach(mover, weight())
+
+
+## What it weighs now, lb: weight_lb and what it holds. Lifting, reach,
+## throwing and its mass all go by this.
+func weight(settle: bool = true) -> float:
+	var stash := StashComponent.find_on(self)
+	return weight_lb + (stash.weight(settle) if stash else 0.0)
 
 
 ## How far `thrower` throws a thing of `weight` lb, metres: the table's
@@ -242,7 +247,14 @@ static func throw_distance(st: float, basic_lift: float, weight: float) -> float
 
 ## Whether a spot is within mover's reach.
 func in_reach(mover: Unit, point: Vector3) -> bool:
-	return _horizontal_distance(mover.global_position, point) <= reach_for(mover)
+	return within_throw(mover, point, weight())
+
+
+## Whether point is no further from mover than they throw `weight` lb: how
+## far a prop or a body is moved by hand.
+static func within_throw(mover: Unit, point: Vector3, weight: float) -> bool:
+	return is_instance_valid(mover) \
+			and _horizontal_distance(mover.global_position, point) <= throw_reach(mover, weight)
 
 
 ## The transform this prop would have resting on point: its lowest
@@ -298,7 +310,7 @@ func _world_root() -> Node:
 ## touches something. It turns to basis on the way if one is given, and
 ## tumbles forwards (THROW_TUMBLE) if not. `by`, the thrower, can't be hit
 ## until then. The first touch emits landed and takes the fall if it came
-## down far enough (_take_fall); after it, it slides, rolls and settles
+## down far enough (ArcFlight.take_fall); after it, it slides, rolls and settles
 ## like any prop physics is moving.
 ##
 ## With `via` (a throw at a body: ThrowAbility) it is let go to pass that
@@ -357,7 +369,7 @@ func _touch_down() -> void:
 			_tumble.remove_collision_exception_with(_thrower)
 	_thrower = null
 	landed.emit()
-	_take_fall(drop)
+	ArcFlight.take_fall(self, drop)
 
 
 ## Whether physics is moving it right now.
@@ -408,7 +420,7 @@ func _let_go(velocity: Vector3, spin: Vector3, was: AABB, thrown: bool = false) 
 	_size = global_basis.get_scale()
 	var body := RigidBody3D.new()
 	body.name = String(name) + "Moving"
-	body.mass = maxf(weight_lb * KG_PER_LB, 1.0)
+	body.mass = maxf(weight(false) * KG_PER_LB, 1.0)
 	body.linear_damp = 0.0 if thrown else SLIDE_DAMP
 	body.angular_damp = 0.0 if thrown else ROLL_DAMP
 	if thrown:
@@ -459,7 +471,7 @@ func shove_from(centre: Vector3, radius: float) -> void:
 	var near: float = clampf(1.0 - away.length() / maxf(radius, 0.01), 0.0, 1.0)
 	var flat := Vector3(away.x, 0.0, away.z)
 	flat = flat.normalized() if flat.length() > 0.01 else Vector3.ZERO
-	var speed: float = minf(SHOVE_PUSH / maxf(weight_lb * KG_PER_LB, 1.0), SHOVE_MAX_SPEED) \
+	var speed: float = minf(SHOVE_PUSH / maxf(weight() * KG_PER_LB, 1.0), SHOVE_MAX_SPEED) \
 			* lerpf(SHOVE_EDGE, 1.0, near)
 	var push: Vector3 = (flat + Vector3.UP * SHOVE_LIFT).normalized() * speed
 	# Turning over forwards, the way it is going.
@@ -500,13 +512,13 @@ func _physics_process(delta: float) -> void:
 
 
 ## It lies still: a still obstacle again where it is, baked into the grid
-## there, and hurt by the drop if it came down far (_take_fall).
+## there, and hurt by the drop if it came down far (ArcFlight.take_fall).
 func _settle() -> void:
 	var drop: float = _peak_y - global_position.y
 	_end_tumble()
 	NavigationGrid.invalidate_region(_world_root(), grid_aabb())
 	stopped.emit()
-	_take_fall(drop)
+	ArcFlight.take_fall(self, drop)
 
 
 ## Frees the body that carried it and puts it back on its layers.
@@ -536,21 +548,6 @@ func _fall_out() -> void:
 	queue_free()
 
 
-## What landing `drop` metres lower does to one that can break (Breakable):
-## a unit's fall rule (ArcFlight.fall_dice, GURPS B431) on its own HP,
-## crushing, through its DR. Nothing within ArcFlight.SAFE_FALL.
-func _take_fall(drop: float) -> void:
-	var breakable := Breakable.of(self)
-	if breakable == null or not breakable.is_alive():
-		return
-	var dice: int = ArcFlight.fall_dice(breakable.full_hp(), drop)
-	if dice <= 0:
-		return
-	var raw: int = 0
-	for _i in dice:
-		raw += randi_range(1, 6)
-	SystemLog.print("%s falls %.1f m (%dd6: %d)." % [breakable.display_name, drop, dice, raw])
-	breakable.injure(raw, DamageResolver.WoundType.CRUSHING)
 
 
 ## Its transform, local as authored, for AreaState. Mid-flight it is where

@@ -20,7 +20,7 @@ func run() -> void:
 	var throw: ThrowAbility = ThrowAbility.bound(ada, stack, bag)
 	var row: AttackRow = throw.effects[0].row
 	check("range is the thrower's ST against the weight", is_equal_approx(row.max_range,
-			MovableProp.throw_distance(10, ada.basic_lift(), ThrowAbility.weight_of(stack)))
+			MovableProp.throw_distance(10, ada.basic_lift(), stack.weight()))
 			and throw.targeting.max_range == row.max_range, str(row.max_range))
 	check("it is thrown at plain skill, no penalty", row.to_hit_bonus == 0, str(row.to_hit_bonus))
 	check("a heavier thing hits harder", ThrowAbility.per_die(20.0, 20.0) > ThrowAbility.per_die(1.0, 20.0))
@@ -111,8 +111,15 @@ func run() -> void:
 	crate.global_position = Vector3(0, 0, -1.5)
 	crate.weight_lb = 10.0
 	var heave: ThrowAbility = ThrowAbility.bound_thing(ada, crate)
-	check("a crate is thrown at its own weight", crate.get_interactions(ada).has(verb)
-			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), 10.0)))
+	var load_lb: float = StashComponent.find_on(crate).weight() if StashComponent.find_on(crate) else 0.0
+	check("a crate is thrown at its own weight and what it holds", crate.get_interactions(ada).has(verb)
+			and is_equal_approx(crate.weight(), 10.0 + load_lb)
+			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), 10.0 + load_lb)))
+	var stone := ItemInstance.new(load("res://data/items/greatsword.tres"))
+	if StashComponent.find_on(crate) and StashComponent.find_on(crate).put(stone):
+		check("what is put in it makes it heavier", is_equal_approx(crate.weight(), 10.0 + load_lb + stone.weight()),
+				"%s lb" % crate.weight())
+		StashComponent.find_on(crate).inventory.get_container().remove(stone)
 	crate.weight_lb = ada.basic_lift() * 3.0
 	check("one too heavy to lift is refused", ThrowAbility.refusal_for_thing(ada, crate) == "Too heavy to throw.")
 	crate.weight_lb = 10.0
@@ -160,10 +167,10 @@ func run() -> void:
 	ThrowAbility._strike_thrown(crate, ada, 20)
 	check("and is hurt by its own landing", wood.hp < wood.full_hp(), str(wood.hp))
 	wood.hp = wood.full_hp()
-	crate._take_fall(2.0)
+	ArcFlight.take_fall(crate, 2.0)
 	check("a short drop does nothing to it", wood.hp == wood.full_hp())
 	wood.dr = 0
-	crate._take_fall(12.0)
+	ArcFlight.take_fall(crate, 12.0)
 	check("a long one hurts it", wood.hp < wood.full_hp(), str(wood.hp))
 	if is_instance_valid(crate):
 		crate.queue_free()

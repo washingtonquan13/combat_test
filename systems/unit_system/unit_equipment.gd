@@ -190,14 +190,11 @@ const ENCUMBRANCE_LEVELS: Array = [
 ]
 
 
-static func weight_of(item: ItemInstance) -> float:
-	return item.gear_data.weight if item and item.gear_data else 0.0
-
-
 func worn_weight() -> float:
 	var total: float = 0.0
 	for item in _equipped.values():
-		total += weight_of(item)
+		if item:
+			total += (item as ItemInstance).weight()
 	return total
 
 
@@ -207,6 +204,16 @@ func basic_lift() -> float:
 	var st: float = _owner.stats().get_unhalved(StatIds.ST)
 	var lift: float = st * st / 5.0
 	return roundf(lift) if lift >= 10.0 else lift
+
+
+## One-handed lift (B353): 2 x BL.
+const MAX_LIFT_BL: float = 2.0
+
+
+## The most this body picks up to drag or throw, lb. The one lift limit:
+## props, bodies, units and bagged things all ask here (Unit.can_lift).
+func max_lift() -> float:
+	return basic_lift() * MAX_LIFT_BL
 
 
 ## 0 (None) to 4 (Extra-Heavy). Gear can't be put on past the last
@@ -227,9 +234,9 @@ func weight_allows(slot_key: EquipSlot.Slot, item: ItemInstance) -> bool:
 	var total: float = worn_weight()
 	var held: ItemInstance = get_item(slot_key)
 	if held and held != item:
-		total -= weight_of(held)
-	if not item in _equipped.values():
-		total += weight_of(item)
+		total -= held.weight()
+	if item and not item in _equipped.values():
+		total += item.weight()
 	return total <= basic_lift() * ENCUMBRANCE_LEVELS[-1].limit
 
 

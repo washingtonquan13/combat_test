@@ -61,6 +61,14 @@ func items() -> Array:
 	return _cells.keys()
 
 
+## What everything in here weighs, lb (ItemInstance.stack_weight).
+func weight() -> float:
+	var total: float = 0.0
+	for item in items():
+		total += (item as ItemInstance).stack_weight()
+	return total
+
+
 func has_instance(item: ItemInstance) -> bool:
 	return _cells.has(item)
 

@@ -55,3 +55,7 @@ func run() -> void:
 	check("thrown, it flies to the enemy and drops by them, not at the thrower's feet or past them",
 			out.size() == 1 and flat < 1.5 and at.z > ada.global_position.z + 4.0,
 			"rests at %s, %.2f from the enemy" % [at, flat])
+	# Nothing of it stays in the world for the next suite.
+	for prop in out:
+		if is_instance_valid(prop):
+			prop.queue_free()

@@ -93,6 +93,26 @@ func _init(item_definition: ItemDefinition = null, stack: int = 1) -> void:
 	count = stack
 
 
+## What one of these weighs when nothing says, lb.
+const DEFAULT_WEIGHT: float = 1.0
+
+
+## What one of these weighs, lb: the one answer for wearing it, throwing
+## it and weighing what holds it. A carried crate or body answers for
+## itself (Carried.weight), gear by its definition, anything else
+## DEFAULT_WEIGHT.
+func weight() -> float:
+	if carried:
+		return carried.weight()
+	var gear: GearItem = gear_data
+	return gear.weight if gear and gear.weight > 0.0 else DEFAULT_WEIGHT
+
+
+## The whole stack's weight, lb.
+func stack_weight() -> float:
+	return weight() * maxi(count, 1)
+
+
 func size() -> Vector2i:
 	if carried:
 		return carried.cells

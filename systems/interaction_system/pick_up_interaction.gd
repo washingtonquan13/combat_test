@@ -49,11 +49,12 @@ func _carry(actor: Unit, thing: Node3D) -> void:
 	var carried: Carried = Carried.of(thing)
 	if carried == null:
 		return
-	if not PartyManager.inventory.add(carried.as_item()):
+	var item: ItemInstance = carried.as_item()
+	if not PartyManager.inventory.add(item):
 		SystemLog.print("The bag has no room for it.")
 		return
 	# Before it leaves the world: the witnesses look at where it was.
-	CrimeManager.laid_hands(CrimeManager.DESECRATE if thing is Corpse else CrimeManager.THEFT, actor, thing)
+	CrimeManager.took_thing(actor, thing, item)
 	Carried.lift(thing)
 	SystemLog.print("%s picks up %s." % [LogFormat.unit_name(actor), carried.label])
 

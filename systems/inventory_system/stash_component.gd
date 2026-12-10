@@ -51,6 +51,16 @@ func roll_loot() -> void:
 		put(item)
 
 
+## What it holds weighs, lb. Settles what that is first (roll_loot), so a
+## crate weighs the same before and after it is first opened; `settle`
+## false weighs only what is in it so far (a prop's mass as its area is
+## built, before the area's level is there to roll by).
+func weight(settle: bool = true) -> float:
+	if settle:
+		roll_loot()
+	return _get_inventory().get_container().weight()
+
+
 ## Adds item wherever it fits; false when it doesn't.
 func put(item: ItemInstance) -> bool:
 	return _get_inventory().get_container().add(item)

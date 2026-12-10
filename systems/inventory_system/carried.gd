@@ -31,6 +31,8 @@ signal put_back
 var kind: Kind = Kind.PROP
 var label: String = ""
 var cells: Vector2i = Vector2i(2, 2)
+## Its own weight, lb, empty: the crate without its load, the body
+## without what is on it. weight() is the whole of it.
 var weight_lb: float = 0.0
 ## Its box on the ground, for the ghost shown while placing it.
 var extent: Vector3 = Vector3.ONE
@@ -38,6 +40,11 @@ var extent: Vector3 = Vector3.ONE
 ## CORPSE: Corpse's own record.
 var record: Dictionary = {}
 var contents: ItemContainer = null
+
+
+## What it weighs now, lb: itself and what it holds.
+func weight() -> float:
+	return weight_lb + (contents.weight() if contents else 0.0)
 
 
 ## `thing` as something to carry, or null when it can't be. Changes
@@ -79,7 +86,7 @@ static func _of_corpse(corpse: Corpse) -> Carried:
 	var scale: float = SizeModifier.scale_for(corpse.size_modifier)
 	carried.cells = Vector2i(roundi(CORPSE_CELLS.x * scale), roundi(CORPSE_CELLS.y * scale)) \
 			.clamp(Vector2i.ONE, MAX_CELLS)
-	carried.weight_lb = corpse.weight_lb
+	carried.weight_lb = corpse.body_weight_lb
 	carried.extent = Vector3(SizeModifier.length_for(corpse.size_modifier), 0.3, 0.6 * scale)
 	carried.record = corpse.carry_record()
 	var stash := StashComponent.find_on(corpse)
@@ -387,6 +394,9 @@ static func from_dict(entry: Variant) -> Carried:
 		carried.extent = entry["extent"]
 	if entry.get("record") is Dictionary:
 		carried.record = (entry["record"] as Dictionary).duplicate(true)
+	if carried.kind == Kind.CORPSE and carried.record.has("weight"):
+		# The body alone: saves from before weight() held the whole of it.
+		carried.weight_lb = float(carried.record["weight"])
 	if entry.get("contents") is Dictionary:
 		var size: Vector2i = entry["contents_size"] if entry.get("contents_size") is Vector2i else Vector2i(6, 6)
 		carried.contents = ItemContainer.new(size.x, size.y)

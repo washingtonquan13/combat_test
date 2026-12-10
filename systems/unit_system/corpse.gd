@@ -55,7 +55,7 @@ extends Node3D
 ##
 ## THROWN. A corpse with a body is a thing in the world like a crate: it
 ## is clicked whether or not it holds anything, and offers Throw
-## (ThrowInteraction, ThrowAbility's numbers at weight_lb). fly_to()
+## (ThrowInteraction, ThrowAbility's numbers at weight()). fly_to()
 ## carries it along the same arc a thrown prop takes, stiff in the pose it
 ## lay in, and where it lands it goes limp again (fall_again). Its weight
 ## is the body's as it died (Unit.body_weight_lb: its definition's, scaled
@@ -123,9 +123,6 @@ var interactions: Array[InteractionOption] = []
 var body_weight_lb: float = 0.0
 ## The Size Modifier the unit had: how big a body this is (Carried).
 var size_modifier: int = 0
-## The body and everything on it, lb: what a throw of it goes by.
-var weight_lb: float:
-	get = _total_weight
 ## In the air, thrown (fly_to). Nothing can be done with it until it lands.
 var in_flight: bool = false
 var _landing: Vector3 = Vector3.ZERO
@@ -194,26 +191,24 @@ static func body_weight_for(st: float) -> float:
 	return pow(maxf(st, 1.0) * 0.5, 3.0)
 
 
-func _total_weight() -> float:
-	var total: float = body_weight_lb
+## The body and everything on it, lb: what lifting, dragging and
+## throwing it go by.
+func weight() -> float:
 	var stash := _stash()
-	if stash:
-		for item in stash.inventory.get_container().items():
-			total += ThrowAbility.weight_of(item) * item.count
-	return total
+	return body_weight_lb + (stash.weight() if stash else 0.0)
 
 
 ## Dragged over the ground like a MovableProp (PropDrag), by a
-## MovableProp's rules at the body's weight: no more than MAX_LIFT_BL x
-## Basic Lift, and both the body and where it is set down within the
-## mover's throwing distance for that weight. Why mover can't; "" when
+## MovableProp's rules at the body's weight: no more than the mover can
+## lift (Unit.can_lift), and both the body and where it is set down within
+## the mover's throwing distance for that weight. Why mover can't; "" when
 ## they can.
 func refusal_for(mover: Unit) -> String:
 	if mover == null:
 		return "No one to move it"
 	if in_flight or not _parts.is_empty():
 		return "Still in the air"
-	if weight_lb > mover.basic_lift() * MovableProp.MAX_LIFT_BL:
+	if not mover.can_lift(weight()):
 		return "Too heavy to lift"
 	if not in_reach(mover, global_position):
 		return "Too far away"
@@ -221,10 +216,7 @@ func refusal_for(mover: Unit) -> String:
 
 
 func in_reach(mover: Unit, point: Vector3) -> bool:
-	if not is_instance_valid(mover):
-		return false
-	var gap: Vector3 = point - mover.global_position
-	return Vector2(gap.x, gap.z).length() <= MovableProp.throw_reach(mover, weight_lb)
+	return MovableProp.within_throw(mover, point, weight())
 
 
 ## Lying on point, turned to basis (its own rotation if none). Its origin

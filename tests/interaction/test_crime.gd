@@ -14,6 +14,7 @@ const OWNER := &"crime_test_owner"
 
 func run() -> void:
 	_a_stolen_item_saves_its_owner()
+	_a_stolen_crate_is_stolen_with_what_it_holds()
 	await _a_seen_crime_is_confronted()
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
 	await _an_unseen_theft_is_noticed()
@@ -32,6 +33,29 @@ func _a_stolen_item_saves_its_owner() -> void:
 	var back: ItemInstance = ItemInstance.from_dict(item.to_dict())
 	check("a stolen item is nobody's and says whose it was, through a save",
 			back.owner_id == &"" and back.stolen_from == OWNER)
+
+
+func _a_stolen_crate_is_stolen_with_what_it_holds() -> void:
+	var thief: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO)
+	PartyManager.add_member(thief)
+	var crate: MovableProp = load("res://systems/interaction_system/props/crate.tscn").instantiate()
+	thief.get_parent().add_child(crate)
+	Owned.set_owner_of(crate, OWNER)
+	var cup: ItemInstance = ItemInstance.from_dict({"id": &"healing_potion"})
+	StashComponent.find_on(crate).put(cup)
+	var item: ItemInstance = Carried.of(crate).as_item()
+	var crime: Dictionary = CrimeManager.took_thing(thief, crate, item)
+	var held: Array = item.carried.contents.items()
+	check("a crate carried off is stolen, and so is all it holds",
+			crime.get("kind") == CrimeManager.THEFT and item.stolen_from == OWNER and not held.is_empty()
+			and held.all(func(h: ItemInstance) -> bool: return h.stolen_from == OWNER and h.owner_id == &""),
+			"%s, %d held" % [item.stolen_from, held.size()])
+	check("it is worth what it holds", CrimeManager.worth_of(item) >= Shop.value_of_one(cup) and Shop.value_of_one(cup) > 0,
+			str(CrimeManager.worth_of(item)))
+	check("thrown from the bag it is a crime again", CrimeManager.threw_stolen(thief, item).get("kind") == CrimeManager.MOVE)
+	crate.queue_free()
+	PartyManager.remove_member(thief)
+	free_spawned()
 
 
 func _a_seen_crime_is_confronted() -> void:

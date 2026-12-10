@@ -32,7 +32,7 @@ extends Ability
 ## A thrown prop that can break (Breakable) takes what it deals, rolled
 ## again for itself (B356, a fragile object), when it lands: on a body or
 ## on the ground, hit or miss. A long way down hurts it too, which is the
-## prop's own rule (MovableProp._take_fall).
+## one fall rule (ArcFlight.take_fall).
 ##
 ## A living unit is thrown the same way (BG3: no contest, only weight):
 ## its body and what it wears against the same cap, flown as Shove flies
@@ -41,8 +41,6 @@ extends Ability
 ## it is an attack on them both.
 
 const TEMPLATE_PATH: String = "res://data/abilities/throw.tres"
-## What an item with no weight of its own (anything not gear) weighs, lb.
-const DEFAULT_WEIGHT: float = 1.0
 ## [weight as a multiple of Basic Lift, damage per die of thrust].
 const DAMAGE_TABLE: Array = [[0.125, -2], [0.25, -1], [0.5, 0], [1.0, 1], [2.0, 0]]
 ## How far short of a unit's body a throw at it comes to rest, metres.
@@ -76,20 +74,13 @@ static func template() -> ThrowAbility:
 	return load(TEMPLATE_PATH)
 
 
-static func weight_of(item: ItemInstance) -> float:
-	if item.carried:
-		return item.carried.weight_lb
-	var gear: GearItem = item.gear_data
-	return gear.weight if gear and gear.weight > 0.0 else DEFAULT_WEIGHT
-
-
 ## Why `thrower` can't throw `item`; "" when they can.
 static func refusal_for(thrower: Unit, item: ItemInstance) -> String:
 	if not is_instance_valid(thrower):
 		return "No one is here to throw it."
 	if item == null or item.definition == null:
 		return "Nothing to throw."
-	if weight_of(item) > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
+	if not thrower.can_lift(item.weight()):
 		return "Too heavy to throw."
 	return ""
 
@@ -106,7 +97,7 @@ static func refusal_for_thing(thrower: Unit, thing) -> String:
 		if refusal != "":
 			return refusal
 	elif thing is MovableProp or thing is Corpse or thing is Unit:
-		if thing_weight(thing) > thrower.basic_lift() * MovableProp.MAX_LIFT_BL:
+		if not thrower.can_lift(thing.weight()):
 			return "Too heavy to throw."
 	else:
 		return "Nothing to throw."
@@ -192,18 +183,12 @@ static func bound_thing(thrower: Unit, thing: Node3D) -> ThrowAbility:
 		copy = bound(thrower, thing.instance, null)
 	else:
 		copy = _attacking(template().duplicate(),
-				improvised(thrower, _thing_label(thing), thing_weight(thing)))
+				improvised(thrower, _thing_label(thing), thing.weight()))
 	copy.thing = thing
 	copy._from_world = true
 	return copy
 
 
-## What a prop, a dead body or a living one weighs to throw, lb: a
-## living one is its body and what it wears.
-static func thing_weight(thing: Node3D) -> float:
-	if thing is Unit:
-		return thing.body_weight_lb() + thing.worn_weight()
-	return thing.weight_lb
 
 
 static func _thing_label(thing: Node3D) -> String:
@@ -240,12 +225,12 @@ static func _breaking(copy: ThrowAbility, thrower: Unit, item: ItemInstance) -> 
 
 ## How far `thrower` throws an item not made for throwing (B355).
 static func improvised_range(thrower: Unit, item: ItemInstance) -> float:
-	return MovableProp.throw_reach(thrower, weight_of(item))
+	return MovableProp.throw_reach(thrower, item.weight())
 
 
 ## The attack an item not made for throwing makes in `thrower`'s hand.
 static func improvised_row(thrower: Unit, item: ItemInstance) -> AttackRow:
-	return improvised(thrower, item.display_name(), weight_of(item))
+	return improvised(thrower, item.display_name(), item.weight())
 
 
 ## The attack a thing of `weight` lb, not made for throwing, makes thrown
@@ -280,6 +265,8 @@ func launched(action: AbilityAction) -> void:
 	var thrower: Unit = action.attacker
 	if _from_world and is_instance_valid(thing):
 		CrimeManager.laid_hands(CrimeManager.MOVE, thrower, thing)
+	elif not _from_world:
+		CrimeManager.threw_stolen(thrower, payload)
 	if thing is Unit:
 		_launch_unit(action, thing)
 		return
@@ -347,7 +334,7 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 	prop.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	if prop is MovableProp:
 		# After the impact above: what it was thrown at is hit by a whole prop.
-		var bonus: int = improvised(thrower, "", prop.weight_lb).damage_bonus
+		var bonus: int = improvised(thrower, "", prop.weight()).damage_bonus
 		prop.landed.connect(_strike_thrown.bind(prop, thrower, bonus), CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		# Not already thrown. A prop just out of the bag is still settling
@@ -379,7 +366,7 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 	var via = via_for(action)
 	# Its feet fly low enough that its middle meets what it was thrown at.
 	var aim: Vector3 = _lowered(via, _middle_height(unit), at.y) if via is Vector3 else at
-	var bonus: int = improvised(thrower, "", thing_weight(unit)).damage_bonus
+	var bonus: int = improvised(thrower, "", unit.weight()).damage_bonus
 	var leave := func() -> void:
 		if not is_instance_valid(unit) or not unit.is_alive() or unit.is_busy() or not is_instance_valid(thrower):
 			return

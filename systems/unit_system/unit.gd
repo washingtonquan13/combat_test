@@ -2386,6 +2386,17 @@ func basic_lift() -> float:
 	return _equipment.basic_lift()
 
 
+## Whether this body can pick up `lb` to drag or throw it
+## (UnitEquipment.max_lift).
+func can_lift(lb: float) -> bool:
+	return lb <= _equipment.max_lift()
+
+
+## What this body weighs to lift or throw, lb: itself and what it wears.
+func weight() -> float:
+	return body_weight_lb() + worn_weight()
+
+
 func encumbrance_level() -> int:
 	return _equipment.encumbrance_level()
 

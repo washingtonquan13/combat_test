@@ -76,13 +76,13 @@ func run() -> void:
 	var verb: InteractionOption = load(Corpse.THROW_PATH)
 	check("a corpse offers Throw", body.get_interactions(ada).has(verb))
 	body.body_weight_lb = 500.0
-	check("its weight is the body and what it holds", body.weight_lb > 500.0 and not its.inventory.get_container().items().is_empty(),
-			"%s lb, %d things" % [body.weight_lb, its.inventory.get_container().items().size()])
+	check("its weight is the body and what it holds", body.weight() > 500.0 and not its.inventory.get_container().items().is_empty(),
+			"%s lb, %d things" % [body.weight(), its.inventory.get_container().items().size()])
 	check("one too heavy to lift is refused", ThrowAbility.refusal_for_thing(ada, body) == "Too heavy to throw.")
 	body.body_weight_lb = 10.0
 	var heave: ThrowAbility = ThrowAbility.bound_thing(ada, body)
 	check("it is thrown at that weight", ThrowAbility.refusal_for_thing(ada, body) == ""
-			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), body.weight_lb)))
+			and is_equal_approx(heave.effects[0].row.max_range, MovableProp.throw_distance(10, ada.basic_lift(), body.weight())))
 	# What it holds is rolled, so how far it goes is too: aim inside that.
 	var aim: Vector3 = ada.global_position + Vector3(0, 0, heave.effects[0].row.max_range * 0.8)
 	aim.y = 0.0
@@ -101,7 +101,7 @@ func run() -> void:
 	while not came_down[0] and flying < 600:
 		await get_tree().physics_frame
 		flying += 1
-	check("it lands and goes limp", came_down[0] and not body.in_flight and body.is_physics_processing(), "%d frames, %s lb, refusal '%s', act %s, combat %s, range %s, dist %s" % [flying, body.weight_lb, ThrowAbility.refusal_for_thing(ada, body), ada.can_act(), ada.in_combat(), heave.effects[0].row.max_range, ada.global_position.distance_to(aim)])
+	check("it lands and goes limp", came_down[0] and not body.in_flight and body.is_physics_processing(), "%d frames, %s lb, refusal '%s', act %s, combat %s, range %s, dist %s" % [flying, body.weight(), ThrowAbility.refusal_for_thing(ada, body), ada.can_act(), ada.in_combat(), heave.effects[0].row.max_range, ada.global_position.distance_to(aim)])
 	frames = 0
 	while body.is_physics_processing() and frames < 400:
 		await get_tree().physics_frame
