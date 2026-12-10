@@ -141,6 +141,9 @@ var _thrower: Node3D = null
 ## body gets back once it is near (_solidify); -1 while it is solid.
 var _aim: Vector3
 var _aim_time: float = 0.0
+## Thrown at a body (fly_to's via): it stops at the first one it meets
+## near there and drops (_solidify).
+var _at_body: bool = false
 var _ghost_mask: int = -1
 
 ## The body that carries it while physics moves it (let_go), or null.
@@ -338,6 +341,7 @@ func fly_to(point: Vector3, basis = null, by: Node3D = null, via = null) -> void
 		_thrower = by
 	# Through everything until near where it was aimed (SOLID_NEAR).
 	_aim = via if via is Vector3 else to
+	_at_body = via is Vector3
 	_aim_time = launch_time(from, _aim)
 	_ghost_mask = _tumble.collision_mask
 	_tumble.collision_mask = 0
@@ -357,6 +361,12 @@ func _solidify() -> void:
 	if not due and _tumble.global_position.distance_to(_aim) > near:
 		return
 	var inside: Array[CollisionObject3D] = _overlapping()
+	if _at_body and inside.any(func(t): return t is PhysicsBody3D and not t is StaticBody3D):
+		# The hit: it meets the body it was thrown at and drops there, as in
+		# BG3, rather than flying on through and past them.
+		var v: Vector3 = _tumble.linear_velocity
+		_tumble.linear_velocity = Vector3(0.0, minf(v.y, 0.0), 0.0)
+		due = true
 	if not inside.is_empty():
 		if not due:
 			return
@@ -420,6 +430,12 @@ func _touch_down() -> void:
 ## Whether physics is moving it right now.
 func is_moving() -> bool:
 	return _tumble != null
+
+
+## True while it flies a throw or a drop (fly_to), not while it merely
+## settles where it was put: one just put down can still be thrown.
+func is_arcing() -> bool:
+	return _arcing
 
 
 ## The first prop physics is still moving in the world `node` is in, or

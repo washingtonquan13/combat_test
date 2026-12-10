@@ -287,11 +287,28 @@ func launched(action: AbilityAction) -> void:
 	if payload == null:
 		return
 	if payload.carried:
-		# Out of the bag as itself, a step in front of the thrower toward
-		# where it is aimed, and thrown from there.
-		var put: Node3D = _take_one(thrower).carried.put_down_toward(thrower, landing_for(action))
-		if put:
-			_launch_thing(action, put)
+		# Out of the bag as itself, on the release, from the thrower's hand
+		# (flight_start, where the aim arc starts); a body is put down in
+		# front as before. Set down on the ground a body-width ahead, a prop
+		# thrown at someone close was already past where it lands, so it
+		# never flew and the strike landed anyway.
+		var carried: Carried = _take_one(thrower).carried
+		var out := func() -> void:
+			if not is_instance_valid(thrower):
+				return
+			var put: Node3D
+			if carried.kind == Carried.Kind.PROP:
+				put = carried.put_down(WorldManager.world_of(thrower), flight_start(thrower))
+			else:
+				put = carried.put_down_toward(thrower, landing_for(action))
+			if put:
+				_launch_thing(action, put)
+		if action.is_released():
+			out.call()
+		else:
+			action.released.connect(out, CONNECT_ONE_SHOT)
+		if AbilityManager.armed_ability == self:
+			AbilityManager.disarm()
 		return
 	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
 			thrower.global_position, thrower.rotation.y)
@@ -331,7 +348,10 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 		var bonus: int = improvised(thrower, "", prop.weight_lb).damage_bonus
 		prop.landed.connect(_strike_thrown.bind(prop, thrower, bonus), CONNECT_ONE_SHOT)
 	var leave := func() -> void:
-		if is_instance_valid(prop) and not prop.in_flight:
+		# Not already thrown. A prop just out of the bag is still settling
+		# where it was put (place_at), so in_flight is true; checking that
+		# skipped the throw and it never left the thrower.
+		if is_instance_valid(prop) and not (prop.is_arcing() if prop is MovableProp else prop.in_flight):
 			if prop is MovableProp:
 				prop.fly_to(at, null, thrower, via)
 			else:
@@ -475,11 +495,12 @@ func flight_end(thrower: Unit, target) -> Vector3:
 	return landing_point(thrower, target, clear)
 
 
-## The curve a throw at `target` is let go on, in `steps` pieces: up to
-## where it meets the body or prop aimed at (flight_via) and down from
-## there (MovableProp.via_point, what fly_to() flies), cut at the first solid
-## thing in its way: {"points": PackedVector3Array, "stopped": bool}.
-## "stopped" is true when it ends short of where it was aimed. A prop is
+## The curve a throw at `target` is let go on, in `steps` pieces, up to
+## where it meets the body or prop aimed at (flight_via, the arc
+## MovableProp.launch_velocity flies) and no further: what it does after
+## the hit is not drawn. Cut at the first solid thing in its way:
+## {"points": PackedVector3Array, "stopped": bool}. "stopped" is true when
+## it ends short of where it was aimed. A prop is
 ## traced along its top as well as its base, so a beam it would not clear
 ## stops it; its width is not traced.
 func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
@@ -493,10 +514,12 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 		exclude.append(thing.get_rid())
 	var tall: float = thing.grid_aabb().size.y if thing is MovableProp else 0.0
 	var space: PhysicsDirectSpaceState3D = thrower.get_world_3d().direct_space_state
+	var up: Vector3 = MovableProp.launch_velocity(start, via)
+	var seconds: float = MovableProp.launch_time(start, via)
 	var points := PackedVector3Array([start])
 	for i in range(1, steps + 1):
 		var from: Vector3 = points[points.size() - 1]
-		var next: Vector3 = MovableProp.via_point(start, via, landing, float(i) / steps)
+		var next: Vector3 = via if i == steps else MovableProp.launch_point(start, up, seconds * float(i) / steps)
 		var hit = _first_hit(space, from, next, exclude)
 		if hit == null and tall > 0.0:
 			var lift := Vector3(0.0, tall, 0.0)
@@ -505,7 +528,7 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 				hit = top - lift
 		if hit is Vector3:
 			points.append(hit)
-			return {"points": points, "stopped": hit.distance_to(landing) > FLIGHT_STOP_SLACK}
+			return {"points": points, "stopped": hit.distance_to(via) > FLIGHT_STOP_SLACK}
 		points.append(next)
 	return {"points": points, "stopped": false}
 
