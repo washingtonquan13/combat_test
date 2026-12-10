@@ -9,6 +9,9 @@ extends UIScreen
 ## leaves the list, and the next can be tried; a lift gone wrong closes the
 ## window (the thief is caught, and the victim turns on it).
 ##
+## It opens in the middle of the screen; its title bar is a handle, held
+## the window follows the mouse and stays on screen (as CarriedPanel).
+##
 ## Closes with its own button, Escape (UIStack), a fight starting, or the
 ## lift no longer being possible (PickpocketInteraction.can_pick: the thief
 ## seen and stood up, either of them downed, ...), checked every frame.
@@ -32,6 +35,8 @@ var victim: Unit = null
 
 var _rows: VBoxContainer = null
 var _empty: Label = null
+var _panel: PanelContainer = null
+var _moving: bool = false
 
 
 ## Opens the window on victim's pockets for thief. Null if one is up
@@ -57,12 +62,13 @@ static func open_on(by: Unit, on: Unit) -> PickpocketWindow:
 
 func _ready() -> void:
 	blocks_input_below = true
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Clicks anywhere but the window go nowhere: not into the world, not
 	# onto the hotbar.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	refresh()
+	centre()
 	CombatManager.combat_starting.connect(close)
 	visibility_changed.connect(func():
 		if not visible:
@@ -78,17 +84,17 @@ func _process(_delta: float) -> void:
 
 
 func _build() -> void:
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(centre)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(360, 0)
-	centre.add_child(panel)
+	add_child(panel)
+	_panel = panel
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 
 	var bar := HBoxContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	bar.gui_input.connect(_on_bar_input)
 	column.add_child(bar)
 	var title := Label.new()
 	title.text = "%s's pockets" % victim.get_display_name()
@@ -107,6 +113,23 @@ func _build() -> void:
 	column.add_child(_empty)
 
 
+## Puts the window in the middle of the screen.
+func centre() -> void:
+	_panel.reset_size()
+	var screen: Vector2 = get_viewport_rect().size
+	_panel.position = ((screen - _panel.size) * 0.5).max(Vector2.ZERO).round()
+
+
+## The title bar is the handle: held, the window follows the mouse and
+## stays on screen.
+func _on_bar_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_moving = event.pressed
+	elif event is InputEventMouseMotion and _moving:
+		var room: Vector2 = (get_viewport_rect().size - _panel.size).max(Vector2.ZERO)
+		_panel.position = (_panel.position + event.relative).clamp(Vector2.ZERO, room)
+
+
 ## Rebuilds the list from the pockets, each Steal button with its chance.
 func refresh() -> void:
 	for row in _rows.get_children():
@@ -116,6 +139,8 @@ func refresh() -> void:
 	_empty.visible = items.is_empty()
 	for item in items:
 		_rows.add_child(_row_for(item))
+	# Fits the shorter list where it stands.
+	_panel.reset_size()
 
 
 func _row_for(item: ItemInstance) -> Control:

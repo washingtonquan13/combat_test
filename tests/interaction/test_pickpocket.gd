@@ -7,6 +7,7 @@ extends AiTestCase
 func run() -> void:
 	_a_won_lift_takes_the_item()
 	_a_lost_lift_is_caught()
+	await _the_window_opens_centred_and_drags()
 
 
 func _a_won_lift_takes_the_item() -> void:
@@ -47,6 +48,36 @@ func _a_lost_lift_is_caught() -> void:
 	for encounter in CombatManager.encounters.duplicate():
 		if is_instance_valid(encounter) and encounter.is_running:
 			encounter.finish(&"")
+	free_spawned()
+
+
+func _the_window_opens_centred_and_drags() -> void:
+	var thief: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO)
+	var victim: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(0.0, 0.0, 0.8))
+	thief.sneaking = true
+	_fill(victim)
+	# A screen the window fits on (the headless one is tiny).
+	var root: Window = thief.get_tree().root
+	var size_before: Vector2i = root.size
+	root.size = Vector2i(1280, 720)
+	var window: PickpocketWindow = PickpocketWindow.open_on(thief, victim)
+	await thief.get_tree().process_frame
+	var panel: Control = window._panel
+	var screen: Vector2 = window.get_viewport_rect().size
+	var middle: Vector2 = panel.get_global_rect().get_center()
+	check("the pickpocket window opens in the middle of the screen", window != null
+			and middle.distance_to(screen * 0.5) < 2.0, "%s vs %s" % [middle, screen * 0.5])
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	window._on_bar_input(press)
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(-40, 25)
+	window._on_bar_input(move)
+	check("and its title bar drags it", panel.get_global_rect().get_center().distance_to(middle + Vector2(-40, 25)) < 0.5)
+	window.close()
+	await thief.get_tree().process_frame
+	root.size = size_before
 	free_spawned()
 
 
