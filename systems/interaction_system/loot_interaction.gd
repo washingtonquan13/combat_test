@@ -17,10 +17,6 @@ func is_available(_actor: Unit, target) -> bool:
 
 func execute(actor: Unit, target) -> void:
 	var lock := Lock.find_on(target)
-	if lock and lock.locked:
-		if not lock.party_has_key():
-			SystemLog.print("It's locked.")
-			return
-		lock.unlock()
-		SystemLog.print("%s unlocks it with the %s." % [LogFormat.unit_name(actor), lock.key_item.item_name])
+	if lock and not lock.open_for(actor):
+		return
 	StashManager.open_stash(StashComponent.find_on(target), actor)

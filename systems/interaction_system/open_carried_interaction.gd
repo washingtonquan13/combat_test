@@ -16,8 +16,8 @@ func execute(_actor: Unit, target) -> void:
 	if not is_available(_actor, target) or open == null:
 		return
 	var carried: Carried = (target as Item).instance.carried
-	if carried.is_locked():
-		# Carrying a chest is no way past its lock: put it down to pick it.
-		SystemLog.print("It's locked.")
+	# The same rule as a chest in the world (Lock.open_for): the key opens
+	# it. Picking it still means putting it down.
+	if not carried.open_lock(_actor):
 		return
 	CarriedPanel.open(carried, open, open.get_viewport().get_mouse_position())

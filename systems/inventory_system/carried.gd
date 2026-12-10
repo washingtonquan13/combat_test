@@ -310,6 +310,22 @@ func is_locked() -> bool:
 	return lock is Dictionary and bool(lock.get("locked", false))
 
 
+## "Open" on a carried chest, by the rule a chest in the world has
+## (Lock.open_for, on the prop's own Lock): true when it is open now. A
+## lock the key opened stays open when the chest is put down.
+func open_lock(actor: Unit) -> bool:
+	if not is_locked():
+		return true
+	var prop: MovableProp = _make_prop()
+	var lock: Lock = Lock.find_on(prop) if prop else null
+	var opened: bool = lock != null and lock.open_for(actor)
+	if opened:
+		(record["state"] as Dictionary)["lock"] = lock.save_state()
+	if prop:
+		prop.free()
+	return opened
+
+
 ## Whether `other` is this, or is somewhere inside it.
 func holds(other: Carried) -> bool:
 	if other == self:

@@ -87,6 +87,21 @@ func party_has_key() -> bool:
 			and PartyManager.inventory.has(key_item)
 
 
+## The one rule for "Open" on a locked thing, in the world or in a bag
+## (LootInteraction, Carried.open_lock): true when it is open to `actor`
+## now. A locked one opens to the key in the party's bag and to nothing
+## else here; without it the log says so and picking is the way in.
+func open_for(actor: Unit) -> bool:
+	if not locked:
+		return true
+	if not party_has_key():
+		SystemLog.print("It's locked.")
+		return false
+	unlock()
+	SystemLog.print("%s unlocks it with the %s." % [LogFormat.unit_name(actor), key_item.item_name])
+	return true
+
+
 func unlock() -> void:
 	if not locked:
 		return
