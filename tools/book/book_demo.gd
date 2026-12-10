@@ -104,16 +104,19 @@ func _page(side: int) -> MeshInstance3D:
 
 func _text_texture(index: int) -> Texture2D:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(512, 716)
+	# Laid out at 512x716, rendered at 2x so the text stays sharp full-screen.
+	vp.size = Vector2i(1024, 1432)
+	vp.size_2d_override = Vector2i(512, 716)
+	vp.size_2d_override_stretch = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var bg := ColorRect.new()
 	bg.color = Color(0.93, 0.88, 0.76)
-	bg.size = Vector2(vp.size)
+	bg.size = Vector2(512, 716)
 	vp.add_child(bg)
 	var label := RichTextLabel.new()
 	label.bbcode_enabled = true
 	label.position = Vector2(40, 48)
-	label.size = Vector2(vp.size) - Vector2(80, 96)
+	label.size = Vector2(512, 716) - Vector2(80, 96)
 	label.add_theme_color_override("default_color", Color(0.18, 0.12, 0.08))
 	label.add_theme_font_size_override("normal_font_size", 26)
 	label.add_theme_font_size_override("bold_font_size", 30)
