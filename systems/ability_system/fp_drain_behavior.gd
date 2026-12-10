@@ -1,6 +1,8 @@
 class_name FpDrainBehavior
 extends StatusBehavior
 ## Maintenance: the status lasts while its caster keeps paying for it.
+## A cloud can be maintained the same way (Surface.upkeep): it bills
+## through keep_up below, so the rule lives here once.
 ## Each spell sets how often it charges (every_seconds: 6 s, a minute, an
 ## hour), counted in the owner's turns, which are 6 s each (fight turns, or
 ## RoundClock's rounds outside a fight); each charge is fp_per_turn
@@ -31,18 +33,27 @@ func on_apply(_unit: Unit, active: ActiveStatus) -> void:
 
 func on_turn_start(unit: Unit, active: ActiveStatus) -> void:
 	var payer: Unit = active.find_caster(unit) if active.cast else unit
-	if payer == null or not payer.is_alive() or payer.is_downed():
+	if not keep_up(payer, active.tally, active.stacks):
 		unit.remove_status(active.effect)
-		return
-	var turns: int = int(active.tally.get(COUNT, 0)) + 1
-	active.tally[COUNT] = turns
+
+
+## One turn of upkeep, from payer, counted in tally: whatever is held up
+## (a status here, a cloud for SurfaceManager, see Surface.upkeep) calls
+## this once per turn it is up. Charges fp_per_turn per stack every
+## every_turns() turns. False when it ends instead: payer gone, dead,
+## Downed, or short of the FP.
+func keep_up(payer: Unit, tally: Dictionary, stacks: int = 1) -> bool:
+	if not is_instance_valid(payer) or not payer.is_alive() or payer.is_downed():
+		return false
+	var turns: int = int(tally.get(COUNT, 0)) + 1
+	tally[COUNT] = turns
 	if turns % every_turns() != 0:
-		return
-	var cost: int = fp_per_turn * active.stacks
+		return true
+	var cost: int = fp_per_turn * stacks
 	if payer.get_pool(StatIds.FP) < cost:
-		unit.remove_status(active.effect)
-		return
+		return false
 	payer.spend_pool(StatIds.FP, cost)
+	return true
 
 
 ## Turns between charges.

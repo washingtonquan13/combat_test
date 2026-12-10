@@ -73,6 +73,9 @@ BG3's "areas": a ground surface (Grease) or a 3D cloud (Fog Cloud). A cloud floo
 - Dark Vision: Night, Haunt, Foul, Fallen. Darkness is given to the tiefling wizard (who lacks Dark Vision).
 - Visual: `darkness.tscn` inherits fog_cloud.tscn: a near-black core (opacity 0.97, 48 puffs) plus a `Tendrils` layer of 16 billboards drifting outward through the cubes. `darkness_tendril.gdshader` draws curling strands (ridged noise in polar coordinates, tapered) over a soft dark body, with a faint violet edge glow. fog_cloud.gd sets colors, opacity and `dissipate` on every GPUParticles3D child, so the tendrils erode with the core.
 
+## Maintained clouds (Surface.upkeep)
+A cloud surface with an `upkeep` (an FpDrainBehavior) is maintained when cast by a unit: `spawn`/`spawn_wall` set `CloudPatch.caster` (`_hold`). While held it does not age; each round (`_age_clouds`, fight rounds and RoundClock's quiet rounds) `_maintain` bills the caster through `FpDrainBehavior.keep_up` (the same counter and cost rule as a status; the count lives on `CloudPatch.tally`), and a wall that lays ground (Wall of Water) re-lays it every `duration_rounds`. It ends, expiring every cube as if it had run out, when the caster can't pay, is dead or Downed, or ends it by hand (`end_maintained`, from the portrait strip, ui.md). `maintained_by(unit)` lists a unit's held clouds across every world. Darkness, Fog Cloud, Wall of Fire and Wall of Water are maintained; costs are in statuses.md. `Surface.icon` is the strip's icon. Not saved (SURF-15): a load drops held clouds like any other.
+
 ## State it owns (source of truth)
 | State | Where | Persisted? |
 |---|---|---|

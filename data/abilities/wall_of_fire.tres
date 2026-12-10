@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Ability" load_steps=15 format=3 uid="uid://c08a1jifu25ol"]
+[gd_resource type="Resource" script_class="Ability" load_steps=17 format=3 uid="uid://c08a1jifu25ol"]
 
 [ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="1_effect"]
 [ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="2_ability"]
@@ -11,11 +11,20 @@
 [ext_resource type="Resource" uid="uid://d1pwfaqd1sgqr" path="res://data/statuses/searing.tres" id="10_searing"]
 [ext_resource type="Resource" path="res://data/surfaces/fire.tres" id="90_fire_surface"]
 [ext_resource type="Script" uid="uid://cplabynayhpiv" path="res://systems/ability_system/status_effect.gd" id="90_status_effect"]
+[ext_resource type="Script" uid="uid://c6hxim0ueop5g" path="res://systems/ability_system/fp_drain_behavior.gd" id="91_upkeep"]
+
+[sub_resource type="Resource" id="Resource_upkeep"]
+script = ExtResource("91_upkeep")
+fp_per_turn = 1
+every_seconds = 60
+metadata/_custom_type_script = "res://systems/ability_system/fp_drain_behavior.gd"
 
 [sub_resource type="Resource" id="Resource_wall"]
 script = ExtResource("4_surface")
 surface_name = "Wall of Fire"
 duration_rounds = 5
+upkeep = SubResource("Resource_upkeep")
+icon = ExtResource("8_icon")
 shape = 2
 height_scale = 1.0
 wall_height = 4.0

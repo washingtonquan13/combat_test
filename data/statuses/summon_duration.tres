@@ -1,18 +1,27 @@
-[gd_resource type="Resource" script_class="StatusEffect" load_steps=5 format=3 uid="uid://ck17lsl6ce1ys"]
+[gd_resource type="Resource" script_class="StatusEffect" load_steps=8 format=3 uid="uid://ck17lsl6ce1ys"]
 
 [ext_resource type="Script" uid="uid://wn5k5xf8n72l" path="res://systems/ability_system/status_behavior.gd" id="1_7cyxo"]
 [ext_resource type="Script" uid="uid://bibvdrivvqsjl" path="res://systems/ability_system/despawn_on_expire_behavior.gd" id="2_uanyr"]
 [ext_resource type="Script" uid="uid://cplabynayhpiv" path="res://systems/ability_system/status_effect.gd" id="3_8hgh3"]
+[ext_resource type="Script" uid="uid://c6hxim0ueop5g" path="res://systems/ability_system/fp_drain_behavior.gd" id="4_upkeep"]
+[ext_resource type="Texture2D" uid="uid://d3ar1leiae2l3" path="res://assets/ability_icon/summon_icon.png" id="5_icon"]
 
 [sub_resource type="Resource" id="Resource_despawn"]
 script = ExtResource("2_uanyr")
 metadata/_custom_type_script = "res://systems/ability_system/despawn_on_expire_behavior.gd"
 
+[sub_resource type="Resource" id="Resource_upkeep"]
+script = ExtResource("4_upkeep")
+fp_per_turn = 10
+every_seconds = 60
+metadata/_custom_type_script = "res://systems/ability_system/fp_drain_behavior.gd"
+
 [resource]
 script = ExtResource("3_8hgh3")
 status_name = "Summoned"
+icon = ExtResource("5_icon")
 default_duration = 3
 stack_mode = 0
 max_stacks = 1
-behaviors = Array[ExtResource("1_7cyxo")]([SubResource("Resource_despawn")])
+behaviors = Array[ExtResource("1_7cyxo")]([SubResource("Resource_despawn"), SubResource("Resource_upkeep")])
 metadata/_custom_type_script = "uid://cplabynayhpiv"

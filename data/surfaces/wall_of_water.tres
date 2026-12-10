@@ -1,10 +1,12 @@
-[gd_resource type="Resource" script_class="Surface" load_steps=8 format=3 uid="uid://coiaxm0jj1b3g"]
+[gd_resource type="Resource" script_class="Surface" load_steps=11 format=3 uid="uid://coiaxm0jj1b3g"]
 
 [ext_resource type="Script" uid="uid://cykbj1s0c82e5" path="res://systems/surface_system/surface.gd" id="1_surface"]
 [ext_resource type="Script" uid="uid://cog6samh014mo" path="res://systems/surface_system/surface_reaction.gd" id="2_reaction"]
 [ext_resource type="Resource" uid="uid://c1bqphlx1h076" path="res://data/surfaces/water.tres" id="3_ground"]
 [ext_resource type="PackedScene" path="res://systems/surface_system/water_wall.tscn" id="4_look"]
 [ext_resource type="Script" uid="uid://cplabynayhpiv" path="res://systems/ability_system/status_effect.gd" id="5_a6ek7"]
+[ext_resource type="Script" uid="uid://c6hxim0ueop5g" path="res://systems/ability_system/fp_drain_behavior.gd" id="6_upkeep"]
+[ext_resource type="Texture2D" path="res://assets/ability_icon/wall_of_water_icon.png" id="7_icon"]
 
 [sub_resource type="Resource" id="Resource_electrified"]
 script = ExtResource("2_reaction")
@@ -20,10 +22,18 @@ outcome = 1
 becomes = "res://data/surfaces/frozen_wall_of_water.tres"
 spreads = true
 
+[sub_resource type="Resource" id="Resource_upkeep"]
+script = ExtResource("6_upkeep")
+fp_per_turn = 1
+every_seconds = 60
+metadata/_custom_type_script = "res://systems/ability_system/fp_drain_behavior.gd"
+
 [resource]
 script = ExtResource("1_surface")
 surface_name = "Wall of Water"
 duration_rounds = 5
+upkeep = SubResource("Resource_upkeep")
+icon = ExtResource("7_icon")
 shape = 2
 height_scale = 1.0
 wall_height = 4.0

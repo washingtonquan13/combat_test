@@ -28,7 +28,8 @@ extends AbilityEffect
 ## to give the summon a limited lifespan — applied directly to the
 ## SUMMON, not the caster, so its default_duration ticks down via the
 ## existing StatusManager machinery on the summon's own turns, no new
-## timer system needed.
+## timer system needed. Give it an FpDrainBehavior as well and the
+## summon stays for as long as the summoner pays for it instead.
 @export var duration_status: StatusEffect
 
 
@@ -55,7 +56,8 @@ func apply(attacker: Unit, target, _ability: Ability, _is_critical: bool) -> Dic
 	summon.global_position = target
 
 	if duration_status:
-		summon.apply_status(duration_status)
+		# Cast by the summoner: a maintained one (FpDrainBehavior) bills them.
+		summon.apply_status(duration_status, attacker)
 
 	CombatManager.add_unit_to_combat(summon, attacker)
 

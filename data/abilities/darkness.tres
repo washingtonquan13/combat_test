@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Ability" load_steps=14 format=3 uid="uid://c6jcidhurcyim"]
+[gd_resource type="Resource" script_class="Ability" load_steps=16 format=3 uid="uid://c6jcidhurcyim"]
 
 [ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="1_effect"]
 [ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="2_ability"]
@@ -10,11 +10,20 @@
 [ext_resource type="Texture2D" uid="uid://37m5y8ueysje" path="res://assets/ability_icon/darkness_icon.png" id="7_icon"]
 [ext_resource type="Script" uid="uid://b1y7f6ela25ie" path="res://systems/ability_system/aerial_area_targeting.gd" id="8_targeting"]
 [ext_resource type="Script" uid="uid://cplabynayhpiv" path="res://systems/ability_system/status_effect.gd" id="90_status_effect"]
+[ext_resource type="Script" uid="uid://c6hxim0ueop5g" path="res://systems/ability_system/fp_drain_behavior.gd" id="91_upkeep"]
+
+[sub_resource type="Resource" id="Resource_upkeep"]
+script = ExtResource("91_upkeep")
+fp_per_turn = 5
+every_seconds = 60
+metadata/_custom_type_script = "res://systems/ability_system/fp_drain_behavior.gd"
 
 [sub_resource type="Resource" id="Resource_cloud"]
 script = ExtResource("4_surface")
 surface_name = "Darkness"
 duration_rounds = 10
+upkeep = SubResource("Resource_upkeep")
+icon = ExtResource("7_icon")
 shape = 1
 height_scale = 0.5
 wall_height = 4.0

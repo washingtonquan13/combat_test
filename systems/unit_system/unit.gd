@@ -1695,6 +1695,12 @@ func active_statuses() -> Array[StatusEffect]:
 	return _status_manager.temporary_effects()
 
 
+## The maintained spells on this unit (StatusEffect.upkeep), each with
+## its caster: see MaintainedSpell.
+func maintained_statuses() -> Array[ActiveStatus]:
+	return _status_manager.maintained()
+
+
 ## 0 when the status isn't active.
 func status_turns_remaining(effect: StatusEffect) -> int:
 	return _status_manager.turns_remaining(effect)

@@ -102,7 +102,9 @@ func spawn(surface: Surface, position: Vector3, radius: float, caster: Node = nu
 	var inside := func(point: Vector3) -> bool: return ((point - position) * squash).length() <= radius
 	# The cast point sits on the floor; lift it clear of it.
 	var seeds: Dictionary[Vector3i, Vector3] = {CloudGrid.key_of(position): position + Vector3.UP * 0.1}
-	return _fill(surface, seeds, inside, position, context, parent)
+	var patch: CloudPatch = _fill(surface, seeds, inside, position, context, parent)
+	_hold(patch, caster)
+	return patch
 
 
 ## Raises a WALL cloud (Wall of Fire) along the ground from from to to:
@@ -121,6 +123,7 @@ func spawn_wall(surface: Surface, from: Vector3, to: Vector3, caster: Node = nul
 		var lifted: Vector3 = end + Vector3.UP * 0.1
 		seeds[CloudGrid.key_of(lifted)] = lifted
 	var patch: CloudPatch = _fill(surface, seeds, _within_wall.bind(from, to, surface.wall_height), middle, context, parent, _wall_point.bind(from, to))
+	_hold(patch, caster)
 	# A wall with a front (Wall of Water's curl) faces away from its caster.
 	if patch and caster is Node3D and is_instance_valid(patch.visual) and patch.visual.has_method("lean_away_from"):
 		patch.visual.lean_away_from(caster.global_position)
@@ -129,6 +132,38 @@ func spawn_wall(surface: Surface, from: Vector3, to: Vector3, caster: Node = nul
 		# rounds after: the cubes running out only top it up.
 		_leave_behind(patch, patch.cells, parent, surface.duration_rounds)
 	return patch
+
+
+## A maintained cloud (Surface.upkeep) a unit cast is theirs to keep up
+## (_maintain). A recast that only topped one up hands it to the new
+## caster, as a recast status does (StatusManager.apply, REFRESH).
+func _hold(patch: CloudPatch, caster: Node) -> void:
+	if patch and patch.surface.upkeep and caster is Unit:
+		patch.caster = caster
+
+
+## Every maintained cloud unit keeps up, in every world (see
+## MaintainedSpell).
+func maintained_by(unit: Unit) -> Array[CloudPatch]:
+	var out: Array[CloudPatch] = []
+	var grids: Array[CloudGrid] = [_detached_clouds]
+	for context in WorldManager.all_contexts():
+		grids.append(context.cloud_grid)
+	for grid in grids:
+		for patch in grid.patches:
+			if patch.maintained() and patch.caster == unit and not patch.cells.is_empty():
+				out.append(patch)
+	return out
+
+
+## Ends a maintained cloud at once, as its time running out would: its
+## cubes go and leave what they leave behind. Its caster stopping paying
+## (_maintain) and ending it from a portrait (MaintainedSpell.end) both
+## come here.
+func end_maintained(patch: CloudPatch) -> void:
+	patch.caster = null
+	if not patch.cells.is_empty():
+		expire_cloud_cells(_clouds_for(patch.context), patch, patch.cells.duplicate())
 
 
 ## Lays a ground surface (Fire Breath's burning ground) wherever cone
@@ -1198,9 +1233,13 @@ func _burn_breakables(ground: SurfaceGrid) -> void:
 			prop.ignite()
 
 
-## Every cube runs out on its own clock, like ground cells.
+## Every cube runs out on its own clock, like ground cells; a maintained
+## cloud's don't (_maintain).
 func _age_clouds(grid: CloudGrid) -> void:
 	for patch in grid.patches.duplicate():
+		if patch.maintained():
+			_maintain(patch)
+			continue
 		var ran_out: Array[CloudCell] = []
 		for cell in patch.cells:
 			if cell.rounds < 0:
@@ -1210,6 +1249,27 @@ func _age_clouds(grid: CloudGrid) -> void:
 				ran_out.append(cell)
 		if not ran_out.is_empty():
 			expire_cloud_cells(grid, patch, ran_out)
+
+
+## A round of a maintained cloud: its caster pays for it as for a
+## maintained status (FpDrainBehavior.keep_up, on the same clock: a round
+## is one of their 6 s turns), or it ends. A wall laying ground under
+## itself (Surface.lays_ground_under) lays it again before that runs
+## out, so it burns under the wall for as long as the wall stands.
+func _maintain(patch: CloudPatch) -> void:
+	var caster: Unit = patch.caster if is_instance_valid(patch.caster) else null
+	if not patch.surface.upkeep.keep_up(caster, patch.tally):
+		SystemLog.print("%s fades." % patch.surface.surface_name)
+		end_maintained(patch)
+		return
+	var surface: Surface = patch.surface
+	if not surface.lays_ground_under or not surface.leaves_behind or patch.cells.is_empty():
+		return
+	var held: int = int(patch.tally.get(FpDrainBehavior.COUNT, 0))
+	if held % maxi(surface.duration_rounds, 1) == 0:
+		var alive: bool = patch.visual != null and is_instance_valid(patch.visual)
+		var parent: Node = patch.visual.get_parent() if alive else WorldManager.spawn_parent()
+		_leave_behind(patch, patch.cells, parent, surface.duration_rounds)
 
 
 ## Takes cubes off the grid and out of patch's visual. Whoever was inside

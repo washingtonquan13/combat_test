@@ -115,6 +115,14 @@ func _validate_property(property: Dictionary) -> void:
 		StatDatabase.suggest_ids(property)
 
 
+## Its FpDrainBehavior when it is a maintained spell, else null.
+func upkeep() -> FpDrainBehavior:
+	for behavior in behaviors:
+		if behavior is FpDrainBehavior:
+			return behavior
+	return null
+
+
 func describe() -> String:
 	var lines: PackedStringArray = [status_name]
 	for behavior in behaviors:

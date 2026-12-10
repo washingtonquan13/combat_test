@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Ability" load_steps=13 format=3 uid="uid://c2d5yg20sskb7"]
+[gd_resource type="Resource" script_class="Ability" load_steps=15 format=3 uid="uid://c2d5yg20sskb7"]
 
 [ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="1_ability"]
 [ext_resource type="Script" uid="uid://dr8ikn7mlllm6" path="res://systems/ability_system/self_targeting.gd" id="2_targeting"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://wn5k5xf8n72l" path="res://systems/ability_system/status_behavior.gd" id="6_behavior"]
 [ext_resource type="Script" uid="uid://bgd2vy28ksd3v" path="res://systems/ability_system/stat_modifier_behavior.gd" id="7_statmod"]
 [ext_resource type="Texture2D" uid="uid://bhp5cjpuunhki" path="res://assets/ability_icon/shield_icon.png" id="8_icon"]
+[ext_resource type="Script" uid="uid://c6hxim0ueop5g" path="res://systems/ability_system/fp_drain_behavior.gd" id="9_upkeep"]
 
 [sub_resource type="Resource" id="Resource_statmod"]
 script = ExtResource("7_statmod")
@@ -16,13 +17,20 @@ amount = 3
 multiplier = 1.0
 metadata/_custom_type_script = "uid://bgd2vy28ksd3v"
 
+[sub_resource type="Resource" id="Resource_upkeep"]
+script = ExtResource("9_upkeep")
+fp_per_turn = 3
+every_seconds = 60
+metadata/_custom_type_script = "res://systems/ability_system/fp_drain_behavior.gd"
+
 [sub_resource type="Resource" id="Resource_status"]
 script = ExtResource("5_status")
 status_name = "Shielded"
+icon = ExtResource("8_icon")
 default_duration = 3
 stack_mode = 0
 max_stacks = 1
-behaviors = Array[ExtResource("6_behavior")]([SubResource("Resource_statmod")])
+behaviors = Array[ExtResource("6_behavior")]([SubResource("Resource_statmod"), SubResource("Resource_upkeep")])
 curable = true
 group = &""
 rank = 0

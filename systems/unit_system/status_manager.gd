@@ -133,8 +133,11 @@ func apply(effect: StatusEffect, caster: Unit = null) -> void:
 			StatusEffect.StackMode.IGNORE:
 				return
 			StatusEffect.StackMode.REFRESH:
+				# A recast refreshes the one copy: still one drain, now
+				# billed to whoever cast it last.
 				existing.turns_remaining = effect.default_duration
 				existing.caster = caster
+				existing.caster_path = NodePath()
 				existing.cast = caster != null
 				return
 			StatusEffect.StackMode.STACK:
@@ -224,6 +227,16 @@ func clear_temporary() -> void:
 	for status in active.duplicate():
 		if not status.permanent:
 			remove(status.effect)
+
+
+## The maintained spells on the member now (StatusEffect.upkeep): what
+## the portrait strips offer to end.
+func maintained() -> Array[ActiveStatus]:
+	var out: Array[ActiveStatus] = []
+	for status in active:
+		if not status.permanent and status.effect.upkeep() != null:
+			out.append(status)
+	return out
 
 
 ## What is on the member now and will wear off (the sheet's conditions):

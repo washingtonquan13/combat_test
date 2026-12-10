@@ -36,6 +36,9 @@ func run() -> void:
 	check("a walker in both is Searing alone",
 		target.has_status(wall.status_effects[0]) and not target.has_status(wall.leaves_behind.status_effects[0]))
 
+	# Maintained while its caster pays (Surface.upkeep); let go, it ages.
+	for patch in SurfaceManager._clouds_for(context).patches:
+		patch.caster = null
 	for _i in wall.duration_rounds:
 		SurfaceManager._age(SurfaceManager._clouds_for(context), SurfaceManager._grid_for(context))
 	var cell: SurfaceCell = SurfaceManager._grid_for(context).cell_under(Vector3.ZERO)

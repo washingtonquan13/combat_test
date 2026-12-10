@@ -6,10 +6,9 @@ extends StatusBehavior
 ## default_duration ticks down via the existing StatusManager machinery
 ## on the summon's own turns, completely unchanged — same reasoning as
 ## DamageOverTimeBehavior reusing on_turn_start rather than a new timer
-## system. on_remove fires for any removal (expiry, cure, replace), but
-## nothing in this project currently cures or replaces a summon's
-## tracking status, so in practice this only ever fires on natural
-## duration expiry.
+## system. on_remove fires for any removal: the duration running out,
+## or, for a maintained one (FpDrainBehavior), the summoner no longer
+## paying or ending it from a portrait (MaintainedSpell).
 
 func on_remove(unit: Unit, _active: ActiveStatus, _voluntary: bool = false) -> void:
 	unit.expire()

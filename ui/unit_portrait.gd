@@ -28,6 +28,9 @@ extends Button
 ##     edge, hidden unless set_speaking(true). Last child (drawn on top
 ##     of everything, OutlineFrame included) so neither the outline nor
 ##     the damage overlay can ever cover it up.
+## and, built in _ready for a live unit only, a MaintainedStrip along the
+## bottom edge just under SpeakingMarker: the maintained spells on this
+## unit and the ones it pays for, each ended from its right-click menu.
 ##
 ## Put one instance of this scene per unit inside an HBoxContainer (the
 ## initiative strip) or add directly to any Container (the party panel)
@@ -135,6 +138,9 @@ func _ready() -> void:
 		unit.healed.connect(func(_u, _amount): _update_overlay())
 		unit.died.connect(func(_u): _update_overlay())
 		_update_overlay()
+		var strip := MaintainedStrip.new(unit)
+		add_child(strip)
+		move_child(strip, speaking_marker.get_index())
 	elif data:
 		if data.portrait_texture:
 			portrait.texture = data.portrait_texture

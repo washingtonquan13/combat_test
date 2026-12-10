@@ -13,11 +13,20 @@ var visual: Node3D
 ## route round (SurfaceManager._sync_barrier).
 var barrier: StaticBody3D
 var context: WorldContext
+## Who keeps it up, for a maintained cloud (Surface.upkeep); null for one
+## that runs out on its own. With tally, the counts upkeep keeps.
+var caster: Unit
+var tally: Dictionary = {}
 
 
 func _init(p_surface: Surface, p_context: WorldContext) -> void:
 	surface = p_surface
 	context = p_context
+
+
+## Held up by its caster (Surface.upkeep): it doesn't age.
+func maintained() -> bool:
+	return surface.upkeep != null and caster != null
 
 
 func centroid(of: Array[CloudCell]) -> Vector3:

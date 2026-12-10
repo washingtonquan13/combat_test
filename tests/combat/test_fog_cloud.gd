@@ -49,9 +49,20 @@ func run() -> void:
 		await get_tree().process_frame
 	check("stepping out takes Blinded off", not target.has_status(blinded))
 
-	for _i in cloud.duration_rounds:
+	# Fog Cloud is maintained (Surface.upkeep): it outlasts its rounds
+	# while its caster pays, and goes when they can't.
+	var fp_before: int = archer.get_pool(StatIds.FP)
+	for _i in cloud.upkeep.every_turns():
 		SurfaceManager._on_quiet_round(context)
-	check("with no fight, it runs out after its rounds", SurfaceManager._clouds_for(context).is_empty())
+	check("maintained, it outlasts its rounds and bills its caster",
+		not SurfaceManager._clouds_for(context).is_empty()
+		and archer.get_pool(StatIds.FP) == fp_before - cloud.upkeep.fp_per_turn
+		and SurfaceManager.maintained_by(archer).size() == 1)
+	archer.spend_pool(StatIds.FP, archer.get_pool(StatIds.FP))
+	for _i in cloud.upkeep.every_turns():
+		SurfaceManager._on_quiet_round(context)
+	check("when its caster can't pay, it ends", SurfaceManager._clouds_for(context).is_empty())
+	archer.set_pool(StatIds.FP, fp_before)
 
 	var dark: Surface = (DARKNESS.effects[0] as SpawnSurfaceEffect).surface
 	target.global_position = Vector3(6.0, 0.0, 0.0)

@@ -42,6 +42,8 @@ Everything else is view state: the open tab, row caches and the selected slot.
   - SaveLoadPanel listens to SaveManager.load_finished (save_load_panel.gd:40, 146).
   - AreaLabel listens to WorldManager world_loading and world_focused and to GameMode.mode_changed (area_label.gd:27-29).
 
+- **Maintained strip** (ui/maintained_strip.gd, built by UnitPortrait._ready for a live unit, just under SpeakingMarker): a row of small rimmed icons along the portrait's bottom edge, one per `MaintainedSpell.of_unit(unit)`: maintained statuses on the unit, statuses it pays for on others, clouds it holds (statuses.md, surfaces.md). Tooltip: name, "On X" or "Cast by Y", cost, "Right-click to end". Right-click opens a PopupMenu with "End <spell>" when the player commands the payer. Left click falls through to the portrait (icons are MOUSE_FILTER_PASS). It polls every 0.25 s and rebuilds only when the list changes, because what a caster pays for lives on other units and on the ground and no one signal covers it. A spell missing an icon shows its first letter. Other (non-maintained) statuses still have no portrait icon.
+
 ## Depends on
 Writes that go from a screen straight into a system:
 - The PartyOverview debug grant writes the shown Character's abilities (`_shown.add_ability`). Under it, "Advantages (debug)" (2026-12-09, built in code by `_build_debug_advantages`) lists every advantage in `data/advantages` with the shown member's level; + and - step it through `UnitAdvantages.set_level` (0 removes it and the abilities it granted).

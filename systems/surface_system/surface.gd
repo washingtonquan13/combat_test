@@ -39,6 +39,15 @@ enum Element { NONE, FIRE, COLD, WATER, LIGHTNING, SHADOW }
 ## by), it never ages, and clearing the ground leaves it. Laid at load by
 ## SurfaceManager.lay_fixed. Give it duration_rounds -1.
 @export var fixed: bool = false
+## A maintained spell's cloud (Darkness, Fog Cloud, the walls): a cast
+## by a unit then never runs out, and stands for as long as its caster
+## pays this upkeep, billed once a round the way FpDrainBehavior bills
+## for a maintained status (its keep_up). It goes all at once when they
+## can't pay, are gone, dead or Downed, or end it from their portrait
+## (MaintainedSpell). A cloud only; null for one that just runs out.
+@export var upkeep: FpDrainBehavior
+## Shown on the caster's portrait while they maintain it (upkeep).
+@export var icon: Texture2D
 
 enum Shape {
 	DISC,   ## spilled over the ground's SurfaceGrid cells within the radius, merging with its own kind (Grease)

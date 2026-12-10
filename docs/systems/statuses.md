@@ -62,7 +62,25 @@ A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` s
 - **How often**: each spell's own status sets `every_seconds` (6 = every turn, 60 = every minute, 3600 = every hour), rounded to whole 6 s turns. Turns are fight turns or RoundClock's quiet rounds (combat.md), counted in `ActiveStatus.tally["maintain_turns"]`.
 - **Cost**: `fp_per_turn` FP per charge, times stacks.
 - **Ends** (with `voluntary` false, so a flier falls) when the caster can't pay, or is gone, dead or Downed.
-- Not built: dropping a maintained spell by hand, and which abilities are maintained beyond Flying and Invisibility (set per spell as they are made).
+- **One copy per target**: recasting refreshes the target's copy (REFRESH) and does not add a second drain; the copy is billed to whoever cast it last (`StatusManager.apply` resets `caster_path`). No limit on how many a caster holds and no cost beyond the FP.
+- **Ending by hand** (`MaintainedSpell`, `systems/ability_system/maintained_spell.gd`): right-click its icon on a portrait, then End. Free, no action, on or off anyone's turn, in or out of a fight. Allowed when the player commands whoever pays (`Unit.is_player_controlled`, not `is_commandable`, which is false off-turn in a fight). Goes through `Unit.remove_status`, so a flier still lands and takes the fall. The portrait strip (ui.md) shows maintained spells on a unit and those the unit pays for elsewhere, read from live statuses and clouds each time (no stored list), so it survives a load wherever the status does (the caster is saved by path).
+- **Maintained clouds**: a `Surface.upkeep` (an FpDrainBehavior) makes a cast cloud last while its caster pays, on the same clock and through the same `FpDrainBehavior.keep_up` (surfaces.md).
+
+| Spell | Status / surface | Cost | Every | Source (GURPS Magic) |
+|---|---|---|---|---|
+| Fly | Flying | 1 FP | turn (6 s) | kept as built |
+| Invisibility | Invisible | 3 FP | minute | kept as built (Invisibility: 3 to maintain) |
+| Enlarge Person | Enlarged | 2 FP | hour | Enlarge: 2 per +1 SM, same to maintain, 1 hour |
+| Reduce Person | Reduced | 2 FP | hour | Shrink Other: 2 per -1 SM, same to maintain, 1 hour |
+| Shield | Shielded (inline in shield.tres) | 3 FP | minute | Shield: 2 x DB, half to maintain, 1 minute; DR +3 read as DB 3, so 6 to cast, 3 to maintain |
+| Summon Spirit | Summoned (summon_duration.tres) | 10 FP | minute | Summon Spirit: 20 to cast, 10 to maintain, 1 minute. That spell only asks a spirit questions; 10 is likely too dear for a fighting summon |
+| Summon Giant Spider | Summoned Beast (summoned_beast.tres, new; the spider used to stay for good) | 2 FP | minute | Beast-Summoning: 3 to cast, 2 to maintain, 1 minute |
+| Darkness | Darkness cloud | 5 FP | minute | Darkness: Area, maintain base 1 x radius in yards; 5 m is about 5.5 yd, rounded down |
+| Fog Cloud | Fog Cloud cloud | 5 FP | minute | Fog: Area, base 2, half to maintain, x 5 yd |
+| Wall of Fire | Wall of Fire wall | 1 FP | minute | none in GURPS Magic; 1 FP a minute default |
+| Wall of Water | Wall of Water wall | 1 FP | minute | none in GURPS Magic; 1 FP a minute default |
+
+- Not maintained, on purpose: Bless, Weaken, Web, Grease, Sleep Dart and every instant spell. Cling is not a spell: it is the Clinging advantage's toggle (`cling.tres`, `while_on` via `add_permanent`, no caster), already ended from the hotbar, so it has no upkeep.
 
 ## Lifecycle
 - Definitions are loaded with their owning .tres (inline ones only exist once the owning ability .tres is loaded).
@@ -77,7 +95,7 @@ A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` s
 | 2 | StatusEffect has no id field; only `status_name` (display) and path | `status_effect.gd:8` | CONFIRMED (part of the "no stable ids" family); review 11-15: still open, see U3 |
 | 3 | Loaded statuses with `StatModifierBehavior` (Shielded +3 DR, Weakened -2 DR) are restored in `active` but never re-registered with Unit's stat modifiers, so the stat effect is lost after load; removal later calls `unregister` for something never registered | `status_manager.gd:53-61` vs `:83-84,103-104`; `unit.gd:1345-1350` | FIXED (status_manager.gd:82), confirmed by review 11-15; `on_apply` still skipped on load, see U4 |
 | 4 | Statuses never tick out of combat; only `Encounter` calls `tick_statuses` | `encounter.gd:488`; `unit.gd:1147`; `status_manager.gd:129` | FIXED 12-04: RoundClock gives units outside a fight a turn every 6 s (combat.md "Time outside a fight") |
-| 5 | `DespawnOnExpire` / `ForceLandOnExpire` run on any removal, not only expiry (a future Cure of Summoned would despawn the summon) | `despawn_on_expire_behavior.gd:14-15`; `summon_duration.tres` lacks `curable=false` | NEW |
+| 5 | `DespawnOnExpire` / `ForceLandOnExpire` run on any removal, not only expiry (a future Cure of Summoned would despawn the summon) | `despawn_on_expire_behavior.gd:14-15`; `summon_duration.tres` lacks `curable=false` | NEW; 12-09: summons are maintained now, and the summoner not paying or ending it by hand (MaintainedSpell) despawns it through this on purpose; a Cure still would too |
 | 6 | `downed.tres` has no `uid=` in its header (other 4 do); it is only referenced by path (`unit_combat.gd:609`) | `data/statuses/downed.tres:1` | NEW (minor); review 11-15: still open |
 | 7 | `StatModifierBehavior` ignores stacks | `status_manager.gd:83-84` | NEW (latent; no STACK data); review 11-15: still open, see U14 |
 | 8 | A permanent status that travels on a Character keeps its stat modifiers, but its `on_apply` does not re-run against the new body after `adopt_character`; a body-side effect it set up (none today) would be missing after travel | `status_manager.gd` `clear_temporary`, `unit.gd` `adopt_character` | KNOWN LIMIT (character-split 3b) |
