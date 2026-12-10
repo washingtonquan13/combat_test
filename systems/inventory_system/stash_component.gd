@@ -23,19 +23,28 @@ extends Node
 ## area's level (AreaDefinition.level). 0 for a stash with only what was
 ## placed in it by hand.
 @export var loot_rolls: int = 0
+## Authored items put in on the same first open, before any rolls: one
+## copy of each, so a crate can hold a particular book or note.
+@export var contents: Array[ItemDefinition] = []
 @onready var inventory: Inventory = $Inventory
 
-## Whether the first-open roll has happened — saved, so a reload doesn't
+## Whether the first-open fill has happened — saved, so a reload doesn't
 ## refill a looted chest.
 var _rolled: bool = false
 
 
-## The first-open roll (loot_rolls). Called by StashManager.open_stash.
+## The first-open fill: `contents`, then the loot_rolls. Called by
+## StashManager.open_stash (and on breaking or picking up the container).
 ## Whatever doesn't fit is lost, as it would be in a full chest.
 func roll_loot() -> void:
-	if _rolled or loot_rolls <= 0:
+	if _rolled or (loot_rolls <= 0 and contents.is_empty()):
 		return
 	_rolled = true
+	for definition in contents:
+		if definition:
+			put(ItemInstance.new(definition))
+	if loot_rolls <= 0:
+		return
 	var area: AreaDefinition = WorldManager.current_area()
 	var rng := RandomNumberGenerator.new()
 	for item in LootRoller.roll_many(area.level if area else 1, loot_rolls, rng):
