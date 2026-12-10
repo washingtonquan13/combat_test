@@ -9,7 +9,9 @@ extends Node3D
 ## theft), the cell door (JailDoor) locks, and the owners' warnings and
 ## searches are forgotten. After SENTENCE_ROUNDS rounds the door unlocks
 ## and swings open. Picking its lock gets them out sooner, at no cost.
-## Nothing here is saved: a load mid-sentence finds the door open.
+## Saved with the area (save_state): who is serving, the time left, and
+## the door; party bodies come back at the area's spawn point, so a loaded
+## prisoner is put back in the Cell when their body turns up.
 ## docs/systems/crime.md.
 
 const GROUP := &"jails"
@@ -22,6 +24,8 @@ const GUARD_REACH: float = 40.0
 @export var owner_ids: Array[StringName] = []
 ## The units (persistent_id) who keep order for those owners.
 @export var guard_ids: Array[StringName] = []
+## Its key in the area's saved state (WorldManager._capture_area_state).
+@export var persistent_id: StringName = &"jail"
 
 @onready var cell: Marker3D = $Cell
 @onready var door: JailDoor = $CellDoor
@@ -30,10 +34,19 @@ const GUARD_REACH: float = 40.0
 ## The one serving a sentence here, and the seconds left.
 var prisoner: Unit
 var _left: float = 0.0
+## A loaded prisoner whose body isn't in the world yet (load_state).
+var _waiting_for: StringName = &""
+## The door as loaded, applied in _ready when loaded before the tree.
+var _loaded_door: Dictionary = {}
 
 
 func _init() -> void:
 	add_to_group(GROUP)
+
+
+func _ready() -> void:
+	if not _loaded_door.is_empty():
+		door.restore(_loaded_door.open, _loaded_door.locked)
 
 
 ## The jail that punishes crimes against owner_id in `near`'s world.
@@ -97,6 +110,8 @@ func _lock_up(criminal: Unit) -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if _waiting_for != &"":
+		_take_back()
 	if not is_instance_valid(prisoner):
 		return
 	if not prisoner.is_alive() or door.is_open:
@@ -117,7 +132,39 @@ func serve_out() -> void:
 
 
 func seconds_left() -> float:
-	return _left if is_instance_valid(prisoner) else 0.0
+	return _left if is_instance_valid(prisoner) or _waiting_for != &"" else 0.0
+
+
+func save_state() -> Dictionary:
+	var lock := Lock.find_on(door)
+	var state := {"door_open": door.is_open, "door_locked": lock != null and lock.locked}
+	var id: StringName = prisoner.persistent_id if is_instance_valid(prisoner) else _waiting_for
+	if id != &"":
+		state["prisoner"] = String(id)
+		state["left"] = _left
+	return state
+
+
+## Applied before the area enters the tree on a load (then the door waits
+## for _ready), or live.
+func load_state(state: Dictionary) -> void:
+	_loaded_door = {"open": bool(state.get("door_open", true)), "locked": bool(state.get("door_locked", false))}
+	if is_node_ready():
+		door.restore(_loaded_door.open, _loaded_door.locked)
+	prisoner = null
+	_waiting_for = StringName(state.get("prisoner", ""))
+	_left = float(state.get("left", 0.0))
+
+
+## The loaded prisoner, once their body is in this world: back in the cell.
+func _take_back() -> void:
+	var unit: Unit = Owned.unit_with_id(get_tree(), _waiting_for)
+	if not is_instance_valid(unit) or unit.get_world_3d() != get_world_3d() or not unit.is_alive():
+		return
+	_waiting_for = &""
+	unit.stop_moving()
+	_put(unit, cell)
+	prisoner = unit
 
 
 func _put(unit: Unit, at: Node3D) -> void:

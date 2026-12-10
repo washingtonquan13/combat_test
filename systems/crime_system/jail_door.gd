@@ -7,7 +7,7 @@ extends InteractableProp
 ## by the sentence ending (Jail) or by the prisoner picking it
 ## (PickLockInteraction: the door owns nothing, so picking it is no
 ## crime). Like SlidingDoor it re-bakes the nav grid over its swing each
-## time it moves. Not saved: a load finds it as authored, open.
+## time it moves. Saved by its Jail (Jail.save_state), which calls restore.
 ## docs/systems/crime.md.
 
 ## The opening the leaf fills (width, height).
@@ -39,6 +39,18 @@ func shut_and_lock() -> void:
 		lock.locked = true
 		lock.jammed = false
 	_swing(false)
+
+
+## As loaded: snapped, no swing.
+func restore(opened: bool, locked: bool) -> void:
+	if _tween:
+		_tween.kill()
+	is_open = opened
+	var lock := Lock.find_on(self)
+	if lock:
+		lock.locked = locked
+	rotation.y = _angle(opened)
+	_rebake()
 
 
 func open() -> void:

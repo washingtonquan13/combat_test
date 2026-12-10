@@ -201,6 +201,7 @@ func _a_guard_comes_and_jails_the_thief() -> void:
 	var guard: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(6.0, 0.0, 0.0))
 	owner.persistent_id = OWNER
 	guard.persistent_id = &"crime_test_guard"
+	thief.persistent_id = &"crime_test_thief"
 	owner.look_at(thief.global_position, Vector3.UP, true)
 	PartyManager.add_member(thief)
 	var jail: Jail = load("res://systems/crime_system/jail_cell.tscn").instantiate()
@@ -247,6 +248,27 @@ func _a_guard_comes_and_jails_the_thief() -> void:
 			"prisoner %s open %s dist %.2f kept %s" % [jail.prisoner, jail.door.is_open,
 			thief.global_position.distance_to(jail.cell.global_position),
 			PartyManager.inventory.has_instance(cup)])
+	# A save and load mid-sentence: the area is rebuilt from its saved
+	# state before it enters the tree, and the party comes back elsewhere.
+	var saved: Dictionary = jail.save_state()
+	var spot: Vector3 = jail.global_position
+	jail.free()
+	thief.global_position = Vector3.ZERO
+	jail = load("res://systems/crime_system/jail_cell.tscn").instantiate()
+	jail.owner_ids = [OWNER]
+	jail.guard_ids = [guard.persistent_id]
+	jail.load_state(saved)
+	owner.get_parent().add_child(jail)
+	jail.global_position = spot
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var lock := Lock.find_on(jail.door)
+	check("a load mid-sentence keeps the prisoner in a locked cell, time still to serve",
+			jail.prisoner == thief and not jail.door.is_open and lock.locked
+			and thief.global_position.distance_to(jail.cell.global_position) < 1.5
+			and jail.seconds_left() > 0.0,
+			"saved %s prisoner %s open %s locked %s dist %.2f" % [saved, jail.prisoner, jail.door.is_open,
+			lock.locked, thief.global_position.distance_to(jail.cell.global_position)])
 	jail._left = 0.0
 	await get_tree().physics_frame
 	await get_tree().physics_frame
