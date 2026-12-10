@@ -7,7 +7,7 @@
 import bpy, bmesh, math
 
 PAGE_W, PAGE_D = 0.2, 0.28
-GUTTER_H, GUTTER_W = 0.012, 0.03     # block thickness, width of the dip
+GUTTER_H, GUTTER_W = 0.012, 0.045     # block thickness, width of the dip
 COVER_T, MARGIN = 0.004, 0.012
 OUT = bpy.path.abspath("//") or ""
 OUT = r"C:/Godot Projects/combat_test/assets/props/book/open_book.glb"
@@ -27,7 +27,7 @@ leather = mat("Leather", (0.2, 0.07, 0.03), 0.65)
 
 def profile(s):  # block top height at distance s from the spine
     t = min(abs(s) / GUTTER_W, 1.0)
-    return GUTTER_H * (1.0 - (1.0 - t) ** 2)
+    return GUTTER_H * (1.0 - (1.0 - t) ** 3)
 
 def page_block(side):
     bm = bmesh.new()

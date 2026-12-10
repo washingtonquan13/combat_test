@@ -18,9 +18,12 @@ uniform float rest_lift = 0.0015;  // keeps the flat page off the one below
 // builds the same curve): full height past gutter_width, 0 at the spine.
 uniform float gutter_height = 0.012;      // block under the page at progress 0
 uniform float gutter_height_end = 0.012;  // ...and at progress 1
-uniform float gutter_width = 0.03;
+uniform float gutter_width = 0.045;
+uniform float crease_dark = 0.55;  // how dark the paper gets right at the spine
 
 varying float v_shade;
+varying float v_s;
+varying float v_lying;
 
 void vertex() {
 	float s = clamp(VERTEX.x, 0.0, page_size.x);
@@ -42,8 +45,19 @@ void vertex() {
 	float t = min(s / gutter_width, 1.0);
 	float lying = 1.0 - sin(turn);  // 1 flat on either side, 0 upright
 	float gh = mix(gutter_height, gutter_height_end, progress);
-	VERTEX.y = p.y + (gh * (1.0 - (1.0 - t) * (1.0 - t)) + rest_lift) * lying;
-	NORMAL = vec3(-sin(a), cos(a), 0.0);
+	// Page rises steeply out of the binding and rolls over flat (cubic):
+	// the same curve make_book.py gives the page blocks.
+	float u = 1.0 - t;
+	VERTEX.y = p.y + (gh * (1.0 - u * u * u) + rest_lift) * lying;
+	vec3 curl_n = vec3(-sin(a), cos(a), 0.0);
+	// Lying flat, the normal follows the gutter slope (x flips on the left).
+	float slope = s < gutter_width ? gh * 3.0 * u * u / gutter_width : 0.0;
+	// Written in the page's own frame: a page lying on the left shows its
+	// back face, whose normal Godot flips, so flip it here first.
+	vec3 lie_n = normalize(vec3(-slope * sign(cos(turn)), 1.0, 0.0)) * sign(cos(turn));
+	NORMAL = normalize(mix(curl_n, lie_n, lying));
+	v_s = s;
+	v_lying = lying;
 	v_shade = 1.0 - 0.25 * sin(turn);
 }
 
@@ -62,6 +76,9 @@ void fragment() {
 	float age = 1.0 - smoothstep(0.0, 0.12, min(e.x * 1.4, e.y));
 	c *= 0.97 + 0.04 * fib;
 	c = mix(c, c * vec3(0.92, 0.82, 0.62), age * 0.6);
+	// The binding swallows light: paper darkens into the crease.
+	float crease = mix(crease_dark, 1.0, smoothstep(0.0, gutter_width * 0.7, v_s));
+	c *= mix(1.0, crease, v_lying);
 	ALBEDO = c * v_shade;
 	ROUGHNESS = 0.9;
 }
