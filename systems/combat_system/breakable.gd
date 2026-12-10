@@ -349,6 +349,8 @@ func _drop_contents(_parent: Node, was: AABB) -> void:
 		items = _forced_open(items)
 	var world: Node = WorldManager.world_of(p)
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	# What falls out of an owned container is still its owner's.
+	var whose := Owned.owner_of(p)
 	var middle := Vector3(was.get_center().x, was.position.y, was.get_center().z)
 	var turn: float = randf() * TAU
 	for i in items.size():
@@ -363,6 +365,8 @@ func _drop_contents(_parent: Node, was: AABB) -> void:
 		if not hit.is_empty() and not hit.collider is Unit:
 			at.y = hit.position.y
 		stash.inventory.get_container().remove(items[i])
+		if whose != &"" and items[i].owner_id == &"":
+			items[i].owner_id = whose
 		if items[i].carried:
 			items[i].carried.put_down(world, at)
 		else:

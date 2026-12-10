@@ -80,6 +80,13 @@ var gear_data: GearItem:
 ## bag (Carried); its name and size in cells then come from there.
 var carried: Carried = null
 
+## Whose this copy is while it lies in the world, by persistent_id (see
+## Owned): taking it is a crime. Cleared once it is taken.
+var owner_id: StringName = &""
+## Whose it was when the party took it without leave (CrimeManager): the
+## tooltip's "Stolen" line. Kept for good, as BG3 keeps its tag.
+var stolen_from: StringName = &""
+
 
 func _init(item_definition: ItemDefinition = null, stack: int = 1) -> void:
 	definition = item_definition
@@ -316,6 +323,10 @@ func to_dict() -> Dictionary:
 		entry["runes"] = runes.map(func(r): return r.id)
 	if carried:
 		entry["carried"] = carried.to_dict()
+	if owner_id != &"":
+		entry["owner"] = owner_id
+	if stolen_from != &"":
+		entry["stolen_from"] = stolen_from
 	return entry
 
 
@@ -345,6 +356,8 @@ static func from_dict(entry: Variant) -> ItemInstance:
 			item.runes.append(rune)
 	if entry.has("carried"):
 		item.carried = Carried.from_dict(entry["carried"])
+	item.owner_id = StringName(entry.get("owner", &""))
+	item.stolen_from = StringName(entry.get("stolen_from", &""))
 	return item
 
 
@@ -360,6 +373,8 @@ func copy() -> ItemInstance:
 	twin.sockets = sockets
 	twin.runes = runes.duplicate()
 	twin._shots_left = _shots_left
+	twin.owner_id = owner_id
+	twin.stolen_from = stolen_from
 	if carried:
 		twin.carried = Carried.from_dict(carried.to_dict())
 	return twin

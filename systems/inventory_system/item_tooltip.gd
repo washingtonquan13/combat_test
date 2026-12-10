@@ -5,7 +5,8 @@ extends PanelContainer
 ## it (the one place an equipped item's sockets show), what kind of item
 ## it is and its item level, then one line per attack row and stat
 ## modifier, its affixes or unique (or "Unidentified"), socket count and
-## rune. The layout is the scene's; this only fills it.
+## rune, and "Stolen" on a copy the party took without leave. The
+## layout is the scene's; this only fills it.
 
 @onready var _name: Label = %Name
 @onready var _kind: Label = %Kind
@@ -18,6 +19,7 @@ extends PanelContainer
 ## is hovered in.
 const ART_CELL := 64.0
 const AFFIX_COLOR := Color(0.55, 0.65, 1.0)
+const STOLEN_COLOR := Color(0.9, 0.3, 0.3)
 
 
 func show_item(item: ItemInstance) -> void:
@@ -33,6 +35,9 @@ func show_item(item: ItemInstance) -> void:
 		_kind.text = "%s — %s" % [item.definition.item_name, _kind.text]
 	if item.gear_data:
 		_kind.text += "  ·  Item level %d" % item.item_level
+	# BG3's tag: taken without leave, and so it stays.
+	if item.stolen_from != &"":
+		_add("Stolen", STOLEN_COLOR)
 	for row in item.attacks():
 		var line := "%s: %s" % [row.label, row.describe_damage()]
 		if row.to_hit_bonus != 0:

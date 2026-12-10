@@ -30,6 +30,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Rest (inn, camp, supplies) | [rest.md](rest.md) | 4 | 2 |
 | | Inventory, stash, currency | [inventory.md](inventory.md) | 11 | 11 |
 | | Shop (merchants, trade screen) | [shop.md](shop.md) | 3 (11-30) | — |
+| | Crime (ownership, theft, witnesses) | [crime.md](crime.md) | 1 (12-10) | — |
 | | Factions, flags, quests | [factions_flags_quests.md](factions_flags_quests.md) | 9 | 4 |
 | | Character creation | [character_creation.md](character_creation.md) | 6 | 6 |
 | **Narrative** | Dialogue & negotiation | [dialogue.md](dialogue.md) | 11 | 14 |

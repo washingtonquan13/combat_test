@@ -340,6 +340,10 @@ static func _leave_now(unit: Unit) -> void:
 	unit.get_parent().add_child(corpse)
 	corpse.global_position = unit.global_position
 	corpse._remember_source(unit)
+	# Whose the body is (Owned on the unit): disturbing it is a crime.
+	var owned := Owned.find_on(unit)
+	if owned and owned.owner_id != &"":
+		Owned.set_owner_of(corpse, owned.owner_id)
 	if body:
 		corpse._take_body(unit, body)
 	# A body opens like a crate whether or not it dropped anything.
@@ -497,6 +501,9 @@ func _record(world: Node) -> Dictionary:
 	var stash := _stash()
 	if stash:
 		entry["stash"] = stash.save_state()
+	var whose := Owned.owner_of(self)
+	if whose != &"":
+		entry["owner"] = whose
 	return entry
 
 
@@ -523,6 +530,7 @@ func _rebuild(entry: Dictionary) -> void:
 	_wearing = (entry.get("wearing", []) as Array).duplicate()
 	body_weight_lb = float(entry.get("weight", 0.0))
 	size_modifier = int(entry.get("sm", 0))
+	Owned.set_owner_of(self, StringName(entry.get("owner", &"")))
 	var body: CharacterModel = _make_body() if entry.get("body") is Transform3D else null
 	if body:
 		_body = body

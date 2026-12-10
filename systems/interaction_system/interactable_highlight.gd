@@ -26,6 +26,9 @@ extends Node3D
 ## Sits under Indicators in MainRoot.tscn, so WorldManager carries it into
 ## whichever world the player is looking at.
 ##
+## A thing someone outside the party owns (Owned.forbidden) lights red
+## instead, outline and label both (BG3): taking it is a crime.
+##
 ## The labels are clickable (BG3): left-click one to interact with its
 ## thing as a left-click on the thing would, right-click for its menu
 ## (_on_label_input, ClickRouter.click_label). A hovered label turns white.
@@ -38,6 +41,9 @@ const LABEL_GAP := 6.0
 const ABOVE := 0.15
 const LABEL_COLOR := Color(1.0, 0.93, 0.75)
 const LABEL_HOVER := Color(1.0, 1.0, 1.0)
+## Someone else's (Owned.forbidden).
+const OWNED_COLOR := Color(0.95, 0.22, 0.18)
+const OWNED_LABEL_COLOR := Color(1.0, 0.62, 0.58)
 
 ## The interactables lit now.
 var shown: Array[Node3D] = []
@@ -135,9 +141,12 @@ static func label_of(node: Node) -> String:
 
 func _show(nodes: Array[Node3D]) -> void:
 	var wanted: Dictionary = {}
+	var colors: Dictionary = {}
 	for node in nodes:
+		var color := OWNED_COLOR if Owned.forbidden(node) else COLOR
 		for mesh in _meshes(node):
 			wanted[mesh.get_instance_id()] = mesh
+			colors[mesh.get_instance_id()] = color
 	for id in _lit.keys():
 		if wanted.has(id):
 			continue
@@ -148,7 +157,7 @@ func _show(nodes: Array[Node3D]) -> void:
 		if not is_instance_valid(lit):
 			continue
 		var mesh: MeshInstance3D = lit
-		if mesh.get_instance_shader_parameter(UnitOutline.PARAMETER) == COLOR:
+		if mesh.get_instance_shader_parameter(UnitOutline.PARAMETER) in [COLOR, OWNED_COLOR]:
 			UnitOutline.unmark(mesh)
 	for id in wanted:
 		if _lit.has(id):
@@ -156,7 +165,7 @@ func _show(nodes: Array[Node3D]) -> void:
 		var mesh: MeshInstance3D = wanted[id]
 		if UnitOutline.is_marked(mesh):
 			continue
-		if UnitOutline.mark(mesh, COLOR, UnitOutline.covers_whole(mesh)):
+		if UnitOutline.mark(mesh, colors[id], UnitOutline.covers_whole(mesh)):
 			_lit[id] = mesh
 	for node in _labels.keys():
 		if not is_instance_valid(node) or not nodes.has(node):
@@ -177,10 +186,11 @@ func _new_label(text: String, node: Node3D) -> Label:
 	# screen up) goes on to the world under the label as if it weren't there.
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.add_theme_font_size_override(&"font_size", 14)
-	label.add_theme_color_override(&"font_color", LABEL_COLOR)
+	var color := OWNED_LABEL_COLOR if Owned.forbidden(node) else LABEL_COLOR
+	label.add_theme_color_override(&"font_color", color)
 	label.gui_input.connect(_on_label_input.bind(label, node))
 	label.mouse_entered.connect(label.add_theme_color_override.bind(&"font_color", LABEL_HOVER))
-	label.mouse_exited.connect(label.add_theme_color_override.bind(&"font_color", LABEL_COLOR))
+	label.mouse_exited.connect(label.add_theme_color_override.bind(&"font_color", color))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.04, 0.03, 0.75)
 	box.set_content_margin_all(3.0)

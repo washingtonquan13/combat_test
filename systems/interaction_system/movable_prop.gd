@@ -643,6 +643,9 @@ func save_state() -> Dictionary:
 	var lock := Lock.find_on(self)
 	if lock:
 		state["lock"] = lock.save_state()
+	var owned := Owned.find_on(self)
+	if owned:
+		state["owner"] = owned.save_state()
 	return state
 
 
@@ -667,6 +670,9 @@ func load_state(state: Dictionary) -> void:
 	var lock := Lock.find_on(self)
 	if lock and state.get("lock") is Dictionary:
 		lock.load_state(state["lock"])
+	var owned := Owned.find_on(self)
+	if owned and state.get("owner") is Dictionary:
+		owned.load_state(state["owner"])
 
 
 ## Where a throw from `from` to `to` is at t (0..1 of launch_time): the

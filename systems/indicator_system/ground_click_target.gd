@@ -1363,7 +1363,11 @@ func _cursor_shape(current: PlayerIntent) -> Input.CursorShape:
 	match answer.verb:
 		&"use":
 			return Input.CURSOR_CROSS
-		&"interact", &"talk":
+		&"interact":
+			if cursor.interactable and Owned.forbidden(cursor.interactable):
+				return ClickFeedback.STEAL_CURSOR
+			return Input.CURSOR_POINTING_HAND
+		&"talk":
 			return Input.CURSOR_POINTING_HAND
 	return Input.CURSOR_ARROW
 

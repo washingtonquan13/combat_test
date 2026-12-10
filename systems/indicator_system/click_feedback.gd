@@ -50,6 +50,13 @@ extends Node3D
 
 ## Ring diameter at the start of the marker, in metres, and the fraction
 ## of it the ring shrinks to as it fades.
+## BG3's red hand over something someone else owns (Owned.forbidden).
+## Godot has no such shape, so it is drawn and put on an OS shape nothing
+## else here uses.
+const STEAL_CURSOR := Input.CURSOR_HELP
+const STEAL_HAND := "res://ui/cursors/steal_hand.svg"
+const STEAL_HOTSPOT := Vector2(11, 3)
+
 const MARKER_SIZE: float = 0.9
 const MARKER_END_SCALE: float = 0.35
 const MARKER_SECONDS: float = 0.5
@@ -91,6 +98,7 @@ var _hold_clock: float = 0.0
 
 
 func _ready() -> void:
+	Input.set_custom_mouse_cursor(load(STEAL_HAND), STEAL_CURSOR, STEAL_HOTSPOT)
 	_confirm_player = _make_player(confirm_sound if confirm_sound else _tick(1500.0, 1150.0, 0.04, 0.35, 120.0), confirm_volume_db)
 	_refuse_player = _make_player(refuse_sound if refuse_sound else _tick(280.0, 190.0, 0.14, 0.4, 35.0), refuse_volume_db)
 
