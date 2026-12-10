@@ -120,14 +120,15 @@ const BODY_SIZE := 19
 var _fonts := {}
 
 
-## A serif from the system for the proof of concept. A shipped build
-## bundles its own (an OFL face such as EB Garamond).
+## EB Garamond (SIL OFL, licence beside the font). A variable font: the
+## bold is the same file at a heavier weight.
 func _font(style: String) -> Font:
 	if not _fonts.has(style):
-		var f := SystemFont.new()
-		f.font_names = PackedStringArray(["Garamond", "Book Antiqua", "Palatino Linotype", "Georgia", "serif"])
-		f.font_italic = style == "italic"
-		f.font_weight = 600 if style == "bold" else 400
+		var base: FontFile = load("res://assets/fonts/eb_garamond/EBGaramond-Italic.ttf"
+			if style == "italic" else "res://assets/fonts/eb_garamond/EBGaramond.ttf")
+		var f := FontVariation.new()
+		f.base_font = base
+		f.variation_opentype = {"wght": 600 if style == "bold" else 400}
 		_fonts[style] = f
 	return _fonts[style]
 
