@@ -12,10 +12,10 @@ extends PlayerIntent
 ##      a physics-picked _on_input_event, which is why it needed its own
 ##      copy of the "is a conversation running" guard and its own copy of
 ##      the acting-unit rules;
-##   2. any other interactable — its click_interaction, if it has one (a
-##      GroundItem: pick it up, walking over first). Otherwise nothing,
-##      and the click is NOT consumed (an InteractableProp has no
-##      left-click verb; right-click opens its menu);
+##   2. any other interactable — the verb of its that is marked on_click
+##      (InteractionOption.on_click_of; Pick up: walking over first).
+##      Otherwise nothing, and the click is NOT consumed (right-click
+##      opens its menu);
 ##   3. ground — a move order.
 ##
 ## Right-click: the context menu for whatever is under the cursor. Empty
@@ -35,14 +35,12 @@ func handle_left_click(router, cursor: Cursor) -> bool:
 	return router.command_move(cursor.move_point())
 
 
-## Left-click priority 2 for target: its click_interaction, run for the
+## Left-click priority 2 for target: its on_click verb, run for the
 ## active unit (walking up first). Also what a click on its Alt label does
 ## (ClickRouter.click_label).
 func click_interactable(target: Node) -> bool:
 	var actor: Unit = PlayerInteractionState.get_active_unit()
-	if actor == null or not target.has_method("click_interaction"):
-		return false
-	var option: InteractionOption = target.click_interaction(actor)
+	var option: InteractionOption = InteractionOption.on_click_of(target, actor)
 	if option == null:
 		return false
 	InteractionApproach.run(option, actor, target)

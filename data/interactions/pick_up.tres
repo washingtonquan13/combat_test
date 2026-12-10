@@ -6,3 +6,4 @@
 script = ExtResource("1_pick_up")
 label = "Pick up"
 reach = 1.5
+on_click = true

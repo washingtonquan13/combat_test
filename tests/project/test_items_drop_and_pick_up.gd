@@ -31,7 +31,7 @@ func run() -> void:
 	var world: Node = ground.get_parent()
 	var gap: Vector3 = ground.global_position - _ada.global_position
 	check("a dropped item lies by the feet", Vector2(gap.x, gap.z).length() < 1.0 and absf(gap.y) < 0.1, str(gap))
-	check("it can be picked up from there", ground.click_interaction(_ada) != null)
+	check("it can be picked up from there", InteractionOption.on_click_of(ground, _ada) is PickUpInteraction)
 	check("and is named for the highlight", ground.get_display_name() == sword.display_name(), ground.get_display_name())
 	ground.global_position = Vector3(8, 0, 0)
 	GroundItem.PICK_UP.execute(_ada, ground)
@@ -70,7 +70,7 @@ func run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	check("it lands there, turned by the wheel", lying.global_position.is_equal_approx(Vector3(-1, 0, 1))
 			and is_equal_approx(lying.rotation.y, 2.0 * PropDrag.TURN_STEP), "%s %s" % [lying.global_position, lying.rotation.y])
-	check("and can still be picked up", lying.click_interaction(_ada) != null)
+	check("and can still be picked up", InteractionOption.on_click_of(lying, _ada) is PickUpInteraction)
 	drag.free()
 	_clear_ground(world)
 	await get_tree().process_frame

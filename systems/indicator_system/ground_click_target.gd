@@ -1376,7 +1376,7 @@ func _cursor_shape(current: PlayerIntent) -> Input.CursorShape:
 ## owns the screen (locked), a blocking screen is open, or the mouse is
 ## over UI.
 ## A click on target's Alt label (InteractableHighlight): what the same
-## click on the thing itself does - left runs its click_interaction, right
+## click on the thing itself does - left runs its on_click verb, right
 ## opens its menu - but only while the world would take that click (idle:
 ## nothing armed or pushed, no screen or conversation up). False otherwise,
 ## and the label lets the click through to the world.

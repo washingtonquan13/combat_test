@@ -23,6 +23,22 @@ extends Resource
 ## run. Picked from further away, out of combat, the actor walks into it
 ## first (see InteractionApproach). 0: from anywhere.
 @export var reach: float = 0.0
+## Whether a plain left click on the thing runs this verb (IdleIntent, a
+## click on its Alt label). The one place that is decided: see on_click_of.
+@export var on_click: bool = false
+
+
+## THE verb a plain left click on `target` runs for `actor`: the first of
+## its verbs, as its menu would list them now, that is marked on_click.
+## Null: a left click does nothing to it (its menu is on right click).
+static func on_click_of(target, actor: Unit) -> InteractionOption:
+	if actor == null or not (target is Object) or not is_instance_valid(target) \
+			or not target.has_method(&"get_interactions"):
+		return null
+	for option in target.get_interactions(actor):
+		if option.on_click:
+			return option
+	return null
 
 
 ## The verbs of `options` that apply to `target` for `actor` right now,

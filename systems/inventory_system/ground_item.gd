@@ -6,7 +6,7 @@ extends Node3D
 ##
 ## Clicked the way a corpse is (a pick area on Corpse.PICK_LAYER, found by
 ## GroundClickTarget._corpse_under_mouse); a left click picks it up
-## (click_interaction, IdleIntent), and it is lit and named under
+## (pick_up.tres is marked on_click, IdleIntent), and it is lit and named under
 ## highlight_interactables. Not solid: nothing walks into it and the grid
 ## never sees it.
 ##
@@ -313,11 +313,6 @@ func thrown_from(hand: Vector3) -> void:
 ## Flying a throw or a move now (Liftable.is_arcing).
 func is_arcing() -> bool:
 	return in_flight
-
-
-## What a left click on this does (IdleIntent): pick it up.
-func click_interaction(actor: Unit) -> InteractionOption:
-	return PICK_UP if PICK_UP.is_available(actor, self) else null
 
 
 ## Every ground item directly under `world`, as plain data.
