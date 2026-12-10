@@ -384,21 +384,11 @@ func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 		AbilityManager.disarm()
 
 
-## Where a throw in `action` comes to rest: by the body it hits, on the
-## thrower's side (landing_point); past one it misses, beyond where it
-## went by (AbilityAction.struck_point); on a spot, on it. `clear` is how
-## far the thrown thing reaches out from its middle.
+## Where a throw in `action` comes to rest, hit or miss: by the body it
+## was thrown at, on the thrower's side (landing_point); on a spot, on
+## it. `clear` is how far the thrown thing reaches out from its middle.
 static func landing_for(action: AbilityAction, clear: float = 0.0) -> Vector3:
-	var thrower: Unit = action.attacker
-	if action.hit or not action.target is Unit or not is_instance_valid(action.target):
-		return landing_point(thrower, action.target, clear)
-	var past: Vector3 = action.struck_point()
-	var along: Vector3 = past - thrower.global_position
-	along.y = 0.0
-	if along.length() > 0.01:
-		past += along.normalized() * (clear + FEET_GAP)
-	past.y = GroundItem.floor_under(thrower, past)
-	return past
+	return landing_point(action.attacker, action.target, clear)
 
 
 ## The point a throw in `action` flies to on its way down, where it meets

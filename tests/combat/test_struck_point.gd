@@ -1,7 +1,7 @@
 extends AiTestCase
 ## An attack goes where it was aimed (AbilityAction.struck_point): the
-## chest by default, the head when the head is aimed at, beside and past
-## the body on a miss; and a throw at a body flies to that part before it
+## chest by default, the head when the head is aimed at, the same on a
+## miss; and a throw at a body flies to that part before it
 ## drops (ThrowAbility.via_for). Shots and throws used to end at the feet.
 
 
@@ -29,8 +29,6 @@ func run() -> void:
 		"%s vs %s" % [action.struck_point(), head])
 
 	action.hit = false
-	var missed: Vector3 = action.struck_point()
-	var flat := Vector2(missed.x - target.global_position.x, missed.z - target.global_position.z)
-	check("a miss goes by the body, not into it", flat.length() > target.radius, "%.2f" % flat.length())
-	check("and past it", missed.z > target.global_position.z, "%.2f" % missed.z)
+	check("a miss goes to the aimed part too", action.struck_point().distance_to(head) < 0.05,
+		"%s vs %s" % [action.struck_point(), head])
 	free_spawned()

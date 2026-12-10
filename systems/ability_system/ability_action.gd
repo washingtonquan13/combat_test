@@ -27,11 +27,6 @@ signal visuals_done()
 
 static var _next_id: int = 1
 
-## How far outside the body a miss passes, beyond its radius.
-const MISS_CLEAR: float = 0.35
-## How far past the body a miss carries, along the shot.
-const MISS_PAST: float = 0.6
-
 ## Unique per use, for telling one swing's events from the next.
 var id: int
 var attacker: Unit
@@ -71,27 +66,17 @@ func _init(p_attacker: Unit, p_target, p_ability: Ability, p_result: Dictionary)
 
 
 ## Where this use arrives, read live off the target so it follows the
-## pose. On a hit, the part it was aimed at (LineOfSight.shot_to with
-## location: the head when aimed there and the attacker can see it,
-## else the part it can). On a miss, a spot just beside that and a little
-## past it, on a side fixed per use. A spot aimed at is itself, a prop its
-## aim point. Every missile, beam and throw at this use's target ends here.
+## pose: the part it was aimed at (LineOfSight.shot_to with location:
+## the head when aimed there and the attacker can see it, else the part
+## it can), hit or miss. A spot aimed at is itself, a prop its aim
+## point. Every missile, beam and throw at this use's target ends here.
 func struck_point() -> Vector3:
 	var shooter: Unit = attacker if is_instance_valid(attacker) else null
 	if typeof(target) == TYPE_OBJECT and not is_instance_valid(target):
 		return shooter.global_position if shooter else Vector3.ZERO
 	if target is LineTarget:
 		return target.centre()
-	var point: Vector3 = LineOfSight.shot_to(target, shooter, 1, location)
-	if hit or not target is Unit or shooter == null:
-		return point
-	var along: Vector3 = point - LineOfSight.shot_from(shooter)
-	along.y = 0.0
-	if along.length_squared() < 0.0001:
-		return point
-	along = along.normalized()
-	var side: Vector3 = Vector3.UP.cross(along) * (1.0 if id % 2 == 0 else -1.0)
-	return point + side * (target.radius + MISS_CLEAR) + along * MISS_PAST
+	return LineOfSight.shot_to(target, shooter, 1, location)
 
 
 ## Whether a sequence played toward `point` is this use's: UnitVfx plays
