@@ -29,6 +29,11 @@ const POOLS: Dictionary = {
 		"Hey. Out. This isn't for you.",
 		"Off limits. Turn around.",
 	],
+	&"guards": [
+		"Guards!",
+		"Guards! Over here!",
+		"Guard! Thief!",
+	],
 	&"thief": [
 		"Thief!",
 		"Hey! Where'd it go? Thief!",
@@ -41,6 +46,7 @@ const PRIORITY: Dictionary = {
 	&"found_trap": OverheadLine.Priority.WARNING,
 	&"warn_off": OverheadLine.Priority.WARNING,
 	&"trespass": OverheadLine.Priority.WARNING,
+	&"guards": OverheadLine.Priority.WARNING,
 	&"thief": OverheadLine.Priority.WARNING,
 }
 

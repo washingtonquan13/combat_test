@@ -1,0 +1,180 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://systems/crime_system/jail.gd" id="1_jail"]
+[ext_resource type="Script" path="res://systems/crime_system/jail_door.gd" id="2_door"]
+[ext_resource type="Script" path="res://systems/lock_system/lock.gd" id="3_lock"]
+[ext_resource type="Resource" path="res://data/interactions/pick_lock.tres" id="4_pick"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="5_examine"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="6_opt"]
+[ext_resource type="PackedScene" path="res://systems/lock_system/locked_chest.tscn" id="7_chest"]
+[ext_resource type="Script" path="res://systems/crime_system/owned.gd" id="8_owned"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_stone"]
+albedo_color = Color(0.46, 0.44, 0.4, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Mat_iron"]
+albedo_color = Color(0.16, 0.16, 0.17, 1)
+metallic = 0.8
+roughness = 0.5
+
+[sub_resource type="CylinderMesh" id="Mesh_bar"]
+material = SubResource("Mat_iron")
+top_radius = 0.025
+bottom_radius = 0.025
+height = 2.2
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_rail"]
+material = SubResource("Mat_iron")
+size = Vector3(1.4, 0.06, 0.05)
+
+[sub_resource type="BoxShape3D" id="Shape_door"]
+size = Vector3(1.4, 2.2, 0.08)
+
+[sub_resource type="BoxMesh" id="Mesh_Back"]
+material = SubResource("Mat_stone")
+size = Vector3(0.3, 2.6, 3.6)
+
+[sub_resource type="BoxShape3D" id="Shape_Back"]
+size = Vector3(0.3, 2.6, 3.6)
+
+[sub_resource type="BoxMesh" id="Mesh_Left"]
+material = SubResource("Mat_stone")
+size = Vector3(3.6, 2.6, 0.3)
+
+[sub_resource type="BoxShape3D" id="Shape_Left"]
+size = Vector3(3.6, 2.6, 0.3)
+
+[sub_resource type="BoxMesh" id="Mesh_Right"]
+material = SubResource("Mat_stone")
+size = Vector3(3.6, 2.6, 0.3)
+
+[sub_resource type="BoxShape3D" id="Shape_Right"]
+size = Vector3(3.6, 2.6, 0.3)
+
+[sub_resource type="BoxMesh" id="Mesh_FrontA"]
+material = SubResource("Mat_stone")
+size = Vector3(0.3, 2.6, 1.1)
+
+[sub_resource type="BoxShape3D" id="Shape_FrontA"]
+size = Vector3(0.3, 2.6, 1.1)
+
+[sub_resource type="BoxMesh" id="Mesh_FrontB"]
+material = SubResource("Mat_stone")
+size = Vector3(0.3, 2.6, 1.1)
+
+[sub_resource type="BoxShape3D" id="Shape_FrontB"]
+size = Vector3(0.3, 2.6, 1.1)
+
+[node name="JailCell" type="Node3D"]
+script = ExtResource("1_jail")
+
+[node name="Walls" type="StaticBody3D" parent="."]
+
+[node name="Back" type="MeshInstance3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 1.3, 0)
+mesh = SubResource("Mesh_Back")
+
+[node name="BackShape" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 1.3, 0)
+shape = SubResource("Shape_Back")
+
+[node name="Left" type="MeshInstance3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -1.65)
+mesh = SubResource("Mesh_Left")
+
+[node name="LeftShape" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, -1.65)
+shape = SubResource("Shape_Left")
+
+[node name="Right" type="MeshInstance3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 1.65)
+mesh = SubResource("Mesh_Right")
+
+[node name="RightShape" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 1.65)
+shape = SubResource("Shape_Right")
+
+[node name="FrontA" type="MeshInstance3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.3, -1.25)
+mesh = SubResource("Mesh_FrontA")
+
+[node name="FrontAShape" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.3, -1.25)
+shape = SubResource("Shape_FrontA")
+
+[node name="FrontB" type="MeshInstance3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.3, 1.25)
+mesh = SubResource("Mesh_FrontB")
+
+[node name="FrontBShape" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.3, 1.25)
+shape = SubResource("Shape_FrontB")
+
+[node name="CellDoor" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.65, 0, -0.7)
+script = ExtResource("2_door")
+interactions = Array[ExtResource("6_opt")]([ExtResource("4_pick"), ExtResource("5_examine")])
+see_through = true
+
+[node name="DoorShape" type="CollisionShape3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.1, 0)
+shape = SubResource("Shape_door")
+
+[node name="Bar0" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Bar1" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Bar2" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Bar3" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Bar4" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Bar5" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Bar6" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.1, 0)
+mesh = SubResource("Mesh_bar")
+
+[node name="Rail0" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.3, 0)
+mesh = SubResource("Mesh_rail")
+
+[node name="Rail1" type="MeshInstance3D" parent="CellDoor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.9, 0)
+mesh = SubResource("Mesh_rail")
+
+[node name="Lock" type="Node" parent="CellDoor"]
+script = ExtResource("3_lock")
+tier = 1
+lock_name = "Cell door lock"
+
+[node name="Cell" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 0)
+
+[node name="EvidenceChest" parent="." instance=ExtResource("7_chest")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.5, 2.4)
+persistent_id = &"jail_evidence_chest"
+
+[node name="StashComponent" parent="EvidenceChest"]
+display_name = "Evidence chest"
+loot_rolls = 0
+
+[node name="Owned" type="Node" parent="EvidenceChest"]
+script = ExtResource("8_owned")
+owner_id = &"goblin_quarry_guard_gate"

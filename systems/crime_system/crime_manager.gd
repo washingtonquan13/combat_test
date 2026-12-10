@@ -58,6 +58,12 @@ const SEARCH_LOOK_SECONDS: float = 0.5
 ## The least a witness takes to look away (crime.dlg "can_bribe"): a
 ## minor sum, raised to what the stolen goods are worth.
 const BRIBE_FLOOR: int = 10
+## An ending node id starting with this sends the criminal to the jail.
+const ARREST_PREFIX := "crime_arrested"
+## A summoned guard speaks once this close to the criminal...
+const GUARD_TALK_REACH: float = 3.0
+## ...or after this long on the way, wherever they are.
+const GUARD_COME_SECONDS: float = 15.0
 
 ## The confrontation going on now: {conversation, witness, criminal,
 ## owner_id}, or empty.
@@ -67,6 +73,8 @@ var _confronting: Dictionary = {}
 ## owners who will notice, or are searching.
 var _searching: Dictionary = {}
 var _look_timer: float = 0.0
+## A guard on their way to a crime: {guard, criminal, owner_id, t}, or empty.
+var _summoned: Dictionary = {}
 
 var _watched: ItemContainer
 var _watched_by: Unit
@@ -135,11 +143,84 @@ func react(witness: Unit, criminal: Unit, owner_id: StringName) -> void:
 		return
 	if not _confronting.is_empty():
 		return
+	if not _summoned.is_empty():
+		return
 	if is_warned(owner_id):
 		SystemLog.print("[b]%s has had enough of %s.[/b]" % [LogFormat.unit_name(witness), LogFormat.unit_name(criminal)])
 		fight(witness, criminal)
 		return
+	if _send_guard(witness, criminal, owner_id):
+		return
 	confront(witness, criminal, owner_id)
+
+
+# --- Guards ---------------------------------------------------------------
+
+## BG3's guards: where a Jail keeps order for owner_id, a witness who
+## isn't a guard calls one, and the nearest guard (Jail.guard_near) comes
+## to the criminal and does the talking. True when one is on the way.
+func _send_guard(witness: Unit, criminal: Unit, owner_id: StringName) -> bool:
+	var jail: Jail = Jail.for_owner(witness, owner_id)
+	if jail == null or jail.is_guard(witness):
+		return false
+	var guard: Unit = jail.guard_near(criminal.global_position)
+	if guard == null:
+		return false
+	Barks.say(witness, &"guards")
+	SystemLog.print("%s calls for %s." % [LogFormat.unit_name(witness), LogFormat.unit_name(guard)])
+	_summoned = {"guard": guard, "criminal": criminal, "owner_id": owner_id, "t": 0.0, "repath": 0.0}
+	guard.move_to(criminal.global_position)
+	return true
+
+
+func _guard_comes(delta: float) -> void:
+	var guard: Unit = _summoned.get("guard")
+	var criminal: Unit = _summoned.get("criminal")
+	if not is_instance_valid(guard) or not is_instance_valid(criminal) \
+			or not guard.is_alive() or not criminal.is_alive() \
+			or guard.in_combat() or criminal.in_combat():
+		_summoned = {}
+		return
+	_summoned.t += delta
+	_summoned.repath -= delta
+	if guard.global_position.distance_to(criminal.global_position) > GUARD_TALK_REACH \
+			and _summoned.t < GUARD_COME_SECONDS:
+		if _summoned.repath <= 0.0:
+			_summoned.repath = 1.0
+			guard.move_to(criminal.global_position)
+		return
+	var owner_id: StringName = _summoned.owner_id
+	_summoned = {}
+	guard.stop_moving()
+	confront(guard, criminal, owner_id)
+
+
+## The guard on the way, or null.
+func summoned_guard() -> Unit:
+	return _summoned.get("guard")
+
+
+## Confronted where a jail keeps order, the criminal may come quietly.
+func can_be_arrested() -> bool:
+	var witness: Unit = _confronting.get("witness")
+	return is_instance_valid(witness) and Jail.for_owner(witness, _confronting.get("owner_id", &"")) != null
+
+
+## Sends criminal to owner_id's jail (Jail.imprison). False with no jail.
+func arrest(criminal: Unit, owner_id: StringName) -> bool:
+	var jail: Jail = Jail.for_owner(criminal, owner_id)
+	if jail == null:
+		return false
+	jail.imprison(criminal)
+	return true
+
+
+## owner_id's people forget the party's crimes against them: the warning
+## and any search (a served sentence, a dead owner).
+func forgive(owner_id: StringName) -> void:
+	_searching.erase(owner_id)
+	if is_warned(owner_id):
+		FlagManager.clear_flag(WARNED_FLAG + String(owner_id))
 
 
 ## Opens the confrontation: witness ("npc") on criminal ("player").
@@ -253,6 +334,8 @@ func _on_conversation_ended(c: Conversation) -> void:
 	var last: String = c.current_node.id if c.current_node else ""
 	if last.begins_with(LET_GO_PREFIX):
 		warn(was.owner_id)
+	elif last.begins_with(ARREST_PREFIX) and arrest(criminal, was.owner_id):
+		pass
 	elif witness.is_alive() and criminal.is_alive():
 		fight(witness, criminal)
 
@@ -272,10 +355,9 @@ func _on_unit_died(unit: Unit) -> void:
 	var id: StringName = unit.persistent_id
 	if id == &"" or PartyManager.is_member(unit):
 		return
-	_searching.erase(id)
 	if is_warned(id):
-		FlagManager.clear_flag(WARNED_FLAG + String(id))
 		SystemLog.print("With %s dead, nobody remembers the party's crimes against them." % LogFormat.unit_name(unit))
+	forgive(id)
 
 
 # --- Noticing later ------------------------------------------------------
@@ -317,6 +399,8 @@ func _on_turn_passed(unit: Unit) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not _summoned.is_empty():
+		_guard_comes(delta)
 	if _searching.is_empty():
 		return
 	_look_timer -= delta

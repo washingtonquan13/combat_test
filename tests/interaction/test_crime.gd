@@ -5,6 +5,9 @@ extends AiTestCase
 ## the goods back returns them and warns; a second crime while warned is
 ## a fight. Unseen, a theft in the open is noticed on the owner's next
 ## turn; they forget after SEARCH_ROUNDS, or confront a thief they spot.
+## Where a Jail keeps order, the witness calls a guard, who does the
+## talking; coming quietly locks the thief up with the goods as evidence
+## until the sentence is served and the door opens.
 
 const OWNER := &"crime_test_owner"
 
@@ -18,6 +21,8 @@ func run() -> void:
 	await _a_bribe_then_a_dead_owner()
 	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
 	_trespass_is_warned_then_fought()
+	FlagManager.clear_flag(CrimeManager.WARNED_FLAG + String(OWNER))
+	await _a_guard_comes_and_jails_the_thief()
 
 
 func _a_stolen_item_saves_its_owner() -> void:
@@ -180,6 +185,74 @@ func _trespass_is_warned_then_fought() -> void:
 	check("still there after the grace, it's a fight", owner.in_combat())
 
 	area.queue_free()
+	PartyManager.remove_member(thief)
+	free_spawned()
+
+
+func _a_guard_comes_and_jails_the_thief() -> void:
+	for encounter in CombatManager.encounters.duplicate():
+		if is_instance_valid(encounter) and encounter.is_running:
+			encounter.finish(&"")
+	# The trespass check's units are freed at the end of this frame; until
+	# then its owner, fighting, still answers to OWNER.
+	await get_tree().process_frame
+	var thief: Unit = spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO)
+	var owner: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(0.0, 0.0, 2.0))
+	var guard: Unit = spawn_unit(&"neutral", 10, 10, 20, [melee()], Vector3(6.0, 0.0, 0.0))
+	owner.persistent_id = OWNER
+	guard.persistent_id = &"crime_test_guard"
+	owner.look_at(thief.global_position, Vector3.UP, true)
+	PartyManager.add_member(thief)
+	var jail: Jail = load("res://systems/crime_system/jail_cell.tscn").instantiate()
+	jail.owner_ids = [OWNER]
+	jail.guard_ids = [guard.persistent_id]
+	owner.get_parent().add_child(jail)
+	jail.global_position = Vector3(20.0, 0.0, 0.0)
+	await get_tree().physics_frame  # The new bodies reach the physics space.
+
+	var cup: ItemInstance = ItemInstance.from_dict({"id": &"healing_potion"})
+	CrimeManager.took_item(thief, cup, OWNER)
+	PartyManager.inventory.add(cup)
+	await get_tree().process_frame
+	check("the owner calls a guard rather than talking",
+			Conversations.current == null and CrimeManager.summoned_guard() == guard,
+			"talk %s summoned %s jail %s near %s owner_fight %s" % [Conversations.current, CrimeManager.summoned_guard(),
+			Jail.for_owner(owner, OWNER), jail.guard_near(thief.global_position), owner.in_combat()])
+	CrimeManager._summoned.t = CrimeManager.GUARD_COME_SECONDS
+	for i in 30:
+		if Conversations.current:
+			break
+		await get_tree().physics_frame
+	var talk: Conversation = Conversations.current
+	check("the guard does the talking", talk != null and talk.cast.get("npc") == guard)
+	if talk:
+		talk.choose(await _choice_saying(talk, "come quietly"))
+		for i in 200:
+			if talk.ended:
+				break
+			talk.complete()
+			talk.advance()
+			await get_tree().process_frame
+	for i in 600:
+		if is_instance_valid(jail.prisoner):
+			break
+		await get_tree().process_frame
+	var chest := StashComponent.find_on(jail.evidence)
+	check("coming quietly: locked in the cell, the goods kept as evidence, the owner forgives",
+			jail.prisoner == thief and not jail.door.is_open
+			and thief.global_position.distance_to(jail.cell.global_position) < 1.5
+			and not PartyManager.inventory.has_instance(cup)
+			and chest != null and chest.inventory.get_container().has_instance(cup)
+			and not CrimeManager.is_warned(OWNER),
+			"prisoner %s open %s dist %.2f kept %s" % [jail.prisoner, jail.door.is_open,
+			thief.global_position.distance_to(jail.cell.global_position),
+			PartyManager.inventory.has_instance(cup)])
+	jail._left = 0.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check("the sentence served, the door opens", jail.prisoner == null and jail.door.is_open)
+
+	jail.queue_free()
 	PartyManager.remove_member(thief)
 	free_spawned()
 

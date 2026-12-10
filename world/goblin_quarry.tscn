@@ -1,4 +1,4 @@
-[gd_scene load_steps=131 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=132 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -71,6 +71,7 @@
 [ext_resource type="Resource" path="res://data/items/tams_note.tres" id="r_note"]
 [ext_resource type="Script" path="res://systems/crime_system/owned.gd" id="c_owned"]
 [ext_resource type="Script" path="res://systems/crime_system/trespass_area.gd" id="c_trespass"]
+[ext_resource type="PackedScene" path="res://systems/crime_system/jail_cell.tscn" id="c_jail"]
 
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
@@ -1227,3 +1228,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55, 4, 4.5)
 script = ExtResource("c_trespass")
 owner_id = &"goblin_quarry_guard_gate"
 size = Vector3(6, 4, 6)
+
+[node name="JailCell" parent="." instance=ExtResource("c_jail")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63, 2.99, -14)
+owner_ids = Array[StringName]([&"goblin_quarry_guard_gate", &"goblin_quarry_watchman"])
+guard_ids = Array[StringName]([&"goblin_quarry_guard_gate", &"goblin_quarry_guard_fire"])

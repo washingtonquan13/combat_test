@@ -1,7 +1,8 @@
 // A witness to the party's crime (CrimeManager) confronts the one who did it.
 // Every ending whose node name starts with let_go is peaceful: the speaker
 // then watches the party, and a second crime they see is a fight. Any other
-// ending is a fight (CrimeManager._on_conversation_ended).
+// ending is a fight (CrimeManager._on_conversation_ended), except those
+// starting with arrested: the criminal goes to the owner's jail (Jail).
 
 == caught
 npc: Hey! Hands off. That isn't yours.  #angry  #line:ebbdbd
@@ -18,6 +19,8 @@ npc: What do you think you're doing?  #close  #line:1cf957
 * [check Intimidation] Walk away. You didn't see anything.  #line:f781ea
     success -> let_go_intimidated
     failure -> refused
+* [can_be_arrested] All right. I'll come quietly.  #line:d41e0a
+    -> arrested
 * [Dark] Make me.  #line:6b8e8d
     -> END
 
@@ -35,3 +38,10 @@ npc: ...I didn't see a thing. Don't make me regret it.  #wary  #line:c2a7f0
 
 == refused
 npc: Do you take me for a fool? Thief!  #angry  #line:5b04e9
+* [can_be_arrested] All right, all right. I'll come quietly.  #line:e93b51
+    -> arrested
+* [Dark] Make me.  #line:7a20c4
+    -> END
+
+== arrested
+npc: Smart. Hands where I can see them. You'll cool your heels in the cell.  #wary  #line:f0c6b2
