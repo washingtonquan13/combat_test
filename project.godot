@@ -45,6 +45,7 @@ GameMode="*res://systems/mode_system/game_mode.gd"
 SaveManager="*res://systems/save_system/save_manager.gd"
 GameSettings="*res://systems/settings_system/game_settings.gd"
 DetectionManager="*res://systems/detection_system/detection_manager.gd"
+CrimeManager="*res://systems/crime_system/crime_manager.gd"
 ScreenFade="*res://ui/screen_fade.tscn"
 MCPRuntime="*res://addons/godot_mcp/runtime/mcp_runtime.gd"
 

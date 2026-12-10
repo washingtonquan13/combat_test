@@ -32,12 +32,14 @@ func execute(actor: Unit, target) -> void:
 		SystemLog.print("%s is too far away to pick that up." % LogFormat.unit_name(actor))
 		return
 	var item: ItemInstance = ground.instance
+	var whose: StringName = item.owner_id
 	if not PartyManager.inventory.add(item):
 		SystemLog.print("The bag has no room for it.")
 		return
 	ground.instance = null
 	SystemLog.print("%s picks up %s." % [LogFormat.unit_name(actor), ground_name(item)])
 	ground.queue_free()
+	CrimeManager.took_item(actor, item, whose)
 
 
 func _carry(actor: Unit, thing: Node3D) -> void:
@@ -50,6 +52,8 @@ func _carry(actor: Unit, thing: Node3D) -> void:
 	if not PartyManager.inventory.add(carried.as_item()):
 		SystemLog.print("The bag has no room for it.")
 		return
+	# Before it leaves the world: the witnesses look at where it was.
+	CrimeManager.laid_hands(CrimeManager.DESECRATE if thing is Corpse else CrimeManager.THEFT, actor, thing)
 	Carried.lift(thing)
 	SystemLog.print("%s picks up %s." % [LogFormat.unit_name(actor), carried.label])
 

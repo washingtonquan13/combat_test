@@ -37,9 +37,11 @@ func resolve(attacker: Unit, target, ability: Ability, is_critical: bool) -> Dic
 	return {"raw_damage": raw_damage, "damage": applied}
 
 
-func commit(_attacker: Unit, target, _ability: Ability, is_critical: bool, plan: Dictionary) -> Dictionary:
+func commit(attacker: Unit, target, _ability: Ability, is_critical: bool, plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
+	if target is Breakable:
+		target.struck_by(attacker)
 	target.take_damage(plan.damage, is_critical)
 	return plan
 

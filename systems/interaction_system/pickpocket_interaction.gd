@@ -119,6 +119,7 @@ static func steal(thief: Unit, victim: Unit, item: ItemInstance, rng: RandomNumb
 		caught(thief, victim)
 		return false
 	victim.pockets().take(item)
+	CrimeManager.mark_stolen(item, victim.persistent_id)
 	bag.add(item)
 	return true
 

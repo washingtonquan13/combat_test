@@ -223,6 +223,7 @@ func drop() -> bool:
 	if not valid or point == null or not is_instance_valid(prop):
 		return false
 	var at: Vector3 = point
+	CrimeManager.laid_hands(CrimeManager.MOVE, mover, prop)
 	if prop is MovableProp:
 		prop.fly_to(at, turned_basis(), mover)
 	else:

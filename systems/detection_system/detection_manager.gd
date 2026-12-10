@@ -450,6 +450,17 @@ func catch_in_the_act(observer: Unit, subject: Unit) -> void:
 	reveal(subject)
 
 
+## Whether observer spots subject now, from its eyes (_spots): what makes
+## a witness to a crime (CrimeManager.witnesses_of).
+func sees(observer: Unit, subject: Unit) -> bool:
+	return _spots(observer, subject, observer.anchor(CharacterModel.Anchor.EYE))
+
+
+## Observer is now aware of subject (a witness to its crime).
+func notices(observer: Unit, subject: Unit) -> void:
+	_notices(observer, subject)
+
+
 ## Observer is now aware of subject; awareness_changed says so if it is news.
 func _notices(observer: Unit, subject: Unit) -> void:
 	var awareness: UnitAwareness = observer.awareness()

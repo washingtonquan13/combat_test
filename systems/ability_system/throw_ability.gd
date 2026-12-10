@@ -278,6 +278,8 @@ static func per_die(weight: float, basic_lift: float) -> int:
 ## its landing is the attack's impact.
 func launched(action: AbilityAction) -> void:
 	var thrower: Unit = action.attacker
+	if _from_world and is_instance_valid(thing):
+		CrimeManager.laid_hands(CrimeManager.MOVE, thrower, thing)
 	if thing is Unit:
 		_launch_unit(action, thing)
 		return
@@ -462,6 +464,7 @@ static func _strike_thrown(prop: MovableProp, thrower: Unit, bonus: int) -> void
 		return
 	var raw: int = maxi(thrower.roll_damage(UnitCombat.DamageType.THRUST, bonus), 0)
 	SystemLog.print("%s lands hard (%d)." % [breakable.display_name, raw])
+	breakable.struck_by(thrower)
 	breakable.injure(raw, DamageResolver.WoundType.CRUSHING)
 
 

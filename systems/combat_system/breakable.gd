@@ -229,6 +229,11 @@ func _fuse_out() -> void:
 	ignite()
 
 
+## by hit it (DamageEffect and its kin): if it breaks, it is on them.
+func struck_by(by: Unit) -> void:
+	_blame(by)
+
+
 func _blame(by: Unit) -> void:
 	if is_instance_valid(by):
 		set_off_by = by
@@ -296,6 +301,8 @@ func break_apart() -> void:
 	if p and "persistent_id" in p and p.persistent_id != &"" and area:
 		AreaState.mark_removed(area.id, p.persistent_id)
 	SystemLog.print("%s breaks." % display_name)
+	if p and is_instance_valid(set_off_by):
+		CrimeManager.laid_hands(CrimeManager.BREAK, set_off_by, p)
 	broken.emit()
 	# While the prop is still in the tree: both need its world and ground.
 	if _heated and explosion:

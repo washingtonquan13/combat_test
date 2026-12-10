@@ -78,7 +78,7 @@ func resolve(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Di
 
 
 ## Anyone freed before the blast lands is skipped.
-func commit(_attacker: Unit, _target, _ability: Ability, _is_critical: bool, plan: Dictionary) -> Dictionary:
+func commit(attacker: Unit, _target, _ability: Ability, _is_critical: bool, plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
 	for entry in plan.affected:
@@ -86,6 +86,7 @@ func commit(_attacker: Unit, _target, _ability: Ability, _is_critical: bool, pla
 			entry.unit.take_damage(entry.damage)
 	for entry in plan.get("breakables", []):
 		if is_instance_valid(entry.prop):
+			entry.prop.struck_by(attacker)
 			entry.prop.take_damage(entry.damage)
 	return plan
 

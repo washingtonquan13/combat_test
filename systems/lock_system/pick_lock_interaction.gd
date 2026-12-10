@@ -24,4 +24,5 @@ func execute(actor: Unit, target) -> void:
 	if not PartyManager.inventory.has(Lock.LOCK_PICK):
 		SystemLog.print("No lock picks.")
 		return
+	CrimeManager.laid_hands(CrimeManager.LOCKPICK, actor, target)
 	LockpickScreen.begin(lock, actor)

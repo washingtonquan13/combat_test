@@ -71,9 +71,11 @@ static func hit_plan(plan: Dictionary, n: int) -> Dictionary:
 	return {"raw_damage": raw, "damage": injury, "injuries": [injury] as Array[int], "raws": [raw] as Array[int]}
 
 
-func commit(_attacker: Unit, target, _ability: Ability, is_critical: bool, plan: Dictionary) -> Dictionary:
+func commit(attacker: Unit, target, _ability: Ability, is_critical: bool, plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
+	if target is Breakable:
+		target.struck_by(attacker)
 	for applied in plan.injuries:
 		target.take_damage(applied, is_critical)
 	return {"raw_damage": plan.raw_damage, "damage": plan.damage}
