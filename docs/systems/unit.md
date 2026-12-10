@@ -23,6 +23,7 @@ A `Unit` (CharacterBody3D) is one combatant/NPC/party body: attributes and deriv
 | visual_state / posed_status | unit.gd:516-529 (written by unit_animator.gd:432-433) | No |
 | encounter membership | unit.gd:891 (set by Encounter) | No (Encounter's own save) |
 | Equipment, skills (child nodes), alignment, awareness | unit_equipment.gd, unit_skills.gd, unit_alignment.gd, unit_awareness.gd | Not by Unit.save_state (unit.gd:1480-1491); awareness deliberately excluded (unit.gd:1476-1478) |
+| Pockets: what it carries but does not wear (`UnitPockets`, filled once from `Corpse.roll_drops`) | unit_pockets.gd, `Unit.pockets()` | Yes `pockets` as `{items: [ItemInstance dicts]}`, only once filled |
 | persistent_id | unit.gd:79 | identity key for AreaState |
 
 ## Derived / cached state

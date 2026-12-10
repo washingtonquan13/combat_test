@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="PickpocketInteraction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/pickpocket_interaction.gd" id="1_pickpocket"]
+
+[resource]
+script = ExtResource("1_pickpocket")
+label = "Pickpocket"
+reach = 1.0

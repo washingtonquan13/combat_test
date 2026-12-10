@@ -59,7 +59,7 @@ extends Node
 enum Mode {
 	MAIN_MENU, CHARACTER_CREATION, EXPLORATION, OVERWORLD, FACILITY,
 	COMBAT, DIALOGUE, NEGOTIATION, LOOTING, CUTSCENE, TERMINAL, LOCKPICKING,
-	TRADING,
+	TRADING, PICKPOCKETING,
 }
 
 ## Emitted when a recompute finds a different answer than last time. Kept
@@ -87,8 +87,9 @@ var _last_emitted: Mode = Mode.MAIN_MENU
 ## the screen, which is the point of it holding the screen.
 ##
 ## Among the rest the order barely matters: a conversation, a stash, a
-## terminal (ScreenProp.active), a lock being picked (LockpickScreen.active)
-## and a trade (ShopScreen.active) all ask input_is_taken() before they
+## terminal (ScreenProp.active), a lock being picked (LockpickScreen.active),
+## a trade (ShopScreen.active) and a pocket being picked
+## (PickpocketWindow.active) all ask input_is_taken() before they
 ## open, so at most one of them is ever active. Whether a conversation
 ## reads as DIALOGUE or NEGOTIATION is the conversation's own
 ## presentation, not a second manager. COMBAT is
@@ -109,6 +110,8 @@ func current_mode() -> Mode:
 		return Mode.LOCKPICKING
 	if ShopScreen.active != null:
 		return Mode.TRADING
+	if PickpocketWindow.active != null:
+		return Mode.PICKPOCKETING
 	if CombatManager.a_watched_fight_is_running():
 		return Mode.COMBAT
 	return base_mode()
@@ -139,7 +142,8 @@ func current_mode() -> Mode:
 ## the conversation it is staging from starting.
 func input_is_taken() -> bool:
 	return Conversations.current != null or StashManager.is_active() or ScreenProp.active != null \
-			or LockpickScreen.active != null or ShopScreen.active != null
+			or LockpickScreen.active != null or ShopScreen.active != null \
+			or PickpocketWindow.active != null
 
 
 func base_mode() -> Mode:

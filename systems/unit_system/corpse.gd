@@ -26,9 +26,10 @@ extends Node3D
 ## leave a body propped on a neighbour who then walks away - and not with
 ## each other (their joints keep them apart well enough at this size).
 ##
-## LOOT. Drops are rolled at death (UnitDefinition.level, max_drops,
-## drop_chance; party members and owned demons drop nothing) into a
-## StashComponent on the corpse, and the corpse offers LootInteraction like
+## LOOT. The corpse holds what was left in the unit's pockets
+## (UnitPockets: rolled by roll_drops when first asked, at death if no
+## pickpocket asked first; party members and owned demons carry nothing),
+## in a StashComponent, and the corpse offers LootInteraction like
 ## a chest does. Its click target is an Area3D on PICK_LAYER over where the
 ## body came to rest, found by GroundClickTarget._corpse_under_mouse; it is
 ## built once the body settles. A body always has the stash, dropped
@@ -304,9 +305,10 @@ func _touch_down() -> void:
 	landed.emit()
 
 
-## What unit drops: UnitDefinition.max_drops rolls at its level, each
-## coming up drop_chance of the time. Party members and owned demons drop
-## nothing.
+## What unit carries: UnitDefinition.max_drops rolls at its level, each
+## coming up drop_chance of the time. Party members and owned demons carry
+## nothing. UnitPockets is the one caller: it fills a living unit's
+## pockets with this, and its corpse gets what is left.
 static func roll_drops(unit: Unit) -> Array[ItemInstance]:
 	var drops: Array[ItemInstance] = []
 	var definition: UnitDefinition = unit.definition
@@ -323,7 +325,7 @@ static func roll_drops(unit: Unit) -> Array[ItemInstance]:
 
 static func _leave_now(unit: Unit) -> void:
 	var body := unit.get_node_or_null(NodePath(StandIn.BODY_NAME)) as Node3D
-	var drops: Array[ItemInstance] = roll_drops(unit)
+	var drops: Array[ItemInstance] = unit.pockets().take_all()
 	if body == null and drops.is_empty():
 		return
 	var corpse := Corpse.new()

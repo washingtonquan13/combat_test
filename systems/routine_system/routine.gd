@@ -112,7 +112,8 @@ func state_now() -> State:
 		GameMode.Mode.EXPLORATION:
 			return State.RUNNING
 		GameMode.Mode.DIALOGUE, GameMode.Mode.NEGOTIATION, GameMode.Mode.LOOTING, \
-				GameMode.Mode.TERMINAL, GameMode.Mode.LOCKPICKING, GameMode.Mode.TRADING:
+				GameMode.Mode.TERMINAL, GameMode.Mode.LOCKPICKING, GameMode.Mode.TRADING, \
+				GameMode.Mode.PICKPOCKETING:
 			return State.PAUSED
 	return State.STOPPED
 

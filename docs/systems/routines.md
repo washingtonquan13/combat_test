@@ -36,7 +36,7 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
 - **Signals out:** none.
 
 ## Depends on
-- `GameMode.current_mode()`: runs in EXPLORATION; pauses in DIALOGUE, NEGOTIATION, LOOTING, TERMINAL, LOCKPICKING, TRADING; stands down in anything else (`routine.gd` `state_now`). Banter talks only in EXPLORATION (`banter_group.gd` `_all_free`).
+- `GameMode.current_mode()`: runs in EXPLORATION; pauses in DIALOGUE, NEGOTIATION, LOOTING, TERMINAL, LOCKPICKING, TRADING, PICKPOCKETING; stands down in anything else (`routine.gd` `state_now`). Banter talks only in EXPLORATION (`banter_group.gd` `_all_free`).
 - `FlagManager.get_flag` for `from_flag` / `until_flag`.
 - `PartyManager.leader` for glances and the banter trigger.
 - `UnitAnimator.is_claimed_for_cutscene()`, `Unit.in_combat()`, `is_player_controlled()`, `is_downed()`.

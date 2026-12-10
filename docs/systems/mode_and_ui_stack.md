@@ -30,8 +30,9 @@ Neither one gates 3D input; that is CameraDirector.has_control (camera_director.
   4. TERMINAL (`ScreenProp.active`, a static on the screen base class, systems/terminal_system/screen_prop.gd; Terminals and PersonalComputers both set it)
   5. LOCKPICKING (`LockpickScreen.active`, systems/lock_system/lockpick_screen.gd)
   6. TRADING (`ShopScreen.active`, systems/shop_system/shop_screen.gd)
-  7. COMBAT (`CombatManager.a_watched_fight_is_running`, which counts only fights in the focused world involving the player, combat_manager.gd:437-443)
-  8. `base_mode()`
+  7. PICKPOCKETING (`PickpocketWindow.active`, ui/pickpocket_window.gd)
+  8. COMBAT (`CombatManager.a_watched_fight_is_running`, which counts only fights in the focused world involving the player, combat_manager.gd:437-443)
+  9. `base_mode()`
 - **`base_mode()`** (:133-139) checks, in order:
   1. focused world's `get_base_mode()`
   2. else the `character_creation` screen being open

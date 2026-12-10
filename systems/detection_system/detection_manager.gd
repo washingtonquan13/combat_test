@@ -435,11 +435,26 @@ var _warned_at: Dictionary = {}
 func _catches_sneaker(observer: Unit, subject: Unit, eye: Vector3) -> bool:
 	if not _spots(observer, subject, eye):
 		return false
+	_notices(observer, subject)
+	_warn_off(observer, subject)
+	return true
+
+
+## Observer catches subject in the act, seen or not (a pickpocket's failed
+## lift, PickpocketInteraction): it notices subject as any sighting does,
+## and subject stands up and comes out of hiding. What the observer does
+## about it is the caller's to decide.
+func catch_in_the_act(observer: Unit, subject: Unit) -> void:
+	_notices(observer, subject)
+	subject.sneaking = false
+	reveal(subject)
+
+
+## Observer is now aware of subject; awareness_changed says so if it is news.
+func _notices(observer: Unit, subject: Unit) -> void:
 	var awareness: UnitAwareness = observer.awareness()
 	if awareness.notice(subject):
 		awareness_changed.emit(observer, subject, awareness.state)
-	_warn_off(observer, subject)
-	return true
 
 
 ## A line over the observer's head, and the sneaker stands up (no longer

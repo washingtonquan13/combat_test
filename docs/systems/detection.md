@@ -61,6 +61,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
   - `sneaker_hides(stealth, perception)` (309, static): the Quick Contest's verdict on two `SuccessRoll.roll_vs` results.
   - `spotted_by_any(subject, fresh)` (263): would anyone outside the subject's faction in its world spot it if it sneaked (neutrals too, not only hostiles); `fresh` forgets this round's won contests first. Hide asks it fresh, the sweep not.
   - `reveal(unit)` (278): drops Hidden and stands the unit up.
+  - `catch_in_the_act(observer, subject)`: the observer notices the subject (awareness, `awareness_changed`), and the subject stops sneaking and is revealed. No warning line and no fight of its own; the caller decides what follows (a failed pickpocket turns the victim hostile, interaction.md). `_catches_sneaker` shares the noticing step (`_notices`).
   - `UnitAwareness.is_aware_of(unit)` (unit_awareness.gd:66-67).
 - **Signals out**
   - `awareness_changed(observer, subject, state)` (detection_manager.gd:57) has no listener in the UI. The sneak cones (sight.md, `vision_cones.gd`) draw what each NPC could see, not what it has noticed.

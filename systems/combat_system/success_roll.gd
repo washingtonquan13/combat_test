@@ -28,19 +28,53 @@ static var _chances_cache: Dictionary = {}
 ## a test pin one seed and reach a chosen outcome on purpose.
 static func roll_vs(target_number: int, rng: RandomNumberGenerator = null) -> Dictionary:
 	var dice: Array[int] = [_d6(rng), _d6(rng), _d6(rng)]
-	var roll: int = dice[0] + dice[1] + dice[2]
+	var result: Dictionary = result_of(dice[0] + dice[1] + dice[2], target_number)
+	# The three individual dice. Only the deprecated dice popup reads
+	# these; the wheel shows the total.
+	result["dice"] = dice
+	return result
+
+
+## roll_vs's result for a given total, without the dice: what an exact
+## odds count (contest_chance) feeds the same verdict a real roll gets.
+static func result_of(roll: int, target_number: int) -> Dictionary:
 	var outcome: Dictionary = outcome_of(roll, target_number)
 	return {
 		"roll": roll,
-		# The three individual dice. Only the deprecated dice popup reads
-		# these; the wheel shows the total.
-		"dice": dice,
 		"target": target_number,
 		"success": outcome.success,
 		"margin": target_number - roll,
 		"critical_success": outcome.critical_success,
 		"critical_failure": outcome.critical_failure,
 	}
+
+
+## The exact odds, 0..1, that `wins` says yes to a Quick Contest of
+## a_target against b_target: every pair of 3d6 totals weighted by how
+## many of the 216 rolls make it. wins(a_result, b_result) -> bool is the
+## same verdict the real contest calls on two roll_vs results, so the
+## shown chance and the roll cannot disagree.
+static func contest_chance(a_target: int, b_target: int, wins: Callable) -> float:
+	var ways: Array[int] = _ways_to_roll()
+	var won: int = 0
+	for a_roll in range(3, 19):
+		var a_result: Dictionary = result_of(a_roll, a_target)
+		for b_roll in range(3, 19):
+			if wins.call(a_result, result_of(b_roll, b_target)):
+				won += ways[a_roll] * ways[b_roll]
+	return won / (216.0 * 216.0)
+
+
+## How many of the 216 rolls of 3d6 total each sum, indexed by the sum.
+static func _ways_to_roll() -> Array[int]:
+	var ways: Array[int] = []
+	ways.resize(19)
+	ways.fill(0)
+	for d1 in range(1, 7):
+		for d2 in range(1, 7):
+			for d3 in range(1, 7):
+				ways[d1 + d2 + d3] += 1
+	return ways
 
 
 ## The exact odds of roll_vs against target_number — {success,

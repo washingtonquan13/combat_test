@@ -615,6 +615,8 @@ var _alignment: UnitAlignment
 var _skills: UnitSkills
 var _death: UnitDeath
 var _awareness: UnitAwareness
+## What it carries but does not wear (UnitPockets), made on first use.
+var _pockets: UnitPockets
 
 ## Owns this unit's active status effects (Bleeding, Sleep, Prone, ...) —
 ## see status_manager.gd. Unit exposes the small forwarding API below
@@ -1158,6 +1160,10 @@ func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var throw: InteractionOption = load(GroundItem.THROW_PATH)
 	if throw.is_available(actor, self):
 		result.append(throw)
+	# Anyone's pockets can be picked, by a sneaker out of a fight.
+	var pickpocket: InteractionOption = load(PickpocketInteraction.PATH)
+	if pickpocket.is_available(actor, self):
+		result.append(pickpocket)
 	return result
 
 
@@ -1278,6 +1284,14 @@ func is_my_turn() -> bool:
 ## DetectionManager drives it; everything else only reads.
 func awareness() -> UnitAwareness:
 	return _awareness
+
+
+## What this unit carries but does not wear: what a pickpocket can take
+## and its corpse holds (UnitPockets).
+func pockets() -> UnitPockets:
+	if _pockets == null:
+		_pockets = UnitPockets.new(self)
+	return _pockets
 
 
 ## Sneaking (BG3's Sneak): a sneaker in shadow has to be won against with
@@ -2714,7 +2728,7 @@ func use_ability(ability: Ability, target) -> Dictionary:
 # unaware after a reload is the reasonable reading anyway.
 
 func save_state() -> Dictionary:
-	return {
+	var state: Dictionary = {
 		"stats": stats_to_dict(),
 		"advantages": advantages_to_dict(),
 		"transform": global_transform,
@@ -2727,6 +2741,10 @@ func save_state() -> Dictionary:
 		"statuses": _status_manager.save_state(),
 		"active_weapon_set": active_weapon_set,
 	}
+	# Only once filled: an unfilled one is rolled fresh, as it would have been.
+	if _pockets != null and _pockets.filled:
+		state["pockets"] = _pockets.save_state()
+	return state
 
 
 ## Deferred when the components this describes do not exist yet — see
@@ -2757,6 +2775,8 @@ func _apply_pending_state() -> void:
 	_action_state.has_moved = bool(state.get("has_moved", _action_state.has_moved))
 	_combat.parries = int(state.get("parries", 0))
 	_combat.blocked = bool(state.get("blocked", false))
+	if state.has("pockets"):
+		pockets().load_state(state["pockets"])
 	# Restored sheathed: a state from before weapon sets has no key, and
 	# drawing is the encounter's to decide, not the save's.
 	if state.has("active_weapon_set"):
