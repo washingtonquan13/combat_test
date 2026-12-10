@@ -1,0 +1,31 @@
+// A witness to the party's crime (CrimeManager) confronts the one who did it.
+// Every ending whose node name starts with let_go is peaceful: the speaker
+// then watches the party, and a second crime they see is a fight. Any other
+// ending is a fight (CrimeManager._on_conversation_ended).
+
+== caught
+npc: Hey! Hands off. That isn't yours.  #angry  #line:ebbdbd
+npc: What do you think you're doing?  #close  #line:1cf957
+* [holds_stolen] All right, all right. Here, take it back.  #line:ce9fd1
+    return_stolen
+    -> let_go_returned
+* [check Persuasion] It's not what it looks like. I was only looking.  #line:5c61f5
+    success -> let_go_persuaded
+    failure -> refused
+* [check Intimidation] Walk away. You didn't see anything.  #line:f781ea
+    success -> let_go_intimidated
+    failure -> refused
+* [Dark] Make me.  #line:6b8e8d
+    -> END
+
+== let_go_returned
+npc: Good. Now keep your hands where I can see them. I'll be watching you.  #wary  #line:3177b8
+
+== let_go_persuaded
+npc: ...Fine. But I'll be watching you.  #wary  #line:6d8db8
+
+== let_go_intimidated
+npc: I... fine. Just go.  #wary  #line:7306d8
+
+== refused
+npc: Do you take me for a fool? Thief!  #angry  #line:5b04e9

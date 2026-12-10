@@ -24,5 +24,8 @@ func execute(actor: Unit, target) -> void:
 	if not PartyManager.inventory.has(Lock.LOCK_PICK):
 		SystemLog.print("No lock picks.")
 		return
-	CrimeManager.laid_hands(CrimeManager.LOCKPICK, actor, target)
+	# Seen at an owned lock, the picking stops: the witness confronts you.
+	var crime: Dictionary = CrimeManager.laid_hands(CrimeManager.LOCKPICK, actor, target)
+	if not crime.get("witnesses", []).is_empty():
+		return
 	LockpickScreen.begin(lock, actor)

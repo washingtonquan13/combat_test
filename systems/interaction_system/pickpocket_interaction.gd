@@ -124,16 +124,13 @@ static func steal(thief: Unit, victim: Unit, item: ItemInstance, rng: RandomNumb
 	return true
 
 
-## A lift gone wrong: victim catches thief in the act, and turns on it the
-## way a provoked unit does (the escalation TriggerCombatEffect and
-## UnitCombat._maybe_trigger_combat use, victim as the instigator): their
-## factions go temporarily hostile and a fight starts.
+## A lift gone wrong: victim catches thief in the act. Like any seen
+## crime (CrimeManager.react), they confront the thief first, or fight
+## outright if their people already let the party off once.
 static func caught(thief: Unit, victim: Unit) -> void:
 	DetectionManager.catch_in_the_act(victim, thief)
-	if not victim.is_hostile_to(thief):
-		victim.attacked_non_hostile_unit.emit(victim, thief)
-		FactionRelations.escalate_to_temporary_hostile(victim.faction, thief.faction)
-	CombatManager.start_combat_from_hostile_act(victim, thief)
+	# Deferred: the pickpocket window closes first, so the talk can begin.
+	CrimeManager.react.call_deferred(victim, thief, victim.persistent_id)
 
 
 static func _penalty_text(item: ItemInstance) -> String:

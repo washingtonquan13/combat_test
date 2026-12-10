@@ -1,12 +1,13 @@
 extends AiTestCase
 ## Pickpocket (PickpocketInteraction): a won lift moves that one item from
 ## the victim's pockets into the party bag and changes nothing else; a lost
-## one takes nothing, stands the thief up and turns the victim on it.
+## one takes nothing, stands the thief up and the victim confronts it
+## (CrimeManager): walking off from that is a fight.
 
 
 func run() -> void:
 	_a_won_lift_takes_the_item()
-	_a_lost_lift_is_caught()
+	await _a_lost_lift_is_caught()
 	await _the_window_opens_centred_and_drags()
 
 
@@ -44,7 +45,13 @@ func _a_lost_lift_is_caught() -> void:
 			and PartyManager.inventory.items().size() == bag_before)
 	check("the thief is seen and stands up", not thief.is_sneaking() and not thief.is_hidden()
 			and victim.awareness().is_aware_of(thief))
-	check("the victim turns on it", victim.is_hostile_to(thief) and victim.in_combat())
+	await thief.get_tree().process_frame
+	var talk: Conversation = Conversations.current
+	check("the victim confronts it, no fight yet", talk != null and talk.cast.get("npc") == victim
+			and not victim.in_combat())
+	if talk:
+		talk.end()
+	check("walking off turns the victim on it", victim.is_hostile_to(thief) and victim.in_combat())
 	for encounter in CombatManager.encounters.duplicate():
 		if is_instance_valid(encounter) and encounter.is_running:
 			encounter.finish(&"")

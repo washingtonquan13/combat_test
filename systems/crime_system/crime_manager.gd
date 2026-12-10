@@ -19,6 +19,13 @@ extends Node
 ##   ThrowAbility.launched): MOVE;
 ## - breaking one (Breakable.break_apart, blamed on whoever last hit or
 ##   set fire to it): BREAK.
+##
+## A seen crime is answered (react): the witness who cares most (the
+## owner, if among them) confronts the criminal in data/dialogue/crime.dlg
+## — give it back, talk them down (Persuasion, Intimidation), or fight.
+## Talked down, the owner's people watch the party: the saved flag
+## "crime_warned_<owner_id>". A second crime they see, or a failed lift
+## (PickpocketInteraction.caught), while warned is a fight, no talking.
 
 const THEFT := &"theft"
 const DESECRATE := &"desecrate"
@@ -30,6 +37,16 @@ const BREAK := &"break"
 ## label), witnesses (Array[Unit], empty when nobody saw)}.
 signal crime_committed(crime: Dictionary)
 
+## The confrontation dialogue's opening node (data/dialogue/crime.dlg).
+const CONFRONT_NODE := "crime_caught"
+## Its peaceful endings: the node the conversation ended on starts so.
+const LET_GO_PREFIX := "crime_let_go"
+const WARNED_FLAG := "crime_warned_"
+
+## The confrontation going on now: {conversation, witness, criminal,
+## owner_id}, or empty.
+var _confronting: Dictionary = {}
+
 var _watched: ItemContainer
 var _watched_by: Unit
 var _watched_owner: Node
@@ -38,6 +55,7 @@ var _watched_owner: Node
 func _ready() -> void:
 	StashManager.stash_opened.connect(_on_stash_opened)
 	StashManager.stash_closed.connect(_on_stash_closed)
+	Conversations.ended.connect(_on_conversation_ended)
 
 
 ## criminal laid hands on `thing` (a prop, door, container, body, or a
@@ -73,8 +91,126 @@ func commit(kind: StringName, criminal: Unit, owner_id: StringName, what: String
 		SystemLog.print("[b]%s sees %s %s.[/b]" % [LogFormat.unit_name(seen[0]), LogFormat.unit_name(criminal), _verb(kind, what)])
 		for witness in seen:
 			DetectionManager.notices(witness, criminal)
+		react.call_deferred(_first_to_speak(seen, owner_id), criminal, owner_id)
 	crime_committed.emit(crime)
 	return crime
+
+
+# --- Being caught -------------------------------------------------------
+
+## witness caught criminal at a crime against owner_id's things: a fight
+## if the owner's people already warned the party, else the
+## confrontation. Deferred by commit, so whatever screen the crime came
+## from (a stash, the pickpocket window) has closed first.
+func react(witness: Unit, criminal: Unit, owner_id: StringName) -> void:
+	if not is_instance_valid(witness) or not is_instance_valid(criminal):
+		return
+	if not witness.is_alive() or witness.in_combat() or criminal.in_combat():
+		return
+	if not _confronting.is_empty():
+		return
+	if is_warned(owner_id):
+		SystemLog.print("[b]%s has had enough of %s.[/b]" % [LogFormat.unit_name(witness), LogFormat.unit_name(criminal)])
+		fight(witness, criminal)
+		return
+	confront(witness, criminal, owner_id)
+
+
+## Opens the confrontation: witness ("npc") on criminal ("player").
+## False when it can't begin (another conversation, a fight).
+func confront(witness: Unit, criminal: Unit, owner_id: StringName) -> bool:
+	StashManager.close_stash()
+	var root: DialogueNode = Conversation.index_for(Conversation.DIALOGUE_DIR).find_node(CONFRONT_NODE)
+	if root == null:
+		push_error("CrimeManager: no '%s' node in %s" % [CONFRONT_NODE, Conversation.DIALOGUE_DIR])
+		return false
+	_confronting = {"witness": witness, "criminal": criminal, "owner_id": owner_id}
+	var c: Conversation = TalkInteraction.start(root, {"player": criminal, "npc": witness})
+	if c == null:
+		_confronting = {}
+		return false
+	_confronting["conversation"] = c
+	return true
+
+
+## The owner's people have let the party off once (saved, FlagManager).
+func is_warned(owner_id: StringName) -> bool:
+	return owner_id != &"" and FlagManager.has_flag(WARNED_FLAG + String(owner_id))
+
+
+func warn(owner_id: StringName) -> void:
+	if owner_id != &"":
+		FlagManager.set_flag(WARNED_FLAG + String(owner_id))
+
+
+## witness attacks criminal over it: the same escalation a conversation
+## turning hostile uses (TriggerCombatEffect), witness the instigator.
+func fight(witness: Unit, criminal: Unit) -> void:
+	if not witness.is_hostile_to(criminal):
+		witness.attacked_non_hostile_unit.emit(witness, criminal)
+		FactionRelations.escalate_to_temporary_hostile(witness.faction, criminal.faction)
+	CombatManager.start_combat_from_hostile_act(witness, criminal)
+
+
+## The confrontation's party bag holds something stolen from its owner.
+func holds_stolen() -> bool:
+	return not _stolen_from(_confronting.get("owner_id", &"")).is_empty()
+
+
+## Hands back everything in the party bag stolen from the confrontation's
+## owner: to the owner's pockets if they are here, else the witness's.
+## It is theirs again.
+func give_back() -> void:
+	var owner_id: StringName = _confronting.get("owner_id", &"")
+	var to: Unit = Owned.unit_with_id(get_tree(), owner_id)
+	if not is_instance_valid(to):
+		to = _confronting.get("witness")
+	if not is_instance_valid(to):
+		return
+	for item in _stolen_from(owner_id):
+		PartyManager.inventory.remove(item)
+		item.stolen_from = &""
+		item.owner_id = owner_id
+		to.pockets().put(item)
+		SystemLog.print("%s hands back the %s." % [LogFormat.unit_name(_confronting.get("criminal")), item.display_name()])
+
+
+func _stolen_from(owner_id: StringName) -> Array[ItemInstance]:
+	var found: Array[ItemInstance] = []
+	if owner_id == &"":
+		return found
+	for item in PartyManager.inventory.items():
+		if item is ItemInstance and item.stolen_from == owner_id:
+			found.append(item)
+	return found
+
+
+## Who speaks for owner_id's people: the owner, if they saw.
+static func _first_to_speak(seen: Array[Unit], owner_id: StringName) -> Unit:
+	for unit in seen:
+		if unit.persistent_id == owner_id:
+			return unit
+	return seen[0]
+
+
+## A peaceful ending (a let_go node) warns; any other, walking off or a
+## failed talk, is a fight.
+func _on_conversation_ended(c: Conversation) -> void:
+	if _confronting.is_empty() or _confronting.get("conversation") != c:
+		return
+	var was: Dictionary = _confronting
+	_confronting = {}
+	var witness: Unit = was.witness
+	var criminal: Unit = was.criminal
+	if not is_instance_valid(witness) or not is_instance_valid(criminal):
+		return
+	if not witness.is_inside_tree() or not criminal.is_inside_tree():
+		return
+	var last: String = c.current_node.id if c.current_node else ""
+	if last.begins_with(LET_GO_PREFIX):
+		warn(was.owner_id)
+	elif witness.is_alive() and criminal.is_alive():
+		fight(witness, criminal)
 
 
 ## Everyone who cares about owner_id's things (the owner, and the owner's

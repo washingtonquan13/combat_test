@@ -41,6 +41,13 @@ func take(item: ItemInstance) -> bool:
 	return true
 
 
+## Puts item in them (a stolen thing handed back, CrimeManager.give_back).
+func put(item: ItemInstance) -> void:
+	_fill()
+	if not _items.has(item):
+		_items.append(item)
+
+
 ## Empties them: what the corpse is left holding.
 func take_all() -> Array[ItemInstance]:
 	_fill()
