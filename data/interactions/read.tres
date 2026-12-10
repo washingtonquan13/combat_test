@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="ReadInteraction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/read_interaction.gd" id="1_read"]
+
+[resource]
+script = ExtResource("1_read")
+label = "Read"
+reach = 1.5

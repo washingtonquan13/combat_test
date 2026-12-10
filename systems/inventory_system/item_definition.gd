@@ -38,6 +38,12 @@ extends Resource
 ## item lands whole. Never derived from `use`: what a potion does drunk
 ## and what it does broken are two abilities.
 @export var shatter: Ability
+## What reading one shows: a book or a note (ReadableDefinition). Gives
+## the item a READ in the bag's right-click menu (ContextMenu) and a Read
+## where it lies on the ground (ReadInteraction). Reading opens the reader
+## (ReadableView) and is free: never through `use`, it costs no action
+## and spends no copy. Empty: nothing to read.
+@export var readable: ReadableDefinition
 
 
 ## Crafting items (a rune, a socket tool) are dragged onto another item

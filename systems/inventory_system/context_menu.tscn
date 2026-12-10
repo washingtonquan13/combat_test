@@ -18,6 +18,11 @@ layout_mode = 2
 size_flags_vertical = 3
 text = "OPEN"
 
+[node name="Read" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "READ"
+
 [node name="Use" type="Button" parent="VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3

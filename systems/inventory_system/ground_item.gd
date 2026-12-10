@@ -23,6 +23,8 @@ const PICK_UP_PATH: String = "res://data/interactions/pick_up.tres"
 ## which name this class, so a preload here closes a cycle.
 static var PICK_UP: InteractionOption:
 	get: return load(PICK_UP_PATH)
+## A book or note on the ground can be read where it lies (ReadInteraction).
+const READ_PATH: String = "res://data/interactions/read.tres"
 ## The AreaState entity id an area's ground items are stored under.
 ## load(), not preload: ThrowInteraction names GroundItem back.
 const THROW_PATH: String = "res://data/interactions/throw.tres"
@@ -143,7 +145,7 @@ func get_display_name() -> String:
 ## Same shape as InteractableProp.get_interactions.
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var result: Array[InteractionOption] = []
-	for option in interactions + [load(THROW_PATH)]:
+	for option in interactions + [load(READ_PATH), load(THROW_PATH)]:
 		if option.is_available(actor, self):
 			result.append(option)
 	return result

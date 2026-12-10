@@ -1,6 +1,7 @@
 extends PopupPanel
 
 @onready var open_button: Button = $VBoxContainer/Open
+@onready var read_button: Button = $VBoxContainer/Read
 @onready var use_button: Button = $VBoxContainer/Use
 @onready var pin_button: Button = $VBoxContainer/Pin
 @onready var equip_button: Button = $VBoxContainer/Equip
@@ -12,6 +13,7 @@ var target_item: Item = null
 
 func _ready() -> void:
 	open_button.pressed.connect(_on_open_pressed)
+	read_button.pressed.connect(_on_read_pressed)
 	use_button.pressed.connect(_on_use_pressed)
 	pin_button.pressed.connect(_on_pin_pressed)
 	equip_button.pressed.connect(_on_equip_pressed)
@@ -25,6 +27,8 @@ func setup(item: Item) -> void:
 	var grid := item.owning_inventory()
 	var usable: bool = item.instance != null and item.instance.definition != null 			and item.instance.definition.use != null and grid != null 			and Item._usable_where(item)
 	use_button.visible = usable
+	# Reading needs no body and no turn: it works anywhere, even mid-fight.
+	read_button.visible = item.instance != null and item.instance.definition != null 			and item.instance.definition.readable != null
 	# A carried crate or body that holds things opens (CarriedPanel).
 	open_button.visible = item.instance != null and item.instance.carried != null and item.instance.carried.contents != null
 	use_button.disabled = not ItemUse.can_use(_user(), item.instance) if usable else true
@@ -63,6 +67,13 @@ func _on_open_pressed() -> void:
 		SystemLog.print("It's locked.")
 	elif is_instance_valid(target_item) and sheet:
 		CarriedPanel.open(target_item.instance.carried, sheet, Vector2(position))
+	hide()
+
+
+## Opens the reader over the sheet. Free: not ItemUse, nothing is spent.
+func _on_read_pressed() -> void:
+	if is_instance_valid(target_item):
+		ReadableView.read(target_item.instance.definition.readable)
 	hide()
 
 

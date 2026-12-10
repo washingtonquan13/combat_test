@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="ReadableDefinition" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://systems/readable_system/readable_page.gd" id="1_xtln7"]
+[ext_resource type="Script" path="res://systems/readable_system/readable_definition.gd" id="2_lfb1x"]
+
+[sub_resource type="Resource" id="Resource_52vl3"]
+script = ExtResource("1_xtln7")
+chapter = "I"
+head = "On the Quarry Goblins"
+body = "The clans of the lower pits keep no written law. What they keep instead is a tally of debts, scratched into the cut stone where the water runs, so that the walls of every working shaft are thick with small marks that no outsider has yet learned to read.
+
+A debt may be anything: a meal shared in a bad winter, a lamp lent and not returned, a son pulled out of a flooded gallery. Each is cut as a single notch, and each notch belongs to a family rather than to a goblin, so that a debt outlives the one who made it."
+cont = false
+
+[sub_resource type="Resource" id="Resource_vvcsp"]
+script = ExtResource("1_xtln7")
+chapter = ""
+head = "On the Quarry Goblins"
+body = "by a generation or more. Children are taught the family marks before they are taught to speak them aloud.
+
+Every winter the tally is read. The eldest of each clan walks the shafts with a lamp and a chisel, crossing out what has been paid and cutting anew what has been incurred. The reading takes many days, and during it no goblin may work stone or strike a bargain.
+
+Those who owe too much are given to the deep shafts. Those owed too much are feared, which the clans hold to be the worse fate. [i]A wise goblin keeps level,[/i] runs the saying, and it is the nearest thing they have to a creed."
+cont = true
+
+[sub_resource type="Resource" id="Resource_e0r0k"]
+script = ExtResource("1_xtln7")
+chapter = ""
+head = "On the Quarry Goblins"
+body = "I was shown the tally only once, and then by accident. My guide, a stooped slate-cutter named Brask, led me down a gallery he believed abandoned, and we found ourselves in a chamber whose every face was notched from floor to roof.
+
+He would not tell me whose marks they were. He said only that the family had died owing, and that no one now living could cross them out, and that the chamber would stay as it was until the quarry itself fell in.
+
+We left it quickly. On the climb back he did not speak, and that evening he would not take the coin I owed him for the day."
+cont = true
+
+[sub_resource type="Resource" id="Resource_b0y8x"]
+script = ExtResource("1_xtln7")
+chapter = ""
+head = "On the Quarry Goblins"
+body = "It was some weeks before I understood why. To accept payment from me, a stranger with no family mark, would have been to strike a bargain that could never be cut into stone, and so could never be settled.
+
+The clans are not unfriendly to travellers. They trade freely at the quarry rim, and a stranger may eat at any fire that is offered. But nothing given below the rim can be repaid, and a careful traveller learns to give nothing there, and to accept nothing either.
+
+Of their fires I shall have more to say."
+cont = false
+
+[sub_resource type="Resource" id="Resource_3ecct"]
+script = ExtResource("1_xtln7")
+chapter = "II"
+head = "Of Fire"
+body = "They do not fear fire as beasts do. They fear smoke, which they say carries the names of the dead up and out of the quarry, where no one will remember them.
+
+So their fires burn low and hot, banked with slate, and fed only with dry heartwood that the cutters gather from the old pit-props. A goblin hearth gives off almost no smoke at all, and a well-kept one will burn through the night with no more than a shimmer above it."
+cont = false
+
+[sub_resource type="Resource" id="Resource_jvd5v"]
+script = ExtResource("1_xtln7")
+chapter = ""
+head = "Of Fire"
+body = "When a goblin dies, the clan builds a fire of green wood on the quarry floor and lays the body beside it, never upon it, so that the smoke may take the name and leave the bones.
+
+This is the only time they willingly make smoke, and they do it at night, so that the column cannot be seen from the rim. A traveller who sees black smoke over the quarry by day should know that someone there is being forgotten on purpose.
+
+I saw such a smoke once, in my second autumn among them. I did not ask whose it was, and no one offered to tell me."
+cont = true
+
+[resource]
+script = ExtResource("2_lfb1x")
+format = "book"
+title = "A Survey of the Lower Pits"
+pages = Array[ExtResource("1_xtln7")]([SubResource("Resource_52vl3"), SubResource("Resource_vvcsp"), SubResource("Resource_e0r0k"), SubResource("Resource_b0y8x"), SubResource("Resource_3ecct"), SubResource("Resource_jvd5v")])
+text = ""

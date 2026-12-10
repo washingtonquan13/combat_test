@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ReadableDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://systems/readable_system/readable_page.gd" id="1_ro1rg"]
+[ext_resource type="Script" path="res://systems/readable_system/readable_definition.gd" id="2_l3bql"]
+
+[resource]
+script = ExtResource("2_l3bql")
+format = "note"
+title = "A Letter to Mara"
+pages = Array[ExtResource("1_ro1rg")]([])
+text = "[right]Third night of thaw[/right]
+
+Mara,
+
+Don't wait at the rim for me. The cutters have closed the east gallery and Brask says nobody climbs out that way till the tally's read. I've food enough, and lamp oil, and the goblins here are decent if you take nothing from them. Mind that. [i]Take nothing.[/i]
+
+If I'm not back by the first market, sell the mule and go down to your sister's. Don't come looking. I mean it.
+
+[right]Your loving brother,
+Tam[/right]"
