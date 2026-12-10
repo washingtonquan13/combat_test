@@ -1371,6 +1371,19 @@ func _cursor_shape(current: PlayerIntent) -> Input.CursorShape:
 ## Whether the router is not the one the mouse is talking to: something
 ## owns the screen (locked), a blocking screen is open, or the mouse is
 ## over UI.
+## A click on target's Alt label (InteractableHighlight): what the same
+## click on the thing itself does - left runs its click_interaction, right
+## opens its menu - but only while the world would take that click (idle:
+## nothing armed or pushed, no screen or conversation up). False otherwise,
+## and the label lets the click through to the world.
+func click_label(target: Node, right: bool) -> bool:
+	if intent() != _idle or not UIStack.can_open():
+		return false
+	if right:
+		return _idle.open_menu(target)
+	return _idle.click_interactable(target)
+
+
 func _not_listening(current: PlayerIntent) -> bool:
 	return current == _locked or not UIStack.can_open() or _mouse_over_gui()
 

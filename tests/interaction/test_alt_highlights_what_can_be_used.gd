@@ -2,9 +2,16 @@ extends AiTestCase
 ## Holding Highlight interactables (InteractableHighlight) outlines and
 ## labels what the active unit could use in view, never a thing the party
 ## hasn't found, nor one behind a wall; letting go takes it all down, also
-## when a lit thing was freed meanwhile.
+## when a lit thing was freed meanwhile. A right click on a label opens
+## its thing's menu, as a right click on the thing would.
 
+const ROUTER_SCRIPT: GDScript = preload("res://systems/indicator_system/ground_click_target.gd")
 const STASH: PackedScene = preload("res://systems/interaction_system/props/hidden_stash.tscn")
+
+
+## A world the player commands, so the router is idle, not locked.
+func wants_world() -> bool:
+	return true
 
 
 func run() -> void:
@@ -41,6 +48,21 @@ func run() -> void:
 	check("it is outlined in the highlight colour", UnitOutline.is_marked(mesh)
 			and mesh.get_instance_shader_parameter(UnitOutline.PARAMETER) == InteractableHighlight.COLOR)
 	check("and named", InteractableHighlight.label_of(found_one) != "" and highlight._labels.has(found_one))
+
+	var router: ClickRouter = ROUTER_SCRIPT.new()
+	_spawn_parent().add_child(router)
+	router.set_process(false)
+	SelectionManager.select(ada, false)
+	var label: Label = highlight._labels[found_one]
+	check("a label takes the mouse but lets a turned-down click through",
+			label.mouse_filter == Control.MOUSE_FILTER_PASS)
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	highlight._on_label_input(right, label, found_one)
+	check("a right click on the label opens its thing's menu", InteractionMenu.is_open())
+	InteractionMenu.close()
+	router.queue_free()
 
 	highlight.clear()
 	check("letting go takes the outline off", not UnitOutline.is_marked(mesh))

@@ -29,13 +29,16 @@ func handle_left_click(router, cursor: Cursor) -> bool:
 	if cursor.unit:
 		return router.click_unit(cursor.unit)
 	if cursor.interactable:
-		return _click_interactable(cursor.interactable)
+		return click_interactable(cursor.interactable)
 	if cursor.ground == null:
 		return false
 	return router.command_move(cursor.move_point())
 
 
-func _click_interactable(target: Node) -> bool:
+## Left-click priority 2 for target: its click_interaction, run for the
+## active unit (walking up first). Also what a click on its Alt label does
+## (ClickRouter.click_label).
+func click_interactable(target: Node) -> bool:
 	var actor: Unit = PlayerInteractionState.get_active_unit()
 	if actor == null or not target.has_method("click_interaction"):
 		return false
@@ -49,10 +52,15 @@ func _click_interactable(target: Node) -> bool:
 func handle_right_click(_router, cursor: Cursor) -> bool:
 	if cursor.interactable == null:
 		return false
+	return open_menu(cursor.interactable)
+
+
+## The context menu for target, for the active unit. True if it opened.
+func open_menu(target: Node) -> bool:
 	var actor: Unit = PlayerInteractionState.get_active_unit()
 	if actor == null:
 		return false
-	InteractionMenu.open_for(cursor.interactable, actor)
+	InteractionMenu.open_for(target, actor)
 	# Only a click that opened something is consumed; open_for no-ops on
 	# a target with no available options and the click falls through.
 	return InteractionMenu.is_open()

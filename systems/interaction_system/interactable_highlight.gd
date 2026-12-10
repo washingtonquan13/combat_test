@@ -25,6 +25,10 @@ extends Node3D
 ##
 ## Sits under Indicators in MainRoot.tscn, so WorldManager carries it into
 ## whichever world the player is looking at.
+##
+## The labels are clickable (BG3): left-click one to interact with its
+## thing as a left-click on the thing would, right-click for its menu
+## (_on_label_input, ClickRouter.click_label). A hovered label turns white.
 
 const GROUP := &"interactables"
 const COLOR := Color(1.0, 0.82, 0.3)
@@ -32,6 +36,8 @@ const RANGE := 20.0
 const RESCAN := 0.2
 const LABEL_GAP := 6.0
 const ABOVE := 0.15
+const LABEL_COLOR := Color(1.0, 0.93, 0.75)
+const LABEL_HOVER := Color(1.0, 1.0, 1.0)
 
 ## The interactables lit now.
 var shown: Array[Node3D] = []
@@ -160,16 +166,21 @@ func _show(nodes: Array[Node3D]) -> void:
 			_labels.erase(node)
 	for node in nodes:
 		if not _labels.has(node):
-			_labels[node] = _new_label(label_of(node))
+			_labels[node] = _new_label(label_of(node), node)
 	shown = nodes
 
 
-func _new_label(text: String) -> Label:
+func _new_label(text: String, node: Node3D) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# PASS, not STOP: a click the router turns down (something armed, a
+	# screen up) goes on to the world under the label as if it weren't there.
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.add_theme_font_size_override(&"font_size", 14)
-	label.add_theme_color_override(&"font_color", Color(1.0, 0.93, 0.75))
+	label.add_theme_color_override(&"font_color", LABEL_COLOR)
+	label.gui_input.connect(_on_label_input.bind(label, node))
+	label.mouse_entered.connect(label.add_theme_color_override.bind(&"font_color", LABEL_HOVER))
+	label.mouse_exited.connect(label.add_theme_color_override.bind(&"font_color", LABEL_COLOR))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.04, 0.03, 0.75)
 	box.set_content_margin_all(3.0)
@@ -180,6 +191,26 @@ func _new_label(text: String) -> Label:
 	label.visible = false
 	_overlay.add_child(label)
 	return label
+
+
+## A click on a label is a click on its thing (ClickRouter.click_label):
+## left interacts, right opens its menu. Taken on press; the release that
+## follows is taken too so it never reaches the world as a stray click.
+func _on_label_input(event: InputEvent, label: Label, node: Node3D) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not is_instance_valid(node):
+		return
+	if button.button_index != MOUSE_BUTTON_LEFT and button.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	if not button.pressed:
+		if label.has_meta(&"took_press"):
+			label.remove_meta(&"took_press")
+			label.accept_event()
+		return
+	var router := get_tree().get_first_node_in_group(&"click_router") as ClickRouter
+	if router and router.click_label(node, button.button_index == MOUSE_BUTTON_RIGHT):
+		label.set_meta(&"took_press", true)
+		label.accept_event()
 
 
 ## Puts each label over its item, nearest the bottom of the screen first,
