@@ -1,4 +1,78 @@
-[gd_resource type="Terrain3DMaterial" format=3]
+[gd_resource type="Terrain3DMaterial" load_steps=9 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_diff_2k.jpg" id="1_55h5n"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_diff_2k.jpg" id="2_gakyk"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain_relief.png" id="3_8nd32"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain_masks.png" id="4_nhp8t"]
+[ext_resource type="Shader" path="res://world/goblin_quarry/terrain3d/quarry_t3d_ground.gdshader" id="5_el8ao"]
+
+[sub_resource type="Gradient" id="Gradient_sogjg"]
+offsets = PackedFloat32Array(0.2, 1)
+colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_2mptw"]
+noise_type = 2
+frequency = 0.03
+cellular_jitter = 3.0
+cellular_return_type = 0
+domain_warp_enabled = true
+domain_warp_type = 1
+domain_warp_amplitude = 50.0
+domain_warp_fractal_type = 2
+domain_warp_fractal_lacunarity = 1.5
+domain_warp_fractal_gain = 1.0
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_aud07"]
+seamless = true
+color_ramp = SubResource("Gradient_sogjg")
+noise = SubResource("FastNoiseLite_2mptw")
 
 [resource]
+_shader_parameters = {
+&"bed_tile": 0.45,
+&"bias_distance": null,
+&"blend_sharpness": 0.8,
+&"depth_blur": null,
+&"dirt_tile": 0.36,
+&"dry_tip": Vector3(0.58, 0.54, 0.27),
+&"edge_tufts": null,
+&"edge_wander": null,
+&"enable_macro_variation": null,
+&"enable_projection": null,
+&"field_cover": 0.48,
+&"field_shade": 0.5,
+&"flat_terrain_normals": null,
+&"floor_cover": 0.75,
+&"floor_shade": 0.36,
+&"fresh": Vector3(0.26, 0.4, 0.14),
+&"grass_far_end": 44.0,
+&"grass_far_start": 28.0,
+&"grass_tile": 0.33,
+&"ground_grass": ExtResource("2_gakyk"),
+&"ground_soil": ExtResource("1_55h5n"),
+&"lush": Vector3(0.19, 0.33, 0.13),
+&"macro_variation1": null,
+&"macro_variation2": null,
+&"macro_variation_slope": null,
+&"mipmap_bias": null,
+&"noise1_angle": null,
+&"noise1_offset": null,
+&"noise1_scale": null,
+&"noise2_scale": null,
+&"noise_texture": SubResource("NoiseTexture2D_aud07"),
+&"occlusion_amount": 1.0,
+&"path_tone": null,
+&"path_wear": null,
+&"projection_threshold": null,
+&"relief_amount": 1.0,
+&"relief_rect": Vector4(-64, -112, 0.00531915, 0.00510204),
+&"rock_tile": 0.22,
+&"shape_paint": 1.0,
+&"sunny": Vector3(0.35, 0.43, 0.15),
+&"terrain_masks": ExtResource("4_nhp8t"),
+&"terrain_relief": ExtResource("3_8nd32"),
+&"tuft_scale": null
+}
 world_background = 0
+shader_override_enabled = true
+shader_override = ExtResource("5_el8ao")

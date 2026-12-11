@@ -2,17 +2,25 @@ extends SceneTree
 
 # Builds the quarry's ground as Terrain3D data, from the bake's own height and
 # paint grid (tools/quarry/bake_goblin_quarry.gd `-- --dump-heights <file>`).
-# Milestone 1 of the Terrain3D migration: nothing in the game reads it yet.
+# Nothing in the game reads it yet.
 #
 #   godot --path . --headless -s tools/quarry/build_terrain3d.gd -- --build <dump>
 #   godot --path . --headless -s tools/quarry/build_terrain3d.gd -- --check <dump>
 #   godot --path . -s tools/quarry/build_terrain3d.gd -- --stills <dump> <out_dir>
 #
 # --build writes everything under world/goblin_quarry/terrain3d/ from nothing:
-# the region files, four packed ground textures, the assets and material
+# the region files, five packed ground textures, the assets and material
 # resources, and quarry_terrain3d.tscn (one Terrain3D node). --check loads that
 # scene and measures its heights against the dump. --stills (windowed, Forward+)
-# renders the old baked ground and the new one from the same cameras.
+# renders the old baked ground and the new one from the same cameras, then
+# times each alone (GPU time of the view, after a warm-up).
+#
+# The material runs quarry_t3d_ground.gdshader (a shader override: Terrain3D's
+# generated shader with the old ground's colour treatment). Its inputs that the
+# old ground also has are copied from the old ground's material in terrain.scn,
+# so they stay the bake's. The colour map is data, not colour (see the shader):
+# R grass paint, G/B the old ground's wet UV, A the dirt paint blurred. The
+# control map is built from the paint after the old shader's wash/fill shift.
 #
 # Terrain3D 1.0.2 has no height-blending switch: its shader always weighs the
 # two layers at a pixel by their texture's height (alpha of the albedo).
@@ -25,31 +33,62 @@ const MATERIAL := DIR + "quarry_t3d_material.tres"
 const OLD_TERRAIN := "res://world/goblin_quarry/terrain.scn"
 const ENV := "res://world/goblin_quarry/quarry_environment.tres"
 const SRC := "res://assets/level/quarry/textures/"
+const BED_SRC := "res://assets/level/forest/textures/"
+const SHADER := DIR + "quarry_t3d_ground.gdshader"
 
 const SPACING := 0.4
 const REGION := 256
 
-# The bake's paint order (rock, soil, grass, dirt) is the texture id order.
-# Tiles per metre from quarry_ground.gdshaderinc (rock_tile, soil_tile,
-# grass_tile, dirt_tile). Tint: the flat colour the old shader multiplies the
-# layer by, where it is a plain multiply (soil, dirt); the rest of the old
-# shader's colour work (rock desaturation, grass floor, dirt desaturation,
-# drift, damp) has no Terrain3D asset equivalent and is left out.
+# The bake's paint order (rock, soil, grass, dirt) is the texture id order;
+# id 4 is the riverbed, shown by the wet UV, never painted. Tiles per metre
+# from quarry_ground.gdshaderinc. Colour is all the shader's (albedo_color
+# white). Detile: Terrain3D's per-cell rotation and shift (0..1 of a turn and
+# of a tile) on the layers that cover big flat stretches; rock is read
+# triplanar in the shader and the bed is read straight, so neither uses it.
 const LAYERS := [
-	{"name": "rock", "src": "rock_face_03", "tile": 0.22, "tint": Color(1, 1, 1)},
-	{"name": "soil", "src": "forest_ground_04", "tile": 0.30, "tint": Color(0.72, 0.68, 0.6)},
-	{"name": "grass", "src": "grass_path_2", "tile": 0.33, "tint": Color(1, 1, 1)},
-	{"name": "dirt", "src": "dirt_floor", "tile": 0.36, "tint": Color(0.74, 0.72, 0.66)},
+	{"name": "rock", "src": SRC + "rock_face_03", "tile": 0.22, "detile": Vector2(0.0, 0.0)},
+	{"name": "soil", "src": SRC + "forest_ground_04", "tile": 0.30, "detile": Vector2(0.5, 0.3)},
+	{"name": "grass", "src": SRC + "grass_path_2", "tile": 0.33, "detile": Vector2(0.5, 0.3)},
+	{"name": "dirt", "src": SRC + "dirt_floor", "tile": 0.36, "detile": Vector2(0.25, 0.2)},
+	{"name": "bed", "src": BED_SRC + "river_small_rocks", "tile": 0.45, "detile": Vector2(0.0, 0.0)},
 ]
 # The old shader's NORMAL_MAP_DEPTH.
 const NORMAL_DEPTH := 1.1
+# The old ground's inputs the new shader shares, copied from its material
+# (old name -> new name).
+const SHARED_PARAMS := {
+	"terrain_relief": "terrain_relief", "terrain_masks": "terrain_masks", "relief_rect": "relief_rect",
+	"relief_amount": "relief_amount", "occlusion_amount": "occlusion_amount", "shape_paint": "shape_paint",
+	"soil_albedo": "ground_soil", "grass_albedo": "ground_grass",
+	"rock_tile": "rock_tile", "bed_tile": "bed_tile", "grass_tile": "grass_tile", "dirt_tile": "dirt_tile",
+	"grass_far_start": "grass_far_start", "grass_far_end": "grass_far_end",
+	"field_cover": "field_cover", "field_shade": "field_shade",
+	"dry_tip": "dry_tip", "fresh": "fresh", "lush": "lush", "sunny": "sunny",
+	"floor_cover": "floor_cover", "floor_shade": "floor_shade",
+}
+# Terrain3D's own height blend, sharpened to near the old ground's (0.18
+# blend depth on half-height textures): a soft blend lets washed dirt haze
+# through grass and rock.
+const T3D_PARAMS := {"blend_sharpness": 0.8}
+# Edges between soil, grass and dirt: the overlay and its share come from
+# the paint blurred by this many cells each side, twice (a ramp of ~1.6 m
+# each side of an edge instead of one 0.4 m cell), so the shader's edge noise
+# has room to break the edge into clumps. The base stays the exact paint's,
+# and rock isn't blurred, so no patch or ledge is lost or shrunk.
+const EDGE_BLUR := 2
+# How far the path's "core" (colour map A) reaches in: the dirt paint box
+# blurred twice by this many cells each side.
+const CORE_BLUR := 3
 
 # Stills: a spot where soil, grass and dirt paint all meet (picked from the
 # dump), seen as the quarry camera sees it: looking toward -Z, focus 1 m over
-# the ground, pitch from crpg_camera.gd (65 at 25 m, 35.25 at 8 m).
+# the ground, pitch from crpg_camera.gd (65 at 25 m, 35.25 at 8 m). Then a
+# steep rock face, found in the paint (see _rock_shot).
 const SPOT := Vector2(65.6, 22.4)
 const SHOTS := [["25", 25.0, 65.0], ["8", 8.0, 35.25]]
 const SIZE := Vector2i(1920, 1080)
+const BENCH_WARM := 3.0
+const BENCH_TIME := 4.0
 
 var nx := 0
 var nz := 0
@@ -58,6 +97,11 @@ var z0 := 0.0
 var cell := 0.0
 var heights := PackedFloat32Array()
 var paint := PackedFloat32Array()
+# The paint after the old shader's wash/fill shift: what the control map holds.
+var cpaint := PackedFloat32Array()
+# cpaint blurred (EDGE_BLUR): what the control map is chosen from.
+var bpaint := PackedFloat32Array()
+var old_params := {}
 
 
 func _initialize() -> void:
@@ -70,7 +114,7 @@ func _run() -> void:
 		push_error("usage: -- --build|--check|--stills <dump> [out_dir]")
 		quit(1)
 		return
-	if not _read_dump(args[1]):
+	if not _read_dump(args[1]) or not _read_old_ground():
 		quit(1)
 		return
 	var ok := false
@@ -80,7 +124,7 @@ func _run() -> void:
 		"--check":
 			ok = await _check()
 		"--stills":
-			ok = await _stills(args[2] if args.size() > 2 else "res://reports/terrain3d/m1")
+			ok = await _stills(args[2] if args.size() > 2 else "res://reports/terrain3d/m2")
 		_:
 			push_error("unknown mode %s" % args[0])
 	quit(0 if ok else 1)
@@ -113,6 +157,78 @@ func _h(ix: int, iz: int) -> float:
 	return heights[clampi(ix, 0, nx - 1) + clampi(iz, 0, nz - 1) * nx]
 
 
+var wet := PackedVector2Array()
+
+
+func _read_old_ground() -> bool:
+	# The old ground's material (shared inputs) and its vertices' UV (wet.x
+	# riverbed, wet.y damp bank), which the dump doesn't carry.
+	var old: Node = (load(OLD_TERRAIN) as PackedScene).instantiate()
+	var ground := old.get_node_or_null("Ground")
+	var tiles: Array = ground.find_children("*", "MeshInstance3D", true, false) if ground else []
+	if tiles.is_empty():
+		push_error("terrain.scn has no Ground tiles")
+		old.free()
+		return false
+	var mat := (tiles[0] as MeshInstance3D).material_override as ShaderMaterial
+	for k: String in SHARED_PARAMS:
+		var v: Variant = mat.get_shader_parameter(k)
+		if v != null:
+			old_params[SHARED_PARAMS[k]] = v
+	wet.resize(nx * nz)
+	var seen := 0
+	for mi: MeshInstance3D in tiles:
+		var arrays := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		for j in verts.size():
+			var w := mi.transform * verts[j]
+			var ix := roundi((w.x - x0) / cell)
+			var iz := roundi((w.z - z0) / cell)
+			if ix >= 0 and iz >= 0 and ix < nx and iz < nz:
+				wet[ix + iz * nx] = uvs[j]
+				seen += 1
+	old.free()
+	# The wash/fill shift, from the masks at each sample (bilinear on texel
+	# centres, as the GPU reads it).
+	var masks_tex: Texture2D = old_params.get("terrain_masks")
+	var rect: Vector4 = old_params.get("relief_rect", Vector4(0, 0, 1, 1))
+	var shape_paint: float = old_params.get("shape_paint", 0.0)
+	var masks := Image.load_from_file(ProjectSettings.globalize_path(masks_tex.resource_path))
+	masks.convert(Image.FORMAT_RGBF)
+	var mw := masks.get_width()
+	var mh := masks.get_height()
+	cpaint = paint.duplicate()
+	for iz in nz:
+		for ix in nx:
+			var i := ix + iz * nx
+			var u := ((x0 + ix * cell) - rect.x) * rect.z * mw - 0.5
+			var v := ((z0 + iz * cell) - rect.y) * rect.w * mh - 0.5
+			var px := clampi(floori(u), 0, mw - 2)
+			var py := clampi(floori(v), 0, mh - 2)
+			var fx := clampf(u - px, 0.0, 1.0)
+			var fy := clampf(v - py, 0.0, 1.0)
+			var s := masks.get_pixel(px, py).lerp(masks.get_pixel(px + 1, py), fx).lerp(
+				masks.get_pixel(px, py + 1).lerp(masks.get_pixel(px + 1, py + 1), fx), fy)
+			var hollow := (s.g - 0.5) * 2.0
+			var wash := clampf(maxf(-hollow, 0.0) * 0.5 + s.r, 0.0, 1.0) * shape_paint
+			var fill := maxf(hollow, 0.0) * shape_paint
+			var g := paint[i * 4 + 2]
+			cpaint[i * 4 + 3] += wash * 0.45 * (1.0 - g)
+			cpaint[i * 4 + 1] += fill * 0.45 * (1.0 - g)
+	bpaint = cpaint.duplicate()
+	var ch := PackedFloat32Array()
+	ch.resize(nx * nz)
+	for k in 4:
+		for i in nx * nz:
+			ch[i] = cpaint[i * 4 + k]
+		ch = _box(_box(ch, EDGE_BLUR), EDGE_BLUR)
+		for i in nx * nz:
+			bpaint[i * 4 + k] = ch[i]
+	print("old ground: %d params, wet UV at %d vertices, masks %d x %d" % [old_params.size(), seen, mw, mh])
+	return true
+
+
 # ------------------------------------------------------------------ build
 
 func _build() -> bool:
@@ -125,24 +241,46 @@ func _build() -> bool:
 	var mat := Terrain3DMaterial.new()
 	# Outside the regions nothing is drawn, as the old ground ended at its grid.
 	mat.world_background = Terrain3DMaterial.NONE
-	if ResourceSaver.save(mat, MATERIAL) != OK:
-		push_error("can't save %s" % MATERIAL)
-		return false
+	mat.auto_shader = false
+	mat.dual_scaling = false
 
 	var t := Terrain3D.new()
 	t.vertex_spacing = SPACING
 	if t.region_size != REGION:
 		t.change_region_size(REGION)
-	t.material = load(MATERIAL)
+	t.material = mat
 	t.assets = load(ASSETS)
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	root.add_child(t)
 	t.set_camera(cam)
 	await process_frame
+	# The override is set before it is switched on, so Terrain3D doesn't
+	# generate one; the parameters after, once it knows the shader's uniforms.
+	mat.shader_override = load(SHADER)
+	mat.shader_override_enabled = true
+	await process_frame
+	var params := old_params.duplicate()
+	params.merge(T3D_PARAMS)
+	for k: String in params:
+		mat.set_shader_param(k, params[k])
+	# get_shader_param reads the rendering server, which headless doesn't
+	# keep; the material's own copy (what it saves) is checked instead.
+	var stored: Dictionary = mat._get_shader_parameters()
+	var missing := []
+	for k: String in params:
+		if stored.get(k) == null:
+			missing.append(k)
+	if not missing.is_empty():
+		push_error("material didn't take %s" % str(missing))
+		return false
+	if ResourceSaver.save(mat, MATERIAL) != OK:
+		push_error("can't save %s" % MATERIAL)
+		return false
+	print("build: material %s, override %s, %d params" % [MATERIAL, SHADER, params.size()])
 
 	var images := _region_images()
-	t.data.import_images([images[0], images[1], null], images[2], 0.0, 1.0)
+	t.data.import_images([images[0], images[1], images[3]], images[2], 0.0, 1.0)
 	t.data.save_directory(DIR.trim_suffix("/"))
 	print("build: %d regions at %s, spacing %.2f, region size %d" % [t.data.get_region_count(), str(t.data.get_region_locations()), t.vertex_spacing, t.region_size])
 	t.queue_free()
@@ -196,6 +334,9 @@ func _region_images() -> Array:
 	hs.resize(w * d)
 	var cs := PackedInt32Array()
 	cs.resize(w * d)
+	var col := PackedByteArray()
+	col.resize(w * d * 4)
+	var grid_col := _colour_data()
 	# One control value per grid sample, then the same padding as the heights.
 	var grid_ctrl := PackedInt32Array()
 	grid_ctrl.resize(nx * nz)
@@ -207,28 +348,82 @@ func _region_images() -> Array:
 			var ix := clampi(rx0 + px - ox, 0, nx - 1)
 			hs[px + pz * w] = heights[ix + iz * nx]
 			cs[px + pz * w] = grid_ctrl[ix + iz * nx]
+			for k in 4:
+				col[(px + pz * w) * 4 + k] = grid_col[(ix + iz * nx) * 4 + k]
 	var himg := Image.create_from_data(w, d, false, Image.FORMAT_RF, hs.to_byte_array())
 	var cimg := Image.create_from_data(w, d, false, Image.FORMAT_RF, cs.to_byte_array())
+	var colimg := Image.create_from_data(w, d, false, Image.FORMAT_RGBA8, col)
 	print("build: images %d x %d from vertex (%d, %d)" % [w, d, rx0, rz0])
-	return [himg, cimg, Vector3(rx0 * SPACING, 0.0, rz0 * SPACING)]
+	return [himg, cimg, Vector3(rx0 * SPACING, 0.0, rz0 * SPACING), colimg]
+
+
+func _colour_data() -> PackedByteArray:
+	# Per grid sample, as bytes: R grass paint, G wet.x, B wet.y, A the dirt
+	# paint blurred (how deep inside a path).
+	var core := PackedFloat32Array()
+	core.resize(nx * nz)
+	for i in nx * nz:
+		core[i] = paint[i * 4 + 3]
+	for pass_i in 2:
+		core = _box(core, CORE_BLUR)
+	var out := PackedByteArray()
+	out.resize(nx * nz * 4)
+	for i in nx * nz:
+		out[i * 4] = clampi(roundi(paint[i * 4 + 2] * 255.0), 0, 255)
+		out[i * 4 + 1] = clampi(roundi(wet[i].x * 255.0), 0, 255)
+		out[i * 4 + 2] = clampi(roundi(wet[i].y * 255.0), 0, 255)
+		out[i * 4 + 3] = clampi(roundi(core[i] * 255.0), 0, 255)
+	return out
+
+
+func _box(src: PackedFloat32Array, r: int) -> PackedFloat32Array:
+	# Separable box blur over the grid, edges clamped.
+	var tmp := PackedFloat32Array()
+	tmp.resize(nx * nz)
+	var n := 2 * r + 1
+	for iz in nz:
+		for ix in nx:
+			var s := 0.0
+			for k in range(-r, r + 1):
+				s += src[clampi(ix + k, 0, nx - 1) + iz * nx]
+			tmp[ix + iz * nx] = s / n
+	var out := PackedFloat32Array()
+	out.resize(nx * nz)
+	for iz in nz:
+		for ix in nx:
+			var s := 0.0
+			for k in range(-r, r + 1):
+				s += tmp[ix + clampi(iz + k, 0, nz - 1) * nx]
+			out[ix + iz * nx] = s / n
+	return out
 
 
 func _control(i: int) -> int:
-	# Base: the heaviest layer. Overlay: the second. Blend: the overlay's share
-	# of the two (0 = all base), so it never passes 0.5.
-	var a := -1
-	var b := -1
-	for k in 4:
-		var v := paint[i * 4 + k]
-		if a < 0 or v > paint[i * 4 + a]:
-			b = a
-			a = k
-		elif b < 0 or v > paint[i * 4 + b]:
-			b = k
-	var wa := paint[i * 4 + a]
-	var wb := paint[i * 4 + b]
-	var blend := wb / (wa + wb) if wa + wb > 0.0 else 0.0
+	# Base: the heaviest layer of the paint. Overlay: the second. Blend: the
+	# overlay's share of the two (0 = all base), so it never passes 0.5.
+	# Where neither is rock, the overlay and share come from the blurred
+	# paint (EDGE_BLUR), the base staying the exact paint's.
+	var a := _top(cpaint, i, -1)
+	var b := _top(cpaint, i, a)
+	var src := cpaint
+	if a != 0 and b != 0:
+		var bb := _top(bpaint, i, a)
+		if bb != 0:
+			b = bb
+			src = bpaint
+	var wa := src[i * 4 + a]
+	var wb := src[i * 4 + b]
+	var blend := minf(wb / (wa + wb), 0.5) if wa + wb > 0.0 else 0.0
 	return Terrain3DUtil.enc_base(a) | Terrain3DUtil.enc_overlay(b) | Terrain3DUtil.enc_blend(roundi(blend * 255.0))
+
+
+func _top(p: PackedFloat32Array, i: int, skip: int) -> int:
+	# The heaviest of the four layers at sample i, other than skip.
+	var best := -1
+	for k in 4:
+		if k != skip and (best < 0 or p[i * 4 + k] > p[i * 4 + best]):
+			best = k
+	return best
 
 
 func _build_assets() -> Terrain3DAssets:
@@ -244,11 +439,13 @@ func _build_assets() -> Terrain3DAssets:
 		var armh := _src_image(l.src + "_armh_2k.png")
 		if diff == null or nor == null or armh == null:
 			return null
+		if diff.get_size() != Vector2i(2048, 2048) or nor.get_size() != diff.get_size() or armh.get_size() != diff.get_size():
+			push_error("%s: textures aren't all 2048" % l.name)
+			return null
 		# ARM-height: R ambient occlusion, G roughness, B height.
 		var alb := Terrain3DUtil.pack_image(diff, armh, false, false, false, 2)
-		var nrm := Terrain3DUtil.pack_image(nor, armh, false, false, false, 1)
 		_check_pack(alb, armh, 2, l.name + " albedo+height")
-		_check_pack(nrm, armh, 1, l.name + " normal+roughness")
+		var nrm := _pack_normal(nor, armh)
 		var alb_path := TEX_DIR + "%s_albedo_height.res" % l.name
 		var nrm_path := TEX_DIR + "%s_normal_rough.res" % l.name
 		if not _save_texture(alb, alb_path, true) or not _save_texture(nrm, nrm_path, false):
@@ -258,9 +455,11 @@ func _build_assets() -> Terrain3DAssets:
 		ta.id = i
 		ta.albedo_texture = load(alb_path)
 		ta.normal_texture = load(nrm_path)
-		ta.albedo_color = l.tint
+		ta.albedo_color = Color(1, 1, 1)
 		ta.uv_scale = l.tile / control_scale
 		ta.normal_depth = NORMAL_DEPTH
+		ta.detiling_rotation = l.detile.x
+		ta.detiling_shift = l.detile.y
 		assets.set_texture(i, ta)
 	if ResourceSaver.save(assets, ASSETS) != OK:
 		push_error("can't save %s" % ASSETS)
@@ -268,10 +467,21 @@ func _build_assets() -> Terrain3DAssets:
 	return assets
 
 
+func _pack_normal(nor: Image, armh: Image) -> Image:
+	# Normal RG, ambient occlusion in B (the shader rebuilds the normal's Z),
+	# roughness in A.
+	var n := nor.get_data()
+	var a := armh.get_data()
+	for p in range(0, n.size(), 4):
+		n[p + 2] = a[p]
+		n[p + 3] = a[p + 1]
+	return Image.create_from_data(nor.get_width(), nor.get_height(), false, Image.FORMAT_RGBA8, n)
+
+
 func _src_image(file: String) -> Image:
 	# The source file itself, not its import: the import is already
 	# VRAM-compressed, and packing that would compress it twice.
-	var img := Image.load_from_file(ProjectSettings.globalize_path(SRC + file))
+	var img := Image.load_from_file(ProjectSettings.globalize_path(file))
 	if img == null or img.is_empty():
 		push_error("can't read %s" % file)
 		return null
@@ -290,10 +500,14 @@ func _check_pack(packed: Image, src: Image, channel: int, what: String) -> void:
 
 
 func _save_texture(img: Image, path: String, srgb: bool) -> bool:
-	# DXT5 with mipmaps: what Terrain3D wants for its texture arrays, and every
-	# layer the same size and format. Saved as .res so nothing needs importing.
-	img.generate_mipmaps(not srgb)
-	var err := img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB if srgb else Image.COMPRESS_SOURCE_GENERIC)
+	# With mipmaps, every layer the same size and format (Terrain3D's arrays).
+	# Saved as .res so nothing needs importing. Albedo + height: DXT5. Normal +
+	# AO + roughness: BC7, because DXT5 fits R, G and B to one line per block,
+	# and the AO in B (dark in every crevice) bends the normal's RG there.
+	# No renormalising: the normal texture's B is ambient occlusion.
+	img.generate_mipmaps(false)
+	var mode := Image.COMPRESS_S3TC if srgb else Image.COMPRESS_BPTC
+	var err := img.compress(mode, Image.COMPRESS_SOURCE_SRGB if srgb else Image.COMPRESS_SOURCE_GENERIC)
 	if err != OK:
 		push_error("can't compress %s: %d" % [path, err])
 		return false
@@ -385,6 +599,25 @@ func _check() -> bool:
 			if data.get_control_base_id(p) != Terrain3DUtil.get_base(want) or data.get_control_overlay_id(p) != Terrain3DUtil.get_overlay(want) or absi(roundi(data.get_control_blend(p) * 255.0) - Terrain3DUtil.get_blend(want)) > 1:
 				bad += 1
 	print("check: control at %d samples, %d differ" % [n, bad])
+
+	# The colour map (data): a few samples against what was written, read
+	# from the region images (get_color returns alpha 1).
+	var cols := _colour_data()
+	var cworst := 0.0
+	for iz in range(3, nz, 53):
+		for ix in range(5, nx, 47):
+			var i := ix + iz * nx
+			var p := Vector3(x0 + ix * cell, 0.0, z0 + iz * cell)
+			var reg := data.get_regionp(p)
+			var lp := Vector2i(roundi(p.x / SPACING), roundi(p.z / SPACING)) - reg.location * REGION
+			var got := reg.color_map.get_pixelv(lp)
+			for k in 4:
+				cworst = maxf(cworst, absf(got[k] * 255.0 - cols[i * 4 + k]))
+	print("check: colour map max error %.1f / 255" % cworst)
+	var m := t.material
+	print("check: material override %s (on %s), blend_sharpness %s, relief_rect %s" % [
+		m.shader_override.resource_path if m.shader_override else "none", m.shader_override_enabled,
+		m._get_shader_parameters().get("blend_sharpness"), m._get_shader_parameters().get("relief_rect")])
 
 	_check_old_ground()
 
@@ -483,17 +716,87 @@ func _stills(out_dir: String) -> bool:
 	var ix := roundi((SPOT.x - x0) / cell)
 	var iz := roundi((SPOT.y - z0) / cell)
 	var focus := Vector3(SPOT.x, _h(ix, iz) + 1.0, SPOT.y)
+	var views := []
 	for shot in SHOTS:
 		var pitch := deg_to_rad(shot[2])
-		cam.position = focus + Vector3(0.0, sin(pitch), cos(pitch)) * float(shot[1])
-		cam.look_at(focus, Vector3.UP)
+		views.append([shot[0], focus + Vector3(0.0, sin(pitch), cos(pitch)) * float(shot[1]), focus])
+	var rock := _rock_shot()
+	if not rock.is_empty():
+		views.append(["rock", rock[0], rock[1]])
+	for view in views:
+		cam.position = view[1]
+		cam.look_at(view[2], Vector3.UP)
 		for which in ["old", "new"]:
 			old.visible = which == "old"
 			t.visible = which == "new"
 			for i in 90:
 				await process_frame
-			var path := out.path_join("%s_%s.png" % [which, shot[0]])
+			var path := out.path_join("%s_%s.png" % [which, view[0]])
 			sv.get_texture().get_image().save_png(path)
 			print("stills: %s" % path)
 	print("stills: spot %s, ground %.2f, %s" % [SPOT, focus.y - 1.0, RenderingServer.get_video_adapter_name()])
+
+	# Frame cost at the 25 m view, each ground alone: the SubViewport's GPU
+	# time as the renderer measures it, averaged after a warm-up.
+	cam.position = views[0][1]
+	cam.look_at(views[0][2], Vector3.UP)
+	var rid := sv.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	# "stock": the same Terrain3D with its own generated shader (override
+	# off), to see what Terrain3D costs before the quarry's treatment.
+	# "new, no shadow": the new ground not casting shadows, to see what the
+	# shadow passes over its clipmap cost.
+	for which in ["old", "new", "stock", "new, no shadow", "old", "new"]:
+		old.visible = which == "old"
+		t.visible = which != "old"
+		t.material.shader_override_enabled = which != "stock"
+		t.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_OFF if which == "new, no shadow" else RenderingServer.SHADOW_CASTING_SETTING_ON
+		var start := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - start < BENCH_WARM * 1e6:
+			await process_frame
+		var gpu := 0.0
+		var frames := 0
+		start = Time.get_ticks_usec()
+		while Time.get_ticks_usec() - start < BENCH_TIME * 1e6:
+			await process_frame
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid)
+			frames += 1
+		var wall := (Time.get_ticks_usec() - start) / 1000.0 / frames
+		print("bench: %s ground alone, 25 m view %s msaa %d: GPU %.3f ms (viewport), frame %.3f ms (wall), %d frames" % [
+			which, SIZE, sv.msaa_3d, gpu / frames, wall, frames])
 	return true
+
+
+func _rock_shot() -> Array:
+	# A steep face of rock paint near the spot, seen square on from about
+	# 11 m out and a little above, with nothing of the ground in between.
+	var best := []
+	var best_d := INF
+	for iz in range(2, nz - 2, 2):
+		for ix in range(2, nx - 2, 2):
+			var i := ix + iz * nx
+			if cpaint[i * 4] < 0.85:
+				continue
+			var n := Vector3(_h(ix - 2, iz) - _h(ix + 2, iz), 4.0 * cell, _h(ix, iz - 2) - _h(ix, iz + 2)).normalized()
+			if n.y > 0.55 or n.y < 0.15:
+				continue
+			var p := Vector3(x0 + ix * cell, _h(ix, iz), z0 + iz * cell)
+			var d := Vector2(p.x, p.z).distance_to(SPOT)
+			if d >= best_d:
+				continue
+			var hn := Vector3(n.x, 0.0, n.z).normalized()
+			var c := p + hn * 11.0 + Vector3.UP * 3.0
+			var clear := true
+			for k in range(1, 21):
+				var q := p.lerp(c, k / 20.0)
+				if k / 20.0 > 0.15 and _gy(q.x, q.z) > q.y - 0.6:
+					clear = false
+					break
+			if clear and c.x > x0 and c.z > z0 and c.x < x0 + (nx - 1) * cell and c.z < z0 + (nz - 1) * cell:
+				best = [c, p]
+				best_d = d
+	if best.is_empty():
+		print("stills: no steep rock face found")
+	else:
+		print("stills: rock face at %s, camera %s" % [best[1], best[0]])
+	return best
