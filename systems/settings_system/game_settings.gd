@@ -27,6 +27,7 @@ const ACTIONS: Array = [
 	[&"camera_rotate_left", "Rotate camera left", "Camera"],
 	[&"camera_rotate_right", "Rotate camera right", "Camera"],
 	[&"camera_center", "Centre on the party", "Camera"],
+	[&"camera_character_mode", "Character view", "Camera"],
 	[&"cycle_selection_next", "Next character", "Party"],
 	[&"cycle_selection_previous", "Previous character", "Party"],
 	[&"select_additive", "Add to selection (hold)", "Party"],

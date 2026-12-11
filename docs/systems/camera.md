@@ -9,7 +9,9 @@ CameraDirector does three things:
 - hands the view to cinematic cameras and back (camera_director.gd:65-75)
 - answers `has_control()`: may the 3D camera, selection and ground clicks take input (:55-58)
 
-CRPGCamera is the BG3-style orbit camera in areas (crpg_camera.gd:1-62). Outside a fight it follows the selected unit; WASD lets go and pans freely; a new selection or Home (`camera_center`) picks it up again, centred. A move order does not: the view stays where the player panned it. In a fight it follows whoever's turn it is, and WASD pans on a `max_pan_radius` leash. Q/E or a middle-mouse drag turns it. Zoom runs 5-25 m in 2 m notches, with pitch tied to zoom from 30° to 55°. There is no tactical top-down mode. OverworldCamera is a fixed-pitch follow camera, with a tactical top-down toggle, for the overworld (overworld_camera.gd:1-16).
+CRPGCamera is the BG3-style orbit camera in areas (crpg_camera.gd:1-62). Outside a fight it follows the selected unit; WASD lets go and pans freely; a new selection or Home (`camera_center`) picks it up again, centred. A move order does not: the view stays where the player panned it. In a fight it follows whoever's turn it is, and WASD pans on a `max_pan_radius` leash. Q/E or a middle-mouse drag turns it. Zoom runs 5-25 m in 2 m notches, with pitch tied to zoom from 30° to 55°. There is no tactical top-down mode.
+
+**Character mode (2026-12-11, Neverwinter Nights 2's Character Mode).** V (`camera_character_mode`) toggles it (`set_character_mode`, crpg_camera.gd:483). It binds to the unit already followed, else the selected unit here; with neither it does nothing. The pivot sits at `character_pivot_fraction` (0.85) of `Unit.height`, 4 m away (`character_min/max_distance` 2-5 m, 0.5 m wheel notches). A middle-mouse drag turns yaw and pitch (drag up, look up), from `character_pitch_down` 55° below the horizon to `character_pitch_up` 65° above it. Entering keeps the yaw, so the view dollies in rather than swinging. Leaving restores the normal target distance (so its pitch) and yaw from before. Selection and turn rules are the normal ones: a new selection rebinds, a turn in a fight binds the acting unit. **WASD does nothing in character mode** (:787): panning would let go of the unit, and a close view of nobody is no view; Q/E, Home and the wheel still work. The mode cannot outlive its unit: every path that nulls `focus_target` (the unit freed, a fight ending, a pan) goes through its setter, which leaves character mode the way V does (normal distance and yaw back) before freezing the anchor. So a fight ending drops back to the normal view; a selection change only switches units and stays in the mode. OverworldCamera is a fixed-pitch follow camera, with a tactical top-down toggle, for the overworld (overworld_camera.gd:1-16).
 
 It is NOT responsible for:
 - which world is visible (WorldManager / ResidentWorld.set_focused)
@@ -21,17 +23,20 @@ It is NOT responsible for:
 | Registered tactical camera (single slot) | camera_director.gd:26 | no |
 | CRPG follow target (BOUND when set) | crpg_camera.gd:83 `focus_target`, mode derived at :249-250 | no |
 | CRPG yaw/pitch/distance/anchor, target and current values | crpg_camera.gd:211-233 | no |
+| Character mode on/off, and the normal target distance and yaw it restores | crpg_camera.gd:262 `character_mode`, `_normal_distance`, `_normal_yaw` | no |
 | Whether a turn in this world has bound the camera since the last fight ended | crpg_camera.gd:244 `_fight_here` | no |
 | Overworld yaw, tactical toggle, blend, range | overworld_camera.gd:41-48, :33 | no |
 
 ## Derived / cached state
-- Pitch is always derived from distance (crpg_camera.gd:746).
+- Pitch is derived from distance (`_calculate_pitch_for_distance`), except in character mode, where the drag sets it and the physics step only clamps it (crpg_camera.gd:571).
+- The anchor's height over its target is `_pivot_offset` (:629): `focus_offset` normally, the unit's head in character mode. The eased anchor glides between the two on a toggle.
 - The camera is placed, never eased, on its orbit every physics frame: `_eased_anchor` minus the view direction times the eased distance (:480-530). Only yaw, pitch, distance and the anchor ease, so a fast turn can't cut a chord through a hill.
 - A new focus glides the eased anchor in a straight line. If a step goes into the ground (a ridge between two units) it is set back on top, so the glide rides over the ridge (`_keep_anchor_above_ground`, :636).
 - Two eased magnitudes sit on top, never written into the true distance or anchor (header :40-58):
   - `_pull_in`: a wall or ceiling between anchor and camera. It snaps in at once and eases back out.
-  - `_ground_lift`: keeps `ground_clearance` over the ground under the camera itself. Up fast, down slow, never below `collision_shape_radius`, and capped under any ceiling over the camera (`_room_above`, :624).
-- A sweep hit counts as ground (lift, don't pull in) only if all three hold (`_required_pull_in`, :559):
+  - `_ground_lift`: keeps `ground_clearance` (`character_ground_clearance`, 0.5 m, in character mode, so looking up can bring the camera down near the floor) over the ground under the camera itself. Up fast, down slow, never below `collision_shape_radius`, and capped under any ceiling over the camera (`_room_above`, :624).
+- A sweep hit counts as ground (lift, don't pull in) only if all four hold (`_required_pull_in`, :682):
+  - the camera looks down at the anchor (`forward.y < 0`). Looking up (character mode) the camera is below the anchor and a lift would undo the pitch, so ground in the way pulls it in like a wall;
   - normal.y > `GROUND_NORMAL_Y`;
   - the ray down the view line agrees (`_is_ground_along`, :614), since the sphere's deepest contact can be the ramp under a wall;
   - there is open sky over the anchor (`_ceiling_over`, :602). Under a roof or cave ceiling, rising ground pulls the camera in instead.
@@ -59,6 +64,7 @@ It is NOT responsible for:
   - `camera_rotate_left/right` (Q/E), or a middle-mouse drag (:440). The drag is read by button mask, because an InputMap action can't express a drag.
   - `camera_pan_*` (WASD), `camera_zoom_in/out` (wheel)
   - `camera_center` (Home, :445), in the project.godot input map
+  - `camera_character_mode` (V, :516), in the project.godot input map and `GameSettings.ACTIONS`. In character mode the middle-mouse drag also pitches.
 
 ## Depends on
 - GameMode: `current_mode` in `has_control` (camera_director.gd:58) and in the overworld gates (overworld_camera.gd:79, :95)
@@ -103,6 +109,10 @@ It is NOT responsible for:
 | C3 | No refocus when re-entering a resident world. Re-entry skips instantiation (world_manager.gd:699-710), and `_ready` and the ancestor-matched `world_loaded` handler leave the camera where it was. The camera did not listen to `world_focused`. | crpg_camera.gd:260-263, :354-368; world_manager.gd:95 | FIXED 2026-11-30: `world_focused` → `_on_world_focused` (crpg_camera.gd:263, :361-368). |
 | C4 | `_on_world_loaded` falls back to the global `PartyManager.leader` when nothing in its world is selected, even when the leader's group is in another area (a split party). The ancestor guard scopes the camera, but not the fallback. | crpg_camera.gd:361-368; world_manager.gd:436 | FIXED 2026-11-30: the leader fallback needs `_is_here` (crpg_camera.gd:366-367). |
 | C5 | Stale comments. CameraDirector says it is re-registered "by WorldManager.load_world()" (actually `_focus`), and overworld_camera claims crpg_camera "is freed before this loads". | camera_director.gd:28-33; overworld_camera.gd:12-14; world_manager.gd:569-572 | NEW; review 11-15: still open, see WLD-15 (also camera_director.gd:29-34, :39-41) |
+| C7 | Character mode, clicking up: the mouse ray (ground_click_target.gd `_raycast_past_units`, bodies only) misses the shelter's `Ceiling` (an Area3D on layer 22, ceiling.gd), so a click on it passes through to the sky and does nothing. A click on open sky does nothing, silently. A click on a real roof or cave ceiling (a StaticBody) becomes a move answer at a downward-facing point: a refused "Can't move there", or a route to whatever nav cell is nearest; a crawler is sent to cling to it (`surface_normal`), which may be wanted. | ground_click_target.gd:606-616, :1205-1225; ceiling.gd | NEW 2026-12-11, not fixed (scoped out) |
+| C8 | Character mode, roofs: WalkInBuilding hides its roof (shadows only) whenever a party member is inside, whatever the camera does, so looking up indoors in HouseWest shows open sky over the walls, with the roof's shadow still falling. | walk_in_building.gd:15-24 | NEW 2026-12-11, not fixed |
+| C9 | Character mode, cutaway: the shelter's Ceiling is tagged for the cutaway and the camera's sweeps never meet it, so nothing keeps the camera under it. Pitched down far enough (pivot 1.7 m + up to 4.1 m) the camera rises through the ceiling slab, which then fades; pitched up it drops back under and the ceiling turns solid. Dragging across that height pops the ceiling and briefly clips the near plane through the 0.2 m slab. Walls behind a close camera fade as in normal mode. | wall_cutaway.gd:140-187; ceiling.gd; crpg_camera.gd `_room_above` (Area3D unseen) | NEW 2026-12-11, not fixed |
+| C10 | Character mode, missing ceilings: only the shelter floors, fusion_chamber and spider_cave author ceilings. Every other interior (inn, camp, test areas, walk-in buildings with the roof hidden) is open on top, so looking up shows sky, or an underground level's background colour. Also likely, not verified: at the horizon the far view shows grass and terrain LOD built for a downward view, and at 65° up close behind a unit its own body can fill the frame (units are excluded from the sweeps). | world/*.tscn (grep `ceiling`) | NEW 2026-12-11, not fixed |
 | C6 | Untagged walls have no fade, so tight interior corners outside a cutaway area still pull the camera close (tagged walls fade instead, 2026-12-01). Terrain under open sky no longer does: hills lift it (2026-11-30). | crpg_camera.gd:48-61, :573-616 | CONFIRMED (known, by design) |
 
 ### Review 2026-11-15 (HEAD 14cb4ad9)
@@ -117,5 +127,7 @@ It is NOT responsible for:
 - tests/world/test_the_tactical_view_clears_the_haze.gd (overworld tactical view)
 - tests/interaction/test_the_camera_stays_above_ground.gd (turned round on a 40° slope it stays above the ground and is lifted, not pulled in; under a roof it stays below it; a wall still pulls it in; a new focus glides over a ridge; a glide to a unit indoors ends inside, not on the roof)
 - tests/interaction/test_the_camera_follows_the_selection.gd (selecting binds it; after a WASD-style unbind a move order leaves it unbound; a new selection moves it, centred; a selection in another world does not; a turn here binds it and a selection mid-fight does not take it; another world's fight ending does not let go, this world's goes back to the selection; a followed unit freed is let go where it stood)
+
+- tests/interaction/test_the_camera_character_mode.gd (in the fixture world, through `_unhandled_input`: a middle-drag cannot lift the normal view above the horizon; V is refused while a blocking screen is open; V binds the selected unit; a drag looks up 60° over open ground without being lifted out of it; V again restores the normal distance and the yaw from before the drag, and pitch follows zoom; the bound unit freed leaves the mode and WASD pans again)
 
 Gaps: nothing covers the middle-mouse drag, Home, the no-unbind leash in a fight, travel back into a resident world (C3), or input to unfocused cameras (C2).

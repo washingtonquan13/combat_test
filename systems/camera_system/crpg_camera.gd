@@ -30,7 +30,19 @@ class_name CRPGCamera
 ##
 ## Pitch is never controlled directly — it's always derived from zoom
 ## distance via min_pitch/max_pitch, in both modes, exactly like bound
-## mode always has been.
+## mode always has been. The one exception is character mode, below.
+##
+## CHARACTER MODE (camera_character_mode, V; Neverwinter Nights 2's
+## Character Mode): a close view bound to a unit, the selected one (or
+## whoever turn order has bound in a fight), the pivot near its head
+## (character_pivot_fraction of Unit.height), character_min/max_distance
+## away. A middle-mouse drag turns yaw AND pitch, from character_pitch_down
+## below the horizon to character_pitch_up above it, so the player can look
+## up at sky and ceilings. The wheel zooms in character_zoom_step steps.
+## WASD does nothing here: the view stays on the unit (panning would let go
+## of it, and a close view of nobody is no view). Selection and turn rules
+## are the normal ones; a new selection rebinds. Toggling back restores
+## the normal zoom (so its pitch) and yaw from before.
 ##
 ## Because yaw/pitch/distance/anchor are all continuous shared state, and
 ## focus_target's own setter converts the anchor's stored offset between
@@ -48,10 +60,13 @@ class_name CRPGCamera
 ##
 ## Two physics corrections sit on top, each an eased magnitude that never
 ## writes into distance or anchor:
-##   - Ground (_ground_lift): the camera stays ground_clearance above the
-##     ground directly under ITSELF, lifted fast and let down slowly,
-##     never into a ceiling. Under open sky terrain never pulls the
-##     camera in; it raises it.
+##   - Ground (_ground_lift): the camera stays ground_clearance
+##     (character_ground_clearance in character mode) above the ground
+##     directly under ITSELF, lifted fast and let down slowly, never into
+##     a ceiling. Under open sky, terrain in the way of a camera looking
+##     DOWN raises it rather than pulling it in. Looking up, the camera
+##     sits below the anchor and lifting it would undo the pitch, so the
+##     ground pulls it in like a wall does.
 ##   - Pull-in (_pull_in): a wall or ceiling between the anchor and the
 ##     camera shortens the distance at once, and lets it back out slowly.
 ##     Under a roof or cave ceiling over the anchor, rising ground pulls
@@ -89,6 +104,11 @@ const GROUND_NORMAL_Y: float = 0.5
 		if is_instance_valid(focus_target) and focus_target.tree_exiting.is_connected(_on_focus_leaving):
 			focus_target.tree_exiting.disconnect(_on_focus_leaving)
 		if value == null:
+			# Character mode is a view OF a unit and cannot outlive it:
+			# every way of losing the target (freed, a fight ending, a pan)
+			# comes through here, so it leaves the mode the way V does,
+			# before the freeze, so the anchor freezes at normal height.
+			set_character_mode(false)
 			# Losing focus: freeze the anchor's CURRENT world position
 			# into current_anchor_offset itself, so unbound mode (which
 			# reads it as an absolute position) picks up from exactly
@@ -101,7 +121,7 @@ const GROUND_NORMAL_Y: float = 0.5
 			# position into an offset relative to the new target, so
 			# bound mode's leash math starts from the right place
 			# instead of jumping to "no pan at all."
-			var relative: Vector3 = current_anchor_offset - (value.global_position + focus_offset)
+			var relative: Vector3 = current_anchor_offset - (value.global_position + _pivot_offset(value))
 			current_anchor_offset = relative
 			target_anchor_offset = relative
 		else:
@@ -165,6 +185,26 @@ const GROUND_NORMAL_Y: float = 0.5
 ## Optional curve mapping zoom-in (0) to zoom-out (1) fraction to pitch interpolation.
 @export var pitch_curve: Curve
 
+@export_group("Character Mode (NWN2)")
+## Pivot height as a fraction of the bound unit's height: about its head.
+@export var character_pivot_fraction: float = 0.85
+## Distance from the pivot on entering character mode.
+@export var character_distance: float = 4.0
+@export var character_min_distance: float = 2.0
+@export var character_max_distance: float = 5.0
+## Metres per wheel notch in character mode.
+@export var character_zoom_step: float = 0.5
+## Downward pitch (degrees) on entering character mode.
+@export var character_start_pitch: float = 15.0
+## Furthest below the horizon the view may look (degrees).
+@export var character_pitch_down: float = 55.0
+## Furthest above the horizon the view may look (degrees).
+@export var character_pitch_up: float = 65.0
+## Height kept above the ground under the camera in character mode. Lower
+## than ground_clearance, so looking up can bring the camera down near the
+## floor instead of lifting it back over the pivot.
+@export var character_ground_clearance: float = 0.5
+
 @export_group("Collision")
 ## Physics layer(s) the camera avoids clipping through — matches this
 ## project's shared ground/geometry layer (see ClickRouter's own
@@ -222,6 +262,13 @@ var target_distance: float
 ## position in world space, and is never leashed.
 var current_anchor_offset: Vector3 = Vector3.ZERO
 var target_anchor_offset: Vector3 = Vector3.ZERO
+
+## Character mode (see the header). Set through set_character_mode.
+var character_mode: bool = false
+## The normal view's target distance and yaw, kept on entering character
+## mode and put back on leaving it. Pitch follows from the distance.
+var _normal_distance: float
+var _normal_yaw: float
 
 ## The anchor the camera orbits and looks at: the true anchor
 ## (_get_anchor_point), eased by follow_smoothing.
@@ -434,14 +481,46 @@ func _centre_on(target: Node3D) -> void:
 	target_anchor_offset = Vector3.ZERO
 
 
+## Enters or leaves character mode (see the header). Entering needs a unit
+## to bind to: the one already followed, else the selected one here; with
+## neither it stays normal. Entering keeps the yaw, so the view dollies in
+## rather than swinging round.
+func set_character_mode(on: bool) -> void:
+	if on == character_mode:
+		return
+	if on:
+		var target: Node3D = focus_target if focus_target else _selected_here()
+		if target == null:
+			return
+		_normal_distance = target_distance
+		_normal_yaw = target_yaw
+		character_mode = true
+		_centre_on(target)
+		target_distance = character_distance
+		target_pitch = character_start_pitch
+	else:
+		character_mode = false
+		target_distance = _normal_distance
+		target_yaw = _normal_yaw
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not CameraDirector.has_control():
 		return
 
 	# Middle-mouse drag turns the camera like Q/E: drag right, turn right.
+	# In character mode it also pitches: drag up, look up.
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 		if UIStack.can_open():
 			target_yaw -= event.relative.x * mouse_rotation_speed
+			if character_mode:
+				target_pitch = clampf(target_pitch + event.relative.y * mouse_rotation_speed,
+						-character_pitch_up, character_pitch_down)
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("camera_character_mode"):
+		if UIStack.can_open():
+			set_character_mode(not character_mode)
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("camera_center"):
@@ -458,6 +537,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	# the zoom - checked here as well as consumed there, so it holds
 	# whichever of the two sees the event first.
 	if Input.is_action_pressed("fly_altitude_modifier"):
+		return
+
+	if character_mode:
+		target_distance = clampf(target_distance + (-character_zoom_step if scroll_up else character_zoom_step),
+				character_min_distance, character_max_distance)
 		return
 
 	# Identical in both modes: zoom toward/away from the anchor, clamped.
@@ -487,7 +571,12 @@ func _physics_process(delta: float) -> void:
 
 	current_distance = lerp(current_distance, target_distance, 1.0 - exp(-zoom_smoothing * delta))
 
-	target_pitch = _calculate_pitch_for_distance(current_distance)
+	# Character mode's pitch is the player's (the drag); normal pitch
+	# follows the zoom.
+	if character_mode:
+		target_pitch = clampf(target_pitch, -character_pitch_up, character_pitch_down)
+	else:
+		target_pitch = _calculate_pitch_for_distance(current_distance)
 	current_pitch = lerp(current_pitch, target_pitch, 1.0 - exp(-zoom_smoothing * delta))
 
 	current_anchor_offset = current_anchor_offset.lerp(target_anchor_offset, 1.0 - exp(-move_smoothing * delta))
@@ -522,7 +611,7 @@ func _physics_process(delta: float) -> void:
 	_ground_lift = lerpf(_ground_lift, lift, 1.0 - exp(-lift_speed * delta))
 	# However slowly it eases, the camera never sinks into the ground: it
 	# keeps at least its own collision radius above it.
-	_ground_lift = maxf(_ground_lift, lift - (ground_clearance - collision_shape_radius))
+	_ground_lift = maxf(_ground_lift, lift - (_ground_clearance() - collision_shape_radius))
 	if not sweep.terrain_between:
 		_ground_lift = _room_above(space, excluded, orbit, _ground_lift)
 
@@ -535,8 +624,22 @@ func _physics_process(delta: float) -> void:
 ## follows the ground as it moves (_follow_ground).
 func _get_anchor_point() -> Vector3:
 	if focus_target:
-		return focus_target.global_position + focus_offset + current_anchor_offset
+		return focus_target.global_position + _pivot_offset(focus_target) + current_anchor_offset
 	return current_anchor_offset
+
+
+## The anchor's height over `target`: focus_offset, or in character mode
+## character_pivot_fraction of the unit's height (its head). The eased
+## anchor glides between the two on a toggle.
+func _pivot_offset(target: Node3D) -> Vector3:
+	if not character_mode:
+		return focus_offset
+	var height: float = (target as Unit).height if target is Unit else 2.0
+	return Vector3(0.0, height * character_pivot_fraction, 0.0)
+
+
+func _ground_clearance() -> float:
+	return character_ground_clearance if character_mode else ground_clearance
 
 
 ## Units share the ground's layer, and must never move the camera.
@@ -565,7 +668,9 @@ func _excluded_units() -> Array[RID]:
 ## the camera over it. It counts as ground only if the ray down the view
 ## line agrees (the sphere's deepest contact can be the ramp under a
 ## wall) and there is open sky over the anchor (in a cave or under a
-## roof, lifting would put the camera on top of it).
+## roof, lifting would put the camera on top of it). Looking up (character
+## mode) the camera is below the anchor and lifting would undo the pitch,
+## so ground in the way pulls it in instead.
 func _required_pull_in(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
 		forward: Vector3, distance: float) -> Dictionary:
 	var clear := {"pull_in": 0.0, "terrain_between": false}
@@ -579,7 +684,7 @@ func _required_pull_in(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
 		return clear
 	_sweep.transform = Transform3D(Basis(), _eased_anchor + _sweep.motion * cast[1])
 	var touch := space.get_rest_info(_sweep)
-	if not touch.is_empty() and touch.normal.y > GROUND_NORMAL_Y \
+	if forward.y < 0.0 and not touch.is_empty() and touch.normal.y > GROUND_NORMAL_Y \
 			and _is_ground_along(space, excluded, _sweep.motion * cast[1]) \
 			and _ceiling_over(space, excluded, _eased_anchor) == INF:
 		clear.terrain_between = true
@@ -604,7 +709,7 @@ func _required_ground_lift(space: PhysicsDirectSpaceState3D, excluded: Array[RID
 	var hit := space.intersect_ray(_ray)
 	if hit.is_empty():
 		return 0.0
-	return maxf(hit.position.y + ground_clearance - orbit.y, 0.0)
+	return maxf(hit.position.y + _ground_clearance() - orbit.y, 0.0)
 
 
 ## The height of the lowest ceiling (a surface facing down) within
@@ -659,7 +764,7 @@ func _keep_anchor_above_ground(space: PhysicsDirectSpaceState3D, excluded: Array
 	_ray.to = Vector3(_eased_anchor.x, _eased_anchor.y - ground_probe_range, _eased_anchor.z)
 	var ground := space.intersect_ray(_ray)
 	if not ground.is_empty():
-		_eased_anchor.y = maxf(_eased_anchor.y, ground.position.y + focus_offset.y)
+		_eased_anchor.y = maxf(_eased_anchor.y, ground.position.y + _pivot_offset(focus_target).y)
 
 
 func _handle_rotation_input(delta: float) -> void:
@@ -683,6 +788,9 @@ func _handle_rotation_input(delta: float) -> void:
 ## camera lets go of its target and pans free, since target_anchor_offset
 ## IS the absolute anchor position there.
 func _handle_anchor_movement_input(delta: float) -> void:
+	# Character mode stays on its unit: WASD does nothing (see the header).
+	if character_mode:
+		return
 	var input_dir: Vector2 = _get_wasd_input()
 	if input_dir == Vector2.ZERO:
 		return
