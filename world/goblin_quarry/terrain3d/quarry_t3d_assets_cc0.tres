@@ -1,0 +1,54 @@
+[gd_resource type="Terrain3DAssets" load_steps=16 format=3]
+
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/rock_albedo_height.res" id="1_q1q1y"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/rock_normal_rough.res" id="2_clv0u"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/soil_albedo_height.res" id="3_hh4ir"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/soil_normal_rough.res" id="4_e1ety"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/grass_albedo_height.res" id="5_sg4ef"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/grass_normal_rough.res" id="6_e8euj"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/dirt_albedo_height.res" id="7_6qak1"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/dirt_normal_rough.res" id="8_kkwr7"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/cc0/river_small_rocks/river_small_rocks_albedo_height.res" id="9_1cuub"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/cc0/river_small_rocks/river_small_rocks_normal_rough.res" id="10_ktijf"]
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_vtbx1"]
+name = "rock"
+albedo_texture = ExtResource("1_q1q1y")
+normal_texture = ExtResource("2_clv0u")
+normal_depth = 1.1
+uv_scale = 0.44
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_4elqa"]
+name = "soil"
+id = 1
+albedo_texture = ExtResource("3_hh4ir")
+normal_texture = ExtResource("4_e1ety")
+normal_depth = 1.1
+uv_scale = 0.6
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ubmmw"]
+name = "grass"
+id = 2
+albedo_texture = ExtResource("5_sg4ef")
+normal_texture = ExtResource("6_e8euj")
+normal_depth = 1.1
+uv_scale = 0.66
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_6us1x"]
+name = "dirt"
+id = 3
+albedo_texture = ExtResource("7_6qak1")
+normal_texture = ExtResource("8_kkwr7")
+normal_depth = 1.1
+uv_scale = 0.72
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_bh2q5"]
+name = "bed"
+id = 4
+albedo_texture = ExtResource("9_1cuub")
+normal_texture = ExtResource("10_ktijf")
+normal_depth = 1.1
+uv_scale = 0.9
+
+[resource]
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_vtbx1"), SubResource("Terrain3DTextureAsset_4elqa"), SubResource("Terrain3DTextureAsset_ubmmw"), SubResource("Terrain3DTextureAsset_6us1x"), SubResource("Terrain3DTextureAsset_bh2q5")])

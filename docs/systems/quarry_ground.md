@@ -1,0 +1,117 @@
+# Quarry ground (Terrain3D)
+
+The goblin quarry's ground is a Terrain3D 1.0.2 node, `world/goblin_quarry/terrain3d/quarry_terrain3d.tscn`, with a 0.25 m vertex spacing and 12 regions of 256 vertices each. The region files (`terrain3d*.res`) are the source of truth for heights and paint. The owner is `quarry_terrain3d.gd`: it supplies the camera and builds the `GroundBody` collider from the regions at load. The look comes from `quarry_t3d_ground.gdshader`, a shader override that reproduces the old bake's blend.
+
+## Tools (all in `tools/quarry/`)
+| Tool | What it changes | How to re-run |
+|---|---|---|
+| `build_terrain3d.gd` | A one-off import from the old bake's dump, plus `--check` and `--stills` | `--check` after any edit |
+| `sculpt_terrain3d.gd` | Heights, on steep ground only | Re-runnable: it always sculpts from `terrain3d/sculpt_base/` |
+| `paint_terrain3d.gd` | The colour map's damp (B) and the control map's dirt overlay round the raid camp | Re-runnable: it always paints over `terrain3d/paint_base/` |
+| `pack_cc0_textures.gd` | Packs `assets/level/quarry/textures/cc0/<id>/` into Terrain3D's layout. `--assign` writes `quarry_t3d_assets_cc0.tres` | Re-runnable |
+| `ground_look_ab.gd` | Nothing in `--stills` mode (an in-memory A/B with GPU ms). `--set` writes the material | Re-runnable |
+
+`ground_look_ab.gd --stills` caveat: a variant that follows one with `assets=` can render untextured (a grey checker, and a bench near 3 ms). Put asset variants last, and throw away any still that shows the checker.
+
+Run order: sculpt, then paint (paint's flat-ground test reads the sculpted heights), then `build_terrain3d.gd --check`. No nav rebake is needed (see `navigation_authoring.md`).
+
+## Current state (2026-12-11, stage 3)
+A cold critic failed stage 2: the cliffs still read as drapes (tent and shark-fin peaks, organ-pipe folds, smeared faces, grass caps like cloth), with a new spike on the pit rim. Stage 3 is below; stage 2's numbers follow it.
+- **Sculpt:** the `DEFAULTS`, run windowed. New in stage 3:
+  - `open_m=1.5`: a morphological open then close on the base, so fins and thin peaks lose their tops and runnels fill. 3 m flattened more but cut the town-to-pit-camp route, so it was turned back.
+  - `peak_m=1.5`: no sample may end above (or below) what the base had within 1.5 m. This removed the pit rim spike.
+  - `despike=2`: a worked sample may not stand above or below all 8 neighbours.
+  - `strata=0` and `crease=0`: the old bands and creases are off.
+  - `terrace` (flat ledges, hard risers, 1.5-3 m wandering bands, dip) is built but **off**. On the 0.25 m grid a ledge on a face steeper than about 60 degrees is less than a sample deep, so its riser steps in plan and renders as saw teeth: vertical fluting on the faces and a jagged lip. Any low-pass that hides the teeth (`terrace_aa_m`) also erases the ledges, and fading them out on steep ground (`terrace_max_slope`) leaves nothing on the cliffs.
+  - 377,205 samples moved, by 2 m at most; 0 of 146 seats moved. Over 45 degrees: 82,686 to 83,291 samples; over 70 degrees: 14,712 to 20,166.
+  - `--check` passed (heights -6.23..19.73 m, 0 of 50k rays missed, nav triangles p99 0.06 m, max 0.61 m). Routes 8/11 (the same 3 failures), raid_camp_gate 4/4, ladder_climb 28/28.
+- **Shader (stage 3):** `slope_rock_hard=1` (the rock/grass change snaps at one slope, and the soil, grass and blade cover are gone above it), `slope_rock_noise=0` (no rock blobs from the slope noise), `strata_amount=1` (a tone per rock bed and a seam at its foot, keyed on world height with the sculpt's dip and wandering band height), `relief_fade_range=(0.75, 0.9)` (the stale old relief is gone on all re-sculpted rock). GPU 5.46 ms at the 25 m view (render-only bench, not a solo timing).
+- **Verdict:** a heightmap alone does not get the cliffs to read as rock. The faces still fall in folds and the peaks are softer but still tents. The next step is rock meshes on the faces (asset work, not started).
+- **Stills:** `final2_*` and `compare_before_final_final2.png` (before | final | final2; there are no `before_` stills for stream25 and camp25). The sky differs between them because the sky work changed in between.
+- **Stage 2 sculpt** (`window_m=6`, `minmax_blur_m=1.5`, `contrast=3`, `sharpen=1`, `strata=0.8`, `strata_step=1.4`, `crease=0.12`, `max_delta=2`):
+  - 403,584 samples moved, by 2 m at most.
+  - Protected ground moved by 0.002 m at most, and 0 of 146 seats moved.
+  - Ground over 45 degrees went from 82,686 to 112,849 samples. Ground over 70 degrees went from 14,712 to 24,194.
+  - `build_terrain3d.gd --check` passed: the nav triangles' error from the drawn ground has a p99 of 0.08 m and a max of 0.70 m.
+  - Test results matched their baselines: routes 8/11 (the same 3 failures as before), raid_camp_gate 4/4 and ladder_climb 28/28.
+- **Paint:** the `DEFAULTS` (`damp=0.85`, `wear_blend=0.8`): 7,809 samples were made damper and 6,730 were trodden. The effect is subtle.
+- **Material:** `slope_rock=1`, `relief_steep_fade=1`, `detile_rotation=1`, `puddle_amount=0.7`, plus the stage 3 values above.
+- **Assets:** `quarry_t3d_assets_cc0.tres` (river_small_rocks on the bed only).
+- **Cost:** GPU time for the ground alone at the 25 m view, 1080p, on an RX 5700 XT:
+  - with every new feature on: 5.51 ms;
+  - with them all off on the sculpted ground: 5.43 ms;
+  - each feature by itself adds 0.0-0.1 ms.
+- **Dropped:**
+  - `macro_amount`: it put pale grey-blue blotches on the camp square and the paths.
+  - `quarry_wall` on rock: its grain is fine and even, and it loses the old rock's fractures.
+  - `Ground054` on dirt: it raised hummocks across the grass at 25 m, through the height blend.
+  - `forest_ground_04` on soil: no visible change.
+  - `Grass004`: its roughness reads 0.26, too glossy, and it was not tried.
+- **Stills:** `reports/terrain3d/look/`:
+  - `before_*` / `final_*` / `final2_*`, and `compare_before_final_final2.png`;
+  - `sculpt_only_*`;
+  - `feature_<name>_<view>`, with `feature_none_*` as the reference;
+  - `paint_*` / `nopaint_*`.
+
+## Sculpt (`sculpt_terrain3d.gd`)
+The bake's cliffs drape: the lip is rounded, the foot has a long skirt and the face is even. The method is described in the script's header. In short:
+- **Lip and toe:** an S-curve on the height up the wall, measured between the local min and max over a window. The curve's pivot is noise-jittered.
+- **Rock form:** an open then close (`open_m`), a no-new-peaks clamp (`peak_m`) and a despike pass.
+- **Strata / terraces:** terraced beds with a tilt and jitter (both off now: see Current state).
+- **Creases:** ridged noise stretched down the fall line (off now).
+- **Limits:** the change is clamped to `max_delta` and faded out by the protect mask.
+
+Parameters are `key=value` (the defaults are in `DEFAULTS`):
+- the face: `face_lo/face_hi`, `zone_m`;
+- the lip and toe: `window_m`, `min_relief`, `contrast`, `sharpen`, `lip_jitter`;
+- strata: `strata*`;
+- creases: `crease*`;
+- `max_delta`;
+- protection: `feather`, `protect_floors`, `node_r`, `path_pad`, `dressing_r`;
+- `seed`.
+
+`--dry --masks <png>` writes a debug image: R is protect, G is the worked zone and B is the change.
+
+**Protected areas.** These are read from `bake_goblin_quarry.gd`'s constants at run time, so they move when the bake's layout moves:
+- every road and path at its bake width, plus `path_pad`;
+- the ramp, the stream with its banks, the pond, and the log bridge;
+- the ladder, the shaman's ledge, the shelf, the knolls and the pit camp;
+- the worked benches and the cave mouth;
+- the raid camp's square, and every `KEEP_OUT` circle;
+- every ground-standing node of `goblin_quarry.tscn` (read from its SceneState, with no scripts run);
+- the Obstacles rock colliders of `terrain.scn`;
+- all flat ground.
+
+Run windowed, the tool also protects the MultiMesh dressing. Headless, MultiMesh transforms read as zero, and it says so. The run reports any protected seat whose ground moved by more than 1 cm.
+
+**Known limits:**
+- The old bake's `terrain_relief`/`terrain_masks` maps were made for the old heights. The shader's `relief_steep_fade` fades them on steep ground.
+- Vines and plants on cliff faces (`terrain.scn` dressing) aren't re-seated. With `dressing_r` and a windowed run they are protected instead, which leaves small unsculpted islands.
+
+## Shader uniforms added (all off, or the old values, by default)
+| Uniform | Feature |
+|---|---|
+| `slope_rock`, `slope_rock_full`, `slope_rock_none`, `slope_rock_noise` | Rock comes up on steep ground through the height blend. Not on paths or the riverbed |
+| `relief_steep_fade`, `relief_fade_range` | Fades the stale old relief and masks on steep ground, over a normal.y range |
+| `slope_rock_hard` | Snaps the slope rock edge to one line and clears the other layers and grass cover above it |
+| `strata_amount`, `strata_band`, `strata_band_freq`, `strata_dip`, `strata_seam` | Rock beds on steep rock: a tone per bed and a seam at its foot |
+| `detile_freq`, `detile_rotation` | Untiling: how fast the placements wander, and a turn per placement (no extra texture reads) |
+| `macro_amount`, `macro_scale`, `macro_dry`, `macro_lush` | Slow brightness and tint variation over the valley, against the 25 m carpet look |
+| `wet_amount`, `wet_darken`, `wet_rough` | Damp (colour-map B): how much it darkens and how glossy it gets. These were constants before |
+| `puddle_amount`, `puddle_threshold`, `puddle_noise` | Standing water in damp low spots: flat, dark and glossy |
+
+Expected cost is small next to the 4.9 ms ground at 1080p. Macro variation adds 2 fetches of the small variation texture, puddles add a value noise, and detile rotation is ALU only. Slope rock reads the rock triplanar on any steep pixel that didn't read it before. Measure with `ground_look_ab.gd --stills`.
+
+## Textures
+The CC0 sets are `quarry_wall` (planned for rock, rejected, see above) and `river_small_rocks` (for the bed), plus three candidates for soil, grass and dirt: `forest_ground_04`, `Grass004` and `Ground054`. All are Poly Haven or ambientCG, and each folder has its own `LICENSE.txt`. `pack_cc0_textures.gd --pack` prints each set's height range. The blend compares heights across layers, so a narrow range can be stretched with `--normalize-height`. The live assets change only through `ground_look_ab.gd --set assets=<path>` after an A/B.
+
+## Plan: rocks and clutter on Terrain3D's instancer (not built)
+Today the bake's dressing is MultiMeshInstance3D batches in `terrain.scn` (Clutter, named `<mesh>_<x>_<y>[_so|_ns]`), placed on the old heights. Obstacles StaticBody3D colliders stand under the rocks.
+1. **Assets.** Make one Terrain3D mesh asset per dressing mesh (`assets.set_mesh_asset`). Move the shadow-only (`_so`) and no-shadow (`_ns`) variants to the asset's `cast_shadows` setting. Map visibility ranges onto the asset's LOD ranges.
+2. **Import.** For each batch, call `get_instancer().add_multimesh(mesh_id, multimesh, global_transform)`, as Terrain3D's `extras/3rd_party/import_sgt.gd` does. Set each asset's `height_offset` to 0, because the transforms already carry their height. Then hide the old batches, and remove them only once the result is approved.
+3. **Re-seat.** After a sculpt, snap each instance to the new height and normal. The instancer keeps transforms per region cell, so a re-run after every sculpt keeps dressing on the ground. This is what the sculpt's dressing protection currently stands in for.
+4. **Collision.** Terrain3D's instancer has no collision, so the Obstacles colliders stay as nodes. They need the same re-seat, or a rebuild from the instancer's transforms at load, the way `GroundBody` is built.
+5. **Caveats:**
+   - The see-through/cutaway layers the camera's wall cutaway uses must be checked on instancer meshes.
+   - Grass (`grass.scn`) stays out: it has its own per-blade shader and trample.
+   - The windowed-only MultiMesh read (headless transforms are zero) applies to the import as well.

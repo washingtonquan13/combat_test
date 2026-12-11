@@ -130,6 +130,60 @@ uniform sampler2D variation : filter_linear_mipmap, repeat_enable;
 uniform float path_tone = 1.0;
 uniform float path_wear = 1.0;
 
+// Terrain3D-era additions, each off (or the old look) at its default so the
+// ground renders as before until a value is set. A/B with
+// tools/quarry/ground_look_ab.gd; see docs/systems/quarry_ground.md.
+//
+// Slope rock: rock comes up through the other layers where the ground is
+// steep, whatever the paint, through the height blend (so its edge follows
+// the stones, not a line). Full at normal.y slope_rock_full and below, none
+// at slope_rock_none and above; slope_rock_noise wanders the edge (normal.y
+// units). Paths (dirt paint) and the riverbed keep their own.
+uniform float slope_rock : hint_range(0.0, 1.0) = 0.0;
+uniform float slope_rock_full : hint_range(0.0, 1.0) = 0.62;
+uniform float slope_rock_none : hint_range(0.0, 1.0) = 0.8;
+uniform float slope_rock_noise : hint_range(0.0, 0.3) = 0.08;
+// 0: the soft edge above. 1: the rock/grass change snaps to one line at the
+// middle of the slope range, and the other layers (and the grass cover) are
+// gone above it.
+uniform float slope_rock_hard : hint_range(0.0, 1.0) = 0.0;
+// Rock beds on steep rock: each bed a tone of its own and a dark seam at its
+// foot, the beds dipping and their heights wandering as the sculpt's
+// terraces do (sculpt_terrain3d.gd band_lo/hi, band_freq, strata_dip).
+uniform float strata_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 strata_band = vec2(1.5, 3.0);
+uniform float strata_band_freq = 0.025;
+uniform vec2 strata_dip = vec2(0.041, 0.028);
+uniform float strata_seam : hint_range(0.0, 1.0) = 0.35;
+// The old bake's fine relief and shape masks (terrain_relief/_masks) were
+// made for the old heights; where the cliffs are re-sculpted they no longer
+// match. This fades them on steep ground (0 keeps them everywhere).
+uniform float relief_steep_fade : hint_range(0.0, 1.0) = 0.0;
+// The normal.y range the fade runs over (all gone at x and below).
+uniform vec2 relief_fade_range = vec2(0.55, 0.8);
+// Untiling: how fast the eight placements wander (per metre; the old
+// ground's 0.05), and how far each placement is also turned (0 none, 1 any
+// angle). No extra reads: the turn rides the offsets' reads.
+uniform float detile_freq = 0.05;
+uniform float detile_rotation : hint_range(0.0, 1.0) = 0.0;
+// Macro variation: two slow noises over the whole valley, so the ground
+// (grass most) isn't one even carpet at 25 m and up. Brightness and a
+// dry/lush tint; rock takes less of it. macro_scale: per metre.
+uniform float macro_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float macro_scale = 0.012;
+uniform vec3 macro_dry : source_color = vec3(1.06, 1.0, 0.88);
+uniform vec3 macro_lush : source_color = vec3(0.9, 0.97, 0.88);
+// Wetness, from the colour map's damp (B): how much it darkens and how
+// smooth it gets (the old constants 0.62 and 0.35), and an overall scale.
+uniform float wet_amount = 1.0;
+uniform float wet_darken : hint_range(0.0, 1.0) = 0.62;
+uniform float wet_rough : hint_range(0.0, 1.0) = 0.35;
+// Puddles: standing water in the damp low spots (damp, plus the bake's
+// hollows), below the texture's high points. Flat, dark, glossy.
+uniform float puddle_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float puddle_threshold : hint_range(0.0, 1.5) = 0.35;
+uniform float puddle_noise : hint_range(0.0, 1.0) = 0.35;
+
 struct material {
 	vec4 albedo_height;
 	vec4 normal_rough;
@@ -150,6 +204,7 @@ struct quarry_ctx {
 	float rock_ao;
 	vec2 o1, o2;    // untiling: the two offsets and the blend between them
 	float ob;
+	vec2 r1, r2;    // untiling: each placement's turn (cos, sin), detile_rotation
 };
 
 varying float v_vertex_xz_dist;
@@ -305,11 +360,21 @@ layer_read read_layer(const int id, const corner_frame f, const quarry_ctx c) {
 		// Untiled: at two offsets, blended by c.ob, a pixel reading one
 		// offset taking the same derivatives as its neighbours reading both.
 		vec2 oa = id == GRASS ? vec2(0.0) : (c.ob > 0.99 ? c.o2 : c.o1);
-		alb = textureGrad(_texture_array_albedo, vec3(id_uv + oa, float(id)), id_dd.xy, id_dd.zw);
-		vec4 raw = textureGrad(_texture_array_normal, vec3(id_uv + oa, float(id)), id_dd.xy, id_dd.zw);
+		// detile_rotation: each placement also turned (uv, derivatives, and
+		// its normal turned back the way Terrain3D turns its own).
+		vec2 ra = id == GRASS ? vec2(1.0, 0.0) : (c.ob > 0.99 ? c.r2 : c.r1);
+		vec2 uv_a = rotate_vec2(id_uv, ra) + oa;
+		vec4 dd_a = vec4(rotate_vec2(id_dd.xy, ra), rotate_vec2(id_dd.zw, ra));
+		alb = textureGrad(_texture_array_albedo, vec3(uv_a, float(id)), dd_a.xy, dd_a.zw);
+		vec4 raw = textureGrad(_texture_array_normal, vec3(uv_a, float(id)), dd_a.xy, dd_a.zw);
+		raw.rg = fma(rotate_vec2(fma(raw.rg, vec2(2.0), vec2(-1.0)), ra), vec2(0.5), vec2(0.5));
 		if (id != GRASS && c.ob >= 0.01 && c.ob <= 0.99) {
-			alb = mix(alb, textureGrad(_texture_array_albedo, vec3(id_uv + c.o2, float(id)), id_dd.xy, id_dd.zw), c.ob);
-			raw = mix(raw, textureGrad(_texture_array_normal, vec3(id_uv + c.o2, float(id)), id_dd.xy, id_dd.zw), c.ob);
+			vec2 uv_b = rotate_vec2(id_uv, c.r2) + c.o2;
+			vec4 dd_b = vec4(rotate_vec2(id_dd.xy, c.r2), rotate_vec2(id_dd.zw, c.r2));
+			vec4 raw_b = textureGrad(_texture_array_normal, vec3(uv_b, float(id)), dd_b.xy, dd_b.zw);
+			raw_b.rg = fma(rotate_vec2(fma(raw_b.rg, vec2(2.0), vec2(-1.0)), c.r2), vec2(0.5), vec2(0.5));
+			alb = mix(alb, textureGrad(_texture_array_albedo, vec3(uv_b, float(id)), dd_b.xy, dd_b.zw), c.ob);
+			raw = mix(raw, raw_b, c.ob);
 		}
 		ao = raw.b;
 		nrm = vec4(unpack_normal(raw), clamp(raw.a + _texture_roughness_mod_array[id], 0., 1.));
@@ -467,7 +532,12 @@ void fragment() {
 
 	// The fine ground's slope added to the terrain's own, as heights add; the
 	// tangent frame from it, as Terrain3D builds its own.
-	vec2 fine = (relief.rg - 0.5) * 2.0 * relief_amount;
+	// relief_steep_fade: the old maps don't fit re-sculpted cliffs.
+	float stale = 1.0 - relief_steep_fade * (1.0 - smoothstep(relief_fade_range.x, relief_fade_range.y, w_normal.y));
+	vec2 fine = (relief.rg - 0.5) * 2.0 * relief_amount * stale;
+	hollow *= stale;
+	fill *= stale;
+	shape.r *= stale;
 	vec3 n_final = normalize(w_normal / max(w_normal.y, 0.2) - vec3(fine.x, 0.0, fine.y));
 	vec3 w_tangent = cross(n_final, vec3(0.0, 0.0, 1.0));
 	w_tangent = dot(w_tangent, w_tangent) > 1e-6 ? normalize(w_tangent) : vec3(1.0, 0.0, 0.0);
@@ -506,6 +576,20 @@ void fragment() {
 		paint += (vec4(equal(ivec4(texture_ids[k].x), ivec4(0, 1, 2, 3))) * (1.0 - weights_id_1[k]) +
 			vec4(equal(ivec4(texture_ids[k].y), ivec4(0, 1, 2, 3))) * weights_id_1[k]) * (bilerp ? weights[k] : float(k == 3));
 	}
+	// Slope rock: steep ground turns to rock through the height blend. Not on
+	// paths (dirt paint) or the riverbed.
+	float steep_cut = 1.0;
+	if (slope_rock > 0.0) {
+		float ny = w_normal.y + (value_noise(xz * 0.35 + vec2(13.0, 71.0)) - 0.5) * 2.0 * slope_rock_noise;
+		float steep = 1.0 - smoothstep(slope_rock_full, slope_rock_none, ny);
+		steep = mix(steep, step(ny, 0.5 * (slope_rock_full + slope_rock_none)), slope_rock_hard) * slope_rock;
+		steep *= (1.0 - paint.a) * (1.0 - smoothstep(0.1, 0.4, wet.x));
+		if (steep > 0.0) {
+			paint.r = max(paint.r, steep);
+			paint.gba *= 1.0 - mix(0.5, 1.0, slope_rock_hard) * steep;
+		}
+		steep_cut = 1.0 - steep * slope_rock_hard;
+	}
 
 	// Which layers this pixel may read, so the per-pixel work below is only
 	// done where it shows.
@@ -523,17 +607,21 @@ void fragment() {
 	c.rock_ao = 1.0;
 	// The old ground's untiling: eight placements, the slow noise walking
 	// between them.
-	float u_k = texture(variation, xz * 0.05).r * 8.0;
+	float u_k = texture(variation, xz * detile_freq).r * 8.0;
 	float u_i = floor(u_k);
 	c.o1 = hash2(u_i);
 	c.o2 = hash2(u_i + 1.0);
 	c.ob = smoothstep(0.3, 0.7, fract(u_k));
+	float a1 = hash2(u_i + 37.0).x * TAU * detile_rotation;
+	float a2 = hash2(u_i + 38.0).x * TAU * detile_rotation;
+	c.r1 = vec2(cos(a1), sin(a1));
+	c.r2 = vec2(cos(a2), sin(a2));
 	if (any_grass) {
 		// As quarry_ground.gdshaderinc: the blades grow where the paint has
 		// grass (0.08 and up, denser and taller with more) and the ground is
 		// flat enough (the bake's rule).
 		float g = g_paint;
-		c.cover = step(0.08, g) * min(1.0, g * 2.0) * pow(mix(0.55, 1.0, g), 2.0) * smoothstep(0.74, 0.86, w_normal.y);
+		c.cover = step(0.08, g) * min(1.0, g * 2.0) * pow(mix(0.55, 1.0, g), 2.0) * smoothstep(0.74, 0.86, w_normal.y) * steep_cut;
 		c.g_avg = textureLod(ground_grass, xz * grass_tile, 7.0).rgb;
 		if (c.cover > 0.0) {
 			float dip = (shape.b - 0.5) * 2.0 * shape_paint;
@@ -550,6 +638,18 @@ void fragment() {
 	if (can.r) {
 		vec4 rn;
 		rock_triplanar(w_normal, n_final, base_ddx, base_ddy, c.rock_alb, rn, c.rock_ao);
+		if (strata_amount > 0.0) {
+			float sw = (1.0 - smoothstep(0.25, 0.55, w_normal.y)) * strata_amount;
+			float band = mix(strata_band.x, strata_band.y, value_noise(xz * strata_band_freq + vec2(5.0, 9.0)));
+			float bx = (v_vertex.y + dot(strata_dip, xz) + (value_noise(xz * 0.08) - 0.5) * 0.6) / band;
+			float bed = floor(bx);
+			float fr = bx - bed;
+			// Fade the seams out where a bed is under a few pixels.
+			float aa = clamp(1.0 - fwidth(bx) * 6.0, 0.0, 1.0);
+			float tone = mix(0.74, 1.14, hash2(bed * 7.13 + 17.0).x);
+			float seam = 1.0 - strata_seam * (1.0 - smoothstep(0.0, 0.18, fr)) * (1.0 - 0.5 * value_noise(xz * 1.3));
+			c.rock_alb.rgb *= mix(1.0, mix(1.0, tone, aa) * mix(1.0, seam, aa), sw);
+		}
 		// Into Terrain3D's frame for this pixel (x tangent, y up, z binormal).
 		c.rock_nrm = vec4(dot(rn.xyz, w_tangent), dot(rn.xyz, n_final), dot(rn.xyz, w_binormal), rn.a);
 	}
@@ -602,6 +702,14 @@ void fragment() {
 
 	// Colour drift across the valley; rock keeps most of its own colour.
 	vec3 dry = mat.albedo_height.rgb * mix(ground_drift_in(xz, d_field), vec3(1.0), lw.r * 0.75);
+	// Macro variation: brightness from one slow noise, dry/lush from another.
+	if (macro_amount > 0.0) {
+		float m1 = texture(variation, xz * macro_scale + vec2(0.31, 0.67)).r;
+		float m2 = texture(variation, xz * macro_scale * 2.7 + vec2(0.73, 0.19)).r;
+		float k = macro_amount * (1.0 - 0.6 * lw.r);
+		vec3 tint = mix(macro_lush, macro_dry, smoothstep(0.3, 0.7, m2));
+		dry *= mix(vec3(1.0), tint * mix(0.82, 1.12, smoothstep(0.2, 0.8, m1)), k);
+	}
 
 	// The path, trodden: patches of tone, packed pale in its middle, darker
 	// and littered with soil toward its edges, smoother where packed.
@@ -633,22 +741,32 @@ void fragment() {
 		bed = smoothstep(0.1, 0.7, bed);
 	}
 	height = mix(height, b_h, bed);
-	float damp = wet.y * mix(1.15, 0.7, height);
-	ALBEDO = mix(dry, b_a * 0.8, bed) * mix(1.0, 0.62, clamp(damp, 0.0, 1.0));
+	float damp = wet.y * wet_amount * mix(1.15, 0.7, height);
+	// Puddles: damp low spots (the bake's hollows), below the texture's high
+	// points, on flat ground off the bed.
+	float puddle = 0.0;
+	if (puddle_amount > 0.0 && wet.y > 0.05) {
+		float pn = value_noise(xz * 0.6 + vec2(41.0, 3.0));
+		float p = wet.y * wet_amount * (0.6 + max((shape.g - 0.5) * 2.0, 0.0)) - height * 0.6 + (pn - 0.5) * puddle_noise;
+		puddle = smoothstep(puddle_threshold, puddle_threshold + 0.12, p) * smoothstep(0.94, 0.985, w_normal.y) * (1.0 - bed) * puddle_amount;
+		damp = max(damp, puddle);
+	}
+	ALBEDO = mix(dry, b_a * 0.8, bed) * mix(1.0, wet_darken, clamp(damp, 0.0, 1.0)) * mix(1.0, 0.7, puddle);
 	// Hollows hold damp and litter, crests dry pale; runoff stains rock.
 	ALBEDO *= mix(1.0, 0.8, fill) * mix(1.0, 1.08, max(-hollow, 0.0) * shape_paint);
 	ALBEDO *= mix(1.0, 0.8, shape.r * lw.r * shape_paint);
-	float sky = mix(1.0, relief.b, occlusion_amount);
+	float sky = mix(1.0, relief.b, occlusion_amount * stale);
 	ALBEDO *= mix(0.9, 1.0, sky);
 
 	nrm = mix(nrm, b_n, bed);
+	nrm = mix(nrm, vec3(0.0, 1.0, 0.0), puddle);
 	float rough = mix(mat.normal_rough.a, b_r, bed);
 	float ao = mix(mat.ao, b_ao, bed);
 
 	// Far away the normal map's mips have flattened its relief; a read of
 	// the dirt at a fifth of its scale puts bumps back at the size a pixel
 	// still sees.
-	float far = smoothstep(14.0, 50.0, length(VERTEX)) * (1.0 - lw.r) * (1.0 - bed);
+	float far = smoothstep(14.0, 50.0, length(VERTEX)) * (1.0 - lw.r) * (1.0 - bed) * (1.0 - puddle);
 	if (far > 0.0) {
 		float t = dirt_tile * 0.21;
 		vec3 far_n = unpack_normal(textureGrad(_texture_array_normal, vec3(xz * t, float(DIRT)), base_ddx.xz * t, base_ddy.xz * t));
@@ -667,7 +785,7 @@ void fragment() {
 	// Crevices: the rock's own height deepens its AO.
 	AO = ao * mix(1.0, mix(0.55, 1.0, c.rock_alb.a), lw.r) * sky;
 	AO_LIGHT_AFFECT = 0.4;
-	ROUGHNESS = mix(clamp(rough, 0.55, 1.0), 0.35, clamp(damp, 0.0, 1.0) * 0.8);
+	ROUGHNESS = mix(mix(clamp(rough, 0.55, 1.0), wet_rough, clamp(damp, 0.0, 1.0) * 0.8), 0.06, puddle);
 	METALLIC = 0.0;
 	NORMAL_MAP = fma(normalize(nrm.xzy), vec3(0.5), vec3(0.5));
 	NORMAL_MAP_DEPTH = mix(mat.normal_map_depth, 1.1, bed);
