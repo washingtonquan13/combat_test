@@ -80,6 +80,22 @@ Stage 25 (SKY-21 defaults, legacy lighting), `tools/sky/sky_stills.gd --quarry -
 | char_up (camp, 1.6 m, 45° up) | 3.96 / 2.18 / 1.78 | 3.77 / 2.22 / 1.55 |
 So the sky costs about 1.6-2.0 ms now: below after10 (2.5 / 2.2), above after6 (1.4 / 1.6). The gap to after6 is most likely the march step count (`cloud_steps_zenith` / `_horizon` 72 / 128, cubemap 20, vs 124f04cd's `clouds_samples` 32, cubemap 12), not the step switches: they are all 0 and skipped. Not measured in isolation.
 
+## Day/night paths and moods (plan step 3, 2026-12-11)
+
+- **Celestial** (`world/sky/celestial.gd`): pure static maths.
+  - The sun runs on one tilted circle about `DEFAULT_POLE` (0.328, 0.731, -0.599), which is `normalize(dusk x day)` of the two approved quarry poses. Both poses lie on the path to within 0.00001°.
+  - Latitude 46.9°. Noon is 43.1° high. Declination 0 gives sunrise at 06:00 and sunset at 18:00, so the sun is up 36 of 72 minutes.
+  - The approved poses occur at `DAY_HOUR` 13.708 (day, 38°) and `DUSK_HOUR` 17.707 (dusk, 3°). These and `DEFAULT_POLE` are typed-in constants: if an approved pose changes, re-derive them.
+  - Day fraction 0 is midnight and the hour angle is `TAU*(f - 0.5)`. The sky turns clockwise around the visible pole.
+- **Moon:** the point opposite the sun, pulled by phase within ±45° of hour angle (real motion would be ±180°), and lifted 5° toward the pole.
+  - It is up at midnight in every phase: 33° at new moon, 48° at full. A near-new moon is up only 77% of the night, so the rig keeps a light floor.
+  - Light the disc from `moon_lit_fraction(phase)`, not from the angle between sun and moon (the track is squeezed).
+  - The phase is `fract(days / 8)` (`GameClock.moon_phase()`).
+- **Stars:** `star_angle(seconds)` gives one turn per game day plus 1/96 turn of drift per day, running the same way as the sun.
+- **SkyMood** (`world/sky/sky_mood.gd`): every value that differs between the shipped day and dusk looks (17 fields, found by walking every uniform and Environment property), plus night fields (ambient colour, sky contribution, stars, moon energy). Fields are named after the Environment property, shader uniform or light property they drive, so the rig can `set()` them directly.
+- **SkyTimeProfile** (`world/sky/sky_time_profile.gd`): moods keyed on sun elevation, blended linearly and exact at each key; it also holds the path settings. `world/sky/profiles/temperate.tres` has the day key (38°) and the dusk key (3°), copied from the shipped files, so sampling at those elevations reproduces today's values bit for bit (27 fields checked). Night and twilight keys come in step 9.
+- The scripts refer to each other by preload, not `class_name`, so headless `--script` runs work before a rescan.
+
 ## Licences and credits
 | Source | Licence | Used |
 |---|---|---|

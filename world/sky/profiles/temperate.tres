@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="SkyTimeProfile" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://world/sky/sky_time_profile.gd" id="1_profile"]
+[ext_resource type="Script" path="res://world/sky/sky_mood.gd" id="2_mood"]
+
+[sub_resource type="Resource" id="Resource_dusk"]
+script = ExtResource("2_mood")
+elevation_deg = 3.0
+ambient_light_energy = 1.5
+ambient_light_color = Color(0, 0, 0, 1)
+ambient_light_sky_contribution = 1.0
+volumetric_fog_density = 0.004
+volumetric_fog_albedo = Color(0.8, 0.85, 0.95, 1)
+adjustment_contrast = 1.1
+tonemap_exposure = 1.8
+sky_exposure = 5.0
+light_color_amount = 0.2
+atmo_haze_strength = 4.0
+cloud_coverage = 0.55
+sun_disk_intensity = 80.0
+dither_strength = 0.02
+stars_intensity = 0.0
+sky_grade_amount = 1.0
+sky_grade_full_deg = 5.0
+sky_grade_zero_deg = 20.0
+sky_zenith_tint = Vector3(0.5, 0.4, 1)
+sky_horizon_tint = Vector3(1, 0.45, 0.15)
+sky_horizon_tint_away = Vector3(1, 0.4, 0.6)
+sky_horizon_tint_width = 0.2
+sky_tint_toward_sun = 3.0
+sky_grade_saturation = 1.5
+light_color = Color(1, 0.5, 0.28, 1)
+light_energy = 2.5
+light_volumetric_fog_energy = 1.6
+moon_energy = 0.0
+
+[sub_resource type="Resource" id="Resource_day"]
+script = ExtResource("2_mood")
+elevation_deg = 38.0
+ambient_light_energy = 0.75
+ambient_light_color = Color(0, 0, 0, 1)
+ambient_light_sky_contribution = 1.0
+volumetric_fog_density = 0.006
+volumetric_fog_albedo = Color(1, 0.96, 0.9, 1)
+adjustment_contrast = 1.04
+tonemap_exposure = 1.0
+sky_exposure = 3.75
+light_color_amount = 0.3
+atmo_haze_strength = 0.0
+cloud_coverage = 0.6
+sun_disk_intensity = 200.0
+dither_strength = 0.008
+stars_intensity = 0.0
+sky_grade_amount = 0.0
+sky_grade_full_deg = 5.0
+sky_grade_zero_deg = 20.0
+sky_zenith_tint = Vector3(1, 1, 1)
+sky_horizon_tint = Vector3(1, 1, 1)
+sky_horizon_tint_away = Vector3(1, 1, 1)
+sky_horizon_tint_width = 0.2
+sky_tint_toward_sun = 0.0
+sky_grade_saturation = 1.0
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 2.3
+light_volumetric_fog_energy = 1.4
+moon_energy = 0.0
+
+[resource]
+script = ExtResource("1_profile")
+keys = Array[ExtResource("2_mood")]([SubResource("Resource_dusk"), SubResource("Resource_day")])
+pole = Vector3(0.3281443898, 0.7306294003, -0.5987503127)
+declination_deg = 0.0
+moon_inclination_deg = 5.0
+moon_phase_swing_deg = 45.0
+lunar_days = 8.0
