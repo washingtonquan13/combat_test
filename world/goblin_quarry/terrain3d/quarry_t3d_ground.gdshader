@@ -23,12 +23,10 @@ render_mode blend_mix,depth_draw_opaque,cull_back,diffuse_burley,specular_schlic
 //    (light, hollows, crests, runoff, sky), damp and the riverbed stones.
 //  - Rock is read triplanar once per pixel (Terrain3D's own projection
 //    snaps to eight directions and still stretches on curved faces).
-//  - Soil, grass and dirt untiled as the old ground untiles soil and dirt
-//    (untiled(): offsets walked by the variation map's slow noise).
-//  - Past the old ground: grass untiled too, edges between grass and bare
-//    ground wander and break up
-//    into clumps (noise on the grass layer's blend height), and the path is
-//    trodden: packed and pale in its middle, darker and littered at its edges,
+//  - Soil and dirt untiled as the old ground untiles them (untiled():
+//    offsets walked by the variation map's slow noise); grass read once, as
+//    the old ground reads it (two offsets averaged would flatten its streaks).
+//  - Past the old ground: the path is trodden: packed and pale in its middle, darker and littered at its edges,
 //    with patches of tone.
 //
 // The texture arrays are packed by the build: albedo RGB + height, normal
@@ -103,6 +101,9 @@ uniform float projection_threshold : hint_range(0.0, 0.99, 0.01) = 0.8;
 uniform float mipmap_bias : hint_range(0.5, 1.5, 0.01) = 1.0;
 uniform float depth_blur : hint_range(0.0, 35.0, 0.1) = 0.0;
 uniform float bias_distance : hint_range(0.0, 16384.0, 0.1) = 512.0;
+// The old ground's blend depth: how far below the highest layer (paint plus
+// texture height) another still shows.
+uniform float blend_depth = 0.18;
 
 // The old ground's inputs, as the bake sets them on it and on the blades.
 uniform sampler2D ground_soil : source_color, filter_linear_mipmap, repeat_enable;
@@ -124,11 +125,6 @@ uniform float field_shade = 0.5;
 // The old ground's slow noise (its untiling walks by R).
 uniform sampler2D variation : filter_linear_mipmap, repeat_enable;
 
-// Edges: how far (in blend height) the grass's edge wanders over a couple of
-// metres, and how much it breaks into clumps a few hand-widths across.
-uniform float edge_wander = 0.12;
-uniform float edge_tufts = 0.14;
-uniform float tuft_scale = 2.4;
 // The path: how much its tone varies, and how much its middle is packed
 // (paler, smoother) against its edges (darker, littered).
 uniform float path_tone = 1.0;
@@ -149,7 +145,6 @@ struct quarry_ctx {
 	vec3 g_top;     // grass_top() here
 	float cover;    // how much grass the blades make here
 	float field;    // how far the grass layer has turned to the field's colour
-	float tuft;     // added to the grass layer's blend height
 	vec4 rock_alb;  // the rock, triplanar: albedo + height
 	vec4 rock_nrm;  // normal in Terrain3D's frame (x tangent, y up, z binormal) + roughness
 	float rock_ao;
@@ -309,10 +304,10 @@ layer_read read_layer(const int id, const corner_frame f, const quarry_ctx c) {
 		vec2 id_uv = i_uv * id_scale;
 		// Untiled: at two offsets, blended by c.ob, a pixel reading one
 		// offset taking the same derivatives as its neighbours reading both.
-		vec2 oa = c.ob > 0.99 ? c.o2 : c.o1;
+		vec2 oa = id == GRASS ? vec2(0.0) : (c.ob > 0.99 ? c.o2 : c.o1);
 		alb = textureGrad(_texture_array_albedo, vec3(id_uv + oa, float(id)), id_dd.xy, id_dd.zw);
 		vec4 raw = textureGrad(_texture_array_normal, vec3(id_uv + oa, float(id)), id_dd.xy, id_dd.zw);
-		if (c.ob >= 0.01 && c.ob <= 0.99) {
+		if (id != GRASS && c.ob >= 0.01 && c.ob <= 0.99) {
 			alb = mix(alb, textureGrad(_texture_array_albedo, vec3(id_uv + c.o2, float(id)), id_dd.xy, id_dd.zw), c.ob);
 			raw = mix(raw, textureGrad(_texture_array_normal, vec3(id_uv + c.o2, float(id)), id_dd.xy, id_dd.zw), c.ob);
 		}
@@ -325,10 +320,9 @@ layer_read read_layer(const int id, const corner_frame f, const quarry_ctx c) {
 	float lift = alb.a * 0.5;
 	if (id == GRASS) {
 		// Flattened, as the old ground: blades stand on it, its own relief
-		// would only show as gravel. Its blend height wanders and clumps, so
-		// grass straggles into bare ground at the edges.
+		// would only show as gravel.
 		alb.a = alb.a * 0.4 + 0.3;
-		lift = alb.a * 0.5 + c.tuft;
+		lift = alb.a * 0.5;
 		nrm.xyz = mix(nrm.xyz, vec3(0.0, 1.0, 0.0), 0.6);
 	}
 	alb.rgb = layer_colour(id, alb.rgb, c);
@@ -504,34 +498,17 @@ void fragment() {
 		ivec2(t_id[0].z, t_id[1].z),
 		ivec2(t_id[0].w, t_id[1].w));
 	vec4 weights_id_1 = vec4(control >> uvec4(14u) & uvec4(0xFFu)) * DIV_255;
-	vec4 weights_id_0 = 1.0 - weights_id_1;
-	vec2 t_weights[4] = vec2[4](
-				vec2(weights_id_0[0], weights_id_1[0]),
-				vec2(weights_id_0[1], weights_id_1[1]),
-				vec2(weights_id_0[2], weights_id_1[2]),
-				vec2(weights_id_0[3], weights_id_1[3]));
-	#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	if (bilerp) {
-		t_weights = {vec2(0), vec2(0), vec2(0), vec2(0)};
-		weights_id_0 *= weights;
-		weights_id_1 *= weights;
-		for (int i = 0; i < 4; i++) {
-			vec2 w_0 = vec2(weights_id_0[i]);
-			vec2 w_1 = vec2(weights_id_1[i]);
-			ivec2 id_0 = texture_ids[i].xx;
-			ivec2 id_1 = texture_ids[i].yy;
-			t_weights[0] += fma(w_0, vec2(equal(texture_ids[0], id_0)), w_1 * vec2(equal(texture_ids[0], id_1)));
-			t_weights[1] += fma(w_0, vec2(equal(texture_ids[1], id_0)), w_1 * vec2(equal(texture_ids[1], id_1)));
-			t_weights[2] += fma(w_0, vec2(equal(texture_ids[2], id_0)), w_1 * vec2(equal(texture_ids[2], id_1)));
-			t_weights[3] += fma(w_0, vec2(equal(texture_ids[3], id_0)), w_1 * vec2(equal(texture_ids[3], id_1)));
-		}
+	// Each layer's paint here: each corner's two layers at their shares,
+	// interpolated between the corners as the old ground interpolated its
+	// vertex colours (see the blend below).
+	vec4 paint = vec4(0.0);
+	for (int k = 0; k < 4; k++) {
+		paint += (vec4(equal(ivec4(texture_ids[k].x), ivec4(0, 1, 2, 3))) * (1.0 - weights_id_1[k]) +
+			vec4(equal(ivec4(texture_ids[k].y), ivec4(0, 1, 2, 3))) * weights_id_1[k]) * (bilerp ? weights[k] : float(k == 3));
 	}
-	#endif
 
 	// Which layers this pixel may read, so the per-pixel work below is only
 	// done where it shows.
-	bvec4 has_rock = bvec4(equal(t_id[0], ivec4(ROCK))) ;
-	bool any_rock = any(equal(t_id[0], ivec4(ROCK))) || any(equal(t_id[1], ivec4(ROCK)));
 	bool any_grass = any(equal(t_id[0], ivec4(GRASS))) || any(equal(t_id[1], ivec4(GRASS)));
 
 	float d_field = drift_field(xz);
@@ -541,7 +518,6 @@ void fragment() {
 	c.g_top = vec3(0.0);
 	c.cover = 0.0;
 	c.field = 0.0;
-	c.tuft = 0.0;
 	c.rock_alb = vec4(0.0);
 	c.rock_nrm = vec4(0.0, 1.0, 0.0, 1.0);
 	c.rock_ao = 1.0;
@@ -564,16 +540,14 @@ void fragment() {
 			c.g_top = grass_top_of(grass_masks_in(ground_soil, xz, 5.0, d_field), vec3(1.0), dip);
 			c.field = smoothstep(grass_far_start, grass_far_end, length(VERTEX)) * c.cover * field_cover;
 		}
-		// The edge wanders over a couple of metres and breaks into clumps
-		// (only where grass meets another layer).
-		bool mixed = any(notEqual(t_id[0], ivec4(GRASS))) || dot(vec4(notEqual(t_id[1], ivec4(GRASS))), step(vec4(1e-6), weights_id_1)) > 0.0;
-		if (mixed) {
-			float wander = value_noise(xz * 0.55 + vec2(13.0, 7.0)) * 0.65 + value_noise(xz * 1.3 + vec2(2.0, 41.0)) * 0.35;
-			float clump = value_noise(xz * tuft_scale + vec2(31.0, 5.0)) * 0.6 + value_noise(xz * tuft_scale * 2.3 + vec2(8.0, 77.0)) * 0.4;
-			c.tuft = (wander - 0.5) * 2.0 * edge_wander + (smoothstep(0.35, 0.75, clump) - 0.5) * 2.0 * edge_tufts;
-		}
 	}
-	if (any_rock) {
+	// The most a layer's height can lift it (grass: flattened); a layer that can't reach the top of the blend isn't read.
+	vec4 h_max = vec4(0.5, 0.5, 0.35, 0.5);
+	float least_top = max(max(paint.r, paint.g), max(paint.b, paint.a)) - blend_depth;
+	bvec4 can = bvec4(greaterThan(paint, vec4(0.0))) ;
+	can = bvec4(can.x && paint.r + h_max.r > least_top, can.y && paint.g + h_max.g > least_top,
+		can.z && paint.b + h_max.b > least_top, can.w && paint.a + h_max.a > least_top);
+	if (can.r) {
 		vec4 rn;
 		rock_triplanar(w_normal, n_final, base_ddx, base_ddy, c.rock_alb, rn, c.rock_ao);
 		// Into Terrain3D's frame for this pixel (x tangent, y up, z binormal).
@@ -581,55 +555,31 @@ void fragment() {
 	}
 
 	material mat = material(vec4(0.0), vec4(0.0), 0., 0., vec4(0.0), 0.);
-	// Terrain3D's blend, per layer: each corner weighs its two layers by
-	// their height, and every corner reads a layer where corner 3 does (the
-	// control map's scale and angle are the same everywhere, and the layers
-	// aren't detiled), so each layer is read once per pixel, not once per
-	// corner, and takes the summed weight of every corner that holds it.
+	// The blend is the old ground's (quarry_ground.gdshaderinc), not
+	// Terrain3D's: each layer's paint here, interpolated between the corners
+	// as the old ground interpolated its vertex colours, lifted by the layer's
+	// texture height; the layers within blend_depth of the highest show.
+	// Terrain3D's own blend raises each corner's weight plus paint plus height
+	// to a steep power, so every pixel goes to its nearest corner's layer and
+	// a hard edge (rock against grass, which isn't blurred) follows the 0.4 m
+	// cells as a row of teeth.
+	//
+	// Each layer is read once per pixel, in corner 3's frame (the control
+	// map's scale and angle are the same everywhere, and the layers aren't
+	// detiled), and only if it can reach the top of the blend (can, above).
 	corner_frame f3 = frame_of(base_ddx, base_ddy, control[3], index_normal[3]);
-	vec4 blend4 = vec4(control >> uvec4(14u) & uvec4(0xFFu)) * DIV_255;
-	// Which layers the corners hold.
-	bvec4 uses_a = lessThan(blend4, vec4(1.0));
-	bvec4 uses_b = greaterThan(blend4, vec4(0.0));
-	if (!bilerp) {
-		uses_a = bvec4(false, false, false, uses_a.w);
-		uses_b = bvec4(false, false, false, uses_b.w);
-	}
-	vec4 present = vec4(0.0);
-	for (int k = 0; k < 4; k++) {
-		present += vec4(equal(ivec4(texture_ids[k].x), ivec4(0, 1, 2, 3))) * float(uses_a[k]);
-		present += vec4(equal(ivec4(texture_ids[k].y), ivec4(0, 1, 2, 3))) * float(uses_b[k]);
-	}
-	// What the weights need of each layer: its height and its normal.
-	vec4 lift = vec4(0.0), nx = vec4(0.0), ny = vec4(1.0), nz = vec4(0.0);
+	vec4 lift = vec4(-1e6);
 	layer_read reads[4];
 	for (int i = 0; i < 4; i++) {
 		reads[i] = layer_read(vec4(0.0), vec4(0.0, 1.0, 0.0, 0.0), 1.0, 0.0);
-		if (present[i] > 0.0) {
+		if (can[i]) {
 			layer_read l = read_layer(i, f3, c);
 			reads[i] = l;
-			lift[i] = l.lift;
-			nx[i] = l.nrm.x;
-			ny[i] = l.nrm.y;
-			nz[i] = l.nrm.z;
+			lift[i] = paint[i] + l.lift;
 		}
 	}
-	float sharpness = fma(56., blend_sharpness, 8.);
-	vec3 T = normalize(base_ddx), B = -normalize(base_ddy);
-	vec4 layer_wt = vec4(0.0);
-	for (int k = 0; k < 4; k++) {
-		vec4 is_a = vec4(equal(ivec4(texture_ids[k].x), ivec4(0, 1, 2, 3)));
-		vec4 is_b = vec4(equal(ivec4(texture_ids[k].y), ivec4(0, 1, 2, 3)));
-		float world_normal = 1.0;
-		if (uses_a[k]) {
-			vec3 n = vec3(dot(nx, is_a), dot(ny, is_a), dot(nz, is_a));
-			world_normal = fma(T, vec3(n.x), fma(B, vec3(n.z), index_normal[k] * vec3(n.y))).y;
-			layer_wt += is_a * exp2(sharpness * log2(max(weights[k] + t_weights[k].x + dot(lift, is_a), 1e-6))) * weights[k];
-		}
-		if (uses_b[k] && texture_ids[k].y != texture_ids[k].x) {
-			layer_wt += is_b * exp2(sharpness * log2(max(weights[k] + t_weights[k].y + dot(lift, is_b) * clamp(world_normal, 0., 1.), 1e-6))) * weights[k];
-		}
-	}
+	float top = max(max(lift.r, lift.g), max(lift.b, lift.a)) - blend_depth;
+	vec4 layer_wt = max(lift - vec4(top), vec4(0.0));
 	for (int i = 0; i < 4; i++) {
 		if (layer_wt[i] > 0.0) {
 			layer_read l = reads[i];
@@ -702,7 +652,16 @@ void fragment() {
 	if (far > 0.0) {
 		float t = dirt_tile * 0.21;
 		vec3 far_n = unpack_normal(textureGrad(_texture_array_normal, vec3(xz * t, float(DIRT)), base_ddx.xz * t, base_ddy.xz * t));
-		nrm = vec3(nrm.x + far_n.x * far * 0.8, nrm.y, nrm.z + far_n.z * far * 0.8);
+		// The old ground's add_normal kept the blend's own blue as z, and its
+		// normal maps came back with blue 0 (two-channel compression) bar the
+		// grass, mixed 0.6 toward flat: z = 1.2 * grass - 1. Normalising
+		// against that small z stood the grass's relief out about four times
+		// past 14 m, and that is the old ground's look at range.
+		// The packed grass normal (DXT5) keeps about two thirds of the old
+		// two-channel import's relief at range; the 1.5 gives it back.
+		vec2 xy = nrm.xz * mix(1.0, 1.5, lw.b) + far_n.xz * far * 0.8;
+		xy /= length(vec3(xy, mix(1.2 * lw.b - 1.0, -1.0, bed)));
+		nrm = vec3(xy.x, sqrt(max(0.0, 1.0 - dot(xy, xy))), xy.y);
 	}
 
 	// Crevices: the rock's own height deepens its AO.

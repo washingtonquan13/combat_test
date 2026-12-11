@@ -1,4 +1,4 @@
-[gd_scene load_steps=132 format=3 uid="uid://qu482ob1ymw4"]
+[gd_scene load_steps=133 format=3 uid="uid://qu482ob1ymw4"]
 
 [ext_resource type="Script" uid="uid://cnj62bswphp00" path="res://world/goblin_quarry.gd" id="1_area"]
 [ext_resource type="PackedScene" uid="uid://dfjhg20p6pvxm" path="res://systems/unit_system/unit.tscn" id="2_unit"]
@@ -46,6 +46,7 @@
 [ext_resource type="Environment" uid="uid://x7djj1w451k5" path="res://world/goblin_quarry/quarry_environment.tres" id="q_env"]
 [ext_resource type="PackedScene" path="res://world/goblin_quarry/raid_camp.scn" id="q_raid_camp"]
 [ext_resource type="PackedScene" path="res://world/goblin_quarry/terrain.scn" id="q_terrain"]
+[ext_resource type="PackedScene" path="res://world/goblin_quarry/terrain3d/quarry_terrain3d.tscn" id="q_t3d"]
 [ext_resource type="Script" uid="uid://ccbykg6gbxf18" path="res://world/walk_in_building.gd" id="q_walkin"]
 [ext_resource type="ArrayMesh" path="res://world/goblin_quarry/props/house_west_roof.res" id="q_walkin_roof"]
 [ext_resource type="Resource" path="res://data/units/npcs/quarry_watchman.tres" id="q_watchman"]
@@ -363,6 +364,18 @@ script = ExtResource("1_area")
 [node name="LevelGeometry" type="Node3D" parent="."]
 
 [node name="Terrain" parent="LevelGeometry" instance=ExtResource("q_terrain")]
+metadata/_edit_lock_ = true
+
+[node name="Ground" parent="LevelGeometry/Terrain" index="0"]
+visible = false
+
+[node name="GroundBody" parent="LevelGeometry/Terrain" index="1"]
+collision_layer = 0
+
+[node name="Collision" parent="LevelGeometry/Terrain/GroundBody" index="0"]
+disabled = true
+
+[node name="Terrain3D" parent="LevelGeometry" instance=ExtResource("q_t3d")]
 metadata/_edit_lock_ = true
 
 [node name="RaidCamp" parent="LevelGeometry" instance=ExtResource("q_raid_camp")]

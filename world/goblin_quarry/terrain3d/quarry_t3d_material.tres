@@ -42,12 +42,11 @@ noise = SubResource("FastNoiseLite_yhb5g")
 _shader_parameters = {
 &"bed_tile": 0.45,
 &"bias_distance": null,
+&"blend_depth": null,
 &"blend_sharpness": 0.8,
 &"depth_blur": null,
 &"dirt_tile": 0.36,
 &"dry_tip": Vector3(0.58, 0.54, 0.27),
-&"edge_tufts": null,
-&"edge_wander": null,
 &"enable_macro_variation": null,
 &"enable_projection": null,
 &"field_cover": 0.48,
@@ -82,7 +81,6 @@ _shader_parameters = {
 &"sunny": Vector3(0.35, 0.43, 0.15),
 &"terrain_masks": ExtResource("4_nhp8t"),
 &"terrain_relief": ExtResource("3_8nd32"),
-&"tuft_scale": null,
 &"variation": SubResource("NoiseTexture2D_1bpos")
 }
 world_background = 0

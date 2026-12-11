@@ -3252,6 +3252,13 @@ func _patch_scene() -> void:
 		kept.append(block)
 		if path == "LevelGeometry":
 			kept.append("[node name=\"Terrain\" parent=\"LevelGeometry\" instance=ExtResource(\"q_terrain\")]\n")
+			# The ground is Terrain3D's (terrain3d/, tools/quarry/build_terrain3d.gd):
+			# terrain.scn's own Ground is hidden and its GroundBody switched off,
+			# not removed, so dropping these four blocks brings it back.
+			kept.append("[node name=\"Ground\" parent=\"LevelGeometry/Terrain\" index=\"0\"]\nvisible = false\n")
+			kept.append("[node name=\"GroundBody\" parent=\"LevelGeometry/Terrain\" index=\"1\"]\ncollision_layer = 0\n")
+			kept.append("[node name=\"Collision\" parent=\"LevelGeometry/Terrain/GroundBody\" index=\"0\"]\ndisabled = true\n")
+			kept.append("[node name=\"Terrain3D\" parent=\"LevelGeometry\" instance=ExtResource(\"q_t3d\")]\nmetadata/_edit_lock_ = true\n")
 			kept.append("[node name=\"RaidCamp\" parent=\"LevelGeometry\" instance=ExtResource(\"q_raid_camp\")]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, %s, %s, %s)\n" % [CAMP_O.x, CAMP_Y, CAMP_O.y])
 	kept.append_array(_camp_people())
 
@@ -3265,7 +3272,8 @@ func _patch_scene() -> void:
 	kept.insert(first_sub + 2, "[ext_resource type=\"Script\" path=\"res://world/walk_in_building.gd\" id=\"q_walkin\"]\n")
 	kept.insert(first_sub + 3, "[ext_resource type=\"ArrayMesh\" path=\"%s\" id=\"q_walkin_roof\"]\n" % _walk_in.file)
 	kept.insert(first_sub + 4, "[ext_resource type=\"PackedScene\" path=\"%sraid_camp.scn\" id=\"q_raid_camp\"]\n" % OUT)
-	var at := first_sub + 5
+	kept.insert(first_sub + 5, "[ext_resource type=\"PackedScene\" path=\"%sterrain3d/quarry_terrain3d.tscn\" id=\"q_t3d\"]\n" % OUT)
+	var at := first_sub + 6
 	for p: String in _props:
 		kept.insert(at, "[ext_resource type=\"ArrayMesh\" path=\"%s\" id=\"p_%s\"]\n" % [_props[p], p.get_slice("/", 2).to_snake_case()])
 		at += 1

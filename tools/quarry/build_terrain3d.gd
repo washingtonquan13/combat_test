@@ -39,6 +39,11 @@ extends SceneTree
 const DIR := "res://world/goblin_quarry/terrain3d/"
 const TEX_DIR := DIR + "textures/"
 const SCENE := DIR + "quarry_terrain3d.tscn"
+# Hands the Terrain3D node the viewport's camera when that changes.
+const CAM_SCRIPT := DIR + "quarry_terrain3d.gd"
+# The quarry, which draws and collides with this ground in place of the
+# bake's (terrain.scn's Ground hidden, its GroundBody off; see _check_swap).
+const QUARRY := "res://world/goblin_quarry.tscn"
 const ASSETS := DIR + "quarry_t3d_assets.tres"
 const MATERIAL := DIR + "quarry_t3d_material.tres"
 const OLD_TERRAIN := "res://world/goblin_quarry/terrain.scn"
@@ -85,12 +90,6 @@ const SHARED_PARAMS := {
 # blend depth on half-height textures): a soft blend lets washed dirt haze
 # through grass and rock.
 const T3D_PARAMS := {"blend_sharpness": 0.8}
-# Edges between soil, grass and dirt: the overlay and its share come from
-# the paint blurred by this many cells each side, twice (a ramp of ~1.6 m
-# each side of an edge instead of one 0.4 m cell), so the shader's edge noise
-# has room to break the edge into clumps. The base stays the exact paint's,
-# and rock isn't blurred, so no patch or ledge is lost or shrunk.
-const EDGE_BLUR := 2
 # How far the path's "core" (colour map A) reaches in: the dirt paint box
 # blurred twice by this many cells each side.
 const CORE_BLUR := 3
@@ -114,8 +113,6 @@ var heights := PackedFloat32Array()
 var paint := PackedFloat32Array()
 # The paint after the old shader's wash/fill shift: what the control map holds.
 var cpaint := PackedFloat32Array()
-# cpaint blurred (EDGE_BLUR): what the control map is chosen from.
-var bpaint := PackedFloat32Array()
 var old_params := {}
 
 
@@ -231,15 +228,6 @@ func _read_old_ground() -> bool:
 			var g := paint[i * 4 + 2]
 			cpaint[i * 4 + 3] += wash * 0.45 * (1.0 - g)
 			cpaint[i * 4 + 1] += fill * 0.45 * (1.0 - g)
-	bpaint = cpaint.duplicate()
-	var ch := PackedFloat32Array()
-	ch.resize(nx * nz)
-	for k in 4:
-		for i in nx * nz:
-			ch[i] = cpaint[i * 4 + k]
-		ch = _box(_box(ch, EDGE_BLUR), EDGE_BLUR)
-		for i in nx * nz:
-			bpaint[i * 4 + k] = ch[i]
 	print("old ground: %d params, wet UV at %d vertices, masks %d x %d" % [old_params.size(), seen, mw, mh])
 	return true
 
@@ -312,6 +300,7 @@ func _build() -> bool:
 	node.assets = load(ASSETS)
 	node.data_directory = DIR.trim_suffix("/")
 	node.collision_mode = 0  # DISABLED: GroundBody collides instead
+	node.set_script(load(CAM_SCRIPT))
 	var shape := _collision_shape()
 	if ResourceSaver.save(shape, COLLISION, ResourceSaver.FLAG_COMPRESS) != OK:
 		push_error("can't save %s" % COLLISION)
@@ -466,19 +455,13 @@ func _box(src: PackedFloat32Array, r: int) -> PackedFloat32Array:
 
 func _control(i: int) -> int:
 	# Base: the heaviest layer of the paint. Overlay: the second. Blend: the
-	# overlay's share of the two (0 = all base), so it never passes 0.5.
-	# Where neither is rock, the overlay and share come from the blurred
-	# paint (EDGE_BLUR), the base staying the exact paint's.
+	# overlay's share of the two (0 = all base), so it never passes 0.5. The
+	# exact paint, as the old ground's vertices held it: the shader blends it
+	# as the old ground did, so a blurred paint would widen every edge.
 	var a := _top(cpaint, i, -1)
 	var b := _top(cpaint, i, a)
-	var src := cpaint
-	if a != 0 and b != 0:
-		var bb := _top(bpaint, i, a)
-		if bb != 0:
-			b = bb
-			src = bpaint
-	var wa := src[i * 4 + a]
-	var wb := src[i * 4 + b]
+	var wa := cpaint[i * 4 + a]
+	var wb := cpaint[i * 4 + b]
 	var blend := minf(wb / (wa + wb), 0.5) if wa + wb > 0.0 else 0.0
 	return Terrain3DUtil.enc_base(a) | Terrain3DUtil.enc_overlay(b) | Terrain3DUtil.enc_blend(roundi(blend * 255.0))
 
@@ -696,12 +679,14 @@ func _check() -> bool:
 				cworst = maxf(cworst, absf(got[k] * 255.0 - cols[i * 4 + k]))
 	print("check: colour map max error %.1f / 255" % cworst)
 	var m := t.material
-	print("check: material override %s (on %s), blend_sharpness %s, relief_rect %s" % [
+	print("check: material override %s (on %s), blend_depth %s, relief_rect %s, script %s" % [
 		m.shader_override.resource_path if m.shader_override else "none", m.shader_override_enabled,
-		m._get_shader_parameters().get("blend_sharpness"), m._get_shader_parameters().get("relief_rect")])
+		m.shader_override.get_shader_uniform_list().filter(func(u): return u.name == "blend_depth").size() == 1 if m.shader_override else false,
+		m._get_shader_parameters().get("relief_rect"), t.get_script().resource_path if t.get_script() else "none"])
 
 	var col_ok := await _check_collision(t)
 	_check_old_ground()
+	var swap_ok := _check_swap()
 
 	var total := 0
 	var files := 0
@@ -711,7 +696,33 @@ func _check() -> bool:
 			files += 1
 	print("check: %d files under %s, %.1f MB" % [files, DIR, total / 1048576.0])
 	print("check: display server %s, done in %.1f s" % [DisplayServer.get_name(), (Time.get_ticks_msec() - t0) / 1000.0])
-	return worst < 1e-4 and nan == 0 and bad == 0 and col_ok
+	return worst < 1e-4 and nan == 0 and bad == 0 and col_ok and swap_ok and t.get_script() != null
+
+
+func _check_swap() -> bool:
+	# The quarry instances this scene under LevelGeometry and switches the
+	# bake's ground off by overrides on terrain.scn's nodes (which a plain bake
+	# keeps, since it keeps their names): Ground hidden, GroundBody on no layer,
+	# its shape disabled. Read from the packed scene, not instanced.
+	var state := (load(QUARRY) as PackedScene).get_state()
+	var want := {
+		"LevelGeometry/Terrain/Ground": ["visible", false],
+		"LevelGeometry/Terrain/GroundBody": ["collision_layer", 0],
+		"LevelGeometry/Terrain/GroundBody/Collision": ["disabled", true],
+	}
+	var seen := {}
+	var t3d := ""
+	for i in state.get_node_count():
+		var path := str(state.get_node_path(i)).trim_prefix("./")
+		if path == "LevelGeometry/Terrain3D" and state.get_node_instance(i):
+			t3d = state.get_node_instance(i).resource_path
+		if want.has(path):
+			for p in state.get_node_property_count(i):
+				if state.get_node_property_name(i, p) == want[path][0] and state.get_node_property_value(i, p) == want[path][1]:
+					seen[path] = true
+	var ok := t3d == SCENE and seen.size() == want.size()
+	print("check: quarry swap %s: LevelGeometry/Terrain3D -> %s, overrides %d of %d" % ["ok" if ok else "MISSING", t3d if t3d else "none", seen.size(), want.size()])
+	return ok
 
 
 func _check_collision(t: Terrain3D) -> bool:
