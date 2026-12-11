@@ -25,18 +25,15 @@ const RAID_BROKEN := "goblin_raid.broken"
 ## leaves lie smashed inside and nothing stops a body.
 const GATE_BROKEN := "goblin_quarry.gate_broken"
 const RAID_STAGE: PackedScene = preload("res://cinematics/camp_raid.tscn")
-const DUSK_ENVIRONMENT: Environment = preload("res://world/goblin_quarry/dusk_environment.tres")
+## Set when the raid's cut to dusk has moved the clock, so a retried staging
+## (or a load mid-raid: the clock is saved) does not jump a day further.
+const RAID_DUSK_FALLEN := "goblin_raid.dusk_fallen"
+const Celestial := preload("res://world/sky/celestial.gd")
+const SKY_PROFILE: Resource = preload("res://world/sky/profiles/temperate.tres")
 ## Where the party comes in, in the camp's own frame: on the slope beyond the
 ## south postern, where the stage's leader role starts.
 const RAID_ARRIVAL := Vector3(0.0, -2.5, 24.0)
 const RAID_FADE := 0.4
-## The low evening sun the raid comes in, from the west-north-west: degrees
-## above the horizon, and the compass yaw of the direction toward it (atan2 of
-## x over z). The sky shader reads the sun, so these move the sky too.
-const DUSK_SUN_ELEVATION_DEG := 3.0
-const DUSK_SUN_YAW_DEG := -115.51
-const DUSK_SUN_COLOR := Color(1.0, 0.5, 0.28)
-const DUSK_SUN_ENERGY := 2.5
 ## The camp's people and the raiders, by role in the stage: node name here.
 const RAID_CAST := {
 	&"lookout": "Lookout", &"guard_gate": "GuardGate", &"guard_fire": "GuardFire",
@@ -150,8 +147,9 @@ func _set_up_raid() -> void:
 	if FlagManager.has_flag(GATE_BROKEN):
 		_show_broken()
 	var begun := FlagManager.has_flag(RAID_BEGUN)
+	# A raid saved before the clock existed has no dusk flag: fall dusk once.
 	if begun:
-		_go_dusk()
+		_fall_dusk()
 	for role: StringName in RAIDERS:
 		var raider := get_node_or_null(RAID_CAST[role]) as Unit
 		if raider == null:
@@ -234,7 +232,7 @@ func _stage_raid() -> void:
 	var cover: Tween = ScreenFade.cover(RAID_FADE)
 	if cover and cover.is_running():
 		await cover.finished
-	_go_dusk()
+	_fall_dusk()
 	_release_raiders()
 	var party: Array[Unit] = [leader]
 	var group := PartyManager.group_of(leader)
@@ -306,27 +304,25 @@ func _place_party(leader: Unit, party: Array[Unit]) -> void:
 	arrival.queue_free()
 
 
-## The realistic sky's LUT baker and cloud clock (docs/systems/sky.md).
-## Made here rather than saved in the scene; it follows the dusk swap itself.
+## The day/night rig: the realistic sky's LUT baker and cloud clock, and the
+## light, Environment and sky from GameClock (docs/systems/sky.md). Made here
+## rather than saved in the scene.
 func _add_sky_driver() -> void:
 	var driver := SkyDriver.new()
 	driver.name = "SkyDriver"
 	driver.world_environment = $WorldEnvironment
 	driver.sun = $DirectionalLight3D
+	driver.profile = SKY_PROFILE
 	add_child(driver)
 
 
-## Evening, from the turn-in on: the light the raid comes in.
-func _go_dusk() -> void:
-	($WorldEnvironment as WorldEnvironment).environment = DUSK_ENVIRONMENT
-	var sun := $DirectionalLight3D as DirectionalLight3D
-	var e := deg_to_rad(DUSK_SUN_ELEVATION_DEG)
-	var to_sun := Vector3(sin(deg_to_rad(DUSK_SUN_YAW_DEG)) * cos(e), sin(e),
-			cos(deg_to_rad(DUSK_SUN_YAW_DEG)) * cos(e))
-	sun.basis = Basis.looking_at(-to_sun)
-	sun.light_color = DUSK_SUN_COLOR
-	sun.light_energy = DUSK_SUN_ENERGY
-	sun.light_volumetric_fog_energy = 1.6
+## The raid comes in at dusk: under the cut's black, the clock jumps once to
+## the next dusk and runs on live from there (docs/systems/time.md).
+func _fall_dusk() -> void:
+	if FlagManager.has_flag(RAID_DUSK_FALLEN):
+		return
+	FlagManager.set_flag(RAID_DUSK_FALLEN)
+	GameClock.advance_to_hour(Celestial.DUSK_HOUR)
 
 
 ## Role -> unit for the raid, the party leader as &"leader"; empty if any of

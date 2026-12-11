@@ -45,7 +45,7 @@ It does NOT own:
   - `seconds` and `time_scale` are plain vars.
 - **Signals out:**
   - `day_changed(day)`: the day changed, from any cause (free-run, a round, a skip), and once on every load. No listeners yet.
-  - `time_skipped(from_seconds, to_seconds)`: `advance` or `advance_to_hour` jumped. Not emitted by free-run, rounds or a load. No listeners yet.
+  - `time_skipped(from_seconds, to_seconds)`: `advance` or `advance_to_hour` jumped. Not emitted by free-run, rounds or a load. `SkyDriver` (sky.md) snaps the sky on it.
 - **Signals in:** `CombatManager.round_started_in(encounter, round)`, connected in `_ready`.
 
 ## Depends on
@@ -65,12 +65,13 @@ It does NOT own:
 - **Save / load:** `[clock] data = {"milliseconds": int}`. A save with no `clock` section loads as `{}`: day 0, 09:00. A load emits `day_changed`.
 - **Travel / world teardown:** held while no world is loaded; picks up again when one is.
 - **Combat start / end:** see "How it moves". Ending the fight lets it free-run again.
-- **Dialogue / cutscene:** not held (RoundClock holds its worlds; this does not). Areas and cutscenes may pin the time later.
+- **Dialogue / cutscene:** not held (RoundClock holds its worlds; this does not). The sky can be pinned (`SkyDriver.pin`, `pinned_hour`); the clock itself still runs.
+- **Quarry raid dusk:** `goblin_quarry.gd` `_fall_dusk()`, under the raid cut's black, calls `advance_to_hour(Celestial.DUSK_HOUR)` once and sets `goblin_raid.dusk_fallen`; time then runs live. The flag stops a retried staging from jumping a day further; a save made mid-raid keeps its clock, so a load does not jump again. This replaced the old environment and sun swap (`_go_dusk`).
 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
 |---|---|---|---|
-| TIME-1 | Not held during dialogue or a cutscene, unlike RoundClock. The plan has areas and cutscenes pin the time later. | game_clock.gd:56 | NEW |
+| TIME-1 | Not held during dialogue or a cutscene, unlike RoundClock. The sky can now be pinned (step 8 API; cutscene wiring is step 11), but the clock still runs: the raid cinematic starts at 17:42 and the sun sets (-1°) about 70 real seconds later. | game_clock.gd:56 | NEW |
 
 ## Tests
 - None yet (planned). Verified by a throwaway headless script on 2026-12-11: free-run from two delta splits, advance + `[clock]` ConfigFile round trip, `new_game()` back to day 0 09:00, rounds of a watched fight add 0.3 each while free-run holds, held with no world.

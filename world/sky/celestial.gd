@@ -5,7 +5,7 @@
 ## The sun runs on one tilted circle about a celestial pole. The default pole
 ## is derived from the two approved quarry looks, so both lie exactly on the
 ## path: the day sun of goblin_quarry.tscn's DirectionalLight3D and the dusk
-## sun of goblin_quarry.gd's _go_dusk(). With declination 0 the sun is up for
+## sun of the old goblin_quarry.gd _go_dusk() (the rig since step 8). With declination 0 the sun is up for
 ## exactly half the day (06:00-18:00), the pole stands ~46.9 degrees up
 ## (the latitude) and noon is ~43.1 degrees high.
 ##
@@ -27,7 +27,7 @@ const DUSK_HOUR := 17.7069237639
 ## The approved poses themselves: toward the sun.
 ## Day: +Z of the quarry scene's DirectionalLight3D basis (elevation 38).
 const DAY_SUN_DIR := Vector3(-0.695772, 0.615662, 0.369949)
-## Dusk: _go_dusk(), yaw -115.51 (atan2 of x over z), elevation 3.
+## Dusk: the old _go_dusk() (now the rig, step 8), yaw -115.51 (atan2 of x over z), elevation 3.
 const DUSK_SUN_YAW_DEG := -115.51
 const DUSK_SUN_ELEVATION_DEG := 3.0
 

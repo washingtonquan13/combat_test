@@ -2,7 +2,7 @@
 ## day/night rig blends. A key of a SkyTimeProfile. The day and dusk keys of
 ## world/sky/profiles/temperate.tres are copies of the shipped quarry looks
 ## (quarry_environment.tres + quarry_day_sky.tres + the scene's sun, and
-## dusk_environment.tres + quarry_dusk_sky.tres + _go_dusk()).
+## dusk_environment.tres + quarry_dusk_sky.tres + the old _go_dusk() (now the rig, step 8)).
 ## Owner doc: docs/systems/sky.md.
 class_name SkyMood
 extends Resource

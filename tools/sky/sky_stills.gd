@@ -4,10 +4,16 @@ extends SceneTree
 ##   godot.console.exe --path . --resolution 320x180 --position 20,20 \
 ##       -s res://tools/sky/sky_stills.gd -- <out.png> [--mood day|dusk]
 ##       [--view a|b|c|char_up|sun_near|camp] [--quarry] [--set k=v,k=v] [--yaw deg] [--pitch deg] [--bench] [--size WxH] [--variants "k=v,k=v;k=v"] (keys: see _apply) [--sun3 (dusk light, sun 3 deg up)]
+##       [--tod <hour>] [--timelapse]
 ## Without --quarry only the sky is drawn (fast, for iterating on clouds).
 ## With --quarry the goblin quarry is loaded and the still is taken from
 ## QUARRY_CAM_* (a hilltop looking out over the map edge). Uniform overrides
 ## are in memory only. Owner doc: docs/systems/sky.md.
+## With --quarry the day/night rig (SkyDriver with a profile) sets the light
+## and sky: --mood day/dusk pin it at Celestial.DAY_HOUR/DUSK_HOUR, --tod pins
+## any hour. Sky-only with --tod or --timelapse also runs a rig. --timelapse
+## pins TIMELAPSE_HOURS in turn (same camera, aimed off the day sun) and saves
+## <out>_hHHMM.png for each.
 
 const SIZE := Vector2i(960, 540)
 const FOV := 75.0
@@ -22,6 +28,13 @@ const GUARD_FIRE := Vector3(64.2, 3.0565, -8.6)
 # (--quarry only; elsewhere it is just the angle).
 const VIEWS := {"a": [30.0, 12.0], "c": [90.0, 4.0], "b": [60.0, 25.0], "char_up": [90.0, 45.0], "sun_near": [10.0, 38.0], "camp": [0.0, 0.0]}
 const CAMP_XZ := Vector2(66.0, -18.0)
+const Celestial := preload("res://world/sky/celestial.gd")
+const PROFILE := preload("res://world/sky/profiles/temperate.tres")
+## A day in 12 stills: night, dawn, day, dusk, night.
+const TIMELAPSE_HOURS: Array[float] = [0.0, 3.0, 5.5, 6.5, 8.0, 10.0, 12.0,
+		Celestial.DAY_HOUR, 15.5, Celestial.DUSK_HOUR, 18.5, 21.0]
+## Frames after each timelapse pin (about 18 are unsettled after a step).
+const TIMELAPSE_FRAMES := 40
 
 
 func _initialize() -> void:
@@ -41,6 +54,11 @@ func _run() -> void:
 	var view := _arg("--view") if _arg("--view") != "" else "c"
 	var quarry := args.has("--quarry")
 	var day := mood == "day"
+	var timelapse := args.has("--timelapse")
+	var tod := float(_arg("--tod")) if _arg("--tod") != "" else -1.0
+	if tod < 0.0 and quarry:
+		tod = Celestial.DAY_HOUR if day else Celestial.DUSK_HOUR
+	var driver: SkyDriver
 	root.size = Vector2i(320, 180)
 
 	var to_sun := DAY_SUN.normalized()
@@ -60,13 +78,17 @@ func _run() -> void:
 	if quarry:
 		var scene: Node = (load("res://world/goblin_quarry.tscn") as PackedScene).instantiate()
 		root.add_child(scene)
+		# Pinned before the first frame, so nothing renders at the clock's
+		# own hour first.
+		driver = scene.get_node("SkyDriver") as SkyDriver
+		driver.pinned_hour = tod
+		driver.snap()
 		for i in 10:
 			await process_frame
 		var we := scene.get_node("WorldEnvironment") as WorldEnvironment
 		if not day:
-			scene.call("_go_dusk")
-			if args.has("--sun3"):
-				(scene.get_node("DirectionalLight3D") as Node3D).basis = Basis.looking_at(-to_sun)
+			# The dusk still used to swap here and wait 5 frames; kept so
+			# frame-timed things (grass wind) match the older stills.
 			for i in 5:
 				await process_frame
 		mat = we.environment.sky.sky_material
@@ -92,10 +114,23 @@ func _run() -> void:
 		sun.light_color = Color(1, 0.93, 0.8) if day else Color(1.0, 0.5, 0.28)  # goblin_quarry.gd DUSK_SUN_COLOR
 		sun.light_energy = 2.3 if day else 2.5  # DUSK_SUN_ENERGY
 		sv.add_child(sun)
-		var luts: Node = load("res://world/sky/sky_atmosphere_luts.gd").new()
-		luts.sky_material = mat
-		luts.sun = sun
-		root.add_child(luts)
+		if tod >= 0.0 or timelapse:
+			driver = SkyDriver.new()
+			driver.world_environment = we
+			driver.sun = sun
+			driver.profile = PROFILE
+			driver.pinned_hour = tod if tod >= 0.0 else Celestial.DAY_HOUR
+			sv.add_child(driver)
+			mat = we.environment.sky.sky_material
+		else:
+			var luts: Node = load("res://world/sky/sky_atmosphere_luts.gd").new()
+			luts.sky_material = mat
+			luts.sun = sun
+			root.add_child(luts)
+	if driver and (_arg("--set") != "" or _arg("--variants") != ""):
+		# Overrides would be undone by the rig's next frame or step: keep the
+		# pinned values and leave the rig only the cloud clock.
+		driver.profile = null
 	for kv in _arg("--set").split(",", false):
 		_apply(kv, mat)
 
@@ -129,6 +164,18 @@ func _run() -> void:
 		quit()
 		return
 	var path := ProjectSettings.globalize_path(out) if out.begins_with("res://") else out
+	if timelapse and driver:
+		for h in TIMELAPSE_HOURS:
+			driver.pinned_hour = h
+			driver.snap()
+			for f in TIMELAPSE_FRAMES:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var hp := path.get_basename() + "_h%02d%02d.png" % [int(h), int(fmod(h, 1.0) * 60.0)]
+			sv.get_texture().get_image().save_png(hp)
+			print("saved ", hp)
+		quit()
+		return
 	sv.get_texture().get_image().save_png(path)
 	print("saved ", path)
 	# --variants "k=v,k=v;k=v": one more still per entry, same camera and
@@ -148,7 +195,8 @@ func _run() -> void:
 
 ## One "key=value" override. Plain keys are sky shader parameters; also
 ## sun_elev (deg, dusk yaw), sun_energy, sun_color (r:g:b), sun_fog,
-## env.<property> (float) on the scene's Environment; r:g:b sets a vec3 uniform.
+## env.<property> (float) on the scene's Environment; r:g:b sets a vec3 uniform;
+## sun_sky_mode (0/1/2); global.<name>=v or x:y:z sets a shader global.
 func _apply(kv: String, mat: ShaderMaterial) -> void:
 	var pair := kv.split("=")
 	var k := pair[0]
@@ -161,9 +209,16 @@ func _apply(kv: String, mat: ShaderMaterial) -> void:
 		sun.light_energy = float(pair[1])
 	elif k == "sun_fog":
 		sun.light_volumetric_fog_energy = float(pair[1])
+	elif k == "sun_sky_mode":  # DirectionalLight3D.SkyMode: 0 both, 1 light only, 2 sky only
+		sun.sky_mode = int(pair[1]) as DirectionalLight3D.SkyMode
 	elif k == "sun_color":
 		var c := pair[1].split(":")
 		sun.light_color = Color(float(c[0]), float(c[1]), float(c[2]))
+	elif k.begins_with("global."):  # a shader global: global.sky_moon_dir=x:y:z
+		var g := pair[1].split(":")
+		var gv: Variant = float(g[0]) if g.size() == 1 \
+				else Vector3(float(g[0]), float(g[1]), float(g[2]))
+		RenderingServer.global_shader_parameter_set(StringName(k.substr(7)), gv)
 	elif k.begins_with("env."):
 		var we := root.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment
 		we.environment.set(k.substr(4), float(pair[1]))

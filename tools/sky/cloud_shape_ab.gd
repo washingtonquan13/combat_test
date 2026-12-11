@@ -7,7 +7,7 @@ extends SceneTree
 ##       [--sun-elev <deg>] [--configs <json>] [--only name,name]
 ## --out <dir>   output dir (a bare first argument works too).
 ## --mood        day (default) or dusk = dusk_environment.tres + the sun that
-##               goblin_quarry.gd _go_dusk() sets (3 deg, yaw -115.51, (1,0.5,0.28), 2.5).
+##               the old goblin_quarry.gd _go_dusk() set (3 deg, yaw -115.51, (1,0.5,0.28), 2.5).
 ## --sun-elev    sun elevation in degrees, keeping the mood's yaw.
 ## --configs     JSON list of {"name", "uniforms": {k: v}, optional "match":
 ##               uniform to bisect to the target cover, "match_dir": +1 if
