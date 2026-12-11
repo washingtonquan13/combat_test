@@ -110,13 +110,67 @@ static func _first_visible(attacker: Unit, from: Vector3, target: Unit, obstruct
 ## Whether the middle of a Breakable's box can be seen: the prop's own
 ## collision body is not cover for itself.
 static func has_clear_shot_to_breakable(attacker: Unit, target: Breakable, obstruction_mask: int = 1) -> bool:
-	var exclude: Array = []
-	var prop := target.prop()
-	if prop is CollisionObject3D:
-		exclude.append((prop as CollisionObject3D).get_rid())
-	for body in prop.find_children("*", "CollisionObject3D", true, false) if prop else []:
-		exclude.append((body as CollisionObject3D).get_rid())
-	return _clear(attacker, shot_from(attacker), target.aim_point(), obstruction_mask, exclude)
+	return _clear(attacker, shot_from(attacker), target.aim_point(), obstruction_mask, bodies_of(target))
+
+
+## The collision bodies a shot at target passes through rather than
+## meets as cover: the target's own.
+static func bodies_of(target) -> Array:
+	var bodies: Array = []
+	if target is Unit:
+		bodies.append(target.get_rid())
+	elif target is Breakable:
+		var prop := (target as Breakable).prop()
+		if prop is CollisionObject3D:
+			bodies.append((prop as CollisionObject3D).get_rid())
+		for body in prop.find_children("*", "CollisionObject3D", true, false) if prop else []:
+			bodies.append((body as CollisionObject3D).get_rid())
+	return bodies
+
+
+## The points a shot at target may end on, in the order they are tried
+## (see shot_to): a body's chest and then the rest of it, a prop's
+## middle, a spot lifted clear of the floor it lies on.
+static func aim_points(target) -> Array[Vector3]:
+	var ends: Array[Vector3] = []
+	if target is Breakable:
+		ends.append(target.aim_point())
+	elif target is Unit:
+		ends.append(target.anchor(CharacterModel.Anchor.CHEST))
+		var rest: Array[Vector3] = target.body_shape().sight_points()
+		for i in range(1, rest.size()):
+			ends.append(rest[i])
+	elif target is Vector3:
+		ends.append(target + Vector3(0, SURFACE_CLEARANCE, 0))
+	return ends
+
+
+## _clear for a shot that curves (ArcShot): whether `points`, traced
+## piece by piece, meets nothing solid before its end. Bodies are stepped
+## past as on the straight line, and only a surface met at the very end
+## is the thing aimed at.
+static func has_clear_path(attacker: Unit, points: PackedVector3Array, obstruction_mask: int = 1, extra_exclude: Array = []) -> bool:
+	if points.size() < 2:
+		return true
+	var space_state := attacker.get_world_3d().direct_space_state
+	var exclude: Array = [attacker.get_rid()]
+	exclude.append_array(extra_exclude)
+	var end: Vector3 = points[points.size() - 1]
+	for i in range(1, points.size()):
+		var query := PhysicsRayQueryParameters3D.create(points[i - 1], points[i])
+		query.collision_mask = obstruction_mask
+		while true:
+			query.exclude = exclude
+			var result := space_state.intersect_ray(query)
+			if result.is_empty():
+				break
+			if result.collider is Unit:
+				exclude.append(result.rid)
+				continue
+			if result.position.distance_to(end) <= STRUCK_SURFACE_SLACK + SURFACE_CLEARANCE:
+				return not SurfaceManager.blocks_sight(attacker, points[0], end)
+			return false
+	return not SurfaceManager.blocks_sight(attacker, points[0], end)
 
 
 ## Line of sight from the attacker's eye to point itself, not to a point

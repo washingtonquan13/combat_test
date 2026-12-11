@@ -432,9 +432,13 @@ func _bound_to(template: Ability, row: AttackRow, off_hand: bool, weapon_set: in
 		var reach: MeleeEnemyTargeting = template.targeting.duplicate()
 		reach.melee_range = row.reach
 		bound.targeting = reach
-	elif template.targeting is RangedEnemyTargeting and row.max_range > 0.0:
+	elif template.targeting is RangedEnemyTargeting and (row.max_range > 0.0 or row.arc > 0.0):
 		var span: RangedEnemyTargeting = template.targeting.duplicate()
-		span.max_range = row.max_range
+		if row.max_range > 0.0:
+			span.max_range = row.max_range
+		# An arrow's curve is the line of fire, not only its look.
+		if row.arc > 0.0:
+			span.shot = ArcShot.new(row.arc)
 		bound.targeting = span
 	per_row[key] = bound
 	_bound_set[bound] = weapon_set

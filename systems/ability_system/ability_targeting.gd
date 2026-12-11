@@ -7,6 +7,14 @@ extends Resource
 ## every targeting rule's fields living together on one shared Ability
 ## resource where most of them go unused by any given instance.
 
+## The path this ability's shot travels when it is not the straight line
+## from the eye: an arrow's arc, a thrown thing's flight (ShotPath). Null
+## is the straight line. Set on a bound copy (duplicate() does not carry
+## it); the shapes that test line of sight ask it instead of LineOfSight,
+## and the aim preview draws it.
+var shot: ShotPath = null
+
+
 ## Whether target is a legal target for this ability from attacker's
 ## current position — geometry/range/LoS only. target's type depends on
 ## the subclass: a Unit for enemy-targeting subclasses, a Vector3 for

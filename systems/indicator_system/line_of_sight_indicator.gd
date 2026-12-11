@@ -89,4 +89,8 @@ func _draw_line(unit: Unit, aim_point, hovered_unit: Unit, ability: Ability) -> 
 	# body (the head when aiming there) or the part it can see, or to the
 	# aimed spot itself.
 	var mask: int = ability.targeting.los_obstruction_mask if "los_obstruction_mask" in ability.targeting else 1
+	# A shot with a path of its own (an arrow's arc) draws that path.
+	if ability.targeting.shot:
+		_show_from_caster(_line_mesh, ability.targeting.shot.points(unit, aim_point, mask), color)
+		return
 	_show_shot(_line_mesh, LineOfSight.shot_from(unit), LineOfSight.shot_to(aim_point, unit, mask, unit.hit_location_for(ability)), color)

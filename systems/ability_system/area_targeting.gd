@@ -37,7 +37,11 @@ func check(attacker: Unit, target) -> Reach:
 	if attacker.global_position.distance_to(destination) > max_range:
 		return Reach.OUT_OF_RANGE
 
-	if requires_line_of_sight and not LineOfSight.has_clear_shot_to_point(attacker, destination, los_obstruction_mask):
+	# Along the cast's own path when it has one (shot: a thrown flask's
+	# flight), else the straight line.
+	var clear: bool = shot.is_clear(attacker, destination, los_obstruction_mask) if shot \
+			else LineOfSight.has_clear_shot_to_point(attacker, destination, los_obstruction_mask)
+	if requires_line_of_sight and not clear:
 		return Reach.BLOCKED
 
 	return Reach.OK

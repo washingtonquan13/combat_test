@@ -58,6 +58,10 @@ enum DamageBase { SWING, THRUST, FIXED }
 ## GURPS Max: the farthest this row can be fired. 0 keeps the generic
 ## ranged attack's own range.
 @export var max_range: float = 0.0
+## How far the shot's curve rises at its top for each metre it travels
+## (ArcShot): a bow's arrow clears low cover a straight line would meet.
+## 0 is a straight shot, a gun's.
+@export var arc: float = 0.0
 ## The weapon itself is what flies: this row is not an attack of its own
 ## but the numbers the common Throw action uses for this weapon
 ## (ThrowAbility), which leaves the hand empty.

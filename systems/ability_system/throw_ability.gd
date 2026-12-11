@@ -55,6 +55,9 @@ const MET_IN_AIR: float = 0.999
 const FLIGHT_MASK: int = 1
 ## A flight ending this near where it was aimed has arrived, metres.
 const FLIGHT_STOP_SLACK: float = 0.6
+## The ball swept along the flight for a thing with no size of its own
+## to ask (an item out of the hand).
+const ITEM_RADIUS: float = 0.1
 
 ## The stack one is thrown from, and the container holding it; null for
 ## a weapon in the thrower's hand, which leaves that hand.
@@ -187,6 +190,7 @@ static func _attacking(copy: ThrowAbility, row: AttackRow) -> ThrowAbility:
 	copy.effects = [damage]
 	copy.targeting = copy.targeting.duplicate()
 	copy.targeting.max_range = row.max_range
+	copy.targeting.shot = ThrowPath.new(copy)
 	return copy
 
 
@@ -199,6 +203,7 @@ static func _breaking(copy: ThrowAbility, thrower: Unit, item: ItemInstance) -> 
 	copy.requires_to_hit = false
 	var area: AbilityTargeting = shatter.targeting.duplicate()
 	area.max_range = improvised_range(thrower, item)
+	area.shot = ThrowPath.new(copy)
 	copy.targeting = area
 	return copy
 
@@ -460,9 +465,11 @@ func flight_end(thrower: Unit, target) -> Vector3:
 ## MovableProp.launch_velocity flies) and no further: what it does after
 ## the hit is not drawn. Cut at the first solid thing in its way:
 ## {"points": PackedVector3Array, "stopped": bool}. "stopped" is true when
-## it ends short of where it was aimed. A prop is
-## traced along its top as well as its base, so a beam it would not clear
-## stops it; its width is not traced.
+## it ends short of where it was aimed. The thing's own size is swept
+## along the curve (_swept_radius), so a doorframe it would clip or a
+## beam it would not clear stops it. This is the throw's rule as well as
+## its preview (ThrowPath): a throw shown stopped is refused. A living
+## unit is not traced here (it flies ArcFlight's arc).
 func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 	var start: Vector3 = flight_start(thrower)
 	var landing: Vector3 = flight_end(thrower, target)
@@ -472,20 +479,35 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 		exclude.append(target.get_rid())
 	if thing is CollisionObject3D:
 		exclude.append(thing.get_rid())
-	var tall: float = Liftable.height(thing) if is_instance_valid(thing) else 0.0
 	var space: PhysicsDirectSpaceState3D = thrower.get_world_3d().direct_space_state
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = _swept_radius()
+	sweep.shape = ball
+	sweep.collision_mask = FLIGHT_MASK
+	sweep.exclude = exclude
+	# A thing with a size of its own rides the curve on its base, so the
+	# ball sits on the path; a small item's is centred on it.
+	var lift := Vector3(0.0, ball.radius if ball.radius > ITEM_RADIUS else 0.0, 0.0)
 	var up: Vector3 = MovableProp.launch_velocity(start, via)
 	var seconds: float = MovableProp.launch_time(start, via)
 	var points := PackedVector3Array([start])
 	for i in range(1, steps + 1):
 		var from: Vector3 = points[points.size() - 1]
 		var next: Vector3 = via if i == steps else MovableProp.launch_point(start, up, seconds * float(i) / steps)
-		var hit = _first_hit(space, from, next, exclude)
-		if hit == null and tall > 0.0:
-			var lift := Vector3(0.0, tall, 0.0)
-			var top = _first_hit(space, from + lift, next + lift, exclude)
-			if top is Vector3:
-				hit = top - lift
+		var hit = null
+		sweep.transform = Transform3D(Basis(), from + lift)
+		sweep.motion = next - from
+		var swept: PackedFloat32Array = space.cast_motion(sweep)
+		if swept.size() == 2 and swept[0] < 1.0:
+			if i == 1 and swept[0] <= 0.0:
+				# It lies against something where it starts (the floor
+				# under it): only its middle is traced off the mark.
+				hit = _first_hit(space, from + lift, next + lift, exclude)
+				if hit is Vector3:
+					hit -= lift
+			else:
+				hit = from + (next - from) * swept[0]
 		if hit is Vector3:
 			points.append(hit)
 			return {"points": points, "stopped": hit.distance_to(via) > FLIGHT_STOP_SLACK}
@@ -506,6 +528,21 @@ func flight_via(thrower: Unit, target, landing: Vector3) -> Vector3:
 	if is_instance_valid(thing) and Liftable.height(thing) > 0.0:
 		return _lowered(via, Liftable.height(thing) * 0.5, landing.y)
 	return via
+
+
+## The radius of the ball swept along the flight for the thrown thing:
+## the larger of its half-width and half-height (it tumbles), or a small
+## one for an item out of the hand.
+func _swept_radius() -> float:
+	var wide: float = 0.0
+	var tall: float = 0.0
+	if is_instance_valid(thing) and not thing is GroundItem:
+		wide = Liftable.clearance(thing)
+		tall = Liftable.height(thing)
+	elif payload and payload.carried:
+		wide = maxf(payload.carried.extent.x, payload.carried.extent.z) * 0.5
+		tall = payload.carried.extent.y
+	return maxf(maxf(wide, tall * 0.5), ITEM_RADIUS)
 
 
 static func _first_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID]):

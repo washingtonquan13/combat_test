@@ -22,7 +22,7 @@ func check(attacker: Unit, target) -> Reach:
 	if target is Vector3 and aims_at_ground:
 		if maxf(attacker.global_position.distance_to(target) - attacker.radius, 0.0) > max_range:
 			return Reach.OUT_OF_RANGE
-		if requires_line_of_sight and not LineOfSight.has_clear_shot_to_point(attacker, target, los_obstruction_mask):
+		if requires_line_of_sight and not _has_shot(attacker, target):
 			return Reach.BLOCKED
 		return Reach.OK
 	if target is Breakable:
@@ -30,16 +30,28 @@ func check(attacker: Unit, target) -> Reach:
 			return Reach.INVALID
 		if target.gap_from(attacker) > max_range:
 			return Reach.OUT_OF_RANGE
-		if requires_line_of_sight and not LineOfSight.has_clear_shot_to_breakable(attacker, target, los_obstruction_mask):
+		if requires_line_of_sight and not _has_shot(attacker, target):
 			return Reach.BLOCKED
 		return Reach.OK
 	if not target is Unit:
 		return Reach.INVALID
 	if attacker.edge_distance_to(target) > max_range:
 		return Reach.OUT_OF_RANGE
-	if requires_line_of_sight and not LineOfSight.has_clear_shot(attacker, target, los_obstruction_mask):
+	if requires_line_of_sight and not _has_shot(attacker, target):
 		return Reach.BLOCKED
 	return Reach.OK
+
+
+## Whether the shot reaches target: along its own path when it has one
+## (shot: an arrow's arc, a throw's flight), else the straight line.
+func _has_shot(attacker: Unit, target) -> bool:
+	if shot:
+		return shot.is_clear(attacker, target, los_obstruction_mask)
+	if target is Vector3:
+		return LineOfSight.has_clear_shot_to_point(attacker, target, los_obstruction_mask)
+	if target is Breakable:
+		return LineOfSight.has_clear_shot_to_breakable(attacker, target, los_obstruction_mask)
+	return LineOfSight.has_clear_shot(attacker, target, los_obstruction_mask)
 
 
 func approach_range() -> float:

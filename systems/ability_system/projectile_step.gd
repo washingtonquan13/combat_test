@@ -62,12 +62,17 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, c
 	if launch_from != CharacterModel.Anchor.GROUND and is_instance_valid(caster):
 		from = caster.anchor(launch_from)
 	to = aim_end(to, caster)
+	# A shot whose line of fire is a curve (ArcShot, a bow's) flies that
+	# curve's height, not this step's own.
+	var height: float = arc_height
+	if _ability and _ability.targeting and _ability.targeting.shot is ArcShot and is_instance_valid(caster):
+		height = (_ability.targeting.shot as ArcShot).flown_height(caster, to)
 
 	var wrapper := Node3D.new()
 	WorldManager.spawn_parent().add_child(wrapper)
 	# Placed before the scene goes in, so nothing it lays down (a trail)
 	# starts from the world origin.
-	_update_transform(wrapper, from, to, 0.0)
+	_update_transform(wrapper, from, to, 0.0, height)
 
 	var instance := projectile_scene.instantiate()
 	wrapper.add_child(instance)
@@ -79,7 +84,7 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, c
 	tween.tween_method(
 		func(t: float):
 			if is_instance_valid(wrapper):
-				_update_transform(wrapper, from, to, t)
+				_update_transform(wrapper, from, to, t, height)
 				if spin and spin.axis == ThrowSpin.Axis.ROLL and is_instance_valid(instance):
 					var roll: float = TAU * spin.turns_per_second * t * flight_time
 					instance.transform = Transform3D(Basis(Vector3.BACK, roll)) * authored,
@@ -98,12 +103,12 @@ func play(context: Node, from: Vector3, to: Vector3, _ability: Ability = null, c
 ## instead of staying pointed at the destination the whole flight. For a
 ## straight shot (arc_height = 0, the default) the tangent direction
 ## never actually changes, so this reduces to the same result either way.
-func _update_transform(wrapper: Node3D, from: Vector3, to: Vector3, t: float) -> void:
-	var current: Vector3 = _arc_point(from, to, t)
+func _update_transform(wrapper: Node3D, from: Vector3, to: Vector3, t: float, height: float) -> void:
+	var current: Vector3 = _arc_point(from, to, t, height)
 	wrapper.global_position = current
 
 	var look_t: float = min(t + 0.01, 1.0)
-	var ahead: Vector3 = _arc_point(from, to, look_t)
+	var ahead: Vector3 = _arc_point(from, to, look_t, height)
 
 	if ahead.distance_to(current) > 0.001:
 		wrapper.look_at(ahead, Vector3.UP)
@@ -111,9 +116,9 @@ func _update_transform(wrapper: Node3D, from: Vector3, to: Vector3, t: float) ->
 			wrapper.rotate_object_local(Vector3.UP, deg_to_rad(facing_offset_degrees))
 
 
-func _arc_point(from: Vector3, to: Vector3, t: float) -> Vector3:
+func _arc_point(from: Vector3, to: Vector3, t: float, height: float) -> Vector3:
 	var point: Vector3 = from.lerp(to, t)
-	point.y += arc_height * 4.0 * t * (1.0 - t)
+	point.y += height * 4.0 * t * (1.0 - t)
 	return point
 
 
