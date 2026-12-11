@@ -28,6 +28,7 @@ All autoload registrants call `register` from `_register_persistence`, deferred 
 | `demons` | demon_roster.gd:67 | |
 | `compendium` | demon_compendium.gd:42 | call_deferred at ~:37 |
 | `currency` | currency_manager.gd:49 | |
+| `clock` | systems/time_system/game_clock.gd:53 | GameClock's time of day as int `milliseconds` (a float would be cut to ~6 digits by ConfigFile). `{}` is day 0, 09:00. See time.md |
 | `factions` | faction_relations.gd:78 | |
 | `party` | party_manager.gd:448 | |
 | `inventory` | party_manager.gd:478 | `PartyManager.inventory`, an ItemContainer (RefCounted), registered alongside `party`. No screen involved |
