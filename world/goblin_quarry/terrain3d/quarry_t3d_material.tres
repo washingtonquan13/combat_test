@@ -1,4 +1,4 @@
-[gd_resource type="Terrain3DMaterial" load_steps=9 format=3]
+[gd_resource type="Terrain3DMaterial" load_steps=11 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_diff_2k.jpg" id="1_55h5n"]
 [ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_diff_2k.jpg" id="2_gakyk"]
@@ -26,6 +26,17 @@ domain_warp_fractal_gain = 1.0
 seamless = true
 color_ramp = SubResource("Gradient_sogjg")
 noise = SubResource("FastNoiseLite_2mptw")
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_yhb5g"]
+seed = 71
+frequency = 0.012
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_1bpos"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("FastNoiseLite_yhb5g")
 
 [resource]
 _shader_parameters = {
@@ -71,7 +82,8 @@ _shader_parameters = {
 &"sunny": Vector3(0.35, 0.43, 0.15),
 &"terrain_masks": ExtResource("4_nhp8t"),
 &"terrain_relief": ExtResource("3_8nd32"),
-&"tuft_scale": null
+&"tuft_scale": null,
+&"variation": SubResource("NoiseTexture2D_1bpos")
 }
 world_background = 0
 shader_override_enabled = true

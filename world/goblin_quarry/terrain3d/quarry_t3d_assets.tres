@@ -25,8 +25,6 @@ albedo_texture = ExtResource("3_uymos")
 normal_texture = ExtResource("4_r7140")
 normal_depth = 1.1
 uv_scale = 0.6
-detiling_rotation = 0.5
-detiling_shift = 0.3
 
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_c2d2y"]
 name = "grass"
@@ -35,8 +33,6 @@ albedo_texture = ExtResource("5_5h5jr")
 normal_texture = ExtResource("6_gukpw")
 normal_depth = 1.1
 uv_scale = 0.66
-detiling_rotation = 0.5
-detiling_shift = 0.3
 
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ki2p3"]
 name = "dirt"
@@ -45,8 +41,6 @@ albedo_texture = ExtResource("7_qlgqi")
 normal_texture = ExtResource("8_y0g3q")
 normal_depth = 1.1
 uv_scale = 0.72
-detiling_rotation = 0.25
-detiling_shift = 0.2
 
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_7vrm2"]
 name = "bed"

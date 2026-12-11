@@ -7,8 +7,11 @@ render_mode blend_mix,depth_draw_opaque,cull_back,diffuse_burley,specular_schlic
 // wired up by tools/quarry/build_terrain3d.gd --build.
 //
 // What stays Terrain3D's: vertex(), the region/height lookups and normals, the
-// control map's base/overlay/blend, the texture arrays, detiling, projection
-// and the height blend between the two layers of each of the four corners.
+// control map's base/overlay/blend, the texture arrays, projection and the
+// height blend between the two layers of each of the four corners. The blend
+// is summed per layer, so each layer is read once per pixel, not once per
+// corner (see fragment()): Terrain3D's detiling, which turns each corner's
+// read by its own cell, is not used, the old ground's untiling is.
 //
 // What is added:
 //  - Each layer's colour is treated as the old ground treats it before the
@@ -20,8 +23,10 @@ render_mode blend_mix,depth_draw_opaque,cull_back,diffuse_burley,specular_schlic
 //    (light, hollows, crests, runoff, sky), damp and the riverbed stones.
 //  - Rock is read triplanar once per pixel (Terrain3D's own projection
 //    snaps to eight directions and still stretches on curved faces).
-//  - Past the old ground: grass detiled (Terrain3D detiling, set on the
-//    texture asset), edges between grass and bare ground wander and break up
+//  - Soil, grass and dirt untiled as the old ground untiles soil and dirt
+//    (untiled(): offsets walked by the variation map's slow noise).
+//  - Past the old ground: grass untiled too, edges between grass and bare
+//    ground wander and break up
 //    into clumps (noise on the grass layer's blend height), and the path is
 //    trodden: packed and pale in its middle, darker and littered at its edges,
 //    with patches of tone.
@@ -116,6 +121,8 @@ uniform float grass_far_start = 28.0;
 uniform float grass_far_end = 44.0;
 uniform float field_cover = 0.48;
 uniform float field_shade = 0.5;
+// The old ground's slow noise (its untiling walks by R).
+uniform sampler2D variation : filter_linear_mipmap, repeat_enable;
 
 // Edges: how far (in blend height) the grass's edge wanders over a couple of
 // metres, and how much it breaks into clumps a few hand-widths across.
@@ -146,6 +153,8 @@ struct quarry_ctx {
 	vec4 rock_alb;  // the rock, triplanar: albedo + height
 	vec4 rock_nrm;  // normal in Terrain3D's frame (x tangent, y up, z binormal) + roughness
 	float rock_ao;
+	vec2 o1, o2;    // untiling: the two offsets and the blend between them
+	float ob;
 };
 
 varying float v_vertex_xz_dist;
@@ -217,8 +226,9 @@ void vertex() {
 // Fragment
 ////////////////////////
 
-float random(in vec2 xy) {
-	return fract(sin(dot(xy, vec2(12.9898, 78.233))) * 43758.5453);
+// The old ground's tile offsets (quarry_ground.gdshaderinc).
+vec2 hash2(float n) {
+	return fract(sin(vec2(n * 127.1 + 1.7, n * 311.7 + 9.3)) * 43758.5453);
 }
 
 vec2 rotate_vec2(const vec2 v, const vec2 cs) {
@@ -260,15 +270,33 @@ vec3 layer_colour(const int id, vec3 a, const quarry_ctx c) {
 	return a;
 }
 
-// One layer at one corner: Terrain3D's detiled read (rock: the triplanar read
-// from ctx), then the quarry's treatment, then Terrain3D's height weight.
-void add_layer(const int id, const float id_w, const float weight, const vec2 i_uv, const vec2 i_pos,
-		const vec4 i_dd, const vec2 c_cs_angle, const mat2 p_align, const float sharpness,
-		const bool second, inout float world_normal, const vec3 T, const vec3 B, const vec3 i_normal,
-		const quarry_ctx c, inout material mat) {
+// One layer as read, treated: colour, normal (Terrain3D's
+// frame), ambient occlusion, and the height it blends by.
+struct layer_read {
 	vec4 alb;
 	vec4 nrm;
 	float ao;
+	float lift;
+};
+
+// Terrain3D's per-corner frame for the texture reads: where the corner reads
+// its layers (projected on steep corners), and its rotation.
+struct corner_frame {
+	vec2 i_uv;
+	vec4 i_dd;
+	mat2 p_align;
+	vec2 c_cs_angle;
+};
+
+// One layer in one frame: Terrain3D's read, untiled as the old ground's
+// untiled() (rock: the triplanar read from ctx), then the quarry's treatment.
+layer_read read_layer(const int id, const corner_frame f, const quarry_ctx c) {
+	vec4 alb;
+	vec4 nrm;
+	float ao;
+	vec2 i_uv = f.i_uv;
+	vec4 i_dd = f.i_dd;
+	vec2 c_cs_angle = f.c_cs_angle;
 	if (id == ROCK) {
 		alb = c.rock_alb;
 		nrm = c.rock_nrm;
@@ -276,21 +304,22 @@ void add_layer(const int id, const float id_w, const float weight, const vec2 i_
 	} else {
 		float id_scale = _texture_uv_scale_array[id];
 		vec4 id_dd = i_dd * id_scale;
-		vec2 uv_center = floor(fma(i_pos, vec2(id_scale), vec2(0.5)));
-		vec2 id_detile = fma(random(uv_center), 2.0, -1.0) * _texture_detile_array[id] * TAU;
-		vec2 id_cs_angle = vec2(cos(id_detile.x), sin(id_detile.x));
-		vec2 id_uv = rotate_vec2(fma(i_uv, vec2(id_scale), -uv_center), id_cs_angle) + uv_center + id_detile.y - 0.5;
-		id_cs_angle = vec2(
-			fma(id_cs_angle.x, c_cs_angle.x, -id_cs_angle.y * c_cs_angle.y),
-			fma(id_cs_angle.y, c_cs_angle.x, id_cs_angle.x * c_cs_angle.y));
-		id_dd.xy = rotate_vec2(id_dd.xy, id_cs_angle);
-		id_dd.zw = rotate_vec2(id_dd.zw, id_cs_angle);
-		alb = textureGrad(_texture_array_albedo, vec3(id_uv, float(id)), id_dd.xy, id_dd.zw);
-		vec4 raw = textureGrad(_texture_array_normal, vec3(id_uv, float(id)), id_dd.xy, id_dd.zw);
+		id_dd.xy = rotate_vec2(id_dd.xy, c_cs_angle);
+		id_dd.zw = rotate_vec2(id_dd.zw, c_cs_angle);
+		vec2 id_uv = i_uv * id_scale;
+		// Untiled: at two offsets, blended by c.ob, a pixel reading one
+		// offset taking the same derivatives as its neighbours reading both.
+		vec2 oa = c.ob > 0.99 ? c.o2 : c.o1;
+		alb = textureGrad(_texture_array_albedo, vec3(id_uv + oa, float(id)), id_dd.xy, id_dd.zw);
+		vec4 raw = textureGrad(_texture_array_normal, vec3(id_uv + oa, float(id)), id_dd.xy, id_dd.zw);
+		if (c.ob >= 0.01 && c.ob <= 0.99) {
+			alb = mix(alb, textureGrad(_texture_array_albedo, vec3(id_uv + c.o2, float(id)), id_dd.xy, id_dd.zw), c.ob);
+			raw = mix(raw, textureGrad(_texture_array_normal, vec3(id_uv + c.o2, float(id)), id_dd.xy, id_dd.zw), c.ob);
+		}
 		ao = raw.b;
 		nrm = vec4(unpack_normal(raw), clamp(raw.a + _texture_roughness_mod_array[id], 0., 1.));
 		alb.rgb *= _texture_color_array[id].rgb;
-		nrm.xz = rotate_vec2(nrm.xz, id_cs_angle) * p_align;
+		nrm.xz = rotate_vec2(nrm.xz, c_cs_angle) * f.p_align;
 	}
 	// The blend height, as the old ground's: half the texture's height.
 	float lift = alb.a * 0.5;
@@ -303,27 +332,10 @@ void add_layer(const int id, const float id_w, const float weight, const vec2 i_
 		nrm.xyz = mix(nrm.xyz, vec3(0.0, 1.0, 0.0), 0.6);
 	}
 	alb.rgb = layer_colour(id, alb.rgb, c);
-	float id_weight;
-	// Clamped: the tuft can take the grass's lift below zero, and log2 of a
-	// negative is NaN (black specks), even where the weight is zero.
-	if (second) {
-		id_weight = exp2(sharpness * log2(max(weight + id_w + lift * clamp(world_normal, 0., 1.), 1e-6))) * weight;
-	} else {
-		world_normal = fma(T, vec3(nrm.x), fma(B, vec3(nrm.z), i_normal * vec3(nrm.y))).y;
-		id_weight = exp2(sharpness * log2(max(weight + id_w + lift, 1e-6))) * weight;
-	}
-	mat.albedo_height = fma(alb, vec4(id_weight), mat.albedo_height);
-	mat.normal_rough = fma(nrm, vec4(id_weight), mat.normal_rough);
-	mat.normal_map_depth = fma(_texture_normal_depth_array[id], id_weight, mat.normal_map_depth);
-	mat.ao = fma(ao, id_weight, mat.ao);
-	mat.layer_w += vec4(equal(ivec4(id), ivec4(0, 1, 2, 3))) * id_weight;
-	mat.total_weight += id_weight;
+	return layer_read(alb, nrm, ao, lift);
 }
 
-void accumulate_material(const vec3 base_ddx, const vec3 base_ddy, const float weight, const ivec3 index,
-			const uint control, const vec2 texture_weight, const ivec2 texture_id, const vec3 i_normal,
-			const float h, const quarry_ctx c, inout material mat) {
-	vec2 i_pos = fma(_region_locations[index.z], vec2(_region_size), vec2(index.xy)) * _vertex_spacing;
+corner_frame frame_of(const vec3 base_ddx, const vec3 base_ddy, const uint control, const vec3 i_normal) {
 	vec2 i_uv = v_vertex.xz;
 	vec4 i_dd = vec4(base_ddx.xz, base_ddy.xz);
 	mat2 p_align = mat2(1.);
@@ -332,7 +344,6 @@ void accumulate_material(const vec3 base_ddx, const vec3 base_ddy, const float w
 		vec2 xz = round(normalize(-i_normal.xz) * 1.3065629648763765);
 		xz *= abs(xz.x) + abs(xz.y) > 1.5 ? 0.7071067811865475 : 1.0;
 		xz = vec2(-xz.y, xz.x);
-		i_pos = floor(vec2(dot(i_pos, xz), -h));
 		i_uv = vec2(dot(v_vertex.xz, xz), -v_vertex.y);
 		i_dd.xy = vec2(dot(base_ddx.xz, xz), -base_ddx.y);
 		i_dd.zw = vec2(dot(base_ddy.xz, xz), -base_ddy.y);
@@ -340,23 +351,10 @@ void accumulate_material(const vec3 base_ddx, const vec3 base_ddy, const float w
 	float control_scale = DECODE_SCALE(control);
 	i_dd *= control_scale;
 	i_uv *= control_scale;
-	i_pos *= control_scale;
 	float c_angle = DECODE_ANGLE(control);
 	vec2 c_cs_angle = vec2(cos(c_angle), sin(c_angle));
 	i_uv = rotate_vec2(i_uv, c_cs_angle);
-	i_pos = rotate_vec2(i_pos, c_cs_angle);
-	float world_normal = 1.;
-	vec3 T = normalize(base_ddx), B = -normalize(base_ddy);
-	float blend = DECODE_BLEND(control);
-	float sharpness = fma(56., blend_sharpness, 8.);
-	if (blend < 1.0) {
-		add_layer(texture_id[0], texture_weight[0], weight, i_uv, i_pos, i_dd, c_cs_angle, p_align,
-			sharpness, false, world_normal, T, B, i_normal, c, mat);
-	}
-	if (blend > 0.0 && texture_id[1] != texture_id[0]) {
-		add_layer(texture_id[1], texture_weight[1], weight, i_uv, i_pos, i_dd, c_cs_angle, p_align,
-			sharpness, true, world_normal, T, B, i_normal, c, mat);
-	}
+	return corner_frame(i_uv, i_dd, p_align, c_cs_angle);
 }
 
 // Rock on three planes, as the old ground (world position with y flipped,
@@ -547,6 +545,13 @@ void fragment() {
 	c.rock_alb = vec4(0.0);
 	c.rock_nrm = vec4(0.0, 1.0, 0.0, 1.0);
 	c.rock_ao = 1.0;
+	// The old ground's untiling: eight placements, the slow noise walking
+	// between them.
+	float u_k = texture(variation, xz * 0.05).r * 8.0;
+	float u_i = floor(u_k);
+	c.o1 = hash2(u_i);
+	c.o2 = hash2(u_i + 1.0);
+	c.ob = smoothstep(0.3, 0.7, fract(u_k));
 	if (any_grass) {
 		// As quarry_ground.gdshaderinc: the blades grow where the paint has
 		// grass (0.08 and up, denser and taller with more) and the ground is
@@ -576,16 +581,66 @@ void fragment() {
 	}
 
 	material mat = material(vec4(0.0), vec4(0.0), 0., 0., vec4(0.0), 0.);
-	accumulate_material(base_ddx, base_ddy, weights[3], index[3], control[3], t_weights[3],
-		texture_ids[3], index_normal[3], h[3], c, mat);
-	if (bilerp) {
-		accumulate_material(base_ddx, base_ddy, weights[2], index[2], control[2], t_weights[2],
-			texture_ids[2], index_normal[2], h[2], c, mat);
-		accumulate_material(base_ddx, base_ddy, weights[1], index[1], control[1], t_weights[1],
-			texture_ids[1], index_normal[1], h[1], c, mat);
-		accumulate_material(base_ddx, base_ddy, weights[0], index[0], control[0], t_weights[0],
-			texture_ids[0], index_normal[0], h[0], c, mat);
+	// Terrain3D's blend, per layer: each corner weighs its two layers by
+	// their height, and every corner reads a layer where corner 3 does (the
+	// control map's scale and angle are the same everywhere, and the layers
+	// aren't detiled), so each layer is read once per pixel, not once per
+	// corner, and takes the summed weight of every corner that holds it.
+	corner_frame f3 = frame_of(base_ddx, base_ddy, control[3], index_normal[3]);
+	vec4 blend4 = vec4(control >> uvec4(14u) & uvec4(0xFFu)) * DIV_255;
+	// Which layers the corners hold.
+	bvec4 uses_a = lessThan(blend4, vec4(1.0));
+	bvec4 uses_b = greaterThan(blend4, vec4(0.0));
+	if (!bilerp) {
+		uses_a = bvec4(false, false, false, uses_a.w);
+		uses_b = bvec4(false, false, false, uses_b.w);
 	}
+	vec4 present = vec4(0.0);
+	for (int k = 0; k < 4; k++) {
+		present += vec4(equal(ivec4(texture_ids[k].x), ivec4(0, 1, 2, 3))) * float(uses_a[k]);
+		present += vec4(equal(ivec4(texture_ids[k].y), ivec4(0, 1, 2, 3))) * float(uses_b[k]);
+	}
+	// What the weights need of each layer: its height and its normal.
+	vec4 lift = vec4(0.0), nx = vec4(0.0), ny = vec4(1.0), nz = vec4(0.0);
+	layer_read reads[4];
+	for (int i = 0; i < 4; i++) {
+		reads[i] = layer_read(vec4(0.0), vec4(0.0, 1.0, 0.0, 0.0), 1.0, 0.0);
+		if (present[i] > 0.0) {
+			layer_read l = read_layer(i, f3, c);
+			reads[i] = l;
+			lift[i] = l.lift;
+			nx[i] = l.nrm.x;
+			ny[i] = l.nrm.y;
+			nz[i] = l.nrm.z;
+		}
+	}
+	float sharpness = fma(56., blend_sharpness, 8.);
+	vec3 T = normalize(base_ddx), B = -normalize(base_ddy);
+	vec4 layer_wt = vec4(0.0);
+	for (int k = 0; k < 4; k++) {
+		vec4 is_a = vec4(equal(ivec4(texture_ids[k].x), ivec4(0, 1, 2, 3)));
+		vec4 is_b = vec4(equal(ivec4(texture_ids[k].y), ivec4(0, 1, 2, 3)));
+		float world_normal = 1.0;
+		if (uses_a[k]) {
+			vec3 n = vec3(dot(nx, is_a), dot(ny, is_a), dot(nz, is_a));
+			world_normal = fma(T, vec3(n.x), fma(B, vec3(n.z), index_normal[k] * vec3(n.y))).y;
+			layer_wt += is_a * exp2(sharpness * log2(max(weights[k] + t_weights[k].x + dot(lift, is_a), 1e-6))) * weights[k];
+		}
+		if (uses_b[k] && texture_ids[k].y != texture_ids[k].x) {
+			layer_wt += is_b * exp2(sharpness * log2(max(weights[k] + t_weights[k].y + dot(lift, is_b) * clamp(world_normal, 0., 1.), 1e-6))) * weights[k];
+		}
+	}
+	for (int i = 0; i < 4; i++) {
+		if (layer_wt[i] > 0.0) {
+			layer_read l = reads[i];
+			mat.albedo_height = fma(l.alb, vec4(layer_wt[i]), mat.albedo_height);
+			mat.normal_rough = fma(l.nrm, vec4(layer_wt[i]), mat.normal_rough);
+			mat.normal_map_depth = fma(_texture_normal_depth_array[i], layer_wt[i], mat.normal_map_depth);
+			mat.ao = fma(l.ao, layer_wt[i], mat.ao);
+		}
+	}
+	mat.layer_w = layer_wt;
+	mat.total_weight = layer_wt.x + layer_wt.y + layer_wt.z + layer_wt.w;
 	float weight_inv = 1.0 / max(mat.total_weight, 1e-20);
 	mat.albedo_height *= weight_inv;
 	mat.normal_rough *= weight_inv;
