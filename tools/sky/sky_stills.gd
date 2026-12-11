@@ -1,0 +1,184 @@
+extends SceneTree
+## Sky stills of the real sky material (world/sky/quarry_day_sky.tres or
+## quarry_dusk_sky.tres), windowed (Forward+, needs RenderingDevice for LUTs):
+##   godot.console.exe --path . --resolution 320x180 --position 20,20 \
+##       -s res://tools/sky/sky_stills.gd -- <out.png> [--mood day|dusk]
+##       [--view a|b|c|char_up|sun_near] [--quarry] [--set k=v,k=v] [--yaw deg] [--pitch deg] [--bench] [--size WxH] [--variants "k=v,k=v;k=v"] [--sun3 (dusk light, sun 3 deg up)]
+## Without --quarry only the sky is drawn (fast, for iterating on clouds).
+## With --quarry the goblin quarry is loaded and the still is taken from
+## QUARRY_CAM_* (a hilltop looking out over the map edge). Uniform overrides
+## are in memory only. Owner doc: docs/systems/sky.md.
+
+const SIZE := Vector2i(960, 540)
+const FOV := 75.0
+const DAY_SUN := Vector3(-0.695772, 0.615662, 0.369949)
+const DUSK_ELEV := 11.59
+const DUSK_YAW := -115.51
+# View yaw offset from the sun's azimuth and pitch (deg): c = horizon, b = up.
+# char_up = character camera mode (V) looking up: 1.6 m over the camp ground
+# (--quarry only; elsewhere it is just the angle).
+const VIEWS := {"a": [30.0, 12.0], "c": [90.0, 4.0], "b": [60.0, 25.0], "char_up": [90.0, 45.0], "sun_near": [10.0, 38.0]}
+const CAMP_XZ := Vector2(66.0, -18.0)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _arg(name: String) -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find(name)
+	return args[i + 1] if i >= 0 and i + 1 < args.size() else ""
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out := args[0] if args.size() > 0 else "res://reports/sky/sky_still.png"
+	var mood := _arg("--mood") if _arg("--mood") != "" else "day"
+	var view := _arg("--view") if _arg("--view") != "" else "c"
+	var quarry := args.has("--quarry")
+	var day := mood == "day"
+	root.size = Vector2i(320, 180)
+
+	var to_sun := DAY_SUN.normalized()
+	if not day:
+		var e := deg_to_rad(3.0 if args.has("--sun3") else DUSK_ELEV)
+		var y := deg_to_rad(DUSK_YAW)
+		to_sun = Vector3(sin(y) * cos(e), sin(e), cos(y) * cos(e))
+
+	var sv := SubViewport.new()
+	sv.size = SIZE if not args.has("--bench") else Vector2i(1920, 1080)
+	if _arg("--size") != "":
+		var wh := _arg("--size").split("x")
+		sv.size = Vector2i(int(wh[0]), int(wh[1]))
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var mat: ShaderMaterial
+	var cam_pos := Vector3(0, 25, 0)
+	if quarry:
+		var scene: Node = (load("res://world/goblin_quarry.tscn") as PackedScene).instantiate()
+		root.add_child(scene)
+		for i in 10:
+			await process_frame
+		var we := scene.get_node("WorldEnvironment") as WorldEnvironment
+		if not day:
+			scene.call("_go_dusk")
+			if args.has("--sun3"):
+				(scene.get_node("DirectionalLight3D") as Node3D).basis = Basis.looking_at(-to_sun)
+			for i in 5:
+				await process_frame
+		mat = we.environment.sky.sky_material
+		cam_pos = _hilltop(scene) if view != "char_up" else _camp_ground(scene)
+		root.add_child(sv)
+	else:
+		sv.own_world_3d = true
+		root.add_child(sv)
+		var env: Environment = load("res://world/goblin_quarry/%s.tres"
+				% ("quarry_environment" if day else "dusk_environment")).duplicate()
+		env.volumetric_fog_enabled = false
+		env.fog_enabled = false
+		var sky := Sky.new()
+		mat = (env.sky.sky_material as ShaderMaterial).duplicate()
+		sky.sky_material = mat
+		sky.radiance_size = Sky.RADIANCE_SIZE_64
+		env.sky = sky
+		var we := WorldEnvironment.new()
+		we.environment = env
+		sv.add_child(we)
+		var sun := DirectionalLight3D.new()
+		sun.basis = Basis.looking_at(-to_sun, Vector3.UP)
+		sun.light_color = Color(1, 0.93, 0.8) if day else Color(1, 0.86, 0.72)
+		sun.light_energy = 2.3 if day else 4.0
+		sv.add_child(sun)
+		var luts: Node = load("res://world/sky/sky_atmosphere_luts.gd").new()
+		luts.sky_material = mat
+		luts.sun = sun
+		root.add_child(luts)
+	for kv in _arg("--set").split(",", false):
+		var pair := kv.split("=")
+		mat.set_shader_parameter(pair[0], float(pair[1]))
+
+	var cam := Camera3D.new()
+	cam.fov = FOV
+	cam.far = 4000.0
+	sv.add_child(cam)
+	cam.position = cam_pos
+	var sun_yaw := atan2(to_sun.x, to_sun.z)
+	var v: Array = VIEWS[view].duplicate()
+	if _arg("--yaw") != "":
+		v[0] = float(_arg("--yaw"))
+	if _arg("--pitch") != "":
+		v[1] = float(_arg("--pitch"))
+	var yy := sun_yaw + deg_to_rad(v[0])
+	var p := deg_to_rad(v[1])
+	cam.basis = Basis.looking_at(Vector3(sin(yy) * cos(p), sin(p), cos(yy) * cos(p)), Vector3.UP)
+	cam.current = true
+	for i in (90 if quarry else 8):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	if args.has("--bench"):
+		await _bench(sv)
+		quit()
+		return
+	var path := ProjectSettings.globalize_path(out) if out.begins_with("res://") else out
+	sv.get_texture().get_image().save_png(path)
+	print("saved ", path)
+	# --variants "k=v,k=v;k=v": one more still per entry, same camera and
+	# frame count, saved as <out>_v1.png, _v2.png ... (sky-only A/B).
+	var variants := _arg("--variants").split(";", false)
+	for i in variants.size():
+		for kv in variants[i].split(",", false):
+			var pair := kv.split("=")
+			mat.set_shader_parameter(pair[0], float(pair[1]))
+		for f in (30 if quarry else 8):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var vp := path.get_basename() + "_v%d.png" % (i + 1)
+		sv.get_texture().get_image().save_png(vp)
+		print("saved ", vp)
+	quit()
+
+
+## --bench: median GPU ms of 400 frames with the sky, then with a colour
+## background (the sky's own cost is the difference).
+func _bench(sv: SubViewport) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var rid := sv.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	var env := (root.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+	var res := []
+	for pass_i in 2:
+		if pass_i == 1:
+			env.background_mode = Environment.BG_COLOR
+			env.background_color = Color(0.4, 0.55, 0.7)
+		for i in 120:
+			await process_frame
+		var ms := []
+		for i in 400:
+			await process_frame
+			ms.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+		ms.sort()
+		res.append(ms[200])
+	print("bench: sky %.2f ms, no sky %.2f ms, sky cost %.2f ms" % [res[0], res[1], res[0] - res[1]])
+
+
+## The camp ground, 1.6 m up (eye height).
+func _camp_ground(scene: Node) -> Vector3:
+	var t := scene.find_child("*Terrain3D*", true, false)
+	var h := 0.0
+	if t != null and t.get("data") != null:
+		h = t.data.get_height(Vector3(CAMP_XZ.x, 0, CAMP_XZ.y))
+	return Vector3(CAMP_XZ.x, h + 1.6, CAMP_XZ.y)
+
+
+## Highest terrain point near the map's sunward-perpendicular edge, 1.7 m up.
+func _hilltop(scene: Node) -> Vector3:
+	var t := scene.find_child("*Terrain3D*", true, false)
+	if t != null and t.get("data") != null:
+		var best := Vector3(0, -INF, 0)
+		for x in range(40, 120, 4):
+			for z in range(-10, 60, 4):
+				var h: float = t.data.get_height(Vector3(x, 0, z))
+				if not is_nan(h) and h > best.y:
+					best = Vector3(x, h, z)
+		return best + Vector3(0, 1.7, 0)
+	return Vector3(80, 14, 30)

@@ -30,9 +30,13 @@ const DUSK_ENVIRONMENT: Environment = preload("res://world/goblin_quarry/dusk_en
 ## south postern, where the stage's leader role starts.
 const RAID_ARRIVAL := Vector3(0.0, -2.5, 24.0)
 const RAID_FADE := 0.4
-## The low evening sun the raid comes in, from the west-north-west.
-const DUSK_SUN := Basis(Vector3(-0.43073, 0.0, 0.902481), Vector3(0.181332, 0.979606, 0.0865449),
-		Vector3(-0.884076, 0.200926, -0.421945))
+## The low evening sun the raid comes in, from the west-north-west: degrees
+## above the horizon, and the compass yaw of the direction toward it (atan2 of
+## x over z). The sky shader reads the sun, so these move the sky too.
+const DUSK_SUN_ELEVATION_DEG := 11.59
+const DUSK_SUN_YAW_DEG := -115.51
+const DUSK_SUN_COLOR := Color(1.0, 0.86, 0.72)
+const DUSK_SUN_ENERGY := 4.0
 ## The camp's people and the raiders, by role in the stage: node name here.
 const RAID_CAST := {
 	&"lookout": "Lookout", &"guard_gate": "GuardGate", &"guard_fire": "GuardFire",
@@ -62,6 +66,7 @@ var _arrival_settled := false
 
 
 func _ready() -> void:
+	_add_sky_driver()
 	_watch_goblinoid_raid_quest()
 	_set_up_raid()
 	$CampAmbushTrigger.body_entered.connect(_on_camp_ambush_entered)
@@ -301,13 +306,26 @@ func _place_party(leader: Unit, party: Array[Unit]) -> void:
 	arrival.queue_free()
 
 
+## The realistic sky's LUT baker and cloud clock (docs/systems/sky.md).
+## Made here rather than saved in the scene; it follows the dusk swap itself.
+func _add_sky_driver() -> void:
+	var driver := SkyDriver.new()
+	driver.name = "SkyDriver"
+	driver.world_environment = $WorldEnvironment
+	driver.sun = $DirectionalLight3D
+	add_child(driver)
+
+
 ## Evening, from the turn-in on: the light the raid comes in.
 func _go_dusk() -> void:
 	($WorldEnvironment as WorldEnvironment).environment = DUSK_ENVIRONMENT
 	var sun := $DirectionalLight3D as DirectionalLight3D
-	sun.basis = DUSK_SUN
-	sun.light_color = Color(1.0, 0.64, 0.4)
-	sun.light_energy = 1.7
+	var e := deg_to_rad(DUSK_SUN_ELEVATION_DEG)
+	var to_sun := Vector3(sin(deg_to_rad(DUSK_SUN_YAW_DEG)) * cos(e), sin(e),
+			cos(deg_to_rad(DUSK_SUN_YAW_DEG)) * cos(e))
+	sun.basis = Basis.looking_at(-to_sun)
+	sun.light_color = DUSK_SUN_COLOR
+	sun.light_energy = DUSK_SUN_ENERGY
 	sun.light_volumetric_fog_energy = 1.6
 
 

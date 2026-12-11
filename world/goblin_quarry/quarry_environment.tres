@@ -1,14 +1,10 @@
 [gd_resource type="Environment" load_steps=3 format=3 uid="uid://x7djj1w451k5"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_j8w71"]
-sky_top_color = Color(0.32, 0.47, 0.72, 1)
-sky_horizon_color = Color(0.7, 0.76, 0.7, 1)
-ground_bottom_color = Color(0.14, 0.16, 0.09, 1)
-ground_horizon_color = Color(0.36, 0.42, 0.3, 1)
-sun_angle_max = 18.0
+[ext_resource type="Material" path="res://world/sky/quarry_day_sky.tres" id="1_sky"]
 
 [sub_resource type="Sky" id="Sky_lnrd8"]
-sky_material = SubResource("ProceduralSkyMaterial_j8w71")
+sky_material = ExtResource("1_sky")
+process_mode = 2
 
 [resource]
 background_mode = 2
@@ -31,6 +27,7 @@ volumetric_fog_density = 0.006
 volumetric_fog_albedo = Color(1, 0.96, 0.9, 1)
 volumetric_fog_anisotropy = 0.55
 volumetric_fog_length = 70.0
+volumetric_fog_sky_affect = 0.0
 volumetric_fog_ambient_inject = 0.35
 adjustment_enabled = true
 adjustment_contrast = 1.04

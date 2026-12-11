@@ -1,0 +1,26 @@
+[remap]
+
+importer="3d_texture"
+type="CompressedTexture3D"
+uid="uid://dw3gdfm25bcfv"
+path="res://.godot/imported/cloud_shape_128.png-4c9564637878fb00b88cecbc9d8590de.ctex3d"
+metadata={
+"vram_texture": false
+}
+
+[deps]
+
+source_file="res://world/sky/noise/cloud_shape_128.png"
+dest_files=["res://.godot/imported/cloud_shape_128.png-4c9564637878fb00b88cecbc9d8590de.ctex3d"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=128
