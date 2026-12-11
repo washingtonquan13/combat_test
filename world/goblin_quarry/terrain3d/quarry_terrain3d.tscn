@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Terrain3DMaterial" path="res://world/goblin_quarry/terrain3d/quarry_t3d_material.tres" id="1_fuk1e"]
+[ext_resource type="Terrain3DAssets" path="res://world/goblin_quarry/terrain3d/quarry_t3d_assets.tres" id="2_2lbol"]
+
+[node name="QuarryTerrain3D" type="Terrain3D"]
+data_directory = "res://world/goblin_quarry/terrain3d"
+material = ExtResource("1_fuk1e")
+assets = ExtResource("2_2lbol")
+vertex_spacing = 0.4

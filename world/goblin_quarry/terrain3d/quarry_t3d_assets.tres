@@ -1,0 +1,46 @@
+[gd_resource type="Terrain3DAssets" load_steps=13 format=3]
+
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/rock_albedo_height.res" id="1_qrgt0"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/rock_normal_rough.res" id="2_phty3"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/soil_albedo_height.res" id="3_0ivp5"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/soil_normal_rough.res" id="4_0vj0q"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/grass_albedo_height.res" id="5_uymos"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/grass_normal_rough.res" id="6_r7140"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/dirt_albedo_height.res" id="7_5h5jr"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures/dirt_normal_rough.res" id="8_gukpw"]
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_qlgqi"]
+name = "rock"
+albedo_texture = ExtResource("1_qrgt0")
+normal_texture = ExtResource("2_phty3")
+normal_depth = 1.1
+uv_scale = 0.44
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_y0g3q"]
+name = "soil"
+id = 1
+albedo_color = Color(0.72, 0.68, 0.6, 1)
+albedo_texture = ExtResource("3_0ivp5")
+normal_texture = ExtResource("4_0vj0q")
+normal_depth = 1.1
+uv_scale = 0.6
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_lbqyo"]
+name = "grass"
+id = 2
+albedo_texture = ExtResource("5_uymos")
+normal_texture = ExtResource("6_r7140")
+normal_depth = 1.1
+uv_scale = 0.66
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_8otlk"]
+name = "dirt"
+id = 3
+albedo_color = Color(0.74, 0.72, 0.66, 1)
+albedo_texture = ExtResource("7_5h5jr")
+normal_texture = ExtResource("8_gukpw")
+normal_depth = 1.1
+uv_scale = 0.72
+
+[resource]
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_qlgqi"), SubResource("Terrain3DTextureAsset_y0g3q"), SubResource("Terrain3DTextureAsset_lbqyo"), SubResource("Terrain3DTextureAsset_8otlk")])
