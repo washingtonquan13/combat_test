@@ -972,6 +972,22 @@ uniform float cloud_legacy_ambient : hint_range(0.0, 8.0) = 0.15;
 // pixel at mid-layer.
 uniform int cloud_legacy_lut_sun : hint_range(0, 1, 1) = 0;
 
+// B3 dusk lighting (legacy branch only). The fix fades in as the sun drops
+// through its elevation window (degrees, .y = zero, .x = full). While its
+// weight is 0 the old expression runs, so the day look (sun above .y) is
+// unchanged bit for bit.
+// 1: low-sun bellies. The sun comes in from the side, so the fixed 0.4 base
+// darkening comes off the sun term (by cloud_b3_belly_lift), and the base
+// ambient is the low sky ring the base sees (warm toward the sun) instead
+// of the zenith-side mix (the flat purple), weighted by cloud_b3_belly_fill.
+// Off by default until the user approves the changed 3 deg dusk look (SKY-31).
+uniform int cloud_b3_belly : hint_range(0, 1, 1) = 0;
+uniform vec2 cloud_b3_belly_sun_deg = vec2(3.0, 10.0);
+uniform float cloud_b3_belly_lift : hint_range(0.0, 1.0, 0.01) = 0.75;
+uniform float cloud_b3_belly_fill : hint_range(0.0, 2.0, 0.01) = 0.6;
+// Diagnostic: 1 = sun term only, 2 = ambient term only.
+uniform int cloud_b3_debug : hint_range(0, 2, 1) = 0;
+
 // Ported from Meteoros (MIT, notice above).
 float legacy_henyey_greenstein(float cos_angle, float eccentricity) {
 	float numerator = 1.0 - eccentricity * eccentricity;
@@ -1088,6 +1104,25 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 		leg_ambient_base = sky_ambient * 0.6 * cloud_legacy_ambient;
 		leg_powder_amount = 0.6 * clamp(0.5 - 0.5 * dot(view_dir, sun_dir), 0.0, 1.0);
 	}
+	// B3 weights: 0 with the sun high, 1 near / below the horizon. The *_on
+	// flags depend on the sun only (same for every pixel): off, the old
+	// expressions run unchanged.
+	float b3_belly_w = 1.0 - smoothstep(sin(radians(cloud_b3_belly_sun_deg.x)),
+			sin(radians(cloud_b3_belly_sun_deg.y)), sun_dir.y);
+	bool b3_belly_on = legacy && cloud_b3_belly == 1 && b3_belly_w > 0.0;
+	if (b3_belly_on) {
+		// The low sky ring the base looks out at: 8 deg up, 45 / 135 deg
+		// either side of the sun (off the Mie peak).
+		vec2 sf = dot(sun_dir.xz, sun_dir.xz) > 1e-6 ? normalize(sun_dir.xz) : vec2(1.0, 0.0);
+		vec2 sp = vec2(-sf.y, sf.x);
+		vec2 d1 = (sf + sp) * 0.70711;
+		vec2 d2 = (sf - sp) * 0.70711;
+		vec3 ring = 0.25 * (atmo_sky(vec3(d1.x * 0.99, 0.139, d1.y * 0.99), sun_dir)
+				+ atmo_sky(vec3(d2.x * 0.99, 0.139, d2.y * 0.99), sun_dir)
+				+ atmo_sky(vec3(-d1.x * 0.99, 0.139, -d1.y * 0.99), sun_dir)
+				+ atmo_sky(vec3(-d2.x * 0.99, 0.139, -d2.y * 0.99), sun_dir));
+		leg_ambient_base = mix(leg_ambient_base, ring * cloud_b3_belly_fill * cloud_legacy_ambient, b3_belly_w);
+	}
 	float leg_opacity = 0.0;
 
 	float cos_theta = dot(view_dir, sun_dir);
@@ -1177,10 +1212,17 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 			vec3 sun_term = leg_sun * legacy_sun_scattering(light_depth, cos_theta) * powder * 3.0;
 			// Isotropic ambient: phase 1/4PI over a 4PI dome cancels out.
 			vec3 ambient = mix(leg_ambient_base, leg_ambient_top, clamp(h, 0.0, 1.0));
+			if (cloud_b3_debug != 0) { sun_term *= float(cloud_b3_debug == 1); ambient *= float(cloud_b3_debug == 2); }
 			// Energy-conserving step (Hillaire 2016).
 			// after6: base_darkness 0.4, base_darkness_height 0.3.
 			float base_light = mix(1.0 - 0.4, 1.0, smoothstep(0.0, 0.3, h));
-			vec3 source = (sun_term + ambient) * base_light * sigma_s;
+			vec3 source;
+			if (b3_belly_on) {
+				float sun_light = mix(1.0 - 0.4 * (1.0 - cloud_b3_belly_lift * b3_belly_w), 1.0, smoothstep(0.0, 0.3, h));
+				source = (sun_term * sun_light + ambient * base_light) * sigma_s;
+			} else {
+				source = (sun_term + ambient) * base_light * sigma_s;
+			}
 			float step_t = exp(-sigma_t * step_km);
 			// Aerial perspective per sample (after6 cloud_haze_km 35).
 			float fade = exp(-t_here / 35.0)
