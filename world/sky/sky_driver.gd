@@ -41,6 +41,13 @@ const GROUP := &"sky_rig"
 ## Seconds between cloud_time (cubemap) updates. Only ambient light and
 ## reflections see this clock, so a coarse step does not show.
 @export var time_step := 1.0
+## Cloud clock seconds per real second: how fast the clouds drift
+## (cloud_wind_kmh) and boil (cloud_evolve_kmh). At 1 a real 5 m/s wind
+## moves clouds a kilometre or more away by 0.1-2 px a second at 1080p,
+## which reads as a painted sky. 20 matches the game day (72 real minutes,
+## GameClock.DAY_SECONDS), so the clouds keep pace with the sun. Real time,
+## not the game clock's: a time-lapse or a jump does not race the clouds.
+@export var cloud_clock_rate := 20.0
 
 @export_group("Day/night")
 ## The climate. Null: no day/night, the scene's light and Environment are
@@ -233,10 +240,12 @@ func _process(delta: float) -> void:
 	var frame := Engine.get_process_frames()
 	if frame != _clock_frame:
 		_clock_frame = frame
-		_clock += delta
+		_clock += delta * cloud_clock_rate
 		RenderingServer.global_shader_parameter_set(&"sky_cloud_clock", _clock)
-	if _clock - _last_step >= time_step:
-		_last_step = floorf(_clock / time_step) * time_step
+	# The cubemap steps every time_step real seconds, whatever the rate.
+	var step := time_step * cloud_clock_rate
+	if step > 0.0 and _clock - _last_step >= step:
+		_last_step = floorf(_clock / step) * step
 		mat.set_shader_parameter("cloud_time", _last_step)
 	if profile:
 		_follow_target(delta)

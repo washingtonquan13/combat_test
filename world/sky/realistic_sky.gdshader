@@ -337,12 +337,17 @@ void sky() {
 		vec3 eye = vec3(0.0, atmo_camera_altitude_m, 0.0);
 		vec3 bg = vec3(0.0);
 		vec4 c = vec4(0.0, 0.0, 0.0, 1.0);
-		if (mw < 1.0) {
+		if (mw > 0.0 && mw < 1.0) {
+			// Cross-fade: both bodies. The clouds' density march is shared
+			// (one march lit by both); the atmosphere is one sky-view LUT
+			// read per body, nothing to share.
+			bg = mix(atmo_sky(dir, sun_dir) * sun_irr, atmo_sky(dir, moon_dir) * moon_irr, mw);
+			c = clouds_render_two(eye, dir, sun_dir, sun_irr,
+					moon_dir, moon_irr * sky_tod_moon_cloud_scale, mw, SCREEN_UV, clock);
+		} else if (mw < 1.0) {
 			bg = atmo_sky(dir, sun_dir) * sun_irr;
 			c = clouds_render(eye, dir, sun_dir, sun_irr, SCREEN_UV, clock);
-		}
-		if (mw > 0.0) {
-			// The clouds' cover (alpha) is the same for both bodies.
+		} else {
 			vec4 cm = clouds_render(eye, dir, moon_dir, moon_irr * sky_tod_moon_cloud_scale, SCREEN_UV, clock);
 			bg = mix(bg, atmo_sky(dir, moon_dir) * moon_irr, mw);
 			c = vec4(mix(c.rgb, cm.rgb, mw), cm.a);

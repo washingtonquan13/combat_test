@@ -1058,7 +1058,137 @@ float legacy_sun_optical_depth(vec3 p_km, vec3 sun_dir, CloudWind w) {
 	return depth * 30.0 * 2.5;
 }
 
-vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irradiance, vec2 screen_uv, float time_s) {
+// Legacy branch: one light body's per-pixel terms (the sun's, or the moon's
+// in the sun-to-moon cross-fade). Everything in the march that depends on the
+// body is here or in legacy_source(); density, transmittance and opacity do
+// not, so two bodies share one march (clouds_render_two).
+struct LegacyBody {
+	vec3 dir;
+	vec3 sun_light;
+	vec3 ambient_top;
+	vec3 ambient_base;
+	float powder_amount;
+	float belly_w;
+	bool belly_on;
+	float cos_theta;
+	// The sun term can be non-zero. False when sun_light is exactly 0 (the
+	// afterglow has run out: the sky's sun held at the rig's -5 deg through
+	// the whole cross-fade): the light march is skipped, the term is 0.
+	bool lit;
+};
+
+LegacyBody legacy_body(vec3 view_dir, vec3 sun_dir, float base_m, float top_m) {
+	LegacyBody b;
+	b.dir = sun_dir;
+	float mid_m = 0.5 * (base_m + top_m);
+	b.sun_light = atmo_sun_transmittance(mid_m, sun_dir);
+	// Afterglow: with the sun below 2 deg the clouds also take the sun
+	// raised by 0.8 and 1.6 deg, so their light fades across about a
+	// degree or two, not the few tenths the bare transmittance and earth shadow
+	// give (no refraction, sun disc or multiple scattering in them). Off
+	// (0) from 2 deg up, so the dusk key is untouched.
+	//
+	// Below the layer's own sunset (the earth's shadow edge at mid-layer,
+	// about -1.6 deg at 2.5 km) all three samples would go dark within
+	// the shadow edge's 0.26 deg, which was a one-step cut from lit to
+	// silhouette near -3 deg. So the samples hold at that sunset and the
+	// held light falls with the sky's own fluence at the layer (ambient
+	// LUT, valid for any sun) and by cloud_afterglow_stops_per_deg, and
+	// runs out to zero at cloud_afterglow_end_deg: what lights a cloud after its sunset is
+	// the twilight sky toward the sun, which dims as the sky does.
+	float e0 = asin(clamp(sun_dir.y, -1.0, 1.0));
+	float glow_k = 1.0 - smoothstep(radians(0.5), radians(2.0), e0);
+	if (glow_k > 0.0) {
+		vec2 hz = dot(sun_dir.xz, sun_dir.xz) > 1e-8 ? normalize(sun_dir.xz) : vec2(0.0, -1.0);
+		float r_mid = ATMO_RB + max(mid_m * 0.001, ATMO_RADIUS_OFFSET);
+		float s_mid = ATMO_RB / r_mid;
+		// Top of atmo_earth_shadow's smoothstep, plus 0.1 deg.
+		float e_hold = asin(-sqrt(max(0.0, 1.0 - s_mid * s_mid)) + 0.0046) + radians(0.1);
+		float es = max(e0, e_hold);
+		float e1 = es + radians(0.8) * glow_k;
+		float e2 = es + radians(1.6) * glow_k;
+		vec3 t0 = e0 >= e_hold ? b.sun_light
+				: atmo_sun_transmittance(mid_m, vec3(hz.x * cos(es), sin(es), hz.y * cos(es)));
+		b.sun_light = (t0
+				+ atmo_sun_transmittance(mid_m, vec3(hz.x * cos(e1), sin(e1), hz.y * cos(e1)))
+				+ atmo_sun_transmittance(mid_m, vec3(hz.x * cos(e2), sin(e2), hz.y * cos(e2)))) / 3.0;
+		if (e0 < e_hold) {
+			const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+			float f_now = dot(atmo_ambient_fluence(r_mid, sin(e0)), LUMA);
+			float f_hold = dot(atmo_ambient_fluence(r_mid, sin(e_hold)), LUMA);
+			// The run-out is complete at cloud_afterglow_end_deg. The 1e-5
+			// rad (0.0006 deg) takes in the rig's sun held exactly there
+			// (sky_sun_min_deg), whose asin comes back a few ulps either
+			// side of radians(end): without it the light stayed ~1e-7, not
+			// 0, and the light march below could not be skipped.
+			float x = e0 <= radians(cloud_afterglow_end_deg) + 1e-5 ? 1.0
+					: clamp((e_hold - e0) / max(e_hold - radians(cloud_afterglow_end_deg), 1e-4), 0.0, 1.0);
+			b.sun_light *= clamp(f_now / max(f_hold, 1e-12), 0.0, 1.0) * (1.0 - x)
+					* exp2(-cloud_afterglow_stops_per_deg * degrees(e_hold - e0));
+		}
+	}
+	vec3 sky_ambient = atmo_sky(vec3(0.0, 1.0, 0.0), sun_dir);
+	vec2 flat_side = vec2(-sun_dir.z, sun_dir.x);  // horizontal, 90 degrees from the sun
+	flat_side = dot(flat_side, flat_side) > 1e-6 ? normalize(flat_side) : vec2(1.0, 0.0);
+	vec3 side = vec3(flat_side.x * 0.94, 0.342, flat_side.y * 0.94);
+	vec3 horizon_sky = atmo_sky(normalize(side), sun_dir);
+	sky_ambient = mix(sky_ambient, horizon_sky, 0.5);
+	b.ambient_top = sky_ambient * cloud_legacy_ambient;
+	b.ambient_base = sky_ambient * 0.6 * cloud_legacy_ambient;
+	b.powder_amount = 0.6 * clamp(0.5 - 0.5 * dot(view_dir, sun_dir), 0.0, 1.0);
+	// B3 weights: 0 with the sun high, 1 near / below the horizon. The *_on
+	// flags depend on the sun only (same for every pixel): off, the old
+	// expressions run unchanged.
+	b.belly_w = 1.0 - smoothstep(sin(radians(cloud_b3_belly_sun_deg.x)),
+			sin(radians(cloud_b3_belly_sun_deg.y)), sun_dir.y);
+	b.belly_on = cloud_b3_belly == 1 && b.belly_w > 0.0;
+	if (b.belly_on) {
+		// The low sky ring the base looks out at: 8 deg up, 45 / 135 deg
+		// either side of the sun (off the Mie peak).
+		vec2 sf = dot(sun_dir.xz, sun_dir.xz) > 1e-6 ? normalize(sun_dir.xz) : vec2(1.0, 0.0);
+		vec2 sp = vec2(-sf.y, sf.x);
+		vec2 d1 = (sf + sp) * 0.70711;
+		vec2 d2 = (sf - sp) * 0.70711;
+		vec3 ring = 0.25 * (atmo_sky(vec3(d1.x * 0.99, 0.139, d1.y * 0.99), sun_dir)
+				+ atmo_sky(vec3(d2.x * 0.99, 0.139, d2.y * 0.99), sun_dir)
+				+ atmo_sky(vec3(-d1.x * 0.99, 0.139, -d1.y * 0.99), sun_dir)
+				+ atmo_sky(vec3(-d2.x * 0.99, 0.139, -d2.y * 0.99), sun_dir));
+		b.ambient_base = mix(b.ambient_base, ring * cloud_b3_belly_fill * cloud_legacy_ambient, b.belly_w);
+	}
+	b.cos_theta = dot(view_dir, sun_dir);
+	b.lit = cloud_legacy_lut_sun == 1 || any(notEqual(b.sun_light, vec3(0.0)));
+	return b;
+}
+
+// Legacy branch: one sample's in-scattered source for one body (after6
+// cloud_ray_march() sample body, verbatim apart from names).
+vec3 legacy_source(LegacyBody b, vec3 p, float h, float sigma_t, float sigma_s,
+		float base_m, float top_m, CloudWind w) {
+	vec3 sun_term = vec3(0.0);
+	if (b.lit) {
+		float light_depth = legacy_sun_optical_depth(p, b.dir, w);
+		float powder = mix(1.0, 1.0 - exp(-2.0 * sigma_t * 0.06), b.powder_amount);
+		vec3 leg_sun = cloud_legacy_lut_sun == 1
+				? atmo_sun_transmittance(mix(base_m, top_m, clamp(h, 0.0, 1.0)), b.dir) : b.sun_light;
+		sun_term = leg_sun * legacy_sun_scattering(light_depth, b.cos_theta) * powder * 3.0;
+	}
+	// Isotropic ambient: phase 1/4PI over a 4PI dome cancels out.
+	vec3 ambient = mix(b.ambient_base, b.ambient_top, clamp(h, 0.0, 1.0));
+	if (cloud_b3_debug != 0) { sun_term *= float(cloud_b3_debug == 1); ambient *= float(cloud_b3_debug == 2); }
+	// Energy-conserving step (Hillaire 2016).
+	// after6: base_darkness 0.4, base_darkness_height 0.3.
+	float base_light = mix(1.0 - 0.4, 1.0, smoothstep(0.0, 0.3, h));
+	if (b.belly_on) {
+		float sun_light = mix(1.0 - 0.4 * (1.0 - cloud_b3_belly_lift * b.belly_w), 1.0, smoothstep(0.0, 0.3, h));
+		return (sun_term * sun_light + ambient * base_light) * sigma_s;
+	}
+	return (sun_term + ambient) * base_light * sigma_s;
+}
+
+// The march. two = also light from a second body (moon_*), legacy branch
+// only (clouds_render_two); the result is then mixed by moon_weight.
+vec4 clouds_march(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irradiance,
+		bool two, vec3 moon_dir, vec3 moon_irradiance, float moon_weight, vec2 screen_uv, float time_s) {
 	// Jitter first: fwidth needs uniform control flow.
 	float jitter = cloud_pixel_jitter(screen_uv, view_dir);
 	if (cloud_coverage <= 0.0) {
@@ -1098,81 +1228,15 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 	// (ambient_horizon_weight 0.5), ambient_strength 3.5, ambient_bottom 0.6,
 	// no ground bounce; powder_strength 0.6.
 	bool legacy = proc && cloud_light_legacy == 1;
-	vec3 leg_sun_light = vec3(0.0);
-	vec3 leg_ambient_top = vec3(0.0);
-	vec3 leg_ambient_base = vec3(0.0);
-	float leg_powder_amount = 0.0;
+	LegacyBody b0;
+	LegacyBody b1;
 	if (legacy) {
-		float mid_m = 0.5 * (base_m + top_m);
-		leg_sun_light = atmo_sun_transmittance(mid_m, sun_dir);
-		// Afterglow: with the sun below 2 deg the clouds also take the sun
-		// raised by 0.8 and 1.6 deg, so their light fades across about a
-		// degree or two, not the few tenths the bare transmittance and earth shadow
-		// give (no refraction, sun disc or multiple scattering in them). Off
-		// (0) from 2 deg up, so the dusk key is untouched.
-		//
-		// Below the layer's own sunset (the earth's shadow edge at mid-layer,
-		// about -1.6 deg at 2.5 km) all three samples would go dark within
-		// the shadow edge's 0.26 deg, which was a one-step cut from lit to
-		// silhouette near -3 deg. So the samples hold at that sunset and the
-		// held light falls with the sky's own fluence at the layer (ambient
-		// LUT, valid for any sun) and by cloud_afterglow_stops_per_deg, and
-		// runs out to zero at cloud_afterglow_end_deg: what lights a cloud after its sunset is
-		// the twilight sky toward the sun, which dims as the sky does.
-		float e0 = asin(clamp(sun_dir.y, -1.0, 1.0));
-		float glow_k = 1.0 - smoothstep(radians(0.5), radians(2.0), e0);
-		if (glow_k > 0.0) {
-			vec2 hz = dot(sun_dir.xz, sun_dir.xz) > 1e-8 ? normalize(sun_dir.xz) : vec2(0.0, -1.0);
-			float r_mid = ATMO_RB + max(mid_m * 0.001, ATMO_RADIUS_OFFSET);
-			float s_mid = ATMO_RB / r_mid;
-			// Top of atmo_earth_shadow's smoothstep, plus 0.1 deg.
-			float e_hold = asin(-sqrt(max(0.0, 1.0 - s_mid * s_mid)) + 0.0046) + radians(0.1);
-			float es = max(e0, e_hold);
-			float e1 = es + radians(0.8) * glow_k;
-			float e2 = es + radians(1.6) * glow_k;
-			vec3 t0 = e0 >= e_hold ? leg_sun_light
-					: atmo_sun_transmittance(mid_m, vec3(hz.x * cos(es), sin(es), hz.y * cos(es)));
-			leg_sun_light = (t0
-					+ atmo_sun_transmittance(mid_m, vec3(hz.x * cos(e1), sin(e1), hz.y * cos(e1)))
-					+ atmo_sun_transmittance(mid_m, vec3(hz.x * cos(e2), sin(e2), hz.y * cos(e2)))) / 3.0;
-			if (e0 < e_hold) {
-				const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-				float f_now = dot(atmo_ambient_fluence(r_mid, sin(e0)), LUMA);
-				float f_hold = dot(atmo_ambient_fluence(r_mid, sin(e_hold)), LUMA);
-				float x = clamp((e_hold - e0) / max(e_hold - radians(cloud_afterglow_end_deg), 1e-4), 0.0, 1.0);
-				leg_sun_light *= clamp(f_now / max(f_hold, 1e-12), 0.0, 1.0) * (1.0 - x)
-						* exp2(-cloud_afterglow_stops_per_deg * degrees(e_hold - e0));
-			}
+		b0 = legacy_body(view_dir, sun_dir, base_m, top_m);
+		if (two) {
+			b1 = legacy_body(view_dir, moon_dir, base_m, top_m);
 		}
-		vec3 sky_ambient = atmo_sky(vec3(0.0, 1.0, 0.0), sun_dir);
-		vec2 flat_side = vec2(-sun_dir.z, sun_dir.x);  // horizontal, 90 degrees from the sun
-		flat_side = dot(flat_side, flat_side) > 1e-6 ? normalize(flat_side) : vec2(1.0, 0.0);
-		vec3 side = vec3(flat_side.x * 0.94, 0.342, flat_side.y * 0.94);
-		vec3 horizon_sky = atmo_sky(normalize(side), sun_dir);
-		sky_ambient = mix(sky_ambient, horizon_sky, 0.5);
-		leg_ambient_top = sky_ambient * cloud_legacy_ambient;
-		leg_ambient_base = sky_ambient * 0.6 * cloud_legacy_ambient;
-		leg_powder_amount = 0.6 * clamp(0.5 - 0.5 * dot(view_dir, sun_dir), 0.0, 1.0);
 	}
-	// B3 weights: 0 with the sun high, 1 near / below the horizon. The *_on
-	// flags depend on the sun only (same for every pixel): off, the old
-	// expressions run unchanged.
-	float b3_belly_w = 1.0 - smoothstep(sin(radians(cloud_b3_belly_sun_deg.x)),
-			sin(radians(cloud_b3_belly_sun_deg.y)), sun_dir.y);
-	bool b3_belly_on = legacy && cloud_b3_belly == 1 && b3_belly_w > 0.0;
-	if (b3_belly_on) {
-		// The low sky ring the base looks out at: 8 deg up, 45 / 135 deg
-		// either side of the sun (off the Mie peak).
-		vec2 sf = dot(sun_dir.xz, sun_dir.xz) > 1e-6 ? normalize(sun_dir.xz) : vec2(1.0, 0.0);
-		vec2 sp = vec2(-sf.y, sf.x);
-		vec2 d1 = (sf + sp) * 0.70711;
-		vec2 d2 = (sf - sp) * 0.70711;
-		vec3 ring = 0.25 * (atmo_sky(vec3(d1.x * 0.99, 0.139, d1.y * 0.99), sun_dir)
-				+ atmo_sky(vec3(d2.x * 0.99, 0.139, d2.y * 0.99), sun_dir)
-				+ atmo_sky(vec3(-d1.x * 0.99, 0.139, -d1.y * 0.99), sun_dir)
-				+ atmo_sky(vec3(-d2.x * 0.99, 0.139, -d2.y * 0.99), sun_dir));
-		leg_ambient_base = mix(leg_ambient_base, ring * cloud_b3_belly_fill * cloud_legacy_ambient, b3_belly_w);
-	}
+	vec3 radiance_two = vec3(0.0);
 	float leg_opacity = 0.0;
 
 	float cos_theta = dot(view_dir, sun_dir);
@@ -1255,29 +1319,16 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 			// after6 cloud_ray_march() sample body, verbatim apart from names.
 			float sigma_t = density * 30.0;
 			float sigma_s = sigma_t * 0.98;
-			float light_depth = legacy_sun_optical_depth(p, sun_dir, w);
-			float powder = mix(1.0, 1.0 - exp(-2.0 * sigma_t * 0.06), leg_powder_amount);
-			vec3 leg_sun = cloud_legacy_lut_sun == 1
-					? atmo_sun_transmittance(mix(base_m, top_m, clamp(h, 0.0, 1.0)), sun_dir) : leg_sun_light;
-			vec3 sun_term = leg_sun * legacy_sun_scattering(light_depth, cos_theta) * powder * 3.0;
-			// Isotropic ambient: phase 1/4PI over a 4PI dome cancels out.
-			vec3 ambient = mix(leg_ambient_base, leg_ambient_top, clamp(h, 0.0, 1.0));
-			if (cloud_b3_debug != 0) { sun_term *= float(cloud_b3_debug == 1); ambient *= float(cloud_b3_debug == 2); }
-			// Energy-conserving step (Hillaire 2016).
-			// after6: base_darkness 0.4, base_darkness_height 0.3.
-			float base_light = mix(1.0 - 0.4, 1.0, smoothstep(0.0, 0.3, h));
-			vec3 source;
-			if (b3_belly_on) {
-				float sun_light = mix(1.0 - 0.4 * (1.0 - cloud_b3_belly_lift * b3_belly_w), 1.0, smoothstep(0.0, 0.3, h));
-				source = (sun_term * sun_light + ambient * base_light) * sigma_s;
-			} else {
-				source = (sun_term + ambient) * base_light * sigma_s;
-			}
+			vec3 source = legacy_source(b0, p, h, sigma_t, sigma_s, base_m, top_m, w);
 			float step_t = exp(-sigma_t * step_km);
 			// Aerial perspective per sample (after6 cloud_haze_km 35).
 			float fade = exp(-t_here / 35.0)
 					* (1.0 - smoothstep(cloud_max_distance_km * 0.7, cloud_max_distance_km, t_here));
 			radiance += fade * transmittance * (source - source * step_t) / sigma_t;
+			if (two) {
+				vec3 source_two = legacy_source(b1, p, h, sigma_t, sigma_s, base_m, top_m, w);
+				radiance_two += fade * transmittance * (source_two - source_two * step_t) / sigma_t;
+			}
 			leg_opacity += fade * transmittance.g * (1.0 - step_t);
 			weight_sum += 1.0;
 			transmittance *= step_t;
@@ -1329,6 +1380,11 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 
 	if (legacy) {
 		// after6 composite: sky * (1 - opacity) + radiance, per unit irradiance.
+		if (two) {
+			return weight_sum > 0.0
+					? vec4(mix(radiance * sun_irradiance, radiance_two * moon_irradiance, moon_weight), 1.0 - leg_opacity)
+					: vec4(0.0, 0.0, 0.0, 1.0);
+		}
 		return weight_sum > 0.0 ? vec4(radiance * sun_irradiance, 1.0 - leg_opacity) : vec4(0.0, 0.0, 0.0, 1.0);
 	}
 	float a = transmittance.g;
@@ -1342,4 +1398,25 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 	vec3 air_in = atmo_aerial(view_dir, depth_sum / weight_sum * 1000.0, sun_dir, air_t);
 	vec3 rgb = (radiance * air_t + air_in * (1.0 - a)) * sun_irradiance;
 	return vec4(rgb, a);
+}
+
+vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irradiance, vec2 screen_uv, float time_s) {
+	return clouds_march(ray_origin_m, view_dir, sun_dir, sun_irradiance,
+			false, vec3(0.0, 1.0, 0.0), vec3(0.0), 0.0, screen_uv, time_s);
+}
+
+// Two bodies at once (the sun-to-moon cross-fade, 0 < moon_weight < 1):
+// rgb = mix(sun's, moon's, moon_weight), a = the shared transmittance. The
+// shipped legacy branch marches the density once and lights each sample
+// from both bodies (as Unreal / Frostbite do for a second atmospheric
+// light); the other branches render once per body.
+vec4 clouds_render_two(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irradiance,
+		vec3 moon_dir, vec3 moon_irradiance, float moon_weight, vec2 screen_uv, float time_s) {
+	if (cloud_shape_mode == 1 && cloud_light_legacy == 1) {
+		return clouds_march(ray_origin_m, view_dir, sun_dir, sun_irradiance,
+				true, moon_dir, moon_irradiance, moon_weight, screen_uv, time_s);
+	}
+	vec4 c = clouds_render(ray_origin_m, view_dir, sun_dir, sun_irradiance, screen_uv, time_s);
+	vec4 cm = clouds_render(ray_origin_m, view_dir, moon_dir, moon_irradiance, screen_uv, time_s);
+	return vec4(mix(c.rgb, cm.rgb, moon_weight), cm.a);
 }
