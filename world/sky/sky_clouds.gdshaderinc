@@ -980,8 +980,8 @@ uniform int cloud_legacy_lut_sun : hint_range(0, 1, 1) = 0;
 // darkening comes off the sun term (by cloud_b3_belly_lift), and the base
 // ambient is the low sky ring the base sees (warm toward the sun) instead
 // of the zenith-side mix (the flat purple), weighted by cloud_b3_belly_fill.
-// Off by default until the user approves the changed 3 deg dusk look (SKY-31).
-uniform int cloud_b3_belly : hint_range(0, 1, 1) = 0;
+// On (user approved 2026-12-11, SKY-31).
+uniform int cloud_b3_belly : hint_range(0, 1, 1) = 1;
 uniform vec2 cloud_b3_belly_sun_deg = vec2(3.0, 10.0);
 uniform float cloud_b3_belly_lift : hint_range(0.0, 1.0, 0.01) = 0.75;
 uniform float cloud_b3_belly_fill : hint_range(0.0, 2.0, 0.01) = 0.6;
