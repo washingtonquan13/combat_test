@@ -30,7 +30,10 @@ const TRANSMITTANCE_SIZE := Vector2i(256, 64)
 const MS_SIZE := Vector2i(32, 32)
 const SKYVIEW_SIZE := Vector2i(192, 108)
 
-enum Kind { TRANSMITTANCE, MULTISCATTER, AMBIENT, SKYVIEW }
+## SKYVIEW_2 is a second sky-view bake (same kernel) for a second body: the
+## day/night rig's moon while the sky cross-fades from the set sun to it.
+enum Kind { TRANSMITTANCE, MULTISCATTER, AMBIENT, SKYVIEW, SKYVIEW_2 }
+const _KERNEL_COUNT := 4
 
 ## Sky material using sky_atmosphere.gdshaderinc. If empty, taken from the
 ## WorldEnvironment found in the current scene.
@@ -51,6 +54,11 @@ enum Kind { TRANSMITTANCE, MULTISCATTER, AMBIENT, SKYVIEW }
 ## sky_tod_body_dir, because with sky_tod 1 the light is LIGHT_ONLY and may
 ## point at the moon while the sky is still lit by the sun, or the reverse.
 var body_direction_override := Vector3.ZERO
+## Toward a second body to bake into atmo_skyview_lut_2, or Vector3.ZERO
+## (the default) for none. The sky shader's atmo_sky reads whichever of the
+## two bakes was made nearest the elevation it is asked about
+## (atmo_skyview_mu holds the two bakes' sin(elevation); 9 = no bake).
+var second_body_direction := Vector3.ZERO
 
 var _rd: RenderingDevice
 var _shaders: Array[RID] = []
@@ -63,6 +71,7 @@ var _rt_ready := false
 var _textures: Array[Texture2DRD] = []
 var _settings_key := []
 var _sky_key := Vector2(INF, INF)
+var _sky_key_2 := Vector2(INF, INF)
 var _epoch := 0.0
 var _failed := false
 
@@ -238,7 +247,7 @@ func _process(_delta: float) -> void:
 	if sky_material == null:
 		return
 	if _textures.is_empty():
-		for kind in 4:
+		for kind in Kind.size():
 			var t := Texture2DRD.new()
 			t.texture_rd_rid = _tex[kind]
 			_textures.append(t)
@@ -247,6 +256,7 @@ func _process(_delta: float) -> void:
 		sky_material.set_shader_parameter("atmo_multiscatter_lut", _textures[Kind.MULTISCATTER])
 		sky_material.set_shader_parameter("atmo_ambient_lut", _textures[Kind.AMBIENT])
 		sky_material.set_shader_parameter("atmo_skyview_lut", _textures[Kind.SKYVIEW])
+		sky_material.set_shader_parameter("atmo_skyview_lut_2", _textures[Kind.SKYVIEW_2])
 	update_now()
 
 
@@ -274,16 +284,28 @@ func update_now() -> void:
 		settings[4], cam_km, to_sun.y, 0.0,
 		albedo.x, albedo.y, albedo.z, settings[6],
 		skyview_samples.x, skyview_samples.y, 0.0, 0.0])
+	var has_2 := second_body_direction != Vector3.ZERO
+	var mu_2 := snappedf(second_body_direction.normalized().y, 1e-5) if has_2 else 9.0
+	var sky_key_2 := Vector2(mu_2, cam_km)
 	var kinds: Array[int] = []
-	if settings != _settings_key:
+	var all := settings != _settings_key
+	if all:
 		_settings_key = settings
 		kinds = [Kind.TRANSMITTANCE, Kind.MULTISCATTER, Kind.AMBIENT, Kind.SKYVIEW]
 	elif sky_key != _sky_key:
 		kinds = [Kind.SKYVIEW]
+	if has_2 and (all or sky_key_2 != _sky_key_2):
+		kinds.append(Kind.SKYVIEW_2)
 	_sky_key = sky_key
+	var mu_changed := sky_key_2.x != _sky_key_2.x
+	_sky_key_2 = sky_key_2
+	if mu_changed or not kinds.is_empty():
+		sky_material.set_shader_parameter("atmo_skyview_mu", Vector2(sky_key.x, mu_2))
 	if kinds.is_empty():
 		return
-	RenderingServer.call_on_render_thread(_rt_dispatch.bind(kinds, push))
+	var push_2 := push.duplicate()
+	push_2[6] = mu_2
+	RenderingServer.call_on_render_thread(_rt_dispatch.bind(kinds, push, push_2))
 	_epoch = fmod(_epoch + 1.0, 4096.0)
 	sky_material.set_shader_parameter("atmo_lut_epoch", _epoch)
 
@@ -295,13 +317,13 @@ func _rt_init(core: String) -> void:
 	ss.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	ss.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(ss)
-	var sizes := [TRANSMITTANCE_SIZE, MS_SIZE, MS_SIZE, SKYVIEW_SIZE]
-	for kind in 4:
+	var sizes := [TRANSMITTANCE_SIZE, MS_SIZE, MS_SIZE, SKYVIEW_SIZE, SKYVIEW_SIZE]
+	for kind in Kind.size():
 		_tex.append(_make_texture(sizes[kind], PackedByteArray()))
 	var zero := PackedByteArray()
 	zero.resize(8)
 	_dummy = _make_texture(Vector2i(1, 1), zero)
-	for kind in 4:
+	for kind in _KERNEL_COUNT:
 		var source := RDShaderSource.new()
 		source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
 		source.source_compute = (_HEADER % kind) + core + "\n" + _KERNELS
@@ -319,8 +341,9 @@ func _rt_init(core: String) -> void:
 		[_tex[Kind.TRANSMITTANCE], _dummy, _dummy],
 		[_tex[Kind.TRANSMITTANCE], _tex[Kind.MULTISCATTER], _dummy],
 		[_tex[Kind.TRANSMITTANCE], _tex[Kind.MULTISCATTER], _tex[Kind.AMBIENT]],
+		[_tex[Kind.TRANSMITTANCE], _tex[Kind.MULTISCATTER], _tex[Kind.AMBIENT]],
 	]
-	for kind in 4:
+	for kind in Kind.size():
 		var uniforms: Array[RDUniform] = []
 		var u_out := RDUniform.new()
 		u_out.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
@@ -334,7 +357,7 @@ func _rt_init(core: String) -> void:
 			u.add_id(_sampler)
 			u.add_id(inputs[kind][i])
 			uniforms.append(u)
-		_sets.append(_rd.uniform_set_create(uniforms, _shaders[kind], 0))
+		_sets.append(_rd.uniform_set_create(uniforms, _shaders[_kernel(kind)], 0))
 	_rt_ready = true
 
 
@@ -349,13 +372,18 @@ func _make_texture(size: Vector2i, data: PackedByteArray) -> RID:
 	return _rd.texture_create(fmt, RDTextureView.new(), [] if data.is_empty() else [data])
 
 
-func _rt_dispatch(kinds: Array[int], push: PackedFloat32Array) -> void:
-	var bytes := push.to_byte_array()
-	var sizes := [TRANSMITTANCE_SIZE, MS_SIZE, MS_SIZE, SKYVIEW_SIZE]
+## The kernel a LUT is made by (SKYVIEW_2 runs the sky-view kernel).
+static func _kernel(kind: int) -> int:
+	return Kind.SKYVIEW if kind == Kind.SKYVIEW_2 else kind
+
+
+func _rt_dispatch(kinds: Array[int], push: PackedFloat32Array, push_2: PackedFloat32Array) -> void:
+	var sizes := [TRANSMITTANCE_SIZE, MS_SIZE, MS_SIZE, SKYVIEW_SIZE, SKYVIEW_SIZE]
 	for kind in kinds:
 		var size: Vector2i = sizes[kind]
+		var bytes := (push_2 if kind == Kind.SKYVIEW_2 else push).to_byte_array()
 		var cl := _rd.compute_list_begin()
-		_rd.compute_list_bind_compute_pipeline(cl, _pipelines[kind])
+		_rd.compute_list_bind_compute_pipeline(cl, _pipelines[_kernel(kind)])
 		_rd.compute_list_bind_uniform_set(cl, _sets[kind], 0)
 		_rd.compute_list_set_push_constant(cl, bytes, bytes.size())
 		_rd.compute_list_dispatch(cl, ceili(size.x / 8.0), ceili(size.y / 8.0), 1)
@@ -366,13 +394,13 @@ func _rt_dispatch(kinds: Array[int], push: PackedFloat32Array) -> void:
 func read_lut(kind: int) -> Image:
 	if not _rt_ready:
 		return null
-	var sizes := [TRANSMITTANCE_SIZE, MS_SIZE, MS_SIZE, SKYVIEW_SIZE]
+	var sizes := [TRANSMITTANCE_SIZE, MS_SIZE, MS_SIZE, SKYVIEW_SIZE, SKYVIEW_SIZE]
 	var data := _rd.texture_get_data(_tex[kind], 0)
 	return Image.create_from_data(sizes[kind].x, sizes[kind].y, false, Image.FORMAT_RGBAH, data)
 
 
 const _LUT_PARAMS := [&"atmo_transmittance_lut", &"atmo_multiscatter_lut",
-		&"atmo_ambient_lut", &"atmo_skyview_lut"]
+		&"atmo_ambient_lut", &"atmo_skyview_lut", &"atmo_skyview_lut_2"]
 
 
 ## Drops our Texture2DRDs from mat. A material that outlives this node (the

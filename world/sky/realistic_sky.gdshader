@@ -73,8 +73,10 @@ uniform vec3 sky_horizon_tint = vec3(1.0);
 uniform vec3 sky_horizon_tint_away = vec3(1.0);
 // Height of the horizon band (radians of elevation, e-folding).
 uniform float sky_horizon_tint_width : hint_range(0.01, 1.5, 0.01) = 0.2;
-// Extra brightness of the band toward the sun (0 = none).
-uniform float sky_tint_toward_sun : hint_range(0.0, 10.0, 0.01) = 0.0;
+// Extra brightness of the band toward the sun (0 = none; below 0 dims it,
+// for deep twilight, where the sky's sun is held at the rig's
+// sky_sun_min_deg and its glow would stay as bright as at that elevation).
+uniform float sky_tint_toward_sun : hint_range(-1.0, 10.0, 0.01) = 0.0;
 // Saturation of the graded sky (1 = as rendered).
 uniform float sky_grade_saturation : hint_range(0.0, 3.0, 0.01) = 1.0;
 
@@ -122,18 +124,36 @@ uniform vec3 sky_star_pole = vec3(0.3281443898, 0.7306294003, -0.5987503127);
 // uniforms below, and the moon disc and turning stars are drawn.
 group_uniforms time_of_day;
 uniform int sky_tod : hint_range(0, 1) = 0;
-// The body lighting the sky (sun by day, moon at night), as LIGHT0 would give
-// it: direction toward it (cubemap pass only; the LUT bake must use the same
-// one), colour and energy (both passes; mixed with light_color_amount and
-// scaled by sky_exposure exactly like LIGHT0_COLOR / LIGHT0_ENERGY).
+// The sun as the sky's body, as LIGHT0 would give it: direction toward it
+// (cubemap pass only; the LUT bake must use the same one), colour and energy
+// (both passes; mixed with light_color_amount and scaled by sky_exposure
+// exactly like LIGHT0_COLOR / LIGHT0_ENERGY).
 uniform vec3 sky_tod_body_dir = vec3(-0.695772, 0.615662, 0.369949);
 // sRGB like DirectionalLight3D.light_color (source_color makes it linear, as
 // the engine does for LIGHT0_COLOR).
 uniform vec3 sky_tod_body_color : source_color = vec3(1.0, 0.93, 0.8);
 uniform float sky_tod_body_energy : hint_range(0.0, 10.0, 0.001) = 2.3;
-// false = the visible passes light the sky from sky_sun_dir (and draw the sun
-// disc), true = from sky_moon_dir (no sun disc).
-uniform bool sky_tod_body_is_moon = false;
+// The cubemap pass (the sky's light on the scene) scales the sun's
+// irradiance by this on top (SkyMood.sun_light_stops); 1 = the seen sky's.
+uniform float sky_tod_body_light_scale = 1.0;
+// The moon as the sky's body, the same three, and its weight: 0 = the sun
+// lights the sky alone (the day path, unchanged), 1 = the moon alone (no sun
+// disc); between, both are drawn (atmosphere and clouds) and mixed, so the
+// hand-over has no pop. The moon's direction needs its own sky-view bake
+// (atmo_skyview_lut_2).
+uniform vec3 sky_tod_moon_body_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 sky_tod_moon_body_color : source_color = vec3(0.62, 0.74, 1.0);
+uniform float sky_tod_moon_body_energy : hint_range(0.0, 10.0, 0.001) = 0.0;
+uniform float sky_tod_moon_weight : hint_range(0.0, 1.0, 0.001) = 0.0;
+// The moon's light on the clouds relative to its light on the air: full
+// moonlit cloud reads as day cumulus on a night sky.
+uniform float sky_tod_moon_cloud_scale : hint_range(0.0, 2.0, 0.01) = 1.0;
+// The visible passes light the sky from the sun / moon raised to at least
+// these elevations (the rig's sky_sun_min_deg and
+// moon_light_min_elevation_deg; the cubemap's sky_tod_body_dir comes raised
+// already). -90 = as they are.
+uniform float sky_tod_sun_min_deg : hint_range(-90.0, 90.0, 0.1) = -90.0;
+uniform float sky_tod_moon_min_deg : hint_range(-90.0, 90.0, 0.1) = -90.0;
 global uniform vec3 sky_sun_dir;
 global uniform vec3 sky_moon_dir;
 global uniform float sky_star_angle;
@@ -268,32 +288,65 @@ vec3 sky_grade_delta(vec3 bg, vec3 dir, vec3 sun_dir, float amount) {
 	return (g - bg) * amount;
 }
 
+// d (unit) raised to at least min_deg of elevation, keeping its azimuth.
+vec3 at_least_deg(vec3 d, float min_deg) {
+	float s = sin(radians(min_deg));
+	if (d.y >= s) {
+		return d;
+	}
+	vec2 h = dot(d.xz, d.xz) < 1e-8 ? vec2(0.0, -1.0) : normalize(d.xz);
+	float c = cos(radians(min_deg));
+	return vec3(h.x * c, s, h.y * c);
+}
+
 void sky() {
 	vec3 sun_dir;
 	vec3 sun_irr;
+	vec3 moon_dir = vec3(0.0, 1.0, 0.0);
+	vec3 moon_irr = vec3(0.0);
+	float mw = 0.0;
 	if (sky_tod == 0) {
 		sun_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(fallback_sun_direction);
 		sun_irr = LIGHT0_ENABLED
 				? mix(vec3(1.0), LIGHT0_COLOR, light_color_amount) * LIGHT0_ENERGY * sky_exposure
 				: vec3(fallback_sun_energy * sky_exposure);
 	} else {
-		// sun_dir is the body lighting the sky (sun or moon) from here on.
 		sun_dir = normalize(AT_CUBEMAP_PASS ? sky_tod_body_dir
-				: (sky_tod_body_is_moon ? sky_moon_dir : sky_sun_dir));
+				: at_least_deg(normalize(sky_sun_dir), sky_tod_sun_min_deg));
 		sun_irr = mix(vec3(1.0), sky_tod_body_color, light_color_amount) * sky_tod_body_energy * sky_exposure;
+		if (AT_CUBEMAP_PASS) {
+			sun_irr *= sky_tod_body_light_scale;
+		}
+		mw = sky_tod_moon_weight;
+		if (mw > 0.0) {
+			moon_dir = normalize(AT_CUBEMAP_PASS ? sky_tod_moon_body_dir
+					: at_least_deg(normalize(sky_moon_dir), sky_tod_moon_min_deg));
+			moon_irr = mix(vec3(1.0), sky_tod_moon_body_color, light_color_amount)
+					* sky_tod_moon_body_energy * sky_exposure;
+		}
 	}
 	// The light's angular size: none in tod 1 (the rig's light is LIGHT_ONLY).
 	float light_size = sky_tod == 0 ? LIGHT0_SIZE : 0.0;
-	bool draw_sun = sky_tod == 0 || !sky_tod_body_is_moon;
+	bool draw_sun = mw < 1.0;
 	vec3 dir = EYEDIR;
 
 	if (AT_HALF_RES_PASS) {
-		vec3 bg = atmo_sky(dir, sun_dir) * sun_irr;
 		// Smooth clock on screen, stepped clock in the cubemap (see the
 		// sky_cloud_clock comment in sky_clouds.gdshaderinc).
 		float clock = AT_CUBEMAP_PASS ? cloud_time : sky_cloud_clock;
-		vec4 c = clouds_render(vec3(0.0, atmo_camera_altitude_m, 0.0), dir, sun_dir, sun_irr,
-				SCREEN_UV, clock);
+		vec3 eye = vec3(0.0, atmo_camera_altitude_m, 0.0);
+		vec3 bg = vec3(0.0);
+		vec4 c = vec4(0.0, 0.0, 0.0, 1.0);
+		if (mw < 1.0) {
+			bg = atmo_sky(dir, sun_dir) * sun_irr;
+			c = clouds_render(eye, dir, sun_dir, sun_irr, SCREEN_UV, clock);
+		}
+		if (mw > 0.0) {
+			// The clouds' cover (alpha) is the same for both bodies.
+			vec4 cm = clouds_render(eye, dir, moon_dir, moon_irr * sky_tod_moon_cloud_scale, SCREEN_UV, clock);
+			bg = mix(bg, atmo_sky(dir, moon_dir) * moon_irr, mw);
+			c = vec4(mix(c.rgb, cm.rgb, mw), cm.a);
+		}
 		COLOR = bg * c.a + c.rgb;
 		ALPHA = 1.0 - c.a;
 	} else if (AT_CUBEMAP_PASS) {
@@ -302,15 +355,22 @@ void sky() {
 		vec3 color = HALF_RES_COLOR.rgb;
 		float clear = 1.0 - HALF_RES_COLOR.a;
 		if (clear > 0.0) {
+			// The grade follows the real sun even while the moon lights the
+			// sky, so the afterglow's warm side stays where the sun set.
+			vec3 grade_sun = sky_tod == 0 ? sun_dir : normalize(sky_sun_dir);
 			float amount = sky_grade_amount * (1.0 - smoothstep(radians(sky_grade_full_deg),
-					radians(sky_grade_zero_deg), asin(clamp(sun_dir.y, -1.0, 1.0))));
+					radians(sky_grade_zero_deg), asin(clamp(grade_sun.y, -1.0, 1.0))));
 			if (amount > 0.0) {
-				color += sky_grade_delta(atmo_sky(dir, sun_dir) * sun_irr, dir, sun_dir, amount) * clear;
+				vec3 base = mw < 1.0 ? atmo_sky(dir, sun_dir) * sun_irr : vec3(0.0);
+				if (mw > 0.0) {
+					base = mix(base, atmo_sky(dir, moon_dir) * moon_irr, mw);
+				}
+				color += sky_grade_delta(base, dir, grade_sun, amount) * clear;
 			}
 			float disk = draw_sun ? sun_disk(dir, sun_dir, light_size) : 0.0;
 			if (disk > 0.0) {
 				vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-				color += min(disk * sun_disk_intensity * sun_irr * t * clear, vec3(60000.0));
+				color += min(disk * sun_disk_intensity * sun_irr * t * clear * (1.0 - mw), vec3(60000.0));
 			}
 			if (sun_aureole_strength > 0.0 && draw_sun) {
 				float radius = max(radians(sun_angular_diameter_deg), light_size) * 0.5;
@@ -318,7 +378,7 @@ void sky() {
 				float halo = exp(-max(angle - radius, 0.0) / radians(sun_aureole_width_deg));
 				if (halo > 1e-4) {
 					vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-					color += sun_aureole_strength * halo * sun_irr * t * clear;
+					color += sun_aureole_strength * halo * sun_irr * t * clear * (1.0 - mw);
 				}
 			}
 			if (sky_tod == 0) {

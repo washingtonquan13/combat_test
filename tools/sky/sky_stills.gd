@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot.console.exe --path . --resolution 320x180 --position 20,20 \
 ##       -s res://tools/sky/sky_stills.gd -- <out.png> [--mood day|dusk]
 ##       [--view a|b|c|char_up|sun_near|camp] [--quarry] [--set k=v,k=v] [--yaw deg] [--pitch deg] [--bench] [--size WxH] [--variants "k=v,k=v;k=v"] (keys: see _apply) [--sun3 (dusk light, sun 3 deg up)]
-##       [--tod <hour>] [--timelapse]
+##       [--tod <hour>] [--timelapse [--hours "h,h,..."] [--elevs "deg,deg,..." [--dawn]]] [--day N]
 ## Without --quarry only the sky is drawn (fast, for iterating on clouds).
 ## With --quarry the goblin quarry is loaded and the still is taken from
 ## QUARRY_CAM_* (a hilltop looking out over the map edge). Uniform overrides
@@ -13,7 +13,10 @@ extends SceneTree
 ## and sky: --mood day/dusk pin it at Celestial.DAY_HOUR/DUSK_HOUR, --tod pins
 ## any hour. Sky-only with --tod or --timelapse also runs a rig. --timelapse
 ## pins TIMELAPSE_HOURS in turn (same camera, aimed off the day sun) and saves
-## <out>_hHHMM.png for each.
+## <out>_hHHMM.png for each; --hours pins those hours instead, and --elevs
+## pins the hours where the sun stands at those elevations (evening side,
+## morning with --dawn) and saves <out>_e+DD.DD.png. --day N moves the clock
+## N game days on first (the moon's phase).
 
 const SIZE := Vector2i(960, 540)
 const FOV := 75.0
@@ -60,6 +63,10 @@ func _run() -> void:
 		tod = Celestial.DAY_HOUR if day else Celestial.DUSK_HOUR
 	var driver: SkyDriver
 	root.size = Vector2i(320, 180)
+	# --day N: the clock's day (moon phase N / 8; a pin keeps the day).
+	var clock := root.get_node_or_null(^"GameClock")
+	if clock and _arg("--day") != "":
+		clock.seconds = float(_arg("--day")) * Celestial.DAY_SECONDS + clock.seconds
 
 	var to_sun := DAY_SUN.normalized()
 	if not day:
@@ -165,13 +172,13 @@ func _run() -> void:
 		return
 	var path := ProjectSettings.globalize_path(out) if out.begins_with("res://") else out
 	if timelapse and driver:
-		for h in TIMELAPSE_HOURS:
-			driver.pinned_hour = h
+		for shot: Array in _timelapse_shots():
+			driver.pinned_hour = shot[1]
 			driver.snap()
 			for f in TIMELAPSE_FRAMES:
 				await process_frame
 			await RenderingServer.frame_post_draw
-			var hp := path.get_basename() + "_h%02d%02d.png" % [int(h), int(fmod(h, 1.0) * 60.0)]
+			var hp := path.get_basename() + "_%s.png" % shot[0]
 			sv.get_texture().get_image().save_png(hp)
 			print("saved ", hp)
 		quit()
@@ -191,6 +198,28 @@ func _run() -> void:
 		sv.get_texture().get_image().save_png(vp)
 		print("saved ", vp)
 	quit()
+
+
+## [file suffix, hour] pairs for --timelapse: TIMELAPSE_HOURS, or --hours
+## "h,h,...", or --elevs "deg,deg,..." (sun elevations on the evening side,
+## or the morning side with --dawn; suffix e<deg>).
+func _timelapse_shots() -> Array:
+	var shots := []
+	if _arg("--elevs") != "":
+		var sin_noon := sin(deg_to_rad(90.0 - Celestial.elevation_deg(Celestial.DEFAULT_POLE)))
+		for s in _arg("--elevs").split(",", false):
+			var e := float(s)
+			var ha := acos(clampf(sin(deg_to_rad(e)) / sin_noon, -1.0, 1.0))
+			if OS.get_cmdline_user_args().has("--dawn"):
+				ha = -ha
+			shots.append(["e%+06.2f" % e, (ha / TAU + 0.5) * 24.0])
+		return shots
+	var hours: Array = TIMELAPSE_HOURS
+	if _arg("--hours") != "":
+		hours = Array(_arg("--hours").split(",", false)).map(func(s: String) -> float: return float(s))
+	for h: float in hours:
+		shots.append(["h%02d%02d" % [int(h), int(fmod(h, 1.0) * 60.0)], h])
+	return shots
 
 
 ## One "key=value" override. Plain keys are sky shader parameters; also

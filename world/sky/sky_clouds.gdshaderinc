@@ -971,6 +971,16 @@ uniform float cloud_legacy_ambient : hint_range(0.0, 8.0) = 0.15;
 // altitude (redder bases, whiter tops at a low sun) instead of once per
 // pixel at mid-layer.
 uniform int cloud_legacy_lut_sun : hint_range(0, 1, 1) = 0;
+// Afterglow end (legacy branch): the sun elevation at which the clouds' held
+// last light reaches zero (see the afterglow in clouds_render). Keep it at or
+// above the day/night rig's sky_sun_min_deg: below that the sky's sun stops
+// moving, so the fade would freeze.
+uniform float cloud_afterglow_end_deg : hint_range(-12.0, 0.0, 0.1) = -5.0;
+// How fast the held light falls below the layer's sunset, in stops per
+// degree, before the linear run-out to cloud_afterglow_end_deg. It must beat
+// the rig's sun_sky_stops rise (about 1.3 stops a degree from -2 to -5) or the
+// clouds would stay lit while the sky around them darkens.
+uniform float cloud_afterglow_stops_per_deg : hint_range(0.0, 8.0, 0.05) = 1.5;
 
 // B3 dusk lighting (legacy branch only). The fix fades in as the sun drops
 // through its elevation window (degrees, .y = zero, .x = full). While its
@@ -1093,7 +1103,47 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 	vec3 leg_ambient_base = vec3(0.0);
 	float leg_powder_amount = 0.0;
 	if (legacy) {
-		leg_sun_light = atmo_sun_transmittance(0.5 * (base_m + top_m), sun_dir);
+		float mid_m = 0.5 * (base_m + top_m);
+		leg_sun_light = atmo_sun_transmittance(mid_m, sun_dir);
+		// Afterglow: with the sun below 2 deg the clouds also take the sun
+		// raised by 0.8 and 1.6 deg, so their light fades across about a
+		// degree or two, not the few tenths the bare transmittance and earth shadow
+		// give (no refraction, sun disc or multiple scattering in them). Off
+		// (0) from 2 deg up, so the dusk key is untouched.
+		//
+		// Below the layer's own sunset (the earth's shadow edge at mid-layer,
+		// about -1.6 deg at 2.5 km) all three samples would go dark within
+		// the shadow edge's 0.26 deg, which was a one-step cut from lit to
+		// silhouette near -3 deg. So the samples hold at that sunset and the
+		// held light falls with the sky's own fluence at the layer (ambient
+		// LUT, valid for any sun) and by cloud_afterglow_stops_per_deg, and
+		// runs out to zero at cloud_afterglow_end_deg: what lights a cloud after its sunset is
+		// the twilight sky toward the sun, which dims as the sky does.
+		float e0 = asin(clamp(sun_dir.y, -1.0, 1.0));
+		float glow_k = 1.0 - smoothstep(radians(0.5), radians(2.0), e0);
+		if (glow_k > 0.0) {
+			vec2 hz = dot(sun_dir.xz, sun_dir.xz) > 1e-8 ? normalize(sun_dir.xz) : vec2(0.0, -1.0);
+			float r_mid = ATMO_RB + max(mid_m * 0.001, ATMO_RADIUS_OFFSET);
+			float s_mid = ATMO_RB / r_mid;
+			// Top of atmo_earth_shadow's smoothstep, plus 0.1 deg.
+			float e_hold = asin(-sqrt(max(0.0, 1.0 - s_mid * s_mid)) + 0.0046) + radians(0.1);
+			float es = max(e0, e_hold);
+			float e1 = es + radians(0.8) * glow_k;
+			float e2 = es + radians(1.6) * glow_k;
+			vec3 t0 = e0 >= e_hold ? leg_sun_light
+					: atmo_sun_transmittance(mid_m, vec3(hz.x * cos(es), sin(es), hz.y * cos(es)));
+			leg_sun_light = (t0
+					+ atmo_sun_transmittance(mid_m, vec3(hz.x * cos(e1), sin(e1), hz.y * cos(e1)))
+					+ atmo_sun_transmittance(mid_m, vec3(hz.x * cos(e2), sin(e2), hz.y * cos(e2)))) / 3.0;
+			if (e0 < e_hold) {
+				const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+				float f_now = dot(atmo_ambient_fluence(r_mid, sin(e0)), LUMA);
+				float f_hold = dot(atmo_ambient_fluence(r_mid, sin(e_hold)), LUMA);
+				float x = clamp((e_hold - e0) / max(e_hold - radians(cloud_afterglow_end_deg), 1e-4), 0.0, 1.0);
+				leg_sun_light *= clamp(f_now / max(f_hold, 1e-12), 0.0, 1.0) * (1.0 - x)
+						* exp2(-cloud_afterglow_stops_per_deg * degrees(e_hold - e0));
+			}
+		}
 		vec3 sky_ambient = atmo_sky(vec3(0.0, 1.0, 0.0), sun_dir);
 		vec2 flat_side = vec2(-sun_dir.z, sun_dir.x);  // horizontal, 90 degrees from the sun
 		flat_side = dot(flat_side, flat_side) > 1e-6 ? normalize(flat_side) : vec2(1.0, 0.0);

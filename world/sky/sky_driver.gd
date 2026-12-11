@@ -62,24 +62,41 @@ const GROUP := &"sky_rig"
 @export_subgroup("Sun to moon")
 ## The sun's light fades from full at this elevation...
 @export var sun_fade_from_deg := 2.0
-## ...to nothing at this one, where the light turns to the moon.
+## ...to nothing at this one.
 @export var sun_fade_to_deg := -1.0
-## The moon's light ramps in over this many degrees of further sun descent.
+## The moon's light (SkyMood.moon_energy) ramps in from sun_fade_from_deg to
+## this many degrees below sun_fade_to_deg; the light blends the two.
 @export var moon_ramp_deg := 3.0
-## Placeholder until the night keys (plan step 9) carry SkyMood.moon_energy:
-## used while the sampled mood's moon_energy is 0.
-@export var moon_energy_default := 0.15
 ## The moon lights as if at least this much of it were lit (new moon).
 @export var moon_lit_floor := 0.25
-@export var moon_light_color := Color(0.7, 0.82, 1.0)
+@export var moon_light_color := Color(0.62, 0.74, 1.0)
 ## The moon's light comes from at least this high, so a low or set moon
 ## still lights the ground from above.
-@export var moon_light_min_elevation_deg := 10.0
+@export var moon_light_min_elevation_deg := 20.0
 ## The light never goes below this energy: Shadows only reads a light with
 ## energy above 0, and the hand-off would otherwise touch 0.
 @export var light_energy_floor := 0.02
-## Below this sun elevation the moon, not the sun, lights the sky shader.
-@export var sky_moon_below_deg := -6.0
+## Around this sun elevation the sky shader hands over from the sun to the
+## moon: both light the sky (atmosphere and clouds drawn twice, a second
+## sky-view bake) across sky_moon_blend_deg either side, weighted by a
+## smoothstep, so the change of body never pops.
+@export var sky_moon_below_deg := -12.0
+## Half the width of the sun-to-moon cross-fade, in degrees of sun elevation
+## (1 degree is about 12 real seconds at the default clock).
+@export var sky_moon_blend_deg := 3.0
+## The moon's light on the clouds relative to its light on the sky
+## (shader `sky_tod_moon_cloud_scale`). At 1 moonlit clouds read as day
+## cumulus pasted on the night sky.
+@export var moon_cloud_scale := 0.5
+## The sky never sees the sun lower than this: the atmosphere LUTs resolve
+## the sun's sky only to about here (the 32x32 multiple-scattering LUT spans
+## about 3.6 degrees a texel at the horizon, and below about -5 its linear
+## interpolation of the steep fall-off makes the twilight brighten and dim
+## by turns). Deeper, the sky keeps this shape and the keys' sun_sky_stops
+## dim it until the moon takes over. The moon's sky is raised to
+## moon_light_min_elevation_deg the same way, so a set moon still lights the
+## night sky from where the moonlight comes from.
+@export var sky_sun_min_deg := -5.0
 
 ## One cloud clock for every SkyDriver: the global is shared, and resident
 ## worlds keep processing, so per-driver clocks would fight over it.
@@ -102,6 +119,8 @@ var _since_step := 0.0
 var _step_shown := NAN
 var _mood: Mood
 var _ready_done := false
+## The ground light is the sun alone (no moon blended in) this frame.
+var _light_is_sun := true
 
 
 func _ready() -> void:
@@ -295,27 +314,30 @@ func _drive(delta: float) -> void:
 	for field: StringName in Mood.ENVIRONMENT_FIELDS:
 		_set_if_changed(_env, field, _mood.get(field))
 
-	var moon_energy := (_mood.moon_energy if _mood.moon_energy > 0.0 else moon_energy_default) \
-			* maxf(Cel.moon_lit_fraction(phase), moon_lit_floor)
+	# The moon's light at this phase; the keys ramp moon_energy in from 0 at
+	# the dusk key, so it is already on when the sun's light goes.
+	var lit := maxf(Cel.moon_lit_fraction(phase), moon_lit_floor)
+	var moon_energy := _mood.moon_energy * lit
 	if sun:
-		var to_light: Vector3
-		var color: Color
-		var energy: float
-		if elev > sun_fade_to_deg:
-			to_light = sun_dir
-			color = _mood.light_color
-			energy = _mood.light_energy * smoothstep(sun_fade_to_deg, sun_fade_from_deg, elev)
-		else:
-			to_light = _at_least(moon_dir, moon_light_min_elevation_deg)
-			color = moon_light_color
-			energy = moon_energy * smoothstep(sun_fade_to_deg, sun_fade_to_deg - moon_ramp_deg, elev)
+		# One light, two sources: the sun fading out and the moon fading in
+		# overlap, and the light is their energy-weighted blend, so its
+		# direction, colour and energy are continuous through the hand-off
+		# (no switch at a fixed elevation).
+		var sun_e := _mood.light_energy * smoothstep(sun_fade_to_deg, sun_fade_from_deg, elev)
+		var moon_e := moon_energy * smoothstep(sun_fade_from_deg, sun_fade_to_deg - moon_ramp_deg, elev)
+		var w := moon_e / (sun_e + moon_e) if sun_e + moon_e > 0.0 else 1.0
+		_light_is_sun = w <= 0.0
+		var to_light := sun_dir
+		if w > 0.0:
+			to_light = _blend_dir(sun_dir, _at_least(moon_dir, moon_light_min_elevation_deg), w)
+		var color := _mood.light_color.lerp(moon_light_color, w) if w > 0.0 else _mood.light_color
 		# Turned only when the direction moves: a held time leaves the
 		# authored basis (and the shadow maps) untouched.
 		if not sun.global_basis.z.is_equal_approx(to_light):
 			var up := Vector3.UP if absf(to_light.y) < 0.999 else Vector3.FORWARD
 			sun.global_basis = Basis.looking_at(-to_light, up)
 		_set_if_changed(sun, &"light_color", color)
-		_set_if_changed(sun, &"light_energy", maxf(energy, light_energy_floor))
+		_set_if_changed(sun, &"light_energy", maxf(sun_e + moon_e, light_energy_floor))
 		_set_if_changed(sun, &"light_volumetric_fog_energy", _mood.light_volumetric_fog_energy)
 
 	if _drives_globals():
@@ -336,23 +358,44 @@ func _drive(delta: float) -> void:
 	_step_shown = _shown
 	for field: StringName in Mood.MATERIAL_FIELDS:
 		_set_param_if_changed(mat, field, _mood.get(field))
-	var body_is_moon := elev < sky_moon_below_deg
-	var body_dir := moon_dir if body_is_moon else sun_dir
-	if not body_is_moon and sun and elev > sun_fade_to_deg:
-		# The light is the sun here: give the sky its exact direction (the
-		# light keeps an authored basis that matches within 1e-5).
+	_set_param_if_changed(mat, &"sky_tod_sun_min_deg", sky_sun_min_deg)
+	_set_param_if_changed(mat, &"sky_tod_moon_min_deg", moon_light_min_elevation_deg)
+	var mw := 1.0 - smoothstep(sky_moon_below_deg - sky_moon_blend_deg,
+			sky_moon_below_deg + sky_moon_blend_deg, elev)
+	var body_dir := _at_least(sun_dir, sky_sun_min_deg)
+	if sun and _light_is_sun:
+		# The light is the sun alone here: give the sky its exact direction
+		# (the light keeps an authored basis that matches within 1e-5).
 		body_dir = sun.global_basis.z
+	var moon_body_dir := _at_least(moon_dir, moon_light_min_elevation_deg)
 	_set_param_if_changed(mat, &"sky_tod", 1)
 	_set_param_if_changed(mat, &"sky_tod_body_dir", body_dir)
-	_set_param_if_changed(mat, &"sky_tod_body_is_moon", body_is_moon)
 	# Must match the ground light by day, or the sky and the scene drift.
-	_set_param_if_changed(mat, &"sky_tod_body_color",
-			moon_light_color if body_is_moon else _mood.light_color)
+	_set_param_if_changed(mat, &"sky_tod_body_color", _mood.light_color)
 	_set_param_if_changed(mat, &"sky_tod_body_energy",
-			moon_energy if body_is_moon else _mood.light_energy)
+			_mood.light_energy * pow(2.0, _mood.sun_sky_stops))
+	_set_param_if_changed(mat, &"sky_tod_body_light_scale", pow(2.0, _mood.sun_light_stops))
+	# The moon's sky energy is its own key field: the sky hands over from the
+	# set sun's at the same brightness, which the ground light's needn't.
+	_set_param_if_changed(mat, &"sky_tod_moon_weight", mw)
+	_set_param_if_changed(mat, &"sky_tod_moon_cloud_scale", moon_cloud_scale)
+	_set_param_if_changed(mat, &"sky_tod_moon_body_dir", moon_body_dir)
+	_set_param_if_changed(mat, &"sky_tod_moon_body_color", moon_light_color)
+	_set_param_if_changed(mat, &"sky_tod_moon_body_energy", _mood.moon_sky_energy * lit)
 	_set_param_if_changed(mat, &"sky_moon_phase", phase)
 	if _luts:
 		_luts.body_direction_override = body_dir
+		_luts.second_body_direction = moon_body_dir if mw > 0.0 else Vector3.ZERO
+
+
+## From a (w = 0) to b (w = 1), continuous in w. The sun and moon are
+## 135-180 degrees apart, where a slerp's plane is ill-defined, so the path
+## is lifted over the zenith instead.
+static func _blend_dir(a: Vector3, b: Vector3, w: float) -> Vector3:
+	if w >= 1.0:
+		return b
+	var d := a * (1.0 - w) + b * w + Vector3.UP * (2.0 * w * (1.0 - w))
+	return d.normalized() if d.length_squared() > 1e-8 else Vector3.UP
 
 
 ## dir raised, about the vertical, to at least min_deg above the horizon.

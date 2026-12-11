@@ -12,13 +12,18 @@ extends Resource
 
 @export_group("Environment")
 @export var ambient_light_energy := 1.0
-## Night use: the floor colour when ambient moves to source COLOR.
+## Night use: the ambient floor colour. The source stays SKY; the shader
+## mixes this colour (times ambient_light_energy) with the sky cubemap by
+## ambient_light_sky_contribution.
 @export var ambient_light_color := Color(0, 0, 0)
-## Night use: 1 = the sky alone lights the ambient (today's look).
+## Night use: 1 = the sky alone lights the ambient (the day look); lower lets
+## the floor colour in.
 @export var ambient_light_sky_contribution := 1.0
 @export var volumetric_fog_density := 0.006
 @export var volumetric_fog_albedo := Color(1, 1, 1)
 @export var adjustment_contrast := 1.0
+## Night use: below 1 drains colour as the eye's would in moonlight.
+@export var adjustment_saturation := 1.0
 @export var tonemap_exposure := 1.0
 
 @export_group("Sky material")
@@ -45,14 +50,27 @@ extends Resource
 @export var light_volumetric_fog_energy := 1.0
 ## Night use: the ground light's energy when it follows a full moon.
 @export var moon_energy := 0.0
+## Twilight use: brightens the sun's energy on the sky alone (not the
+## ground light) by this many stops (x2 each): the eye adapting as the set
+## sun's sky darkens. In stops so the linear blend between keys is a
+## geometric one, like the sky's own fall-off below the horizon. 0 by day.
+@export var sun_sky_stops := 0.0
+## Twilight use: the sky's light on the scene (its radiance cubemap: ambient
+## and reflections) differs from the sky you see by this many stops, so the
+## seen sky's fade can be shaped without relighting the ground. 0 = the same.
+@export var sun_light_stops := 0.0
+## Night use: the moon's irradiance on the sky (sky_tod_body_energy while the
+## moon is the sky's body), separate from moon_energy so the sky can take
+## over from the set sun's at the same brightness.
+@export var moon_sky_energy := 0.0
 
 ## Every blended field, by group. The names match the Environment, sky
 ## material uniform and DirectionalLight3D property they drive, except
-## moon_energy (the rig's own).
+## moon_energy, sun_sky_stops, sun_light_stops and moon_sky_energy (the rig's own).
 const ENVIRONMENT_FIELDS: Array[StringName] = [
 	&"ambient_light_energy", &"ambient_light_color", &"ambient_light_sky_contribution",
 	&"volumetric_fog_density", &"volumetric_fog_albedo", &"adjustment_contrast",
-	&"tonemap_exposure",
+	&"adjustment_saturation", &"tonemap_exposure",
 ]
 const MATERIAL_FIELDS: Array[StringName] = [
 	&"sky_exposure", &"light_color_amount", &"atmo_haze_strength", &"cloud_coverage",
@@ -63,6 +81,7 @@ const MATERIAL_FIELDS: Array[StringName] = [
 ]
 const LIGHT_FIELDS: Array[StringName] = [
 	&"light_color", &"light_energy", &"light_volumetric_fog_energy", &"moon_energy",
+	&"sun_sky_stops", &"sun_light_stops", &"moon_sky_energy",
 ]
 
 

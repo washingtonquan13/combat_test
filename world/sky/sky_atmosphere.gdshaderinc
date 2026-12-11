@@ -76,6 +76,11 @@ uniform sampler2D atmo_transmittance_lut : filter_linear, repeat_disable;
 uniform sampler2D atmo_multiscatter_lut : filter_linear, repeat_disable;
 uniform sampler2D atmo_ambient_lut : filter_linear, repeat_disable;
 uniform sampler2D atmo_skyview_lut : filter_linear, repeat_disable;
+// A second sky-view bake for a second body (the day/night rig's moon during
+// the sun-to-moon cross-fade). atmo_skyview_mu = the two bakes'
+// sin(elevation), 9 = none; atmo_sky reads the bake made nearest its body.
+uniform sampler2D atmo_skyview_lut_2 : filter_linear, repeat_disable;
+uniform vec2 atmo_skyview_mu = vec2(9.0);
 // Bumped after every LUT rewrite so the sky (and its radiance cubemap)
 // redraws: Texture2DRD content changes alone do not dirty the sky.
 uniform float atmo_lut_epoch = 0.0;
@@ -347,7 +352,11 @@ vec3 atmo_sky(vec3 view_dir, vec3 sun_dir) {
 		vec2 sxz = sun_dir.xz;
 		float len = length(vxz) * length(sxz);
 		float lvc = len > 1e-6 ? dot(vxz, sxz) / len : 1.0;
-		col = textureLod(atmo_skyview_lut, atmo_skyview_uv(hits, v.y, lvc, r), 0.0).rgb;
+		vec2 uv = atmo_skyview_uv(hits, v.y, lvc, r);
+		float mu = normalize(sun_dir).y;
+		col = abs(mu - atmo_skyview_mu.y) < abs(mu - atmo_skyview_mu.x)
+				? textureLod(atmo_skyview_lut_2, uv, 0.0).rgb
+				: textureLod(atmo_skyview_lut, uv, 0.0).rgb;
 	}
 	return col + vec3(atmo_lut_epoch * 0.0);
 }
