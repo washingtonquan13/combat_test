@@ -18,6 +18,14 @@ extends Node3D
 
 const PAGE := Vector2(0.2, 0.28)
 const TURN_TIME := 0.9
+## How far a lying page floats off the page block under it.
+const REST_LIFT := 0.0015
+## The turning leaf rides this much above the static page it lies on at
+## either end of a turn, so the two never fight for depth: a fraction of a
+## pixel of parallax from the camera, and gone into the shadow bias.
+const COVER_LIFT := 0.0003
+## Extra clearance the turning leaf gets mid-turn; none at either end.
+const TURN_LIFT := 0.0025
 const NOTE_SIZE := Vector2(0.2, 0.26)
 
 ## What to show. Set before _ready.
@@ -40,6 +48,8 @@ func _ready() -> void:
 	_left = _page(-1)
 	_right = _page(1)
 	_turner = _page(1)
+	_param(_turner, "rest_lift", REST_LIFT + COVER_LIFT)
+	_param(_turner, "turn_lift", TURN_LIFT)
 	_show_spread()
 
 
@@ -94,29 +104,36 @@ func _block_height(side: int, spread: int) -> float:
 
 
 func _fit_blocks() -> void:
+	_set_heights(_block_height(-1, _spread), _block_height(1, _spread))
+
+
+## Sets both page blocks, and the static pages lying on them, to these heights.
+func _set_heights(left: float, right: float) -> void:
 	for side in _blocks:
-		var h := _block_height(side, _spread)
-		_blocks[side].scale.y = h / BLOCK_H
-	_gutter(_left, _block_height(-1, _spread), _block_height(-1, _spread))
-	_gutter(_right, _block_height(1, _spread), _block_height(1, _spread))
+		_blocks[side].scale.y = (left if side < 0 else right) / BLOCK_H
+	_gutter(_left, left, left)
+	_gutter(_right, right, right)
 
 
 func _gutter(mi: MeshInstance3D, start: float, end: float) -> void:
-	var mat := mi.material_override as ShaderMaterial
-	mat.set_shader_parameter("gutter_height", start)
-	mat.set_shader_parameter("gutter_height_end", end)
+	_param(mi, "gutter_height", start)
+	_param(mi, "gutter_height_end", end)
+
+
+func _param(mi: MeshInstance3D, param: String, value: Variant) -> void:
+	(mi.material_override as ShaderMaterial).set_shader_parameter(param, value)
 
 
 func _page(side: int) -> MeshInstance3D:
 	var mesh := PlaneMesh.new()
 	mesh.size = PAGE
-	mesh.subdivide_width = 48
-	mesh.subdivide_depth = 8
+	mesh.subdivide_width = 96
+	mesh.subdivide_depth = 32
 	mesh.center_offset = Vector3(PAGE.x * 0.5, 0, 0)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://ui/readable/page_curl.gdshader")
 	mat.set_shader_parameter("page_size", PAGE)
-	mat.set_shader_parameter("bend", 0.0 if side < 0 else 1.6)
+	mat.set_shader_parameter("rest_lift", REST_LIFT)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
@@ -296,35 +313,69 @@ func _set_tex(mi: MeshInstance3D, param: String, index: int) -> void:
 	(mi.material_override as ShaderMaterial).set_shader_parameter(param, _text_texture(index))
 
 
-## Spread n shows page 2n on the left and 2n+1 on the right.
+## Spread n shows page 2n on the left and 2n+1 on the right. Leaf n
+## carries pages 2n and 2n+1; a page's wrinkle seed is its leaf's index.
 func _show_spread() -> void:
 	_set_tex(_left, "back_tex", _spread * 2 - 1)
 	_set_tex(_right, "front_tex", _spread * 2)
+	_param(_left, "seed", float(_spread - 1))
+	_param(_right, "seed", float(_spread))
+	_param(_left, "turning", false)
+	_param(_right, "turning", false)
 	_turner.visible = false
 	_fit_blocks()
+	_warm_textures()
 
 
+## Lays out every page a turn from this spread can show, so each has been
+## rendered before the turn puts it on screen.
+func _warm_textures() -> void:
+	var first := _spread * 2 - (3 if can_turn(false) else 1)
+	var last := _spread * 2 + (2 if can_turn(true) else 0)
+	for i in range(first, last + 1):
+		_text_texture(i)
+
+
+## Turns leaf a over: progress 0 lies on the right (spread a), 1 on the
+## left (spread a + 1). Going back runs the same turn from 1 to 0. At
+## either end every page and block is exactly as the spread there shows it.
 func turn(forward: bool) -> void:
 	if not can_turn(forward) or (_tween and _tween.is_running()):
 		return
-	var mat := _turner.material_override as ShaderMaterial
-	if forward:
-		_set_tex(_turner, "front_tex", _spread * 2)
-		_set_tex(_turner, "back_tex", _spread * 2 + 1)
-		_set_tex(_right, "front_tex", _spread * 2 + 2)
-		mat.set_shader_parameter("progress", 0.0)
-	else:
+	if not forward:
 		_spread -= 1
-		_set_tex(_turner, "front_tex", _spread * 2)
-		_set_tex(_turner, "back_tex", _spread * 2 + 1)
-		_set_tex(_left, "back_tex", _spread * 2 - 1)
-		mat.set_shader_parameter("progress", 1.0)
+	var a := _spread
+	_set_tex(_turner, "front_tex", a * 2)
+	_set_tex(_turner, "back_tex", a * 2 + 1)
+	_param(_turner, "seed", float(a))
+	_param(_turner, "backward", not forward)
+	_gutter(_turner, _block_height(1, a), _block_height(-1, a + 1))
+	# The page under the leaf, uncovered as it rises.
+	if forward:
+		_set_tex(_right, "front_tex", a * 2 + 2)
+		_param(_right, "seed", float(a + 1))
+	else:
+		_set_tex(_left, "back_tex", a * 2 - 1)
+		_param(_left, "seed", float(a - 1))
+	for mi: MeshInstance3D in [_left, _right]:
+		_param(mi, "turning", true)
+		_param(mi, "leaf_seed", float(a))
+	var from := 0.0 if forward else 1.0
+	_turn_frame(a, from)
 	_turner.visible = true
-	var from := _spread if forward else _spread + 1
-	_gutter(_turner, _block_height(1, from), _block_height(-1, from + (1 if forward else 0)))
 	_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("progress", v),
-		0.0 if forward else 1.0, 1.0 if forward else 0.0, TURN_TIME)
+	_tween.tween_method(func(v: float) -> void: _turn_frame(a, v), from, 1.0 - from, TURN_TIME)
 	_tween.tween_callback(func() -> void:
 		if forward: _spread += 1
 		_show_spread())
+
+
+## Leaf a at turn progress p, and the blocks it moves between: each block
+## thins or thickens with the turn, so it already has the next spread's
+## height when the leaf lands.
+func _turn_frame(a: int, p: float) -> void:
+	_param(_turner, "progress", p)
+	_param(_left, "turn_progress", p)
+	_param(_right, "turn_progress", p)
+	_set_heights(lerpf(_block_height(-1, a), _block_height(-1, a + 1), p),
+		lerpf(_block_height(1, a), _block_height(1, a + 1), p))

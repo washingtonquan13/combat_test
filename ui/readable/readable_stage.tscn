@@ -20,9 +20,11 @@ light_energy = 1.2
 shadow_enabled = true
 shadow_bias = 0.02
 shadow_normal_bias = 1.5
+shadow_opacity = 0.55
+shadow_blur = 2.5
 directional_shadow_max_distance = 2.0
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.36, 0)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.72, 0)
 current = true
-fov = 50.0
+fov = 26.25
