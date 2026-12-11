@@ -2570,20 +2570,27 @@ const BLADES := true
 ## The blades' levels of detail, nearest first: where each ends (m, from the
 ## cell's centre; the last ends where the grass does), blades in a patch, and
 ## segments in a blade (1 is a single triangle). A farther level's blades are
-## wider by the share it has fewer of them, and a little more.
-const BLADE_LODS := [[11.0, 160, 2], [24.0, 80, 1], [48.0, 40, 1]]
+## the first of the nearer level's, the same blades in the same places (a
+## patch's blades are ranked, _blade_patch), and the shader thins the nearer
+## level down to them, widening the rest, before the switch: a switch moves
+## nothing, and only the farthest drops a segment. (Until 12-10 each level was
+## its own random patch, so every blade in a cell jumped as it switched.)
+const BLADE_LODS := [[17.0, 160, 2], [32.0, 80, 2], [48.0, 40, 1]]
 ## A grass chunk (12 m) is cut into cells this wide, each its own MultiMesh:
 ## the levels switch, and the frustum culls, cell by cell.
 const BLADE_CELL := 4.0
 const BLADE_VARIANTS := 3
 
 
-func _blade_patch(seed_: int, count: int, segments: int) -> ArrayMesh:
-	# `count` blades rooted on a jittered grid over a 1.1 m square (patches
-	# stand 0.84 m apart, so they overlap and no seams show). A blade is
-	# `segments` pairs of vertices and a tip; the shader shapes it from its
-	# root and four random numbers (CUSTOM0, CUSTOM1). Positions here only
-	# give the mesh its box.
+func _blade_patch(seed_: int, total: int, count: int, segments: int) -> ArrayMesh:
+	# `total` blades rooted on a jittered grid over a 1.1 m square (patches
+	# stand 0.84 m apart, so they overlap and no seams show), of which the
+	# first `count` are made. A blade is `segments` pairs of vertices and a
+	# tip; the shader shapes it from its root and four random numbers
+	# (CUSTOM0, CUSTOM1). Positions here only give the mesh its box. The
+	# third number is the blade's rank, (b + random) / total, the order the
+	# shader thins them in: the same seed with a smaller `count` makes the
+	# same patch's first blades, so the levels of detail nest.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var verts := PackedVector3Array()
@@ -2592,7 +2599,7 @@ func _blade_patch(seed_: int, count: int, segments: int) -> ArrayMesh:
 	var c0 := PackedFloat32Array()
 	var c1 := PackedFloat32Array()
 	var idx := PackedInt32Array()
-	var n := ceili(sqrt(float(count)))
+	var n := ceili(sqrt(float(total)))
 	var order := range(n * n)
 	for i in range(order.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -2600,10 +2607,13 @@ func _blade_patch(seed_: int, count: int, segments: int) -> ArrayMesh:
 		order[i] = order[j]
 		order[j] = t
 	var size := 1.1
-	for b in count:
+	for b in total:
 		var cell: int = order[b]
 		var root := Vector3(((cell % n) + rng.randf()) / n - 0.5, 0.0, ((cell / n) + rng.randf()) / n - 0.5) * size
 		var h := [rng.randf(), rng.randf(), rng.randf(), rng.randf()]
+		if b >= count:
+			continue
+		h[2] = (b + h[2]) / total
 		var first := verts.size()
 		for s in segments + 1:
 			var t := float(s) / segments
@@ -2643,10 +2653,15 @@ func _blade_meshes() -> Array:
 		mat.set_shader_parameter("ground_grass", load(T + "grass_path_2_diff_2k.jpg"))
 		mat.set_shader_parameter("ground_soil", load(T + "forest_ground_04_diff_2k.jpg"))
 		_set_relief(mat)
-		mat.set_shader_parameter("lod_width", 1.0 if l == 0 else sqrt(float(BLADE_LODS[0][1]) / BLADE_LODS[l][1]) * 1.2)
+		mat.set_shader_parameter("lod0_end", BLADE_LODS[0][0])
+		mat.set_shader_parameter("lod1_end", BLADE_LODS[1][0])
+		mat.set_shader_parameter("share1", float(BLADE_LODS[1][1]) / BLADE_LODS[0][1])
+		mat.set_shader_parameter("share2", float(BLADE_LODS[2][1]) / BLADE_LODS[0][1])
+		# A cell switches by its centre; its farthest blade is this much nearer.
+		mat.set_shader_parameter("cell_reach", BLADE_CELL * 0.71)
 		var set_ := []
 		for v in BLADE_VARIANTS:
-			var mesh := _blade_patch(500 + l * 100 + v, BLADE_LODS[l][1], BLADE_LODS[l][2])
+			var mesh := _blade_patch(500 + v, BLADE_LODS[0][1], BLADE_LODS[l][1], BLADE_LODS[l][2])
 			mesh.surface_set_material(0, mat)
 			set_.append(mesh)
 		meshes.append(set_)

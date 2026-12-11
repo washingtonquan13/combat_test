@@ -63,11 +63,16 @@ float drift_field(vec2 xz) {
 	return smoothstep(0.3, 0.7, n);
 }
 
-// The colour drift across the valley, a multiplier near 1.
-vec3 ground_drift(vec2 xz) {
+// The colour drift across the valley, a multiplier near 1. `field` is
+// drift_field(xz), for a caller that has it already (the blades, per vertex).
+vec3 ground_drift_in(vec2 xz, float field) {
 	vec3 d = mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.25, 0.75, drift_slow(xz)));
-	d *= mix(vec3(0.84, 0.93, 0.96), vec3(1.14, 1.06, 0.9), drift_field(xz));
+	d *= mix(vec3(0.84, 0.93, 0.96), vec3(1.14, 1.06, 0.9), field);
 	return d * mix(0.86, 1.12, smoothstep(0.2, 0.8, drift_tone(xz)));
+}
+
+vec3 ground_drift(vec2 xz) {
+	return ground_drift_in(xz, drift_field(xz));
 }
 
 // The ground's grass layer graded green and dark: the shade at the roots.
@@ -83,13 +88,18 @@ vec3 grass_root(vec3 g) {
 // wind.
 // The three slow masks grass_top reads from the soil albedo: x brightness,
 // y dry patches (0-1), z lush against sunny.
-vec3 grass_masks(sampler2D soil, vec2 xz, float lod) {
+// `field` is drift_field(xz), as for ground_drift_in.
+vec3 grass_masks_in(sampler2D soil, vec2 xz, float lod, float field) {
 	// Dry patches: the soil's own, and more of them in the pale fields.
-	float seeded = smoothstep(0.45, 0.8, value_noise(xz / 6.3 + vec2(71.0, 13.0))) * drift_field(xz);
+	float seeded = smoothstep(0.45, 0.8, value_noise(xz / 6.3 + vec2(71.0, 13.0))) * field;
 	return vec3(
 		textureLod(soil, xz * 0.031, lod).g,
 		max(smoothstep(0.38, 0.62, textureLod(soil, xz * 0.013 + vec2(0.37, 0.71), lod).r), seeded),
 		textureLod(soil, xz * 0.019 + vec2(0.61, 0.13), lod).b);
+}
+
+vec3 grass_masks(sampler2D soil, vec2 xz, float lod) {
+	return grass_masks_in(soil, xz, lod, drift_field(xz));
 }
 
 // grass_top from masks already read, so one read can serve several tints.
