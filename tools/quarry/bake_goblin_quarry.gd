@@ -158,7 +158,8 @@ func _initialize() -> void:
 	_shape()
 	if dump >= 0:
 		_plan_trees()
-		_dump_heights(args[dump + 1])
+		var cell := args.find("--dump-cell")
+		_dump_heights(args[dump + 1], float(args[cell + 1]) if cell >= 0 else CELL)
 		quit(0)
 		return
 	for spot: Array in [["ramp top", RAMP_A], ["ramp foot", RAMP_B], ["camp", CAMP], ["ledge", Vector2(0, -57.5)],
@@ -661,29 +662,56 @@ func _bake_heights() -> void:
 			_hgrid[ix + iz * _nx] = _h(X0 + ix * CELL, Z0 + iz * CELL)
 
 
-func _dump_heights(path: String) -> void:
+func _dump_heights(path: String, cell: float) -> void:
 	# Little-endian: nx, nz (int32), x0, z0, cell (float32), then nx * nz
-	# heights, then nx * nz * 4 paint weights (rock, soil, grass, dirt).
+	# heights, then nx * nz * 4 paint weights (rock, soil, grass, dirt), then
+	# nx * nz * 2 wet UV (_wet: riverbed, damp bank). `--dump-cell <m>` samples
+	# the shape at another cell than the bake's (tools/quarry/build_terrain3d.gd
+	# imports a 0.25 m one); the paint still reads the slope over CELL either
+	# side, as the bake's own grid does.
+	var nx := int(round((X1 - X0) / cell)) + 1
+	var nz := int(round((Z1 - Z0) / cell)) + 1
+	var hs := _hgrid
+	var own := is_equal_approx(cell, CELL)
+	if not own:
+		hs = PackedFloat32Array()
+		hs.resize(nx * nz)
+		for iz in nz:
+			for ix in nx:
+				hs[ix + iz * nx] = _h(X0 + ix * cell, Z0 + iz * cell)
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_32(_nx)
-	f.store_32(_nz)
+	f.store_32(nx)
+	f.store_32(nz)
 	f.store_float(X0)
 	f.store_float(Z0)
-	f.store_float(CELL)
-	f.store_buffer(_hgrid.to_byte_array())
+	f.store_float(cell)
+	f.store_buffer(hs.to_byte_array())
 	var paint := PackedFloat32Array()
-	paint.resize(_nx * _nz * 4)
-	for iz in _nz:
-		for ix in _nx:
-			var c := _splat(X0 + ix * CELL, Z0 + iz * CELL, _grid_normal(ix, iz))
-			var i := (ix + iz * _nx) * 4
-			paint[i] = c.r
-			paint[i + 1] = c.g
-			paint[i + 2] = c.b
-			paint[i + 3] = c.a
+	paint.resize(nx * nz * 4)
+	var wet := PackedFloat32Array()
+	wet.resize(nx * nz * 2)
+	for iz in nz:
+		for ix in nx:
+			var x := X0 + ix * cell
+			var z := Z0 + iz * cell
+			var c: Color
+			if own:
+				c = _splat(x, z, _grid_normal(ix, iz))
+			else:
+				c = _splat(x, z, Vector3(_h(maxf(x - CELL, X0), z) - _h(minf(x + CELL, X1), z), 2.0 * CELL,
+					_h(x, maxf(z - CELL, Z0)) - _h(x, minf(z + CELL, Z1))).normalized())
+			var i := ix + iz * nx
+			paint[i * 4] = c.r
+			paint[i * 4 + 1] = c.g
+			paint[i * 4 + 2] = c.b
+			paint[i * 4 + 3] = c.a
+			var w := _wet(x, z, hs[i])
+			wet[i * 2] = w.x
+			wet[i * 2 + 1] = w.y
 	f.store_buffer(paint.to_byte_array())
+	f.store_buffer(wet.to_byte_array())
 	f.close()
-	print("heights dumped to %s" % path)
+	print("heights dumped to %s: %d x %d, cell %.2f" % [path, nx, nz, cell])
 
 
 func _hv(ix: int, iz: int) -> float:

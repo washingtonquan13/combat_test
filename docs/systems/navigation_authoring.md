@@ -22,6 +22,13 @@ What level geometry has to look like for `NavigationGrid` (gdextension/src/navig
 | HeightMapShape3D | as its triangles |
 | anything else (WorldBoundary, SeparationRay, a convex hull over 160 points, ...) | filled as its whole bounding box, with one warning per shape in the output |
 
+## Terrain3D ground (goblin quarry, 2026-12-11)
+The quarry ground is a Terrain3D node (`world/goblin_quarry/terrain3d/quarry_terrain3d.tscn`). Its region files are the source of truth for the ground's shape; `tools/quarry/build_terrain3d.gd --build <dump>` is only a one-off importer from the old bake (the bake writes the dump with `--dump-cell 0.25`). Owner: `quarry_terrain3d.gd`.
+- Terrain3D's own collision is off (`collision_mode = 0`). It puts its bodies on the physics server with no nodes, so this bake and sight (`sight_mask.gd`, which treats only StaticBody3D hits as occluders) would not see the ground.
+- Instead `quarry_terrain3d.gd` `build_collision()` builds, at load, a StaticBody3D `GroundBody` (layer 1) of square HeightMapShape3D tiles read from the region height maps, covering `collision_rect` exactly (about 0.2 s at load). Edit the ground in Terrain3D and the collider follows on the next load; nothing is baked into the scene.
+- Spacing is 0.25 m, Terrain3D's minimum (0.2 is silently clamped). The tiles are turned so Jolt splits each cell on the same diagonal the terrain draws: collider vs drawn p99 0.002 m, max 0.009 m.
+- `build_terrain3d.gd --check` verifies the collider against the region data, the swap wiring and file sizes, without the dump.
+
 ## Closed and open meshes
 Triangle shapes are rasterized as shells: faces flatter than walkable become ground, steeper faces mark the cells they pass through. What lies inside a shell is decided by one rule, below, so a mesh does not need to be closed to be solid underneath. But a mesh that is open (a missing face, a hole, a gap between pieces wider than a cell) is open in the grid too: the outside flows in through the gap and the space inside stays walkable air. Close meshes that are meant to be solid, or overlap the pieces.
 

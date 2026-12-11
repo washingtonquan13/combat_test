@@ -1,36 +1,39 @@
 extends SceneTree
 
-# Builds the quarry's ground as Terrain3D data, from the bake's own height and
-# paint grid (tools/quarry/bake_goblin_quarry.gd `-- --dump-heights <file>`).
-# Nothing in the game reads it yet.
+# The quarry's ground is Terrain3D data: the region files under
+# world/goblin_quarry/terrain3d/ (terrain3d_*.res) hold its heights and paint,
+# and Terrain3D's editor tools edit them. Nothing at game time reads the bake.
 #
+#   godot --path . --headless -s tools/quarry/build_terrain3d.gd -- --check
+#   godot --path . -s tools/quarry/build_terrain3d.gd -- --stills <out_dir>
 #   godot --path . --headless -s tools/quarry/build_terrain3d.gd -- --build <dump>
-#   godot --path . --headless -s tools/quarry/build_terrain3d.gd -- --check <dump>
-#   godot --path . -s tools/quarry/build_terrain3d.gd -- --stills <dump> <out_dir>
 #
-# --build writes everything under world/goblin_quarry/terrain3d/ from nothing:
-# the region files, five packed ground textures, the assets and material
-# resources, the collision shape, and quarry_terrain3d.tscn (the Terrain3D node
-# and its GroundBody). --check loads that scene and measures its heights and its
-# collider against the dump.
+# --check loads quarry_terrain3d.tscn and checks the data and what is built
+# from it at load (quarry_terrain3d.gd): the collider against the drawn
+# surface, the quarry scene's swap to this ground, the files' sizes.
+# --stills (windowed, Forward+) renders the old baked ground (terrain.scn)
+# and this one from the same cameras.
 #
-# Collision: Terrain3D's own is off. It builds its bodies on the physics server,
-# not as nodes, so the nav grid (collect_static_shapes: StaticBody3D nodes
-# only) would not see them. GroundBody is a StaticBody3D (layer 1, which clicks
-# ray against) with one ConcavePolygonShape3D over the old collision's rect,
-# the dump's grid split on each cell's (ix, iz)-(ix+1, iz+1) diagonal: the
-# diagonal Terrain3D draws its LOD 0 mesh on (measured), so feet and clicks
-# land on the ground that's seen. The old ground split the other diagonal; a
-# HeightMapShape3D under Jolt does too, and the nav grid reads one the drawn
-# way, so a height map would part from both the drawing and the nav grid. --stills (windowed, Forward+)
-# renders the old baked ground and the new one from the same cameras, then
-# times each alone (GPU time of the view, after a warm-up).
+# --build is the one-off importer that made the data, kept to redo it from
+# scratch: it OVERWRITES the region files (and any editing done on them) with
+# the bake's shape, from tools/quarry/bake_goblin_quarry.gd
+# `-- --dump-heights <file> --dump-cell 0.25`. It writes the region files, five
+# packed ground textures, the assets and material resources and
+# quarry_terrain3d.tscn, then checks the data against the dump.
+#
+# Spacing 0.25 m (Terrain3D 1.0.2's finest): the bake's shape (_h) sampled
+# finer than its own 0.4 m cell. At 0.4 m, steep rock drew a sawtooth along
+# its skylines and feet (each cell's triangle pair folding across the face);
+# sampled finer, the folds are smaller and closer together.
+#
+# Collision: see quarry_terrain3d.gd (height map tiles built from the data on
+# load, Terrain3D's own collision off).
 #
 # The material runs quarry_t3d_ground.gdshader (a shader override: Terrain3D's
 # generated shader with the old ground's colour treatment). Its inputs that the
 # old ground also has are copied from the old ground's material in terrain.scn,
 # so they stay the bake's. The colour map is data, not colour (see the shader):
-# R grass paint, G/B the old ground's wet UV, A the dirt paint blurred. The
+# R grass paint, G/B wet UV (the bake's _wet), A the dirt paint blurred. The
 # control map is built from the paint after the old shader's wash/fill shift.
 #
 # Terrain3D 1.0.2 has no height-blending switch: its shader always weighs the
@@ -39,8 +42,8 @@ extends SceneTree
 const DIR := "res://world/goblin_quarry/terrain3d/"
 const TEX_DIR := DIR + "textures/"
 const SCENE := DIR + "quarry_terrain3d.tscn"
-# Hands the Terrain3D node the viewport's camera when that changes.
-const CAM_SCRIPT := DIR + "quarry_terrain3d.gd"
+# Hands the Terrain3D node the viewport's camera; builds the collider.
+const NODE_SCRIPT := DIR + "quarry_terrain3d.gd"
 # The quarry, which draws and collides with this ground in place of the
 # bake's (terrain.scn's Ground hidden, its GroundBody off; see _check_swap).
 const QUARRY := "res://world/goblin_quarry.tscn"
@@ -51,12 +54,12 @@ const ENV := "res://world/goblin_quarry/quarry_environment.tres"
 const SRC := "res://assets/level/quarry/textures/"
 const BED_SRC := "res://assets/level/forest/textures/"
 const SHADER := DIR + "quarry_t3d_ground.gdshader"
-const COLLISION := DIR + "quarry_t3d_collision.res"
-# The old collision's rect (bake_goblin_quarry.gd CX0..CX1, CZ0..CZ1).
-const COL_RECT := Rect2(-52.0, -100.0, 162.0, 172.0)
 
-const SPACING := 0.4
+const SPACING := 0.25
 const REGION := 256
+# Terrain3D's mesh_size: LOD 0 (0.25 m) reaches about 2 * MESH_SIZE * SPACING
+# from the camera before it morphs to LOD 1.
+const MESH_SIZE := 48
 
 # The bake's paint order (rock, soil, grass, dirt) is the texture id order;
 # id 4 is the riverbed, shown by the wet UV, never painted. Tiles per metre
@@ -91,15 +94,17 @@ const SHARED_PARAMS := {
 # through grass and rock.
 const T3D_PARAMS := {"blend_sharpness": 0.8}
 # How far the path's "core" (colour map A) reaches in: the dirt paint box
-# blurred twice by this many cells each side.
-const CORE_BLUR := 3
+# blurred twice by this many metres each side.
+const CORE_BLUR_M := 1.2
 
-# Stills: a spot where soil, grass and dirt paint all meet (picked from the
-# dump), seen as the quarry camera sees it: looking toward -Z, focus 1 m over
-# the ground, pitch from crpg_camera.gd (65 at 25 m, 35.25 at 8 m). Then a
-# steep rock face, found in the paint (see _rock_shot).
+# Stills: a spot where soil, grass and dirt paint all meet, seen as the quarry
+# camera sees it: looking toward -Z, focus 1 m over the ground, pitch from
+# crpg_camera.gd (65 at 25 m, 35.25 at 8 m). Then a steep rock face (m4's
+# camera) and the cliff top behind it, close.
 const SPOT := Vector2(65.6, 22.4)
 const SHOTS := [["25", 25.0, 65.0], ["8", 8.0, 35.25]]
+const ROCK_CAM := Vector3(76.21589, 6.777644, 22.40775)
+const ROCK_AT := Vector3(81.6, 3.777644, 32.0)
 const SIZE := Vector2i(1920, 1080)
 const BENCH_WARM := 3.0
 const BENCH_TIME := 4.0
@@ -111,6 +116,7 @@ var z0 := 0.0
 var cell := 0.0
 var heights := PackedFloat32Array()
 var paint := PackedFloat32Array()
+var wet := PackedFloat32Array()
 # The paint after the old shader's wash/fill shift: what the control map holds.
 var cpaint := PackedFloat32Array()
 var old_params := {}
@@ -122,25 +128,20 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() < 2:
-		push_error("usage: -- --build|--check|--stills <dump> [out_dir]")
-		quit(1)
-		return
-	if not _read_dump(args[1]) or not _read_old_ground():
-		quit(1)
-		return
 	var ok := false
-	match args[0]:
+	match args[0] if args.size() > 0 else "":
 		"--build":
-			ok = await _build()
+			ok = args.size() > 1 and _read_dump(args[1]) and _read_old_ground() and await _build()
 		"--check":
 			ok = await _check()
 		"--stills":
-			ok = await _stills(args[2] if args.size() > 2 else "res://reports/terrain3d/m2")
+			ok = await _stills(args[1] if args.size() > 1 else "res://reports/terrain3d/stills")
 		_:
-			push_error("unknown mode %s" % args[0])
+			push_error("usage: -- --check | --stills [out_dir] | --build <dump>")
 	quit(0 if ok else 1)
 
+
+# ------------------------------------------------------------------ import
 
 func _read_dump(path: String) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -154,12 +155,13 @@ func _read_dump(path: String) -> bool:
 	cell = f.get_float()
 	heights = f.get_buffer(nx * nz * 4).to_float32_array()
 	paint = f.get_buffer(nx * nz * 16).to_float32_array()
-	if heights.size() != nx * nz or paint.size() != nx * nz * 4:
-		push_error("dump is short")
+	wet = f.get_buffer(nx * nz * 8).to_float32_array()
+	if heights.size() != nx * nz or paint.size() != nx * nz * 4 or wet.size() != nx * nz * 2:
+		push_error("dump is short (an old one, without the wet UV?)")
 		return false
 	# Every sample must land on a Terrain3D vertex.
 	if not is_equal_approx(cell, SPACING) or absf(x0 / SPACING - roundf(x0 / SPACING)) > 1e-4 or absf(z0 / SPACING - roundf(z0 / SPACING)) > 1e-4:
-		push_error("grid (%f, %f, %f) is not on the %.2f m vertex grid" % [x0, z0, cell, SPACING])
+		push_error("grid (%f, %f, %f) is not on the %.2f m vertex grid: dump with --dump-cell %.2f" % [x0, z0, cell, SPACING, SPACING])
 		return false
 	print("dump: %d x %d from (%.1f, %.1f), cell %.2f" % [nx, nz, x0, z0, cell])
 	return true
@@ -169,12 +171,10 @@ func _h(ix: int, iz: int) -> float:
 	return heights[clampi(ix, 0, nx - 1) + clampi(iz, 0, nz - 1) * nx]
 
 
-var wet := PackedVector2Array()
-
-
 func _read_old_ground() -> bool:
-	# The old ground's material (shared inputs) and its vertices' UV (wet.x
-	# riverbed, wet.y damp bank), which the dump doesn't carry.
+	# The old ground's material (the shared inputs) and the wash/fill shift
+	# its shader puts on the paint, from the masks at each sample (bilinear
+	# on texel centres, as the GPU reads it).
 	var old: Node = (load(OLD_TERRAIN) as PackedScene).instantiate()
 	var ground := old.get_node_or_null("Ground")
 	var tiles: Array = ground.find_children("*", "MeshInstance3D", true, false) if ground else []
@@ -187,22 +187,7 @@ func _read_old_ground() -> bool:
 		var v: Variant = mat.get_shader_parameter(k)
 		if v != null:
 			old_params[SHARED_PARAMS[k]] = v
-	wet.resize(nx * nz)
-	var seen := 0
-	for mi: MeshInstance3D in tiles:
-		var arrays := mi.mesh.surface_get_arrays(0)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		for j in verts.size():
-			var w := mi.transform * verts[j]
-			var ix := roundi((w.x - x0) / cell)
-			var iz := roundi((w.z - z0) / cell)
-			if ix >= 0 and iz >= 0 and ix < nx and iz < nz:
-				wet[ix + iz * nx] = uvs[j]
-				seen += 1
 	old.free()
-	# The wash/fill shift, from the masks at each sample (bilinear on texel
-	# centres, as the GPU reads it).
 	var masks_tex: Texture2D = old_params.get("terrain_masks")
 	var rect: Vector4 = old_params.get("relief_rect", Vector4(0, 0, 1, 1))
 	var shape_paint: float = old_params.get("shape_paint", 0.0)
@@ -228,11 +213,9 @@ func _read_old_ground() -> bool:
 			var g := paint[i * 4 + 2]
 			cpaint[i * 4 + 3] += wash * 0.45 * (1.0 - g)
 			cpaint[i * 4 + 1] += fill * 0.45 * (1.0 - g)
-	print("old ground: %d params, wet UV at %d vertices, masks %d x %d" % [old_params.size(), seen, mw, mh])
+	print("old ground: %d params, masks %d x %d" % [old_params.size(), mw, mh])
 	return true
 
-
-# ------------------------------------------------------------------ build
 
 func _build() -> bool:
 	var t0 := Time.get_ticks_msec()
@@ -290,33 +273,23 @@ func _build() -> bool:
 	cam.queue_free()
 	await process_frame
 
-	# The scene: one Terrain3D node pointing at the saved data and resources.
+	# The scene: one Terrain3D node pointing at the saved data and resources,
+	# and the empty GroundBody its script fills at load.
 	var node := Terrain3D.new()
 	node.name = "QuarryTerrain3D"
 	node.vertex_spacing = SPACING
 	if node.region_size != REGION:
 		node.change_region_size(REGION)
+	node.mesh_size = MESH_SIZE
 	node.material = load(MATERIAL)
 	node.assets = load(ASSETS)
 	node.data_directory = DIR.trim_suffix("/")
 	node.collision_mode = 0  # DISABLED: GroundBody collides instead
-	node.set_script(load(CAM_SCRIPT))
-	var shape := _collision_shape()
-	if ResourceSaver.save(shape, COLLISION, ResourceSaver.FLAG_COMPRESS) != OK:
-		push_error("can't save %s" % COLLISION)
-		node.free()
-		return false
-	shape = load(COLLISION)
+	node.set_script(load(NODE_SCRIPT))
 	var body := StaticBody3D.new()
 	body.name = "GroundBody"
-	var col := CollisionShape3D.new()
-	col.name = "Collision"
-	col.shape = shape
-	body.add_child(col)
 	node.add_child(body)
 	body.owner = node
-	col.owner = node
-	print("build: collision %d triangles, %s" % [shape.get_faces().size() / 3, COLLISION])
 	var packed := PackedScene.new()
 	packed.pack(node)
 	var err := ResourceSaver.save(packed, SCENE)
@@ -324,42 +297,51 @@ func _build() -> bool:
 	if err != OK:
 		push_error("can't save %s: %d" % [SCENE, err])
 		return false
-	print("build: done in %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
-	return true
+	print("build: wrote in %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	return await _verify_import()
 
 
-func _col_range() -> Rect2i:
-	# Grid points of COL_RECT (it lies on the grid).
-	var ix0 := roundi((COL_RECT.position.x - x0) / cell)
-	var iz0 := roundi((COL_RECT.position.y - z0) / cell)
-	var ix1 := roundi((COL_RECT.end.x - x0) / cell)
-	var iz1 := roundi((COL_RECT.end.y - z0) / cell)
-	return Rect2i(ix0, iz0, ix1 - ix0, iz1 - iz0)
-
-
-func _collision_shape() -> ConcavePolygonShape3D:
-	# Each cell split on (ix, iz)-(ix+1, iz+1), as Terrain3D draws it; wound
-	# as the old ground's (up-facing).
-	var r := _col_range()
-	var faces := PackedVector3Array()
-	faces.resize(r.size.x * r.size.y * 6)
-	var k := 0
-	for iz in range(r.position.y, r.end.y):
-		for ix in range(r.position.x, r.end.x):
-			var a := Vector3(x0 + ix * cell, _h(ix, iz), z0 + iz * cell)
-			var b := Vector3(x0 + (ix + 1) * cell, _h(ix + 1, iz), z0 + iz * cell)
-			var c := Vector3(x0 + ix * cell, _h(ix, iz + 1), z0 + (iz + 1) * cell)
-			var d := Vector3(x0 + (ix + 1) * cell, _h(ix + 1, iz + 1), z0 + (iz + 1) * cell)
-			faces[k] = a
-			faces[k + 1] = b
-			faces[k + 2] = d
-			faces[k + 3] = a
-			faces[k + 4] = d
-			faces[k + 5] = c
-			k += 6
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	return shape
+func _verify_import() -> bool:
+	# The saved data, loaded back, against the dump: every height exact, the
+	# paint and colour at a spread of samples.
+	var t: Terrain3D = (load(SCENE) as PackedScene).instantiate()
+	root.add_child(t)
+	await process_frame
+	var data := t.data
+	var worst := 0.0
+	var nan := 0
+	for iz in nz:
+		for ix in nx:
+			var v := data.get_height(Vector3(x0 + ix * cell, 0.0, z0 + iz * cell))
+			if is_nan(v):
+				nan += 1
+			else:
+				worst = maxf(worst, absf(v - heights[ix + iz * nx]))
+	var bad := 0
+	var n := 0
+	for iz in range(0, nz, 7):
+		for ix in range(0, nx, 7):
+			var want := _control(ix + iz * nx)
+			var p := Vector3(x0 + ix * cell, 0.0, z0 + iz * cell)
+			n += 1
+			if data.get_control_base_id(p) != Terrain3DUtil.get_base(want) or data.get_control_overlay_id(p) != Terrain3DUtil.get_overlay(want) or absi(roundi(data.get_control_blend(p) * 255.0) - Terrain3DUtil.get_blend(want)) > 1:
+				bad += 1
+	# The colour map read from the region images (get_color returns alpha 1).
+	var cols := _colour_data()
+	var cworst := 0.0
+	for iz in range(3, nz, 53):
+		for ix in range(5, nx, 47):
+			var i := ix + iz * nx
+			var p := Vector3(x0 + ix * cell, 0.0, z0 + iz * cell)
+			var reg := data.get_regionp(p)
+			var lp := Vector2i(roundi(p.x / SPACING), roundi(p.z / SPACING)) - reg.location * REGION
+			var got := reg.color_map.get_pixelv(lp)
+			for k in 4:
+				cworst = maxf(cworst, absf(got[k] * 255.0 - cols[i * 4 + k]))
+	print("build: loaded back: %d heights, max |error| %.6f m, NaN %d; control at %d samples, %d differ; colour max error %.1f / 255" % [
+		nx * nz, worst, nan, n, bad, cworst])
+	t.queue_free()
+	return worst < 1e-4 and nan == 0 and bad == 0 and cworst <= 1.0
 
 
 func _clear_regions() -> void:
@@ -419,37 +401,41 @@ func _colour_data() -> PackedByteArray:
 	core.resize(nx * nz)
 	for i in nx * nz:
 		core[i] = paint[i * 4 + 3]
+	var r := roundi(CORE_BLUR_M / cell)
 	for pass_i in 2:
-		core = _box(core, CORE_BLUR)
+		core = _box(core, r)
 	var out := PackedByteArray()
 	out.resize(nx * nz * 4)
 	for i in nx * nz:
 		out[i * 4] = clampi(roundi(paint[i * 4 + 2] * 255.0), 0, 255)
-		out[i * 4 + 1] = clampi(roundi(wet[i].x * 255.0), 0, 255)
-		out[i * 4 + 2] = clampi(roundi(wet[i].y * 255.0), 0, 255)
+		out[i * 4 + 1] = clampi(roundi(wet[i * 2] * 255.0), 0, 255)
+		out[i * 4 + 2] = clampi(roundi(wet[i * 2 + 1] * 255.0), 0, 255)
 		out[i * 4 + 3] = clampi(roundi(core[i] * 255.0), 0, 255)
 	return out
 
 
 func _box(src: PackedFloat32Array, r: int) -> PackedFloat32Array:
-	# Separable box blur over the grid, edges clamped.
+	# Separable box blur over the grid, edges clamped, as running sums.
+	var n := 2 * r + 1
 	var tmp := PackedFloat32Array()
 	tmp.resize(nx * nz)
-	var n := 2 * r + 1
 	for iz in nz:
+		var row := iz * nx
+		var s := 0.0
+		for k in range(-r, r + 1):
+			s += src[clampi(k, 0, nx - 1) + row]
 		for ix in nx:
-			var s := 0.0
-			for k in range(-r, r + 1):
-				s += src[clampi(ix + k, 0, nx - 1) + iz * nx]
-			tmp[ix + iz * nx] = s / n
+			tmp[ix + row] = s / n
+			s += src[mini(ix + r + 1, nx - 1) + row] - src[maxi(ix - r, 0) + row]
 	var out := PackedFloat32Array()
 	out.resize(nx * nz)
-	for iz in nz:
-		for ix in nx:
-			var s := 0.0
-			for k in range(-r, r + 1):
-				s += tmp[ix + clampi(iz + k, 0, nz - 1) * nx]
+	for ix in nx:
+		var s := 0.0
+		for k in range(-r, r + 1):
+			s += tmp[ix + clampi(k, 0, nz - 1) * nx]
+		for iz in nz:
 			out[ix + iz * nx] = s / n
+			s += tmp[ix + mini(iz + r + 1, nz - 1) * nx] - tmp[ix + maxi(iz - r, 0) * nx]
 	return out
 
 
@@ -568,35 +554,50 @@ func _save_texture(img: Image, path: String, srgb: bool) -> bool:
 
 
 # ------------------------------------------------------------------ check
+# From the Terrain3D data alone: no dump, no bake.
 
-func _drawn_y(x: float, z: float) -> float:
-	# Terrain3D's drawn (LOD 0) height: each cell split on (ix, iz)-(ix+1, iz+1).
-	var fx := (x - x0) / cell
-	var fz := (z - z0) / cell
-	var ix := clampi(int(floor(fx)), 0, nx - 2)
-	var iz := clampi(int(floor(fz)), 0, nz - 2)
+# Vertex heights over the collider's rect (and a ring round it), read from the
+# region images: _vh(ix, iz) is vertex (ix, iz) in world vertex units.
+var vgx := 0
+var vgz := 0
+var vgn := 0
+var vgm := 0
+var vgrid := PackedFloat32Array()
+
+
+func _vh(ix: int, iz: int) -> float:
+	return vgrid[clampi(ix - vgx, 0, vgn - 1) + clampi(iz - vgz, 0, vgm - 1) * vgn]
+
+
+func _drawn_y(x: float, z: float, s: float) -> float:
+	# The drawn (LOD 0) height: Terrain3D splits each cell on
+	# (ix, iz)-(ix+1, iz+1).
+	var fx := x / s
+	var fz := z / s
+	var ix := floori(fx)
+	var iz := floori(fz)
 	fx -= ix
 	fz -= iz
-	var ha := _h(ix, iz)
-	var hd := _h(ix + 1, iz + 1)
+	var ha := _vh(ix, iz)
+	var hd := _vh(ix + 1, iz + 1)
 	if fx >= fz:
-		return ha + (_h(ix + 1, iz) - ha) * fx + (hd - _h(ix + 1, iz)) * fz
-	return ha + (_h(ix, iz + 1) - ha) * fz + (hd - _h(ix, iz + 1)) * fx
+		return ha + (_vh(ix + 1, iz) - ha) * fx + (hd - _vh(ix + 1, iz)) * fz
+	return ha + (_vh(ix, iz + 1) - ha) * fz + (hd - _vh(ix, iz + 1)) * fx
 
 
-func _gy(x: float, z: float) -> float:
-	# The old ground's height: each cell split on (ix+1, iz)-(ix, iz+1), as
-	# the bake's _gy.
-	var fx := (x - x0) / cell
-	var fz := (z - z0) / cell
-	var ix := clampi(int(floor(fx)), 0, nx - 2)
-	var iz := clampi(int(floor(fz)), 0, nz - 2)
+func _anti_y(x: float, z: float, s: float) -> float:
+	# The same vertices split on (ix+1, iz)-(ix, iz+1): how the nav grid
+	# (build_tri_shape) triangulates a turned height map tile.
+	var fx := x / s
+	var fz := z / s
+	var ix := floori(fx)
+	var iz := floori(fz)
 	fx -= ix
 	fz -= iz
-	var ha := _h(ix, iz)
-	var hb := _h(ix + 1, iz)
-	var hc := _h(ix, iz + 1)
-	var hd := _h(ix + 1, iz + 1)
+	var ha := _vh(ix, iz)
+	var hb := _vh(ix + 1, iz)
+	var hc := _vh(ix, iz + 1)
+	var hd := _vh(ix + 1, iz + 1)
 	if fx + fz <= 1.0:
 		return ha + (hb - ha) * fx + (hc - ha) * fz
 	return hd + (hc - hd) * (1.0 - fx) + (hb - hd) * (1.0 - fz)
@@ -607,85 +608,41 @@ func _check() -> bool:
 	var t: Terrain3D = (load(SCENE) as PackedScene).instantiate()
 	var cam := Camera3D.new()
 	root.add_child(cam)
-	root.add_child(t)
+	var tb := Time.get_ticks_usec()
+	root.add_child(t)  # builds the collider (quarry_terrain3d.gd _enter_tree)
+	var load_ms := (Time.get_ticks_usec() - tb) / 1000.0
 	t.set_camera(cam)
 	await process_frame
 	await process_frame
 	var data := t.data
-	print("check: Terrain3D %s, %d regions %s, spacing %.2f, region size %d, collision mode %d" % [
-		t.get_version(), data.get_region_count(), str(data.get_region_locations()), t.vertex_spacing, t.region_size, t.collision_mode])
+	var s := t.vertex_spacing
+	print("check: Terrain3D %s, %d regions %s, spacing %.2f, region size %d, mesh size %d, collision mode %d, script %s" % [
+		t.get_version(), data.get_region_count(), str(data.get_region_locations()), s, t.region_size, t.mesh_size,
+		t.collision_mode, t.get_script().resource_path if t.get_script() else "none"])
 
-	# Every grid sample: should be exact.
-	var worst := 0.0
-	var worst_at := Vector2.ZERO
+	# Every height in every region: no NaN (a hole), and the range.
 	var nan := 0
-	for iz in nz:
-		for ix in nx:
-			var x := x0 + ix * cell
-			var z := z0 + iz * cell
-			var v := data.get_height(Vector3(x, 0.0, z))
+	var lo := INF
+	var hi := -INF
+	for loc: Vector2i in data.get_region_locations():
+		for v in data.get_region(loc).height_map.get_data().to_float32_array():
 			if is_nan(v):
 				nan += 1
-				continue
-			var e := absf(v - heights[ix + iz * nx])
-			if e > worst:
-				worst = e
-				worst_at = Vector2(x, z)
-	print("check: grid samples %d, max |error| %.6f m at %s, NaN %d" % [nx * nz, worst, worst_at, nan])
+			else:
+				lo = minf(lo, v)
+				hi = maxf(hi, v)
+	print("check: heights %.2f .. %.2f m, %d NaN" % [lo, hi, nan])
 
-	# Off the samples, against the old triangles: every cell centre, then
-	# random points.
-	var errs := PackedFloat32Array()
-	for iz in nz - 1:
-		for ix in nx - 1:
-			var x := x0 + (ix + 0.5) * cell
-			var z := z0 + (iz + 0.5) * cell
-			errs.append(absf(data.get_height(Vector3(x, 0.0, z)) - _gy(x, z)))
-	_report("cell centres", errs)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	errs = PackedFloat32Array()
-	for i in 200000:
-		var x := rng.randf_range(x0, x0 + (nx - 1) * cell)
-		var z := rng.randf_range(z0, z0 + (nz - 1) * cell)
-		errs.append(absf(data.get_height(Vector3(x, 0.0, z)) - _gy(x, z)))
-	_report("random points", errs)
+	var rect: Rect2 = t.collision_rect
+	vgx = floori(rect.position.x / s) - 2
+	vgz = floori(rect.position.y / s) - 2
+	vgn = ceili(rect.end.x / s) + 3 - vgx
+	vgm = ceili(rect.end.y / s) + 3 - vgz
+	vgrid = t._heights(vgx, vgz, maxi(vgn, vgm)).get_data().to_float32_array()
+	vgn = maxi(vgn, vgm)
+	vgm = vgn
 
-	# The paint: base and overlay ids at a spread of samples.
-	var bad := 0
-	var n := 0
-	for iz in range(0, nz, 7):
-		for ix in range(0, nx, 7):
-			var i := ix + iz * nx
-			var want := _control(i)
-			var p := Vector3(x0 + ix * cell, 0.0, z0 + iz * cell)
-			n += 1
-			if data.get_control_base_id(p) != Terrain3DUtil.get_base(want) or data.get_control_overlay_id(p) != Terrain3DUtil.get_overlay(want) or absi(roundi(data.get_control_blend(p) * 255.0) - Terrain3DUtil.get_blend(want)) > 1:
-				bad += 1
-	print("check: control at %d samples, %d differ" % [n, bad])
-
-	# The colour map (data): a few samples against what was written, read
-	# from the region images (get_color returns alpha 1).
-	var cols := _colour_data()
-	var cworst := 0.0
-	for iz in range(3, nz, 53):
-		for ix in range(5, nx, 47):
-			var i := ix + iz * nx
-			var p := Vector3(x0 + ix * cell, 0.0, z0 + iz * cell)
-			var reg := data.get_regionp(p)
-			var lp := Vector2i(roundi(p.x / SPACING), roundi(p.z / SPACING)) - reg.location * REGION
-			var got := reg.color_map.get_pixelv(lp)
-			for k in 4:
-				cworst = maxf(cworst, absf(got[k] * 255.0 - cols[i * 4 + k]))
-	print("check: colour map max error %.1f / 255" % cworst)
-	var m := t.material
-	print("check: material override %s (on %s), blend_depth %s, relief_rect %s, script %s" % [
-		m.shader_override.resource_path if m.shader_override else "none", m.shader_override_enabled,
-		m.shader_override.get_shader_uniform_list().filter(func(u): return u.name == "blend_depth").size() == 1 if m.shader_override else false,
-		m._get_shader_parameters().get("relief_rect"), t.get_script().resource_path if t.get_script() else "none"])
-
-	var col_ok := await _check_collision(t)
-	_check_old_ground()
+	var col_ok := await _check_collision(t, load_ms)
 	var swap_ok := _check_swap()
 
 	var total := 0
@@ -694,9 +651,13 @@ func _check() -> bool:
 		for f in DirAccess.get_files_at(d):
 			total += FileAccess.get_file_as_bytes(d + f).size()
 			files += 1
-	print("check: %d files under %s, %.1f MB" % [files, DIR, total / 1048576.0])
+	var regions := 0
+	for f in DirAccess.get_files_at(DIR):
+		if f.begins_with("terrain3d") and f.ends_with(".res"):
+			regions += FileAccess.get_file_as_bytes(DIR + f).size()
+	print("check: %d files under %s, %.1f MB (region files %.1f MB)" % [files, DIR, total / 1048576.0, regions / 1048576.0])
 	print("check: display server %s, done in %.1f s" % [DisplayServer.get_name(), (Time.get_ticks_msec() - t0) / 1000.0])
-	return worst < 1e-4 and nan == 0 and bad == 0 and col_ok and swap_ok and t.get_script() != null
+	return nan == 0 and col_ok and swap_ok and t.get_script() != null and t.collision_mode == 0
 
 
 func _check_swap() -> bool:
@@ -725,95 +686,81 @@ func _check_swap() -> bool:
 	return ok
 
 
-func _check_collision(t: Terrain3D) -> bool:
-	# GroundBody: Terrain3D's own collision off, one body on layer 1 holding
-	# the shape, every vertex on the dump, every triangle on the drawn
-	# diagonal; then rays (mask 1, as clicks) against the drawn and old heights.
+func _check_collision(t: Terrain3D, load_ms: float) -> bool:
+	# GroundBody as quarry_terrain3d.gd built it at load: layer 1, square
+	# height map tiles covering the rect, every sample (through its tile's
+	# transform) on the vertex the data holds there; then rays (mask 1, as
+	# clicks) against the drawn surface.
+	var s := t.vertex_spacing
 	var body := t.get_node_or_null("GroundBody") as StaticBody3D
-	var col := t.get_node_or_null("GroundBody/Collision") as CollisionShape3D
-	if body == null or col == null or not (col.shape is ConcavePolygonShape3D):
+	if body == null or body.get_child_count() == 0:
 		print("check: collider missing")
 		return false
-	var faces: PackedVector3Array = (col.shape as ConcavePolygonShape3D).get_faces()
-	var r := _col_range()
-	var vworst := 0.0
-	var diag_bad := 0
-	for i in range(0, faces.size(), 3):
-		for k in 3:
-			var v := col.global_transform * faces[i + k]
-			vworst = maxf(vworst, absf(v.y - _h(roundi((v.x - x0) / cell), roundi((v.z - z0) / cell))))
-		# The middle of the cell's diagonal is the middle of an edge of both
-		# triangles; a triangle's centroid tells which side it is.
-		var m := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
-		if absf(m.y - _drawn_y(m.x, m.z)) > 1e-4:
-			diag_bad += 1
-	var tris := faces.size() / 3
-	print("check: collider layer %d, Terrain3D collision mode %d, %d triangles (want %d), vertices vs dump max %.6f m, %d off the drawn diagonal" % [
-		body.collision_layer, t.collision_mode, tris, r.size.x * r.size.y * 2, vworst, diag_bad])
+	var tiles := 0
+	var samples := 0
+	var worst := 0.0
+	var off := 0
+	var cover := Rect2()
+	for c in body.get_children():
+		var col := c as CollisionShape3D
+		var hm := col.shape as HeightMapShape3D if col else null
+		if hm == null or hm.map_width != hm.map_depth:
+			print("check: %s is not a square height map" % c.name)
+			return false
+		tiles += 1
+		var w := hm.map_width
+		var md := hm.map_data
+		for j in w:
+			for i in w:
+				var p := col.transform * Vector3(i - (w - 1) * 0.5, md[i + j * w], j - (w - 1) * 0.5)
+				var fx := p.x / s
+				var fz := p.z / s
+				if absf(fx - roundf(fx)) > 1e-3 or absf(fz - roundf(fz)) > 1e-3:
+					off += 1
+					continue
+				worst = maxf(worst, absf(p.y - _vh(roundi(fx), roundi(fz))))
+				samples += 1
+		var a := col.transform * Vector3(-(w - 1) * 0.5, 0, -(w - 1) * 0.5)
+		var b := col.transform * Vector3((w - 1) * 0.5, 0, (w - 1) * 0.5)
+		var r := Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), (Vector2(a.x, a.z) - Vector2(b.x, b.z)).abs())
+		cover = r if cover.size == Vector2.ZERO else cover.merge(r)
+	var tb := Time.get_ticks_usec()
+	t.build_collision()
+	var rebuild_ms := (Time.get_ticks_usec() - tb) / 1000.0
+	print("check: collider layer %d, %d tiles, %d samples, max |sample - data| %.6f m, %d off the vertex grid, covers %s (rect %s); load %.0f ms, rebuild %.0f ms" % [
+		body.collision_layer, tiles, samples, worst, off, cover, t.collision_rect, load_ms, rebuild_ms])
 	for i in 3:
 		await physics_frame
 	var space := t.get_world_3d().direct_space_state
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13
 	var drawn := PackedFloat32Array()
-	var old := PackedFloat32Array()
+	var nav := PackedFloat32Array()
+	var rect: Rect2 = t.collision_rect
 	var miss := 0
 	for i in 50000:
-		var x := rng.randf_range(COL_RECT.position.x, COL_RECT.end.x)
-		var z := rng.randf_range(COL_RECT.position.y, COL_RECT.end.y)
+		var x := rng.randf_range(rect.position.x, rect.end.x)
+		var z := rng.randf_range(rect.position.y, rect.end.y)
 		var q := PhysicsRayQueryParameters3D.create(Vector3(x, 300.0, z), Vector3(x, -300.0, z), 1)
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			miss += 1
 			continue
-		drawn.append(absf(hit.position.y - _drawn_y(x, z)))
-		old.append(absf(hit.position.y - _gy(x, z)))
+		var d := _drawn_y(x, z, s)
+		drawn.append(absf(hit.position.y - d))
+		nav.append(absf(_anti_y(x, z, s) - d))
 	print("check: collider rays %d, %d missed" % [drawn.size() + miss, miss])
-	_gap("collider vs drawn", drawn)
-	_gap("collider vs old ground", old)
+	_gap("collider (Jolt) vs drawn", drawn)
+	_gap("nav grid's triangles vs drawn", nav)
 	drawn.sort()
-	return body.collision_layer & 1 != 0 and t.collision_mode == 0 and tris == r.size.x * r.size.y * 2 \
-		and vworst < 1e-4 and diag_bad == 0 and miss == 0 and drawn[-1] < 0.01
+	return body.collision_layer & 1 != 0 and worst < 1e-4 and off == 0 and cover.is_equal_approx(rect) \
+		and miss == 0 and drawn[-1] < 0.01
 
 
 func _gap(what: String, errs: PackedFloat32Array) -> void:
-	var s := errs.duplicate()
-	s.sort()
-	print("check: %s: p99 %.4f m, max %.4f m" % [what, s[int(s.size() * 0.99)], s[s.size() - 1]])
-
-
-func _report(what: String, errs: PackedFloat32Array) -> void:
-	var s := errs.duplicate()
-	s.sort()
-	var mean := 0.0
-	for e in s:
-		mean += e
-	mean /= s.size()
-	print("check: %s vs old triangles (%d): mean %.4f m, p99 %.4f m, max %.4f m" % [what, s.size(), mean, s[int(s.size() * 0.99)], s[s.size() - 1]])
-
-
-func _check_old_ground() -> void:
-	# The stills compare against terrain.scn, so make sure its ground is the
-	# same grid the dump holds (it is baked separately, maybe from older code).
-	var old: Node = (load(OLD_TERRAIN) as PackedScene).instantiate()
-	var ground := old.get_node_or_null("Ground")
-	if ground == null:
-		print("check: terrain.scn has no Ground node")
-		old.free()
-		return
-	var worst := 0.0
-	var n := 0
-	for mi: MeshInstance3D in ground.find_children("*", "MeshInstance3D", true, false):
-		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var xf := mi.global_transform if mi.is_inside_tree() else mi.transform
-		for v in verts:
-			var w := xf * v
-			var ix := roundi((w.x - x0) / cell)
-			var iz := roundi((w.z - z0) / cell)
-			worst = maxf(worst, absf(w.y - _h(ix, iz)))
-			n += 1
-	print("check: terrain.scn ground, %d vertices vs dump: max |error| %.6f m" % [n, worst])
-	old.free()
+	var e := errs.duplicate()
+	e.sort()
+	print("check: %s: p99 %.4f m, max %.4f m" % [what, e[int(e.size() * 0.99)], e[e.size() - 1]])
 
 
 # ------------------------------------------------------------------ stills
@@ -863,16 +810,12 @@ func _stills(out_dir: String) -> bool:
 	sv.add_child(t)
 	t.set_camera(cam)
 
-	var ix := roundi((SPOT.x - x0) / cell)
-	var iz := roundi((SPOT.y - z0) / cell)
-	var focus := Vector3(SPOT.x, _h(ix, iz) + 1.0, SPOT.y)
+	var focus := Vector3(SPOT.x, t.data.get_height(Vector3(SPOT.x, 0.0, SPOT.y)) + 1.0, SPOT.y)
 	var views := []
 	for shot in SHOTS:
 		var pitch := deg_to_rad(shot[2])
 		views.append([shot[0], focus + Vector3(0.0, sin(pitch), cos(pitch)) * float(shot[1]), focus])
-	var rock := _rock_shot()
-	if not rock.is_empty():
-		views.append(["rock", rock[0], rock[1]])
+	views.append(["rock", ROCK_CAM, ROCK_AT])
 	for view in views:
 		cam.position = view[1]
 		cam.look_at(view[2], Vector3.UP)
@@ -884,7 +827,6 @@ func _stills(out_dir: String) -> bool:
 			var path := out.path_join("%s_%s.png" % [which, view[0]])
 			sv.get_texture().get_image().save_png(path)
 			print("stills: %s" % path)
-	print("stills: spot %s, ground %.2f, %s" % [SPOT, focus.y - 1.0, RenderingServer.get_video_adapter_name()])
 
 	# Frame cost at the 25 m view, each ground alone: the SubViewport's GPU
 	# time as the renderer measures it, averaged after a warm-up.
@@ -892,15 +834,9 @@ func _stills(out_dir: String) -> bool:
 	cam.look_at(views[0][2], Vector3.UP)
 	var rid := sv.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid, true)
-	# "stock": the same Terrain3D with its own generated shader (override
-	# off), to see what Terrain3D costs before the quarry's treatment.
-	# "new, no shadow": the new ground not casting shadows, to see what the
-	# shadow passes over its clipmap cost.
-	for which in ["old", "new", "stock", "new, no shadow", "old", "new"]:
+	for which in ["old", "new", "old", "new"]:
 		old.visible = which == "old"
-		t.visible = which != "old"
-		t.material.shader_override_enabled = which != "stock"
-		t.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_OFF if which == "new, no shadow" else RenderingServer.SHADOW_CASTING_SETTING_ON
+		t.visible = which == "new"
 		var start := Time.get_ticks_usec()
 		while Time.get_ticks_usec() - start < BENCH_WARM * 1e6:
 			await process_frame
@@ -911,42 +847,5 @@ func _stills(out_dir: String) -> bool:
 			await process_frame
 			gpu += RenderingServer.viewport_get_measured_render_time_gpu(rid)
 			frames += 1
-		var wall := (Time.get_ticks_usec() - start) / 1000.0 / frames
-		print("bench: %s ground alone, 25 m view %s msaa %d: GPU %.3f ms (viewport), frame %.3f ms (wall), %d frames" % [
-			which, SIZE, sv.msaa_3d, gpu / frames, wall, frames])
+		print("bench: %s ground alone, 25 m view %s: GPU %.3f ms, %d frames" % [which, SIZE, gpu / frames, frames])
 	return true
-
-
-func _rock_shot() -> Array:
-	# A steep face of rock paint near the spot, seen square on from about
-	# 11 m out and a little above, with nothing of the ground in between.
-	var best := []
-	var best_d := INF
-	for iz in range(2, nz - 2, 2):
-		for ix in range(2, nx - 2, 2):
-			var i := ix + iz * nx
-			if cpaint[i * 4] < 0.85:
-				continue
-			var n := Vector3(_h(ix - 2, iz) - _h(ix + 2, iz), 4.0 * cell, _h(ix, iz - 2) - _h(ix, iz + 2)).normalized()
-			if n.y > 0.55 or n.y < 0.15:
-				continue
-			var p := Vector3(x0 + ix * cell, _h(ix, iz), z0 + iz * cell)
-			var d := Vector2(p.x, p.z).distance_to(SPOT)
-			if d >= best_d:
-				continue
-			var hn := Vector3(n.x, 0.0, n.z).normalized()
-			var c := p + hn * 11.0 + Vector3.UP * 3.0
-			var clear := true
-			for k in range(1, 21):
-				var q := p.lerp(c, k / 20.0)
-				if k / 20.0 > 0.15 and _gy(q.x, q.z) > q.y - 0.6:
-					clear = false
-					break
-			if clear and c.x > x0 and c.z > z0 and c.x < x0 + (nx - 1) * cell and c.z < z0 + (nz - 1) * cell:
-				best = [c, p]
-				best_d = d
-	if best.is_empty():
-		print("stills: no steep rock face found")
-	else:
-		print("stills: rock face at %s, camera %s" % [best[1], best[0]])
-	return best
