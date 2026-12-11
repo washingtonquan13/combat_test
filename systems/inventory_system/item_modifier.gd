@@ -3,7 +3,7 @@ extends Resource
 ## What one rune (later one affix) does to the copy it sits on. Two
 ## halves, split by who they change:
 ##
-## - Local: the copy's own attacks. ItemInstance.attacks() builds this
+## - Local: the copy's own attacks. GearState.attacks() builds this
 ##   copy's rows from the shared WeaponData rows plus these, so the .tres
 ##   rows every other copy points at are never written to.
 ## - Global: the wearer. Registered on equip exactly like the base

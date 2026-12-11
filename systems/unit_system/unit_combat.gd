@@ -411,7 +411,7 @@ func _decide(action: AbilityAction) -> void:
 	var shots: int = row.rof if row else 1
 	var item: ItemInstance = _math().item_holding(row, ability) if row else null
 	if item:
-		shots = item.fire(shots)
+		shots = item.gear.fire(shots)
 	action.shots = maxi(shots, 1)
 	action.location = _owner.hit_location_for(ability) if target is Unit else null
 	_hits = 1

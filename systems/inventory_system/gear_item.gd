@@ -4,7 +4,7 @@ extends ItemDefinition
 ## EquipSlot.accepts_item() validates against and what an equipped item
 ## actually grants (stat_modifiers, shared with StatusModifierBehavior's
 ## status-effect callers — see UnitEquipment.equip). id/item_name/icon/
-## width/height are inherited from ItemDefinition (see that file) —
+## width/height/weight are inherited from ItemDefinition (see that file) —
 ## every Item instance's grid footprint comes from the same shared
 ## record regardless of whether it's gear, so a new Item pointed at a
 ## given GearItem can't get a different size by mistake (the exact bug
@@ -25,10 +25,6 @@ enum SlotType {
 }
 
 @export var slot_type: SlotType = SlotType.HELMET
-
-## In pounds, as GURPS lists it. Only what is worn or wielded counts
-## toward encumbrance (UnitEquipment) — the shared bag weighs nothing.
-@export var weight: float = 0.0
 
 ## Applied to the wearer via Unit.register_stat_modifier()/
 ## unregister_stat_modifier() on equip/unequip (see UnitEquipment) —
@@ -59,8 +55,13 @@ func fits(target: SlotType) -> bool:
 			and not (weapon_data != null and weapon_data.two_handed)
 
 
+## Attack rows count this a weapon; a shield's bash doesn't.
+func is_weapon() -> bool:
+	return weapon_data != null and not is_shield
+
+
 ## Most sockets a copy of this kind can have, before the grid-size cap
-## (ItemInstance.max_sockets): what the slot allows, and a third for a
+## (GearState.max_sockets): what the slot allows, and a third for a
 ## weapon that takes both hands.
 func socket_limit() -> int:
 	if weapon_data and weapon_data.two_handed:

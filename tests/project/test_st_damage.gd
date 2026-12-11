@@ -144,16 +144,16 @@ func run() -> void:
 	var gun: Ability = fighter.combat_abilities().filter(func(a): return a.ability_name == "Shoot")[0]
 	check("a pistol offers Reload", names.call(fighter).has("Reload"), "got %s" % [names.call(fighter)])
 	check("a fresh pistol holds 9", fighter.shots_left(gun) == 9)
-	check("firing RoF 3 spends 3", pistol.fire(3) == 3 and fighter.shots_left(gun) == 6)
-	pistol.fire(6)
-	check("an empty pistol is out of ammo", gun.out_of_ammo(fighter) and pistol.fire(3) == 0)
+	check("firing RoF 3 spends 3", pistol.gear.fire(3) == 3 and fighter.shots_left(gun) == 6)
+	pistol.gear.fire(6)
+	check("an empty pistol is out of ammo", gun.out_of_ammo(fighter) and pistol.gear.fire(3) == 0)
 	check("Reload fills it", fighter.reload_all() == 1 and fighter.shots_left(gun) == 9)
 	check("RoF 3 is +0, 10 is +2", CharacterCombatMath._rof_bonus(3) == 0 and CharacterCombatMath._rof_bonus(10) == 2)
 	# A pistol in each set: each attack reads its own magazine.
 	fighter.unequip_item(main)
 	var first_pistol := ItemInstance.new(load("res://data/items/pistol.tres"))
 	fighter.equip_item(main, first_pistol)
-	first_pistol.fire(9)
+	first_pistol.gear.fire(9)
 	var second_shot: Array = fighter.combat_abilities().filter(
 		func(a): return a.ability_name == "Shoot" and fighter.weapon_set_of(a) == 1)
 	check("set II's pistol fires from its own magazine",

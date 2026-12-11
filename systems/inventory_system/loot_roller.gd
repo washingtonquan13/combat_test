@@ -13,16 +13,16 @@ const CURRENCY_CHANCE := 0.25
 ## Odds of each rarity for a gear drop. A unique roll with no unique at
 ## this level falls back to rare.
 const RARITY_WEIGHTS: Dictionary = {
-	ItemInstance.Rarity.NORMAL: 60,
-	ItemInstance.Rarity.MAGIC: 30,
-	ItemInstance.Rarity.RARE: 9,
-	ItemInstance.Rarity.UNIQUE: 1,
+	GearState.Rarity.NORMAL: 60,
+	GearState.Rarity.MAGIC: 30,
+	GearState.Rarity.RARE: 9,
+	GearState.Rarity.UNIQUE: 1,
 }
 
 ## Per rarity: fewest and most affixes, and most of either kind.
 const AFFIX_COUNTS: Dictionary = {
-	ItemInstance.Rarity.MAGIC: [1, 2, 1],
-	ItemInstance.Rarity.RARE: [2, 4, 2],
+	GearState.Rarity.MAGIC: [1, 2, 1],
+	GearState.Rarity.RARE: [2, 4, 2],
 }
 
 ## A rare's name is one word from each.
@@ -57,68 +57,73 @@ static func roll(level: int, rng: RandomNumberGenerator) -> ItemInstance:
 	if gear.is_empty():
 		return null
 
-	var rarity: ItemInstance.Rarity = _weighted_key(RARITY_WEIGHTS, rng)
+	var rarity: GearState.Rarity = _weighted_key(RARITY_WEIGHTS, rng)
 	var item: ItemInstance
-	if rarity == ItemInstance.Rarity.UNIQUE:
+	if rarity == GearState.Rarity.UNIQUE:
 		var uniques := UniqueDatabase.get_all().filter(func(u): return u.level <= level and u.base)
 		if uniques.is_empty():
-			rarity = ItemInstance.Rarity.RARE
+			rarity = GearState.Rarity.RARE
 		else:
 			var unique: UniqueItem = uniques[rng.randi_range(0, uniques.size() - 1)]
 			item = ItemInstance.new(unique.base)
-			item.unique = unique
+			item.gear.unique = unique
 	if not item:
 		item = ItemInstance.new(gear[rng.randi_range(0, gear.size() - 1)])
-	item.item_level = level
-	item.rarity = rarity
+	var state: GearState = item.gear
+	state.item_level = level
+	state.rarity = rarity
 	if AFFIX_COUNTS.has(rarity):
-		roll_affixes(item, rng)
-	if item.rarity == ItemInstance.Rarity.RARE:
-		item.rare_name = "%s %s" % [RARE_FIRST[rng.randi_range(0, RARE_FIRST.size() - 1)],
+		roll_affixes(state, rng)
+	if state.rarity == GearState.Rarity.RARE:
+		state.rare_name = "%s %s" % [RARE_FIRST[rng.randi_range(0, RARE_FIRST.size() - 1)],
 			RARE_SECOND[rng.randi_range(0, RARE_SECOND.size() - 1)]]
-	item.identified = item.rarity == ItemInstance.Rarity.NORMAL
-	item.roll_sockets(rng)
+	state.identified = state.rarity == GearState.Rarity.NORMAL
+	state.roll_sockets(rng)
 	return item
 
 
 ## Knocks item down a rarity, the cost of breaking its locked container
 ## open (Breakable): rare becomes magic and keeps its first prefix and
 ## first suffix, magic becomes normal and keeps none. Normal has nothing
-## to lose and a unique is left as it is. True when it changed.
+## to lose and a unique is left as it is, as is anything that isn't gear.
+## True when it changed.
 static func downgrade(item: ItemInstance) -> bool:
-	match item.rarity:
-		ItemInstance.Rarity.RARE:
+	var state: GearState = item.gear
+	if state == null:
+		return false
+	match state.rarity:
+		GearState.Rarity.RARE:
 			var kept: Array[Affix] = []
 			var kinds: Dictionary = {}
-			for affix in item.affixes:
+			for affix in state.affixes:
 				if not kinds.has(affix.kind):
 					kinds[affix.kind] = true
 					kept.append(affix)
-			item.affixes = kept
-			item.rare_name = ""
-			item.rarity = ItemInstance.Rarity.MAGIC if not kept.is_empty() else ItemInstance.Rarity.NORMAL
-		ItemInstance.Rarity.MAGIC:
-			item.affixes.clear()
-			item.rarity = ItemInstance.Rarity.NORMAL
+			state.affixes = kept
+			state.rare_name = ""
+			state.rarity = GearState.Rarity.MAGIC if not kept.is_empty() else GearState.Rarity.NORMAL
+		GearState.Rarity.MAGIC:
+			state.affixes.clear()
+			state.rarity = GearState.Rarity.NORMAL
 		_:
 			return false
-	if item.rarity == ItemInstance.Rarity.NORMAL:
-		item.identified = true
+	if state.rarity == GearState.Rarity.NORMAL:
+		state.identified = true
 	return true
 
 
-## Fills item with its rarity's number of affixes, by weight, one per
-## group and no more prefixes or suffixes than the rarity allows. A magic
-## or rare copy nothing can roll on comes out normal.
-static func roll_affixes(item: ItemInstance, rng: RandomNumberGenerator) -> void:
-	var counts: Array = AFFIX_COUNTS[item.rarity]
+## Fills a copy's gear state with its rarity's number of affixes, by
+## weight, one per group and no more prefixes or suffixes than the rarity
+## allows. A magic or rare copy nothing can roll on comes out normal.
+static func roll_affixes(gear: GearState, rng: RandomNumberGenerator) -> void:
+	var counts: Array = AFFIX_COUNTS[gear.rarity]
 	var target: int = rng.randi_range(counts[0], counts[1])
 	var per_kind: int = counts[2]
-	var pool := AffixDatabase.get_all().filter(func(a): return a.can_roll_on(item))
+	var pool := AffixDatabase.get_all().filter(func(a): return a.can_roll_on(gear))
 	var taken: Dictionary = {}
 	var kinds: Dictionary = {Affix.Kind.PREFIX: 0, Affix.Kind.SUFFIX: 0}
-	item.affixes.clear()
-	while item.affixes.size() < target:
+	gear.affixes.clear()
+	while gear.affixes.size() < target:
 		var options := pool.filter(func(a): return not taken.has(a.group) and kinds[a.kind] < per_kind)
 		if options.is_empty():
 			break
@@ -128,10 +133,10 @@ static func roll_affixes(item: ItemInstance, rng: RandomNumberGenerator) -> void
 		var affix: Affix = _weighted_key(weights, rng)
 		taken[affix.group] = true
 		kinds[affix.kind] += 1
-		item.affixes.append(affix)
-	item.affixes.sort_custom(func(a, b): return a.kind < b.kind)
-	if item.affixes.is_empty():
-		item.rarity = ItemInstance.Rarity.NORMAL
+		gear.affixes.append(affix)
+	gear.affixes.sort_custom(func(a, b): return a.kind < b.kind)
+	if gear.affixes.is_empty():
+		gear.rarity = GearState.Rarity.NORMAL
 
 
 static func _weighted_key(weights: Dictionary, rng: RandomNumberGenerator) -> Variant:

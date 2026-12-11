@@ -10,15 +10,16 @@ extends ItemDefinition
 @export var on_armor: ItemModifier
 
 
-## The half that applies to target, or null when this rune does nothing
-## there.
-func modifier_for(target: ItemInstance) -> ItemModifier:
+## The half that applies to a copy of target, or null when this rune
+## does nothing there.
+func modifier_for(target: GearItem) -> ItemModifier:
 	return on_weapon if target.is_weapon() else on_armor
 
 
 func can_apply_to(target: ItemInstance) -> bool:
-	return target.free_sockets() > 0 and modifier_for(target) != null
+	return target.gear != null and target.gear.free_sockets() > 0 \
+			and modifier_for(target.gear.kind) != null
 
 
 func apply_to(target: ItemInstance) -> void:
-	target.insert_rune(self)
+	target.gear.insert_rune(self)

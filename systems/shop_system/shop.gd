@@ -11,10 +11,10 @@ extends Resource
 const FLAG_PREFIX := "shop/"
 ## A rarer copy is worth more than its definition's value.
 const RARITY_MULTIPLIER: Dictionary = {
-	ItemInstance.Rarity.NORMAL: 1,
-	ItemInstance.Rarity.MAGIC: 2,
-	ItemInstance.Rarity.RARE: 4,
-	ItemInstance.Rarity.UNIQUE: 6,
+	GearState.Rarity.NORMAL: 1,
+	GearState.Rarity.MAGIC: 2,
+	GearState.Rarity.RARE: 4,
+	GearState.Rarity.UNIQUE: 6,
 }
 
 @export var id: StringName = &""
@@ -37,7 +37,8 @@ const RARITY_MULTIPLIER: Dictionary = {
 static func value_of_one(item: ItemInstance) -> int:
 	if item == null or item.definition == null:
 		return 0
-	var rarity := item.rarity if item.identified else ItemInstance.Rarity.NORMAL
+	var rarity: GearState.Rarity = item.gear.rarity if item.gear and item.gear.identified \
+			else GearState.Rarity.NORMAL
 	return item.definition.value * int(RARITY_MULTIPLIER.get(rarity, 1))
 
 

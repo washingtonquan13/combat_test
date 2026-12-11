@@ -128,7 +128,7 @@ static func in_hand(thrower: Unit) -> Array[ItemInstance]:
 static func held(thrower: Unit) -> Array[Ability]:
 	var list: Array[Ability] = []
 	for item in in_hand(thrower):
-		if item.thrown_row() == null:
+		if item.gear == null or item.gear.thrown_row() == null:
 			continue
 		var cached: Array = _held.get(item.get_instance_id(), [])
 		if cached.is_empty() or cached[0] != thrower or cached[1].payload != item:
@@ -146,7 +146,7 @@ static func bound(thrower: Unit, item: ItemInstance, container: ItemContainer) -
 	copy.source = container
 	if item.definition.shatter:
 		return _breaking(copy, thrower, item)
-	var row: AttackRow = item.thrown_row()
+	var row: AttackRow = item.gear.thrown_row() if item.gear else null
 	if row:
 		# The item itself is the projectile (launched()), so the row's
 		# own is not shown as well.

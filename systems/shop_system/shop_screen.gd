@@ -235,15 +235,11 @@ static func _put(container: ItemContainer, instance: ItemInstance) -> bool:
 	return true
 
 
-## A copy with nothing of its own (no rarity, sockets or the like), so
-## one is as good as another and they can share a stack. Gear never
-## stacks here: its stack limits aren't authored for it.
+## A copy with nothing of its own (no GearState: rarity, sockets or the
+## like), so one is as good as another and they can share a stack. Gear
+## never stacks here: its stack limits aren't authored for it.
 static func _plain(instance: ItemInstance) -> bool:
-	return not (instance.definition is GearItem) \
-		and instance.rarity == ItemInstance.Rarity.NORMAL \
-		and instance.identified and instance.affixes.is_empty() \
-		and instance.unique == null and instance.sockets == 0 \
-		and instance.runes.is_empty()
+	return instance.gear == null
 
 
 ## Each offer back where it came from.

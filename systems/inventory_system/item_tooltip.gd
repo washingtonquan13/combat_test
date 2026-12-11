@@ -30,33 +30,36 @@ func show_item(item: ItemInstance) -> void:
 	_name.text = item.display_name()
 	_name.add_theme_color_override("font_color", item.rarity_color())
 	_kind.text = _kind_of(item)
+	var gear: GearState = item.gear
 	# A rare or unique's own name hides what it is.
-	if item.rarity in [ItemInstance.Rarity.RARE, ItemInstance.Rarity.UNIQUE] and item.identified:
+	if gear and gear.rarity in [GearState.Rarity.RARE, GearState.Rarity.UNIQUE] and gear.identified:
 		_kind.text = "%s — %s" % [item.definition.item_name, _kind.text]
-	if item.gear_data:
-		_kind.text += "  ·  Item level %d" % item.item_level
+	if gear:
+		_kind.text += "  ·  Item level %d" % gear.item_level
 	# BG3's tag: taken without leave, and so it stays.
 	if item.stolen_from != &"":
 		_add("Stolen", STOLEN_COLOR)
-	for row in item.attacks():
+	if not gear:
+		return
+	for row in gear.attacks():
 		var line := "%s: %s" % [row.label, row.describe_damage()]
 		if row.to_hit_bonus != 0:
 			line += ", %+d to hit" % row.to_hit_bonus
 		_add(line)
-	for modifier in item.stat_modifiers():
+	for modifier in gear.stat_modifiers():
 		_add(modifier.describe())
-	if not item.identified:
+	if not gear.identified:
 		_add("Unidentified", Color(0.9, 0.3, 0.3))
 	else:
-		for affix in item.affixes:
+		for affix in gear.affixes:
 			_add(affix.modifier.label, AFFIX_COLOR)
-		if item.unique:
-			for modifier in item.unique.modifiers:
-				_add(modifier.label, ItemInstance.RARITY_COLORS[ItemInstance.Rarity.UNIQUE])
-	if item.max_sockets() > 0:
-		_add("Sockets: %d / %d" % [item.sockets, item.max_sockets()], Color(0.7, 0.7, 0.7))
-	for rune in item.runes:
-		var modifier: ItemModifier = rune.modifier_for(item)
+		if gear.unique:
+			for modifier in gear.unique.modifiers:
+				_add(modifier.label, GearState.RARITY_COLORS[GearState.Rarity.UNIQUE])
+	if gear.max_sockets() > 0:
+		_add("Sockets: %d / %d" % [gear.sockets, gear.max_sockets()], Color(0.7, 0.7, 0.7))
+	for rune in gear.runes:
+		var modifier: ItemModifier = rune.modifier_for(gear.kind)
 		_add("%s: %s" % [rune.item_name, modifier.label if modifier else "—"], Color(0.9, 0.75, 0.35))
 
 

@@ -67,7 +67,7 @@ func equipped_slots() -> Array:
 
 
 ## Records item as equipped in slot_key and registers every stat
-## modifier it grants (ItemInstance.stat_modifiers: the definition's plus
+## modifier it grants (GearState.stat_modifiers: the definition's plus
 ## its runes') — does NOT touch the scene tree; showing it is EquipSlot's
 ## job, this is just the per-unit bookkeeping of what's currently worn.
 ## A rune socketed into it while worn re-registers (_refresh).
@@ -95,8 +95,9 @@ func equip_all(loadout: Dictionary) -> void:
 func _put(slot_key: EquipSlot.Slot, item: ItemInstance) -> void:
 	_equipped[slot_key] = item
 	_register(slot_key)
-	_watchers[slot_key] = _refresh.bind(slot_key)
-	item.modifiers_changed.connect(_watchers[slot_key])
+	if item.gear:
+		_watchers[slot_key] = _refresh.bind(slot_key)
+		item.gear.modifiers_changed.connect(_watchers[slot_key])
 
 
 ## Clears slot_key and reverts every stat modifier the previously-equipped
@@ -105,8 +106,9 @@ func _put(slot_key: EquipSlot.Slot, item: ItemInstance) -> void:
 func unequip(slot_key: EquipSlot.Slot) -> ItemInstance:
 	var item: ItemInstance = _equipped.get(slot_key)
 	if item:
-		item.modifiers_changed.disconnect(_watchers[slot_key])
-		_watchers.erase(slot_key)
+		if _watchers.has(slot_key):
+			item.gear.modifiers_changed.disconnect(_watchers[slot_key])
+			_watchers.erase(slot_key)
 		_unregister(slot_key)
 	_equipped.erase(slot_key)
 	_resync_shields()
@@ -118,14 +120,14 @@ func unequip(slot_key: EquipSlot.Slot) -> ItemInstance:
 ## What each slot's item registered, so a changed item unregisters
 ## exactly what it had — not what it has now.
 var _registered: Dictionary = {}  # EquipSlot.Slot -> Array[StatModifierBehavior]
-var _watchers: Dictionary = {}  # EquipSlot.Slot -> the Callable on modifiers_changed
+var _watchers: Dictionary = {}  # EquipSlot.Slot -> the Callable on GearState.modifiers_changed
 
 
 func _register(slot_key: EquipSlot.Slot) -> void:
 	var item: ItemInstance = _equipped[slot_key]
 	var granted: Array[StatModifierBehavior] = []
-	if not _is_shield(item) or slot_key == _counted_shield():
-		granted = item.stat_modifiers()
+	if item.gear and (not _is_shield(item) or slot_key == _counted_shield()):
+		granted = item.gear.stat_modifiers()
 	for modifier in granted:
 		_owner.stats().add_modifier(modifier, item.display_name())
 	_registered[slot_key] = granted
@@ -155,7 +157,7 @@ func _counted_shield() -> int:
 		var item: ItemInstance = _equipped.get(slot)
 		if _is_shield(item):
 			var db: int = 0
-			for modifier in item.stat_modifiers():
+			for modifier in item.gear.stat_modifiers():
 				if modifier.stat_name == StatIds.DB:
 					db += modifier.amount
 			if db > best_db:

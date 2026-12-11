@@ -27,32 +27,34 @@ func _run() -> void:
 	var high := LootRoller.roll_many(12, 300, rng)
 	var all := low + high
 	_check("no affix above its item's level", all.all(func(i):
-		return i.affixes.all(func(a): return a.level <= i.item_level)))
+		return i.gear == null or i.gear.affixes.all(func(a): return a.level <= i.gear.item_level)))
 	_check("level 1 never rolls Vicious (level 10)", not low.any(func(i): return _has(i, &"vicious")))
 	_check("level 12 does", high.any(func(i): return _has(i, &"vicious")))
 	_check("magic: 1-2 affixes, at most one of each kind", all.all(func(i):
-		return i.rarity != ItemInstance.Rarity.MAGIC or (i.affixes.size() in [1, 2]
-			and i.prefixes().size() <= 1 and i.suffixes().size() <= 1)))
+		var g: GearState = i.gear
+		return g == null or g.rarity != GearState.Rarity.MAGIC or (g.affixes.size() in [1, 2]
+			and g.prefixes().size() <= 1 and g.suffixes().size() <= 1)))
 	_check("rare: 2-4 affixes, at most two of each kind, a two-word name", all.all(func(i):
-		return i.rarity != ItemInstance.Rarity.RARE or (i.affixes.size() >= 2 and i.affixes.size() <= 4
-			and i.prefixes().size() <= 2 and i.suffixes().size() <= 2 and i.rare_name.split(" ").size() == 2)))
+		var g: GearState = i.gear
+		return g == null or g.rarity != GearState.Rarity.RARE or (g.affixes.size() >= 2 and g.affixes.size() <= 4
+			and g.prefixes().size() <= 2 and g.suffixes().size() <= 2 and g.rare_name.split(" ").size() == 2)))
 	_check("only normal items drop identified", all.all(func(i):
-		return i.identified == (i.rarity == ItemInstance.Rarity.NORMAL)))
+		return i.gear == null or i.gear.identified == (i.gear.rarity == GearState.Rarity.NORMAL)))
 	var samples: Array = []
 	for item in high:
-		if item.affixes.size() > 0 and samples.size() < 4:
-			item.identify()
+		if item.gear and item.gear.affixes.size() > 0 and samples.size() < 4:
+			item.gear.identify()
 			samples.append(item.display_name())
 	_say("Some level 12 drops, identified: " + ", ".join(samples))
 	await _wait(3.5)
 
 	_say("An unidentified rare sword: Keen (+2 damage) and of the Bear (+1 ST)")
 	var sword := ItemInstance.new(IronSword)
-	sword.rarity = ItemInstance.Rarity.RARE
-	sword.item_level = 5
-	sword.affixes.assign([AffixDatabase.find(&"keen"), AffixDatabase.find(&"of_the_bear")])
-	sword.rare_name = "Grim Fang"
-	sword.identified = false
+	sword.gear.rarity = GearState.Rarity.RARE
+	sword.gear.item_level = 5
+	sword.gear.affixes.assign([AffixDatabase.find(&"keen"), AffixDatabase.find(&"of_the_bear")])
+	sword.gear.rare_name = "Grim Fang"
+	sword.gear.identified = false
 	var scroll := ItemInstance.new(load("res://data/items/identify_scroll.tres"))
 	bag.add(sword)
 	bag.add(scroll)
@@ -62,7 +64,7 @@ func _run() -> void:
 	var inventory: Inventory = overview.get_inventory()
 	var slot := _slot(MAIN)
 	var st: float = _hero.get_stat(StatIds.ST)
-	var swing: int = sword.attacks()[0].damage_bonus
+	var swing: int = sword.gear.attacks()[0].damage_bonus
 	_check("unidentified: base name, no damage bonus",
 		sword.display_name() == IronSword.item_name and swing == IronSword.weapon_data.attacks[0].damage_bonus)
 	var lines := await _tooltip_lines(sword)
@@ -81,7 +83,7 @@ func _run() -> void:
 	_say("Drag the Scroll of Identify onto the sword")
 	await _drag(await _widget_center(inventory, scroll), await _widget_center(inventory, sword))
 	await _wait(1.0)
-	_check("identified, the scroll is spent", sword.identified and not bag.has_instance(scroll))
+	_check("identified, the scroll is spent", sword.gear.identified and not bag.has_instance(scroll))
 	_check("its name is the rare name", sword.display_name() == "Grim Fang")
 	lines = await _tooltip_lines(sword)
 	_check("its tooltip lists both affixes", lines.has("+2 damage") and lines.has("+1 ST"))
@@ -91,8 +93,8 @@ func _run() -> void:
 	await _drag(await _widget_center(inventory, sword), _center(slot))
 	await _wait(1.0)
 	_check("worn: +1 ST and +2 damage", _hero.get_equipped_item(MAIN) == sword
-		and _hero.get_stat(StatIds.ST) == st + 1 and sword.attacks()[0].damage_bonus == swing + 2)
-	_say("ST %d → %d, Swing %+d → %+d" % [st, _hero.get_stat(StatIds.ST), swing, sword.attacks()[0].damage_bonus])
+		and _hero.get_stat(StatIds.ST) == st + 1 and sword.gear.attacks()[0].damage_bonus == swing + 2)
+	_say("ST %d → %d, Swing %+d → %+d" % [st, _hero.get_stat(StatIds.ST), swing, sword.gear.attacks()[0].damage_bonus])
 	await _wait(2.0)
 	_say("Hover it: Grim Fang, Iron Sword — Rare, item level 5, both affixes")
 	await _glide(_center(slot), 0)
@@ -118,7 +120,7 @@ func _run() -> void:
 		var stash := StashComponent.find_on(corpse)
 		var items := stash.inventory.get_container().items() if stash else []
 		_check("holding its drops (%d), gear at item level 10" % items.size(), items.size() > 0
-			and items.all(func(i): return not i.definition is GearItem or i.item_level == 10))
+			and items.all(func(i): return not i.definition is GearItem or i.gear.item_level == 10))
 		_check("offers Open", corpse.get_interactions(_hero).size() == 1)
 		_say("Open the corpse: Take All")
 		StashManager.open_stash(stash, _hero)
@@ -139,7 +141,7 @@ func _run() -> void:
 	await _wait(2.5)
 	var rolled := chest_bag.items().size()
 	_check("opened: %d drops, gear at test_arena's level 2" % rolled, rolled > 0
-		and chest_bag.items().all(func(i): return not i.definition is GearItem or i.item_level == 2))
+		and chest_bag.items().all(func(i): return not i.definition is GearItem or i.gear.item_level == 2))
 	StashManager.close_stash()
 	await _wait(0.5)
 	StashManager.open_stash(chest_stash, _hero)
@@ -159,7 +161,7 @@ func _run() -> void:
 
 
 func _has(item: ItemInstance, id: StringName) -> bool:
-	return item.affixes.any(func(a): return a.id == id)
+	return item.gear != null and item.gear.affixes.any(func(a): return a.id == id)
 
 
 func _tooltip_lines(item: ItemInstance) -> Array:

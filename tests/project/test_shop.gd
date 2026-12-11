@@ -23,10 +23,9 @@ func run() -> void:
 	bag.add(ItemInstance.new(sweater))
 	var pick := ItemInstance.new(lock_pick)
 	bag.place(pick, Vector2i(4, 4))
-	# A magic stack: not plain, so its offered copy can't just top up a
-	# matching stack; it has to find its own way back.
+	# A stack one copy is offered from: that copy goes back onto the
+	# stack it came off (ShopScreen._origin).
 	var magic := ItemInstance.new(mana, 3)
-	magic.rarity = ItemInstance.Rarity.MAGIC
 	bag.place(magic, Vector2i(0, 4))
 	# Two stacks of one plain item, the first full: offered pieces of
 	# each must go back without overfilling it.
@@ -81,7 +80,7 @@ func _trade(shop: Shop, potion: ItemDefinition, sweater: ItemDefinition,
 	check("closing freed the screen", ShopScreen.active == null and not is_instance_valid(layer))
 	check("the offered lock pick went back to its own cell", bag.has_instance(pick)
 		and bag.cell_of(pick) == Vector2i(4, 4))
-	check("the one magic potion offered went back onto its stack", bag.has_instance(magic) and magic.count == 3
+	check("the one mana potion offered went back onto its stack", bag.has_instance(magic) and magic.count == 3
 		and bag.items().filter(func(i): return i.definition == magic.definition).size() == 1)
 	check("two offered stacks went back as they were, neither past its maximum",
 		bag.has_instance(full) and full.count == full.definition.maximum_stack_count

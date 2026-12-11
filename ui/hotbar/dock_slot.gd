@@ -148,7 +148,7 @@ func _item_icon() -> Texture2D:
 	if row and unit:
 		for slot in UnitCombat.HAND_SLOTS:
 			var item: ItemInstance = unit.get_equipped_item(slot)
-			if item and item.definition and item.definition.icon and item.attacks().has(row):
+			if item and item.gear and item.definition.icon and item.gear.attacks().has(row):
 				return item.definition.icon
 	return null
 

@@ -4,7 +4,7 @@ extends Resource
 ## Sword") or a suffix ("Iron Sword of the Hawk"). What it does is an
 ## ItemModifier, the same one a rune carries, so a copy's runes and
 ## affixes reach its attacks and its wearer the same way (see
-## ItemInstance.modifiers).
+## GearState.modifiers).
 ##
 ## Tiers of the same line ("Sharp" +1 damage, "Keen" +2) are separate
 ## affixes sharing a group: a copy never carries two from one group, and
@@ -25,12 +25,12 @@ enum Kind { PREFIX, SUFFIX }
 @export var weight: int = 100
 @export var on_weapons: bool = false
 ## Armour, shields and accessories: any gear without attack rows of its
-## own (ItemInstance.is_weapon).
+## own (GearItem.is_weapon).
 @export var on_armor: bool = false
 @export var modifier: ItemModifier
 
 
-func can_roll_on(item: ItemInstance) -> bool:
-	if not item.gear_data or item.item_level < level:
+func can_roll_on(gear: GearState) -> bool:
+	if gear == null or gear.item_level < level:
 		return false
-	return on_weapons if item.is_weapon() else on_armor
+	return on_weapons if gear.kind.is_weapon() else on_armor

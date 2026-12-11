@@ -188,7 +188,8 @@ func _on_instance_changed() -> void:
 func _show_sockets() -> void:
 	if not is_instance_valid(socket_overlay):
 		return
-	rarity_frame.visible = instance != null and instance.rarity != ItemInstance.Rarity.NORMAL
+	rarity_frame.visible = instance != null and instance.gear != null \
+			and instance.gear.rarity != GearState.Rarity.NORMAL
 	if instance:
 		rarity_frame.border_color = instance.rarity_color()
 	socket_overlay.visible = layout == LayoutMode.GRID

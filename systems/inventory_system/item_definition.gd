@@ -27,6 +27,12 @@ extends Resource
 @export var width: int = 1
 @export var height: int = 1
 @export var maximum_stack_count: int = 99
+## What one weighs, in pounds, as GURPS lists it. 0: not set, and the
+## copy weighs ItemInstance.DEFAULT_WEIGHT. Ask a copy's weight through
+## ItemInstance.weight(), which also answers for a carried crate or body.
+## Only what is worn or wielded counts toward encumbrance (UnitEquipment);
+## the shared bag weighs nothing.
+@export var weight: float = 0.0
 ## What using one does (a potion drunk, a scroll read): an ability the
 ## user casts, one copy spent each time it actually goes off (ItemUse).
 ## Empty: the item can't be used on its own.

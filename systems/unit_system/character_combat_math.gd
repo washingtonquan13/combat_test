@@ -175,7 +175,7 @@ func _reload_set(ability: Ability) -> int:
 	var fallback: int = -1
 	for slot in _reload_order():
 		var item: ItemInstance = _owner.equipment().get_item(slot)
-		if item == null or item.magazine() <= 0:
+		if item == null or item.gear == null or item.gear.magazine() <= 0:
 			continue
 		var gear := item.definition as GearItem
 		var weapon: WeaponData = gear.weapon_data if gear else null
@@ -223,8 +223,8 @@ func _held_entries(kind: AttackRow.Kind, off_hand: bool, active_first: bool = fa
 	var sets: Array[int] = _sets_active_first() if active_first else _all_sets()
 	for weapon_set in sets:
 		var item: ItemInstance = _owner.equipment().get_item(EquipSlot.hand_slot(weapon_set, off_hand))
-		if item:
-			for row in item.rows_of(kind):
+		if item and item.gear:
+			for row in item.gear.rows_of(kind):
 				entries.append([row, weapon_set])
 	return entries
 
@@ -261,7 +261,7 @@ func item_holding(row: AttackRow, ability: Ability = null) -> ItemInstance:
 	slots.append_array(EquipSlot.HAND_SLOTS)
 	for slot in slots:
 		var item: ItemInstance = _owner.equipment().get_item(slot)
-		if item and item.attacks().has(row):
+		if item and item.gear and item.gear.attacks().has(row):
 			return item
 	return null
 
@@ -270,7 +270,7 @@ func item_holding(row: AttackRow, ability: Ability = null) -> ItemInstance:
 func shots_left(ability: Ability) -> int:
 	var effect: GearDamageEffect = gear_effect(ability)
 	var item: ItemInstance = item_holding(effect.row_for(_owner), ability) if effect else null
-	return item.shots_left() if item else -1
+	return item.gear.shots_left() if item else -1
 
 
 ## Every held weapon with a magazine, filled. Returns how many were.
@@ -278,8 +278,9 @@ func reload_all() -> int:
 	var reloaded: int = 0
 	for slot in EquipSlot.HAND_SLOTS:
 		var item: ItemInstance = _owner.equipment().get_item(slot)
-		if item and item.magazine() > 0 and item.shots_left() < item.magazine():
-			item.reload()
+		if item and item.gear and item.gear.magazine() > 0 \
+				and item.gear.shots_left() < item.gear.magazine():
+			item.gear.reload()
 			reloaded += 1
 	return reloaded
 
@@ -287,7 +288,7 @@ func reload_all() -> int:
 func _holds_magazine_weapon() -> bool:
 	for slot in EquipSlot.HAND_SLOTS:
 		var item: ItemInstance = _owner.equipment().get_item(slot)
-		if item and item.magazine() > 0:
+		if item and item.gear and item.gear.magazine() > 0:
 			return true
 	return false
 
@@ -671,7 +672,7 @@ static func _sum(parts: Array[Dictionary]) -> int:
 static func _holds_melee_weapon(c: Character) -> bool:
 	for slot in EquipSlot.HAND_SLOTS:
 		var item: ItemInstance = c.equipment().get_item(slot)
-		if item and item.gear_data and item.gear_data.weapon_data \
-				and not item.rows_of(AttackRow.Kind.MELEE).is_empty():
+		if item and item.gear and item.gear_data.weapon_data \
+				and not item.gear.rows_of(AttackRow.Kind.MELEE).is_empty():
 			return true
 	return false

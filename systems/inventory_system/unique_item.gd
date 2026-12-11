@@ -2,7 +2,7 @@ class_name UniqueItem
 extends Resource
 ## An authored unique: a base item with its own name and a fixed set of
 ## modifiers instead of rolled affixes. A dropped copy points at the base
-## as its definition and at this as its unique (ItemInstance.unique).
+## as its definition and at this as its unique (GearState.unique).
 
 ## What saves name this unique by (see ItemDefinition.id).
 @export var id: StringName = &""

@@ -35,28 +35,29 @@ func run() -> void:
 	check("a locked chest can be broken, picked up and thrown", Breakable.of(chest) != null
 			and chest.get_interactions(ada).has(load(GroundItem.PICK_UP_PATH))
 			and chest.get_interactions(ada).has(load(GroundItem.THROW_PATH)))
-	var rare: ItemInstance = _sword(ItemInstance.Rarity.RARE, [&"keen", &"balanced", &"of_sight"])
-	var magic: ItemInstance = _sword(ItemInstance.Rarity.MAGIC, [&"keen"])
+	var rare: ItemInstance = _sword(GearState.Rarity.RARE, [&"keen", &"balanced", &"of_sight"])
+	var magic: ItemInstance = _sword(GearState.Rarity.MAGIC, [&"keen"])
 	_fill(chest, [rare, magic, ItemInstance.new(POTION)])
 	Breakable.of(chest).take_damage(999)
 	await get_tree().process_frame
 	lying = _on_ground(world)
 	check("broken while locked, the potion in it is lost", lying.size() == 2 and not lying.any(func(i): return i.definition == POTION),
 			"%d lying" % lying.size())
-	check("a rare thing comes out magic, with one prefix and one suffix", rare.rarity == ItemInstance.Rarity.MAGIC
-			and rare.affixes.size() == 2 and rare.affixes[0].kind != rare.affixes[1].kind, "%d affixes" % rare.affixes.size())
-	check("a magic thing comes out normal", magic.rarity == ItemInstance.Rarity.NORMAL and magic.affixes.is_empty())
+	check("a rare thing comes out magic, with one prefix and one suffix", rare.gear.rarity == GearState.Rarity.MAGIC
+			and rare.gear.affixes.size() == 2 and rare.gear.affixes[0].kind != rare.gear.affixes[1].kind,
+			"%d affixes" % rare.gear.affixes.size())
+	check("a magic thing comes out normal", magic.gear.rarity == GearState.Rarity.NORMAL and magic.gear.affixes.is_empty())
 	_clear_ground(world)
 
 	# Unlocked first, nothing is harmed.
 	chest = await _placed(CHEST, world, ada.global_position + Vector3(0, 0, 2))
-	rare = _sword(ItemInstance.Rarity.RARE, [&"keen", &"balanced", &"of_sight"])
+	rare = _sword(GearState.Rarity.RARE, [&"keen", &"balanced", &"of_sight"])
 	_fill(chest, [rare, ItemInstance.new(POTION)])
 	Lock.find_on(chest).unlock()
 	Breakable.of(chest).take_damage(999)
 	await get_tree().process_frame
-	check("broken once unlocked, nothing in it is harmed", _on_ground(world).size() == 2 and rare.rarity == ItemInstance.Rarity.RARE
-			and rare.affixes.size() == 3)
+	check("broken once unlocked, nothing in it is harmed", _on_ground(world).size() == 2 and rare.gear.rarity == GearState.Rarity.RARE
+			and rare.gear.affixes.size() == 3)
 	_clear_ground(world)
 
 	# Carried, a locked chest stays locked, and is still locked put down.
@@ -111,12 +112,12 @@ func _fill(prop: Node, items: Array) -> void:
 		stash.put(item)
 
 
-func _sword(rarity: ItemInstance.Rarity, affixes: Array) -> ItemInstance:
+func _sword(rarity: GearState.Rarity, affixes: Array) -> ItemInstance:
 	var item := ItemInstance.new(SWORD)
-	item.rarity = rarity
+	item.gear.rarity = rarity
 	for id: StringName in affixes:
-		item.affixes.append(AffixDatabase.find(id))
-	item.identified = false
+		item.gear.affixes.append(AffixDatabase.find(id))
+	item.gear.identified = false
 	return item
 
 

@@ -87,7 +87,7 @@ func _gun(item: String, row: String, stance: String, reload_clip: String) -> voi
 	await _wait(0.5)
 	_check_stance(stance, "after the shot")
 	far.queue_free()
-	gun.fire(999)
+	gun.gear.fire(999)
 	var reload: Ability = _attack("Reload", true)
 	_check("Reload is offered", reload != null)
 	if reload:
@@ -97,8 +97,8 @@ func _gun(item: String, row: String, stance: String, reload_clip: String) -> voi
 		_check("Reload plays %s (%s)" % [reload_clip, t.clip], t.clip == reload_clip)
 		_check("the turn is held through the reload (%.2f s of a %.2f s clip)" % [t.done, length],
 			length > 0.0 and t.done >= length * 0.9)
-		_check("the magazine is full (%d of %d)" % [gun.shots_left(), gun.magazine()],
-			gun.shots_left() == gun.magazine())
+		_check("the magazine is full (%d of %d)" % [gun.gear.shots_left(), gun.gear.magazine()],
+			gun.gear.shots_left() == gun.gear.magazine())
 		await _wait(0.5)
 		_check_stance(stance, "after the reload")
 	await _wait(1.0)

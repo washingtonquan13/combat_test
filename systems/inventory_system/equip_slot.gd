@@ -230,7 +230,7 @@ func accepts_item(item: Item) -> bool:
 ## it keeps them under 10 x Basic Lift. An unidentified item can't
 ## be worn until a scroll identifies it.
 func accepts(instance: ItemInstance) -> bool:
-	if instance == null or not instance.identified or instance.gear_data == null \
+	if instance == null or instance.gear == null or not instance.gear.identified \
 			or not instance.gear_data.fits(slot_type):
 		return false
 	return character == null or (character.equipment().hands_allow(slot, instance) \

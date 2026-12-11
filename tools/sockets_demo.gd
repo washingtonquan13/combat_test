@@ -15,10 +15,10 @@ func _run() -> void:
 	var bag := PartyManager.inventory
 	bag.clear()
 	var sword := ItemInstance.new(IronSword)
-	sword.rarity = ItemInstance.Rarity.MAGIC
+	sword.gear.rarity = GearState.Rarity.MAGIC
 	var chest := ItemInstance.new(load("res://data/items/ranger_garb.tres"))
-	chest.rarity = ItemInstance.Rarity.RARE
-	chest.sockets = 1
+	chest.gear.rarity = GearState.Rarity.RARE
+	chest.gear.sockets = 1
 	var awls := ItemInstance.new(load("res://data/items/socket_awl.tres"), 2)
 	var iron := ItemInstance.new(load("res://data/items/iron_rune.tres"), 2)
 	var vigor := ItemInstance.new(load("res://data/items/vigor_rune.tres"))
@@ -29,35 +29,35 @@ func _run() -> void:
 	await _wait(1.5)
 	var inventory: Inventory = overview.get_inventory()
 	_check("rarity frames: magic sword, rare chest", _widget(inventory, sword).rarity_frame.visible
-		and _widget(inventory, chest).rarity_frame.border_color == ItemInstance.RARITY_COLORS[ItemInstance.Rarity.RARE])
+		and _widget(inventory, chest).rarity_frame.border_color == GearState.RARITY_COLORS[GearState.Rarity.RARE])
 
 	_say("Iron Sword: 2x3, one-handed — up to 2 sockets. It has none.")
 	await _wait(2.0)
-	var swing_before: String = sword.attacks()[0].describe_damage()
+	var swing_before: String = sword.gear.attacks()[0].describe_damage()
 	_say("Drag a Socket Awl onto the sword")
 	await _drag(await _widget_center(inventory, awls), await _widget_center(inventory, sword))
 	await _wait(1.0)
-	_check("the awl added a socket and one awl is spent", sword.sockets == 1 and awls.count == 1)
+	_check("the awl added a socket and one awl is spent", sword.gear.sockets == 1 and awls.count == 1)
 	_check("the sword shows one empty socket on its art", _sockets(_widget(inventory, sword).socket_overlay).size() == 1)
 
 	_say("Drag an Iron Rune into it: +1 damage on a weapon")
 	await _drag(await _widget_center(inventory, iron), await _widget_center(inventory, sword))
 	await _wait(1.0)
-	_check("the rune went in for good", sword.runes.size() == 1 and iron.count == 1)
-	_say("Swing: %s  →  %s" % [swing_before, sword.attacks()[0].describe_damage()])
-	_check("its Swing is +1", sword.attacks()[0].damage_bonus == IronSword.weapon_data.attacks[0].damage_bonus + 1)
+	_check("the rune went in for good", sword.gear.runes.size() == 1 and iron.count == 1)
+	_say("Swing: %s  →  %s" % [swing_before, sword.gear.attacks()[0].describe_damage()])
+	_check("its Swing is +1", sword.gear.attacks()[0].damage_bonus == IronSword.weapon_data.attacks[0].damage_bonus + 1)
 	await _wait(2.5)
 
 	_say("The second Iron Rune has no free socket: dropping it just moves it")
 	await _drag(await _widget_center(inventory, iron), await _widget_center(inventory, sword))
 	await _wait(1.0)
-	_check("a full item takes no rune", sword.runes.size() == 1 and iron.count == 1)
+	_check("a full item takes no rune", sword.gear.runes.size() == 1 and iron.count == 1)
 	await _wait(1.5)
 
 	_say("The last awl onto the sword: 2 of 2 sockets")
 	await _drag(await _widget_center(inventory, awls), await _widget_center(inventory, sword))
 	await _wait(1.0)
-	_check("the last awl is used up and gone from the bag", sword.sockets == 2 and not bag.has_instance(awls)
+	_check("the last awl is used up and gone from the bag", sword.gear.sockets == 2 and not bag.has_instance(awls)
 		and _widget(inventory, awls) == null)
 	await _wait(1.5)
 
@@ -69,7 +69,7 @@ func _run() -> void:
 	_say("Drag a Vigor Rune onto the worn chest: +2 HP on armour")
 	await _drag(await _widget_center(inventory, vigor), _center(slot))
 	await _wait(1.0)
-	_check("socketed while worn: HP +2 at once", chest.runes.size() == 1 and _hero.get_stat(StatIds.HP) == hp + 2)
+	_check("socketed while worn: HP +2 at once", chest.gear.runes.size() == 1 and _hero.get_stat(StatIds.HP) == hp + 2)
 	_say("HP %d → %d" % [hp, _hero.get_stat(StatIds.HP)])
 	await _wait(2.0)
 

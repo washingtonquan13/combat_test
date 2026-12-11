@@ -18,7 +18,7 @@ extends Resource
 ## GURPS Shots: rounds a full magazine holds. Each attack fires up to
 ## the row's RoF from it; empty, the weapon can't fire until Reload
 ## (data/abilities/reload.tres). 0 is no magazine — a bow, a thrown axe.
-## The rounds left are per copy (ItemInstance.shots_left).
+## The rounds left are per copy (GearState.shots_left).
 @export var shots: int = 0
 ## What the hand holds while this is the drawn weapon (UnitWeapons). Its
 ## origin is the grip; +Y runs out of the thumb side of the fist (a
