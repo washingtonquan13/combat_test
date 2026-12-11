@@ -89,8 +89,8 @@ func _run() -> void:
 		sv.add_child(we)
 		var sun := DirectionalLight3D.new()
 		sun.basis = Basis.looking_at(-to_sun, Vector3.UP)
-		sun.light_color = Color(1, 0.93, 0.8) if day else Color(1, 0.86, 0.72)
-		sun.light_energy = 2.3 if day else 4.0
+		sun.light_color = Color(1, 0.93, 0.8) if day else Color(1.0, 0.5, 0.28)  # goblin_quarry.gd DUSK_SUN_COLOR
+		sun.light_energy = 2.3 if day else 2.5  # DUSK_SUN_ENERGY
 		sv.add_child(sun)
 		var luts: Node = load("res://world/sky/sky_atmosphere_luts.gd").new()
 		luts.sky_material = mat
