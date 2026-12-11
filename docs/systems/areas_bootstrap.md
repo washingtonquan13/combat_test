@@ -67,7 +67,7 @@ This system does not hold residency, party embodiment or save state. Those belon
   - EXPLORATION is the default (game_area.gd:57-58).
   - The overworld returns OVERWORLD (overworld.gd:174-175).
   - The cathedral returns FACILITY (cathedral_of_shadows.gd:42-43).
-- **Tactical camera.** Uses the `tactical_camera` export, or else the first Camera3D found (game_area.gd:65-68, 93-100).
+- **Tactical camera.** Uses the `tactical_camera` export, or else the first Camera3D found, never looking inside a nested Viewport (game_area.gd `get_tactical_camera`, `_find_first_camera`). The skip is because Terrain3D's picking camera (`Terrain3D/MouseViewport/MouseCamera`) sits ahead of the quarry's CRPGCamera; picking it left the world view on the parked cinematic camera, facing the horizon, after every entry or load (fixed 2026-12-11, `test_an_area_finds_its_own_camera`).
 - **Global shader params.** `deck_cutaway_radius` and `player_position` are process-global, not per-world (overworld.gd:75, 90, 148; overworld_avatar.gd:126).
 
 ## Public surface

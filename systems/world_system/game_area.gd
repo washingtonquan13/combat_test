@@ -30,7 +30,8 @@ extends Node3D
 
 ## Optional override — set this in the Inspector when a scene's Camera3D
 ## isn't reliably the only/first one, or needs picking explicitly.
-## Falls back to the first Camera3D found anywhere under this node.
+## Falls back to the first Camera3D found under this node that renders
+## into this world's own viewport (see _find_first_camera).
 @export var tactical_camera: Camera3D
 ## Optional override for the fallback spawn point (see get_spawn_point()
 ## below) — falls back to a node literally named "PartySpawnPoint" or
@@ -113,10 +114,18 @@ func get_spawn_point(spawn_point_name: StringName) -> Node3D:
 	return find_child("Start", true, false) as Node3D
 
 
+## Never descends into a nested Viewport: a camera in there renders that
+## viewport, not the world, so making it current changes nothing the
+## player sees. Terrain3D keeps one (Terrain3D/MouseViewport/MouseCamera,
+## for mouse picking) ahead of the CRPGCamera in the quarry's tree; picking
+## it left the world view on the cinematic camera, parked at the origin
+## looking at the horizon, after every entry into the quarry.
 func _find_first_camera(node: Node) -> Camera3D:
 	for child in node.get_children():
 		if child is Camera3D:
 			return child
+		if child is Viewport:
+			continue
 		var found: Camera3D = _find_first_camera(child)
 		if found:
 			return found
