@@ -31,6 +31,8 @@ extends Node
 const Cel := preload("res://world/sky/celestial.gd")
 const Mood := preload("res://world/sky/sky_mood.gd")
 const Profile := preload("res://world/sky/sky_time_profile.gd")
+## Every SkyDriver joins this group (the debug Time tab finds the focused one).
+const GROUP := &"sky_rig"
 
 ## The environment whose sky is driven; its sky material must be a
 ## ShaderMaterial using sky_atmosphere.gdshaderinc (others are ignored).
@@ -103,6 +105,7 @@ var _ready_done := false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	if profile:
 		_mood = Mood.new()
 		_own_environment()

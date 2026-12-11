@@ -64,6 +64,7 @@ extends UIScreen
 	"spawn": %TabSpawn,
 	"music": %TabMusic,
 	"alignment": %TabAlignment,
+	"time": %TabTime,
 	"spellbook": %TabSpellbook,
 	"journal": %TabJournal,
 	"encyclopedia": %TabEncyclopedia,
@@ -76,6 +77,7 @@ extends UIScreen
 	"spawn": %SpawnPanel,
 	"music": %MusicPanel,
 	"alignment": %AlignmentPanel,
+	"time": %TimePanel,
 	"spellbook": %PlaceholderPanel,
 	"journal": %JournalPanel,
 	"encyclopedia": %PlaceholderPanel,
@@ -165,6 +167,9 @@ var _grantable_abilities: Array[Ability] = []
 @onready var _spawn_panel: DebugSpawnPanel = %SpawnPanel
 @onready var _music_panel: DebugMusicPanel = %MusicPanel
 @onready var _alignment_panel: DebugAlignmentPanel = %AlignmentPanel
+# Untyped: a new class_name (DebugTimePanel) is unknown to headless runs
+# until an editor scan refreshes the global class cache.
+@onready var _time_panel = %TimePanel
 
 @onready var _quest_list: ItemList = %QuestList
 @onready var _quest_detail_title: Label = %DetailTitle
@@ -197,6 +202,7 @@ func _ready() -> void:
 	%TabSpawn.visible = OS.is_debug_build()
 	%TabMusic.visible = OS.is_debug_build()
 	%TabAlignment.visible = OS.is_debug_build()
+	%TabTime.visible = OS.is_debug_build()
 	%CloseButton.pressed.connect(close)
 	_sort_button.pressed.connect(_inventory.sort_items)
 	for button in _bag_filters:
@@ -382,6 +388,7 @@ func show_character(member: Character) -> void:
 		_show_tab("inventory")
 	_music_panel.refresh()
 	_alignment_panel.refresh()
+	_time_panel.refresh()
 	%PlaceBox.set_usable(member.body != null)
 	_highlight_rail()
 

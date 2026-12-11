@@ -43,6 +43,7 @@ It does NOT own:
   - `advance(clock_seconds)` (:94): jump forward; emits `time_skipped`. Zero or negative is ignored.
   - `advance_to_hour(h)` (:104): forward to the next time the clock reads `h`. Already at `h` exactly is no jump, not a whole day.
   - `seconds` and `time_scale` are plain vars.
+- **Debug Time tab** (`debug/debug_time_panel.gd`, party overview, debug builds only): readout (day, clock, sun elevation, moon phase, what moves the clock), jumps to dawn/noon/dusk/midnight and an hour slider (all `advance_to_hour`, so forward like rest), Next day (`advance(DAY_SECONDS)`), and speed pause/1x/10x/60x (`time_scale`, never saved). It never sets or clears a sky pin; a pinned sky shows as pinned in the readout.
 - **Signals out:**
   - `day_changed(day)`: the day changed, from any cause (free-run, a round, a skip), and once on every load. No listeners yet.
   - `time_skipped(from_seconds, to_seconds)`: `advance` or `advance_to_hour` jumped. Not emitted by free-run, rounds or a load. `SkyDriver` (sky.md) snaps the sky on it.

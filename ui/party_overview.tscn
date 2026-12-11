@@ -1,4 +1,4 @@
-[gd_scene load_steps=27 format=3 uid="uid://jfavnc280asx"]
+[gd_scene load_steps=28 format=3 uid="uid://jfavnc280asx"]
 
 [ext_resource type="Script" uid="uid://dh2u4sdf8l16p" path="res://ui/party_overview.gd" id="1_overview"]
 [ext_resource type="PackedScene" uid="uid://dtgr0062ae6jf" path="res://systems/inventory_system/equip_slot.tscn" id="2_equip"]
@@ -27,6 +27,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui_icon/equip_slot/undershirt.svg" id="slot_undershirt"]
 
 [ext_resource type="Script" path="res://ui/place_box.gd" id="10_place_box"]
+[ext_resource type="Script" path="res://debug/debug_time_panel.gd" id="11_time_panel"]
 
 [sub_resource type="ButtonGroup" id="ButtonGroup_spawn_faction"]
 
@@ -87,6 +88,11 @@ text = "Music"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Alignment"
+
+[node name="TabTime" type="Button" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Time"
 
 [node name="TabSpellbook" type="Button" parent="TopBar"]
 unique_name_in_owner = true
@@ -1064,6 +1070,17 @@ text = "Law (Extreme)"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Neutral · extremity 0.00 · wobbling"
+
+[node name="TimePanel" type="Control" parent="ContentArea"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("11_time_panel")
 
 [node name="JournalPanel" type="Control" parent="ContentArea"]
 unique_name_in_owner = true

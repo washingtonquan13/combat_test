@@ -29,7 +29,7 @@ It does **not** own the sun: direction, colour and energy come from the scene's 
 ## Public surface
 - **Calls in:** none. Assign a material to `Environment.sky.sky_material`; change uniforms with `set_shader_parameter`. Any scene using this sky needs a `SkyDriver` (exports `world_environment`, `sun`, `time_step` = 1 s) or the LUTs stay unbound and the clouds frozen.
 - `SkyDriver` follows environment swaps: each frame it points the LUT node at whatever sky material the WorldEnvironment holds.
-- **Rig (`profile` set):** `pin(hour, holder)` / `unpin(holder)` (script pins, cutscenes; step 11 wires them), `@export pinned_hour` (area pin, -1 = live), `pin_hour()`, `snap()` (go to the target now and step the sky), `shown_seconds()`. See "Day/night rig" below.
+- **Rig (`profile` set):** `pin(hour, holder)` / `unpin(holder)` (script pins, cutscenes; step 11 wires them), `@export pinned_hour` (area pin, -1 = live), `pin_hour()`, `snap()` (go to the target now and step the sky), `shown_seconds()`. Every SkyDriver joins group `SkyDriver.GROUP` (`&"sky_rig"`); the debug Time tab finds the focused rig through it. See "Day/night rig" below.
 - **Signals:** none.
 
 ## Depends on
