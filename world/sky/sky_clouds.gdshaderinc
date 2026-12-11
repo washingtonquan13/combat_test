@@ -127,8 +127,14 @@ uniform sampler3D cloud_billow_noise : filter_linear, repeat_enable;
 // -----------------------------------------------------------------------------
 group_uniforms cloud_wind;
 // Seconds. Set by script (game clock); passed to clouds_render as time_s.
-// Each change re-renders the radiance cubemap: step it coarsely.
+// Each change re-renders the radiance cubemap: step it coarsely. Read only
+// by the cubemap pass; the visible sky reads sky_cloud_clock below.
 uniform float cloud_time = 0.0;
+// The same clock, set every frame by SkyDriver (project shader global). A
+// non-texture global lives in a shared buffer and never marks the sky dirty
+// (MaterialStorage::global_shader_parameter_set), so the visible sky moves
+// smoothly while the radiance cubemap still redraws only per cloud_time step.
+global uniform float sky_cloud_clock;
 // Drift of the cloud field, km/h along world x and z.
 uniform vec2 cloud_wind_kmh = vec2(18.0, 6.0);
 // Erosion noise speed against the wind and upward (km/h): clouds boil and

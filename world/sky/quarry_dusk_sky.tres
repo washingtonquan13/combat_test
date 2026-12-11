@@ -9,7 +9,7 @@
 
 [resource]
 shader = ExtResource("1_shader")
-shader_parameter/sky_exposure = 4.0
+shader_parameter/sky_exposure = 5.0
 shader_parameter/light_color_amount = 0.2
 shader_parameter/atmo_camera_altitude_m = 300.0
 shader_parameter/atmo_rayleigh_strength = 1.0
@@ -55,3 +55,12 @@ shader_parameter/cloud_ambient_bottom = 0.6
 shader_parameter/cloud_phase_forward_g = 0.8
 shader_parameter/cloud_light_legacy = 1
 shader_parameter/cloud_legacy_ambient = 0.15
+shader_parameter/sky_grade_amount = 1.0
+shader_parameter/sky_grade_full_deg = 5.0
+shader_parameter/sky_grade_zero_deg = 20.0
+shader_parameter/sky_zenith_tint = Vector3(0.5, 0.4, 1)
+shader_parameter/sky_horizon_tint = Vector3(1, 0.45, 0.15)
+shader_parameter/sky_horizon_tint_away = Vector3(1, 0.4, 0.6)
+shader_parameter/sky_horizon_tint_width = 0.2
+shader_parameter/sky_tint_toward_sun = 3.0
+shader_parameter/sky_grade_saturation = 1.5

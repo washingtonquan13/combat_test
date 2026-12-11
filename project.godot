@@ -320,6 +320,10 @@ anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 
+sky_cloud_clock={
+"type": "float",
+"value": 0.0
+}
 player_position={
 "type": "vec3",
 "value": Vector3(1e+06, 0, 1e+06)

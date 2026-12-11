@@ -27,8 +27,9 @@
 //       specular).
 //
 // TIME AND POSITION ARE NEVER USED: either forces the radiance cubemap to
-// redraw every frame. Cloud motion comes from the `cloud_time` uniform and
-// the LUTs from SkyAtmosphereLuts, both driven by world/sky/sky_driver.gd.
+// redraw every frame. Cloud motion comes from the `sky_cloud_clock` global
+// (screen, every frame) and the `cloud_time` uniform (cubemap, stepped), and
+// the LUTs from SkyAtmosphereLuts, all driven by world/sky/sky_driver.gd.
 // =============================================================================
 
 shader_type sky;
@@ -50,6 +51,31 @@ uniform float light_color_amount : hint_range(0.0, 1.0, 0.01) = 0.5;
 // Used only when no DirectionalLight3D is visible to the sky.
 uniform vec3 fallback_sun_direction = vec3(0.0, 0.6, -0.8);
 uniform float fallback_sun_energy : hint_range(0.0, 10.0, 0.01) = 0.0;
+
+// -----------------------------------------------------------------------------
+// SKY GRADE (SKY-27): art-directed colour on the clear sky, visible pass only
+// -----------------------------------------------------------------------------
+// Physics alone gives a pale dusk. The grade recolours the atmosphere behind
+// the clouds (weighted by cloud transmittance, so clouds keep their own
+// lighting) in the screen pass only: the radiance cubemap, hence ambient and
+// reflections on the ground, never sees it. It fades with sun elevation, full
+// at or below sky_grade_full_deg, zero at or above sky_grade_zero_deg, so a high
+// sun is untouched. Tints are hue only (normalised to luminance 1); brightness
+// comes from sky_tint_toward_sun and sky_grade_saturation. Neutral by default.
+group_uniforms sky_grade;
+uniform float sky_grade_amount : hint_range(0.0, 1.0, 0.01) = 0.0;
+uniform float sky_grade_full_deg : hint_range(-10.0, 45.0, 0.1) = 5.0;
+uniform float sky_grade_zero_deg : hint_range(-10.0, 60.0, 0.1) = 20.0;
+uniform vec3 sky_zenith_tint = vec3(1.0);
+// Horizon hue in the sun's azimuth half, and on the far side.
+uniform vec3 sky_horizon_tint = vec3(1.0);
+uniform vec3 sky_horizon_tint_away = vec3(1.0);
+// Height of the horizon band (radians of elevation, e-folding).
+uniform float sky_horizon_tint_width : hint_range(0.01, 1.5, 0.01) = 0.2;
+// Extra brightness of the band toward the sun (0 = none).
+uniform float sky_tint_toward_sun : hint_range(0.0, 10.0, 0.01) = 0.0;
+// Saturation of the graded sky (1 = as rendered).
+uniform float sky_grade_saturation : hint_range(0.0, 3.0, 0.01) = 1.0;
 
 // -----------------------------------------------------------------------------
 // SUN DISK
@@ -127,6 +153,25 @@ float stars(vec3 dir) {
 	return brightness * exp(-d * d * 30.0);
 }
 
+vec3 grade_hue(vec3 c) {
+	return c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+}
+
+// The graded clear sky minus the plain one (added under the clouds' clear).
+vec3 sky_grade_delta(vec3 bg, vec3 dir, vec3 sun_dir, float amount) {
+	float h = exp(-max(dir.y, 0.0) / sky_horizon_tint_width);
+	vec2 dxz = dir.xz;
+	vec2 sxz = sun_dir.xz;
+	float s = (length(dxz) > 1e-4 && length(sxz) > 1e-4)
+			? dot(normalize(dxz), normalize(sxz)) * 0.5 + 0.5 : 0.5;
+	vec3 band = mix(grade_hue(sky_horizon_tint_away), grade_hue(sky_horizon_tint), s);
+	vec3 tint = mix(grade_hue(sky_zenith_tint), band, h) * (1.0 + sky_tint_toward_sun * s * s * h);
+	vec3 g = bg * tint;
+	float l = dot(g, vec3(0.2126, 0.7152, 0.0722));
+	g = max(mix(vec3(l), g, sky_grade_saturation), vec3(0.0));
+	return (g - bg) * amount;
+}
+
 void sky() {
 	vec3 sun_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(fallback_sun_direction);
 	vec3 sun_irr = LIGHT0_ENABLED
@@ -136,8 +181,11 @@ void sky() {
 
 	if (AT_HALF_RES_PASS) {
 		vec3 bg = atmo_sky(dir, sun_dir) * sun_irr;
+		// Smooth clock on screen, stepped clock in the cubemap (see the
+		// sky_cloud_clock comment in sky_clouds.gdshaderinc).
+		float clock = AT_CUBEMAP_PASS ? cloud_time : sky_cloud_clock;
 		vec4 c = clouds_render(vec3(0.0, atmo_camera_altitude_m, 0.0), dir, sun_dir, sun_irr,
-				SCREEN_UV, cloud_time);
+				SCREEN_UV, clock);
 		COLOR = bg * c.a + c.rgb;
 		ALPHA = 1.0 - c.a;
 	} else if (AT_CUBEMAP_PASS) {
@@ -146,6 +194,11 @@ void sky() {
 		vec3 color = HALF_RES_COLOR.rgb;
 		float clear = 1.0 - HALF_RES_COLOR.a;
 		if (clear > 0.0) {
+			float amount = sky_grade_amount * (1.0 - smoothstep(radians(sky_grade_full_deg),
+					radians(sky_grade_zero_deg), asin(clamp(sun_dir.y, -1.0, 1.0))));
+			if (amount > 0.0) {
+				color += sky_grade_delta(atmo_sky(dir, sun_dir) * sun_irr, dir, sun_dir, amount) * clear;
+			}
 			float disk = sun_disk(dir, sun_dir, LIGHT0_SIZE);
 			if (disk > 0.0) {
 				vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);

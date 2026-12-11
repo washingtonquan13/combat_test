@@ -33,10 +33,10 @@ const RAID_FADE := 0.4
 ## The low evening sun the raid comes in, from the west-north-west: degrees
 ## above the horizon, and the compass yaw of the direction toward it (atan2 of
 ## x over z). The sky shader reads the sun, so these move the sky too.
-const DUSK_SUN_ELEVATION_DEG := 11.59
+const DUSK_SUN_ELEVATION_DEG := 3.0
 const DUSK_SUN_YAW_DEG := -115.51
-const DUSK_SUN_COLOR := Color(1.0, 0.86, 0.72)
-const DUSK_SUN_ENERGY := 4.0
+const DUSK_SUN_COLOR := Color(1.0, 0.5, 0.28)
+const DUSK_SUN_ENERGY := 2.5
 ## The camp's people and the raiders, by role in the stage: node name here.
 const RAID_CAST := {
 	&"lookout": "Lookout", &"guard_gate": "GuardGate", &"guard_fire": "GuardFire",

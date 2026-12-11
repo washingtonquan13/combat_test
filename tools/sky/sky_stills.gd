@@ -3,7 +3,7 @@ extends SceneTree
 ## quarry_dusk_sky.tres), windowed (Forward+, needs RenderingDevice for LUTs):
 ##   godot.console.exe --path . --resolution 320x180 --position 20,20 \
 ##       -s res://tools/sky/sky_stills.gd -- <out.png> [--mood day|dusk]
-##       [--view a|b|c|char_up|sun_near] [--quarry] [--set k=v,k=v] [--yaw deg] [--pitch deg] [--bench] [--size WxH] [--variants "k=v,k=v;k=v"] [--sun3 (dusk light, sun 3 deg up)]
+##       [--view a|b|c|char_up|sun_near|camp] [--quarry] [--set k=v,k=v] [--yaw deg] [--pitch deg] [--bench] [--size WxH] [--variants "k=v,k=v;k=v"] (keys: see _apply) [--sun3 (dusk light, sun 3 deg up)]
 ## Without --quarry only the sky is drawn (fast, for iterating on clouds).
 ## With --quarry the goblin quarry is loaded and the still is taken from
 ## QUARRY_CAM_* (a hilltop looking out over the map edge). Uniform overrides
@@ -12,12 +12,15 @@ extends SceneTree
 const SIZE := Vector2i(960, 540)
 const FOV := 75.0
 const DAY_SUN := Vector3(-0.695772, 0.615662, 0.369949)
-const DUSK_ELEV := 11.59
+const DUSK_ELEV := 3.0  # goblin_quarry.gd DUSK_SUN_ELEVATION_DEG (11.59 before SKY-26)
 const DUSK_YAW := -115.51
+# GuardFire (raid camp watchman) in goblin_quarry.tscn: the "camp" view
+# frames him from 7 m, 40 deg off the dusk sun's azimuth (readability check).
+const GUARD_FIRE := Vector3(64.2, 3.0565, -8.6)
 # View yaw offset from the sun's azimuth and pitch (deg): c = horizon, b = up.
 # char_up = character camera mode (V) looking up: 1.6 m over the camp ground
 # (--quarry only; elsewhere it is just the angle).
-const VIEWS := {"a": [30.0, 12.0], "c": [90.0, 4.0], "b": [60.0, 25.0], "char_up": [90.0, 45.0], "sun_near": [10.0, 38.0]}
+const VIEWS := {"a": [30.0, 12.0], "c": [90.0, 4.0], "b": [60.0, 25.0], "char_up": [90.0, 45.0], "sun_near": [10.0, 38.0], "camp": [0.0, 0.0]}
 const CAMP_XZ := Vector2(66.0, -18.0)
 
 
@@ -94,14 +97,18 @@ func _run() -> void:
 		luts.sun = sun
 		root.add_child(luts)
 	for kv in _arg("--set").split(",", false):
-		var pair := kv.split("=")
-		mat.set_shader_parameter(pair[0], float(pair[1]))
+		_apply(kv, mat)
 
 	var cam := Camera3D.new()
 	cam.fov = FOV
 	cam.far = 4000.0
 	sv.add_child(cam)
 	cam.position = cam_pos
+	var camp_view := quarry and view == "camp"
+	if camp_view:
+		var target := GUARD_FIRE + Vector3(0, 0.9, 0)
+		var off := Vector3(sin(deg_to_rad(DUSK_YAW + 40.0)), 0, cos(deg_to_rad(DUSK_YAW + 40.0))) * 7.0
+		cam.position = _ground(root, GUARD_FIRE + off) + Vector3(0, 1.7, 0)
 	var sun_yaw := atan2(to_sun.x, to_sun.z)
 	var v: Array = VIEWS[view].duplicate()
 	if _arg("--yaw") != "":
@@ -111,6 +118,8 @@ func _run() -> void:
 	var yy := sun_yaw + deg_to_rad(v[0])
 	var p := deg_to_rad(v[1])
 	cam.basis = Basis.looking_at(Vector3(sin(yy) * cos(p), sin(p), cos(yy) * cos(p)), Vector3.UP)
+	if camp_view:
+		cam.look_at(GUARD_FIRE + Vector3(0, 0.9, 0), Vector3.UP)
 	cam.current = true
 	for i in (90 if quarry else 8):
 		await process_frame
@@ -127,8 +136,7 @@ func _run() -> void:
 	var variants := _arg("--variants").split(";", false)
 	for i in variants.size():
 		for kv in variants[i].split(",", false):
-			var pair := kv.split("=")
-			mat.set_shader_parameter(pair[0], float(pair[1]))
+			_apply(kv, mat)
 		for f in (30 if quarry else 8):
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -136,6 +144,44 @@ func _run() -> void:
 		sv.get_texture().get_image().save_png(vp)
 		print("saved ", vp)
 	quit()
+
+
+## One "key=value" override. Plain keys are sky shader parameters; also
+## sun_elev (deg, dusk yaw), sun_energy, sun_color (r:g:b), sun_fog,
+## env.<property> (float) on the scene's Environment; r:g:b sets a vec3 uniform.
+func _apply(kv: String, mat: ShaderMaterial) -> void:
+	var pair := kv.split("=")
+	var k := pair[0]
+	var sun := root.find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D
+	if k == "sun_elev":
+		var e := deg_to_rad(float(pair[1]))
+		var y := deg_to_rad(DUSK_YAW)
+		sun.basis = Basis.looking_at(-Vector3(sin(y) * cos(e), sin(e), cos(y) * cos(e)))
+	elif k == "sun_energy":
+		sun.light_energy = float(pair[1])
+	elif k == "sun_fog":
+		sun.light_volumetric_fog_energy = float(pair[1])
+	elif k == "sun_color":
+		var c := pair[1].split(":")
+		sun.light_color = Color(float(c[0]), float(c[1]), float(c[2]))
+	elif k.begins_with("env."):
+		var we := root.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment
+		we.environment.set(k.substr(4), float(pair[1]))
+	elif pair[1].contains(":"):
+		var v := pair[1].split(":")
+		mat.set_shader_parameter(k, Vector3(float(v[0]), float(v[1]), float(v[2])))
+	else:
+		mat.set_shader_parameter(k, float(pair[1]))
+
+
+func _ground(scene: Node, at: Vector3) -> Vector3:
+	var t := scene.find_child("*Terrain3D*", true, false)
+	var h := at.y
+	if t != null and t.get("data") != null:
+		var th: float = t.data.get_height(Vector3(at.x, 0, at.z))
+		if not is_nan(th):
+			h = th
+	return Vector3(at.x, h, at.z)
 
 
 ## --bench: median GPU ms of 400 frames with the sky, then with a colour
