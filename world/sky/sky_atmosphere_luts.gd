@@ -45,6 +45,12 @@ enum Kind { TRANSMITTANCE, MULTISCATTER, AMBIENT, SKYVIEW }
 @export var sun: DirectionalLight3D
 ## Sky-view samples per texel: quadratic, min for short rays, max for long.
 @export var skyview_samples := Vector2(8.0, 32.0)
+## Toward the body lighting the sky (sun or moon), used for the sky-view bake
+## instead of the sun light's direction. Vector3.ZERO (the default) = follow
+## the light. The day/night rig sets it to the realistic sky's
+## sky_tod_body_dir, because with sky_tod 1 the light is LIGHT_ONLY and may
+## point at the moon while the sky is still lit by the sun, or the reverse.
+var body_direction_override := Vector3.ZERO
 
 var _rd: RenderingDevice
 var _shaders: Array[RID] = []
@@ -259,6 +265,8 @@ func update_now() -> void:
 			_param("atmo_ozone_strength"), _param("atmo_density"), _param("atmo_mie_g"), albedo,
 			_param("atmo_haze_strength")]
 	var to_sun := sun.global_basis.z.normalized() if sun else Vector3(0, 0.6, -0.8).normalized()
+	if body_direction_override != Vector3.ZERO:
+		to_sun = body_direction_override.normalized()
 	var cam_km: float = float(_param("atmo_camera_altitude_m")) * 0.001
 	var sky_key := Vector2(snappedf(to_sun.y, 1e-5), cam_km)
 	var push := PackedFloat32Array([

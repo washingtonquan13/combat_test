@@ -95,6 +95,20 @@ So the sky costs about 1.6-2.0 ms now: below after10 (2.5 / 2.2), above after6 (
 - **SkyMood** (`world/sky/sky_mood.gd`): every value that differs between the shipped day and dusk looks (17 fields, found by walking every uniform and Environment property), plus night fields (ambient colour, sky contribution, stars, moon energy). Fields are named after the Environment property, shader uniform or light property they drive, so the rig can `set()` them directly.
 - **SkyTimeProfile** (`world/sky/sky_time_profile.gd`): moods keyed on sun elevation, blended linearly and exact at each key; it also holds the path settings. `world/sky/profiles/temperate.tres` has the day key (38°) and the dusk key (3°), copied from the shipped files, so sampling at those elevations reproduces today's values bit for bit (27 fields checked). Night and twilight keys come in step 9.
 - The scripts refer to each other by preload, not `class_name`, so headless `--script` runs work before a rescan.
+- **Shader inputs (plan step 7):** `realistic_sky.gdshader` gains `sky_tod` (int, default 0).
+  - At 0 every pass runs the old code: max diff 0 against HEAD (day and dusk, screen and cubemap).
+  - At 1 the light leaves `LIGHT0` (DirectionalLight3D `sky_mode` LIGHT_ONLY), so `LIGHT0_SIZE` is ignored.
+    - The visible passes take the body from the globals `sky_sun_dir` / `sky_moon_dir` (`sky_tod_body_is_moon` picks which, and hides the sun disc). The globals are in `project.godot`, with defaults equal to the day sun.
+    - The cubemap pass takes `sky_tod_body_dir`. Globals do not redraw the cubemap, so the rig steps this material uniform.
+    - Irradiance is `sky_tod_body_color` (sRGB `source_color`: pass a Color) × `sky_tod_body_energy` × `sky_exposure`.
+    - `SkyAtmosphereLuts.body_direction_override` (ZERO = follow the light) points the LUTs at the body.
+  - **Moon disc** (full pass only), from `sky_moon_dir` and `sky_moon_phase` (0 new, 0.5 full).
+    - Sphere-normal terminator lit from the phase, toward the sun projected onto the disc. Lit-fraction tint, blue earthshine floor, two weather-map taps for maria.
+    - × transmittance × cloud clearance, like the sun disc. Radiance is `moon_disc_intensity` × `sky_exposure`, independent of body energy.
+    - Only pixels inside the disc cone do the work.
+  - **Stars** turn by Rodrigues rotation about `sky_star_pole` by `sky_star_angle`. They fade with sky luminance (`stars_fade_luminance`) rather than sun height, and are hidden by the moon disc and by cloud.
+  - Cost at 1920x1080 night (median GPU ms of 5 rounds): off 2.331, stars 2.373, moon 2.353, both 2.384, so about +0.05 ms, at the step budget (noise about 0.02). Day at tod 1 matches tod 0 (2.561 vs 2.566).
+  - Night defaults are tuned in step 9.
 
 ## Licences and credits
 | Source | Licence | Used |

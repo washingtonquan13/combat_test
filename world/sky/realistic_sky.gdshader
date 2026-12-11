@@ -22,7 +22,8 @@
 //       clouds: COLOR = bg * a + rgb, a = cloud transmittance. The clouds'
 //       cubemap branch is the cheap march (cloud_cubemap_* uniforms).
 //   full (screen): HALF_RES_COLOR + sun disk (hidden by clouds) + night
-//       stars + dither.
+//       stars + dither; with sky_tod 1 also the moon disc, and the stars turn
+//       about the pole.
 //   full (cubemap): HALF_RES_COLOR only (the DirectionalLight gives the sun's
 //       specular).
 //
@@ -105,6 +106,54 @@ group_uniforms stars;
 uniform float stars_intensity : hint_range(0.0, 10.0, 0.01) = 0.0;
 // Grid cells per unit direction; more = more, smaller stars. 100..400.
 uniform float stars_density : hint_range(20.0, 800.0, 1.0) = 220.0;
+// sky_tod 1 only: stars fade out as the sky behind them brightens, gone at
+// this luminance (linear, before exposure). Replaces the sun-height gate.
+uniform float stars_fade_luminance : hint_range(0.001, 5.0, 0.001) = 0.3;
+// sky_tod 1 only: the axis the star field turns about (Celestial.DEFAULT_POLE).
+uniform vec3 sky_star_pole = vec3(0.3281443898, 0.7306294003, -0.5987503127);
+
+// -----------------------------------------------------------------------------
+// TIME OF DAY (SKY day/night, docs/systems/sky.md "Day/night paths and moods")
+// -----------------------------------------------------------------------------
+// 0 = the sky follows LIGHT0 (every scene and tool before the day/night rig;
+// the code path is unchanged). 1 = the rig drives it: the visible passes read
+// the sky_sun_dir / sky_moon_dir / sky_star_angle globals (smooth, never
+// redraw the radiance cubemap), the cubemap pass the stepped sky_tod_body_*
+// uniforms below, and the moon disc and turning stars are drawn.
+group_uniforms time_of_day;
+uniform int sky_tod : hint_range(0, 1) = 0;
+// The body lighting the sky (sun by day, moon at night), as LIGHT0 would give
+// it: direction toward it (cubemap pass only; the LUT bake must use the same
+// one), colour and energy (both passes; mixed with light_color_amount and
+// scaled by sky_exposure exactly like LIGHT0_COLOR / LIGHT0_ENERGY).
+uniform vec3 sky_tod_body_dir = vec3(-0.695772, 0.615662, 0.369949);
+// sRGB like DirectionalLight3D.light_color (source_color makes it linear, as
+// the engine does for LIGHT0_COLOR).
+uniform vec3 sky_tod_body_color : source_color = vec3(1.0, 0.93, 0.8);
+uniform float sky_tod_body_energy : hint_range(0.0, 10.0, 0.001) = 2.3;
+// false = the visible passes light the sky from sky_sun_dir (and draw the sun
+// disc), true = from sky_moon_dir (no sun disc).
+uniform bool sky_tod_body_is_moon = false;
+global uniform vec3 sky_sun_dir;
+global uniform vec3 sky_moon_dir;
+global uniform float sky_star_angle;
+
+// -----------------------------------------------------------------------------
+// MOON DISC (sky_tod 1, visible pass only)
+// -----------------------------------------------------------------------------
+group_uniforms moon;
+// GameClock.moon_phase(): 0 = new, 0.25 = first quarter, 0.5 = full.
+uniform float sky_moon_phase : hint_range(0.0, 1.0, 0.001) = 0.5;
+// Angular diameter in degrees (real 0.52; game-sized like the sun's 2.0).
+uniform float moon_angular_diameter_deg : hint_range(0.1, 6.0, 0.01) = 2.0;
+// Radiance of the full moon's lit face, in light-energy units (times
+// sky_exposure, like the sun). 0 = no moon.
+uniform float moon_disc_intensity : hint_range(0.0, 50.0, 0.01) = 0.3;
+uniform vec3 moon_color = vec3(1.0, 0.96, 0.9);
+// Faint blue floor on the unlit part (earthshine), fraction of the lit face.
+uniform float moon_earthshine : hint_range(0.0, 0.2, 0.001) = 0.008;
+// Darkening of the maria (0 = plain disc).
+uniform float moon_maria_strength : hint_range(0.0, 1.0, 0.01) = 0.35;
 
 // -----------------------------------------------------------------------------
 // OUTPUT
@@ -153,6 +202,53 @@ float stars(vec3 dir) {
 	return brightness * exp(-d * d * 30.0);
 }
 
+// v rotated by angle (radians, right-hand) about the unit axis k (Rodrigues).
+vec3 rotate_about(vec3 v, vec3 k, float angle) {
+	float c = cos(angle);
+	float s = sin(angle);
+	return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c);
+}
+
+// Moon disc radiance (rgb, before moon_disc_intensity, exposure,
+// transmittance and clouds) and coverage (a, for masking the stars). A sphere
+// lit from a direction set by the phase alone: the phase angle comes from
+// sky_moon_phase, only the side the light falls from comes from the sun (its
+// direction projected onto the disc), because Celestial compresses the
+// moon's track and the true sun-moon angle no longer matches the phase.
+vec4 moon_disc(vec3 dir, vec3 m, vec3 sun_dir) {
+	float radius = radians(moon_angular_diameter_deg) * 0.5;
+	float angle = 2.0 * asin(clamp(length(dir - m) * 0.5, 0.0, 1.0));
+	if (angle > radius * 1.05) {
+		return vec4(0.0);
+	}
+	// Disc frame: e right, f up (world up projected), q in disc radii.
+	vec3 up = abs(m.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+	vec3 e = normalize(cross(m, up));
+	vec3 f = cross(e, m);
+	vec2 q = vec2(dot(dir, e), dot(dir, f)) / sin(radius);
+	float nz = sqrt(max(1.0 - dot(q, q), 0.0));
+	vec3 n = e * q.x + f * q.y - m * nz;
+	// Toward the sun from the moon: +m at new (far side lit), -m at full.
+	vec3 s = sun_dir - m * dot(sun_dir, m);
+	s = dot(s, s) > 1e-8 ? normalize(s) : f;
+	float ph = 6.2831853 * sky_moon_phase;
+	vec3 l = m * cos(ph) + s * abs(sin(ph));
+	// Soft terminator, biased by the phase so the limb (n.l = 0 at both new
+	// and full) is dark at new and lit at full, with no rim either way.
+	float lit = smoothstep(-0.05, 0.05, dot(n, l) - 0.06 * cos(ph));
+	// Lit share of the disc (Celestial.moon_lit_fraction): crescents read
+	// dimmer per area than the full moon (its opposition surge).
+	float k = 0.5 - 0.5 * cos(ph);
+	vec3 face = moon_color * mix(0.55, 1.0, k) * (0.8 + 0.2 * nz);
+	vec3 earthshine = vec3(0.55, 0.7, 1.0) * moon_earthshine;
+	// Maria: two taps of the weather map, fixed to the disc.
+	float a = textureLod(cloud_weather_map, q * 0.21 + vec2(0.31, 0.57), 0.0).r;
+	float b = textureLod(cloud_weather_map, q * 0.57 + vec2(0.73, 0.11), 0.0).r;
+	float albedo = 1.0 - moon_maria_strength * smoothstep(0.45, 0.65, a * 0.7 + b * 0.3);
+	float cover = 1.0 - smoothstep(0.95, 1.05, angle / radius);
+	return vec4(mix(earthshine, face, lit) * albedo * cover, cover);
+}
+
 vec3 grade_hue(vec3 c) {
 	return c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
 }
@@ -173,10 +269,22 @@ vec3 sky_grade_delta(vec3 bg, vec3 dir, vec3 sun_dir, float amount) {
 }
 
 void sky() {
-	vec3 sun_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(fallback_sun_direction);
-	vec3 sun_irr = LIGHT0_ENABLED
-			? mix(vec3(1.0), LIGHT0_COLOR, light_color_amount) * LIGHT0_ENERGY * sky_exposure
-			: vec3(fallback_sun_energy * sky_exposure);
+	vec3 sun_dir;
+	vec3 sun_irr;
+	if (sky_tod == 0) {
+		sun_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(fallback_sun_direction);
+		sun_irr = LIGHT0_ENABLED
+				? mix(vec3(1.0), LIGHT0_COLOR, light_color_amount) * LIGHT0_ENERGY * sky_exposure
+				: vec3(fallback_sun_energy * sky_exposure);
+	} else {
+		// sun_dir is the body lighting the sky (sun or moon) from here on.
+		sun_dir = normalize(AT_CUBEMAP_PASS ? sky_tod_body_dir
+				: (sky_tod_body_is_moon ? sky_moon_dir : sky_sun_dir));
+		sun_irr = mix(vec3(1.0), sky_tod_body_color, light_color_amount) * sky_tod_body_energy * sky_exposure;
+	}
+	// The light's angular size: none in tod 1 (the rig's light is LIGHT_ONLY).
+	float light_size = sky_tod == 0 ? LIGHT0_SIZE : 0.0;
+	bool draw_sun = sky_tod == 0 || !sky_tod_body_is_moon;
 	vec3 dir = EYEDIR;
 
 	if (AT_HALF_RES_PASS) {
@@ -199,13 +307,13 @@ void sky() {
 			if (amount > 0.0) {
 				color += sky_grade_delta(atmo_sky(dir, sun_dir) * sun_irr, dir, sun_dir, amount) * clear;
 			}
-			float disk = sun_disk(dir, sun_dir, LIGHT0_SIZE);
+			float disk = draw_sun ? sun_disk(dir, sun_dir, light_size) : 0.0;
 			if (disk > 0.0) {
 				vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
 				color += min(disk * sun_disk_intensity * sun_irr * t * clear, vec3(60000.0));
 			}
-			if (sun_aureole_strength > 0.0) {
-				float radius = max(radians(sun_angular_diameter_deg), LIGHT0_SIZE) * 0.5;
+			if (sun_aureole_strength > 0.0 && draw_sun) {
+				float radius = max(radians(sun_angular_diameter_deg), light_size) * 0.5;
 				float angle = 2.0 * asin(clamp(length(dir - sun_dir) * 0.5, 0.0, 1.0));
 				float halo = exp(-max(angle - radius, 0.0) / radians(sun_aureole_width_deg));
 				if (halo > 1e-4) {
@@ -213,10 +321,43 @@ void sky() {
 					color += sun_aureole_strength * halo * sun_irr * t * clear;
 				}
 			}
-			if (stars_intensity > 0.0 && sun_dir.y < 0.05 && dir.y > 0.0) {
-				float night = 1.0 - smoothstep(-0.1, 0.05, sun_dir.y);
-				vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-				color += stars(dir) * stars_intensity * night * t * clear;
+			if (sky_tod == 0) {
+				if (stars_intensity > 0.0 && sun_dir.y < 0.05 && dir.y > 0.0) {
+					float night = 1.0 - smoothstep(-0.1, 0.05, sun_dir.y);
+					vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
+					color += stars(dir) * stars_intensity * night * t * clear;
+				}
+			} else {
+				// Moon and stars. Both fade by the same transmittance and
+				// cloud clearance as the sun disk.
+				// The work runs only where it shows (a cone test for the
+				// moon, the star hash's 1.5% hit rate), so the whole-screen
+				// cost is a dot, a rotation and a hash.
+				float sky_lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+				vec3 m = normalize(sky_moon_dir);
+				float moon_cover = 0.0;
+				if (moon_disc_intensity > 0.0
+						&& dot(dir, m) > cos(radians(moon_angular_diameter_deg) * 0.53)) {
+					vec4 moon = moon_disc(dir, m, normalize(sky_sun_dir));
+					vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
+					color += moon.rgb * moon_disc_intensity * sky_exposure * t * clear;
+					moon_cover = moon.a;
+				}
+				if (stars_intensity > 0.0 && dir.y > 0.0) {
+					// Stars also go out fast behind thin cloud: a night cloud
+					// is too dark to hide a point light by its own glow.
+					float fade = clamp(1.0 - sky_lum / stars_fade_luminance, 0.0, 1.0);
+					fade *= fade * (1.0 - moon_cover) * smoothstep(0.3, 1.0, clear);
+					if (fade > 0.0) {
+						// The field turns by sky_star_angle, so look up the
+						// direction turned back by it.
+						float s = stars(rotate_about(dir, normalize(sky_star_pole), -sky_star_angle));
+						if (s > 0.0) {
+							vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
+							color += s * stars_intensity * fade * t * clear;
+						}
+					}
+				}
 			}
 		}
 		// Relative dither: hides 8-bit banding in dusk gradients after
