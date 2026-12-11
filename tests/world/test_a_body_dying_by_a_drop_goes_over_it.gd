@@ -37,11 +37,17 @@ func run() -> void:
 	Corpse.ledge_falls = true
 	var fell: float = await _die_at(world, feet)
 	check("the body goes over the edge and lands below", fell < 1.0, "hips at y %.2f" % fell)
+	# A killing blow (Blow) decides it: only a drop the blow points at counts.
+	var away: float = await _die_at(world, feet, feet + Vector3.RIGHT)
+	check("a blow away from the edge keeps the body up", away > TOP - 0.5, "hips at y %.2f" % away)
+	var toward: float = await _die_at(world, feet, feet + Vector3.LEFT)
+	check("a blow toward the edge sends it over", toward < 1.0, "hips at y %.2f" % toward)
 	slab.queue_free()
 
 
-## Kills a goblin standing at `feet`; the height its hips come to rest at.
-func _die_at(world: Node, feet: Vector3) -> float:
+## Kills a goblin standing at `feet`, by a blow from `struck_from` if one is
+## given; the height its hips come to rest at.
+func _die_at(world: Node, feet: Vector3, struck_from: Vector3 = Vector3.INF) -> float:
 	for old in world.find_children("*", "Corpse", true, false):
 		old.free()
 	var unit: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
@@ -52,7 +58,10 @@ func _die_at(world: Node, feet: Vector3) -> float:
 	for i in 5:
 		await get_tree().process_frame
 	unit.global_position = feet
-	unit.take_damage(9999)
+	var blow: Blow = null
+	if struck_from != Vector3.INF:
+		blow = Blow.struck(unit, struck_from, 8, DamageResolver.WoundType.CRUSHING)
+	unit.take_damage(9999, false, blow)
 	var corpse: Corpse = world.find_children("*", "Corpse", true, false)[0]
 	var skeleton: Skeleton3D = corpse.find_children("*", "Skeleton3D", true, false)[0]
 	var hips: int = skeleton.find_bone("Hips")

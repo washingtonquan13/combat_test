@@ -78,12 +78,20 @@ func resolve(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Di
 
 
 ## Anyone freed before the blast lands is skipped.
-func commit(attacker: Unit, _target, _ability: Ability, _is_critical: bool, plan: Dictionary) -> Dictionary:
+func commit(attacker: Unit, target, _ability: Ability, _is_critical: bool, plan: Dictionary) -> Dictionary:
 	if plan.is_empty():
 		return {}
 	for entry in plan.affected:
 		if is_instance_valid(entry.unit):
-			entry.unit.take_damage(entry.damage)
+			# The blast shoves outward from its middle.
+			var middle: Vector3 = entry.unit.global_position
+			if target is Vector3:
+				middle = target
+			elif target is Node3D and is_instance_valid(target) and target != entry.unit:
+				middle = target.global_position
+			elif attacker:
+				middle = attacker.global_position
+			entry.unit.take_damage(entry.damage, false, Blow.struck(entry.unit, middle, entry.raw_damage, wound_type))
 	for entry in plan.get("breakables", []):
 		if is_instance_valid(entry.prop):
 			entry.prop.struck_by(attacker)

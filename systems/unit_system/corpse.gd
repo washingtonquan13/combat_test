@@ -81,6 +81,15 @@ const MIN_FALL_SECONDS: float = 0.5
 const MAX_FALL_SECONDS: float = 5.0
 ## The push the torso gets as the unit dies: back, away from where it faced.
 const FALL_PUSH: float = 1.2
+## The killing blow (Blow, _strike): the share of its speed every part of
+## the body gets, and the most the struck part gets on top, m/s.
+const BLOW_CARRY: float = 0.6
+const BLOW_SNAP: float = 6.0
+## A killing blow sends the body over a drop only when the drop lies
+## where the blow goes: the least dot product of the two (the blow's own
+## direction and the scan step either side of it). Any other way, the
+## thrown body is left to physics.
+const LEDGE_BLOW_ARC: float = 0.9
 ## Dying by a drop (ledge_push): a body within LEDGE_REACH metres of ground
 ## at least LEDGE_DROP metres lower is sent toward it at LEDGE_PUSH m/s
 ## instead of falling back. First values, tuned by feel. Set ledge_falls
@@ -366,7 +375,7 @@ static func _leave_now(unit: Unit) -> void:
 		corpse._make_pickable()
 		return
 	var profile: RagdollProfile = (body as CharacterModel).ragdoll if body is CharacterModel else null
-	if profile == null or not corpse._fall(profile, unit.visual_forward()):
+	if profile == null or not corpse._fall(profile, unit.visual_forward(), unit.last_blow):
 		# The death clip plays on and holds its last frame (the body's own
 		# AnimationTree advances itself); click it once it has lain down.
 		corpse.get_tree().create_timer(CLIP_SETTLE_SECONDS).timeout.connect(corpse._make_pickable)
@@ -657,7 +666,9 @@ func _stash() -> StashComponent:
 
 ## Builds the ragdoll and lets go. False when the body has no skeleton
 ## carrying the profile's bones, which leaves it to its death clip.
-func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
+## `blow` is the hit that killed, if it shoved: the body is thrown the way
+## it went, struck where it landed, instead of the small push backward.
+func _fall(profile: RagdollProfile, facing: Vector3, blow: Blow = null) -> bool:
 	_skeleton = RagdollParts.skeleton_for(_body, profile)
 	if _skeleton == null:
 		return false
@@ -668,14 +679,38 @@ func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
 	_joints.append_array(built.joints)
 
 	var push := Vector3(-facing.x, 0.0, -facing.z)
-	var over: Vector3 = ledge_push(self, global_position, push) if facing != Vector3.ZERO else Vector3.ZERO
+	var thrown: Vector3 = blow.velocity() if blow else Vector3.ZERO
+	if thrown != Vector3.ZERO:
+		push = Vector3(thrown.x, 0.0, thrown.z)
+	# A blow decides which drops count: only one it sends the body toward.
+	var over: Vector3 = ledge_push(self, global_position, push, thrown != Vector3.ZERO) if facing != Vector3.ZERO else Vector3.ZERO
 	if over != Vector3.ZERO:
 		for made in _parts:
-			made.rigid.linear_velocity = over * LEDGE_PUSH
+			made.rigid.linear_velocity = over * maxf(LEDGE_PUSH, thrown.length())
+	elif thrown != Vector3.ZERO:
+		_strike(blow.at, thrown)
 	elif push.length() > 0.001:
 		_parts[0].rigid.apply_central_impulse(push.normalized() * FALL_PUSH * _parts[0].rigid.mass)
 	set_physics_process(true)
 	return true
+
+
+## Throws the limp body at `velocity` by a blow landing at `at`: BLOW_CARRY
+## of it moves every part together, so the body travels, and the rest goes
+## into the part nearest `at` alone, at the point struck, so the body turns
+## about the hit (a blow to the head snaps it back, one to a shoulder
+## spins it). The struck part's own share is capped at BLOW_SNAP m/s.
+func _strike(at: Vector3, velocity: Vector3) -> void:
+	var total: float = 0.0
+	var struck: RagdollParts.Part = _parts[0]
+	for made in _parts:
+		total += made.rigid.mass
+		made.rigid.linear_velocity = velocity * BLOW_CARRY
+		if made.rigid.global_position.distance_squared_to(at) < struck.rigid.global_position.distance_squared_to(at):
+			struck = made
+	var impulse: Vector3 = velocity * (1.0 - BLOW_CARRY) * total
+	impulse = impulse.limit_length(BLOW_SNAP * struck.rigid.mass)
+	struck.rigid.apply_impulse(impulse, at - struck.rigid.global_position)
 
 
 ## The level direction a body dying at `feet` is sent in to go over a drop,
@@ -683,8 +718,12 @@ func _fall(profile: RagdollProfile, facing: Vector3) -> bool:
 ## when, LEDGE_REACH away, the ground is LEDGE_DROP or more lower, nothing
 ## stands in the way at knee and chest height, and the landing is by ground
 ## a unit can stand on. Of several, the nearest drop, then the one nearest
-## `prefer` (the way the body falls anyway).
-static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector3.ZERO) -> Vector3:
+## `prefer` (the way the body falls anyway). `only_toward`: `prefer` is a
+## blow, and a drop counts only if it lies within LEDGE_BLOW_ARC of the way
+## the blow goes, so a hit away from an edge never sends the body back
+## over it.
+static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector3.ZERO,
+		only_toward: bool = false) -> Vector3:
 	if not ledge_falls or not in_world.is_inside_tree():
 		return Vector3.ZERO
 	var space: PhysicsDirectSpaceState3D = in_world.get_world_3d().direct_space_state
@@ -692,6 +731,8 @@ static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector
 	var best_score: float = -INF
 	for i in LEDGE_DIRECTIONS:
 		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / LEDGE_DIRECTIONS)
+		if only_toward and prefer.length() > 0.001 and dir.dot(prefer.normalized()) < LEDGE_BLOW_ARC:
+			continue
 		var score: float = 0.0
 		for step in range(1, LEDGE_STEPS + 1):
 			var out: Vector3 = feet + dir * (LEDGE_REACH * step / LEDGE_STEPS)

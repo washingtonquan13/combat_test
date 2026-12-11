@@ -42,7 +42,11 @@ func commit(attacker: Unit, target, _ability: Ability, is_critical: bool, plan: 
 		return {}
 	if target is Breakable:
 		target.struck_by(attacker)
-	target.take_damage(plan.damage, is_critical)
+	if target is Unit:
+		target.take_damage(plan.damage, is_critical, Blow.struck(target, attacker.global_position,
+				plan.raw_damage, wound_type, attacker))
+	else:
+		target.take_damage(plan.damage, is_critical)
 	return plan
 
 

@@ -92,6 +92,10 @@ enum DamageBase { SWING, THRUST, FIXED }
 ## and muzzle flash, a spinning axe. Ends with an ImpactSignalStep for a
 ## ranged row, whose hit lands on it. Empty keeps the template's own.
 @export var cast_vfx: VfxEffect
+## How much of this row's damage shoves the body of someone it kills
+## (Blow): 1 is a crushing blow's full shove, 0 none. Under 0 goes by the
+## wound type (Blow.WEIGHT), which is right for nearly every row.
+@export var death_push: float = -1.0
 
 
 func roll(attacker: Character, is_critical: bool) -> int:

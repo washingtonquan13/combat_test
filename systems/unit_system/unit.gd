@@ -73,6 +73,9 @@ var current_action: AbilityAction = null
 ## current_action may be cleared before the missile lands. VfxStep.aim_end
 ## reads it for where the shot ends (AbilityAction.struck_point).
 var released_action: AbilityAction = null
+## The blow the last damage taken came with (take_damage), null when it
+## shoved nothing. Corpse reads it: the hit that killed throws the body.
+var last_blow: Blow = null
 
 ## Per-placement stat bases over the definition's — a hand-placed unit
 ## that should be quicker than its species (test_arena's Scared
@@ -2824,8 +2827,10 @@ func _apply_pending_state() -> void:
 
 
 ## critical: a critical hit, which counts double against a Downed unit.
-func take_damage(amount: int, critical: bool = false) -> void:
-	_combat.take_damage(amount, critical)
+## blow: the hit as the body feels it (Blow), null for damage that shoves
+## nothing; kept as last_blow for the corpse.
+func take_damage(amount: int, critical: bool = false, blow: Blow = null) -> void:
+	_combat.take_damage(amount, critical, blow)
 
 
 ## Restores amount HP, clamped at maximum HP. Returns the amount

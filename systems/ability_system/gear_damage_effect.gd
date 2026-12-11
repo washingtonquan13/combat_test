@@ -76,6 +76,12 @@ func commit(attacker: Unit, target, _ability: Ability, is_critical: bool, plan: 
 		return {}
 	if target is Breakable:
 		target.struck_by(attacker)
+	if target is Unit:
+		var attack: AttackRow = row_for(attacker.character)
+		for i in plan.injuries.size():
+			target.take_damage(plan.injuries[i], is_critical, Blow.struck(target,
+					attacker.global_position, plan.raws[i], attack.wound_type, attacker, attack.death_push))
+		return {"raw_damage": plan.raw_damage, "damage": plan.damage}
 	for applied in plan.injuries:
 		target.take_damage(applied, is_critical)
 	return {"raw_damage": plan.raw_damage, "damage": plan.damage}
