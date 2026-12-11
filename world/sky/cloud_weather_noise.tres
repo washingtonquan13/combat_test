@@ -1,0 +1,13 @@
+[gd_resource type="NoiseTexture2D" load_steps=2 format=3]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_weather"]
+noise_type = 1
+seed = 1337
+frequency = 0.012
+fractal_octaves = 5
+
+[resource]
+width = 512
+height = 512
+seamless = true
+noise = SubResource("FastNoiseLite_weather")
