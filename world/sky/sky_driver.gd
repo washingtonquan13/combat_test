@@ -44,10 +44,11 @@ const GROUP := &"sky_rig"
 ## Cloud clock seconds per real second: how fast the clouds drift
 ## (cloud_wind_kmh) and boil (cloud_evolve_kmh). At 1 a real 5 m/s wind
 ## moves clouds a kilometre or more away by 0.1-2 px a second at 1080p,
-## which reads as a painted sky. 20 matches the game day (72 real minutes,
-## GameClock.DAY_SECONDS), so the clouds keep pace with the sun. Real time,
-## not the game clock's: a time-lapse or a jump does not race the clouds.
-@export var cloud_clock_rate := 20.0
+## which reads as a painted sky. 6 gives 2-3.5 px a second, a breezy day.
+## Not tied to the game day's 20x: at 20 the clouds time-lapse and break
+## immersion (user, 12-11). Real time, not the game clock's: a time-lapse
+## or a jump does not race the clouds.
+@export var cloud_clock_rate := 6.0
 
 @export_group("Day/night")
 ## The climate. Null: no day/night, the scene's light and Environment are
