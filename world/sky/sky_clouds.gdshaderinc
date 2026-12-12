@@ -1405,6 +1405,44 @@ vec4 clouds_render(vec3 ray_origin_m, vec3 view_dir, vec3 sun_dir, vec3 sun_irra
 			false, vec3(0.0, 1.0, 0.0), vec3(0.0), 0.0, screen_uv, time_s);
 }
 
+// The clouds' true transmittance along view_dir (0 = opaque), for a body
+// seen through them (the moon disc). The legacy composite's alpha is not
+// that: its opacity is faded by the after6 aerial perspective (exp(-t / 35)),
+// so an opaque cloud 2-3 km away still lets ~7% of what is behind it through.
+// Same density as the legacy march (mode 1 shape and detail, sigma_t =
+// density * 30), at `steps` evenly spaced unjittered samples; -1 outside
+// mode 1 (the caller keeps the composite's alpha).
+float clouds_transmittance(vec3 ray_origin_m, vec3 view_dir, float time_s, int steps) {
+	if (cloud_shape_mode != 1) {
+		return -1.0;
+	}
+	if (cloud_coverage <= 0.0) {
+		return 1.0;
+	}
+	vec3 origin = ray_origin_m * 0.001;
+	vec2 span = cloud_span(origin, view_dir);
+	if (span.x < 0.0) {
+		return 1.0;
+	}
+	CloudWind w = cloud_wind_at(time_s);
+	float step_km = (span.y - span.x) / float(steps);
+	float tau = 0.0;
+	for (int i = 0; i < steps; i++) {
+		float t = span.x + (float(i) + 0.5) * step_km;
+		vec3 p = origin + view_dir * t;
+		float h = cloud_height_fraction(p);
+		float base = cloud_proc_shape(p, h, w);
+		if (base <= 0.0) {
+			continue;
+		}
+		tau += cloud_proc_density_full(p, h, base, w, t) * 30.0 * step_km;
+		if (tau > 6.0) {
+			break;
+		}
+	}
+	return exp(-tau);
+}
+
 // Two bodies at once (the sun-to-moon cross-fade, 0 < moon_weight < 1):
 // rgb = mix(sun's, moon's, moon_weight), a = the shared transmittance. The
 // shipped legacy branch marches the density once and lights each sample

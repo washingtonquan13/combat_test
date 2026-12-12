@@ -172,8 +172,24 @@ uniform float moon_disc_intensity : hint_range(0.0, 50.0, 0.01) = 0.3;
 uniform vec3 moon_color = vec3(1.0, 0.96, 0.9);
 // Faint blue floor on the unlit part (earthshine), fraction of the lit face.
 uniform float moon_earthshine : hint_range(0.0, 0.2, 0.001) = 0.008;
-// Darkening of the maria (0 = plain disc).
-uniform float moon_maria_strength : hint_range(0.0, 1.0, 0.01) = 0.35;
+// Albedo: NASA SVS CGI Moon Kit LROC colour map (equirectangular, 0 deg
+// longitude at the centre; public domain), its near side facing the viewer.
+uniform sampler2D moon_albedo_map : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
+// Scales the map so the near side's mean equals the old noise maria's (the
+// map's near-side mean linear luminance is 0.396; 0.82 / 0.396).
+uniform float moon_albedo_scale : hint_range(0.0, 4.0, 0.01) = 2.07;
+// Steps of the moon disc's own cloud transmittance march (0 = use the
+// half-res composite's clearance, which is faded by aerial perspective and
+// half-res; see clouds_transmittance()).
+uniform int moon_cloud_steps : hint_range(0, 48) = 16;
+// Aureole: forward scatter by haze around the moon, like the sun's, as a
+// fraction of the lit face's radiance; fades with the lit share and the
+// clouds in front.
+uniform float moon_aureole_strength : hint_range(0.0, 1.0, 0.001) = 0.02;
+uniform float moon_aureole_width_deg : hint_range(0.1, 20.0, 0.1) = 2.5;
+// The clouds' moonlight is sky_tod_moon_cloud_scale away from the moon and
+// rises to 1 inside this forward-scatter cone (exp falloff, degrees).
+uniform float moon_cloud_lobe_deg : hint_range(0.0, 60.0, 0.1) = 10.0;
 
 // -----------------------------------------------------------------------------
 // OUTPUT
@@ -235,7 +251,7 @@ vec3 rotate_about(vec3 v, vec3 k, float angle) {
 // sky_moon_phase, only the side the light falls from comes from the sun (its
 // direction projected onto the disc), because Celestial compresses the
 // moon's track and the true sun-moon angle no longer matches the phase.
-vec4 moon_disc(vec3 dir, vec3 m, vec3 sun_dir) {
+vec4 moon_disc(vec3 dir, vec3 m, vec3 sun_dir, float px_angle) {
 	float radius = radians(moon_angular_diameter_deg) * 0.5;
 	float angle = 2.0 * asin(clamp(length(dir - m) * 0.5, 0.0, 1.0));
 	if (angle > radius * 1.05) {
@@ -261,10 +277,17 @@ vec4 moon_disc(vec3 dir, vec3 m, vec3 sun_dir) {
 	float k = 0.5 - 0.5 * cos(ph);
 	vec3 face = moon_color * mix(0.55, 1.0, k) * (0.8 + 0.2 * nz);
 	vec3 earthshine = vec3(0.55, 0.7, 1.0) * moon_earthshine;
-	// Maria: two taps of the weather map, fixed to the disc.
-	float a = textureLod(cloud_weather_map, q * 0.21 + vec2(0.31, 0.57), 0.0).r;
-	float b = textureLod(cloud_weather_map, q * 0.57 + vec2(0.73, 0.11), 0.0).r;
-	float albedo = 1.0 - moon_maria_strength * smoothstep(0.45, 0.65, a * 0.7 + b * 0.3);
+	// Albedo map: the near side (0 deg longitude) faces the viewer, lunar
+	// north toward f (up), east toward e (right), as seen from the northern
+	// hemisphere. Mip from the pixel's angular size (px_angle, radians;
+	// the cone test is not uniform control flow, so no implicit
+	// derivatives): the map's texels per lunar radian at the disc centre.
+	vec2 qc = q / max(length(q), 1.0);
+	float lon = atan(qc.x, max(nz, 1e-4));
+	float lat = asin(clamp(qc.y, -1.0, 1.0));
+	vec2 uv = vec2(0.5 + lon * 0.15915494, 0.5 - lat * 0.31830989);
+	float texels = px_angle / sin(radius) * float(textureSize(moon_albedo_map, 0).x) * 0.15915494;
+	vec3 albedo = textureLod(moon_albedo_map, uv, log2(max(texels, 1.0))).rgb * moon_albedo_scale;
 	float cover = 1.0 - smoothstep(0.95, 1.05, angle / radius);
 	return vec4(mix(earthshine, face, lit) * albedo * cover, cover);
 }
@@ -337,18 +360,28 @@ void sky() {
 		vec3 eye = vec3(0.0, atmo_camera_altitude_m, 0.0);
 		vec3 bg = vec3(0.0);
 		vec4 c = vec4(0.0, 0.0, 0.0, 1.0);
+		// The clouds' moonlight: sky_tod_moon_cloud_scale overall, full in
+		// the forward-scatter cone around the moon (thin cloud in front of
+		// it glows, as it does around the sun).
+		float moon_cloud = sky_tod_moon_cloud_scale;
+		// Screen only (the cubemap's ambient keeps the plain scale), centred
+		// on the moon as seen, not the raised light direction.
+		if (mw > 0.0 && moon_cloud_lobe_deg > 0.0 && !AT_CUBEMAP_PASS) {
+			float a = 2.0 * asin(clamp(length(dir - normalize(sky_moon_dir)) * 0.5, 0.0, 1.0));
+			moon_cloud = mix(moon_cloud, 1.0, exp(-a / radians(moon_cloud_lobe_deg)));
+		}
 		if (mw > 0.0 && mw < 1.0) {
 			// Cross-fade: both bodies. The clouds' density march is shared
 			// (one march lit by both); the atmosphere is one sky-view LUT
 			// read per body, nothing to share.
 			bg = mix(atmo_sky(dir, sun_dir) * sun_irr, atmo_sky(dir, moon_dir) * moon_irr, mw);
 			c = clouds_render_two(eye, dir, sun_dir, sun_irr,
-					moon_dir, moon_irr * sky_tod_moon_cloud_scale, mw, SCREEN_UV, clock);
+					moon_dir, moon_irr * moon_cloud, mw, SCREEN_UV, clock);
 		} else if (mw < 1.0) {
 			bg = atmo_sky(dir, sun_dir) * sun_irr;
 			c = clouds_render(eye, dir, sun_dir, sun_irr, SCREEN_UV, clock);
 		} else {
-			vec4 cm = clouds_render(eye, dir, moon_dir, moon_irr * sky_tod_moon_cloud_scale, SCREEN_UV, clock);
+			vec4 cm = clouds_render(eye, dir, moon_dir, moon_irr * moon_cloud, SCREEN_UV, clock);
 			bg = mix(bg, atmo_sky(dir, moon_dir) * moon_irr, mw);
 			c = vec4(mix(c.rgb, cm.rgb, mw), cm.a);
 		}
@@ -359,6 +392,8 @@ void sky() {
 	} else {
 		vec3 color = HALF_RES_COLOR.rgb;
 		float clear = 1.0 - HALF_RES_COLOR.a;
+		// One pixel's angular size (radians), here in uniform control flow.
+		float px_angle = length(fwidth(dir));
 		if (clear > 0.0) {
 			// The grade follows the real sun even while the moon lights the
 			// sky, so the afterglow's warm side stays where the sun set.
@@ -403,10 +438,33 @@ void sky() {
 				float moon_cover = 0.0;
 				if (moon_disc_intensity > 0.0
 						&& dot(dir, m) > cos(radians(moon_angular_diameter_deg) * 0.53)) {
-					vec4 moon = moon_disc(dir, m, normalize(sky_sun_dir));
+					vec4 moon = moon_disc(dir, m, normalize(sky_sun_dir), px_angle);
 					vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-					color += moon.rgb * moon_disc_intensity * sky_exposure * t * clear;
+					// The disc's own cloud transmittance at full resolution:
+					// the composite's clearance is half-res and never below
+					// ~5% (its opacity carries the clouds' haze fade), which
+					// left a bright blocky disc behind thick cloud.
+					float moon_t = moon_cloud_steps > 0
+							? clouds_transmittance(vec3(0.0, atmo_camera_altitude_m, 0.0), dir,
+									sky_cloud_clock, moon_cloud_steps)
+							: -1.0;
+					moon_t = moon_t < 0.0 ? clear : moon_t;
+					color += moon.rgb * moon_disc_intensity * sky_exposure * t * moon_t;
 					moon_cover = moon.a;
+				}
+				// Only while the moon lights the sky (mw): by day it would be
+				// lost in the sky's own glow.
+				if (moon_aureole_strength > 0.0 && moon_disc_intensity > 0.0 && mw > 0.0) {
+					float radius = radians(moon_angular_diameter_deg) * 0.5;
+					float angle = 2.0 * asin(clamp(length(dir - m) * 0.5, 0.0, 1.0));
+					float halo = exp(-max(angle - radius, 0.0) / radians(moon_aureole_width_deg));
+					if (halo > 1e-3) {
+						// Lit share of the disc (Celestial.moon_lit_fraction).
+						float lit = 0.5 - 0.5 * cos(6.2831853 * sky_moon_phase);
+						vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
+						color += moon_aureole_strength * halo * lit * moon_color
+								* moon_disc_intensity * sky_exposure * t * clear * mw;
+					}
 				}
 				if (stars_intensity > 0.0 && dir.y > 0.0) {
 					// Stars also go out fast behind thin cloud: a night cloud

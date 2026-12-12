@@ -1,4 +1,4 @@
-[gd_resource type="ShaderMaterial" load_steps=7 format=3]
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
 
 [ext_resource type="Shader" path="res://world/sky/realistic_sky.gdshader" id="1_shader"]
 [ext_resource type="CompressedTexture3D" path="res://world/sky/noise/cloud_shape_128.png" id="2_shape"]
@@ -6,6 +6,7 @@
 [ext_resource type="NoiseTexture2D" path="res://world/sky/cloud_weather_noise.tres" id="4_weather"]
 [ext_resource type="ImageTexture" path="res://world/sky/blue_noise_64.tres" id="5_bluenoise"]
 [ext_resource type="NoiseTexture3D" path="res://world/sky/cloud_billow_noise.tres" id="6_billow"]
+[ext_resource type="Texture2D" path="res://assets/sky/moon/moon_color_2k.jpg" id="7_moon"]
 
 [resource]
 shader = ExtResource("1_shader")
@@ -24,6 +25,7 @@ shader_parameter/cloud_detail_noise = ExtResource("3_detail")
 shader_parameter/cloud_weather_map = ExtResource("4_weather")
 shader_parameter/cloud_blue_noise = ExtResource("5_bluenoise")
 shader_parameter/cloud_billow_noise = ExtResource("6_billow")
+shader_parameter/moon_albedo_map = ExtResource("7_moon")
 shader_parameter/cloud_wind_kmh = Vector2(18, 6)
 shader_parameter/cloud_bottom_km = 1.5
 shader_parameter/cloud_thickness_km = 2.0

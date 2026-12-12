@@ -202,6 +202,7 @@ Other fields (contrast 1.05-1.1, fog albedo, `light_color_amount`, fog light ene
 | Clay John, godot-volumetric-cloud-demo | MIT (Linietsky, Manzur and Godot contributors); notice in `sky_clouds.gdshaderinc` | Cloud march and lighting structure |
 | Sébastien Hillaire, TileableVolumeNoise | MIT (2017); notice in `sky_clouds.gdshaderinc` | Perlin-Worley shape / Worley detail noise (baked to `world/sky/noise/*.png`) |
 | GDQuest godot-4-stylized-sky | MIT | Half-res / full pass layout only; no code or art remains |
+| NASA Scientific Visualization Studio, CGI Moon Kit (Ernie Wright, 2019): LROC WAC colour map, `assets/sky/moon/moon_color_2k.jpg` (2048x1024) | Public domain (NASA media; credit "NASA's Scientific Visualization Studio") | Moon disc albedo (`moon_albedo_map`) |
 | Noise textures | ours (FastNoiseLite weather map; blue noise by our void-and-cluster script, since deleted) | Weather map, jitter tile |
 
 ## Assumptions and invariants
