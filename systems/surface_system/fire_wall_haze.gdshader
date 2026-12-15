@@ -13,6 +13,10 @@ uniform float rise_speed = 1.4;
 
 #include "res://systems/surface_system/fire_wall_presence.gdshaderinc"
 
+// Shimmer on `clock` (the presence include's) rather than TIME, so a
+// burning ground's pause and time scale hold it (fire_ground.gd).
+uniform bool use_clock = false;
+
 varying vec2 sheet_uv;
 varying vec3 world_pos;
 varying float presence;
@@ -34,7 +38,7 @@ void vertex() {
 
 void fragment() {
 	vec2 q = vec2(dot(world_pos.xz, vec2(0.7, 0.7)), world_pos.y);
-	vec2 s = q * vec2(1.1, 0.7) + vec2(0.0, -TIME * rise_speed * 0.7);
+	vec2 s = q * vec2(1.1, 0.7) + vec2(0.0, -(use_clock ? clock : TIME) * rise_speed * 0.7);
 	vec2 n = vec2(texture(smoke_noise, s).r, texture(smoke_noise, s * 1.37 + 0.41).r) - 0.5;
 	float u = sheet_uv.x;
 	float v = sheet_uv.y;

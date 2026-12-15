@@ -148,6 +148,17 @@ func set_cells(cells: Array[SurfaceCell]) -> void:
 	_changed()
 
 
+## Drops `keys` at once, without the recede: for cells another film
+## takes over one by one as its own covers them (burning ground over
+## grease). Nothing else calls it.
+func drop_cells(keys: Array[Vector2i]) -> void:
+	for key in keys:
+		_live.erase(key)
+		_arrive.erase(key)
+		_dying.erase(key)
+	_changed()
+
+
 ## Recedes every cell, then frees itself.
 func dissipate() -> void:
 	var now: float = _now()
@@ -180,7 +191,6 @@ func _process(_delta: float) -> void:
 	if not _shown:
 		return
 	var now: float = _now()
-	var animating: bool = false
 	for key in _dying.keys():
 		if now - _dying[key] >= recede_seconds:
 			_dying.erase(key)
@@ -190,13 +200,7 @@ func _process(_delta: float) -> void:
 	if _live.is_empty():
 		queue_free()
 		return
-	for key in _arrive:
-		if now - _arrive[key] < spread_seconds * 0.4:
-			animating = true
-			break
-	if not _dying.is_empty():
-		animating = true
-	if animating or _dirty:
+	if _animating(now) or _dirty:
 		_dirty = false
 		_draw_mask(now)
 	elif not _moving_passes().is_empty() and loop_frames > 0 and _loop.is_empty() and _loop_drawing < 0 and not _copy_pending:
@@ -224,12 +228,8 @@ func _draw_mask(now: float) -> void:
 	var dims: Vector2i = high - low + Vector2i(1, 1) + Vector2i(PAD, PAD) * 2
 	var image := Image.create(dims.x, dims.y, false, Image.FORMAT_RGBA8)
 	var depth: Dictionary[Vector2i, float] = _depths()
-	var ramp: float = maxf(spread_seconds * 0.4, 0.001)
 	for key in _live:
-		var arrival: float = clampf((now - _arrive.get(key, -INF)) / ramp, 0.0, 1.0)
-		arrival = arrival * arrival * (3.0 - 2.0 * arrival)
-		var recede: float = clampf((now - _dying[key]) / recede_seconds, 0.0, 1.0) if _dying.has(key) else 0.0
-		image.set_pixelv(key - origin, Color(arrival * (1.0 - recede), clampf(depth[key] / 4.0, 0.0, 1.0), 0.0, recede))
+		image.set_pixelv(key - origin, _mask_texel(key, now, depth[key]))
 	if _mask and _mask.get_size() == Vector2(dims):
 		_mask.update(image)
 	else:
@@ -253,6 +253,26 @@ func _draw_mask(now: float) -> void:
 		_box_cells.assign(_live.values())
 		_box_pending = true
 	_copy_pending = true
+
+
+## Whether the film is still changing and must be redrawn this frame:
+## while cells spread in or recede.
+func _animating(now: float) -> bool:
+	for key in _arrive:
+		if now - _arrive[key] < spread_seconds * 0.4:
+			return true
+	return not _dying.is_empty()
+
+
+## One cell's texel in the mask (film_common.gdshaderinc): r coverage, g
+## meters in from the edge / 4, a how far its recede has run. A film
+## that reads its mask its own way (fire_ground.gd) writes its own.
+func _mask_texel(key: Vector2i, now: float, depth: float) -> Color:
+	var ramp: float = maxf(spread_seconds * 0.4, 0.001)
+	var arrival: float = clampf((now - _arrive.get(key, -INF)) / ramp, 0.0, 1.0)
+	arrival = arrival * arrival * (3.0 - 2.0 * arrival)
+	var recede: float = clampf((now - _dying[key]) / recede_seconds, 0.0, 1.0) if _dying.has(key) else 0.0
+	return Color(arrival * (1.0 - recede), clampf(depth / 4.0, 0.0, 1.0), 0.0, recede)
 
 
 ## Meters in from the patch's edge for each cell: the edge cells half a
