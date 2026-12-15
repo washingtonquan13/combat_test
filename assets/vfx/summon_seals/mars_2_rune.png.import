@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://noginck1uiid"
-path="res://.godot/imported/mars_7_band_time.png-980dc6bb9c184531a361332aa79fd1cb.ctex"
+uid="uid://dernjexl1bwfd"
+path="res://.godot/imported/mars_2_rune.png-b7bf4e268a60e8b3e007f95a68d6b9ce.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/summon_seals/mars_7_band_time.png"
-dest_files=["res://.godot/imported/mars_7_band_time.png-980dc6bb9c184531a361332aa79fd1cb.ctex"]
+source_file="res://assets/vfx/summon_seals/mars_2_rune.png"
+dest_files=["res://.godot/imported/mars_2_rune.png-b7bf4e268a60e8b3e007f95a68d6b9ce.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

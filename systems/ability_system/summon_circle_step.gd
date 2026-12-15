@@ -7,8 +7,8 @@ extends VfxStep
 ## Seal file prefix in assets/vfx/summon_seals/.
 @export var seal: String = "mars_7"
 @export var radius: float = 1.6
-@export var tint: Color = Color(1.0, 0.45, 0.12)
-@export var flare_time: float = 1.75
+@export var tint: Color = Color(0.62, 0.22, 1.0)
+@export var flare_time: float = 0.45
 
 
 func play(context: Node, _from: Vector3, to: Vector3, _ability: Ability = null, _caster: Unit = null) -> void:
@@ -17,7 +17,6 @@ func play(context: Node, _from: Vector3, to: Vector3, _ability: Ability = null, 
 	circle.radius = radius
 	circle.tint = tint
 	circle.flare_time = flare_time
-	circle.draw_time = flare_time * 0.86
 	context.add_child(circle)
 	circle.global_position = to
 	await circle.flared

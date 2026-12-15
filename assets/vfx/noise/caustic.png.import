@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpu8y1aohxvvo"
-path="res://.godot/imported/mars_7_centre_time.png-78fa991412c4a83dfd0aee2c0fdf201d.ctex"
+uid="uid://2ul2ps8nlruo"
+path="res://.godot/imported/caustic.png-ba9fe94d3ef4a4c41953f06acf7f132c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/summon_seals/mars_7_centre_time.png"
-dest_files=["res://.godot/imported/mars_7_centre_time.png-78fa991412c4a83dfd0aee2c0fdf201d.ctex"]
+source_file="res://assets/vfx/noise/caustic.png"
+dest_files=["res://.godot/imported/caustic.png-ba9fe94d3ef4a4c41953f06acf7f132c.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://covhmfhtv07jd"
-path="res://.godot/imported/mars_7_border_time.png-59a93a9771d5bdc5a32577c3039394c2.ctex"
+uid="uid://qrp7sksbkcmc"
+path="res://.godot/imported/sparkle_strip.png-848be54a9d807ec8b7e09a5091409d91.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vfx/summon_seals/mars_7_border_time.png"
-dest_files=["res://.godot/imported/mars_7_border_time.png-59a93a9771d5bdc5a32577c3039394c2.ctex"]
+source_file="res://assets/vfx/summon_seals/sparkle_strip.png"
+dest_files=["res://.godot/imported/sparkle_strip.png-848be54a9d807ec8b7e09a5091409d91.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
