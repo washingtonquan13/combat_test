@@ -160,11 +160,9 @@ static func build_world(root: Node) -> void:
 	# then applies a grading LUT that is not on disk; linear, exposure 1.
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.tonemap_exposure = 1.0
-	# INFERRED: modest glow only.
-	env.glow_enabled = true
-	env.glow_intensity = 0.3
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.0
+	# No glow: 4_3_2.env (and every other extracted .env) has no bloom or glow
+	# setting; the earlier 0.3 glow was our invention.
+	env.glow_enabled = false
 	var world := WorldEnvironment.new()
 	world.environment = env
 	root.add_child(world)
