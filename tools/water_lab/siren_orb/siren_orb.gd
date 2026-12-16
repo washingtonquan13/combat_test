@@ -348,7 +348,7 @@ func _fire_start() -> void:
 		"follow": "grd",
 		"p": {"size": 4.0, "size_var": 0.1, "scale_y": Vector2(0.6471, 1.146), "scale_y_var": 0.24,
 			"alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
-		"draw": _funnel(Vector3(0.8472, 0.9428, 1.0), 0.033, 0.337, 8.0, Vector3(0.88, 0.9409, 1.0), 0.2, 4.0,
+		"draw": _funnel(Vector3(0.8472, 0.9428, 1.0), 0.033, Vector2(1.0, 0.337), 8.0, Vector3(0.88, 0.9409, 1.0), 0.2, 4.0,
 			Vector2(0.5, -0.493), Vector2.ZERO),
 		"prio": 1})
 	# 2 bu_droplets: filled circle r 276.7 +- 40, drawn by the orb surface
@@ -360,8 +360,7 @@ func _fire_start() -> void:
 		"dl": Vector4(5, 5, 0, 0), "dl_scroll": Vector3(0.06178, 0.08494, 0.1235),
 		"dw": Vector4(5, 7, 0, 0), "dw_scroll": Vector3(0.09266, 0.1313, 0.112),
 		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1),
-		"pos_offset": Vector3(0, 1, 0), "albedo_mult": Vector3(0.9023, 0.9714, 1.0), "albedo_gain": 0.2,
-		"gloss_mult": 2.0, "wo_core": 1.0,
+		"pos_offset": Vector3(0, 1, 0), "wo_core": 1.0,
 	})
 	# Physics: ObjectPreset Water Size 100 (x spawn scale) + Air: quadratic drag
 	# toward the wind. Attraction offset (0,0,-300) cm is unscaled: +3.0 m.
@@ -441,7 +440,7 @@ func _fire_end() -> void:
 		"p": {"size": 0.75, "size_var": 0.08, "emit_scale": Vector2(1.0, 0.5588),
 			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1, 0, 0, 0),
 			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.1807, 0, 0, 0)},
-		"draw": _distort(0, 1, 0.02), "prio": 6})
+		"draw": _distort(0, 1, 2.0), "prio": 6})
 	# 1 buildup water_drops_sphere: 1, life 0.4-0.6, gravity.
 	var shell := _water_mat(true, 1, "cyl")
 	_setp(shell, _field("wave_2_1", 1.0, 0.75, Vector2(2, 1), Vector2(0, -0.344), 0.778))
@@ -488,7 +487,8 @@ func _fire_end02() -> void:
 		"p": {"size": 4.0, "size_var": 0.1, "scale_y": Vector2(1.003, 1.003), "scale_y_var": 0.24,
 			"alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		# OffsetLocal Z (-22, 22) cm acts on the mesh vertex (LocalTransform_Calc): vertex shader.
-		"draw": _funnel(Vector3(0.8304, 0.9362, 1.0), 0.014, 0.559, 0.282, Vector3(0.02093, 0.0238, 0.02697), 0.181, 2.0,
+		# end_02 stores no alpha centre (graph default 0.5) and no depth variation (graph default).
+		"draw": _funnel(Vector3(0.8304, 0.9362, 1.0), 0.014, Vector2(0.5, 0.559), 0.282, Vector3(0.02093, 0.0238, 0.02697), 0.181, 2.0,
 			Vector2(0.5, -0.675), Vector2(-0.22, 0.22)),
 		"prio": 1})
 	var shell := _water_mat(true, 1, "cyl")
@@ -513,24 +513,33 @@ func _fire_end02() -> void:
 func _fire_aoe(at: Vector3) -> void:
 	var p := at - global_position
 	# L1 nova_aoe_water ring quad, life 0.6.
-	_emit({"mesh": "flat", "count": 1, "life": Vector2(0.6, 0.6), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.04, 0),
+	_emit({"mesh": "flat", "count": 1, "life": Vector2(0.6, 0.6), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.001, 0),
 		"p": {"emit_scale": Vector2(1.75, 1.75),
 			"scale_t": Vector4(0, 0.105, 1, 1), "scale_v": Vector4(2.15, 6.45, 8.019, 8.019),
 			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(1, 0, 0, 0)},
-		"draw": _ring(), "prio": -1})
+		"draw": _ring(), "prio": 20})   # late alpha blend
 	# L2 wave_grd_linger on octagon1, ~5, life 2 +- 0.26, emit scale 0.292.
-	_emit({"mesh": "octagon", "count": 5, "life": Vector2(1.74, 2.26), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.02, 0),
-		"p": {"emit_scale": Vector2(0.292, 0.292), "rot_mode": 1,
+	_emit({"mesh": "octagon", "count": 5, "life": Vector2(1.74, 2.26), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.01, 0),
+		# scale_variance 0.6 (additive, CpuParticles scale) and velocity_up 1.59292 cm/s
+		# (ptemit.pet L2): a ~3 cm rise over the 2 s life.
+		"p": {"emit_scale": Vector2(0.292, 0.292), "rot_mode": 1, "size_var": 0.6,
+			"world_up": Vector2(0.0159292, 0.0),
 			"scale_t": Vector4(0, 0.113, 0.613, 1), "scale_v": Vector4(0, 15.3, 17.6, 19.4),
 			"alpha_t": Vector4(0, 0.096, 0.245, 1), "alpha_v": Vector4(1, 0.444, 0.224, 0)},
-		"draw": _ground_wave(Vector3(0.8645, 0.8988, 0.9823), 1.5, 0.9), "prio": -3})
+		"draw": _linger_wave(), "prio": -3})
 	# L3 whitefoama_scroll on mid_sphere (double-sided: seen from inside too),
 	# 229.6/s for 0.01 s (~2.3), life 0.4 +- 0.25, emit_scale 1.15,
 	# scale 1.478 -> 8.074 linear, scale_variance 0.16, alpha 0 -> 1 @0.125 -> 0.
-	# 229.6/s x 0.01 s = 2.296: always 2, a third on ~30% of casts (seeded by the emit counter).
-	var foam_n := 3 if posmod(_emit_count * 7919 + 17, 1000) < 296 else 2
-	_emit({"mesh": "midsphere", "count": foam_n, "life": Vector2(0.15, 0.65), "fx": 1.0, "follow": "", "at": p,
-		"p": {"emit_scale": Vector2(1.15, 1.15), "size_var": 0.16,
+	# Count: gpuparticles.ffx ComputeParticlePerSecondBegin GP:3899-3910 spawns
+	# uint(ceil(pps x emitter_duration)) once the emitter ends (non-continuous time is
+	# clamped to the duration), so 229.607/s x 0.01 s = 2.296 -> 3 every cast
+	# (ptemit.pet L3 particles_per_second 229.607, emitter_duration 0.01).
+	# velocity_up 0 var 0.94 (cm/s, additive (2r-1) x var: CpuParticles::SampleVelocityUp).
+	# rotation_offset 180 0 0 (degrees, X): mesh flipped upside down before the random
+	# yaw (CpuParticles::EmitterRotationOffset GP:4736), so the V scroll runs the other way.
+	_emit({"mesh": "midsphere", "count": 3, "life": Vector2(0.15, 0.65), "fx": 1.0, "follow": "", "at": p,
+		"p": {"emit_scale": Vector2(1.15, 1.15), "size_var": 0.16, "world_up": Vector2(0.0, 0.0094),
+			"rot_offset": Vector3(PI, 0.0, 0.0),
 			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1.478, 8.074, 8.074, 8.074), "rot_mode": 1,
 			"alpha_t": Vector4(0, 0.125, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		"draw": _additive(4, {"tex_a": _tex["marble_1_1"], "tex_b": _tex["muddle_double"], "tex_c": _tex["dots_3"],
@@ -542,7 +551,7 @@ func _fire_aoe(at: Vector3) -> void:
 	_emit({"mesh": "quad", "count": 1, "life": Vector2(0.2, 0.2), "fx": 1.0, "follow": "", "at": p,
 		"p": {"size": 2.68235, "size_var": 6.0 / 268.235, "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 1, 1, 1),
 			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(1, 0, 0, 0)},
-		"draw": _distort(0, 1, 0.02), "prio": 6})
+		"draw": _distort(0, 1, 0.0), "prio": 6})
 	# G1 sphere_distortion on mid_sphere_TD (double-sided).
 	var g1 := _distort(1, 0, 0.0)
 	g1.set_shader_parameter("front_only", false)
@@ -552,13 +561,16 @@ func _fire_aoe(at: Vector3) -> void:
 		"draw": g1, "prio": 6})
 	# G2 grd_caustics on disc200, 1, life 0.45-0.55.
 	_emit({"mesh": "disc", "count": 1, "life": Vector2(0.45, 0.55), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.03, 0),
-		"p": {"alpha_t": Vector4(0, 0.06024, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
-		"draw": _caustics(Vector3(0.1581, 0.7063, 1.0), Vector3(0.2388, 1.0, 0.9565)), "prio": -2})
+		# Scale [0:1.76111 L, 1:2.50444 L] var 0.345 (RAW AoE grd_caustics render node 2), same law as idle grd.
+		"p": {"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1.76111, 2.50444, 2.50444, 2.50444), "size_var": 0.345,
+			"alpha_t": Vector4(0, 0.06024, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+		"draw": _caustics(Vector3(0.1581, 0.7063, 1.0), Vector3(0.0465, 1.0, 0.9039), 1.0, 0.1), "prio": -2})
 	# G3 water_grd wet decal on mediumDecalLQ, life 3, scale 5.82.
 	var wet := ShaderMaterial.new()
 	wet.shader = load(DIR + "siren_ground.gdshader")
 	_setp(wet, {"fx_mode": 1, "tex_ring": _tex["djinn_grd"], "tex_zoom": _tex["muddle_double"],
-		"tex_caus": _tex["caustic_02"], "tex_grit": _tex["djinn_cloud_mask"], "tex_nrm": _tex["djinn_blood_nrm"]})
+		"tex_caus": _tex["caustic_02"], "tex_grit": _tex["djinn_cloud_mask"], "tex_nrm": _tex["djinn_blood_nrm"],
+		"decal_fade_m": 0.2, "add_col": Vector4(0.5940425, 0.736825, 0.7707415, 2.0)})
 	_mats.append(wet)
 	_emit({"mesh": "decal", "count": 1, "life": Vector2(3, 3), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.01, 0),
 		"p": {"size": 5.82, "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.5958, 0, 0, 0)},
@@ -574,7 +586,8 @@ func _fire_aoe(at: Vector3) -> void:
 			"absorb": Vector4(0.1, 0.19, 0.22, 0.01), "ior": 1.1, "rim_gain": 0.0 if pass_i == 0 else 0.1,
 			"fade_bias_on": true, "sss_color": 2.0 * Vector3(0.9023, 1.0, 0.9986), "front_scatter": 0.4,
 			"fxc_on": true, "fxc_rhs": Vector2(2, 0) if pass_i == 0 else Vector2(1.25, 0.5),
-			"fxc_mask_int": Vector2(1, 0), "fxc_ind": Vector2(1, 1) if pass_i == 0 else Vector2.ZERO})
+			"fxc_mask_int": Vector2(1, 0), "fxc_ind": Vector2(1, 1) if pass_i == 0 else Vector2.ZERO,
+			"total_light": _total_light()})
 		_emit({"mesh": "cylinder", "count": 1, "life": Vector2(1, 1), "fx": 1.0, "follow": "", "at": p,
 			"p": {"size": 0.84 if pass_i == 0 else 0.25, "gravity": GRAVITY * 0.1, "rot_mode": 1,
 				"scale_t": Vector4(0, 0.3574, 1, 1), "scale_v": Vector4(0, 0.7239, 1, 1),
@@ -652,7 +665,8 @@ func _foam_spray(fx: float, shell_r: float, size: float, follow: String, at := V
 		"p": {"shape": 1, "radius": Vector2(shell_r, shell_r), "speed_normal": Vector2(0.0032371, 0.0),
 			"phys_size": 10.0, "size": size, "size_var": 0.0009 / size, "size_var_mult": true,
 			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 1, 1, 1),
-			"scale_x": Vector2(0.8, 0.8), "scale_y": Vector2(1.64 * 0.4956, 1.64), "rot_mode": 4,
+			# Scale_XYZ_OverLife X 0.8, Y 1.64, both x A[0:0.495626 L, 1:1 L] (RAW end G2 / AoE G6 render).
+			"scale_x": Vector2(0.8 * 0.495626, 0.8), "scale_y": Vector2(1.64 * 0.495626, 1.64), "rot_mode": 4,
 			"alpha_t": Vector4(0, 0.052, 0.228, 1), "alpha_v": Vector4(0, 1, 0.6275, 0)},
 		"draw": m, "prio": 4}
 
@@ -682,9 +696,17 @@ func _zerog_draw() -> ShaderMaterial:
 	var m := _water_mat(true, 3, "cyl")   # mp_sphere_LOD1 carries both windings
 	_setp(m, {"tex_mask": _tex["noise_031"], "tex_web": _tex["caustic03_col"], "tex_nag": _tex["caustic03_nag"],
 		"tex_thick": _tex["noise_031"], "tex_flow": _tex["turb_flow"],
-		"fade_by_alpha": true, "fade_tile": Vector2(2, 2), "pos_offset": Vector3(0, 1, 0),
+		"fade_by_alpha": true, "fade_tile": Vector2(2, 2), "pos_offset": Vector3(0, 1, 0), "ior": 1.33,
 		"dl": Vector4(5, 5, 0, 0), "dw": Vector4(30, 7, 0, 0), "dw_scroll": Vector3(0.1197, 0.1313, 0.1506),
 		"dw_curve_t": Vector4(0, 0.5177, 1, 1), "dw_curve_v": Vector4(0, 0.3906, 1, 1)})
+	return m
+
+
+## AoE L2 wave_grd_linger.mat: the ground wave graph with MuddleTex_ByAlpha and its own fades.
+func _linger_wave() -> ShaderMaterial:
+	var m := _ground_wave(Vector3(0.8045591, 0.9354058, 1.0), 1.0, 0.9)
+	_setp(m, {"muddle_by_alpha": true, "zoom_fade_in": 0.1, "zoom_muddle": 1.0,
+		"caus_fade_in": 0.6584, "caus_muddle": 0.3106, "vert_noise_fade": false, "decal_fade_m": 0.2})
 	return m
 
 
@@ -698,26 +720,27 @@ func _ground_wave(col: Vector3, gain: float, steep: float) -> ShaderMaterial:
 
 
 ## water_sucked_up funnel on waterfall_mesh (single-sided, outward faces only).
-func _funnel(emis: Vector3, emis_gain: float, alpha_steep: float, scatter_op: float, glow: Vector3, chroma: float,
+func _funnel(emis: Vector3, emis_gain: float, alpha_ss: Vector2, scatter_op: float, glow: Vector3, chroma: float,
 		depth_var: float, rhs: Vector2, off: Vector2) -> ShaderMaterial:
 	var m := _water_mat(true, 2, "soft")
 	_setp(m, {"tex_web": _tex["caustic03_col"], "tex_nag": _tex["caustic03_nag"], "tex_mask": _tex["wall2_1"],
 		"tex_thick": _tex["smoke_4_2"], "tex_flow": _tex["turb_flow"], "front_only": true,
 		"uv_tile": Vector2(2, 1), "uv_move": Vector2(0, -0.7), "uv_rand": true,
 		"albedo_mult": emis, "albedo_gain": emis_gain, "gloss_mult": 1.303,
-		"mask_ss": Vector2(0.0, 0.5), "alpha_ss": Vector2(1.0, alpha_steep),
+		"mask_ss": Vector2(0.0, 0.5), "alpha_ss": alpha_ss,
 		"fresnel_fade": 0.3, "fresnel_fade_k": 1.2, "soft_dist": 0.01,
 		"depth_var": depth_var, "scatter_col": Vector3(0.1549, 0.1741, 0.1831), "scatter_op": scatter_op,
 		"clarity_col": Vector3(0.4182, 0.4845, 0.5), "clarity_op": 2.0, "glow_col": glow, "chroma": chroma,
-		"thick_mip": 2.0, "cloudiness": 0.0,
+		"thick_mip": 2.0,   # Cloudiness unset in every funnel mat: graph default 0.3287
 		"fxc_on": true, "fxc_rhs": rhs, "fxc_mask_int": Vector2(1, 0), "fxc_mask_move": Vector2(1, 0),
 		"offset_local_rand": off})
 	return m
 
 
-func _caustics(alb: Vector3, emis: Vector3) -> ShaderMaterial:
+func _caustics(alb: Vector3, emis: Vector3, emis_gain := 0.15, muddle := 0.15) -> ShaderMaterial:
 	return _additive(1, {"tex_a": _tex["caustic_021"], "tex_b": _tex["radial_01"], "tex_flow": _tex["turb_flow"],
-		"albedo_col": alb, "emis_col": emis, "emis_gain": 0.15, "alpha_ss": Vector2(0.1, 0.3354)})
+		"albedo_col": alb, "albedo_gain": 0.15, "emis_col": emis, "emis_gain": emis_gain, "muddle_int": muddle,
+		"alpha_ss": Vector2(0.1, 0.3354)})
 
 
 func _additive(mode: int, params: Dictionary) -> ShaderMaterial:
@@ -759,10 +782,18 @@ func _water_mat(particle: bool, mode: int, wrapper := "cut") -> ShaderMaterial:
 func _ring() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(DIR + "siren_ring.gdshader")
-	_setp(m, {"tex_a": _tex["aoe_ring"], "tex_b": _tex["shockwave"], "tex_c": _tex["muddle"],
-		"albedo_col": Vector3(0.797, 0.899, 1.0), "albedo_gain": 0.6})
+	_setp(m, {"tex_a": _tex["aoe_ring"], "tex_b": _tex["shockwave"], "tex_c": _tex["muddle"]})
 	_mats.append(m)
 	return m
+
+
+## GetTotalLightIntensity: sum of colour x energy of the scene's lights.
+func _total_light() -> Vector3:
+	var t := Vector3.ZERO
+	for l: Light3D in get_tree().root.find_children("*", "Light3D", true, false):
+		if l.visible:
+			t += Vector3(l.light_color.r, l.light_color.g, l.light_color.b) * l.light_energy
+	return t
 
 
 static func _setp(m: ShaderMaterial, params: Dictionary) -> void:
@@ -922,224 +953,415 @@ static func _r16_texture(path: String, offset: int, w: int, h: int) -> Texture2D
 
 
 func _build_meshes() -> void:
-	var orb := SphereMesh.new()
-	orb.radius = ORB_R
-	orb.height = ORB_R * 2.0
-	orb.radial_segments = 40
-	orb.rings = 40
-	_mesh["orb"] = orb
-	# mp_sphere LOD0..4 (r 100 cm), S segments x B bands: 40x20, 20x20, 20x10, 10x6, 6x4.
-	# Godot SphereMesh makes rings + 1 bands, so rings = B - 1. v = 0 at the top in both.
-	# INFERRED: Godot's pole/seam U layout and radial normals stand in for the stored
-	# (pole u = (k + 0.5)/S, seam at 360/S, smoothed) ones.
+	# water_gout pSphereShape2 (the orb): r 197.421 cm UV sphere, 40 segments x 40 bands,
+	# u in -1..0 with its seam at 189 degrees (column 21), v = 1 at the bottom pole.
+	_mesh["orb"] = _uv_sphere(ORB_R, 40, 40, -1.0, 21)
+	# mp_sphere LOD0..4 (r 100 cm), segments x bands: 40x20, 20x20, 20x10, 10x6, 6x4,
+	# u 0..1 with the seam at 360/S (column 1).
 	var lods := [[40, 20], [20, 20], [20, 10], [10, 6], [6, 4]]
 	for i in lods.size():
-		var s := SphereMesh.new()
-		s.radius = 1.0
-		s.height = 2.0
-		s.radial_segments = lods[i][0]
-		s.rings = lods[i][1] - 1
-		_mesh["sphere%d" % i] = s
-	# mid_sphere / mid_sphere_TD: r 99.0504 cm, Catmull-Clark x3 of a cube on disk;
-	# a 40x20 UV sphere stands in (shape-equivalent at this size). v = 0 at the top.
-	var mid := SphereMesh.new()
-	mid.radius = 0.990504
-	mid.height = 0.990504 * 2.0
-	mid.radial_segments = 40
-	mid.rings = 19
-	_mesh["midsphere"] = mid
-	# mid_sphere_TD: same sphere, but its UV is a planar top-down projection
-	# (decoded: u = 0.004996 x - 0.49986, v = -0.004996 y - 0.49986, range -1..0,
-	# 200.16 cm per UV unit). Wrapped into 0..1 here; texture-equivalent.
-	var arr := mid.get_mesh_arrays()
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var uvs := PackedVector2Array()
-	uvs.resize(verts.size())
-	for i in verts.size():
-		uvs[i] = Vector2(verts[i].x / 2.0016 + 0.5, verts[i].z / 2.0016 + 0.5)
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	var td := ArrayMesh.new()
-	td.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_mesh["midsphere_td"] = td
+		_mesh["sphere%d" % i] = _uv_sphere(1.0, lods[i][0], lods[i][1], 0.0, 1)
+	# mid_sphere / mid_sphere_TD: r 99.0504 cm, Catmull-Clark x3 of a cube on the sphere.
+	_mesh["midsphere"] = _cc_sphere(0.990504, false)
+	_mesh["midsphere_td"] = _cc_sphere(0.990504, true)
+	# fx_decals_disc200: r 220.5 cm, 48 rim points from 0 degrees, planar UV
+	# v = 0.5 - z / 4.41 (the file's interior triangulation is not reproduced; flat
+	# normal + planar UV make it shading-equivalent).
 	_mesh["disc"] = _disc(2.205, 48)
-	# Octagon: r 99.34 cm, 8 segments, first corner at 0 degrees.
-	_mesh["octagon"] = _disc(0.9934, 8)
+	# octagon1: r 99.34 cm, 8 rim vertices only, one face fanned from corner 0 (6 tris),
+	# UV 0.5 + (x, z) / 1.9868.
+	_mesh["octagon"] = _polygon(0.9934, 8)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1, 1)
 	_mesh["quad"] = quad
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(1, 1)
 	_mesh["flat"] = flat
-	var decal := PlaneMesh.new()
-	decal.size = Vector2(2, 2)
-	_mesh["decal"] = decal
+	# mediumdecallq: 200 cm square, 3 x 3 quads, UV (0.5 + x / 2, 0.5 - z / 2).
+	_mesh["decal"] = _grid(1.0, 3)
 	# fx_thickwave01: closed disc, 26 segments, 11 profile rings [r cm, h cm, V]
-	# (V = 0 at the centre, 1 at the rim; crest 15.13 cm at r 73.77).
+	# (V = 0 at the centre, 1 at the rim; crest 15.13 cm at r 73.77). u = c / 26 with
+	# column c at 360 (c + 1) / 26 degrees; each column strip has its own vertices
+	# (the file splits every seam), normals still smooth across them.
 	var tw := []
 	for k: Array in [[0.014, 0.49, 0.0], [10.85, 0.49, 0.1176], [21.70, 0.55, 0.2351], [30.99, 0.82, 0.3359],
 			[41.31, 1.88, 0.4480], [51.64, 4.97, 0.5596], [62.70, 12.34, 0.6797], [73.77, 15.13, 0.7998],
 			[82.99, 11.97, 0.8999], [91.27, 4.33, 0.9497], [99.84, 0.0, 1.0]]:
 		tw.append([k[0] / 100.0, k[1] / 100.0, k[2]])
-	_mesh["thickwave"] = _lathe(tw, 26)
+	var tw_cols := []
+	for c in 27:
+		tw_cols.append([TAU * (c + 1) / 26.0, c / 26.0])
+	_mesh["thickwave"] = _revolve(tw, tw_cols, true, true)
 	# waterfall_mesh, 20 segments, 13 rings. Ring i: V = 0.005 + 0.9896 * i / 12, from the
-	# wide lip (r 34.023, h +7.64) to the narrow end (r 7.107, h -100.32). The emitter's
-	# RotX pi flips it, so Godot y = -h: wide lip at the bone, narrow end 1 m up.
+	# wide lip (r 34.023, h +7.64) to the narrow end (r 7.107, h -100.32); column c:
+	# u = 0.005 + 0.9896 * c / 20. The emitter's RotX pi is baked in (Godot y = -h,
+	# angle = -phi): wide lip at the bone, narrow end 1 m up.
 	var wf := []
 	var hs := [7.64, -1.86, -11.22, -19.84, -27.67, -35.32, -43.53, -52.62, -62.08, -71.63, -81.19, -90.75, -100.32]
 	var rs := [34.023, 34.926, 33.065, 28.965, 23.477, 17.727, 12.846, 9.899, 8.509, 7.888, 7.442, 7.146, 7.107]
 	for i in hs.size():
 		wf.append([rs[i] / 100.0, -hs[i] / 100.0, 0.005 + 0.9896 * float(i) / 12.0])
-	_mesh["funnel"] = _lathe(wf, 20)
+	var wf_cols := []
+	for c in 21:
+		wf_cols.append([TAU * c / 20.0, 0.005 + 0.9896 * c / 20.0])
+	_mesh["funnel"] = _revolve(wf, wf_cols, false, false)
 	_mesh["splash"] = _splash_mesh()
 	# fx_cyl01: open cylinder r 100 cm, 0 -> 100 cm up, 20 segments x 4 rows,
-	# V = 1 - height (1 at the base, 0 at the top), double-sided on disk.
-	# FX_Cyl_CTRLs runs in the vertex shaders. INFERRED: Godot's U seam at 0 degrees
-	# (the file's seam sits at 18 degrees).
+	# V = 1 - height, u = c / 20 with column c at 18 + 18 c degrees (seam at 18).
+	# FX_Cyl_CTRLs runs in the vertex shaders.
 	var rows := []
 	for i in 5:
-		rows.append([1.0, i / 4.0, 1.0 - i / 4.0])
-	_mesh["cylinder"] = _lathe(rows, 20)
+		rows.append([1.0, 1.0 - i / 4.0, i / 4.0])
+	var cyl_cols := []
+	for c in 21:
+		cyl_cols.append([deg_to_rad(18.0) + TAU * c / 20.0, c / 20.0])
+	_mesh["cylinder"] = _revolve(rows, cyl_cols, false, false)
 
 
-## splash_01 (own build matched to the decoded mesh's measured stats, its data
-## is not copied): ~10 large curved sheets (diagonal 60-120 cm), ~40 strips
-## 20-60 cm, 178 shards (149 single triangles, diagonal ~10.7 cm, height
-## 32 +- 27 cm, radius 30 +- 17 cm) and a flat skirt (h 0-7 cm, r 1-50 cm);
-## top 112 cm. Single-sided here: the original carries both windings and the
-## additive shader draws both sides. Each piece's v runs 0 at its base to 1 at
-## its tip (the original's v is atlas-like; stated approximation).
-static func _splash_mesh() -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026121601
+## Shared core of the PoE-parity builders. pos: welded positions. faces: Arrays of
+## corners [pos index, uv, tag], each face wound right-hand outward like the source
+## files; a face is fanned from its corner 0 (quads split along corner0-corner2, the
+## files' diagonal). Normal per welded vertex = sum over the unsplit faces of the unit
+## face normal x face area x corner angle, which reproduces the stored normals within
+## their 8-bit quantisation. A vertex is split where its uv or tag differs (the files'
+## seams). Triangles are emitted reversed: Godot's front face is clockwise.
+static func _smooth_mesh(pos: PackedVector3Array, faces: Array) -> ArrayMesh:
+	var nrm := PackedVector3Array()
+	nrm.resize(pos.size())
+	nrm.fill(Vector3.ZERO)
+	for f: Array in faces:
+		var m := f.size()
+		var n := Vector3.ZERO
+		for k in m:
+			n += pos[f[k][0]].cross(pos[f[(k + 1) % m][0]])
+		if n.length_squared() < 1e-24:
+			continue
+		var w := n * 0.5    # unit normal x area
+		for k in m:
+			var i: int = f[k][0]
+			var a: Vector3 = pos[f[(k + m - 1) % m][0]] - pos[i]
+			var b: Vector3 = pos[f[(k + 1) % m][0]] - pos[i]
+			if a.length_squared() < 1e-24 or b.length_squared() < 1e-24:
+				continue
+			nrm[i] += w * a.angle_to(b)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tri := func(a: Vector3, b: Vector3, c: Vector3, ua: Vector2, ub: Vector2, uc: Vector2) -> void:
-		for v: Array in [[a, ua], [c, uc], [b, ub]]:
-			st.set_uv(v[1])
-			st.add_vertex(v[0])
-	# skirt
-	var segs := 24
-	for j in segs:
-		var a0 := TAU * j / segs
-		var a1 := TAU * (j + 1) / segs
-		var ring := [[0.01, 0.0, 0.0], [0.25, 0.04, 0.15], [0.5, 0.07, 0.3]]
-		for i in 2:
-			var r0: Array = ring[i]
-			var r1: Array = ring[i + 1]
-			var p00 := Vector3(cos(a0) * r0[0], r0[1], sin(a0) * r0[0])
-			var p10 := Vector3(cos(a1) * r0[0], r0[1], sin(a1) * r0[0])
-			var p01 := Vector3(cos(a0) * r1[0], r1[1], sin(a0) * r1[0])
-			var p11 := Vector3(cos(a1) * r1[0], r1[1], sin(a1) * r1[0])
-			tri.call(p00, p10, p01, Vector2(0, r0[2]), Vector2(1, r0[2]), Vector2(0, r1[2]))
-			tri.call(p10, p11, p01, Vector2(1, r0[2]), Vector2(1, r1[2]), Vector2(0, r1[2]))
-	# sheets: 4 rows x 3 columns, rising and leaning out
-	for k in 10:
-		var th := rng.randf() * TAU
-		var hw := rng.randf_range(0.15, 0.35)
-		var r0 := rng.randf_range(0.05, 0.25)
-		var hgt := rng.randf_range(0.6, 1.04)
-		var r1: float = min(r0 + rng.randf_range(0.2, 0.42), 0.67)
-		var grid := []
-		for i in 4:
-			var t := i / 3.0
-			var row := []
-			for c in 3:
-				var ang := th + (c / 2.0 - 0.5) * 2.0 * hw * (1.0 + 0.5 * t)
-				var r: float = lerp(r0, r1, pow(t, 1.3))
-				row.append(Vector3(cos(ang) * r, hgt * t, sin(ang) * r))
-			grid.append(row)
-		for i in 3:
-			for c in 2:
-				var t0 := i / 3.0
-				var t1 := (i + 1) / 3.0
-				tri.call(grid[i][c], grid[i][c + 1], grid[i + 1][c],
-					Vector2(c / 2.0, t0), Vector2((c + 1) / 2.0, t0), Vector2(c / 2.0, t1))
-				tri.call(grid[i][c + 1], grid[i + 1][c + 1], grid[i + 1][c],
-					Vector2((c + 1) / 2.0, t0), Vector2((c + 1) / 2.0, t1), Vector2(c / 2.0, t1))
-	# strips: 3 segments, 20-60 cm long, 3-8 cm wide
-	for k in 40:
-		var th := rng.randf() * TAU
-		var out := Vector3(cos(th), 0, sin(th))
-		var tang := Vector3(-sin(th), 0, cos(th))
-		var r0 := rng.randf_range(0.1, 0.5)
-		var y0 := rng.randf_range(0.0, 0.5)
-		var ln := rng.randf_range(0.2, 0.6)
-		var wd := rng.randf_range(0.03, 0.08)
-		var el := deg_to_rad(rng.randf_range(40.0, 80.0))
-		var dir := (out * cos(el) + Vector3.UP * sin(el)).normalized()
-		var c0 := out * r0 + Vector3(0, y0, 0)
-		for sgi in 3:
-			var s0 := sgi / 3.0
-			var s1 := (sgi + 1) / 3.0
-			var w0 := wd * (1.0 - 0.6 * s0)
-			var w1 := wd * (1.0 - 0.6 * s1)
-			var a := c0 + dir * ln * s0 - tang * w0 * 0.5
-			var b := c0 + dir * ln * s0 + tang * w0 * 0.5
-			var c := c0 + dir * ln * s1 - tang * w1 * 0.5
-			var d := c0 + dir * ln * s1 + tang * w1 * 0.5
-			tri.call(a, b, c, Vector2(0, s0), Vector2(1, s0), Vector2(0, s1))
-			tri.call(b, d, c, Vector2(1, s0), Vector2(1, s1), Vector2(0, s1))
-	# shards: 149 single triangles + 29 two-triangle pieces
-	for k in 178:
-		var th := rng.randf() * TAU
-		var out := Vector3(cos(th), 0, sin(th))
-		var tang := Vector3(-sin(th), 0, cos(th))
-		var hy: float = clamp(rng.randfn(0.32, 0.27), 0.0, 1.12)
-		var rr: float = clamp(rng.randfn(0.30, 0.17), 0.01, 0.67)
-		var sz: float = max(rng.randfn(0.107, 0.03), 0.04) * 0.6
-		var roll := rng.randf() * TAU
-		var tilt := rng.randf_range(-0.6, 0.6)
-		var nrm := (out * cos(tilt) + Vector3.UP * sin(tilt)).normalized()
-		var ax := tang
-		var ay := nrm.cross(ax).normalized()
-		var cen := out * rr + Vector3(0, hy, 0)
-		var v0: float = clamp(hy / 1.12, 0.0, 0.97)
-		var u0 := rng.randf()
-		var pts := []
-		for q in 3:
-			var ang := roll + TAU * q / 3.0
-			pts.append(cen + (ax * cos(ang) + ay * sin(ang)) * sz)
-		tri.call(pts[0], pts[1], pts[2], Vector2(u0, v0), Vector2(u0 + 0.03, v0), Vector2(u0, v0 + 0.03))
-		if k >= 149:
-			var p3: Vector3 = pts[0] + pts[2] - pts[1]
-			tri.call(pts[0], pts[2], p3, Vector2(u0, v0), Vector2(u0, v0 + 0.03), Vector2(u0 - 0.03, v0 + 0.03))
-	st.generate_normals()
+	var key := {}
+	for f: Array in faces:
+		var ids := []
+		for c: Array in f:
+			var uv: Vector2 = c[1]
+			var k := Vector4i(c[0], roundi(uv.x * 1e6), roundi(uv.y * 1e6), c[2])
+			if not key.has(k):
+				key[k] = key.size()
+				st.set_normal(nrm[c[0]].normalized())
+				st.set_uv(uv)
+				st.add_vertex(pos[c[0]])
+			ids.append(key[k])
+		for k in range(1, ids.size() - 1):
+			st.add_index(ids[0])
+			st.add_index(ids[k + 1])
+			st.add_index(ids[k])
+	st.generate_tangents()
 	return st.commit()
 
 
-## Surface of revolution about +Y from [radius, y, v] rows; u runs round.
-## Wound clockwise seen from outside (Godot's front face), so the generated
-## normals point out and back-face culling keeps the outer side.
-static func _lathe(profile: Array, segs: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in profile.size() - 1:
-		var a: Array = profile[i]
-		var b: Array = profile[i + 1]
+## mp_sphere / water_gout layout: a pole vertex at the bottom (-Y) and top, bands - 1
+## rings at theta = 180 i / bands from the bottom, segs points from phi = 0 (phi =
+## atan2(z, x)); v = 1 - i / bands; face column j spans u = ((j - seam) mod segs) / segs
+## + u_shift .. + 1 / segs (seam copy where it wraps); every pole triangle has its own
+## pole vertex at the column's mid u. Quads split along (i, j+1)-(i+1, j).
+static func _uv_sphere(r: float, segs: int, bands: int, u_shift: float, seam: int) -> ArrayMesh:
+	var pos := PackedVector3Array([Vector3(0, -r, 0)])
+	for i in range(1, bands):
+		var th := PI * i / bands
 		for j in segs:
-			var u0 := float(j) / segs
-			var u1 := float(j + 1) / segs
-			var p00 := Vector3(cos(u0 * TAU) * a[0], a[1], sin(u0 * TAU) * a[0])
-			var p10 := Vector3(cos(u1 * TAU) * a[0], a[1], sin(u1 * TAU) * a[0])
-			var p01 := Vector3(cos(u0 * TAU) * b[0], b[1], sin(u0 * TAU) * b[0])
-			var p11 := Vector3(cos(u1 * TAU) * b[0], b[1], sin(u1 * TAU) * b[0])
-			for v: Array in [[p00, Vector2(u0, a[2])], [p10, Vector2(u1, a[2])], [p01, Vector2(u0, b[2])],
-					[p10, Vector2(u1, a[2])], [p11, Vector2(u1, b[2])], [p01, Vector2(u0, b[2])]]:
-				st.set_uv(v[1])
-				st.add_vertex(v[0])
-	st.generate_normals()
-	return st.commit()
+			var ph := TAU * j / segs
+			pos.append(Vector3(r * sin(th) * cos(ph), -r * cos(th), r * sin(th) * sin(ph)))
+	pos.append(Vector3(0, r, 0))
+	var top := pos.size() - 1
+	var w := func(i: int, j: int) -> int:
+		if i == 0:
+			return 0
+		if i == bands:
+			return top
+		return 1 + (i - 1) * segs + j % segs
+	var faces := []
+	for i in bands:
+		for j in segs:
+			var u0 := float(posmod(j - seam, segs)) / segs + u_shift
+			var u1 := u0 + 1.0 / segs
+			var v0 := 1.0 - float(i) / bands
+			var v1 := 1.0 - float(i + 1) / bands
+			var c00 := [w.call(i, j), Vector2(u0, v0), 0]
+			var c01 := [w.call(i, j + 1), Vector2(u1, v0), 0]
+			var c10 := [w.call(i + 1, j), Vector2(u0, v1), 0]
+			var c11 := [w.call(i + 1, j + 1), Vector2(u1, v1), 0]
+			if i == 0:
+				faces.append([[0, Vector2(u0 + 0.5 / segs, 1.0), 0], c10, c11])
+			elif i == bands - 1:
+				faces.append([c00, [top, Vector2(u0 + 0.5 / segs, 0.0), 0], c01])
+			else:
+				faces.append([c10, c11, c01, c00])
+	return _smooth_mesh(pos, faces)
 
 
-## Flat disc in XZ facing +Y, planar UV over its square bounds.
+## Surface of revolution about +Y. rings: [radius, y, v] rows; cols: segs + 1 entries
+## [angle, u] (the last is the seam copy, welded in position to column 0). Quads
+## (i, c), (i+1, c), (i+1, c+1), (i, c+1) split along (i, c)-(i+1, c+1). rh_flip
+## reverses the winding for profiles that run outward (the thickwave disc); tags gives
+## every column strip its own vertices.
+static func _revolve(rings: Array, cols: Array, rh_flip: bool, tags: bool) -> ArrayMesh:
+	var segs := cols.size() - 1
+	var pos := PackedVector3Array()
+	for rg: Array in rings:
+		for c in segs:
+			pos.append(Vector3(rg[0] * cos(cols[c][0]), rg[1], rg[0] * sin(cols[c][0])))
+	var faces := []
+	for i in rings.size() - 1:
+		for c in segs:
+			var tg := c if tags else 0
+			var q := [[i * segs + c, Vector2(cols[c][1], rings[i][2]), tg],
+				[(i + 1) * segs + c, Vector2(cols[c][1], rings[i + 1][2]), tg],
+				[(i + 1) * segs + (c + 1) % segs, Vector2(cols[c + 1][1], rings[i + 1][2]), tg],
+				[i * segs + (c + 1) % segs, Vector2(cols[c + 1][1], rings[i][2]), tg]]
+			if rh_flip:
+				q = [q[2], q[1], q[0], q[3]]    # reversed, rotated to keep the same diagonal
+			faces.append(q)
+	return _smooth_mesh(pos, faces)
+
+
+## mid_sphere (td false) / mid_sphere_TD (td true): a cube subdivided three times by
+## Catmull-Clark (386 positions, 384 quads) pushed onto the sphere. mid_sphere UV is
+## spherical (v = 1 - theta / 180 from the bottom, u = (phi - 90) / 360 with its seam
+## at phi 90 and u 0.5 at the poles); the file's own atlas is a smoothed layout this
+## only approximates. _TD UV is the top-down planar (0.5 + x, 0.5 - z) / 2.0016.
+static func _cc_sphere(r: float, td: bool) -> ArrayMesh:
+	var verts: Array[Vector3] = []
+	for k in 8:
+		verts.append(Vector3(1.0 if (k & 4) != 0 else -1.0, 1.0 if (k & 2) != 0 else -1.0, 1.0 if (k & 1) != 0 else -1.0))
+	var quads := []
+	for ax in 3:
+		for s: float in [-1.0, 1.0]:
+			var o := [0, 1, 2]
+			o.erase(ax)
+			var q := []
+			for ab: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := [0.0, 0.0, 0.0]
+				p[ax] = s
+				p[o[0]] = ab.x
+				p[o[1]] = ab.y
+				q.append((4 if p[0] > 0 else 0) + (2 if p[1] > 0 else 0) + (1 if p[2] > 0 else 0))
+			quads.append(q)
+	for _step in 3:
+		var nv := verts.size()
+		var nf := quads.size()
+		var fp: Array[Vector3] = []
+		for f: Array in quads:
+			fp.append((verts[f[0]] + verts[f[1]] + verts[f[2]] + verts[f[3]]) / 4.0)
+		var ekey := {}
+		var eface := []
+		var elist := []
+		for fi in nf:
+			var f: Array = quads[fi]
+			for k in 4:
+				var e := Vector2i(mini(f[k], f[(k + 1) % 4]), maxi(f[k], f[(k + 1) % 4]))
+				if not ekey.has(e):
+					ekey[e] = elist.size()
+					elist.append(e)
+					eface.append([])
+				eface[ekey[e]].append(fi)
+		var ep: Array[Vector3] = []
+		for i in elist.size():
+			var e: Vector2i = elist[i]
+			ep.append((verts[e.x] + verts[e.y] + fp[eface[i][0]] + fp[eface[i][1]]) / 4.0)
+		var fsum: Array[Vector3] = []
+		var fcnt: Array[int] = []
+		var esum: Array[Vector3] = []
+		var ecnt: Array[int] = []
+		for i in nv:
+			fsum.append(Vector3.ZERO)
+			fcnt.append(0)
+			esum.append(Vector3.ZERO)
+			ecnt.append(0)
+		for fi in nf:
+			for x: int in quads[fi]:
+				fsum[x] += fp[fi]
+				fcnt[x] += 1
+		for e: Vector2i in elist:
+			var mid := (verts[e.x] + verts[e.y]) / 2.0
+			esum[e.x] += mid
+			ecnt[e.x] += 1
+			esum[e.y] += mid
+			ecnt[e.y] += 1
+		var nverts: Array[Vector3] = []
+		for i in nv:
+			var n := float(fcnt[i])
+			nverts.append((fsum[i] / n + 2.0 * esum[i] / ecnt[i] + (n - 3.0) * verts[i]) / n)
+		nverts.append_array(fp)
+		nverts.append_array(ep)
+		var nq := []
+		for fi in nf:
+			var f: Array = quads[fi]
+			for k in 4:
+				var e1: int = ekey[Vector2i(mini(f[k], f[(k + 1) % 4]), maxi(f[k], f[(k + 1) % 4]))]
+				var e0: int = ekey[Vector2i(mini(f[(k + 3) % 4], f[k]), maxi(f[(k + 3) % 4], f[k]))]
+				nq.append([f[k], nv + nf + e1, nv + fi, nv + nf + e0])
+		verts = nverts
+		quads = nq
+	var pos := PackedVector3Array()
+	for v in verts:
+		pos.append(v.normalized() * r)
+	var faces := []
+	for f0: Array in quads:
+		var f := f0.duplicate()
+		var n := Vector3.ZERO
+		var cen := Vector3.ZERO
+		for k in 4:
+			n += pos[f[k]].cross(pos[f[(k + 1) % 4]])
+			cen += pos[f[k]] / 4.0
+		if n.dot(cen) < 0.0:
+			f.reverse()    # right-hand outward (the cube's faces come mixed)
+		var cu := fposmod(rad_to_deg(atan2(cen.z, cen.x)) - 90.0, 360.0) / 360.0
+		var cs := []
+		for x: int in f:
+			var p := pos[x]
+			var uv: Vector2
+			if td:
+				uv = Vector2(0.5 + p.x / 2.0016, 0.5 - p.z / 2.0016)
+			else:
+				var vv := 1.0 - acos(clampf(-p.y / r, -1.0, 1.0)) / PI
+				var u := 0.5
+				if Vector2(p.x, p.z).length() > 1e-6 * r:
+					u = fposmod(rad_to_deg(atan2(p.z, p.x)) - 90.0, 360.0) / 360.0
+					if absf(u - cu) > 0.5:
+						u += 1.0 if cu > u else -1.0
+				uv = Vector2(u, vv)
+			cs.append([x, uv, 0])
+		faces.append(cs)
+	return _smooth_mesh(pos, faces)
+
+
+## Flat disc in XZ facing +Y: centre fan of segs rim points from 0 degrees, planar UV
+## (0.5 + x / 2r, 0.5 - z / 2r).
 static func _disc(r: float, segs: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in segs:
-		var a0 := TAU * j / segs
-		var a1 := TAU * (j + 1) / segs
-		for p: Vector3 in [Vector3.ZERO, Vector3(cos(a1) * r, 0, sin(a1) * r), Vector3(cos(a0) * r, 0, sin(a0) * r)]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(p.x / (2.0 * r) + 0.5, p.z / (2.0 * r) + 0.5))
-			st.add_vertex(p)
-	return st.commit()
+	var pos := PackedVector3Array([Vector3.ZERO])
+	for k in segs:
+		pos.append(Vector3(r * cos(TAU * k / segs), 0, r * sin(TAU * k / segs)))
+	var uv := func(p: Vector3) -> Vector2: return Vector2(0.5 + p.x / (2.0 * r), 0.5 - p.z / (2.0 * r))
+	var faces := []
+	for k in segs:
+		var a := 1 + k
+		var b := 1 + (k + 1) % segs
+		faces.append([[0, uv.call(pos[0]), 0], [b, uv.call(pos[b]), 0], [a, uv.call(pos[a]), 0]])
+	return _smooth_mesh(pos, faces)
+
+
+## Convex polygon in XZ facing +Y, rim vertices only, fanned from corner 0;
+## UV 0.5 + (x, z) / 2r.
+static func _polygon(r: float, segs: int) -> ArrayMesh:
+	var pos := PackedVector3Array()
+	var f := []
+	for k in segs:
+		pos.append(Vector3(r * cos(TAU * k / segs), 0, r * sin(TAU * k / segs)))
+	for k in range(segs - 1, -1, -1):
+		f.append([k, Vector2(0.5 + pos[k].x / (2.0 * r), 0.5 + pos[k].z / (2.0 * r)), 0])
+	return _smooth_mesh(pos, [f])
+
+
+## Square of side 2 * half in XZ facing +Y, n x n quads, UV (0.5 + x / 2half, 0.5 - z / 2half).
+static func _grid(half: float, n: int) -> ArrayMesh:
+	var pos := PackedVector3Array()
+	for i in n + 1:
+		for j in n + 1:
+			pos.append(Vector3(-half + 2.0 * half * j / n, 0.0, -half + 2.0 * half * i / n))
+	var faces := []
+	for i in n:
+		for j in n:
+			var q := []
+			for x: int in [i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1]:
+				q.append([x, Vector2(0.5 + pos[x].x / (2.0 * half), 0.5 - pos[x].z / (2.0 * half)), 0])
+			faces.append(q)
+	return _smooth_mesh(pos, faces)
+
+
+## splash_01 stand-in (own surface; the file's data is not copied): one continuous lobed
+## crown of 19 rings x 27 columns (513 positions, the file's count) and a 13-triangle
+## detached sheet. Built to the decoded envelope: top 112 cm, r max 67 cm, h and r
+## percentiles within ~4 cm, area ~29800 cm2 (file 30049), base centred on (-13.1, 6.1)
+## cm, five lobes at -150, -97, -50, +25 and +125 degrees (lobe weights and widths are our
+## own table). A flat skirt (first 20 % of the rings) then a rising wall whose height
+## and reach follow the lobes. UV: unwrapped at the file's 255 cm per UV unit, u = -(arc
+## round at the mean circumference), v = profile arc length; the file's atlas layout
+## differs. Single-sided (normal up/in); the additive shader draws both sides.
+static func _splash_mesh() -> ArrayMesh:
+	const NR := 19
+	const NC := 27
+	const UV_CM := 255.0
+	var lobes := [[-150.0, 1.0, 26.0], [-97.0, 0.55, 22.0], [-50.0, 0.8, 24.0], [25.0, 0.7, 34.0], [125.0, 0.9, 26.0]]
+	# fitted profile: r = R0 + (R1 + RL L) t^P, h = (H1 + HL L) s^Q, s = (t - FLAT) / (1 - FLAT)
+	const R0 := 10.716
+	const R1 := 55.553
+	const RL := -4.186
+	const H1 := 1.202
+	const HL := 112.733
+	const P := 2.1571
+	const Q := 0.4306
+	const FLAT := 0.1988
+	var off := Vector2(-13.1, 6.1)
+	var grid := []     # [ring][column] positions in metres
+	var circ := 0.0
+	for i in NR:
+		var t := float(i) / (NR - 1)
+		var s := clampf((t - FLAT) / (1.0 - FLAT), 0.0, 1.0)
+		var o := off * (1.0 - 0.8 * t)
+		var row := []
+		for c in NC:
+			var ph := 360.0 * c / NC
+			var lw := 0.0
+			for l: Array in lobes:
+				var d := fposmod(ph - l[0] + 180.0, 360.0) - 180.0
+				lw += l[1] * exp(-pow(d / l[2], 2.0))
+			lw = minf(lw, 1.0)
+			var r := R0 + (R1 + RL * lw) * pow(t, P)
+			var h := (H1 + HL * lw) * pow(s, Q)
+			row.append(Vector3(r * cos(deg_to_rad(ph)) + o.x, h, r * sin(deg_to_rad(ph)) + o.y) / 100.0)
+		grid.append(row)
+		for c in NC:
+			circ += (row[(c + 1) % NC] - row[c]).length() * 100.0 / NR
+	var pos := PackedVector3Array()
+	for row: Array in grid:
+		for p: Vector3 in row:
+			pos.append(p)
+	# v: arc length up each column (cm / 255); u: column share of the mean circumference
+	var vcol := []
+	for c in NC + 1:
+		var acc := [0.0]
+		for i in range(1, NR):
+			acc.append(acc[i - 1] + (grid[i][c % NC] - grid[i - 1][c % NC]).length() * 100.0 / UV_CM)
+		vcol.append(acc)
+	var faces := []
+	for i in NR - 1:
+		for c in NC:
+			# the file's atlas spans u -1..0 and v 0..1: u by column, v by normalised arc length
+			var u0 := -float(c) / NC
+			var u1 := -float(c + 1) / NC
+			var va: Array = vcol[c]
+			var vb: Array = vcol[c + 1]
+			var na: float = maxf(va[NR - 1], 1e-6)
+			var nb: float = maxf(vb[NR - 1], 1e-6)
+			faces.append([[i * NC + c, Vector2(u0, va[i] / na), 0], [i * NC + (c + 1) % NC, Vector2(u1, vb[i] / nb), 0],
+				[(i + 1) * NC + (c + 1) % NC, Vector2(u1, vb[i + 1] / nb), 0], [(i + 1) * NC + c, Vector2(u0, va[i + 1] / na), 0]])
+	# detached sheet: a 15-point zig-zag strip (13 triangles) high on the tallest lobe
+	var base := pos.size()
+	for k in 15:
+		var a := deg_to_rad(-158.0 + 3.0 * floorf(k / 2.0))
+		var r := 47.0 + 5.0 * (k % 2) + 0.8 * floorf(k / 2.0)
+		pos.append(Vector3(r * cos(a) + off.x * 0.3, 96.0 + 2.2 * floorf(k / 2.0) + 4.0 * (k % 2), r * sin(a) + off.y * 0.3) / 100.0)
+	for k in 13:
+		var tri := [k, k + 1, k + 2] if k % 2 == 0 else [k + 1, k, k + 2]
+		var f := []
+		for x: int in tri:
+			f.append([base + x, Vector2(-0.1 - 0.012 * floorf(x / 2.0), 0.9 + 0.02 * (x % 2)), 1])
+		faces.append(f)
+	return _smooth_mesh(pos, faces)

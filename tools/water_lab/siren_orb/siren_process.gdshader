@@ -9,6 +9,7 @@
 // emitter is continuous (pool_on) or the emitter time is still inside E.
 //   CUSTOM    = (age s, life s, seed, birth fraction over the emitter span)
 //   USERDATA1 = (emitter time s, -, -, -)
+//   USERDATA2 = (spawn direction xyz, -) for rot_mode 4
 //   COLOR.a   = the material's alpha-over-life curve
 // Positions are world space (local_coords off); the engine adds
 // VELOCITY * DELTA after process(), so everything follows the delta clock.
@@ -90,7 +91,11 @@ uniform vec2 emit_scale_y = vec2(1.0);    // EmitScale Z over the span
 uniform float scale_y_var = 0.0;
 uniform vec4 alpha_t = vec4(0.0, 0.1, 0.9, 1.0);
 uniform vec4 alpha_v = vec4(0.0, 1.0, 1.0, 0.0);
-uniform int rot_mode = 0;                 // 0 none, 1 random yaw, 2 random xyz, 3 Y along velocity, 4 Y along normal
+uniform int rot_mode = 0;                 // 0 none, 1 random yaw, 2 random xyz, 3 Y along velocity, 4 Y along spawn direction
+// Fixed mesh rotation (radians, Godot X/Y/Z) applied in the mesh's own frame
+// before rot_mode. PoE legacy rotation_offset / rotation_offset_max (degrees);
+// CpuParticles::EmitterRotationOffset GP:4736-4757 builds it from per-axis quats.
+uniform vec3 rot_offset = vec3(0.0);
 // VelocityScale_XYZ, Godot axes (PoE X -> X, PoE Y -> Z, PoE Z -> Y):
 // factor = mix(min, max, f) * mix(rand.x, rand.y, hash),
 // f = saturate((|v| - speed.y) / (speed.x - speed.y)).
@@ -214,7 +219,7 @@ float emit_scale_of(float seed, float frac) {
 
 // Birth: place the particle at the emitter as it is now and give it its
 // starting velocity. Writes velocity, position and CUSTOM.
-void birth(inout vec4 custom, inout vec3 vel, inout vec3 pos, float frac) {
+void birth(inout vec4 custom, inout vec3 vel, inout vec3 pos, out vec3 spawn_dir, float frac) {
 	float seed = custom.z;
 	custom.y = life_of(seed);
 	custom.w = frac;
@@ -247,12 +252,14 @@ void birth(inout vec4 custom, inout vec3 vel, inout vec3 pos, float frac) {
 	float sn = speed_normal.x + (rnd(seed, 10.0) * 2.0 - 1.0) * speed_normal.y;
 	float su = world_up.x + (rnd(seed, 11.0) * 2.0 - 1.0) * world_up.y;
 	vel = (dir * sa + n * sn + vec3(0.0, su, 0.0)) * fx_scale;
+	spawn_dir = n;
 }
 
 void start() {
 	float seed = siren_hash13(vec3(float(INDEX) * 1.618, float(RANDOM_SEED % 9973u) * 0.37, 7.7));
 	CUSTOM = vec4(0.0, 0.0, seed, 0.0);
 	USERDATA1 = vec4(0.0);
+	USERDATA2 = vec4(0.0, 1.0, 0.0, 0.0);
 	float li = life_of(seed);
 	float delay = pool ? rnd(seed, 20.0) * li
 			: rnd(seed, 20.0) * min(li, emit_span) * (1.0 - clamp(burst, 0.0, 1.0));
@@ -261,10 +268,11 @@ void start() {
 	COLOR = vec4(1.0, 1.0, 1.0, 0.0);
 	TRANSFORM = mat4(vec4(0.0), vec4(0.0), vec4(0.0), vec4(origin, 1.0));
 	if (delay <= 0.0) {
-		vec3 v; vec3 p;
-		birth(CUSTOM, v, p, 0.0);
+		vec3 v; vec3 p; vec3 sd;
+		birth(CUSTOM, v, p, sd, 0.0);
 		VELOCITY = v;
 		TRANSFORM[3].xyz = p;
+		USERDATA2.xyz = sd;
 	}
 }
 
@@ -281,17 +289,19 @@ void process() {
 		COLOR.a = 0.0;
 	} else {
 		if (CUSTOM.y <= 0.0) {
-			vec3 v;
-			birth(CUSTOM, v, pos, span_frac);
+			vec3 v; vec3 sd;
+			birth(CUSTOM, v, pos, sd, span_frac);
 			VELOCITY = v;
+			USERDATA2.xyz = sd;
 		} else if (CUSTOM.x > CUSTOM.y) {
 			bool again = pool ? pool_on : (!emit_once && et < emit_span);
 			if (again) {
 				CUSTOM.x -= CUSTOM.y;
 				CUSTOM.z = fract(CUSTOM.z * 7.31 + 0.6180339);
-				vec3 v;
-				birth(CUSTOM, v, pos, span_frac);
+				vec3 v; vec3 sd;
+				birth(CUSTOM, v, pos, sd, span_frac);
 				VELOCITY = v;
+				USERDATA2.xyz = sd;
 			} else {
 				ACTIVE = false;
 			}
@@ -383,9 +393,13 @@ void process() {
 		} else if (rot_mode == 3) {
 			if (sp > 1e-4) b = basis_from_y(VELOCITY);
 		} else if (rot_mode == 4) {
-			vec3 nrm = pos - origin;
-			if (length(nrm) > 1e-4) b = basis_from_y(nrm);
+			// EmitRotateAlong.fxgraph: SpawnRotation = GetQuatFromTwoVecs(reference axis,
+			// SpawnDirection) x SpawnRotation, written once in the ParticlesEmit stage, so
+			// the orientation is the spawn direction (the shell normal for SphereEmitter),
+			// not the particle's current offset from a moving origin.
+			b = basis_from_y(USERDATA2.xyz);
 		}
+		b = b * rot_xyz(rot_offset);
 		b = mat3(b[0] * ax.x, b[1] * ax.y, b[2] * ax.z) * sz;
 		TRANSFORM = mat4(vec4(b[0], 0.0), vec4(b[1], 0.0), vec4(b[2], 0.0), vec4(pos, 1.0));
 		COLOR = vec4(1.0, 1.0, 1.0, siren_curve4(alpha_t, alpha_v, t));

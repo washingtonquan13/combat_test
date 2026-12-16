@@ -142,7 +142,14 @@ uniform vec4 muddle_pos = vec4(0.0);  // MuddlePos: freq, speed, intensity (cm),
 uniform sampler2D tex_luma : filter_linear_mipmap, repeat_enable;    // caustic_04
 uniform sampler2D tex_muddle2 : filter_linear_mipmap, repeat_enable; // Mask_LumaTex muddle
 uniform sampler2D tex_detail : filter_linear_mipmap, repeat_enable;  // NormalDetail (blacksand)
-uniform float col_roughness = 0.02;
+uniform float col_roughness = 0.02;   // unused since the RefractionAlphaInit gloss fix (kept for .gd)
+// GetRefractedColor medium_color = colour_open.rgb x GetTotalLightIntensity(world_pos):
+// the summed dynamic light intensity (colour x energy, x shadow) at the pixel. Godot
+// gives the fragment no light loop, so siren_orb.gd supplies it.
+uniform vec3 total_light = vec3(1.0);
+uniform float refr_dispersion = 0.1;  // RefractionAlpha "Dispersion" graph default
+// UvWater pass uniform water_reflectiveness (common.ffx). NOT ON DISK: engine-set.
+uniform float uvw_reflect = 0.0;
 
 varying float v_life;
 varying float v_alpha;
@@ -292,6 +299,108 @@ vec3 siren_tbn(vec3 ts, vec3 t, vec3 b, vec3 n) {
 	return normalize(t * ts.x - b * ts.y + n * ts.z);
 }
 
+// sRGB decode for colour maps PoE samples with srgb true (DielectricSpecGloss
+// AlbedoTransparency_TEX). tex_web carries no source_color hint because the
+// orb surface reads the same texture with srgb false (SURFACE_Init Colour Map).
+vec3 siren_srgb_lin(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+// --- water.ffx screen-space refraction helpers (GetRefractedColor, UvWater).
+// NOT ON DISK: PoE view units. Port convention 1 unit = 1 cm, so the 10-unit
+// trace step is 0.1 m and travel distances are divided by SIREN_UNIT.
+const float SIREN_UNIT = 0.01;
+
+struct SirenScr {
+	mat4 proj;
+	mat4 iproj;
+	vec2 base;   // projected uv of the shaded point
+	vec2 suv0;   // SCREEN_UV of the shaded point
+	float ysg;   // projected-uv to SCREEN_UV y sign
+};
+
+// GetScreenPointFromView.
+vec2 siren_view_suv(vec3 p, SirenScr s) {
+	vec2 d = siren_project(s.proj, p) - s.base;
+	return s.suv0 + vec2(d.x, d.y * s.ysg);
+}
+
+// GetViewPoint(screen_point, ReadNonlinearDepth(screen_point)): point-sampled depth.
+vec3 siren_view_at(vec2 suv, SirenScr s) {
+	ivec2 sz = textureSize(depth_tex, 0);
+	ivec2 px = clamp(ivec2(suv * vec2(sz)), ivec2(0), sz - ivec2(1));
+	float d = texelFetch(depth_tex, px, 0).r;
+	vec4 p = s.iproj * vec4(suv * 2.0 - 1.0, d, 1.0);
+	return p.xyz / p.w;
+}
+
+// GetRefractedDir(ray_dir, normal, n1, n2): r = n1 / max(1, n2), c = -d.n,
+// tmp = 1 - r^2 (1 - c^2); tmp > 0 ? r d + (r c - sqrt(tmp)) n : d.
+vec3 siren_refracted_dir(vec3 d, vec3 n, float n1, float n2) {
+	float r = n1 / max(1.0, n2);
+	float c = -dot(d, n);
+	float tmp = 1.0 - r * r * (1.0 - c * c);
+	return tmp > 0.0 ? r * d + (r * c - sqrt(tmp)) * n : d;
+}
+
+// GetRaytracedLightAdaptiveStepping2 (DETAIL_LEVEL 0: 3 iterations). RayStep:
+// depth_error = |surface view point| - |ray point|. Step 10 units; while the
+// current point is in front of the scene take the predicted step; the result is
+// the last point plus half a step.
+vec3 siren_trace2(vec3 o, vec3 dir, SirenScr s) {
+	float stp = 10.0 * SIREN_UNIT;
+	vec3 cur = o;
+	float err = length(siren_view_at(siren_view_suv(cur, s), s)) - length(cur);
+	for (int i = 0; i < 3; i++) {
+		vec3 pr = cur + dir * stp;
+		float perr = length(siren_view_at(siren_view_suv(pr, s), s)) - length(pr);
+		if (err > 0.0) {
+			cur = pr;
+			err = perr;
+		}
+	}
+	return cur + dir * stp * 0.5;
+}
+
+// GetRaytracedLightAdaptiveStepping (v1, 3 iterations, FORCE_TRACING_STEP unset):
+// a scene point behind the origin halves the step back toward the last good
+// point; otherwise it becomes the hit and the next ray point sits at the hit's
+// distance along the ray. Returns the last hit (scene view point).
+vec3 siren_trace1(vec3 o, vec3 dir, SirenScr s) {
+	vec3 cur = o;
+	vec3 hit = o;
+	vec3 nw = o;
+	for (int i = 0; i < 3; i++) {
+		vec3 nv = siren_view_at(siren_view_suv(nw, s), s);
+		if (dot(nv - o, dir) < 0.0) {
+			nw = (cur + nw) * 0.5;
+		} else {
+			hit = nv;
+			cur = nw;
+			nw = o + length(hit - o) * dir;
+		}
+	}
+	return hit;
+}
+
+// ComputeDispersedColor: shift = (start - end) screen x dispersion, length
+// capped at 0.003; R read at end + 2 shift, G at end + shift (each kept only if
+// that scene point lies ahead of the start along the ray, else the unshifted
+// read), B at end. Point-sampled mip 0 (ReadOpaqueColor).
+vec3 siren_dispersed(vec3 st, vec3 en, vec3 dir, float disp, SirenScr s) {
+	vec2 es = siren_view_suv(en, s);
+	vec2 ss = siren_view_suv(st, s);
+	vec2 sh = (ss - es) * disp;
+	float l = length(sh);
+	sh *= min(l, 0.003) / (l + 1e-7);
+	vec3 un = siren_screen_pt(es);
+	vec2 rp = es + sh * 2.0;
+	vec3 rc = dot(siren_view_at(rp, s) - st, dir) > 0.0 ? siren_screen_pt(rp) : un;
+	vec2 gp = es + sh;
+	vec3 gc = dot(siren_view_at(gp, s) - st, dir) > 0.0 ? siren_screen_pt(gp) : un;
+	return vec3(rc.r, gc.g, un.b);
+}
+
 // SubsurfaceRefraction (5.3): ray into the surface at IOR 1.33 (TIR returns the
 // ray), into texture space by the true inverse of the fixed TBN, walk the
 // interior noise, scatter colour raised to the average scatter count.
@@ -336,8 +445,6 @@ void fragment() {
 	vec3 refr_col = vec3(0.0);
 	bool refr_on = false;
 	float refr_fres = 0.0;
-	float frag_z = -VERTEX.z;
-	vec2 pscale = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * 0.5;
 	// Cotangent frame from screen derivatives (lathe meshes carry no tangents):
 	// tan_v = dP/du, bin_v = dP/dv.
 	vec3 dp1 = dFdx(VERTEX);
@@ -362,6 +469,8 @@ void fragment() {
 	vec2 base = siren_project(PROJECTION_MATRIX, VERTEX);
 	float ysg = sign(dFdy(base.y) * dFdy(SCREEN_UV.y) + dFdx(base.y) * dFdx(SCREEN_UV.y));
 	ysg = ysg == 0.0 ? 1.0 : ysg;
+	SirenScr scr = SirenScr(PROJECTION_MATRIX, INV_PROJECTION_MATRIX, base, SCREEN_UV, ysg);
+	float spec_w = 1.0;         // weight on the lit specular (RefractionAlpha fresnel)
 
 	if (material_mode == 0) {
 		// SURFACE_Init. MuddleTex with Freq 0: one flow read per particle at
@@ -380,8 +489,9 @@ void fragment() {
 		gloss = clamp(mix(nag.a, 0.0, ss), 0.0, 1.0);
 		gloss = clamp(gloss * gloss_mult, 0.0, 1.0);
 		gloss = siren_gloss_from_nds(gloss, dot(dnx, dnx) + dot(dny, dny));
-		// INFERRED: the 0.65 multiply takes the colour map rgb.
-		alb = web.rgb * 0.65 * albedo_mult * albedo_gain;
+		// SURFACE_Init [V]: albedo.xyz = 0.65 x SmoothStep(1, 0.8)(colour.a), a scalar
+		// grey (the colour map rgb is not wired); then RGBMult_Albedo_HDR.
+		alb = vec3(0.65 * ss) * albedo_mult * albedo_gain;
 		front = 1.0;   // SURFACE_Init FrontScattering 1
 		// MASK_FresnelStatic (row 6): Override emissive with
 		// sat(Spline[0:1 Flat, 1:0 Smooth](|V.N_mapped|) - erosion), then x tint x 0.1.
@@ -473,14 +583,21 @@ void fragment() {
 		vec4 web = texture(tex_web, uv);
 		vec4 nag = texture(tex_nag, uv);
 		nm = siren_tbn(siren_nag_normal(nag.xy), tan_v, bin_v, ngeo);
-		gloss = clamp(nag.a * gloss_mult, 0.0, 1.0);
+		// DielectricSpecGlossBN [V]: Glossiness = lerp(nag.w, 1 - nag.w, UseRoughness);
+		// the funnel sets UseRoughness True. Then TWEAK_Gloss x 1.303.
+		gloss = clamp((1.0 - nag.a) * gloss_mult, 0.0, 1.0);
 		// AddMask_TexFinal: RotateUV(vertex uv, pi). INFERRED: pivot (0.5, 0.5).
 		float m = clamp(texture(tex_mask, vec2(1.0) - UV).r, 0.0, 1.0);
 		m = siren_smoothstep(mask_ss.x, mask_ss.y, m);
 		a *= web.a * m;
-		// AddAlbedoColToEmissive x RGBMult_Emissive_HDR; RGBMult_Albedo intensity {} = 0.
-		emis = web.rgb * albedo_mult * albedo_gain;
-		alb = vec3(0.0);
+		// DielectricSpecGlossBN albedo = AlbedoTransparency_TEX rgb (srgb true).
+		// AddAlbedoColToEmissive (Texturing): emission += albedo; RGBMult_Emissive_HDR_PreLight
+		// scales it (siren_orb.gd passes that multiplier x intensity as albedo_mult x albedo_gain).
+		// RGBMult_Albedo_HDR_PreLight [V]: mult (1,1,1), intensity {} = graph default 1.0,
+		// so the albedo stays lit as the texture colour.
+		vec3 wcol = siren_srgb_lin(web.rgb);
+		emis = wcol * albedo_mult * albedo_gain;
+		alb = wcol;
 		float thick = textureLod(tex_thick, uv, thick_mip).r;
 		float sdepth = depth_var * siren_smoothstep(thick_ss.x, thick_ss.y, thick);
 		vec3 sem;
@@ -497,14 +614,24 @@ void fragment() {
 		a = siren_fresnel_fade(a, ndv, fresnel_fade, fresnel_fade_k);
 		a = clamp(siren_smoothstep(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0)), 0.0, 1.0);
 	} else if (material_mode == 3) {
-		// UvWater droplet: gloss 0.98 (row 16), no specular colour, refracted background
-		// (single point read).
+		// UvWater (legacy.ffx) [V]: specular colour 0, gloss 0.98, emission 0;
+		// albedo = BuildWaterRefraction(...).rgb, alpha 1, then lit normally.
 		gloss = 0.98;
 		f0 = 0.0;
-		alb = vec3(0.1, 0.183, 0.243) * 0.2;
-		vec3 rd = siren_refract_tir(-VIEW, ngeo, 1.0 / ior);
-		vec2 off = (rd.xy + VIEW.xy) * 0.06 * pscale / max(frag_z, 0.3);
-		emis = siren_screen_pt(SCREEN_UV + off) * vec3(0.1, 0.183, 0.243) * 3.0;
+		// BuildWaterRefraction -> GetRefractedOpaqueSurface: GetRefractedDir(view dir,
+		// normal, 1, IOR), GetRaytracedLightAdaptiveStepping (v1), ComputeDispersedColor
+		// with the hard-coded water_dispersion 0.2.
+		// NOT ON DISK: water_refraction_index (pass uniform) -> `ior`; wave normal from
+		// GetWindRippleSurfaceField3 omitted (geometric normal); caustics bias omitted.
+		vec3 rdir = siren_refracted_dir(-VIEW, ngeo, 1.0, ior);
+		vec3 hit = siren_trace1(VERTEX, rdir, scr);
+		vec3 light_in = siren_dispersed(VERTEX, hit, rdir, 0.2, scr);
+		// GetRefractedWaterLight: colour_open density 0 -> absorb ratio 1 (no tint).
+		// refracted_ratio = 1 - lerp(Fresnel(N.V), 1, water_reflectiveness).
+		float refl = mix(siren_fresnel_factor(ndv), 1.0, uvw_reflect);
+		alb = light_in * (1.0 - refl);
+		// reflected_light (water-surface specular, gloss 0.99) omitted: NOT ON DISK
+		// reflectiveness; with it 0 only the Fresnel-weighted highlight is lost.
 	} else {
 		// water_impact column (R2.8).
 		vec2 mud = (texture(tex_flow, UV * 0.5).rg - 0.5) * mix(0.6, 0.0, v_alpha);
@@ -515,61 +642,88 @@ void fragment() {
 		vec2 lm = (texture(tex_muddle2, UV * 1.4 + vec2(-0.1, -0.5) * clock).rg - 0.5) * 0.5;
 		float l = texture(tex_luma, UV * vec2(3.0, 1.0) + vec2(0.1, 0.5) * clock + lm).r;
 		a *= pow(max(l, 0.0), luma_power);
-		vec4 nd = texture(tex_detail, cuv * vec2(4.0, 0.5));  // NormalDetail blacksand (4, 0.5)
-		nm = siren_tbn(siren_nag_normal(nd.xy), tan_v, bin_v, ngeo);
+		// DielectricSpecGloss NAG normal (tex_nag) combined by NormalDetail_Tex [V]:
+		// CombineTbnNormals xy = n1.xy x 1 + n2.xy x 1, z = sqrt(max(1 - |xy|^2, 0));
+		// detail uv = uv x (4, 0.5) + (0, -0.08) x time (graph default scroll).
+		vec3 n1 = siren_nag_normal(texture(tex_nag, cuv).xy);
+		vec3 n2 = siren_nag_normal(texture(tex_detail, cuv * vec2(4.0, 0.5) + vec2(0.0, -0.08) * clock).xy);
+		vec2 cxy = n1.xy + n2.xy;
+		nm = siren_tbn(vec3(cxy, sqrt(max(1.0 - dot(cxy, cxy), 0.0))), tan_v, bin_v, ngeo);
 		float hm = clamp((mask_height.x - v_local.y) / max(mask_height.y, 1e-3), 0.0, 1.0);
 		a *= siren_smoothstep(mask_height_ss.x, mask_height_ss.y, hm);
 		// SSS_FromAlbedo: sub 2 x (0.9023, 1, 0.9986) x albedo, front 0.4, translucency 2.
 		sub = sss_color * alb;
 		trans = 2.0;
-		gloss = 1.0 - col_roughness;
-		// RefractionAlpha (IOR 1.1): screen behind the refracted ray, medium over the travel.
-		vec3 rd = siren_refract_tir(-VIEW, nm, 1.0 / ior);
-		vec2 off = (rd.xy + VIEW.xy) * pscale * 0.3 / max(frag_z, 0.3);
-		vec2 suv = clamp(SCREEN_UV + off, vec2(0.0), vec2(1.0));
-		float travel_cm = max(siren_scene_depth(depth_tex, suv, INV_PROJECTION_MATRIX) - frag_z, 0.0) * 100.0;
-		float mr = exp(-travel_cm * absorb.w);
-		vec3 ray = siren_screen_pt(suv);
-		refr_col = ray * mr + absorb.rgb * (1.0 - mr);
+		// RefractionAlphaInit [V]: specular colour 1, emissive 0, gloss 0.8 (overrides
+		// DielectricSpecGloss's 1 - nag.w).
+		gloss = 0.8;
+		f0 = 1.0;
+		// RefractionAlpha -> GetRefractedColor [V]: GetRefractedDir(view dir, N, 1, IOR),
+		// GetRaytracedLightAdaptiveStepping2, ComputeDispersedColor(dispersion),
+		// travel = |view_pos - end|, ratio = exp(-travel x density); clarity 0 ->
+		// diffuse = medium_color = colour_open.rgb x GetTotalLightIntensity.
+		vec3 rdir = siren_refracted_dir(-VIEW, nm, 1.0, ior);
+		vec3 endp = siren_trace2(VERTEX, rdir, scr);
+		vec3 ray = siren_dispersed(VERTEX, endp, rdir, refr_dispersion, scr);
+		float travel = length(VERTEX - endp) / SIREN_UNIT;
+		float mr = exp(-travel * absorb.w);
+		refr_col = ray * mr + absorb.rgb * total_light * (1.0 - mr);
 		refr_on = true;
-		refr_fres = clamp(siren_fresnel(ndv, ior) * rim_gain, 0.0, 1.0);
+		// fresnel = GetReflectionCoefficient3(V, N, IOR, 0.04).r x Reflection
+		//         = (0.04 + 0.96 Fresnel(max(N.V, 0))) x reflectiveness (rim_gain carries it).
+		float ndv_m = max(dot(nm, VIEW), 0.0);
+		refr_fres = clamp((0.04 + 0.96 * siren_fresnel_factor(ndv_m)) * rim_gain, 0.0, 1.0);
 	}
-	if (fade_by_alpha) {
-		// FadeAlpha_NoiseTex (R2.7): a = sat(a x (noise + 1) x vc.a). INFERRED: in modes 0 / 3
-		// the incoming alpha already is vc.a, so it is taken as 1 to avoid squaring it.
+	if (fade_by_alpha && material_mode != 0) {
+		// FadeAlpha_NoiseTex (R2.7): a = sat(albedo.w x (noise + 1) x vc.a) @Texturing_Final.
+		// Mode 3 [V]: UvWater wrote albedo.w = 1 @Texturing, so the incoming alpha is 1.
+		// Mode 0 (bu_droplets) [V]: FadeAlpha is stacked before DiffusiveRefraction, which
+		// rewrites albedo.w = vertex colour alpha at the same stage, so the fade is lost.
 		float nz = texture(tex_mask, UV * fade_tile).r;
-		float a_pre = (material_mode == 0 || material_mode == 3) ? 1.0 : a;
+		float a_pre = material_mode == 3 ? 1.0 : a;
 		a = clamp(a_pre * (nz + 1.0) * v_alpha, 0.0, 1.0);
 	}
 	if (fade_noise > 0.0) {
-		// orb_fadeout. INFERRED: vc.a = 1 - fade_noise.
+		// orb_fadeout (appended after the orb stack). INFERRED: vc.a = 1 - fade_noise.
 		float vca = 1.0 - fade_noise;
 		// DarkenTex_ByAlpha (R2.6): albedo *= clamp(pow(Intensity x vc.a, 2), 0, 1).
 		alb *= clamp(pow(darken * vca, 2.0), 0.0, 1.0);
-		// FadeAlpha_NoiseTex (R2.7).
+		// FadeAlpha_NoiseTex (R2.7). Mode 0 [V]: DiffusiveRefraction set albedo.w = vc.a
+		// earlier in the same stage, so the incoming alpha is vc.a.
 		float nz = texture(tex_mask, UV * fade_tile).r;
-		a = clamp(a * (nz + 1.0) * vca, 0.0, 1.0);
+		float a_in = material_mode == 0 ? vca : a;
+		a = clamp(a_in * (nz + 1.0) * vca, 0.0, 1.0);
 	}
 	if (fade_bias_on) {
 		// AlphaFade_Bias: SmoothStep(saturate(fit(vertex a, 0..1 -> range)), threshold)(a)
 		float cbias = clamp(mix(fade_bias_range.x, fade_bias_range.y, v_alpha), 0.0, 1.0);
 		a = siren_smoothstep(cbias, fade_bias_steep, clamp(a, 0.0, 1.0));
 	}
+	float metal = 0.0;
 	if (refr_on) {
-		// RefractionAlpha replaces the lit colour: lerp(refracted, specular, fresnel);
-		// the refracted part goes to emission and the diffuse is dropped.
-		emis += refr_col * (1.0 - refr_fres);
+		// RefractionAlpha [V]: pixel.rgb = lerp(refracted, emissionData.specular, sat(fresnel))
+		// + emission (0); lit diffuse / subsurface / ambient are discarded. The refracted
+		// part goes to EMISSION; the specular (F0 1, gloss 0.8) is weighted by fresnel.
+		emis = refr_col * (1.0 - refr_fres);
 		alb = vec3(0.0);
 		sub = vec3(0.0);
+		spec_w = refr_fres;
+		// Godot env specular: metallic 1 makes F0 = ALBEDO and zeroes the diffuse,
+		// so ALBEDO = fresnel stands for specular colour 1 x fresnel.
+		metal = 1.0;
+		// out alpha = pow(sat(a), 1 + sat(1 - cos) x NormalFade 0); AlphaTest 1:
+		// a > 0.5 ? 1 : 0, discard below 1e-3.
+		a = a > 0.5 ? 1.0 : 0.0;
+		if (a < 1e-3) discard;
 	}
 	v_lalb = alb;
 	v_lsub = sub;
-	v_lpar = vec4(front, trans, f0, 0.0);
-	ALBEDO = alb + sub;
+	v_lpar = vec4(front, trans, f0, spec_w);
+	ALBEDO = refr_on ? vec3(refr_fres) : alb + sub;
 	NORMAL = nm;
 	ROUGHNESS = 1.0 - clamp(gloss, 0.0, 1.0);
-	SPECULAR = sqrt(f0 / 0.16);   // Godot F0 = 0.16 x SPECULAR^2 (env specular)
-	METALLIC = 0.0;
+	SPECULAR = sqrt(min(f0, 0.16) / 0.16);   // Godot F0 = 0.16 x SPECULAR^2 (env specular)
+	METALLIC = metal;
 	EMISSION = emis;
 	ALPHA = clamp(a, 0.0, 1.0);
 #ifdef SIREN_SCISSOR
@@ -587,8 +741,10 @@ void light() {
 	vec3 tot = v_lalb + v_lsub;
 	vec3 dif = v_lalb * nlc + v_lsub * mix(clamp(1.0 - nl, 0.0, 1.0), 1.0, front)
 			* clamp((nl + tr) / (1.0 + tr), 0.0, 1.0);
-	// Godot multiplies DIFFUSE_LIGHT by ALBEDO (= tot) afterwards.
-	DIFFUSE_LIGHT += li * dif / max(tot, vec3(1e-5));
+	// Godot multiplies DIFFUSE_LIGHT by ALBEDO (= tot) afterwards (x (1 - metallic)).
+	if (dot(tot, vec3(1.0)) > 0.0) {
+		DIFFUSE_LIGHT += li * dif / max(tot, vec3(1e-5));
+	}
 	float f0 = v_lpar.z;
 	if (f0 > 0.0 && nlc > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT);
@@ -602,6 +758,7 @@ void light() {
 		float k = al * 0.5;
 		float g = 1.0 / ((nv * (1.0 - k) + k) * (nlc * (1.0 - k) + k));
 		float f = f0 + (1.0 - f0) * siren_fresnel_factor(vh);
-		SPECULAR_LIGHT += li * (dterm * f * g * nlc * 0.25) * SPECULAR_AMOUNT;
+		// v_lpar.w: RefractionAlpha's sat(fresnel) weight on emissionData.specular (1 elsewhere).
+		SPECULAR_LIGHT += li * (dterm * f * g * nlc * 0.25) * SPECULAR_AMOUNT * v_lpar.w;
 	}
 }
