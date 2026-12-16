@@ -1,7 +1,7 @@
 """Measure small statistics of the PoE2 textures the siren mats name, as targets
 for bake_recipes.py. Stores only 1D numbers per channel (33 quantiles, a 48-bin
 radial power spectrum, an 18-bin spectral orientation histogram, 32-bin radial /
-row / column mean profiles, autocorrelation half-width). No pixels and no 2D
+row / column mean profiles, a 128-bin radial profile, autocorrelation half-width). No pixels and no 2D
 spectrum leave this script.
 
     python -I measure_targets.py      (reads D:/poe2_study/extracted, writes recipe_targets.json)
@@ -62,7 +62,17 @@ def profiles(x, bins=32):
     rad = np.array([x[ri == i].mean() if (ri == i).any() else 0.0 for i in range(bins)])
     row = x.reshape(bins, h // bins, w).mean(axis=(1, 2)) if h % bins == 0 else x.mean(1)[:: max(1, h // bins)][:bins]
     col = x.reshape(h, bins, w // bins).mean(axis=(0, 2)) if w % bins == 0 else x.mean(0)[:: max(1, w // bins)][:bins]
+    if bins != 32:
+        return rad, None, None
     return rad, row, col
+
+
+def radial_std(x, bins):
+    h, w = x.shape
+    y, xx = np.mgrid[:h, :w]
+    r = np.hypot((xx + 0.5) / w - 0.5, (y + 0.5) / h - 0.5)
+    ri = np.minimum((r / 0.7072 * bins).astype(int), bins - 1)
+    return [float(x[ri == i].std()) if (ri == i).any() else 0.0 for i in range(bins)]
 
 
 def acorr_half(x):
@@ -90,11 +100,34 @@ for key, rel in PATHS.items():
             rad, row, col = profiles(x)
             ch.update({"psd": [float(v) for v in p], "orient": [float(v) for v in o],
                        "radial": [float(v) for v in rad], "row": [float(v) for v in row],
-                       "col": [float(v) for v in col], "acorr_half": acorr_half(x)})
+                       "col": [float(v) for v in col], "acorr_half": acorr_half(x),
+                       "radial128": [float(v) for v in profiles(x, 128)[0]],
+                       "radial128_std": radial_std(x, 128)})
         ent["channels"].append(ch)
     if a.shape[2] >= 3:
         ent["grey"] = bool(np.allclose(a[..., 0], a[..., 1], atol=0.03) and np.allclose(a[..., 0], a[..., 2], atol=0.03))
         ent["corr_rgb_a"] = float(np.corrcoef(a[..., 0].ravel(), a[..., 3].ravel())[0, 1]) if a[..., 3].std() > 0.004 and a[..., 0].std() > 0.004 else 0.0
+    if key in ("zoom_radial", "zoom_2") and a.shape[2] >= 2:
+        # Distortion vector field: offset (R - 0.5, G - 0.5) split into its radial
+        # (outward, R +cos / G -sin) and tangential parts, profiled over radius,
+        # plus the fraction of zeroed texels (outside the burst).
+        yy, xx = np.mgrid[:h, :w]
+        du, dv = (xx + 0.5) / w - 0.5, (yy + 0.5) / h - 0.5
+        rr, th = np.hypot(du, dv), np.arctan2(dv, du)
+        R, G = a[..., 0] - 0.5, a[..., 1] - 0.5
+        on = (a[..., 0] + a[..., 1]) > 0.03
+        rad = R * np.cos(th) - G * np.sin(th)
+        tan = -R * np.sin(th) - G * np.cos(th)
+        ri = np.minimum((rr / 0.7072 * 128).astype(int), 127)
+        vf = {"rad_mean": [], "rad_std": [], "tan_std": [], "on": []}
+        for i in range(128):
+            m = ri == i
+            mo = m & on
+            vf["on"].append(float(on[m].mean()) if m.any() else 0.0)
+            vf["rad_mean"].append(float(rad[mo].mean()) if mo.any() else 0.0)
+            vf["rad_std"].append(float(rad[mo].std()) if mo.any() else 0.0)
+            vf["tan_std"].append(float(tan[mo].std()) if mo.any() else 0.0)
+        ent["vec_radial"] = vf
     out[key] = ent
     print(f"{key:18s} {w}x{h} ch={a.shape[2]}")
 (HERE / "recipe_targets.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")

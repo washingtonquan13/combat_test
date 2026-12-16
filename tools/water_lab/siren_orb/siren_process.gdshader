@@ -34,6 +34,8 @@ uniform float count = 1.0;                // particle count (group falloff)
 uniform float emitter_seed = 0.0;         // per emitter instance (curl offset)
 uniform float clock = 0.0;                // kept for the controller; unused
 uniform bool lock_to_origin = false;      // pet 'lock translation': rides the bone
+uniform bool carry_origin = false; // pet lock_translation with own motion: moves by the bone's per-frame step
+uniform vec3 origin_step = vec3(0.0);   // bone travel since last frame (m)
 
 // --- emission shape
 // 0 point, 1 sphere surface, 2 filled sphere, 3 filled circle (ground),
@@ -364,6 +366,9 @@ void process() {
 			pos += dv * DELTA;
 		}
 
+		if (carry_origin) {
+			pos += origin_step;
+		}
 		if (lock_to_origin) {
 			pos = origin;
 			VELOCITY = vec3(0.0);

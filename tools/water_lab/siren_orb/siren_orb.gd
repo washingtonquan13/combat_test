@@ -71,6 +71,9 @@ var _tex := {}
 ## the local study extraction; nothing from them is copied into the project.
 var poe_ref := false
 var _emit_count := 0
+## True while _fire_aoe runs: the impact is its own effect object in PoE
+## (TrackingWaterOrbImpact) and outlives the orb's removal.
+var _in_aoe := false
 
 const POE_ROOT := "D:/poe2_study/extracted/"
 ## key -> PoE2 path (the files the siren mats name). Read only with --poe-ref.
@@ -186,13 +189,25 @@ func play(name: String) -> void:
 
 
 func spawn_aoe(at: Vector3) -> void:
+	_in_aoe = true
 	_fire_aoe(at)
+	_in_aoe = false
 	_shake_t = 0.0
 
 
+## The orb effect is removed (end finishes, 3.5 s). None of its emitters is
+## is_persistent, so their particles go with it (INFERRED from the flag); left
+## to live out, the idle droplets hung at hover height for 2-4 s after the slam.
 func stop() -> void:
 	play("")
 	anim = ""
+	var keep: Array[Dictionary] = []
+	for e: Dictionary in _emitters:
+		if e["aoe"]:
+			keep.append(e)
+		else:
+			(e["node"] as Node).queue_free()
+	_emitters = keep
 
 
 # --- per frame -------------------------------------------------------------
@@ -218,7 +233,11 @@ func _process(delta: float) -> void:
 		var follow: String = e["follow"]
 		if follow != "":
 			var pm: ShaderMaterial = e["pm"]
-			pm.set_shader_parameter("origin", _bone(follow) + (e["offset"] as Vector3))
+			var o: Vector3 = _bone(follow) + (e["offset"] as Vector3)
+			if e["carry"]:
+				pm.set_shader_parameter("origin_step", o - (e["last_origin"] as Vector3))
+				e["last_origin"] = o
+			pm.set_shader_parameter("origin", o)
 			pm.set_shader_parameter("bone_radius", (_aux - _jnt).length())
 			if e.has("target_offset"):
 				pm.set_shader_parameter("attract_target", _bone(follow) + (e["target_offset"] as Vector3))
@@ -453,7 +472,7 @@ func _fire_end() -> void:
 		"clarity_col": Vector3(0.2492, 0.2705, 0.2754), "clarity_op": 2.0,
 	})
 	_emit({"mesh": "sphere3", "count": 1, "life": Vector2(0.4, 0.6), "span": 0.5, "fx": FX, "follow": "jnt",
-		"p": {"gravity": GRAVITY * FX, "rot_mode": 2, "size_var": 0.2,
+		"p": {"carry_origin": true, "gravity": GRAVITY * FX, "rot_mode": 2, "size_var": 0.2,
 			"scale_t": Vector4(0, 0.3173, 1, 1), "scale_v": Vector4(0.7726, 1.439, 1.622, 1.622),
 			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.7941, 0.5098, 0.5098, 0.5098)},
 		"draw": shell, "prio": 3})
@@ -851,6 +870,9 @@ func _emit(d: Dictionary) -> GPUParticles3D:
 		"die_at": clock + (1.0e9 if pool else node.lifetime + 0.1)}
 	if d.has("target_offset"):
 		e["target_offset"] = d["target_offset"]
+	e["aoe"] = _in_aoe
+	e["carry"] = (d["p"] as Dictionary).get("carry_origin", false)
+	e["last_origin"] = origin
 	_emitters.append(e)
 	if pool:
 		_pools.append(e)
