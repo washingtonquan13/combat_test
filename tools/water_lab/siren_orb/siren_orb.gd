@@ -71,9 +71,6 @@ var _tex := {}
 ## the local study extraction; nothing from them is copied into the project.
 var poe_ref := false
 var _emit_count := 0
-## True while _fire_aoe runs: the impact is its own effect object in PoE
-## (TrackingWaterOrbImpact) and outlives the orb's removal.
-var _in_aoe := false
 
 const POE_ROOT := "D:/poe2_study/extracted/"
 ## key -> PoE2 path (the files the siren mats name). Read only with --poe-ref.
@@ -189,25 +186,15 @@ func play(name: String) -> void:
 
 
 func spawn_aoe(at: Vector3) -> void:
-	_in_aoe = true
 	_fire_aoe(at)
-	_in_aoe = false
 	_shake_t = 0.0
 
 
-## The orb effect is removed (end finishes, 3.5 s). None of its emitters is
-## is_persistent, so their particles go with it (INFERRED from the flag); left
-## to live out, the idle droplets hung at hover height for 2-4 s after the slam.
+## UNCONFIRMED: whether PoE kills the orb's live particles (idle droplets) on
+## removal or lets them live out is not in the extracted data; they live out.
 func stop() -> void:
 	play("")
 	anim = ""
-	var keep: Array[Dictionary] = []
-	for e: Dictionary in _emitters:
-		if e["aoe"]:
-			keep.append(e)
-		else:
-			(e["node"] as Node).queue_free()
-	_emitters = keep
 
 
 # --- per frame -------------------------------------------------------------
@@ -870,7 +857,6 @@ func _emit(d: Dictionary) -> GPUParticles3D:
 		"die_at": clock + (1.0e9 if pool else node.lifetime + 0.1)}
 	if d.has("target_offset"):
 		e["target_offset"] = d["target_offset"]
-	e["aoe"] = _in_aoe
 	e["carry"] = (d["p"] as Dictionary).get("carry_origin", false)
 	e["last_origin"] = origin
 	_emitters.append(e)
