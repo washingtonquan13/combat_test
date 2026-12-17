@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tools/holy_lab/caster_proj/caster_proj_lab.gd" id="1"]
+
+[node name="CasterProjLab" type="Node3D"]
+script = ExtResource("1")
