@@ -8,6 +8,7 @@ extends RefCounted
 ## Textures under textures/ are our own procedural bakes (bake_textures.py),
 ## NOT PoE pixels; each stands in for the named PoE texture's role.
 
+const PoeRef := preload("res://tools/holy_lab/poe_ref.gd")
 const SHADER_DIR := "res://tools/holy_lab/caster_proj/shaders/"
 const TEX_DIR := "res://tools/holy_lab/caster_proj/textures/"
 
@@ -69,8 +70,10 @@ static func _tex(name_: String) -> Texture2D:
 	if _tex_cache.has(name_):
 		return _tex_cache[name_]
 	var path := TEX_DIR + name_ + ".png"
-	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
+	var tex: Texture2D = PoeRef.load_tex(name_)   # --poe-ref: PoE2 file at runtime
+	if tex != null:
+		pass
+	elif ResourceLoader.exists(path):
 		tex = load(path)
 	else:
 		# Not yet imported: load the raw PNG and build mips (shaders sample with mipmaps).
