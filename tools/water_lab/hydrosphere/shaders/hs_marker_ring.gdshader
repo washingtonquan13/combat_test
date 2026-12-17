@@ -54,12 +54,12 @@ void fragment() {
 	// PoE: AlbedoMulti_Tex. tuv = UV x tile.xy + tile.zw x t; MuddleTexHelper(tuv, variance 0, freq 1,
 	// scroll = -tile.zw (Muddle Scroll from Texture Scroll), intensity 2). INFERRED: the variance input is unlinked (0).
 	vec2 tuv = uv * vec2(1.0) + vec2(0.25) * TIME;
-	tuv = muddle_uv(muddle, tuv, 1.0, -vec2(0.25), TIME, 2.0);
+	tuv = poe_muddletex(muddle, false, tuv, 1.0, -vec2(0.25), 2.0, 0.0, TIME);
 	// PoE: Luma Tex .x at lod 10 x Mip Level 0, x Texture Intensity 1; Alpha Mask off, OneMinus MaskTex off,
 	// Multi Tex By Alpha off.
 	float sel = 1.0 * textureLod(caustic, tuv, 0.0).x;
 	float am = poe_ss(1.0, 0.65, sel);
-	vec4 cm = vec4(pet_srgb_to_lin(vec3(5.0)), 12.0);
+	vec4 cm = vec4(poe_srgb(vec3(5.0)), 12.0);
 	albedo.rgb = mix(albedo.rgb, albedo.rgb * cm.xyz * cm.w, am);
 
 	ALBEDO = albedo.rgb;

@@ -24,7 +24,7 @@ void fragment() {
 	// ---- UVSetup
 	// PoE: UV_CTRLs: ScaleUVMaya(uv, FitRange(param.xy; 0..1 -> 1..2), "- Pivot Fix" default (0, 0)) + param.zw.
 	// The pivot (0, 0) in Maya space is (0, 1) in UV space.
-	vec2 sc = vec2(fit_range(0.5, 0.0, 1.0, 1.0, 2.0), fit_range(0.5, 0.0, 1.0, 1.0, 2.0));
+	vec2 sc = vec2(poe_fit(0.5, 0.0, 1.0, 1.0, 2.0), poe_fit(0.5, 0.0, 1.0, 1.0, 2.0));
 	vec2 uv = pet_scale_uv_maya(UV, sc, vec2(0.0)) + vec2(0.0, 0.0);
 	// PoE: Scroll_UVs, Scroll Over Time (default): uv += t x speed.
 	uv += TIME * vec2(-0.15, -1.0);
@@ -33,8 +33,8 @@ void fragment() {
 	// PoE: BasicColour albedo = tex(uv) x vertex colour (1, 1, 1, alpha curve).
 	vec4 albedo = texture(tex, uv) * vec4(1.0, 1.0, 1.0, a);
 	// PoE: Mask_AlbedoLuminance: centre = FitRange(vc.a; 0..1 -> 1..0), a *= sat(Power(SS(centre, 0.8)(lum), 1)).
-	float centre = fit_range(a, 0.0, 1.0, 1.0, 0.0);
-	albedo.a *= clamp(pet_pow(poe_ss(centre, 0.8, luma(albedo.rgb)), 1.0), 0.0, 1.0);
+	float centre = poe_fit(a, 0.0, 1.0, 1.0, 0.0);
+	albedo.a *= clamp(pet_pow(poe_ss(centre, 0.8, poe_luma(albedo.rgb)), 1.0), 0.0, 1.0);
 
 	// ---- Texturing
 	// PoE: VTX_V_Mask on the mesh's vertex UV (RadiusToPolar / Invert / Add / Subtract / Modulate off):
@@ -49,7 +49,7 @@ void fragment() {
 	// (0, 0), Particle Random Seed Intensity 0, Invert off, Map SmoothStep (0, 0), Grittyness by Alpha off,
 	// Affect Albedo Alpha off, Affect Albedo RGB on, Final Multiplier 1:
 	// g = SS(0, 0)(Luminance(perlin(uv x tile + t x scroll + (seed - 0.5) x 2 x 0).rgb)); rgb *= sat(Power(g, 0.5)).
-	float g = poe_ss(0.0, 0.0, luma(texture(grit, uv * vec2(1.0) + TIME * vec2(0.0)).rgb));
+	float g = poe_ss(0.0, 0.0, poe_luma(texture(grit, uv * vec2(1.0) + TIME * vec2(0.0)).rgb));
 	albedo.rgb = albedo.rgb * clamp(pet_pow(g, 0.5), 0.0, 1.0) * 1.0;
 
 	ALBEDO = albedo.rgb;

@@ -814,6 +814,8 @@ func _emitters(table: Array, parent: Node3D, render_scale: float, tag: String) -
 	return out
 
 
+var _emitter_n := 0
+
 func _emitter(d: Dictionary, render_scale: float) -> GPUParticles3D:
 	# INFERRED: bone positions (and so particle positions and sizes) are scaled by the object's render scale
 	# (0.8 on hydro_bomb_travel); is_locked_to_bone is 0 for every emitter here, so particles live in world space.
@@ -821,6 +823,11 @@ func _emitter(d: Dictionary, render_scale: float) -> GPUParticles3D:
 	var life: float = d["life"]
 	var life_var: float = d.get("life_var", 0.0)
 	var p := GPUParticles3D.new()
+	# Fixed seed per emitter (as the holy and siren labs): renders repeat exactly, so
+	# library migrations can be checked pixel for pixel.
+	_emitter_n += 1
+	p.use_fixed_seed = true
+	p.seed = _emitter_n * 7919 + 17
 	p.lifetime = life + life_var
 	p.fixed_fps = 0
 	p.interpolate = false

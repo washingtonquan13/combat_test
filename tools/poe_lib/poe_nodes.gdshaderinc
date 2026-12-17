@@ -184,8 +184,8 @@ vec2 poe_project(mat4 proj, vec3 view_pos) {
 	return c.xy / c.w * 0.5 + 0.5;
 }
 // PoE DepthDistance (cm): length(scene - cam) - length(wp - cam), view space here.
-float poe_depth_distance_cm(sampler2D depth_tex, vec2 screen_uv, mat4 inv_proj, vec3 view_pos) {
-	float d = texture(depth_tex, screen_uv).r;
+float poe_depth_distance_cm(sampler2D dtex, vec2 screen_uv, mat4 inv_proj, vec3 view_pos) {
+	float d = texture(dtex, screen_uv).r;
 	vec4 p = inv_proj * vec4(screen_uv * 2.0 - 1.0, d, 1.0);
 	return (length(p.xyz / p.w) - length(view_pos)) * 100.0;
 }
@@ -253,6 +253,8 @@ vec4 poe_dispersed(sampler2D tex, vec2 uv, vec2 d, float lod) {
 vec2 poe_fb_uv(vec2 uv, float i, vec2 size) {
 	return fract(uv) / size + vec2(fract((i + 0.5) / size.x) - 0.5 / size.x, floor((i + 0.5) / size.x) / size.y);
 }
+#ifndef POE_PARTICLES
+// Derivatives are not allowed in particle shaders; they #define POE_PARTICLES before including.
 vec4 poe_flipbook(sampler2D tex, vec2 uv, float frame, vec2 size) {
 	float fc = size.x * size.y;
 	float f0 = clamp(frame * (fc - 1.0), 0.0, fc - 1.0);
@@ -265,6 +267,7 @@ vec4 poe_flipbook(sampler2D tex, vec2 uv, float frame, vec2 size) {
 	vec4 a1 = textureGrad(tex, poe_fb_uv(uv, floor(f1), size), gx, gy);
 	return mix(a0, a1, b);
 }
+#endif
 // PoE FresnelFactor: clamp(pow(sat(1 - dot(normalize(cam - wp), N)), 5), 1e-5, 1 - 1e-5).
 float poe_fresnel(vec3 cam, vec3 wp, vec3 n) {
 	return clamp(pow(poe_sat(1.0 - dot(normalize(cam - wp), n)), 5.0), 1e-5, 1.0 - 1e-5);
@@ -284,8 +287,8 @@ float poe_depth(mat4 proj, vec3 zp) {
 	return clamp(zc.z / zc.w, 0.0, 1.0);
 }
 // PoE SoftAlphaParticle factor: sat(SS(0, 0)(DepthDistance / Distance)).
-float poe_soft(sampler2D depth_tex, vec2 suv, mat4 inv_proj, vec3 view_pos, float dist_cm) {
-	float dd = poe_depth_distance_cm(depth_tex, suv, inv_proj, view_pos);
+float poe_soft(sampler2D dtex, vec2 suv, mat4 inv_proj, vec3 view_pos, float dist_cm) {
+	float dd = poe_depth_distance_cm(dtex, suv, inv_proj, view_pos);
 	return poe_sat(poe_ss(0.0, 0.0, dd / dist_cm));
 }
 // PoE Project for a world position (screen 0..1).

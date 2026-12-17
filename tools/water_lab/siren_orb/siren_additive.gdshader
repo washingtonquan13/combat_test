@@ -100,7 +100,7 @@ void vertex() {
 		VERTEX.y *= 1.0 + fxc_rhs.y;
 	}
 	if (ramp_on) {
-		float r = siren_smoothstep(0.5, 0.5, 1.0 - UV.y);
+		float r = poe_ss(0.5, 0.5, 1.0 - UV.y);
 		VERTEX *= vec3(mix(0.0, 1.0, r), mix(0.5, 1.0, r), 1.0);
 	}
 	SIREN_BILLBOARD
@@ -159,7 +159,7 @@ void fragment() {
 		nts = vec3(nt, sqrt(max(1.0 - dot(nt, nt), 0.0)));
 		ao = nag.z;
 		// AddVertexColour (rgb 1) + RGBMult_Albedo_HDR Final Intensity 0.01 (+1 deg hue).
-		alb = siren_rgbmult_hue(siren_srgb_to_lin(c.rgb) * albedo_gain);
+		alb = siren_rgbmult_hue(poe_srgb(c.rgb) * albedo_gain);
 		// TWEAK_Gloss: sat(FitRange(gloss, 0..1) x 1.465).
 		gloss = clamp(nag.a * gloss_mult, 0.0, 1.0);
 		// albedo.a = tex.a x vertex alpha; VTX_V_Mask SS(0, 0) = identity on raw vertex V;
@@ -167,7 +167,7 @@ void fragment() {
 		// Alpha_SmoothStep_PreLight (0.1, 0.7).
 		float m = texture(tex_b, UV * vec2(3.0, 1.0)).r;
 		a = clamp(c.a * a * siren_v_mask(UV.y) * m, 0.0, 1.0);
-		a = siren_smoothstep(alpha_ss.x, alpha_ss.y, a);
+		a = poe_ss(alpha_ss.x, alpha_ss.y, a);
 		lpath = legacy_omni ? 2.0 : 0.0;
 	} else if (fx_mode == 1) {
 		// grd_caustics_render.mat (R2.10): ProjectiveUVs 0.004 / cm; MuddleTex turbulent_flow
@@ -178,10 +178,10 @@ void fragment() {
 		// BasicColourWithChromaAbb: albedo = tex x vertex colour (slot srgb true);
 		// emissive = SampleDispersedTexture (R at uv, G at uv + 0.01, B at uv + 0.02).
 		vec4 c0 = texture(tex_a, puv);
-		c0.rgb = siren_srgb_to_lin(c0.rgb);
-		vec3 disp = siren_srgb_to_lin(vec3(texture(tex_a, puv).r, texture(tex_a, puv + vec2(0.01)).g, texture(tex_a, puv + vec2(0.02)).b));
-		float rm = siren_smoothstep(1.0, 0.2, texture(tex_b, UV).r);
-		a = siren_smoothstep(alpha_ss.x, alpha_ss.y, clamp(c0.a * a * rm, 0.0, 1.0));
+		c0.rgb = poe_srgb(c0.rgb);
+		vec3 disp = poe_srgb(vec3(texture(tex_a, puv).r, texture(tex_a, puv + vec2(0.01)).g, texture(tex_a, puv + vec2(0.02)).b));
+		float rm = poe_ss(1.0, 0.2, texture(tex_b, UV).r);
+		a = poe_ss(alpha_ss.x, alpha_ss.y, clamp(c0.a * a * rm, 0.0, 1.0));
 		// RGBMult_Albedo_HDR_PreLight (colour x Final Intensity, +1 deg hue) and
 		// RGBMult_Emissive_HDR_PreLight; NoLighting: pixel = albedo + emissive.
 		emis = siren_rgbmult_hue(c0.rgb * albedo_col * albedo_gain)
@@ -198,10 +198,10 @@ void fragment() {
 			vec2 gy = dFdy(uv * 0.5);
 			vec4 c = siren_flipbook2(tex_a, uv, v_seed, gx, gy);
 			nag = siren_flipbook2(tex_c, uv, v_seed, gx, gy);
-			alb = siren_srgb_to_lin(c.rgb);
+			alb = poe_srgb(c.rgb);
 		} else {
 			// tailsplash_02_render.mat: DielectricSpecGloss smoke_21 (srgb) + Sewage01 NAG.
-			alb = siren_srgb_to_lin(texture(tex_a, uv).rgb);
+			alb = poe_srgb(texture(tex_a, uv).rgb);
 			nag = texture(tex_c, uv);
 		}
 		ao = nag.z;
@@ -241,20 +241,20 @@ void fragment() {
 		// albedo = (tex.rgb x vc.rgb, L) x SS(sat(1 - 0.5 L^2), 0.5)(vc.a).
 		vec3 m = textureLod(tex_a, uv, 0.0).rgb;
 		float L = lum3(m);
-		float s = siren_smoothstep(clamp(1.0 - L * L * 0.5, 0.0, 1.0), 0.5, v_alpha);
+		float s = poe_ss(clamp(1.0 - L * L * 0.5, 0.0, 1.0), 0.5, v_alpha);
 		a = L * s;
 		alb = m * s;
 		// VTX_V_Mask SS(2, 0.25) of 4 v (1 - v).
-		a *= siren_smoothstep(2.0, 0.25, siren_v_mask(UV.y));
+		a *= poe_ss(2.0, 0.25, siren_v_mask(UV.y));
 		// RGBMult_Albedo_HDR: (0.7796, 0.9387, 1) flagged srgb in the mat -> decoded, x 0.708.
-		alb = siren_rgbmult_hue(alb * siren_srgb_to_lin(albedo_col) * albedo_gain);
+		alb = siren_rgbmult_hue(alb * poe_srgb(albedo_col) * albedo_gain);
 		// AddGrittyness_Albedo_Tex: dots_3 on the final pixel UV x 20 + t (0, 2)
 		// (seed intensity default 0); rgb x sat(SS(0.2702, 0.5)(lum) ^ 0.35).
 		float g = lum3(texture(tex_c, uv * 20.0 + vec2(0.0, 2.0) * clock).rgb);
-		alb *= clamp(pow(siren_smoothstep(0.2702, 0.5, g), 0.35), 0.0, 1.0);
+		alb *= clamp(pow(poe_ss(0.2702, 0.5, g), 0.35), 0.0, 1.0);
 		// PreLighting in mat order: FresnelFade 0.1 / 1.3, Alpha SS (0, 0.4392), then SoftAlpha.
 		a = siren_fresnel_fade(a, ndv, fresnel_fade, fresnel_fade_k);
-		a = siren_smoothstep(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0));
+		a = poe_ss(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0));
 		// No lighting override: Phong; LuminanceAlphaSmoothStep2 sets SpecularColor 0, so no
 		// specular and gloss is unused.
 		f0 = 0.0;
@@ -270,7 +270,7 @@ void fragment() {
 		front = 1.0;
 		// MASK_TextureStatic: Subsurface x Noise_028.R (srgb true), World UVs
 		// world.xy x 0.0024 / cm x tiling 4 (+0.5) = world.xz (m) x 0.96.
-		float n = siren_srgb_to_lin(texture(tex_a, v_world.xz * 0.96 + 0.5).rgb).r;
+		float n = poe_srgb(texture(tex_a, v_world.xz * 0.96 + 0.5).rgb).r;
 		sub = albedo_col * n;
 		// ChannelToChannel Subsurface -> Emissive, Override, curve A[0:0 Flat, 0.8867:1 Linear]
 		// per component: start-constrained quadratic, u^2.

@@ -32,13 +32,6 @@ const float SW_BAKED_SIZE = 10.0;        // PoE: baked_size
 const float SW_BAKED_DISPL_MULT = 0.3;   // PoE: baked_displ_mult
 const float SW_PERIOD = 4.0;             // PoE: GetFlowingStormPhaseData period
 
-// PoE: hash33 (noises / util).
-vec3 sw_hash33(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 19.19);
-	return fract((p.xxy + p.yxx) * p.zyx);
-}
-
 // PoE: GetLinearInterpNodes (util): phases, seeds, weights.
 void sw_lin_nodes(float g, out vec2 ph, out vec2 seeds, out vec2 w) {
 	vec2 gp = vec2(0.5, 0.0) + g * 0.5;
@@ -86,12 +79,12 @@ struct SwPhase {
 // PoE: GetFlowingStormPhaseData (scale_matrix = I * freq, MakePlanarRotationMatrix, Inverse3x3).
 SwPhase sw_phase(float freq, vec2 delta_pos, vec2 node_seed, vec2 flow_vec, float turb, float t) {
 	SwPhase r;
-	vec3 nh = sw_hash33(vec3(0.0, node_seed));
+	vec3 nh = poe_hash33(vec3(0.0, node_seed));
 	vec2 ph; vec2 sd; vec2 wt;
 	sw_lin_nodes(t / SW_PERIOD + nh.x, ph, sd, wt);
 	r.op = wt * wt * 3.0 - wt * wt * wt * 2.0;
 	for (int i = 0; i < 2; i++) {
-		vec3 hh = sw_hash33(vec3(sd[i], node_seed));
+		vec3 hh = poe_hash33(vec3(sd[i], node_seed));
 		vec2 hf = flow_vec + (hh.xy - 0.5) * 2.0 * turb / freq * 1e-3;
 		vec2 dir = normalize(hf); // PoE: normalize(harmonic_flow_vec), no epsilon
 		float scroll = ph[i] * length(hf) * SW_PERIOD;
@@ -147,7 +140,7 @@ vec4 sw_flowing(sampler2D ftex, vec2 uv, vec2 flow, float t, float period) {
 	sw_lin_nodes(t / period, ph, sd, wt);
 	vec4 acc = vec4(0.0);
 	for (int i = 0; i < 2; i++) {
-		vec3 hh = sw_hash33(vec3(sd[i], 0.0, 0.0));
+		vec3 hh = poe_hash33(vec3(sd[i], 0.0, 0.0));
 		acc += texture(ftex, uv + hh.xy - flow * period * (ph[i] * 2.0 - 1.0)) * wt[i];
 	}
 	return acc;
@@ -207,11 +200,6 @@ SwPixel sw_pixel(vec2 planar, float t, float turbulence, float foam_amount) {
 // NOT IN SOURCE: the table itself is our own 64x64 Monte Carlo bake (scatter_sim.py), not PoE's scattering.dds.
 vec2 sw_scatter_lut(float x, float y) {
 	return textureLod(sw_scatter, vec2(clamp(x, 0.0, 1.0), clamp(y, 0.0, 1.0)), 0.0).rg; // PoE: LOD 0, clamp sampler
-}
-
-// PoE: "srgb": true colour constants are decoded to linear (rgb only). INFERRED: exact sRGB curve.
-vec3 srgb_to_lin(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
 // PoE: GetRefractedDir (water.ffx).

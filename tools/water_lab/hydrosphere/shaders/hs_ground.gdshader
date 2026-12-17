@@ -40,8 +40,8 @@ void fragment() {
 	vec2 uv = 0.007 * (v_world.xz * 100.0);
 	// ---- UVSetup (graphs 11, 12, 14)
 	// PoE: MuddleTex: uv + (tex(uv x freq + t x scroll + variance).rg - 0.5) x intensity. INFERRED: unlinked variance 0.
-	uv = muddle_uv(bubbles, uv, 0.55, vec2(0.005, 0.005), TIME, 0.25);
-	uv = muddle_uv(muddle, uv, 2.0, vec2(-0.005, -0.005), TIME, 0.7);
+	uv = poe_muddletex(bubbles, false, uv, 0.55, vec2(0.005, 0.005), 0.25, 0.0, TIME);
+	uv = poe_muddletex(muddle, false, uv, 2.0, vec2(-0.005, -0.005), 0.7, 0.0, TIME);
 	// PoE: ZBias: WorldPos += normalize(camera - WorldPos) x 100 x 0.25 (cm) = 0.25 m, written to depth.
 	// NOT IN SOURCE: the step is capped short of the camera (as the Siren and splash ports do); lighting keeps the
 	// unmoved fragment position.
@@ -61,10 +61,10 @@ void fragment() {
 	float ao = nga.z;                                // PoE: DSG IndirectColor.w = z
 	// PoE: Mask_LumaTex, "Original UV" true -> InputVertexUV@VertexInit (the mesh UV, before ProjectiveUVs).
 	// luv = UV x (1, 1) + t x (0, 0); MuddleTex(muddle, freq 1.5, scroll graph (-0.1, 0), intensity 0.25,
-	// variance = RandomSeed); + seed offset x 0. INFERRED: RandomSeed 0 on a mesh. a *= sat(pow(luma(grad.rgb), 1)).
+	// variance = RandomSeed); + seed offset x 0. INFERRED: RandomSeed 0 on a mesh. a *= sat(pow(poe_luma(grad.rgb), 1)).
 	vec2 luv = UV * vec2(1.0, 1.0) + TIME * vec2(0.0, 0.0);
-	luv = muddle_uv(muddle, luv + 0.0, 1.5, vec2(-0.1, 0.0), TIME, 0.25);
-	albedo.a *= clamp(pet_pow(luma(texture(grad, luv).rgb), 1.0), 0.0, 1.0);
+	luv = poe_muddletex(muddle, false, luv + 0.0, 1.5, vec2(-0.1, 0.0), 0.25, 0.0, TIME);
+	albedo.a *= clamp(pet_pow(poe_luma(texture(grad, luv).rgb), 1.0), 0.0, 1.0);
 
 	// ---- Texturing (graphs 3, 7, 10)
 	// PoE: AddVertexColourAlpha: a *= vertex colour alpha. INFERRED: hydro_grd's fade drives that alpha.
@@ -76,15 +76,15 @@ void fragment() {
 	gloss = clamp(gloss * 0.55, 0.0, 1.0);
 
 	// ---- Texturing_Final (graph 9)
-	// PoE: Mask_InputChannel: a *= sat(pow(SmoothStep(-0.0035, 0.98)(luma(albedo.rgb)), 1)); centre-by-alpha,
+	// PoE: Mask_InputChannel: a *= sat(pow(SmoothStep(-0.0035, 0.98)(poe_luma(albedo.rgb)), 1)); centre-by-alpha,
 	// mask-from-AO, invert, add, subtract all false.
-	albedo.a *= clamp(pet_pow(poe_ss(-0.0035, 0.98, luma(albedo.rgb)), 1.0), 0.0, 1.0);
+	albedo.a *= clamp(pet_pow(poe_ss(-0.0035, 0.98, poe_luma(albedo.rgb)), 1.0), 0.0, 1.0);
 
 	// ---- PreLighting (graph 13)
 	// PoE: AddGrittyness_Albedo, world space: guv = world xy (cm) x 0.001 x tile (1, 1) + t x (0, 0) + seed x 0.
-	// INFERRED: world xy -> Godot xz. g = SmoothStep(0, 0)(luma(perlin.rgb)) = sat.
+	// INFERRED: world xy -> Godot xz. g = SmoothStep(0, 0)(poe_luma(perlin.rgb)) = sat.
 	vec2 guv = (v_world.xz * 100.0) * 0.001 * vec2(1.0, 1.0) + TIME * vec2(0.0, 0.0);
-	float g = clamp(poe_ss(0.0, 0.0, luma(texture(grit, guv).rgb)), 0.0, 1.0);
+	float g = clamp(poe_ss(0.0, 0.0, poe_luma(texture(grit, guv).rgb)), 0.0, 1.0);
 	// PoE: Affect Albedo RGB (graph default true): rgb x sat(pow(g, 0.35)) x final multiplier 1.
 	albedo.rgb = albedo.rgb * clamp(pet_pow(g, 0.35), 0.0, 1.0) * 1.0;
 	// PoE: Affect Albedo Alpha: a *= sat(pow(g, 0.15)).

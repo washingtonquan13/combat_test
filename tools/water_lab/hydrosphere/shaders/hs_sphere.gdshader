@@ -44,7 +44,7 @@ void vertex() {
 
 void fragment() {
 	float mx = max(TURB_FOAM, 1e-4);
-	float vfit = fit_range(FOAM_VERTEX_ALPHA, 1.0, 0.0, 0.0, 1.0); // PoE: FitRange {1; 0; 1} (out 0..1)
+	float vfit = poe_fit(FOAM_VERTEX_ALPHA, 1.0, 0.0, 0.0, 1.0); // PoE: FitRange {1; 0; 1} (out 0..1)
 	// PoE: foam_amount = (Max * Foam Bias) * pow(saturate(FitRange(w)), 0.65)
 	float fa = mx * sw_foam_bias * pow(clamp(vfit, 0.0, 1.0), 0.65);
 	// PoE: turbulence = FromVertexColor.x (Turbulence Bias) * Max
@@ -59,8 +59,8 @@ void fragment() {
 	float cl = mix(cloudiness.z, cloudiness.w, poe_ss(cloudiness.x, cloudiness.y, sp.foam_density) * clamp(pow(vfit, 5.0), 0.0, 1.0));
 	vec3 sub;
 	vec3 em;
-	vec4 sc = vec4(srgb_to_lin(scatter_color.rgb), scatter_color.a);
-	vec4 dc = vec4(srgb_to_lin(depth_color.rgb), depth_color.a);
+	vec4 sc = vec4(poe_srgb(scatter_color.rgb), scatter_color.a);
+	vec4 dc = vec4(poe_srgb(depth_color.rgb), depth_color.a);
 	vec3 ray = normalize(VERTEX); // PoE: normalize(world_pos - camera), here in view space
 	// PoE: SubsurfaceRefraction world_normal = InputWorldNormal (the TBN-mapped StormyWater normal), tbn_basis = InputTbnBasis.
 	sw_subsurface(ray, n, TANGENT, BINORMAL, NORMAL, v_planar, sc, dc, depth, subsurface_glow, dispersion, blurriness * 10.0, cl, sub, em);

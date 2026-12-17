@@ -255,9 +255,9 @@ void vertex() {
 		// NOT IN SOURCE: the NodeIDHash values (compile-time ids; 6.0 / 5.0 stand in),
 		// the stage order (after the deform chain, outside the Jacobian), and the
 		// per-axis node-id offsets below.
-		vec3 q = p + vec3(3.0) * clock + (siren_hash33_stable(vec3(pseed, 6.0, 5.0)) - 0.5) * 2.0;
-		vec3 c = vec3(siren_vnoise3(q + vec3(1.7, 9.2, 3.4)), siren_vnoise3(q + vec3(-5.5, 2.6, 8.8)),
-				siren_vnoise3(q + vec3(7.1, -3.9, -1.4))) - 0.5;
+		vec3 q = p + vec3(3.0) * clock + (poe_hs(vec3(pseed, 6.0, 5.0)) - 0.5) * 2.0;
+		vec3 c = vec3(poe_vn(q + vec3(1.7, 9.2, 3.4)), poe_vn(q + vec3(-5.5, 2.6, 8.8)),
+				poe_vn(q + vec3(7.1, -3.9, -1.4))) - 0.5;
 		p += c * 2.0 * curl_amp * (1.0 - wo_core) * curl_on;
 	}
 	if (muddle_pos.z > 0.0) {
@@ -487,7 +487,7 @@ void fragment() {
 		vec2 fl = texture(tex_flow, clock * flow_move + vec2(seed)).rg - 0.5;
 		vec2 muv = uv + fl * flow_amt;
 		vec4 web = texture(tex_web, muv);
-		float ss = siren_smoothstep(surface_ss.x, surface_ss.y, web.a);   // albedo.w
+		float ss = poe_ss(surface_ss.x, surface_ss.y, web.a);   // albedo.w
 		vec4 nag = texture(tex_nag, muv);
 		vec3 nts = siren_nag_normal(nag.xy);
 		nm = siren_tbn(nts, tan_v, bin_v, ngeo);
@@ -543,7 +543,7 @@ void fragment() {
 		for (int k = 0; k < 10; k++) {
 			float fk = float(k);
 			vec3 w = siren_hue((fk + 0.5) / 10.0 * 0.8);
-			vec3 j = siren_hash33_stable(vec3(FRAGCOORD.xy, fk)) - 0.5;
+			vec3 j = poe_hs(vec3(FRAGCOORD.xy, fk)) - 0.5;
 			vec3 p = dst + j * seg * blur_r;
 			vec2 d = siren_project(PROJECTION_MATRIX, p) - base;
 			acc += siren_screen_pt(SCREEN_UV + vec2(d.x, d.y * ysg)) * w;
@@ -575,11 +575,11 @@ void fragment() {
 		if (lifetime_alpha) a *= v_alpha;
 		if (mask_height_on) {
 			float hm = clamp((mask_height.x - v_local.y) / max(mask_height.y, 1e-3), 0.0, 1.0);
-			a *= siren_smoothstep(mask_height_ss.x, mask_height_ss.y, hm);
+			a *= poe_ss(mask_height_ss.x, mask_height_ss.y, hm);
 		}
 		alb = vec3(albedo_base) * albedo_mult * albedo_gain;
 		float thick = textureLod(tex_thick, uv, thick_mip).r;
-		float sdepth = depth_var * siren_smoothstep(thick_ss.x, thick_ss.y, thick);
+		float sdepth = depth_var * poe_ss(thick_ss.x, thick_ss.y, thick);
 		vec3 sem;
 		vec3 ssub;
 		siren_subsurface(uv, nm, VIEW, w2uv, vec4(scatter_col, scatter_op / depth_var),
@@ -597,7 +597,7 @@ void fragment() {
 		gloss = clamp((1.0 - nag.a) * gloss_mult, 0.0, 1.0);
 		// AddMask_TexFinal: RotateUV(vertex uv, pi). Pivot (0.5, 0.5) (matches PoE source).
 		float m = clamp(texture(tex_mask, vec2(1.0) - UV).r, 0.0, 1.0);
-		m = siren_smoothstep(mask_ss.x, mask_ss.y, m);
+		m = poe_ss(mask_ss.x, mask_ss.y, m);
 		a *= web.a * m;
 		// DielectricSpecGlossBN albedo = AlbedoTransparency_TEX rgb (srgb true).
 		// AddAlbedoColToEmissive (Texturing): emission += albedo; RGBMult_Emissive_HDR_PreLight
@@ -608,7 +608,7 @@ void fragment() {
 		emis = wcol * albedo_mult * albedo_gain;
 		alb = wcol;
 		float thick = textureLod(tex_thick, uv, thick_mip).r;
-		float sdepth = depth_var * siren_smoothstep(thick_ss.x, thick_ss.y, thick);
+		float sdepth = depth_var * poe_ss(thick_ss.x, thick_ss.y, thick);
 		vec3 sem;
 		vec3 ssub;
 		siren_subsurface(uv, nm, VIEW, w2uv, vec4(scatter_col, scatter_op / depth_var),
@@ -621,7 +621,7 @@ void fragment() {
 		if (dd < 0.0) discard;
 		a *= clamp(dd / max(soft_dist, 1e-4), 0.0, 1.0);
 		a = siren_fresnel_fade(a, ndv, fresnel_fade, fresnel_fade_k);
-		a = clamp(siren_smoothstep(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0)), 0.0, 1.0);
+		a = clamp(poe_ss(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0)), 0.0, 1.0);
 	} else if (material_mode == 3) {
 		// UvWater (legacy.ffx) [V]: specular colour 0, gloss 0.98, emission 0;
 		// albedo = BuildWaterRefraction(...).rgb, alpha 1, then lit normally.
@@ -659,7 +659,7 @@ void fragment() {
 		vec2 cxy = n1.xy + n2.xy;
 		nm = siren_tbn(vec3(cxy, sqrt(max(1.0 - dot(cxy, cxy), 0.0))), tan_v, bin_v, ngeo);
 		float hm = clamp((mask_height.x - v_local.y) / max(mask_height.y, 1e-3), 0.0, 1.0);
-		a *= siren_smoothstep(mask_height_ss.x, mask_height_ss.y, hm);
+		a *= poe_ss(mask_height_ss.x, mask_height_ss.y, hm);
 		// SSS_FromAlbedo: sub 2 x (0.9023, 1, 0.9986) x albedo, front 0.4, translucency 2.
 		sub = sss_color * alb;
 		trans = vec3(2.0);
@@ -706,7 +706,7 @@ void fragment() {
 	if (fade_bias_on) {
 		// AlphaFade_Bias: SmoothStep(saturate(fit(vertex a, 0..1 -> range)), threshold)(a)
 		float cbias = clamp(mix(fade_bias_range.x, fade_bias_range.y, v_alpha), 0.0, 1.0);
-		a = siren_smoothstep(cbias, fade_bias_steep, clamp(a, 0.0, 1.0));
+		a = poe_ss(cbias, fade_bias_steep, clamp(a, 0.0, 1.0));
 	}
 	float metal = 0.0;
 	if (refr_on) {

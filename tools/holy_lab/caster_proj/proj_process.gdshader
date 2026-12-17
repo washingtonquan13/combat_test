@@ -28,6 +28,7 @@
 shader_type particles;
 render_mode disable_force;
 
+#define POE_PARTICLES
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
 
 // --- emitter (set per emitter by caster_proj.gd)

@@ -4,6 +4,7 @@
 // PoE units are cm; these take metres and convert where a node works in cm.
 #ifndef SIREN_COMMON_INC
 #define SIREN_COMMON_INC
+#include "res://tools/poe_lib/poe_nodes.gdshaderinc"
 
 // Cheap float hash, 0..1. Not a PoE hash: kept for particle seeds/rnd
 // (siren_process uses it for per-particle random numbers).
@@ -11,35 +12,6 @@ float siren_hash13(vec3 p) {
 	p = fract(p * 0.1031);
 	p += dot(p, p.zyx + 31.32);
 	return fract((p.x + p.y) * p.z);
-}
-
-// --- PoE stable hash: 3D PCG (Jarzynski & Olano) + top-23-bit to float.
-uvec3 siren_pcg3(uvec3 v) {
-	v = v * uvec3(1664525u) + uvec3(1013904223u);
-	v.x += v.y * v.z;
-	v.y += v.z * v.x;
-	v.z += v.x * v.y;
-	v ^= v >> uvec3(16u);
-	v.x += v.y * v.z;
-	v.y += v.z * v.x;
-	v.z += v.x * v.y;
-	return v;
-}
-// sRGB slot decode (PoE "srgb true" texture slots read through a linear sampler).
-vec3 siren_srgb_to_lin(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-}
-// HashUToF: the top 23 bits as a mantissa, i.e. (x >> 9) / 2^23, in [0,1).
-vec3 siren_hash3u(uvec3 v) {
-	uvec3 h = siren_pcg3(v) >> uvec3(9u);
-	return vec3(h) / 8388608.0;
-}
-// hash33Stable: the float bit pattern hashed (asuint).
-vec3 siren_hash33_stable(vec3 p) {
-	return siren_hash3u(floatBitsToUint(p));
-}
-vec3 siren_hash3i(ivec3 c) {
-	return siren_hash3u(uvec3(c));
 }
 
 // GetPerlinNoise3(.x) = PerlinNoise31: gradient noise, gradients
@@ -54,7 +26,7 @@ float siren_perlin3(vec3 pos) {
 	for (int k = 0; k < 8; k++) {
 		ivec3 o = ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
 		ivec3 cell = base + o;
-		vec3 g = normalize(siren_hash3i(cell) - 0.5);
+		vec3 g = normalize(poe_hash3i(cell) - 0.5);
 		float val = dot(pos - vec3(cell), g);
 		vec3 w = mix(vec3(1.0) - r, r, vec3(o));
 		res += val * w.x * w.y * w.z;
@@ -62,23 +34,10 @@ float siren_perlin3(vec3 pos) {
 	return res / 0.8660254 * 0.5 + 0.5;
 }
 
-// vnoise31: value noise on the stable hash, smoothstep weights, .x channel.
-float siren_vnoise3(vec3 x) {
-	vec3 fl = floor(x);
-	ivec3 p = ivec3(fl);
-	vec3 f = x - fl;
-	f = f * f * (3.0 - 2.0 * f);
-	float a = mix(mix(siren_hash3i(p).x, siren_hash3i(p + ivec3(1, 0, 0)).x, f.x),
-			mix(siren_hash3i(p + ivec3(0, 1, 0)).x, siren_hash3i(p + ivec3(1, 1, 0)).x, f.x), f.y);
-	float b = mix(mix(siren_hash3i(p + ivec3(0, 0, 1)).x, siren_hash3i(p + ivec3(1, 0, 1)).x, f.x),
-			mix(siren_hash3i(p + ivec3(0, 1, 1)).x, siren_hash3i(p + ivec3(1, 1, 1)).x, f.x), f.y);
-	return mix(a, b, f.z);
-}
-
 // Smooth 3D value noise, 0..1. Now PoE's vnoise31 (the stable-hash value
 // noise used by FadeAlphaFromVertAlpha and the curl helpers).
 float siren_noise3(vec3 p) {
-	return siren_vnoise3(p);
+	return poe_vn(p);
 }
 
 // PoE Displacement_* node, Perlin per axis:
@@ -91,7 +50,7 @@ vec3 siren_displace_off(vec3 pos_m, float freq, vec3 scroll, float t, float amp_
 	if (use_offset) {
 		// Offset method 4 (per Particle): Hash33Stable(0.883, particle seed, emitter seed).
 		// Component order of the hash input is read from the graph; not cross-checked.
-		q += 100.0 * ((siren_hash33_stable(vec3(0.883, seed, eseed)) - 0.5) * 2.0);
+		q += 100.0 * ((poe_hs(vec3(0.883, seed, eseed)) - 0.5) * 2.0);
 	}
 	vec3 n = vec3(siren_perlin3(q + vec3(3.215, -7.91, 4.36)),
 			siren_perlin3(q + vec3(-1.2, 10.0, 7.0)),
@@ -148,19 +107,6 @@ float siren_curve4k(vec4 t, vec4 v, vec4 k, float x) {
 // All-Linear keys over four knots (t ascending).
 float siren_curve4(vec4 t, vec4 v, float x) {
 	return siren_curve4k(t, v, vec4(0.0), x);
-}
-
-// PoE SmoothStep(centre c, steepness s), exact form:
-//   p = clamp(2 / max(1e-3, 1 - s) - 1, -1e5, 1e5)
-//   out = 1 - c + (-pow(sat((1 - max(c, x)) / (1 - c)), p) * (1 - c)
-//                  + pow(sat(min(c, x) / c), p) * c)
-// The 0/0 cases at c = 0 and c = 1 saturate to 0 here.
-float siren_smoothstep(float c, float s, float x) {
-	float p = clamp(2.0 / max(1e-3, 1.0 - s) - 1.0, -1e5, 1e5);
-	float hi_d = 1.0 - c;
-	float hi = abs(hi_d) > 1e-6 ? clamp((1.0 - max(c, x)) / hi_d, 0.0, 1.0) : 0.0;
-	float lo = abs(c) > 1e-6 ? clamp(min(c, x) / c, 0.0, 1.0) : 0.0;
-	return 1.0 - c + (-pow(hi, p) * hi_d + pow(lo, p) * c);
 }
 
 // PoE Erosion op: lerp(a * b, saturate(a - (1 - b)), k).

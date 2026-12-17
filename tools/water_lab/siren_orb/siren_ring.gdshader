@@ -37,12 +37,6 @@ float lum3(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
 // RemapHueHelper as RGBMult_Albedo_HDR drives it (hue 1 deg, saturation and
 // brightness at identity): Rodrigues rotation about the grey axis.
-vec3 poe_remap_hue(vec3 c, float hue_deg) {
-	float ang = hue_deg / 180.0 * 3.1425;
-	vec3 k = vec3(0.57735);
-	float ca = cos(ang);
-	return c * ca + cross(k, c) * sin(ang) + k * dot(k, c) * (1.0 - ca);
-}
 
 void fragment() {
 	float va = v_col.a;
@@ -50,25 +44,25 @@ void fragment() {
 	//   k = FitRange(vc.w; 0..1 -> -2.5..5); uv = lerp(uv, (uv - 0.5) k + 0.5, sat(SS(1, 0.725)(f))).
 	float f = clamp(1.0 - length(UV - 0.5), 0.0, 1.0);
 	float k = mix(collapse.x, collapse.y, va);
-	vec2 uv = mix(UV, (UV - 0.5) * k + 0.5, clamp(siren_smoothstep(1.0, 0.725, f), 0.0, 1.0));
+	vec2 uv = mix(UV, (UV - 0.5) * k + 0.5, clamp(poe_ss(1.0, 0.725, f), 0.0, 1.0));
 	// ---- Texturing_Init: BasicColour: albedo = tex x vc.
 	vec4 alb4 = texture(tex_a, uv) * v_col;
 	// Collapse_UVs: rgb = lum ^ 1 x sat(SS(0.625, 0.935)(f))
 	//   (exponent clamp(FitRange(1; 0..1 -> 1.25..1), 1, 1.25) = 1).
-	float lum = lum3(alb4.rgb) * clamp(siren_smoothstep(0.625, 0.935, f), 0.0, 1.0);
+	float lum = lum3(alb4.rgb) * clamp(poe_ss(0.625, 0.935, f), 0.0, 1.0);
 	vec3 alb = vec3(lum);
 	// Mask_AlbedoLuminance: a = sat(SS(centre, 0.1)(lum(rgb)) ^ 0.5) x a,
 	//   centre = FitRange(vc.w; 0..1 -> 0.15..0) = 0.15 (1 - vc.w) ("Center Curve Ranges" -;1;0.15;0).
 	float centre = mix(0.15, 0.0, va);
-	float a = clamp(pow(max(siren_smoothstep(centre, 0.1, lum), 0.0), 0.5), 0.0, 1.0) * alb4.a;
+	float a = clamp(pow(max(poe_ss(centre, 0.1, lum), 0.0), 0.5), 0.0, 1.0) * alb4.a;
 	// ---- Texturing: RGBMult_Albedo_HDR: RemapHue(1 deg, rgb x col x 0.6), HDR.
-	alb = poe_remap_hue(alb * pow(albedo_col, vec3(2.2)) * albedo_gain, 1.0);
+	alb = poe_remap_hue(alb * pow(albedo_col, vec3(2.2)) * albedo_gain, 1.0, 0.5, 0.5);
 	// ---- PreLighting: AlbedoAdd_Tex: in_uv = the final (collapsed) uv x tile (1, 1);
 	//   MuddleTexFromInput: uv' = in_uv + (muddle(in_uv x 2 + t x (0.5, 0.5)).rg - 0.5) x 0.025;
 	//   value = 1.3 x shockwave.r at uv', LOD 0; s = SS(0.7, 0.4)(value)
 	//   x sat(FitRange(sat(vc.w ^ 1); 0.15..1 -> 0..1)); rgb = lerp(rgb, (rgb + c) x 1.504, s).
 	vec2 muv = uv + (texture(tex_c, uv * add_muddle.x + add_muddle.zw * clock).rg - 0.5) * add_muddle.y;
-	float s = siren_smoothstep(add_ss.x, add_ss.y, textureLod(tex_b, muv, 0.0).r * add_int);
+	float s = poe_ss(add_ss.x, add_ss.y, textureLod(tex_b, muv, 0.0).r * add_int);
 	s *= clamp((clamp(va, 0.0, 1.0) - 0.15) / 0.85, 0.0, 1.0);
 	alb = mix(alb, (alb + pow(add_col.rgb, vec3(2.2))) * add_col.w, s);
 	// HeightTerrainProject alpha x walkability: engine data, read as x 1.

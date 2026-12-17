@@ -35,6 +35,7 @@
 shader_type particles;
 render_mode disable_force, disable_velocity;
 
+#define POE_PARTICLES
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
 
 // PoE -> Godot axes (columns): (x, y, z) -> (x, -z, y).
@@ -388,7 +389,7 @@ void process() {
 			// PoE CustomWindTurbulence (wind velocity, used by Air only).
 			float hs = turb_rand == 1 ? emitter_seed : (turb_rand == 2 ? slot + emitter_seed : s);
 			float fr = mix(turb_freq.x, turb_freq.y, rnd(hs, 70.0));
-			vec3 off = siren_hash33_stable(vec3(0.0, emitter_seed, hs)) * 100.0;
+			vec3 off = poe_hs(vec3(0.0, emitter_seed, hs)) * 100.0;
 			vec3 q = to_poe_cm(pos) * 0.005 * fr + turb_scroll * clock + off;
 			vec3 w = vec3(siren_perlin3(q + vec3(9.0, -2.0, 0.7)),
 					siren_perlin3(q + vec3(-0.3, 7.0, -3.0)),

@@ -63,8 +63,8 @@ void fragment() {
 	vec3 sub;
 	vec3 em;
 	vec3 ray = normalize(VERTEX); // PoE: normalize(world_pos - camera), here in view space
-	vec4 sc = vec4(srgb_to_lin(scatter_color.rgb), scatter_color.a);
-	vec4 dc = vec4(srgb_to_lin(depth_color.rgb), depth_color.a);
+	vec4 sc = vec4(poe_srgb(scatter_color.rgb), scatter_color.a);
+	vec4 dc = vec4(poe_srgb(depth_color.rgb), depth_color.a);
 	// PoE: SubsurfaceRefraction world_normal = InputWorldNormal@PreLighting, read before this graph's
 	// WorldNormal write, so the TBN-mapped normal n. Dispersion 0.145, Blurriness {} = 0 (* 10).
 	sw_subsurface(ray, n, TANGENT, BINORMAL, NORMAL, v_planar, sc, dc, depth, subsurface_glow, 0.145, 0.0, cl, sub, em);

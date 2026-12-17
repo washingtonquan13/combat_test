@@ -51,8 +51,8 @@ void fragment() {
 	albedo.rgb = collapse_albedo(albedo.rgb, field, 1.0);
 	// PoE: Mask_AlbedoLuminance, centre = FitRange(vc.a; 0..1 -> 0.15..0) (By Alpha),
 	// a *= sat(Power(SS(centre, 0.1)(Luminance(rgb)), 0.5)). Add / Subtract off.
-	float centre = fit_range(a, 0.0, 1.0, 0.15, 0.0);
-	albedo.a *= clamp(pet_pow(poe_ss(centre, 0.1, luma(albedo.rgb)), 0.5), 0.0, 1.0);
+	float centre = poe_fit(a, 0.0, 1.0, 0.15, 0.0);
+	albedo.a *= clamp(pet_pow(poe_ss(centre, 0.1, poe_luma(albedo.rgb)), 0.5), 0.0, 1.0);
 
 	// ---- Texturing
 	// PoE: RGBMult_Albedo_HDR.
@@ -61,14 +61,14 @@ void fragment() {
 	// ---- PreLighting
 	// PoE: AlbedoAdd_Tex #1 shockwave. Tile & Scroll default (1, 1, 0, 0); muddle freq 2, intensity 0.025,
 	// scroll (0.5, 0.5) (scroll-from-texture off).
-	vec2 suv = muddle_uv(muddle, uv * vec2(1.0) + vec2(0.0) * TIME, 2.0, vec2(0.5), TIME, 0.025);
+	vec2 suv = poe_muddletex(muddle, false, uv * vec2(1.0) + vec2(0.0) * TIME, 2.0, vec2(0.5), 0.025, 0.0, TIME);
 	float s_sel = 1.3 * textureLod(shock, suv, 0.0).x;
-	float s_by_a = clamp(fit_range(clamp(pet_pow(a, 1.0), 0.0, 1.0), 0.15, 1.0, 0.0, 1.0), 0.0, 1.0);
-	albedo.rgb = albedo_add(albedo.rgb, s_sel, vec2(0.7, 0.4), s_by_a, vec4(pet_srgb_to_lin(vec3(1.5)), 3.0));
+	float s_by_a = clamp(poe_fit(clamp(pet_pow(a, 1.0), 0.0, 1.0), 0.15, 1.0, 0.0, 1.0), 0.0, 1.0);
+	albedo.rgb = albedo_add(albedo.rgb, s_sel, vec2(0.7, 0.4), s_by_a, vec4(poe_srgb(vec3(1.5)), 3.0));
 	// PoE: AlbedoAdd_Tex #2 cellnoise. Tile & Scroll (2, 2, 1, 1); muddle freq 1, intensity 2, scroll = -tile.zw.
-	vec2 cuv = muddle_uv(muddle, uv * vec2(2.0) + vec2(1.0) * TIME, 1.0, -vec2(1.0), TIME, 2.0);
+	vec2 cuv = poe_muddletex(muddle, false, uv * vec2(2.0) + vec2(1.0) * TIME, 1.0, -vec2(1.0), 2.0, 0.0, TIME);
 	float c_sel = 1.0 * textureLod(cells, cuv, 0.0).x;
-	albedo.rgb = albedo_add(albedo.rgb, c_sel, vec2(1.0, 0.6273), 1.0, vec4(pet_srgb_to_lin(vec3(1.25, 1.5, 1.5)), 3.0));
+	albedo.rgb = albedo_add(albedo.rgb, c_sel, vec2(1.0, 0.6273), 1.0, vec4(poe_srgb(vec3(1.25, 1.5, 1.5)), 3.0));
 
 	ALBEDO = albedo.rgb;
 	ALPHA = albedo.a;

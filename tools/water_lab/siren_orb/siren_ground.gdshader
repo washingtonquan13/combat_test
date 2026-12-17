@@ -79,14 +79,6 @@ float lum3(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // PoE's 3.1425), saturation FitRange(0; 0..1 -> 0.5..1) = 0.5 -> x2 = 1,
 // brightness 0.5 -> x2 - 1 = 0. So a Rodrigues rotation about the grey axis,
 // then lerp(lum, c, 1) = c.
-vec3 poe_remap_hue(vec3 c, float hue_deg) {
-	float ang = hue_deg / 180.0 * 3.1425;
-	vec3 k = vec3(0.57735);
-	float ca = cos(ang);
-	vec3 h = c * ca + cross(k, c) * sin(ang) + k * dot(k, c) * (1.0 - ca);
-	float inten = lum3(h);
-	return mix(vec3(inten), h, 1.0);
-}
 
 // MuddleTexHelper: uv + (tex(uv * freq + time * scroll + variance).rg - 0.5) * intensity.
 // variance = FromVertexVariance (uv2.x only under PARTICLE_VARIANCE_ENABLED,
@@ -123,7 +115,7 @@ void fragment() {
 		// uv = lerp(uv, ScaleUV(uv, k, pivot 0.5), sat(SS(1, 0.725)(f))).
 		f = clamp(1.0 - length(uv - 0.5), 0.0, 1.0);
 		float k = mix(-2.5, 5.0, va);
-		uv = mix(uv, (uv - 0.5) * k + 0.5, clamp(siren_smoothstep(1.0, 0.725, f), 0.0, 1.0));
+		uv = mix(uv, (uv - 0.5) * k + 0.5, clamp(poe_ss(1.0, 0.725, f), 0.0, 1.0));
 	}
 	// ContactRenderProjectiveDecal (UVSetup part): WorldPos = DepthProjection(pos),
 	// uv += (ViewDir x dot(proj - pos, ViewDir)) . (T, B), with T, B, N from
@@ -156,21 +148,21 @@ void fragment() {
 	if (fx_mode == 0) {
 		// ---- Texturing_Init: BasicColour ring_3_10 (srgb): albedo = tex x vc (vc.rgb = 1).
 		vec4 ring = texture(tex_ring, uv);
-		alb = siren_srgb_to_lin(ring.rgb);
+		alb = poe_srgb(ring.rgb);
 		a = ring.a * va;
 		// ---- Texturing: LuminanceAlpha: a = sat(SS(0, steep)(a x lum(rgb))).
-		a = clamp(siren_smoothstep(0.0, lum_steep, a * lum3(alb)), 0.0, 1.0);
+		a = clamp(poe_ss(0.0, lum_steep, a * lum3(alb)), 0.0, 1.0);
 		// RGBMult_Albedo_HDR: RemapHue(1 deg, rgb x col x intensity), no saturate (HDR).
-		alb = poe_remap_hue(alb * pow(albedo_col, vec3(2.2)) * albedo_gain, 1.0);
+		alb = poe_remap_hue(alb * pow(albedo_col, vec3(2.2)) * albedo_gain, 1.0, 0.5, 0.5);
 		// ---- Texturing_Final: FadeAlphaFromVertAlpha_TexFinal:
 		//   a *= sat(SS(Noise31(world cm x 1), 0.5)(vc.w)).
 		if (vert_noise_fade) {
-			a *= clamp(siren_smoothstep(siren_noise3(v_world * 100.0), 0.5, va), 0.0, 1.0);
+			a *= clamp(poe_ss(siren_noise3(v_world * 100.0), 0.5, va), 0.0, 1.0);
 		}
 		// ---- PreLighting: AddGrittyness_Albedo: perlin03 (srgb) at the final uv x (3, 3),
 		//   g = SS(0.0745, 0.1118)(lum); rgb *= sat(g ^ 0.35). Alpha untouched
 		//   ("08" off); "12" (2, 0) is inert while "10. Grittyness by Alpha" is off.
-		float g = siren_smoothstep(0.0745, 0.1118, lum3(siren_srgb_to_lin(texture(tex_grit, uv * 3.0).rgb)));
+		float g = poe_ss(0.0745, 0.1118, lum3(poe_srgb(texture(tex_grit, uv * 3.0).rgb)));
 		alb *= clamp(pow(max(g, 0.0), 0.35), 0.0, 1.0);
 		rough = 0.5;   // moot: BasicColour sets SpecularColor 0
 	} else {
@@ -187,7 +179,7 @@ void fragment() {
 		// Collapse_UVs (Texturing_Init, after DielectricSpecGloss in mat order):
 		//   rgb = lum(rgb) ^ clamp(FitRange(1; 0..1 -> 1.25..1), 1, 1.25) = lum ^ 1,
 		//   x sat(SS(0.625, 0.935)(f)).
-		alb = vec3(lum3(siren_srgb_to_lin(grd.rgb))) * clamp(siren_smoothstep(0.625, 0.935, f), 0.0, 1.0);
+		alb = vec3(lum3(poe_srgb(grd.rgb))) * clamp(poe_ss(0.625, 0.935, f), 0.0, 1.0);
 		a = grd.a;
 		// ---- Texturing: AddVertexColourAlpha a *= vc.w; MultiplyTexAlpha a *= mask.w
 		//   at the raw VertexUV (rgb x scale 1).
@@ -197,7 +189,7 @@ void fragment() {
 		//   the final uv x tile (1, 1), LOD 0 ("01. Mip Level" 0); its muddle is inert
 		//   (07 default freq 0, intensity 0); "11. Add Tex By Alpha" off.
 		//   rgb = lerp(rgb, (rgb + c.rgb) x c.w, s).
-		float s = clamp(siren_smoothstep(add_ss.x, add_ss.y, textureLod(tex_caus, uv, 0.0).r * add_gain), 0.0, 1.0);
+		float s = clamp(poe_ss(add_ss.x, add_ss.y, textureLod(tex_caus, uv, 0.0).r * add_gain), 0.0, 1.0);
 		alb = mix(alb, (alb + pow(add_col.rgb, vec3(2.2))) * add_col.w, s);
 	}
 	// HeightTerrainProject alpha x walkability spline: SceneColliders is engine

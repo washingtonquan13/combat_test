@@ -18,6 +18,7 @@
 shader_type particles;
 render_mode disable_force;
 
+#define POE_PARTICLES
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
 
 // --- where and when
@@ -354,7 +355,7 @@ void process() {
 			// CurlNoise_Wind (legacy): a wind, not a force. Group "Lead Only" =
 			// every particle here. Offset Hash33Stable(emitter seed, NodeIDHash, NodeIDHash) x 100,
 			// float-bit hash, no -0.5. NOT IN SOURCE: the NodeIDHash values (17 / 29 stand in).
-			vec3 so = siren_hash33_stable(vec3(emitter_seed, 17.0, 29.0)) * 100.0;
+			vec3 so = poe_hs(vec3(emitter_seed, 17.0, 29.0)) * 100.0;
 			vec3 q = proc_to_poe_cm(pos) * 0.02 + vec3(0.0, 0.0, 0.5) * et + so;
 			vec3 w = vec3(proc_vnoise(q + vec3(290.0, 0.0, 0.0)),
 					proc_vnoise(q + vec3(0.0, 100.0, 0.0)),
