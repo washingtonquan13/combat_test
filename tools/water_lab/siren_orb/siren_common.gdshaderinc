@@ -86,11 +86,12 @@ float siren_noise3(vec3 p) {
 //   offset method), axis constants (3.215,-7.91,4.36) (-1.2,10,7) (-5.2,3,1),
 //   off = (n - 0.5) * 2 * amp_cm, cm -> m.
 // use_offset false = the "No Offset" method (TLF, OverLife).
-vec3 siren_displace_off(vec3 pos_m, float freq, vec3 scroll, float t, float amp_cm, float seed, bool use_offset) {
+vec3 siren_displace_off(vec3 pos_m, float freq, vec3 scroll, float t, float amp_cm, float seed, bool use_offset, float eseed) {
 	vec3 q = pos_m * freq + scroll * t;
 	if (use_offset) {
-		// INFERRED: the per-emitter random is our seed; PoE hashes its own.
-		q += 100.0 * ((siren_hash33_stable(vec3(seed, seed * 1.618, seed * 2.718)) - 0.5) * 2.0);
+		// Offset method 4 (per Particle): Hash33Stable(0.883, particle seed, emitter seed).
+		// Component order of the hash input is read from the graph; not cross-checked.
+		q += 100.0 * ((siren_hash33_stable(vec3(0.883, seed, eseed)) - 0.5) * 2.0);
 	}
 	vec3 n = vec3(siren_perlin3(q + vec3(3.215, -7.91, 4.36)),
 			siren_perlin3(q + vec3(-1.2, 10.0, 7.0)),
@@ -98,18 +99,55 @@ vec3 siren_displace_off(vec3 pos_m, float freq, vec3 scroll, float t, float amp_
 	return (n - 0.5) * 2.0 * amp_cm * 0.01;
 }
 // Old signature: Random-offset method.
-vec3 siren_displace(vec3 pos_m, float freq, vec3 scroll, float t, float amp_cm, float seed) {
-	return siren_displace_off(pos_m, freq, scroll, t, amp_cm, seed, true);
+vec3 siren_displace(vec3 pos_m, float freq, vec3 scroll, float t, float amp_cm, float seed, float eseed) {
+	return siren_displace_off(pos_m, freq, scroll, t, amp_cm, seed, true, eseed);
 }
 
-// Piecewise-linear curve through four knots (t ascending); PoE's Flat
-// tangents are taken as linear. INFERRED: spline tangents not evaluated.
+// PoE spline with key types (baked StealthSpline, postprocessuber.hlsl):
+// k per key: 0 Linear, 1 Flat, 2 Smooth, -1 unused (padding after the last key).
+// Flat: slope 0. Smooth: middle key (v_next - v_prev) / (t_next - t_prev), end key 0.
+// Linear: no constraint. A segment with no constrained end is a line, one
+// constrained end a quadratic, both a cubic Hermite.
+float siren_key_slope(float tp, float vp, float tn, float vn, float kk, bool has_p, bool has_n, out bool fixed_slope) {
+	fixed_slope = kk > 0.5;
+	if (kk > 1.5 && has_p && has_n) return (vn - vp) / max(tn - tp, 1e-5);
+	return 0.0;
+}
+float siren_curve4k(vec4 t, vec4 v, vec4 k, float x) {
+	float tt[4] = float[4](t.x, t.y, t.z, t.w);
+	float vv[4] = float[4](v.x, v.y, v.z, v.w);
+	float kt[4] = float[4](k.x, k.y, k.z, k.w);
+	int n = 4;
+	for (int i = 1; i < 4; i++) {
+		if (kt[i] < -0.5) { n = i; break; }
+	}
+	if (x <= tt[0] || n == 1) return vv[0];
+	if (x >= tt[n - 1]) return vv[n - 1];
+	int i = 0;
+	for (int j = 0; j < n - 1; j++) {
+		if (x >= tt[j]) i = j;
+	}
+	float h = max(tt[i + 1] - tt[i], 1e-5);
+	float u = clamp((x - tt[i]) / h, 0.0, 1.0);
+	float p0 = vv[i];
+	float p1 = vv[i + 1];
+	bool c0;
+	bool c1;
+	float s0 = siren_key_slope(i > 0 ? tt[i - 1] : 0.0, i > 0 ? vv[i - 1] : 0.0, tt[i + 1], vv[i + 1], kt[i], i > 0, true, c0);
+	float s1 = siren_key_slope(tt[i], vv[i], i + 2 < n ? tt[i + 2] : 0.0, i + 2 < n ? vv[i + 2] : 0.0, kt[i + 1], true, i + 2 < n, c1);
+	float d0 = s0 * h;
+	float d1 = s1 * h;
+	if (!c0 && !c1) return mix(p0, p1, u);
+	if (c0 && !c1) return p0 + d0 * u + (p1 - p0 - d0) * u * u;
+	if (!c0 && c1) return p0 + (2.0 * (p1 - p0) - d1) * u + (d1 - (p1 - p0)) * u * u;
+	float u2 = u * u;
+	float u3 = u2 * u;
+	return (2.0 * u3 - 3.0 * u2 + 1.0) * p0 + (u3 - 2.0 * u2 + u) * d0
+			+ (-2.0 * u3 + 3.0 * u2) * p1 + (u3 - u2) * d1;
+}
+// All-Linear keys over four knots (t ascending).
 float siren_curve4(vec4 t, vec4 v, float x) {
-	if (x <= t.x) return v.x;
-	if (x < t.y) return mix(v.x, v.y, (x - t.x) / max(t.y - t.x, 1e-5));
-	if (x < t.z) return mix(v.y, v.z, (x - t.y) / max(t.z - t.y, 1e-5));
-	if (x < t.w) return mix(v.z, v.w, (x - t.z) / max(t.w - t.z, 1e-5));
-	return v.w;
+	return siren_curve4k(t, v, vec4(0.0), x);
 }
 
 // PoE SmoothStep(centre c, steepness s), exact form:

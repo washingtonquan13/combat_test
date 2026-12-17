@@ -46,6 +46,11 @@ uniform vec4 dw = vec4(0.0, 2.0, 0.0, 0.0);      // Displacement_World: amp cm, 
 uniform vec3 dw_scroll = vec3(0.1197, 0.1313, 0.1506);
 uniform vec4 dw_curve_t = vec4(0.0, 0.33, 0.66, 1.0); // over V
 uniform vec4 dw_curve_v = vec4(0.0, 0.33, 0.66, 1.0);
+uniform vec4 dw_curve_k = vec4(0.0);  // key types: 0 Linear, 1 Flat, 2 Smooth, -1 unused
+// Displacement_World "Noise Offset Method": true = 4 (per Particle), false = 100 (No Offset, graph default).
+uniform bool dw_offset_particle = true;
+// Per-emitter random (PoE emitter seed) for the offset hashes.
+uniform float emitter_seed = 0.0;
 uniform float tlf_amp = 0.0;          // Displacement_Local_TLF amp cm
 uniform float tlf_value = 0.0;        // timeline Siren_DisplaceLocal_TLF
 uniform float curl_amp = 0.0;         // VTX_CurlNoise_Anim amp (m, local)
@@ -159,24 +164,25 @@ varying float v_mscale; // ModelScale.x (object / particle scale)
 // fragment -> light()
 varying vec3 v_lalb;    // diffuse albedo
 varying vec3 v_lsub;    // subsurface colour
-varying vec4 v_lpar;    // front scattering, translucency T, specular F0, -
+varying vec4 v_lpar;    // front scattering, -, specular F0, spec weight
+varying vec3 v_ltr;     // translucency T per channel
 
 // Displacement chain on a mesh-space point (m): Local (or OverLife), Local_TLF,
 // then World; each node takes the previous node's output.
 vec3 siren_deform(vec3 p, float t, float pseed, mat4 model, mat3 minv, float uvy) {
 	vec3 q = p;
 	if (dl.x > 0.0) {
-		// OverLife uses "No Offset"; the plain Local node uses the Random offset.
-		bool over_life = dl_life.x != 1.0 || dl_life.y != 1.0;
-		q += siren_displace_off(q, dl.y, dl_scroll, clock, dl.x * mix(dl_life.x, dl_life.y, t), pseed, !over_life);
+		// Every siren Displacement_Local / OverLife leaves "Noise Offset Method" at the
+		// graph default 100 (No Offset).
+		q += siren_displace_off(q, dl.y, dl_scroll, clock, dl.x * mix(dl_life.x, dl_life.y, t), pseed, false, emitter_seed);
 	}
 	if (tlf_amp > 0.0 && tlf_value > 0.0) {
-		q += siren_displace_off(q, 1.0, vec3(1.0), clock, tlf_amp * tlf_value, pseed, false);
+		q += siren_displace_off(q, 1.0, vec3(1.0), clock, tlf_amp * tlf_value, pseed, false, emitter_seed);
 	}
 	if (dw.x > 0.0) {
 		vec3 wpos = (model * vec4(q, 1.0)).xyz;
-		float k = siren_curve4(dw_curve_t, dw_curve_v, uvy);
-		q += minv * siren_displace(wpos, dw.y, dw_scroll, clock, dw.x * k, pseed + 0.25);
+		float k = siren_curve4k(dw_curve_t, dw_curve_v, dw_curve_k, uvy);
+		q += minv * siren_displace_off(wpos, dw.y, dw_scroll, clock, dw.x * k, pseed, dw_offset_particle, emitter_seed);
 	}
 	return q;
 }
@@ -244,16 +250,19 @@ void vertex() {
 	}
 	if (curl_amp > 0.0 && curl_on > 0.0) {
 		// VTX_CurlNoise_Anim (R2.4): three value-noise samples, freq 1, scroll 3;
-		// pos' = lerp(pos + off, pos, WO). INFERRED: applied after the deform chain and
-		// outside the Jacobian; the node-id offsets are our constants.
-		vec3 q = p + vec3(3.0) * clock;
+		// pos' = lerp(pos + off, pos, WO). Per-particle offset
+		// (Hash33Stable(SyncedRandomSeed, NodeIDHash6, NodeIDHash5) - 0.5) x 200 cm.
+		// NOT IN SOURCE: the NodeIDHash values (compile-time ids; 6.0 / 5.0 stand in),
+		// the stage order (after the deform chain, outside the Jacobian), and the
+		// per-axis node-id offsets below.
+		vec3 q = p + vec3(3.0) * clock + (siren_hash33_stable(vec3(pseed, 6.0, 5.0)) - 0.5) * 2.0;
 		vec3 c = vec3(siren_vnoise3(q + vec3(1.7, 9.2, 3.4)), siren_vnoise3(q + vec3(-5.5, 2.6, 8.8)),
 				siren_vnoise3(q + vec3(7.1, -3.9, -1.4))) - 0.5;
 		p += c * 2.0 * curl_amp * (1.0 - wo_core) * curl_on;
 	}
 	if (muddle_pos.z > 0.0) {
 		// Muddle3: s = sin(pos_cm x freq + time x speed); offset = lerp(s, (s.x + s.y + s.z) N, align) x intensity.
-		// INFERRED: outside the Jacobian.
+		// Outside the Jacobian (matches PoE source; PoE works in cm world space).
 		vec3 wcm = (MODEL_MATRIX * vec4(p, 1.0)).xyz * 100.0;
 		vec3 sn = sin(wcm * muddle_pos.x + clock * muddle_pos.y);
 		vec3 wn = normalize(m3 * n);
@@ -294,7 +303,7 @@ vec3 siren_nag_normal(vec2 v) {
 }
 
 // Tangent-space normal to view space. b is dP/dv (v down the texture); PoE's
-// binormal points the other way. INFERRED: binormal = -dP/dv.
+// binormal points the other way. Binormal = -dP/dv (matches PoE source).
 vec3 siren_tbn(vec3 ts, vec3 t, vec3 b, vec3 n) {
 	return normalize(t * ts.x - b * ts.y + n * ts.z);
 }
@@ -440,7 +449,7 @@ void fragment() {
 	vec3 nm = ngeo;             // mapped normal
 	vec3 sub = vec3(0.0);
 	float front = front_scatter;
-	float trans = 1.0;          // INFERRED default translucency where the stack sets none
+	vec3 trans = vec3(1.0);          // default translucency where the stack sets none (matches PoE source)
 	float f0 = 0.04;
 	vec3 refr_col = vec3(0.0);
 	bool refr_on = false;
@@ -483,7 +492,7 @@ void fragment() {
 		vec3 nts = siren_nag_normal(nag.xy);
 		nm = siren_tbn(nts, tan_v, bin_v, ngeo);
 		// Gloss = sat(lerp(nag.w, 0, ss)); TWEAK_Gloss; NormalVarianceToRoughness.
-		// INFERRED: normal_deriv_sqr = |ddx N|^2 + |ddy N|^2 of the mapped normal.
+		// Matches PoE source: normal_deriv_sqr = |ddx N|^2 + |ddy N|^2 of the mapped normal.
 		vec3 dnx = dFdx(nm);
 		vec3 dny = dFdy(nm);
 		gloss = clamp(mix(nag.a, 0.0, ss), 0.0, 1.0);
@@ -497,17 +506,17 @@ void fragment() {
 		// sat(Spline[0:1 Flat, 1:0 Smooth](|V.N_mapped|) - erosion), then x tint x 0.1.
 		if (fresnel_on) {
 			float rx = clamp(abs(dot(VIEW, nm)) / max(fresnel_end, 1e-3), 0.0, 1.0);
-			// INFERRED: Hermite with slope 0 at 0 and the segment slope (-1) at 1.
-			float sp = rx * rx * rx - 2.0 * rx * rx + 1.0;
-			// INFERRED: Rec. 709 luminance weights.
-			float lum = dot(vec3(nts.xy, rim_lum_z), vec3(0.2126, 0.7152, 0.0722));
+			// Both keys constrained (Flat, Smooth end key): cubic Hermite, slopes 0.
+			float sp = 2.0 * rx * rx * rx - 3.0 * rx * rx + 1.0;
+			// Rec. 601 luminance weights.
+			float lum = dot(vec3(nts.xy, rim_lum_z), vec3(0.299, 0.587, 0.114));
 			float er = clamp(-((lum - 0.5) * 2.0 * rim_erosion), 0.0, 1.0);
 			emis = vec3(clamp(sp - er, 0.0, 1.0)) * rim_emis * rim_gain;
 		}
 		// DiffusiveRefraction (3.2).
 		vec3 rd = siren_refract_tir(-VIEW, nm, 1.0 / ior);
 		// SubsurfaceUV(uv, 0.026, FixNormalTBN, refr_dir) on the thickness uv (row 7).
-		// INFERRED: the offset is added after ScaleMoveUV.
+		// The offset is added after ScaleMoveUV (matches PoE source).
 		vec2 tuv = UV * thick_tile + thick_move * clock;
 		tuv += vec2(dot(tn, rd), dot(bn, rd)) * (0.026 / max(1e-7, -dot(ngeo, rd)));
 		float thick = texture(tex_thick, tuv).r;
@@ -546,8 +555,8 @@ void fragment() {
 		emis += (1.0 - ss) * refr * absorb_mul;
 		// SubsurfaceColor = (1 - ss) x Intrinsic x (1 - exp(-2 a L)) / 2; translucency L / a.
 		sub = (1.0 - ss) * intrinsic * (1.0 - exp(-2.0 * coef * path)) * 0.5;
-		// INFERRED: scalar translucency from the mean absorption.
-		trans = path / max(dot(coef, vec3(1.0 / 3.0)), 1e-4);
+		// Translucency per channel: L / a.
+		trans = path / max(coef, vec3(1e-4));
 	} else if (material_mode == 1) {
 		// FieldSplash (5.2): albedo.a = sat(s.x x density); TbnNormal = GradToNormalYFix(s.yz x H);
 		// translucency (1 - s.x) x 100; spec 0.04.
@@ -555,7 +564,7 @@ void fragment() {
 				field_scale, field_move, clock, field_alpha_multi);
 		a = clamp(sph.x * field_density, 0.0, 1.0);
 		nm = siren_tbn(siren_grad_to_normal(sph.yz * field_height), tan_v, bin_v, ngeo);
-		trans = (1.0 - sph.x) * 100.0;
+		trans = vec3((1.0 - sph.x) * 100.0);
 		// Row 1: FXLit_Init base glossiness 0 (x TWEAK = 0); DielectricSpecGloss shells read NAG.w.
 		gloss = use_nag ? clamp(texture(tex_nag, uv).a * gloss_mult, 0.0, 1.0) : 0.0;
 		if (fresnel_on) {
@@ -586,7 +595,7 @@ void fragment() {
 		// DielectricSpecGlossBN [V]: Glossiness = lerp(nag.w, 1 - nag.w, UseRoughness);
 		// the funnel sets UseRoughness True. Then TWEAK_Gloss x 1.303.
 		gloss = clamp((1.0 - nag.a) * gloss_mult, 0.0, 1.0);
-		// AddMask_TexFinal: RotateUV(vertex uv, pi). INFERRED: pivot (0.5, 0.5).
+		// AddMask_TexFinal: RotateUV(vertex uv, pi). Pivot (0.5, 0.5) (matches PoE source).
 		float m = clamp(texture(tex_mask, vec2(1.0) - UV).r, 0.0, 1.0);
 		m = siren_smoothstep(mask_ss.x, mask_ss.y, m);
 		a *= web.a * m;
@@ -653,7 +662,7 @@ void fragment() {
 		a *= siren_smoothstep(mask_height_ss.x, mask_height_ss.y, hm);
 		// SSS_FromAlbedo: sub 2 x (0.9023, 1, 0.9986) x albedo, front 0.4, translucency 2.
 		sub = sss_color * alb;
-		trans = 2.0;
+		trans = vec3(2.0);
 		// RefractionAlphaInit [V]: specular colour 1, emissive 0, gloss 0.8 (overrides
 		// DielectricSpecGloss's 1 - nag.w).
 		gloss = 0.8;
@@ -684,7 +693,7 @@ void fragment() {
 		a = clamp(a_pre * (nz + 1.0) * v_alpha, 0.0, 1.0);
 	}
 	if (fade_noise > 0.0) {
-		// orb_fadeout (appended after the orb stack). INFERRED: vc.a = 1 - fade_noise.
+		// orb_fadeout (appended after the orb stack). NOT IN SOURCE: the vertex-colour alpha; vc.a = 1 - fade_noise stands in.
 		float vca = 1.0 - fade_noise;
 		// DarkenTex_ByAlpha (R2.6): albedo *= clamp(pow(Intensity x vc.a, 2), 0, 1).
 		alb *= clamp(pow(darken * vca, 2.0), 0.0, 1.0);
@@ -718,7 +727,8 @@ void fragment() {
 	}
 	v_lalb = alb;
 	v_lsub = sub;
-	v_lpar = vec4(front, trans, f0, spec_w);
+	v_lpar = vec4(front, 0.0, f0, spec_w);
+	v_ltr = trans;
 	ALBEDO = refr_on ? vec3(refr_fres) : alb + sub;
 	NORMAL = nm;
 	ROUGHNESS = 1.0 - clamp(gloss, 0.0, 1.0);
@@ -737,10 +747,10 @@ void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float nlc = clamp(nl, 0.0, 1.0);
 	float front = v_lpar.x;
-	float tr = v_lpar.y;
+	vec3 tr = v_ltr;
 	vec3 tot = v_lalb + v_lsub;
 	vec3 dif = v_lalb * nlc + v_lsub * mix(clamp(1.0 - nl, 0.0, 1.0), 1.0, front)
-			* clamp((nl + tr) / (1.0 + tr), 0.0, 1.0);
+			* clamp((vec3(nl) + tr) / (1.0 + tr), 0.0, 1.0);
 	// Godot multiplies DIFFUSE_LIGHT by ALBEDO (= tot) afterwards (x (1 - metallic)).
 	if (dot(tot, vec3(1.0)) > 0.0) {
 		DIFFUSE_LIGHT += li * dif / max(tot, vec3(1e-5));

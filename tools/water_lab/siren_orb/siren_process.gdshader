@@ -26,7 +26,7 @@ uniform vec3 axis_dir = vec3(0.0, 1.0, 0.0); // EmitVelocityAlong direction
 uniform float fx_scale = 1.0;             // ActorVisual FX scale of the object
 uniform float emit_span = 0.0;            // E (s), the emitter duration
 uniform float burst = 0.0;                // emit_burst / 100
-uniform bool emit_once = false;           // INFERRED: emit_once slots never re-roll
+uniform bool emit_once = false;           // emit_once slots never re-roll (matches PoE source)
 uniform bool pool = false;                // is_continuous
 uniform bool pool_on = true;
 uniform vec2 life = vec2(1.0, 1.0);       // particle_duration min, max (s)
@@ -58,13 +58,17 @@ uniform float gravity = 0.0;              // m/s^2 down
 uniform vec3 custom_gravity = vec3(0.0);  // m/s^2
 uniform float phys_size = 0.0;            // ObjectPreset SpawnSize (cm); 0 = no Air behaviour
 uniform float phys_mass = 0.0;            // SpawnMass (g); 0 = water sphere of phys_size
+uniform float phys_scale = 1.0;           // UniformScale on the physics size (legacy Scale; FX scale not included)
 uniform float mass_mult = 1.0;            // EmitMassMultiplier
 
 // --- winds (m/s, Godot frame)
 uniform vec2 wind_up = vec2(0.0);         // CustomWindWorldXYZ up, start/end of life
+uniform vec2 wind_up_k = vec2(0.0);       // key types of the two keys (0 L, 1 F, 2 S)
 uniform float wind_up_var = 0.0;
-uniform vec2 wind_along = vec2(0.0);      // CustomWindAlong along axis_dir, start/end
+uniform vec2 wind_along = vec2(0.0);      // CustomWindAlong, start/end of life
+uniform vec2 wind_along_k = vec2(0.0);
 uniform float wind_along_var = 0.0;
+uniform bool wind_along_spawn = false;    // AlongDirection = SpawnDirection (per particle) instead of axis_dir
 uniform vec3 attract_target = vec3(0.0);  // world point
 uniform float attract_speed = 0.0;        // CustomWindAttraction strength (m/s)
 uniform float attract_var = 0.0;          // additive variance (m/s)
@@ -85,6 +89,7 @@ uniform float size = 1.0;                 // mesh scale (m per unit)
 uniform float size_var = 0.0;             // legacy: added to the curve; mult: S = size * (1 +- var)
 uniform bool size_var_mult = false;       // Scale_OverLife (multiplicative) instead of legacy Scale
 uniform vec4 scale_t = vec4(0.0, 0.33, 0.66, 1.0);
+uniform vec4 scale_k = vec4(0.0);          // key types: 0 L, 1 F, 2 S, -1 unused
 uniform vec4 scale_v = vec4(1.0);
 uniform vec2 scale_x = vec2(1.0);         // axis scale over life
 uniform vec2 scale_y = vec2(1.0);         // (Godot Y = PoE Z, the mesh up)
@@ -92,6 +97,7 @@ uniform vec2 scale_z = vec2(1.0);
 uniform vec2 emit_scale_y = vec2(1.0);    // EmitScale Z over the span
 uniform float scale_y_var = 0.0;
 uniform vec4 alpha_t = vec4(0.0, 0.1, 0.9, 1.0);
+uniform vec4 alpha_k = vec4(0.0);          // key types: 0 L, 1 F, 2 S, -1 unused
 uniform vec4 alpha_v = vec4(0.0, 1.0, 1.0, 0.0);
 uniform int rot_mode = 0;                 // 0 none, 1 random yaw, 2 random xyz, 3 Y along velocity, 4 Y along spawn direction
 // Fixed mesh rotation (radians, Godot X/Y/Z) applied in the mesh's own frame
@@ -254,7 +260,8 @@ void birth(inout vec4 custom, inout vec3 vel, inout vec3 pos, out vec3 spawn_dir
 	float sn = speed_normal.x + (rnd(seed, 10.0) * 2.0 - 1.0) * speed_normal.y;
 	float su = world_up.x + (rnd(seed, 11.0) * 2.0 - 1.0) * world_up.y;
 	vel = (dir * sa + n * sn + vec3(0.0, su, 0.0)) * fx_scale;
-	spawn_dir = n;
+	// SpawnDirection = normalize(spawn position - emitter origin), captured at spawn.
+	spawn_dir = wind_along_spawn && length(p) > 1e-6 ? normalize(p) : n;
 }
 
 void start() {
@@ -315,12 +322,17 @@ void process() {
 		// Wind (m/s, Godot frame).
 		vec3 wind = vec3(0.0);
 		if (wind_up.x != 0.0 || wind_up.y != 0.0 || wind_up_var != 0.0) {
-			// INFERRED: CustomWindWorldXYZ adds its curve straight to the wind.
-			wind.y += mix(wind_up.x, wind_up.y, t) + (rnd(seed, 30.0) * 2.0 - 1.0) * wind_up_var;
+			// CustomWindWorldXYZ: curve + random x var on PoE -Z (Godot +Y), added to the wind.
+			float wu = siren_curve4k(vec4(0.0, 1.0, 1.0, 1.0), vec4(wind_up.x, wind_up.y, wind_up.y, wind_up.y),
+					vec4(wind_up_k, -1.0, -1.0), t);
+			wind.y += wu + (rnd(seed, 30.0) * 2.0 - 1.0) * wind_up_var;
 		}
 		if (wind_along.x != 0.0 || wind_along.y != 0.0 || wind_along_var != 0.0) {
-			// INFERRED: AlongDirection = the emitter axis; key shapes L/S read as linear.
-			wind += normalize(axis_dir) * (mix(wind_along.x, wind_along.y, t) + (rnd(seed, 31.0) * 2.0 - 1.0) * wind_along_var);
+			// CustomWindAlong: curve + random x var along AlongDirection.
+			float wa = siren_curve4k(vec4(0.0, 1.0, 1.0, 1.0), vec4(wind_along.x, wind_along.y, wind_along.y, wind_along.y),
+					vec4(wind_along_k, -1.0, -1.0), t);
+			vec3 adir = wind_along_spawn ? USERDATA2.xyz : normalize(axis_dir);
+			wind += adir * (wa + (rnd(seed, 31.0) * 2.0 - 1.0) * wind_along_var);
 		}
 		if (attract_speed > 0.0) {
 			vec3 to = attract_target - pos;
@@ -340,8 +352,9 @@ void process() {
 		float damp = clamp(mix(curl_damp.x, curl_damp.y, t), 0.0, 1.0);
 		if (damp > 0.0) {
 			// CurlNoise_Wind (legacy): a wind, not a force. Group "Lead Only" =
-			// every particle here. INFERRED: Hash33Stable(seed) via the PCG hash.
-			vec3 so = proc_hash33(vec3(floor(emitter_seed * 1000.0), 17.0, 29.0)) * 100.0;
+			// every particle here. Offset Hash33Stable(emitter seed, NodeIDHash, NodeIDHash) x 100,
+			// float-bit hash, no -0.5. NOT IN SOURCE: the NodeIDHash values (17 / 29 stand in).
+			vec3 so = siren_hash33_stable(vec3(emitter_seed, 17.0, 29.0)) * 100.0;
 			vec3 q = proc_to_poe_cm(pos) * 0.02 + vec3(0.0, 0.0, 0.5) * et + so;
 			vec3 w = vec3(proc_vnoise(q + vec3(290.0, 0.0, 0.0)),
 					proc_vnoise(q + vec3(0.0, 100.0, 0.0)),
@@ -352,8 +365,8 @@ void process() {
 		// Forces, then quadratic air drag toward the wind (PoE Air behaviour).
 		VELOCITY += (vec3(0.0, -gravity, 0.0) + custom_gravity) * DELTA;
 		if (phys_size > 0.0) {
-			// INFERRED: UniformScale includes the FX scale.
-			float s = es * fx_scale;
+			// UniformScale = emit scale x the legacy Scale; the FX scale is not in it.
+			float s = es * phys_scale;
 			float sz_cm = phys_size * s;
 			float mass = phys_mass > 0.0 ? phys_mass * s * s * s
 					: 4.18879 * pow(sz_cm * 0.5, 3.0) * 0.997;
@@ -378,7 +391,7 @@ void process() {
 		}
 
 		// Size: spawn scale x mesh size x curve over life.
-		float curve = siren_curve4(scale_t, scale_v, t);
+		float curve = siren_curve4k(scale_t, scale_v, scale_k, t);
 		float r41 = rnd(seed, 41.0) * 2.0 - 1.0;
 		float k = size_var_mult ? (1.0 + r41 * size_var) * max(curve, 0.0) : max(curve + r41 * size_var, 0.0);
 		float sz = size * k * es * fx_scale;
@@ -407,6 +420,6 @@ void process() {
 		b = b * rot_xyz(rot_offset);
 		b = mat3(b[0] * ax.x, b[1] * ax.y, b[2] * ax.z) * sz;
 		TRANSFORM = mat4(vec4(b[0], 0.0), vec4(b[1], 0.0), vec4(b[2], 0.0), vec4(pos, 1.0));
-		COLOR = vec4(1.0, 1.0, 1.0, siren_curve4(alpha_t, alpha_v, t));
+		COLOR = vec4(1.0, 1.0, 1.0, siren_curve4k(alpha_t, alpha_v, alpha_k, t));
 	}
 }

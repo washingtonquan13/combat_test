@@ -272,11 +272,12 @@ void fragment() {
 		// world.xy x 0.0024 / cm x tiling 4 (+0.5) = world.xz (m) x 0.96.
 		float n = siren_srgb_to_lin(texture(tex_a, v_world.xz * 0.96 + 0.5).rgb).r;
 		sub = albedo_col * n;
-		// ChannelToChannel Subsurface -> Emissive, Override, curve A[0:0(Flat) 0.8867:1 1:1]
-		// per component (INFERRED linear segments).
-		emis = clamp(sub / 0.8867, 0.0, 1.0);
+		// ChannelToChannel Subsurface -> Emissive, Override, curve A[0:0 Flat, 0.8867:1 Linear]
+		// per component: start-constrained quadratic, u^2.
+		vec3 u = clamp(sub / 0.8867, 0.0, 1.0);
+		emis = u * u;
 		// MASK_UVs_Static Radial: alpha x Shape(length(2 (uv - 0.5))), default shape
-		// A[0:1 1:0] (INFERRED linear). ALPHA_Lifetime_Mask is COLOR.a from the process shader.
+		// A[0:1 1:0] linear (matches PoE source). ALPHA_Lifetime_Mask is COLOR.a from the process shader.
 		a *= clamp(1.0 - length(2.0 * (UV - 0.5)), 0.0, 1.0);
 	}
 	if (soft_dist > 0.0) {
@@ -295,7 +296,7 @@ void fragment() {
 		ROUGHNESS = 1.0;
 	} else {
 		// Cotangent frame (meshes carry no tangents): tangent = dP/du, binormal = -dP/dv
-		// [INFERRED sign, as in siren_water].
+		// (matches PoE source, as in siren_water).
 		vec3 ng = NORMAL;
 		vec3 dp1 = dFdx(VERTEX);
 		vec3 dp2 = dFdy(VERTEX);

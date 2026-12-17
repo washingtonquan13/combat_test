@@ -147,7 +147,7 @@ func _ready() -> void:
 		"tex_mask": _tex["crack_4_2"], "tex_flow": _tex["turb_flow"],
 		"dl": Vector4(5, 5, 0, 0), "dl_scroll": Vector3(0.06178, 0.08494, 0.1235),
 		"dw": Vector4(30, 2, 0, 0), "dw_scroll": Vector3(0.1197, 0.1313, 0.1506),
-		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1),
+		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1), "dw_curve_k": Vector4(0, 1, -1, -1),
 		"tlf_amp": 150.0, "curl_amp": 0.5,
 		"albedo_mult": Vector3(0.9023, 0.9714, 1.0), "albedo_gain": 0.2,
 		"gloss_mult": 2.0, "fresnel_on": true, "fresnel_rim": false, "fresnel_end": 1.0,
@@ -346,14 +346,14 @@ func _fire_start() -> void:
 	_emit({"mesh": "disc", "count": 8, "life": Vector2(0.9, 1.1), "span": 1.2, "fx": FX,
 		"follow": "grd", "offset": Vector3(0, 0.02, 0),
 		"p": {"speed_along": Vector2(0.2475, 0.0247), "offset_y": Vector2(-0.01, 0.01),
-			"scale_t": Vector4(0, 0.8455, 1, 1), "scale_v": Vector4(2, 1.407, 0, 0),
-			"alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 0.5, 0, 0), "rot_mode": 1},
+			"scale_k": Vector4(1, 2, 0, -1), "scale_t": Vector4(0, 0.8455, 1, 1), "scale_v": Vector4(2, 1.407, 0, 0),
+			"alpha_k": Vector4(0, 1, 0, -1), "alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 0.5, 0, 0), "rot_mode": 1},
 		"draw": _ground_wave(Vector3(0.8645, 0.8988, 0.9823), 1.5, 0.9), "prio": -3})
 	# 1 water_sucked_up, waterfall_mesh flipped by X pi.
 	_emit({"mesh": "funnel", "count": 8, "life": Vector2(0.9, 1.1), "span": 1.2, "fx": FX,
 		"follow": "grd",
 		"p": {"size": 4.0, "size_var": 0.1, "scale_y": Vector2(0.6471, 1.146), "scale_y_var": 0.24,
-			"alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+			"alpha_k": Vector4(0, 1, 0, -1), "alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		"draw": _funnel(Vector3(0.8472, 0.9428, 1.0), 0.033, Vector2(1.0, 0.337), 8.0, Vector3(0.88, 0.9409, 1.0), 0.2, 4.0,
 			Vector2(0.5, -0.493), Vector2.ZERO),
 		"prio": 1})
@@ -365,22 +365,24 @@ func _fire_start() -> void:
 		"tex_mask": _tex["cell_2"], "tex_flow": _tex["turb_flow"], "fade_by_alpha": true,
 		"dl": Vector4(5, 5, 0, 0), "dl_scroll": Vector3(0.06178, 0.08494, 0.1235),
 		"dw": Vector4(5, 7, 0, 0), "dw_scroll": Vector3(0.09266, 0.1313, 0.112),
-		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1),
+		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1), "dw_curve_k": Vector4(0, 0, -1, -1),
+		# Displacement_World "Noise Offset Method" unset in bu_droplets_r: 100, No Offset.
+		"dw_offset_particle": false,
 		"pos_offset": Vector3(0, 1, 0), "wo_core": 1.0,
 	})
 	# Physics: ObjectPreset Water Size 100 (x spawn scale) + Air: quadratic drag
 	# toward the wind. Attraction offset (0,0,-300) cm is unscaled: +3.0 m.
-	# INFERRED: Wind Velocity Lock scales strength and turbulence by FX.
+	# Wind Velocity Lock scales strength and turbulence by the emitter's own scale (1), not FX.
 	_emit({"mesh": "sphere4", "count": 256, "life": Vector2(0.75, 1.25), "span": 1.0, "fx": FX,
 		"follow": "grd", "target_offset": Vector3(0, 3.0, 0),
 		"p": {"shape": 3, "radius": Vector2(2.7673, 2.7673), "radius_var": 0.4,
 			"emit_scale": Vector2(0.24154, 0.0403149), "emit_scale_var": 0.12,
 			"phys_size": 100.0,
-			"attract_speed": 182.767 * FX, "attract_var": 8.8 * FX, "attract_falloff": 0.556868,
+			"attract_speed": 182.767, "attract_var": 8.8, "attract_falloff": 0.556868,
 			"attract_field": 5.0,
-			"turbulence": 50.0 * FX, "turb_freq": 1.0, "turb_scroll": Vector3(0, 0, 1),
-			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 0.60398, 0.60398, 0.60398), "size_var": 0.07,
-			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(1, 0, 0, 0),
+			"turbulence": 50.0, "turb_freq": 1.0, "turb_scroll": Vector3(0, 0, 1),
+			"scale_k": Vector4(0, 2, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 0.60398, 0.60398, 0.60398), "size_var": 0.07,
+			"alpha_k": Vector4(1, 0, -1, -1), "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(1, 0, 0, 0),
 			# face_lock Velocity; VelocityScale_XYZ PoE X, Y (0.5, 1) = Godot X, Z.
 			"rot_mode": 3, "vel_scale_x": Vector2(0.5, 1.0), "vel_scale_z": Vector2(0.5, 1.0),
 			"vel_scale_speed": Vector2(5.0, 0.0)},
@@ -395,9 +397,9 @@ func _fire_idle() -> void:
 		"albedo_gain": 0.01, "gloss_mult": 1.465, "alpha_ss": Vector2(0.1, 0.7)})
 	_emit({"mesh": "thickwave", "count": 10, "life": Vector2(0.9, 1.1), "pool": true, "fx": FX,
 		"follow": "grd", "offset": Vector3(0, 0.01, 0),
-		"p": {"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1.76, 2.746, 2.746, 2.746), "size_var": 0.42,
+		"p": {"scale_k": Vector4(0, 1, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1.76, 2.746, 2.746, 2.746), "size_var": 0.42,
 			"scale_y": Vector2(0.3704, 0.3704), "rot_mode": 1,
-			"alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+			"alpha_k": Vector4(0, 0, 1, -1), "alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		"draw": rip, "prio": -1})
 	# grd 1 grd_caustics on disc200: 10.54/s, life 0.9-1.1.
 	_emit({"mesh": "disc", "count": 11, "life": Vector2(0.9, 1.1), "pool": true, "fx": FX,
@@ -412,9 +414,9 @@ func _fire_idle() -> void:
 			# BloodDrop preset (SpawnSize 0.2 cm, SpawnMass 0.0512 g) + Air; CurlNoise_Wind damp.
 			"emit_scale": Vector2(0.1, 0.1), "curl_damp": Vector2(0.2451, 0.0),
 			"phys_size": 0.2, "phys_mass": 0.0512,
-			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 0.4163, 0.4163, 0.4163), "size_var": 0.11,
+			"scale_k": Vector4(0, 1, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 0.4163, 0.4163, 0.4163), "size_var": 0.11,
 			"scale_y": Vector2(1, 2), "rot_mode": 1,
-			"alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+			"alpha_k": Vector4(0, 1, 1, -1), "alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		"draw": _zerog_draw(), "prio": 2})
 	# midup 1 water_drops_sphere shells: 8 alive, life 1.775-2.225, ride the bone.
 	var shell := _water_mat(true, 1)
@@ -423,7 +425,7 @@ func _fire_idle() -> void:
 		"tex_thick": _tex["smoke_1"], "tex_mask": _tex["smoke_1"], "tex_flow": _tex["turb_flow"],
 		"dl": Vector4(30, 5, 0, 0), "dl_scroll": Vector3(0, 0, 0), "dl_life": Vector2(1, 0),
 		"dw": Vector4(30, 2, 0, 0), "dw_scroll": Vector3(0.1197, 0.1313, 0.1506),
-		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1),
+		"dw_curve_t": Vector4(0, 1, 1, 1), "dw_curve_v": Vector4(0, 1, 1, 1), "dw_curve_k": Vector4(0, 1, -1, -1),
 		"uv_tile": Vector2(4, 1), "uv_move": Vector2(0.054, -0.044),
 		"sss_color": Vector3.ZERO, "sub_from_ssr": true, "front_scatter": 1.0, "lifetime_alpha": true,
 		"gloss_mult": 1.517, "albedo_mult": Vector3(0.9302, 1.0, 0.999), "albedo_gain": 0.093,
@@ -445,7 +447,7 @@ func _fire_end() -> void:
 		"follow": "jnt",
 		"p": {"size": 0.75, "size_var": 0.08, "emit_scale": Vector2(1.0, 0.5588),
 			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1, 0, 0, 0),
-			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.1807, 0, 0, 0)},
+			"alpha_k": Vector4(2, 0, -1, -1), "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.1807, 0, 0, 0)},
 		"draw": _distort(0, 1, 2.0), "prio": 6})
 	# 1 buildup water_drops_sphere: 1, life 0.4-0.6, gravity.
 	var shell := _water_mat(true, 1, "cyl")
@@ -460,8 +462,8 @@ func _fire_end() -> void:
 	})
 	_emit({"mesh": "sphere3", "count": 1, "life": Vector2(0.4, 0.6), "span": 0.5, "fx": FX, "follow": "jnt",
 		"p": {"carry_origin": true, "gravity": GRAVITY * FX, "rot_mode": 2, "size_var": 0.2,
-			"scale_t": Vector4(0, 0.3173, 1, 1), "scale_v": Vector4(0.7726, 1.439, 1.622, 1.622),
-			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.7941, 0.5098, 0.5098, 0.5098)},
+			"scale_k": Vector4(0, 2, 1, -1), "scale_t": Vector4(0, 0.3173, 1, 1), "scale_v": Vector4(0.7726, 1.439, 1.622, 1.622),
+			"alpha_k": Vector4(2, 2, -1, -1), "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.7941, 0.5098, 0.5098, 0.5098)},
 		"draw": shell, "prio": 3})
 	# 2 foam_spray: 16 burst, sphere shell r 26.91, rotated along the normal.
 	_emit(_foam_spray(FX, 0.2691, 0.58, "jnt"))
@@ -478,20 +480,20 @@ func _fire_end02() -> void:
 			"gravity": GRAVITY * FX, "custom_gravity": Vector3(0, -1.2 * FX, 0), "curl_damp": Vector2(0.2059, 0.0),
 			# BloodDrop preset + Air (as idle mid G0).
 			"phys_size": 0.2, "phys_mass": 0.0512,
-			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 0.4163, 0.4163, 0.4163), "size_var": 0.11,
+			"scale_k": Vector4(0, 1, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 0.4163, 0.4163, 0.4163), "size_var": 0.11,
 			"scale_y": Vector2(1, 2), "rot_mode": 1,
-			"alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+			"alpha_k": Vector4(0, 1, 1, -1), "alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		"draw": _zerog_draw(), "prio": 2})
 	_emit({"mesh": "disc", "count": 8, "life": Vector2(0.7, 0.9), "span": 0.4, "fx": FX,
 		"follow": "jnt",
 		"p": {"speed_along": Vector2(0.2475, 0.0247), "offset_y": Vector2(-0.01, 0.01), "size_var": 0.16,
-			"scale_t": Vector4(0, 0.8455, 1, 1), "scale_v": Vector4(1.789, 1.196, 0, 0),
-			"alpha_t": Vector4(0, 0.1804, 1, 1), "alpha_v": Vector4(0, 0.7059, 0, 0), "rot_mode": 1},
+			"scale_k": Vector4(1, 2, 0, -1), "scale_t": Vector4(0, 0.8455, 1, 1), "scale_v": Vector4(1.789, 1.196, 0, 0),
+			"alpha_k": Vector4(0, 1, 0, -1), "alpha_t": Vector4(0, 0.1804, 1, 1), "alpha_v": Vector4(0, 0.7059, 0, 0), "rot_mode": 1},
 		"draw": _ground_wave(Vector3(0.8585, 0.958, 1.0), 1.0, 0.7), "prio": -3})
 	_emit({"mesh": "funnel", "count": 8, "life": Vector2(0.35, 0.45), "span": 0.01, "fx": FX,
 		"follow": "jnt",
 		"p": {"size": 4.0, "size_var": 0.1, "scale_y": Vector2(1.003, 1.003), "scale_y_var": 0.24,
-			"alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+			"alpha_k": Vector4(0, 1, 0, -1), "alpha_t": Vector4(0, 0.2048, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		# OffsetLocal Z (-22, 22) cm acts on the mesh vertex (LocalTransform_Calc): vertex shader.
 		# end_02 stores no alpha centre (graph default 0.5) and no depth variation (graph default).
 		"draw": _funnel(Vector3(0.8304, 0.9362, 1.0), 0.014, Vector2(0.5, 0.559), 0.282, Vector3(0.02093, 0.0238, 0.02697), 0.181, 2.0,
@@ -509,9 +511,9 @@ func _fire_end02() -> void:
 	})
 	_emit({"mesh": "sphere3", "count": 8, "life": Vector2(0.9, 1.1), "span": 0.4, "fx": FX, "follow": "jnt",
 		"p": {"rot_mode": 2, "emit_scale": Vector2(1.353, 0.9154), "emit_scale_y": Vector2(0.4457, 1.0),
-			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1.678, 0.4784, 0.4784, 0.4784), "size_var": 0.11,
+			"scale_k": Vector4(0, 1, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(1.678, 0.4784, 0.4784, 0.4784), "size_var": 0.11,
 			"scale_y": Vector2(0.3627, 1.0),
-			"alpha_t": Vector4(0, 0.1944, 0.6071, 1), "alpha_v": Vector4(0.6667, 0.8137, 0.7647, 0.6667)},
+			"alpha_k": Vector4(2, 2, 2, 2), "alpha_t": Vector4(0, 0.1944, 0.6071, 1), "alpha_v": Vector4(0.6667, 0.8137, 0.7647, 0.6667)},
 		"draw": shell, "prio": 3})
 
 
@@ -562,8 +564,8 @@ func _fire_aoe(at: Vector3) -> void:
 	var g1 := _distort(1, 0, 0.0)
 	g1.set_shader_parameter("front_only", false)
 	_emit({"mesh": "midsphere_td", "count": 1, "life": Vector2(0.199, 0.201), "fx": 1.0, "follow": "", "at": p,
-		"p": {"scale_t": Vector4(0, 0.2439, 1, 1), "scale_v": Vector4(0, 4.324, 6.314, 6.314),
-			"alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(1, 0, 0, 0)},
+		"p": {"scale_k": Vector4(0, 2, 1, -1), "scale_t": Vector4(0, 0.2439, 1, 1), "scale_v": Vector4(0, 4.324, 6.314, 6.314),
+			"alpha_k": Vector4(0, 2, -1, -1), "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(1, 0, 0, 0)},
 		"draw": g1, "prio": 6})
 	# G2 grd_caustics on disc200, 1, life 0.45-0.55.
 	_emit({"mesh": "disc", "count": 1, "life": Vector2(0.45, 0.55), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.03, 0),
@@ -579,7 +581,7 @@ func _fire_aoe(at: Vector3) -> void:
 		"decal_fade_m": 0.2, "add_col": Vector4(0.5940425, 0.736825, 0.7707415, 2.0)})
 	_mats.append(wet)
 	_emit({"mesh": "decal", "count": 1, "life": Vector2(3, 3), "fx": 1.0, "follow": "", "at": p + Vector3(0, 0.01, 0),
-		"p": {"size": 5.82, "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.5958, 0, 0, 0)},
+		"p": {"size": 5.82, "alpha_k": Vector4(0, 2, -1, -1), "alpha_t": Vector4(0, 1, 1, 1), "alpha_v": Vector4(0.5958, 0, 0, 0)},
 		"draw": wet, "prio": -4})
 	# G4 water_impact on fx_cyl01 (double-sided), two passes R and R2; ForceAlphaTest.
 	# FX_Cyl_CTRLs per pass in the vertex shader: R RHS (2, 0) MaskInt (1, 0) Ind (1, 1);
@@ -596,16 +598,16 @@ func _fire_aoe(at: Vector3) -> void:
 			"total_light": _total_light()})
 		_emit({"mesh": "cylinder", "count": 1, "life": Vector2(1, 1), "fx": 1.0, "follow": "", "at": p,
 			"p": {"size": 0.84 if pass_i == 0 else 0.25, "gravity": GRAVITY * 0.1, "rot_mode": 1,
-				"scale_t": Vector4(0, 0.3574, 1, 1), "scale_v": Vector4(0, 0.7239, 1, 1),
+				"scale_k": Vector4(0, 2, 1, -1), "scale_t": Vector4(0, 0.3574, 1, 1), "scale_v": Vector4(0, 0.7239, 1, 1),
 				"scale_y": Vector2(10, 3.093),
-				"alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
+				"alpha_k": Vector4(0, 1, 0, -1), "alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 			"draw": col, "prio": 1 + pass_i})
 	# G5 tailsplash, G6 foam_spray.
 	_emit(_tailsplash(1.0, 2.44, "", p))
 	_emit(_foam_spray(1.0, 0.5222, 1.0, "", p))
 	# G7 mblur_sphere on mp_sphere_LOD0_FF (single-sided), life 0.5, scale 3.83.
 	_emit({"mesh": "sphere0", "count": 1, "life": Vector2(0.5, 0.5), "fx": 1.0, "follow": "", "at": p,
-		"p": {"size": 3.83, "scale_t": Vector4(0, 0.3163, 1, 1), "scale_v": Vector4(0, 0.8543, 1, 1),
+		"p": {"size": 3.83, "scale_k": Vector4(0, 2, 1, -1), "scale_t": Vector4(0, 0.3163, 1, 1), "scale_v": Vector4(0, 0.8543, 1, 1),
 			"alpha_t": Vector4(0, 0.1, 1, 1), "alpha_v": Vector4(0, 1, 0, 0)},
 		# Writes blur vectors only; siren_post.gd blurs the finished frame along them.
 		"draw": _distort(2, 0, 0.0), "prio": -10})
@@ -614,17 +616,19 @@ func _fire_aoe(at: Vector3) -> void:
 		"emis_col": Vector3(0.2221, 0.305, 0.3992), "emis_gain": 0.3, "gloss_mult": 1.856})
 	dr.set_shader_parameter("billboard", 2)
 	# emit 1.0, emit_once, burst 100. ObjectPreset Water Size 10 + Air: quadratic drag
-	# toward CustomWindAlong (axis, INFERRED up) + CustomWindWorldXYZ up.
-	# INFERRED: the legacy Scale 0.22336 is render only, so physics Size stays 10 cm.
+	# toward CustomWindAlong (per-particle SpawnDirection, Wind Velocity 0:1850 L, 1:435.3 S)
+	# + CustomWindWorldXYZ up (Z 0:-1950 L, 1:-118 F; PoE -Z = Godot +Y).
+	# Emit Scale 0.2234 scales the physics size too (2.23 cm, mass x s^3).
 	# KillOnCollision 100 % -> ground kill.
 	_emit({"mesh": "quad", "count": 128, "life": Vector2(3, 3), "span": 1.0, "burst": 1.0, "once": true,
 		"fx": 1.0, "follow": "", "at": p,
 		"p": {"shape": 2, "radius": Vector2(2.0, 2.0),
 			"size": 0.1, "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0.22336, 0.22336, 0.22336, 0.22336),
 			"size_var": 0.14,
-			"phys_size": 10.0, "gravity": GRAVITY,
-			"wind_along": Vector2(18.5044, 4.35256), "wind_along_var": 1.0,
-			"wind_up": Vector2(19.4989, 1.17987), "wind_up_var": 0.5341,
+			"phys_size": 10.0, "phys_scale": 0.22336, "gravity": GRAVITY,
+			"wind_along": Vector2(18.5044, 4.35256), "wind_along_k": Vector2(0, 2), "wind_along_var": 1.0,
+			"wind_along_spawn": true,
+			"wind_up": Vector2(19.4989, 1.17987), "wind_up_k": Vector2(0, 1), "wind_up_var": 0.5341,
 			"ground_kill": true, "ground_y": at.y,
 			# Camera_Velocity: VelocityScale_XYZ Y (5, 1) on the velocity axis, X random (0.76, 1.24).
 			"rot_mode": 3, "vel_scale_y": Vector2(5.0, 1.0), "vel_scale_speed": Vector2(5.0, 0.0),
@@ -670,10 +674,10 @@ func _foam_spray(fx: float, shell_r: float, size: float, follow: String, at := V
 		"fx": fx, "follow": follow, "at": at,
 		"p": {"shape": 1, "radius": Vector2(shell_r, shell_r), "speed_normal": Vector2(0.0032371, 0.0),
 			"phys_size": 10.0, "size": size, "size_var": 0.0009 / size, "size_var_mult": true,
-			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 1, 1, 1),
+			"scale_k": Vector4(0, 1, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 1, 1, 1),
 			# Scale_XYZ_OverLife X 0.8, Y 1.64, both x A[0:0.495626 L, 1:1 L] (RAW end G2 / AoE G6 render).
 			"scale_x": Vector2(0.8 * 0.495626, 0.8), "scale_y": Vector2(1.64 * 0.495626, 1.64), "rot_mode": 4,
-			"alpha_t": Vector4(0, 0.052, 0.228, 1), "alpha_v": Vector4(0, 1, 0.6275, 0)},
+			"alpha_k": Vector4(0, 0, 0, 1), "alpha_t": Vector4(0, 0.052, 0.228, 1), "alpha_v": Vector4(0, 1, 0.6275, 0)},
 		"draw": m, "prio": 4}
 
 
@@ -692,9 +696,9 @@ func _tailsplash(fx: float, z_scale: float, follow: String, at := Vector3.ZERO) 
 		"fx": fx, "follow": follow, "at": at,
 		"p": {"shape": 1, "radius": Vector2(0.522237, 0.522237), "speed_along": Vector2(3.09827, 0.2426),
 			"gravity": GRAVITY * fx, "mass_mult": 0.3725, "size": 5.0, "size_var": 0.018, "size_var_mult": true,
-			"scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 1, 1, 1),
+			"scale_k": Vector4(0, 1, -1, -1), "scale_t": Vector4(0, 1, 1, 1), "scale_v": Vector4(0, 1, 1, 1),
 			"scale_y": Vector2(z_scale * 0.6531, z_scale), "rot_mode": 1,
-			"alpha_t": Vector4(0, 0.052, 0.228, 1), "alpha_v": Vector4(0, 1, 0.6275, 0)},
+			"alpha_k": Vector4(0, 0, 0, 1), "alpha_t": Vector4(0, 0.052, 0.228, 1), "alpha_v": Vector4(0, 1, 0.6275, 0)},
 		"draw": m, "prio": 4}
 
 
@@ -704,7 +708,7 @@ func _zerog_draw() -> ShaderMaterial:
 		"tex_thick": _tex["noise_031"], "tex_flow": _tex["turb_flow"],
 		"fade_by_alpha": true, "fade_tile": Vector2(2, 2), "pos_offset": Vector3(0, 1, 0), "ior": 1.33,
 		"dl": Vector4(5, 5, 0, 0), "dw": Vector4(30, 7, 0, 0), "dw_scroll": Vector3(0.1197, 0.1313, 0.1506),
-		"dw_curve_t": Vector4(0, 0.5177, 1, 1), "dw_curve_v": Vector4(0, 0.3906, 1, 1)})
+		"dw_curve_t": Vector4(0, 0.5177, 1, 1), "dw_curve_v": Vector4(0, 0.3906, 1, 1), "dw_curve_k": Vector4(1, 2, 1, -1)})
 	return m
 
 
@@ -818,12 +822,16 @@ func _emit(d: Dictionary) -> GPUParticles3D:
 	var life: Vector2 = d["life"]
 	var span: float = d.get("span", 0.0)
 	var pool: bool = d.get("pool", false)
-	# burst = emit_burst / 100; once = emit_once (no re-roll inside the span, INFERRED);
-	# emitter_seed feeds CurlNoise_Wind's per-emitter offset.
+	# burst = emit_burst / 100; once = emit_once (no re-roll inside the span; matches PoE source);
+	# emitter_seed feeds CurlNoise_Wind's per-emitter offset and the draw material's
+	# per-particle displacement offset.
+	var eseed := fposmod(float(_emit_count) * 0.6180339 + 0.137, 1.0)
 	_setp(pm, {"origin": origin, "fx_scale": d.get("fx", 1.0), "emit_span": span, "pool": pool,
 		"pool_on": true, "life": life, "bone_radius": (_aux - _jnt).length(), "clock": clock,
 		"count": float(d["count"]), "burst": d.get("burst", 0.0), "emit_once": d.get("once", false),
-		"emitter_seed": fposmod(float(_emit_count) * 0.6180339 + 0.137, 1.0)})
+		"emitter_seed": eseed})
+	if d.get("draw") is ShaderMaterial:
+		(d["draw"] as ShaderMaterial).set_shader_parameter("emitter_seed", eseed)
 	if d.has("target_offset"):
 		pm.set_shader_parameter("attract_target", origin + (d["target_offset"] as Vector3))
 	_setp(pm, d.get("p", {}))
