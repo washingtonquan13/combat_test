@@ -107,124 +107,214 @@ const PRIO_BLEND := 1
 const PRIO_ADD := 2
 const PRIO_SHIMMER := 3
 
-## Curves are flat arrays of (t, value, smooth) triplets; smooth 1 = "Smooth" key.
-const SPLASH_STRETCH_ARRIVE := [0.0, 1.13068, 0, 0.166667, 1.25242, 0, 0.333333, 1.35677, 0, 0.5, 1.44372, 0,
-	0.666667, 1.53068, 0, 0.833333, 1.58285, 0, 1.0, 1.61764, 0]
-const SPLASH_STRETCH_DRIPS := [0.0, 0.678261, 0, 0.166667, 0.8, 0, 0.333333, 0.904348, 0, 0.5, 0.991304, 0,
-	0.666667, 1.07826, 0, 0.833333, 1.13043, 0, 1.0, 1.16522, 0]
-const SPLASH_SCALE := [0.0, 0.0, 0, 0.189076, 35.1538, 1, 1.0, 66.1719, 1]
-const FADE_SMOOTH := [0.0, 1.0, 1, 1.0, 0.0, 1]
-const FADE_LIN_SMOOTH := [0.0, 1.0, 0, 1.0, 0.0, 1]
-const CIRC_SCALE := [0.0, 55.0, 0, 1.0, 147.0, 1]
-const DROPLET_SCALE := [0.0, 0.0, 0, 0.193277, 0.174773, 1, 1.0, 0.0, 0]
-const ONE := [0.0, 1.0, 0]
-const ZERO := [0.0, 0.0, 0]
+## Curves are flat arrays of (t, value, key type) triplets, PoE spline key types: L Linear, F Flat, S Smooth
+## (evaluated by poe_curve() in the process shader and _curve() here). Up to 8 keys.
+const L := 0
+const F := 1
+const S := 2
+const SPLASH_STRETCH_ARRIVE := [0.0, 1.13068, L, 0.166667, 1.25242, L, 0.333333, 1.35677, L, 0.5, 1.44372, L,
+	0.666667, 1.53068, L, 0.833333, 1.58285, L, 1.0, 1.61764, L]
+const SPLASH_STRETCH_DRIPS := [0.0, 0.678261, L, 0.166667, 0.8, L, 0.333333, 0.904348, L, 0.5, 0.991304, L,
+	0.666667, 1.07826, L, 0.833333, 1.13043, L, 1.0, 1.16522, L]
+const SPLASH_SCALE := [0.0, 0.0, L, 0.189076, 35.1538, S, 1.0, 66.1719, S]
+const FADE_SS := [0.0, 1.0, S, 1.0, 0.0, S]
+const FADE_LS := [0.0, 1.0, L, 1.0, 0.0, S]
+const CIRC_SCALE := [0.0, 55.0, L, 1.0, 147.0, S]
+const CIRC_STRETCH := [0.0, 1.0, S, 1.0, 1.55, L]
+const DROPLET_SCALE := [0.0, 0.0, L, 0.193277, 0.174773, S, 1.0, 0.0, L]
+const ONE := [0.0, 1.0, L]
+const ZERO := [0.0, 0.0, L]
 
-## water_travel_arrive.pet (group travel_group: ball centre -> root).
+## Emitter table fields (PoE .pet field in brackets; dump: hydro_dump/pets.txt):
+##   mat / mesh: lab draw material and mesh for [material] / [mesh_filename] ("quad" = no mesh, a sprite).
+##   facing: process-shader graph from [facing_type] + mesh + [rotation_lock_type]: 0 FaceCamera, 1 FaceCamera with
+##     Velocity lock, 2 XYLock sprite, 3 XZLock sprite, 4 mesh_xy / mesh_xz, 5 mesh_xy_velocity.
+##   lock: [rotation_lock_type] 0 Random, 1 Velocity, 2 FixedLocal.  shape: 0 Point, 1 Sphere, 2 Line, 3 Circle.
+##   bones: the .ao bone group.  cone: [scatter_cone_size].  pps / max_em / infinite: [particles_per_second],
+##   [max_emitter_duration], [is_infinite].  life / life_var: [lifetime] + variance.
+##   vel / vel_up / acc / scale / stretch / alpha: curves of [velocity_along], [velocity_up], [up_acceleration],
+##   [scale], [stretch], [colour] alpha; var = their variances in that order.  rot_var: [rotation_speed] variance
+##   (curve 0).  emit_scale / emit_alpha: [emit_scale], [emit_colour] alpha.  flip_x / flip_y / flip_mode
+##   (0 none given = flip.txt, 1 Mirror_Old, 2 Rotate).  ero / ero_max: [rotation_offset(_max)] degrees;
+##   mro_min / mro_max: [instance_rotation_offset_min/max] degrees; mpo_min / mpo_max:
+##   [instance_position_offset_min/max]; epo_min / epo_max: [position_offset_min/max]; poff: [particle_offset].
+## UNSETTLED (in the data, semantics not decoded, so not applied): emit_interval, scale_interval_durations,
+## scale_duration_to_parent / scale_particle_duration, anim_speed_scale_on_death, update_speed_threshold (would
+## be x max(1, |emitter velocity| / 300) = 1 here: the emitters that have it start once the orb is static).
+
+## water_travel_arrive.pet (group travel_group: jntBnd_geo_waterball -> root).
 const ARRIVE := [
-	{"mat": "splash_blend", "mesh": "quad", "face": 0, "rot": 0, "shape": 2, "cone": PI, "burst": 10,
-		"life": 1.5, "life_var": 0.25, "vel": [0.0, 0.434782, 0], "acc": [0.0, -199.157, 1, 1.0, -506.23, 0],
-		"scale": SPLASH_SCALE, "stretch": SPLASH_STRETCH_ARRIVE, "alpha": FADE_SMOOTH,
-		"var": Vector4(0.26087, 80.0, 15.0, 0.0869565), "emit_scale": 2.0, "spin": 0.26087},
-	{"mat": "splash_blend", "mesh": "quad", "face": 0, "rot": 1, "shape": 0, "cone": 0.494362, "burst": 7,
-		"life": 1.5, "life_var": 0.25, "vel": [0.0, 154.116, 0, 1.0, 0.99998, 1], "acc": ZERO,
-		"scale": [0.0, 26.1537, 0, 1.0, 66.1719, 1],
-		"stretch": [0.0, 1.13068, 0, 0.166667, 1.25242, 0, 0.333333, 1.35677, 0, 0.5, 1.44372, 0,
-			0.789916, 1.21905, 1, 1.0, 0.561905, 1],
-		"alpha": FADE_SMOOTH, "var": Vector4(0.1, 0.0, 15.0, 0.25), "emit_scale": 2.0, "spin": 0.26087},
-	{"mat": "circ", "mesh": "plane", "face": 2, "rot": 0, "shape": 0, "cone": PI, "burst": 3,
-		"life": 1.0, "life_var": 0.25, "vel": ZERO, "acc": ZERO, "scale": CIRC_SCALE, "stretch": ONE,
-		"alpha": FADE_LIN_SMOOTH, "var": Vector4(0.0, 0.0, 1.5, 0.104348), "emit_scale": 2.5, "spin": 0.01},
-	{"mat": "shimmer", "mesh": "sphere", "face": 2, "rot": 1, "shape": 0, "cone": 0.0, "burst": 1,
-		"life": 0.35, "life_var": 0.0, "vel": [0.0, 0.01, 0], "acc": ZERO,
-		"scale": [0.0, 0.714286, 0, 1.0, 1.71429, 1], "stretch": ONE,
-		"alpha": [0.0, 1.0, 0, 0.245192, 0.231183, 1, 1.0, 0.0, 1], "var": Vector4.ZERO, "emit_scale": 1.0,
-		"mesh_particle": true},
+	# PoE: LineEmitter, emit_interval "1 0 0.225 0 1" + scale_interval_durations 1 UNSETTLED (not applied).
+	{"mat": "splash_blend", "mesh": "quad", "facing": 0, "lock": 0, "shape": 2, "bones": "travel", "cone": PI,
+		"pps": 9746.61, "max_em": 0.001, "life": 1.5, "life_var": 0.25, "vel": [0.0, 0.434782, L], "vel_up": ZERO,
+		"acc": [0.0, -199.157, S, 1.0, -506.23, L], "scale": SPLASH_SCALE, "stretch": SPLASH_STRETCH_ARRIVE,
+		"alpha": FADE_SS, "var": [0.26087, 0.0, 80.0, 15.0, 0.0869565, 0.0], "rot_var": 0.26087, "emit_scale": 2.0,
+		"flip_x": true, "flip_y": true},
+	{"mat": "splash_blend", "mesh": "quad", "facing": 1, "lock": 1, "shape": 0, "bones": "travel", "cone": 0.494362,
+		"pps": 7071.07, "max_em": 0.001, "life": 1.5, "life_var": 0.25, "vel": [0.0, 154.116, L, 1.0, 0.99998, S],
+		"vel_up": ZERO, "acc": ZERO, "scale": [0.0, 26.1537, L, 1.0, 66.1719, S],
+		"stretch": [0.0, 1.13068, L, 0.166667, 1.25242, L, 0.333333, 1.35677, L, 0.5, 1.44372, L,
+			0.789916, 1.21905, S, 1.0, 0.561905, S],
+		"alpha": FADE_SS, "var": [0.1, 0.0, 0.0, 15.0, 0.25, 0.0], "rot_var": 0.26087, "emit_scale": 2.0,
+		"flip_x": true, "flip_y": true, "poff": Vector2(0.2, 0.0)},
+	{"mat": "circ", "mesh": "quad", "facing": 2, "lock": 0, "shape": 0, "bones": "travel", "cone": PI,
+		"pps": 277.714, "max_em": 0.01, "life": 1.0, "life_var": 0.25, "vel": ZERO, "vel_up": ZERO, "acc": ZERO,
+		"scale": CIRC_SCALE, "stretch": ONE, "alpha": FADE_LS, "var": [0.0, 0.0, 0.0, 1.5, 0.104348, 0.0],
+		"rot_var": 0.01, "emit_scale": 2.5, "flip_x": true},
+	# PoE: no lock_mode line in this emitter (unlike the others); unlocked like the rest.
+	{"mat": "shimmer", "mesh": "sphere", "facing": 5, "lock": 1, "shape": 0, "bones": "travel", "cone": 0.0,
+		"pps": 10.0, "max_em": 0.1, "life": 0.35, "life_var": 0.0, "vel": [0.0, 0.0100002, L, 1.0, 0.00999832, L],
+		"vel_up": ZERO, "acc": ZERO, "scale": [0.0, 0.714286, L, 1.0, 1.71429, S], "stretch": ONE,
+		"alpha": [0.0, 1.0, L, 0.245192, 0.231183, S, 1.0, 0.0, S], "var": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+		"emit_scale": 1.0, "flip_mode": 2},
 ]
 
-## water_drips.pet (infinite from emerge; group core = sphere of 80 units round the ball centre).
+## water_drips.pet (infinite from emerge; group core = jntBnd_geo_waterball, aux_sphere_fx).
 const DRIPS := [
-	{"mat": "droplet", "mesh": "sphere", "face": 2, "rot": 1, "shape": 1, "radius": 80.0, "cone": 0.0,
-		"rate": 18.1274, "life": 1.25, "life_var": 0.05, "vel": [0.0, -5.09372, 0, 1.0, -2.59375, 1],
-		"acc": [0.0, 65.1953, 0], "scale": DROPLET_SCALE, "stretch": [0.0, 1.0, 0, 1.0, 1.5, 0],
-		"alpha": ONE, "var": Vector4(1.35, 1.5, 0.02, 0.04), "emit_scale": 0.215,
-		"off_min": Vector3(-25, -25, 0), "off_max": Vector3(25, 25, 0), "mesh_particle": true, "stretch_axis": 1, "spin": 5.0},
-	{"mat": "circ", "mesh": "quad", "face": 0, "rot": 0, "shape": 1, "radius": 80.0, "cone": PI,
-		"rate": 4.29688, "life": 1.0, "life_var": 0.25, "vel": ZERO, "acc": [0.0, 25.0, 1, 1.0, 25.0, 0],
-		"scale": CIRC_SCALE, "stretch": [0.0, 1.0, 1, 1.0, 1.55, 0], "alpha": FADE_LIN_SMOOTH,
-		"var": Vector4(0.0, 0.0, 1.5, 0.104348), "emit_scale": 0.7, "spin": 0.5},
-	{"mat": "splash_blend", "mesh": "quad", "face": 0, "rot": 0, "shape": 1, "radius": 80.0, "cone": PI,
-		"rate": 15.0476, "life": 1.5, "life_var": 0.25, "vel": [0.0, 0.434782, 0],
-		"acc": [0.0, 0.000244141, 1, 1.0, 80.0002, 0], "scale": SPLASH_SCALE, "stretch": SPLASH_STRETCH_DRIPS,
-		"alpha": FADE_SMOOTH, "var": Vector4(0.26087, 80.0, 25.0, 0.0869565), "emit_scale": 1.42969, "spin": 0.26087},
-	{"mat": "energy", "mesh": "dome", "face": 2, "rot": 2, "shape": 0, "cone": 0.0,
-		"rate": 2.42188, "life": 1.0, "life_var": 0.0, "vel": ZERO, "acc": ZERO,
-		"scale": [0.0, 1.25977, 0, 1.0, 1.40976, 1], "stretch": [0.0, 1.15, 1, 1.0, 1.25, 0],
-		"alpha": [0.0, 0.0, 0, 0.360662, 1.0, 1, 1.0, 0.0, 0], "var": Vector4(0.0, 0.0, 0.0, 0.2),
-		"emit_scale": 1.15, "emit_alpha": 0.607759, "off_min": Vector3(0, 0, 75), "off_max": Vector3(0, 0, 75),
-		"tilt_deg": 2.5, "mesh_particle": true, "stretch_axis": 1},
+	{"mat": "droplet", "mesh": "sphere", "facing": 5, "lock": 1, "shape": 1, "bones": "core", "cone": 0.0,
+		"pps": 18.1274, "max_em": 1.0, "infinite": true, "life": 1.25, "life_var": 0.05,
+		"vel": [0.0, -5.09372, L, 1.0, -2.59375, S], "vel_up": ZERO, "acc": [0.0, 65.1953, L, 1.0, 65.1953, L],
+		"scale": DROPLET_SCALE, "stretch": [0.0, 1.0, S, 1.0, 1.5, L], "alpha": ONE,
+		"var": [1.35, 0.0, 1.5, 0.02, 0.04, 0.0], "rot_var": 5.0, "emit_scale": 0.215,
+		"flip_x": true, "flip_y": true, "flip_mode": 1,
+		"mro_min": Vector3(-180, -180, -180), "mro_max": Vector3(180, 180, 180),
+		"mpo_min": Vector3(-25, -25, 0), "mpo_max": Vector3(25, 25, 0)},
+	# PoE: anim_speed_scale_on_death 2 UNSETTLED (not applied).
+	{"mat": "circ", "mesh": "quad", "facing": 0, "lock": 0, "shape": 1, "bones": "core", "cone": PI,
+		"pps": 4.29688, "max_em": 0.01, "infinite": true, "life": 1.0, "life_var": 0.25, "vel": ZERO, "vel_up": ZERO,
+		"acc": [0.0, 25.0, S, 1.0, 25.0, L], "scale": CIRC_SCALE, "stretch": CIRC_STRETCH, "alpha": FADE_LS,
+		"var": [0.0, 0.0, 0.0, 1.5, 0.104348, 0.0], "rot_var": 0.5, "emit_scale": 0.7, "flip_x": true},
+	{"mat": "splash_blend", "mesh": "quad", "facing": 0, "lock": 0, "shape": 1, "bones": "core", "cone": PI,
+		"pps": 15.0476, "max_em": 0.01, "infinite": true, "life": 1.5, "life_var": 0.25,
+		"vel": [0.0, 0.434782, L], "vel_up": ZERO, "acc": [0.0, 0.000244141, S, 1.0, 80.0002, L],
+		"scale": SPLASH_SCALE, "stretch": SPLASH_STRETCH_DRIPS, "alpha": FADE_SS,
+		"var": [0.26087, 0.0, 80.0, 25.0, 0.0869565, 0.0], "rot_var": 0.26087, "emit_scale": 1.42969,
+		"flip_x": true, "flip_y": true},
+	{"mat": "energy", "mesh": "dome", "facing": 4, "lock": 2, "shape": 0, "bones": "core", "cone": 0.0,
+		"pps": 2.42188, "max_em": 1.0, "infinite": true, "life": 1.0, "life_var": 0.0, "vel": ZERO, "vel_up": ZERO,
+		"acc": ZERO, "scale": [0.0, 1.25977, L, 1.0, 1.40976, S], "stretch": [0.0, 1.15, S, 1.0, 1.25, L],
+		"alpha": [0.0, 0.0, L, 0.360662, 1.0, S, 1.0, 0.0, L], "var": [0.0, 0.0, 0.0, 0.0, 0.2, 0.0],
+		"emit_scale": 1.15, "emit_alpha": 0.607759, "flip_x": true, "flip_mode": 2,
+		"ero": Vector3(0, -179.999, 0), "ero_max": Vector3(0, 179.999, 0),
+		"mro_min": Vector3(-2.5, -2.5, -180), "mro_max": Vector3(2.5, 2.5, 180),
+		"mpo_min": Vector3(0, 0, 75), "mpo_max": Vector3(0, 0, 75)},
 ]
 
-## water_drips_emerge.pet (1 s from emerge, group core).
+## water_drips_emerge.pet (max_emitter_duration 1 from emerge, group core).
 const EMERGE := [
-	{"mat": "droplet", "mesh": "sphere", "face": 2, "rot": 1, "shape": 1, "radius": 80.0, "cone": 0.0,
-		"rate": 18.1274, "life": 1.0, "life_var": 0.05, "vel": [0.0, -5.09372, 0, 1.0, -2.59375, 1],
-		"acc": [0.0, -501.5, 1, 1.0, -500.0, 0], "scale": DROPLET_SCALE, "stretch": [0.0, 1.0, 1, 1.0, 1.5, 0],
-		"alpha": ONE, "var": Vector4(1.35, 1.5, 0.02, 0.04), "emit_scale": 0.215,
-		"off_min": Vector3(-25, -25, 0), "off_max": Vector3(25, 25, 0), "mesh_particle": true, "stretch_axis": 1, "spin": 5.0},
-	{"mat": "circ", "mesh": "quad", "face": 0, "rot": 0, "shape": 1, "radius": 80.0, "cone": PI,
-		"rate": 18.6667, "life": 1.0, "life_var": 0.25, "vel": ZERO, "acc": [0.0, -65.3571, 1, 1.0, -250.0, 1],
-		"scale": CIRC_SCALE, "stretch": [0.0, 1.0, 1, 1.0, 1.55, 0], "alpha": FADE_LIN_SMOOTH,
-		"var": Vector4(0.0, 0.0, 1.5, 0.104348), "emit_scale": 0.7, "spin": 0.5},
-	{"mat": "splash_blend", "mesh": "quad", "face": 0, "rot": 0, "shape": 1, "radius": 80.0, "cone": PI,
-		"rate": 41.6571, "rate_end": 39.8571, "life": 1.5, "life_var": 0.25, "vel": [0.0, 0.434782, 0],
-		"acc": [0.0, -199.157, 1, 1.0, -506.23, 0], "scale": SPLASH_SCALE, "stretch": SPLASH_STRETCH_ARRIVE,
-		"alpha": FADE_SMOOTH, "var": Vector4(0.26087, 80.0, 15.0, 0.0869565), "emit_scale": 1.42969, "spin": 0.26087},
+	{"mat": "droplet", "mesh": "sphere", "facing": 5, "lock": 1, "shape": 1, "bones": "core", "cone": 0.0,
+		"pps": 18.1274, "max_em": 1.0, "life": 1.0, "life_var": 0.05,
+		"vel": [0.0, -5.09372, L, 1.0, -2.59375, S], "vel_up": ZERO, "acc": [0.0, -501.5, S, 1.0, -500.0, L],
+		"scale": DROPLET_SCALE, "stretch": [0.0, 1.0, S, 1.0, 1.5, L], "alpha": ONE,
+		"var": [1.35, 0.0, 1.5, 0.02, 0.04, 0.0], "rot_var": 5.0, "emit_scale": 0.215,
+		"flip_x": true, "flip_y": true, "flip_mode": 1,
+		"mro_min": Vector3(-180, -180, -180), "mro_max": Vector3(180, 180, 180),
+		"mpo_min": Vector3(-25, -25, 0), "mpo_max": Vector3(25, 25, 0)},
+	{"mat": "circ", "mesh": "quad", "facing": 0, "lock": 0, "shape": 1, "bones": "core", "cone": PI,
+		"pps": 18.6667, "max_em": 1.0, "life": 1.0, "life_var": 0.25, "vel": ZERO, "vel_up": ZERO,
+		"acc": [0.0, -65.3571, S, 1.0, -250.0, S], "scale": CIRC_SCALE, "stretch": CIRC_STRETCH, "alpha": FADE_LS,
+		"var": [0.0, 0.0, 0.0, 1.5, 0.104348, 0.0], "rot_var": 0.5, "emit_scale": 0.7, "flip_x": true},
+	# PoE: particles_per_second [0: 41.6571 L, 1: 39.8571 L] over the emitter phase (amount_ratio in _events).
+	{"mat": "splash_blend", "mesh": "quad", "facing": 0, "lock": 0, "shape": 1, "bones": "core", "cone": PI,
+		"pps": 41.6571, "pps_end": 39.8571, "max_em": 1.0, "life": 1.5, "life_var": 0.25, "vel": [0.0, 0.434782, L], "vel_up": ZERO,
+		"acc": [0.0, -199.157, S, 1.0, -506.23, L], "scale": SPLASH_SCALE, "stretch": SPLASH_STRETCH_ARRIVE,
+		"alpha": FADE_SS, "var": [0.26087, 0.0, 80.0, 15.0, 0.0869565, 0.0], "rot_var": 0.26087,
+		"emit_scale": 1.42969, "flip_x": true, "flip_y": true},
 ]
 
-## exposure_marker.pet (hydro_grd, infinite from fadein; flat on the ground, tessellated 200-unit sprite).
+## exposure_marker.pet (hydro_grd group line = aux_mid -> aux_line, infinite from fadein; tessellated sprite mesh).
+## UNSETTLED: rotation_offset -90 0 0 through mesh_xy (F . Rx . F before the mesh) would stand the flat
+## fx_particleSpriteTesselated (z = 0 in the .fmt) on edge; the ring material measures world xy distance, which
+## needs it flat. The value is kept in the table but MARKER_APPLY_ROTATION_OFFSET leaves it off (INFERRED).
+const MARKER_APPLY_ROTATION_OFFSET := false
 const MARKER := [
-	{"mat": "marker", "mesh": "tess", "face": 2, "rot": 2, "shape": 0, "cone": 0.0, "rate": 4.57143,
-		"life": 1.0, "life_var": 0.0, "vel": ZERO, "acc": ZERO,
-		"scale": [0.0, 0.0, 1, 0.0378151, 8.0, 1, 1.0, 12.7, 1], "stretch": ONE,
-		"alpha": [0.0, 0.0, 0, 0.591346, 0.607527, 1, 1.0, 0.0, 1], "var": Vector4.ZERO, "emit_scale": 0.18,
-		"mesh_particle": true},
+	{"mat": "marker", "mesh": "tess", "facing": 4, "lock": 2, "shape": 0, "bones": "line", "cone": 1.0,
+		"pps": 4.57143, "max_em": 0.01, "infinite": true, "life": 1.0, "life_var": 0.0, "vel": ZERO, "vel_up": ZERO,
+		"acc": ZERO, "scale": [0.0, 0.0, S, 0.0378151, 8.0, S, 1.0, 12.7, S], "stretch": [0.0, 1.0, L, 1.0, 1.0, L],
+		"alpha": [0.0, 0.0, L, 0.591346, 0.607527, S, 1.0, 0.0, S], "var": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+		"emit_scale": 0.18, "flip_mode": 1, "ero": Vector3(-90, 0, 0), "ero_max": Vector3(-90, 0, 0),
+		"mro_min": Vector3(0, 0, -180), "mro_max": Vector3(0, 0, 180)},
 ]
 
-## water_nova.pet (group nova at the root, on the ground).
+## water_nova.pet (group nova = root -> aux_line, two bones).
 const NOVA := [
-	{"mat": "shimmer", "mesh": "sphere", "face": 2, "rot": 1, "shape": 0, "cone": 0.0, "burst": 1,
-		"life": 1.0, "life_var": 0.0, "vel": ZERO, "acc": ZERO,
-		"scale": [0.0, 0.0, 0, 0.1, 3.0, 0, 1.0, 4.09524, 1], "stretch": [0.0, 0.0952381, 0],
-		"alpha": [0.0, 0.5, 1, 0.0913462, 0.104839, 0, 1.0, 0.0, 1], "var": Vector4(0.01, 0.0, 0.0, 0.0),
-		"emit_scale": 1.0, "mesh_particle": true, "stretch_axis": 1},
-	{"mat": "nova_ring", "mesh": "plane", "face": 2, "rot": 0, "shape": 0, "cone": 0.0, "burst": 1,
-		"life": 0.6, "life_var": 0.0, "vel": ZERO, "acc": ZERO,
-		"scale": [0.0, 215.0, 0, 0.105042, 645.0, 0, 1.0, 801.933, 1], "stretch": ONE,
-		"alpha": [0.0, 1.0, 0, 1.0, 0.0, 1], "var": Vector4.ZERO, "emit_scale": 1.0},
-	{"mat": "splash_blend", "mesh": "plane", "face": 2, "rot": 0, "shape": 0, "cone": PI, "burst": 1,
-		"life": 0.65, "life_var": 0.25, "vel": [0.0, 0.434782, 0], "acc": [0.0, 0.000244141, 1, 1.0, -491.367, 0],
-		"scale": [0.0, 0.0, 0, 0.163866, 46.6354, 1, 1.0, 66.1719, 1], "stretch": ONE,
-		"alpha": [0.0, 1.0, 0, 1.0, 0.0, 1], "var": Vector4(0.26087, 80.0, 1.89, 0.05), "emit_scale": 5.49048, "spin": 0.26087},
+	{"mat": "shimmer", "mesh": "sphere", "facing": 5, "lock": 1, "shape": 0, "bones": "nova", "cone": 0.0,
+		"pps": 10.0, "max_em": 0.1, "life": 1.0, "life_var": 0.0, "vel": ZERO, "vel_up": ZERO, "acc": ZERO,
+		"scale": [0.0, 0.0, L, 0.1, 3.0, L, 1.0, 4.09524, S], "stretch": [0.0, 0.0952381, L],
+		"alpha": [0.0, 0.5, S, 0.0913462, 0.104839, L, 1.0, 0.0, S], "var": [0.01, 0.0, 0.0, 0.0, 0.0, 0.0],
+		"emit_scale": 1.0, "flip_mode": 2, "mro_min": Vector3(0, 0, -180), "mro_max": Vector3(0, 0, 180)},
+	{"mat": "nova_ring", "mesh": "quad", "facing": 2, "lock": 0, "shape": 0, "bones": "nova", "cone": 0.0,
+		"pps": 10.0, "max_em": 0.1, "life": 0.6, "life_var": 0.0, "vel": ZERO, "vel_up": ZERO, "acc": ZERO,
+		"scale": [0.0, 215.0, L, 0.105042, 645.0, L, 1.0, 801.933, S], "stretch": ONE, "alpha": FADE_LS,
+		"var": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "emit_scale": 1.0, "flip_x": true, "flip_y": true},
+	{"mat": "splash_blend", "mesh": "quad", "facing": 2, "lock": 0, "shape": 0, "bones": "nova", "cone": PI,
+		"pps": 14.2857, "max_em": 0.01, "life": 0.65, "life_var": 0.25, "vel": [0.0, 0.434782, L], "vel_up": ZERO,
+		"acc": [0.0, 0.000244141, S, 1.0, -491.367, L], "scale": [0.0, 0.0, L, 0.163866, 46.6354, S, 1.0, 66.1719, S],
+		"stretch": ONE, "alpha": FADE_LS, "var": [0.26087, 0.0, 80.0, 1.89, 0.05, 0.0], "rot_var": 0.26087,
+		"emit_scale": 5.49048, "flip_x": true, "flip_y": true},
 ]
 
-## water_nova_circle.pet (group circle: aux_midcircle on the ground, radius 35 units from aux_circle1/2).
+## water_nova_circle.pet (group circle = aux_circle1, aux_midcircle, aux_circle2).
 const NOVA_CIRCLE := [
-	{"mat": "circ", "mesh": "plane", "face": 2, "rot": 0, "shape": 3, "radius": 35.0, "cone": 0.0, "burst": 12,
-		"life": 0.5, "life_var": 0.25, "vel": [0.0, 121.84, 0, 1.0, 121.84, 1], "acc": ZERO,
-		"scale": CIRC_SCALE, "stretch": ONE, "alpha": FADE_LIN_SMOOTH, "var": Vector4(0.0, 0.0, 1.5, 0.0),
-		"emit_scale": 0.832487, "spin": 0.5},
-	{"mat": "splash_add", "mesh": "quad", "face": 0, "rot": 0, "shape": 3, "radius": 35.0, "cone": 0.0,
-		"burst": 22, "life": 1.5, "life_var": 0.25, "vel": [0.0, 851.0, 1, 0.172269, 228.261, 1, 1.0, 0.000160694, 1],
-		"acc": [0.0, -65.3571, 1, 1.0, -250.0, 1], "scale": CIRC_SCALE, "stretch": [0.0, 1.0, 1, 1.0, 1.55, 0],
-		"alpha": FADE_LIN_SMOOTH, "var": Vector4(32.31, 0.0, 1.5, 0.104348), "emit_scale": 0.923858, "spin": 0.5},
+	{"mat": "circ", "mesh": "quad", "facing": 2, "lock": 0, "shape": 3, "bones": "circle", "cone": 0.0,
+		"pps": 1244.0, "max_em": 0.01, "life": 0.5, "life_var": 0.25, "vel": [0.0, 121.84, L, 1.0, 121.84, S],
+		"vel_up": ZERO, "acc": ZERO, "scale": CIRC_SCALE, "stretch": ONE, "alpha": FADE_LS,
+		"var": [0.0, 0.0, 0.0, 1.5, 0.0, 0.0], "rot_var": 0.5, "emit_scale": 0.832487, "flip_x": true},
+	{"mat": "splash_add", "mesh": "quad", "facing": 0, "lock": 0, "shape": 3, "bones": "circle", "cone": 0.0,
+		"pps": 2157.36, "max_em": 0.01, "life": 1.5, "life_var": 0.25,
+		"vel": [0.0, 851.0, S, 0.172269, 228.261, S, 1.0, 0.000160694, S], "vel_up": ZERO,
+		"acc": [0.0, -65.3571, S, 1.0, -250.0, S], "scale": CIRC_SCALE, "stretch": CIRC_STRETCH, "alpha": FADE_LS,
+		"var": [32.31, 0.0, 0.0, 1.5, 0.104348, 0.0], "rot_var": 0.5, "emit_scale": 0.923858, "flip_x": true},
 ]
+
+## DATA ONLY (not in the lab timeline; no cold_wisp / impact_dir material or fx_cyl01 mesh in the lab):
+## water_wave_impact.ao (scale 0.4): water_nova_impact.pet on group box (AxisAlignedBoxEmitter, aux_box_01..03)
+## and water_wave_impact.pet on group impact (root, aux_circle2).
+const NOVA_IMPACT := [
+	{"mat": "circ", "mesh": "quad", "facing": 0, "lock": 0, "shape": -1, "bones": "box", "cone": 0.143525,
+		"pps": 345.781, "max_em": 0.01, "life": 1.0, "life_var": 0.25, "vel": [0.0, 342.8, L, 1.0, -37.9571, S],
+		"vel_up": ZERO, "acc": [0.0, -258.883, S, 1.0, -502.538, L], "scale": [0.0, 95.075, L, 1.0, 147.0, S],
+		"stretch": CIRC_STRETCH, "alpha": FADE_LS, "var": [45.0, 0.0, 194.16, 22.66, 0.104348, 0.0],
+		"rot_var": 0.5, "flip_x": true, "scale_duration_to_parent": 1},
+	{"mat": "splash_blend", "mesh": "quad", "facing": 0, "lock": 0, "shape": -1, "bones": "box", "cone": 0.239208,
+		"pps": 710.255, "max_em": 0.01, "life": 1.5, "life_var": 0.25, "vel": [0.0, 233.503, L, 1.0, 101.523, S],
+		"vel_up": ZERO, "acc": [0.0, -269.746, S, 1.0, -977.563, L], "scale": SPLASH_SCALE,
+		"stretch": SPLASH_STRETCH_DRIPS, "alpha": FADE_SS, "var": [0.26087, 0.0, 147.57, 25.0, 0.0869565, 0.0],
+		"rot_var": 0.26087, "emit_scale": 2.0, "flip_x": true, "flip_y": true, "scale_duration_to_parent": 1},
+	{"mat": "cold_wisp", "mesh": "quad", "facing": 1, "lock": 1, "shape": -1, "bones": "box", "cone": 0.0,
+		"pps": 972.0, "max_em": 0.01, "life": 1.0, "life_var": 0.25,
+		"vel": [0.0, 434.158, S, 0.155462, 154.586, S, 1.0, 66.2109, S], "vel_up": ZERO, "acc": ZERO,
+		"scale": [0.0, 37.812, L, 1.0, 73.8789, S], "stretch": [0.0, 0.0, L, 0.0756303, 1.25, L, 1.0, 1.4, S],
+		"alpha": FADE_LS, "colour_rgb": Color(1, 1, 1.3), "var": [15.0, 0.0, 0.0, 5.0, 0.05, 0.1], "emit_scale": 2.0,
+		"flip_x": true, "poff": Vector2(0.0, -0.15), "epo_min": Vector3(0, -50, 0), "epo_max": Vector3(0, -50, 0),
+		"anim_speed": 0.0},
+]
+const WAVE_IMPACT := [
+	{"mat": "splash_blend", "mesh": "quad", "facing": 0, "lock": 0, "shape": 0, "bones": "impact", "cone": 0.0,
+		"pps": 140.187, "max_em": 0.01, "life": 1.5, "life_var": 0.25, "vel": [0.0, -200.0, L, 1.0, -49.2474, S],
+		"vel_up": ZERO, "acc": [0.0, -269.746, S, 1.0, -122.176, L], "scale": SPLASH_SCALE,
+		"stretch": SPLASH_STRETCH_DRIPS, "alpha": FADE_SS, "var": [29.07, 0.0, 147.57, 7.4, 0.0869565, 0.0],
+		"rot_var": 0.26087, "emit_scale": 2.77157, "flip_x": true, "flip_y": true, "scale_duration_to_parent": 1},
+	{"mat": "impact_dir", "mesh": "fx_cyl01", "facing": 4, "lock": 2, "shape": 0, "bones": "impact", "cone": 0.0,
+		"pps": 616.647, "max_em": 0.01, "life": 0.7, "life_var": 0.25, "vel": ZERO, "vel_up": ZERO, "acc": ZERO,
+		"scale": [0.0, 0.4, L, 1.0, 0.465, S], "stretch": [0.0, 0.0, L, 1.0, 4.0, S],
+		"alpha": [0.0, 1.0, S, 0.259615, 0.306358, S, 1.0, 0.0, S], "var": [0.0, 0.0, 0.0, 0.05, 0.5, 0.0],
+		"emit_scale": 1.25, "flip_x": true, "flip_mode": 2, "ero": Vector3(180, 0, 0), "ero_max": Vector3(180, 0, 0),
+		"mro_min": Vector3(0, -180, 0), "mro_max": Vector3(0, 180, 0),
+		"mpo_min": Vector3(-25, 0, -25), "mpo_max": Vector3(25, 0, 25)},
+]
+
+## Bone groups (rig.ast bind pose; positions in PoE units relative to the emitter node, which sits on the
+## group's first bone or the object root). Travel-object groups (travel, core) are set per frame in _update_ball.
+const BONE_LINE := [Vector3(0, 0, 0), Vector3(0, 0, -26.38)]            # aux_mid (0,0,-6.5) -> aux_line (0,0,-32.88)
+const BONE_NOVA := [Vector3(0, 0, 0), Vector3(0, 0, -32.88)]            # root -> aux_line
+const BONE_CIRCLE := [Vector3(-35, 0, 0), Vector3(0, 0, 6.5), Vector3(0, -35, 0)]  # aux_circle1, aux_midcircle, aux_circle2
 
 ## water_trl.trl on main_trl (ball centre) during travel.
 const TRAIL_SEGMENT_UNITS := 30.0
 const TRAIL_SEGMENT_LIFE := 1.0
-const TRAIL_WIDTH := [0.0, 60.9137, 0, 1.0, 85.0254, 1]
-const TRAIL_ALPHA := [0.0, 1.0, 0, 1.0, 0.150289, 1]
+const TRAIL_WIDTH := [0.0, 60.9137, L, 1.0, 85.0254, S]     # PoE: water_trl.trl scale
+const TRAIL_ALPHA := [0.0, 1.0, S, 1.0, 0.150289, S]        # PoE: water_trl.trl color alpha (key 0 is Smooth)
 const TRAIL_EMIT_SCALE := 2.0
 const TRAIL_TEXTURE_STRETCH := 0.25
 
@@ -250,6 +340,7 @@ var _trail_on := false
 var _trail_dist := 0.0
 var _trail_last := Vector3.ZERO
 var _proc_shader: Shader
+var _proc_mats: Array[ShaderMaterial] = []   # every emitter's process material (camera uniforms per frame)
 var _meshes := {}
 
 
@@ -274,6 +365,7 @@ func advance(delta: float) -> void:
 	_update_ball()
 	_update_trail(delta)
 	_update_ground()
+	_update_camera()
 	if loop and clock >= CYCLE:
 		restart_cycle()
 
@@ -284,6 +376,19 @@ func restart_cycle() -> void:
 	_events(-1.0, 0.0)
 	_update_ball()
 	_update_ground()
+	_update_camera()
+
+
+## PoE CameraFacingBasis reads the camera position and up vector; the process shader gets them per frame.
+func _update_camera() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var pos := cam.global_position
+	var up := cam.global_basis.y
+	for pm: ShaderMaterial in _proc_mats:
+		pm.set_shader_parameter("cam_pos", pos)
+		pm.set_shader_parameter("cam_up", up)
 
 
 # ------------------------------------------------------------------ timeline
@@ -351,15 +456,15 @@ func _update_ball() -> void:
 	_ball_root.position = Vector3(0.0, -b[4], b[3]) * BALL_UNITS
 	_ball.visible = visible_now
 	_ball.scale = Vector3(b[0], b[2], b[1]) * RENDER_SCALE
-	# Core SphereEmitter radius = distance ball bone -> aux_sphere_fx (80 units in bone space) x bone scale.
+	# Group core = (jntBnd_geo_waterball, aux_sphere_fx): aux_sphere_fx sits 80 units along the ball bone's x, so
+	# it moves with the bone scale (SphereEmitter radius = |b1 - b0|).
 	for p: GPUParticles3D in _drips + _emerge:
-		var pm := p.process_material as ShaderMaterial
-		if int(pm.get_shader_parameter("shape")) == 1:
-			pm.set_shader_parameter("radius_m", SPHERE_FX_UNITS * float(b[0]) * BALL_UNITS)
-	# travel_group LineEmitter: ball centre -> object root.
+		(p.process_material as ShaderMaterial).set_shader_parameter("b1",
+			Vector3(SPHERE_FX_UNITS * float(b[0]) * BALL_UNITS, 0.0, 0.0))
+	# Group travel_group = (jntBnd_geo_waterball, root): ball centre -> object root on the ground.
 	for grp: Array in _arrive_sets:
 		for p: GPUParticles3D in grp:
-			(p.process_material as ShaderMaterial).set_shader_parameter("line_end", -_ball_root.position)
+			(p.process_material as ShaderMaterial).set_shader_parameter("b1", -_ball_root.position)
 
 
 ## Ball-bone pose at time t into a clip table (5 values per frame, linear between frames, last frame held).
@@ -436,20 +541,42 @@ func _draw_trail(head: Vector3) -> void:
 	_trail_mesh.surface_end()
 
 
-## Same evaluation as the process shader's curve(): a key's Smooth flag eases the segment into it.
+## PoE spline (same as poe_curve() in the process shader and siren_curve4k): key types L / F / S.
+## Flat: slope 0. Smooth: middle key (v_next - v_prev) / (t_next - t_prev), end key 0. Linear: unconstrained.
+## Segment with no constrained end: line; one: quadratic; both: cubic Hermite.
 static func _curve(c: Array, t: float) -> float:
 	var n := int(c.size() / 3.0)
-	if t <= c[0]:
+	if n == 1 or t <= c[0]:
 		return c[1]
-	for i in range(1, n):
-		var t1: float = c[i * 3]
-		if t <= t1:
-			var t0: float = c[i * 3 - 3]
-			var w := clampf((t - t0) / maxf(t1 - t0, 1e-5), 0.0, 1.0)
-			if c[i * 3 + 2] > 0:
-				w = w * w * (3.0 - 2.0 * w)
-			return lerpf(c[i * 3 - 2], c[i * 3 + 1], w)
-	return c[n * 3 - 2]
+	if t >= c[n * 3 - 3]:
+		return c[n * 3 - 2]
+	var i := 0
+	for j in n - 1:
+		if t >= c[j * 3]:
+			i = j
+	var h := maxf(c[i * 3 + 3] - c[i * 3], 1e-5)
+	var u := clampf((t - c[i * 3]) / h, 0.0, 1.0)
+	var p0: float = c[i * 3 + 1]
+	var p1: float = c[i * 3 + 4]
+	var c0: bool = c[i * 3 + 2] > 0
+	var c1: bool = c[i * 3 + 5] > 0
+	var d0 := _key_slope(c, i, n) * h
+	var d1 := _key_slope(c, i + 1, n) * h
+	if not c0 and not c1:
+		return lerpf(p0, p1, u)
+	if c0 and not c1:
+		return p0 + d0 * u + (p1 - p0 - d0) * u * u
+	if c1 and not c0:
+		return p0 + (2.0 * (p1 - p0) - d1) * u + (d1 - (p1 - p0)) * u * u
+	var u2 := u * u
+	var u3 := u2 * u
+	return (2.0 * u3 - 3.0 * u2 + 1.0) * p0 + (u3 - 2.0 * u2 + u) * d0 + (-2.0 * u3 + 3.0 * u2) * p1 + (u3 - u2) * d1
+
+
+static func _key_slope(c: Array, i: int, n: int) -> float:
+	if int(c[i * 3 + 2]) == S and i > 0 and i < n - 1:
+		return (c[i * 3 + 4] - c[i * 3 - 2]) / maxf(c[i * 3 + 3] - c[i * 3 - 3], 1e-5)
+	return 0.0
 
 
 # ------------------------------------------------------------------ build
@@ -566,7 +693,7 @@ func _build() -> void:
 	add_child(ground_fx)
 	_marker = _typed(_emitters(MARKER, ground_fx, 1.0, "Marker"))
 	var nova_fx := Node3D.new()
-	nova_fx.position = Vector3(0.0, 0.02, 0.0)
+	nova_fx.position = Vector3(0.0, 0.02, 0.0)   # NOT IN SOURCE: 2 cm lift against z-fighting (root is at 0)
 	add_child(nova_fx)
 	for i in 2:
 		var pulse: Array = _emitters(NOVA, nova_fx, 1.0, "Nova%d" % i)
@@ -581,7 +708,8 @@ func _build() -> void:
 	trail.custom_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
 	add_child(trail)
 	_trail_mat = _mat(SH + "hs_trail.gdshader", {"clr_tex": "trail_clr", "nrm_tex": "trail_nrm",
-		"cells": "cellnoise", "grit": "perlin", "flow_tex": "turbulent_flow", "muddle": "muddle"})
+		"cells": "cellnoise", "grit": "perlin", "flow_tex": "turbulent_flow", "muddle": "muddle", "caustic": "noise_caustic"})
+	# NOT IN SOURCE: detail_nrm (blood_normal) has no lab bake yet; left unbound = flat.
 	_trail_mat.render_priority = PRIO_ADD
 
 
@@ -654,6 +782,21 @@ func _draw_mat(kind: String, face: int) -> ShaderMaterial:
 	return m
 
 
+## PoE .ao bone groups as emitter-local Godot positions ("travel" / "core" b1 is set per frame in _update_ball).
+static func _bones(group: String, unit_m: float) -> Array:
+	match group:
+		"line":
+			return [_poe_vec(BONE_LINE[0], unit_m), _poe_vec(BONE_LINE[1], unit_m)]
+		"nova":
+			return [_poe_vec(BONE_NOVA[0], unit_m), _poe_vec(BONE_NOVA[1], unit_m)]
+		"circle":
+			return [_poe_vec(BONE_CIRCLE[0], unit_m), _poe_vec(BONE_CIRCLE[1], unit_m), _poe_vec(BONE_CIRCLE[2], unit_m)]
+		"travel":
+			return [Vector3.ZERO, Vector3(0.0, -1.2, 0.0)]
+		_:  # core
+			return [Vector3.ZERO, Vector3(SPHERE_FX_UNITS * 0.7 * unit_m, 0.0, 0.0)]
+
+
 ## PoE offsets are (x, y, z) with z pointing down; Godot is (x, up, z).
 static func _poe_vec(v: Vector3, unit_m: float) -> Vector3:
 	return Vector3(v.x, -v.z, v.y) * unit_m
@@ -672,6 +815,8 @@ func _emitters(table: Array, parent: Node3D, render_scale: float, tag: String) -
 
 
 func _emitter(d: Dictionary, render_scale: float) -> GPUParticles3D:
+	# INFERRED: bone positions (and so particle positions and sizes) are scaled by the object's render scale
+	# (0.8 on hydro_bomb_travel); is_locked_to_bone is 0 for every emitter here, so particles live in world space.
 	var unit_m := 0.01 * render_scale
 	var life: float = d["life"]
 	var life_var: float = d.get("life_var", 0.0)
@@ -683,57 +828,77 @@ func _emitter(d: Dictionary, render_scale: float) -> GPUParticles3D:
 	p.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 14, 24))
-	if d.has("burst"):
-		# Burst: particles_per_second x max_emitter_duration, rounded (at least 1).
-		p.amount = int(d["burst"])
+	var pps: float = d["pps"]
+	var max_em: float = d["max_em"]
+	p.emitting = false
+	if not d.get("infinite", false) and max_em < 0.1:
+		# Burst: the emitter runs max_emitter_duration (0.001 / 0.01 s) at particles_per_second, so it spawns
+		# ceil(pps x duration) at once. INFERRED: ceil (a partial particle still spawns).
+		p.amount = maxi(1, ceili(pps * max_em))
 		p.one_shot = true
 		p.explosiveness = 1.0
-		p.emitting = false
 	else:
-		var rate: float = maxf(d["rate"], d.get("rate_end", 0.0))
-		p.amount = maxi(1, int(round(rate * p.lifetime)))
+		# Continuous (is_infinite, or emerge's 1 s window, stopped in _events): pool = rate x longest life.
+		var rate: float = maxf(pps, d.get("pps_end", 0.0))
+		p.amount = maxi(1, ceili(rate * p.lifetime))
 		p.one_shot = false
 		p.explosiveness = 0.0
-		p.emitting = false
-	var face: int = d["face"]
 	var pm := ShaderMaterial.new()
 	pm.shader = _proc_shader
 	var ck := PackedVector3Array()
-	ck.resize(40)
-	var cn := PackedInt32Array([0, 0, 0, 0, 0])
-	var curves := [d["vel"], d["acc"], d["scale"], d["stretch"], d["alpha"]]
-	for c in 5:
+	ck.resize(48)
+	var cn := PackedInt32Array([0, 0, 0, 0, 0, 0])
+	var curves := [d["vel"], d["vel_up"], d["acc"], d["scale"], d["stretch"], d["alpha"]]
+	for c in 6:
 		var arr: Array = curves[c]
 		var n := int(arr.size() / 3.0)
+		assert(n <= 8)
 		cn[c] = n
 		for k in n:
 			ck[c * 8 + k] = Vector3(arr[k * 3], arr[k * 3 + 1], arr[k * 3 + 2])
 	pm.set_shader_parameter("ck", ck)
 	pm.set_shader_parameter("cn", cn)
+	pm.set_shader_parameter("cvar", PackedFloat32Array(d["var"]))
 	pm.set_shader_parameter("shape", int(d["shape"]))
-	pm.set_shader_parameter("radius_m", float(d.get("radius", 0.0)) * unit_m)
-	# LineEmitter on travel_group: from the ball centre down to the root on the ground.
-	pm.set_shader_parameter("line_end", Vector3(0.0, -1.2, 0.0))  # set per frame in _update_ball
-	pm.set_shader_parameter("axis", Vector3.UP)
-	pm.set_shader_parameter("cone", float(d.get("cone", 0.0)))
-	pm.set_shader_parameter("offset_min", _poe_vec(d.get("off_min", Vector3.ZERO), unit_m))
-	pm.set_shader_parameter("offset_max", _poe_vec(d.get("off_max", Vector3.ZERO), unit_m))
+	var bones := _bones(d["bones"], unit_m)
+	pm.set_shader_parameter("bone_count", bones.size())
+	pm.set_shader_parameter("b0", bones[0])
+	pm.set_shader_parameter("b1", bones[1])
+	pm.set_shader_parameter("b2", bones[2] if bones.size() > 2 else Vector3.ZERO)
+	pm.set_shader_parameter("cone", float(d["cone"]))
 	pm.set_shader_parameter("unit_m", unit_m)
 	pm.set_shader_parameter("life", life)
 	pm.set_shader_parameter("life_var", life_var)
 	pm.set_shader_parameter("emit_scale", float(d.get("emit_scale", 1.0)))
-	pm.set_shader_parameter("emit_alpha", float(d.get("emit_alpha", 1.0)))
-	pm.set_shader_parameter("var4", d.get("var", Vector4.ZERO))
-	pm.set_shader_parameter("face", face)
-	pm.set_shader_parameter("rot_lock", int(d["rot"]))
-	pm.set_shader_parameter("stretch_axis", int(d.get("stretch_axis", 0)))
-	pm.set_shader_parameter("mesh_particle", bool(d.get("mesh_particle", false)))
-	pm.set_shader_parameter("tilt_rad", deg_to_rad(float(d.get("tilt_deg", 0.0))))
-	pm.set_shader_parameter("random_yaw", int(d["rot"]) != 1)
-	pm.set_shader_parameter("spin_var", float(d.get("spin", 0.0)))
+	pm.set_shader_parameter("emit_colour", Color(1, 1, 1, float(d.get("emit_alpha", 1.0))))
+	pm.set_shader_parameter("colour_rgb", d.get("colour_rgb", Color(1, 1, 1)))
+	pm.set_shader_parameter("rot_speed", 0.0)   # PoE: rotation_speed curve is 0 in every emitter here
+	pm.set_shader_parameter("rot_var", float(d.get("rot_var", 0.0)))
+	pm.set_shader_parameter("rot_dir", 0)       # PoE: rotation_direction 0 everywhere
+	pm.set_shader_parameter("lock", int(d["lock"]))
+	pm.set_shader_parameter("facing", int(d["facing"]))
+	pm.set_shader_parameter("flip_x", bool(d.get("flip_x", false)))
+	pm.set_shader_parameter("flip_y", bool(d.get("flip_y", false)))
+	pm.set_shader_parameter("flip_mode", int(d.get("flip_mode", 0)))
+	pm.set_shader_parameter("particle_offset", d.get("poff", Vector2.ZERO))
+	# INFERRED: the .pet rotation offsets are degrees (values like 179.999 / -90), converted here.
+	var ero_on: bool = d["mat"] != "marker" or MARKER_APPLY_ROTATION_OFFSET
+	var ero: Vector3 = d.get("ero", Vector3.ZERO) if ero_on else Vector3.ZERO
+	var ero_max: Vector3 = d.get("ero_max", ero) if ero_on else Vector3.ZERO
+	pm.set_shader_parameter("ero_min", ero * PI / 180.0)
+	pm.set_shader_parameter("ero_max", ero_max * PI / 180.0)
+	pm.set_shader_parameter("mro_min", d.get("mro_min", Vector3.ZERO) * PI / 180.0)
+	pm.set_shader_parameter("mro_max", d.get("mro_max", Vector3.ZERO) * PI / 180.0)
+	pm.set_shader_parameter("epo_min", d.get("epo_min", Vector3.ZERO))
+	pm.set_shader_parameter("epo_max", d.get("epo_max", Vector3.ZERO))
+	pm.set_shader_parameter("mpo_min", d.get("mpo_min", Vector3.ZERO))
+	pm.set_shader_parameter("mpo_max", d.get("mpo_max", Vector3.ZERO))
 	p.process_material = pm
+	_proc_mats.append(pm)
 	p.draw_pass_1 = _meshes[d["mesh"]]
-	p.material_override = _draw_mat(d["mat"], face)
+	# The process shader writes the full particle matrix (sprites included), so every draw shader takes the
+	# MODELVIEW path of pet_vertex (face != 0).
+	p.material_override = _draw_mat(d["mat"], 1)
 	return p
 
 

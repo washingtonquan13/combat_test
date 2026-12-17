@@ -1,13 +1,15 @@
-// caustics.mat: BasicColour caustics + Shimmer (screen distortion), lighting off.
-// The engine's Shimmer pass offsets the scene by (rg - 0.5) x alpha; the strength is not in the data,
-// so `strength` here is a chosen value (approximation).
+// Art/particles/distortion/caustics.mat: BasicColour caustics (srgb FALSE) + Shimmer. No AddVertexColour.
+// PoE: BasicColour (Texturing_Init) albedo = tex(uv) x vertex colour (1, 1, 1, alpha curve).
+// PoE: Shimmer (Texturing): v = RGBToTbn(albedo.xy) x albedo.w = (2 x albedo.xy - 1) x albedo.w, written to the
+// shimmer buffer; the post pass then reads the frame at screen_pos + v x 0.05 (siren notes, PP:331).
+// INFERRED: no separate shimmer buffer in this lab; the sprite redraws the screen copy at the shifted position
+// with ALPHA 1, which matches the post shift wherever this sprite is the only distortion on the pixel.
 shader_type spatial;
 render_mode skip_vertex_transform, unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 #include "res://tools/water_lab/hydrosphere/pet_sprite.gdshaderinc"
 
-uniform sampler2D tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex : filter_linear_mipmap, repeat_enable;   // PoE: caustics.dds, srgb false
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float strength = 0.06;
 
 varying float v_alpha;
 
@@ -17,9 +19,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(tex, UV * vec2(2.0, 1.0));
-	float rim = clamp(dot(NORMAL, normalize(-VERTEX)), 0.0, 1.0);
-	vec2 off = (c.rg - 0.5) * 2.0 * v_alpha * c.a * strength * rim;
-	ALBEDO = textureLod(screen_tex, SCREEN_UV + off, 0.0).rgb;
-	ALPHA = clamp(v_alpha * 4.0, 0.0, 1.0) * smoothstep(0.0, 0.3, rim);
+	vec4 albedo = texture(tex, UV) * vec4(1.0, 1.0, 1.0, v_alpha);
+	vec2 v = (2.0 * albedo.xy - 1.0) * albedo.w;
+	// PoE: post: screen_pos += v x 0.05; LinearClamp LOD 0.
+	ALBEDO = textureLod(screen_tex, SCREEN_UV + v * 0.05, 0.0).rgb;
+	ALPHA = 1.0;
 }

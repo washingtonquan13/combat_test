@@ -1,9 +1,12 @@
-// My implementation of the StormyWater method (vertex displacement + pixel normal / foam / thickness)
-// and SubsurfaceRefraction, as read from the PoE2 node descriptions (see notes/water_orb_hydrosphere.md).
-// Textures are my own numpy bakes (bake_textures.py), the scattering lookup is an analytic fit.
+// StormyWaterVertex / StormyWaterPixel (+ baked_stormy_water, untiling3, flowing_surface helpers) and
+// SubsurfaceRefraction, re-expressed from the PoE2 node source (parity table: notes/hydro_parity_water.md).
+// Tags: PoE: = matches the named node/param; INFERRED: = not settled by source (reason given);
+// NOT IN SOURCE: = our stand-in.
+// NOT IN SOURCE: textures are our own numpy bakes (bake_textures.py) and our own Monte Carlo scatter table.
 //
-// planar_pos = mesh UV * Material Frequency; freq = Master Frequency (2).
-// Wind = (WindBias, 1 - WindBias) * Wind Velocity; turbulence = Turbulence Bias.
+// PoE: planar_pos = UV * Material Frequency * vc.z (Material Frequency Bias 1); freq = Master Frequency (2).
+// PoE: wind = (Wind Bias, 1 - Wind Bias) * Wind Velocity. Turbulence: vertex = Turbulence Bias; pixel is
+// passed in by the caller (WaterSphere: Turbulence Bias * Max(Turbulence & Foam, 1e-4); WaterDroplets: Max only).
 
 uniform sampler2D sw_displ : filter_linear_mipmap, repeat_enable;     // ocean_p
 uniform sampler2D sw_norm : filter_linear_mipmap, repeat_enable;      // ocean_norm
@@ -20,21 +23,23 @@ uniform float sw_wind_bias = 2000.0;
 uniform float sw_turbulence = 750.0;
 uniform vec2 sw_displ_intensity = vec2(1.0, 0.35);
 uniform float sw_foam_bias = 1.25;
-uniform float sw_mip_offset = 2.0; // ConstantPixel20 -> StormyWaterPixel mip_offset (normal map bias only)
-uniform float sw_displ_mip = 5.0; // graph: mip 6 of a 1024 map = mip 5 of my 512 bake (same 16 px detail)
+uniform float sw_mip_offset = 2.0; // PoE: ConstantPixel#20 "- MipOffset" -> StormyWaterPixel mip_offset (normal bias; foam_tex bias * 0)
+// PoE: ConstantVertex#2 mip_level = 6. INFERRED: our bake differs in size, so hydrosphere.gd sets the mip that
+// leaves the same 16 px of detail (log2(width / 16)); equal to 6 only for a 1024 map.
+uniform float sw_displ_mip = 5.0;
 
-const float SW_BAKED_SIZE = 10.0;
-const float SW_BAKED_DISPL_MULT = 0.3;
-const float SW_PERIOD = 4.0;
+const float SW_BAKED_SIZE = 10.0;        // PoE: baked_size
+const float SW_BAKED_DISPL_MULT = 0.3;   // PoE: baked_displ_mult
+const float SW_PERIOD = 4.0;             // PoE: GetFlowingStormPhaseData period
 
+// PoE: hash33 (noises / util).
 vec3 sw_hash33(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
 	p += dot(p, p.yxz + 19.19);
 	return fract((p.xxy + p.yxx) * p.zyx);
 }
 
-// GetLinearInterpNodes: two staggered phases running at half the global rate.
-// out: phases, seeds, weights (triangle, peak 1 at phase 0.5).
+// PoE: GetLinearInterpNodes (util): phases, seeds, weights.
 void sw_lin_nodes(float g, out vec2 ph, out vec2 seeds, out vec2 w) {
 	vec2 gp = vec2(0.5, 0.0) + g * 0.5;
 	ph = fract(gp);
@@ -42,7 +47,7 @@ void sw_lin_nodes(float g, out vec2 ph, out vec2 seeds, out vec2 w) {
 	w = min(ph, 1.0 - ph) * 2.0;
 }
 
-// GetTriangleInterpNodes (untiling3): three offset hex grids, weight = hex SDF * 2 (not normalised).
+// PoE: untiling3 GetHexGridInfo / GetHexSDF / GetTriangleInterpNodes (weights = SDF * 2, not normalised).
 const vec2 SW_HEX_RATIO = vec2(1.0, 1.7320508076);
 
 vec4 sw_hex_info(vec2 uv) {
@@ -78,7 +83,7 @@ struct SwPhase {
 	vec2 sm;
 };
 
-// GetFlowingStormPhaseData.
+// PoE: GetFlowingStormPhaseData (scale_matrix = I * freq, MakePlanarRotationMatrix, Inverse3x3).
 SwPhase sw_phase(float freq, vec2 delta_pos, vec2 node_seed, vec2 flow_vec, float turb, float t) {
 	SwPhase r;
 	vec3 nh = sw_hash33(vec3(0.0, node_seed));
@@ -88,9 +93,9 @@ SwPhase sw_phase(float freq, vec2 delta_pos, vec2 node_seed, vec2 flow_vec, floa
 	for (int i = 0; i < 2; i++) {
 		vec3 hh = sw_hash33(vec3(sd[i], node_seed));
 		vec2 hf = flow_vec + (hh.xy - 0.5) * 2.0 * turb / freq * 1e-3;
-		vec2 dir = normalize(hf + 1e-9);
+		vec2 dir = normalize(hf); // PoE: normalize(harmonic_flow_vec), no epsilon
 		float scroll = ph[i] * length(hf) * SW_PERIOD;
-		// MakePlanarRotationMatrix(dir), row-major in the source: rows (-dy, dx), (-dx, -dy).
+		// PoE: MakePlanarRotationMatrix(dir), HLSL rows (-dy, dx), (-dx, -dy); GLSL mat2 takes columns.
 		mat2 rot = mat2(vec2(-dir.y, -dir.x), vec2(dir.x, -dir.y));
 		mat2 m = rot * freq;
 		r.m[i] = m;
@@ -102,13 +107,13 @@ SwPhase sw_phase(float freq, vec2 delta_pos, vec2 node_seed, vec2 flow_vec, floa
 	return r;
 }
 
+// PoE: wind_flow = wind_velocity * 1e-3 / freq (vertex), wind_velocity / freq * 1e-3 (pixel).
 vec2 sw_wind_flow() {
 	vec2 wind = vec2(sw_wind_bias, 1.0 - sw_wind_bias) * sw_wind_velocity;
 	return wind * 1e-3 / sw_master_freq;
 }
 
-// Displacement in PoE units, in the surface frame (x tangent, y binormal, z normal), before the graph's
-// intensity multipliers.
+// PoE: StormyWaterVertex displ_vec (GetFlowingDispl per triangle node, textureLod at mip_level).
 vec3 sw_displacement(vec2 planar, float t) {
 	float freq = sw_master_freq;
 	vec2 pos[3]; vec2 seeds[3]; float w[3];
@@ -119,15 +124,16 @@ vec3 sw_displacement(vec2 planar, float t) {
 		SwPhase ph = sw_phase(freq, planar - pos[n], seeds[n], wf, sw_turbulence, t);
 		for (int i = 0; i < 2; i++) {
 			vec3 ld = (textureLod(sw_displ, ph.uv[i], sw_displ_mip).xyz - 0.5) / SW_BAKED_DISPL_MULT / SW_BAKED_SIZE;
-			vec3 wd = vec3(ph.inv_m[i] * ld.xy, ld.z / freq); // Inverse3x3 of scale*rot: z row is 1/freq
+			vec3 wd = vec3(ph.inv_m[i] * ld.xy, ld.z / freq); // PoE: mul(Inverse3x3(scale*rot), local_disp): z row 1/freq
 			d += wd / ph.sm[i] * ph.op[i] * w[n];
 		}
 	}
 	return d;
 }
 
-// Apply the WaterSphere graph's vertex wiring: tangent*dx + binormal*(-dy) scaled by 1000*intensity.x,
-// normal*dz*(-1000)*intensity.y. Result in PoE units (object space of the mesh).
+// PoE: WaterSphere / WaterDroplets vertex wiring @WorldTransform: (tangent*dx + binormal*(dy * -1)) * 1000 *
+// Displacement Intensity.x + (normal*dz) * -1000 * Displacement Intensity.y. n/tg/bn are world-space vectors;
+// result in PoE world units (cm).
 vec3 sw_vertex_offset(vec2 planar, vec3 n, vec3 tg, vec3 bn, float t) {
 	vec3 d = sw_displacement(planar, t);
 	vec3 side = (tg * d.x + bn * (-d.y)) * 1000.0 * sw_displ_intensity.x;
@@ -135,7 +141,7 @@ vec3 sw_vertex_offset(vec2 planar, vec3 n, vec3 tg, vec3 bn, float t) {
 	return side + up;
 }
 
-// SampleFlowingTexture (water.ffx), seed 0, phase_offset 0.
+// PoE: SampleFlowingTexture (water.ffx flowing_surface), seed 0, phase_offset 0.
 vec4 sw_flowing(sampler2D ftex, vec2 uv, vec2 flow, float t, float period) {
 	vec2 ph; vec2 sd; vec2 wt;
 	sw_lin_nodes(t / period, ph, sd, wt);
@@ -154,7 +160,16 @@ struct SwPixel {
 	float thickness;
 };
 
-SwPixel sw_pixel(vec2 planar, float t, float foam_amount) {
+// PoE: math_utils SmoothStep(val, center, curve) (used inside StormyWaterPixel; differs from the SmoothStep node).
+float sw_mu_smoothstep(float val, float center, float curve) {
+	float p = 2.0 / max(1e-3, 1.0 - curve) - 1.0;
+	return clamp(1.0 - center
+		- pow(clamp(1.0 - max(center, val), 0.0, 1.0), p) * pow(clamp(1.0 - center, 0.0, 1.0), -(p - 1.0))
+		+ pow(clamp(min(center, val), 0.0, 1.0), p) * pow(clamp(center, 0.0, 1.0), -(p - 1.0)), 0.0, 1.0);
+}
+
+// PoE: StormyWaterPixel. turbulence and foam_amount are the graph inputs (see header).
+SwPixel sw_pixel(vec2 planar, float t, float turbulence, float foam_amount) {
 	SwPixel r;
 	float freq = sw_master_freq;
 	vec2 pos[3]; vec2 seeds[3]; float w[3];
@@ -163,22 +178,21 @@ SwPixel sw_pixel(vec2 planar, float t, float foam_amount) {
 	vec2 grad = vec2(0.0);
 	vec4 isample = vec4(0.0);
 	for (int n = 0; n < 3; n++) {
-		SwPhase ph = sw_phase(freq, planar - pos[n], seeds[n], wf, sw_turbulence, t);
+		SwPhase ph = sw_phase(freq, planar - pos[n], seeds[n], wf, turbulence, t);
 		for (int i = 0; i < 2; i++) {
 			vec3 ln = (texture(sw_norm, ph.uv[i], sw_mip_offset).xyz - 0.5) * 2.0;
-			ln.x *= -1.0;
-			vec3 wn = vec3(transpose(ph.m[i]) * ln.xy, ln.z * freq); // transpose(scale*rot): z row is freq
-			grad += (wn.xy / max(wn.z, 1e-3)) * ph.op[i] * w[n];
-			isample += texture(sw_cusp, ph.uv[i]) * ph.op[i] * w[n];
+			ln.x *= -1.0; // PoE: baked textures have flipped x
+			vec3 wn = vec3(transpose(ph.m[i]) * ln.xy, ln.z * freq); // PoE: mul(transpose(res_matrix), local_norm)
+			grad += (wn.xy / wn.z) * ph.op[i] * w[n]; // PoE: plain division
+			isample += texture(sw_cusp, ph.uv[i], 0.0) * ph.op[i] * w[n]; // PoE: GetFlowingColor, bias mip_offset * 0
 		}
 	}
 	r.normal_ts = normalize(vec3(-grad, 1.0));
-	// util SmoothStep(value, centre 0.1, steepness 0.5): PoE's S-curve, not GLSL smoothstep.
-	float fi = clamp(poe_ss(0.1, 0.5, isample.r * 0.3 + isample.g * 0.7) * foam_amount, 0.0, 1.0);
+	float fi = clamp(sw_mu_smoothstep(isample.r * 0.3 + isample.g * 0.7, 0.1, 0.5) * foam_amount, 0.0, 1.0); // PoE
 	float thr = pow(1.0 - fi, 2.5);
 	float foam_speed = 0.4;
 	float nf = freq * 4.0;
-	vec4 ns = sw_flowing(sw_noise, planar * nf, wf * foam_speed * nf, t, 5.0);
+	vec4 ns = sw_flowing(sw_noise, planar * nf, wf * foam_speed * nf, t, 5.0); // PoE: GetStormyTurbulenceWaveFlow
 	vec2 turb_flow = (ns.rg - 0.5) * 5.0 / freq * 1e-3;
 	float ff = freq * 5.0;
 	vec4 fc = sw_flowing(sw_foam_col, planar * ff, (turb_flow * 20.0 + wf * foam_speed) * ff, t, 3.0);
@@ -188,24 +202,39 @@ SwPixel sw_pixel(vec2 planar, float t, float foam_amount) {
 	return r;
 }
 
-// Scattering lookup (x = |cos| of the refracted ray, y = 1/(rel free run + 1)), 64x64 float table that
-// scatter_sim.py computes: R = average scatter count, G = relative average path. Texel centres sit at (i+0.5)/64,
-// so x and y are the uv directly.
+// PoE: scatter_lookup_tex (x = |cos| of the refracted ray, y = 1/(free run / depth + 1)), LOD 0, clamp sampler;
+// R = average scatter count, G = relative average path.
+// NOT IN SOURCE: the table itself is our own 64x64 Monte Carlo bake (scatter_sim.py), not PoE's scattering.dds.
 vec2 sw_scatter_lut(float x, float y) {
-	return texture(sw_scatter, vec2(clamp(x, 0.0, 1.0), clamp(y, 0.0, 1.0))).rg;
+	return textureLod(sw_scatter, vec2(clamp(x, 0.0, 1.0), clamp(y, 0.0, 1.0)), 0.0).rg; // PoE: LOD 0, clamp sampler
 }
 
+// PoE: "srgb": true colour constants are decoded to linear (rgb only). INFERRED: exact sRGB curve.
 vec3 srgb_to_lin(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
-// SubsurfaceRefraction. view-space inputs: v_dir = normalized view ray (camera -> point),
-// n/t/b = surface frame. Returns subsurface colour in .rgb of out_sub and emission in out_em.
-void sw_subsurface(vec3 ray, vec3 n, vec3 t, vec3 b, vec2 uv, vec4 scatter_col, vec4 mult_col, float depth,
+// PoE: GetRefractedDir (water.ffx).
+vec3 sw_refracted_dir(vec3 ray_dir, vec3 normal, float n1, float n2) {
+	vec3 rd = ray_dir;
+	float r = n1 / max(1.0, n2);
+	float c = -dot(ray_dir, normal);
+	float tmp = 1.0 - r * r * (1.0 - c * c);
+	if (tmp > 0.0) {
+		rd = r * ray_dir + (r * c - sqrt(tmp)) * normal;
+	}
+	return rd;
+}
+
+// PoE: SubsurfaceRefraction. All vectors in one space (we use view space: the maths only uses dots and the
+// TBN inverse, so it is space-independent). ray = normalize(world_pos - camera); n = world_normal input;
+// t/b/tn = InputTbnBasis rows (tangent, binormal, vertex normal).
+// INFERRED: Godot BINORMAL (generate_tangents) has PoE's binormal sign (-dP/dv), as in the Siren port.
+void sw_subsurface(vec3 ray, vec3 n, vec3 t, vec3 b, vec3 tn, vec2 uv, vec4 scatter_col, vec4 mult_col, float depth,
 		float p_glow, float p_dispersion, float p_blurriness, float p_cloudiness, out vec3 out_sub, out vec3 out_em) {
-	vec3 rd = refract(ray, n, 1.0 / 1.33);
-	if (dot(rd, rd) < 1e-6) rd = ray;
-	vec3 ruv = vec3(dot(rd, t), dot(rd, b), dot(rd, n));
+	vec3 rd = sw_refracted_dir(ray, n, 1.0, 1.33);
+	// PoE: refracted_uv_dir = mul(refr, Inverse3x3(tbn_basis)) = coordinates of refr in the (t, b, tn) basis.
+	vec3 ruv = inverse(mat3(t, b, tn)) * rd;
 	float cos_a = abs(dot(rd, n)) + 1e-5;
 	float sub_dist = depth / cos_a;
 	vec2 inner_delta = ruv.xy * sub_dist;
@@ -220,26 +249,29 @@ void sw_subsurface(vec3 ray, vec3 n, vec3 t, vec3 b, vec2 uv, vec4 scatter_col, 
 	disp.b = textureLod(sw_inner, uv + inner_delta * (1.0 + 2.0 * p_dispersion), lod).b;
 	vec3 sub_mult = mix(mult_col.rgb, vec3(1.0), exp(-avg_path * mult_col.a));
 	vec3 refr = mix(vec3(1.0), disp, 1.0 / (1.0 + p_cloudiness * avg_scatter));
-	vec3 sc = pow(max(scatter_col.rgb, vec3(1e-4)), vec3(avg_scatter));
+	vec3 sc = pow(scatter_col.rgb, vec3(avg_scatter)); // PoE: pow(scatter_color.rgb, average_scatter)
 	out_em = sc * refr * sub_mult * p_glow;
 	out_sub = sc * refr * sub_mult;
 }
 
-// Fresnel_Emissive_Multi, inverse factor 1: emissive *= SmoothStep(c, s, 1 - F^0.1), F = (1 - NdotV)^5.
+// PoE: Fresnel_Emissive_Multi with FresnelFactor (ZeroFactor 0), Fresnel Exponent 0.1, Use Time 0,
+// Inverse Fresnel Factor 1, Final Intensity 1: emissive *= SmoothStep node(c, s, 1 - F^0.1).
+// v = normalize(camera - world_pos).
 float sw_fresnel_emissive(vec3 n, vec3 v, float c, float s) {
 	float f = clamp(pow(clamp(1.0 - dot(v, n), 0.0, 1.0), 5.0), 1e-5, 1.0 - 1e-5);
 	return poe_ss(c, s, 1.0 - pow(f, 0.1));
 }
 
-// SpecGlossPbrMaterial direct light (lighting.ffx ComputeDiffuse + GGXSpecular), for light().
-// Albedo is 0 on these materials, so the only diffuse is the subsurface term
-// lerp(sat(1 - NdotL), 1, front_scattering = 1) * sat((NdotL + tr) / (1 + tr)); Godot multiplies
-// DIFFUSE_LIGHT by ALBEDO (= subsurface colour here) after the light loop. PoE folds pi into the light
-// colour; Godot's LIGHT_COLOR carries pi, so callers divide by PI.
+// PoE: lighting.ffx ComputeDiffuse + GGXSpecular (ComputeLight, GGX path). AlbedoColor is 0 on these
+// materials, so the only diffuse is the subsurface term lerp(sat(1 - NdotL), 1, front_scattering 1) *
+// sat((NdotL + tr) / (1 + tr)) * subsurface_color. INFERRED: Godot multiplies DIFFUSE_LIGHT by ALBEDO (= subsurface
+// colour here) after the light loop; PoE folds pi into the light colour, Godot's LIGHT_COLOR carries it, so
+// callers divide by PI.
 float sw_poe_wrap(vec3 n, vec3 l, float tr) {
 	return clamp((dot(n, l) + tr) / (1.0 + tr), 0.0, 1.0);
 }
 
+// PoE: GGXSpecular; rough = GlossinessToRoughness(gloss) = saturate(1 - gloss); f0 = SpecularColor.
 float sw_poe_ggx(vec3 n, vec3 l, vec3 v, float rough, float f0) {
 	float alpha = max(rough * rough, 2e-3);
 	float a2 = alpha * alpha;
