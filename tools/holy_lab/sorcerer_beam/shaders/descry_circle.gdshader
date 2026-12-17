@@ -20,12 +20,12 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	alb.rgb = col * alb.rgb * col_mult;
 	// PoE gritty: tile .5, scroll .02, seed (seed - .5) 2 (no intensity const), SS None (0, 0),
 	// alpha True pow 1, RGB pow .35 (graph default, always applied), Final 1.
 	sb_gritty(alb, tex_grit, true, UV, vec2(0.5), vec2(0.02), 1.0, v_cus.z, vec2(0.0), true, 1.0,
-			true, 0.35, 1.0, SB_T);
+			true, 0.35, 1.0, POE_T);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

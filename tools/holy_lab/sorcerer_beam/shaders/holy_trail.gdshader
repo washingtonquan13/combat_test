@@ -13,7 +13,7 @@ varying vec4 v_vc;
 
 float ht_luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 ht_srgb(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
-// PoE SmoothStep (copy of sb_ss; this shader skips sb_common's particle placement).
+// PoE SmoothStep (copy of poe_ss; this shader skips sb_common's particle placement).
 float ht_ss(float c, float s, float x) {
 	float p = clamp(2.0 / max(1e-3, 1.0 - s) - 1.0, -1e5, 1e5);
 	float hi_d = 1.0 - c;

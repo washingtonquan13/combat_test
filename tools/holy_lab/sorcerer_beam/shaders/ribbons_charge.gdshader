@@ -24,13 +24,13 @@ void fragment() {
 	uv = sb_v_scale_byalpha(uv, v_vc.w, vec2(-1.0, 1.0), vec2(1.0, 0.0));
 	// @Texturing_Init 3.
 	vec4 t = texture(tex_base, uv);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	// 10 mask_lumatex: tile [.5, 1], scroll [.15, .15], MuddleTex(supercaustics srgb; None; None (1
 	// INFERRED); [.1, .1]; 1) variance = RandomSeed, seed intensity 1, power 1.
-	vec2 muv = sb_muddletex(tex_muddle, true, uv * vec2(0.5, 1.0) + SB_T * vec2(0.15), 1.0, vec2(0.1), 1.0,
-			seed, SB_T);
+	vec2 muv = poe_muddletex(tex_muddle, true, uv * vec2(0.5, 1.0) + POE_T * vec2(0.15), 1.0, vec2(0.1), 1.0,
+			seed, POE_T);
 	vec4 m = texture(tex_mask, muv + (seed - 0.5) * 2.0 * 1.0);
-	alb.a = alb.a * sb_sat(pow(max(sb_luma(m.rgb), 0.0), 1.0));
+	alb.a = alb.a * poe_sat(pow(max(poe_luma(m.rgb), 0.0), 1.0));
 	// @Texturing 6, 8.
 	sb_lumalpha(alb, 0.0, 0.0);
 	alb.rgb = vec3(1.0, 0.8440929651260376, 0.5809999704360962) * alb.rgb * 30.0;

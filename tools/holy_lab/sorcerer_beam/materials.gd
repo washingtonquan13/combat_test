@@ -10,7 +10,7 @@ const PoeRef := preload("res://tools/holy_lab/poe_ref.gd")
 const SHADER_DIR := "res://tools/holy_lab/sorcerer_beam/shaders/"
 const TEX_DIR := "res://tools/holy_lab/sorcerer_beam/textures/"
 
-# Spline key types (sb_common.gdshaderinc sb_curve8).
+# Spline key types (poe_lib/poe_nodes.gdshaderinc poe_curve8).
 const L := 0  # Linear
 const F := 1  # Flat
 const S := 2  # Smooth
@@ -174,7 +174,7 @@ static func make(name: String) -> Material:
 
 
 # ------------------------------------------------------------------ helpers
-## PoE spline keys [t, v, type, ldt, rdt] -> 10 vec4 (sb_curve8 layout).
+## PoE spline keys [t, v, type, ldt, rdt] -> 10 vec4 (poe_curve8 layout).
 static func _c(keys: Array) -> PackedVector4Array:
 	assert(keys.size() >= 1 and keys.size() <= 8)
 	var t := []; var v := []; var ty := []; var ld := []; var rd := []

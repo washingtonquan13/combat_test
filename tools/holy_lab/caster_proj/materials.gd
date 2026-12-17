@@ -46,7 +46,7 @@ static func make(mat_name: String) -> Material:
 
 
 # ------------------------------------------------------------------ helpers
-## Packs up to 8 keys into the HCURVE_U vec4[10] layout (holy_common.gdshaderinc).
+## Packs up to 8 keys into the PCURVE_U vec4[10] layout (poe_lib/poe_nodes.gdshaderinc).
 static func _c(keys: Array) -> PackedVector4Array:
 	assert(keys.size() >= 1 and keys.size() <= 8)
 	var t := []; var v := []; var ty := []; var ld := []; var rd := []

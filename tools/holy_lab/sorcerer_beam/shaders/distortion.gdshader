@@ -16,7 +16,7 @@ void vertex() {
 void fragment() {
 	// @Texturing_Init 1.
 	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	// @Texturing 2 shimmer. INFERRED: RGBToTbn(rgb) = rgb 2 - 1.
 	vec2 tbn = alb.xy * 2.0 - 1.0;
 	alb = vec4(max(tbn * alb.w, 0.0), max(-(tbn * alb.w), 0.0));

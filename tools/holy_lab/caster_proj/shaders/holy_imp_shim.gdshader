@@ -9,12 +9,12 @@
 shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, skip_vertex_transform;
 
-#include "holy_common.gdshaderinc"
+#include "res://tools/poe_lib/poe_nodes.gdshaderinc"
 #include "holy_sprite.gdshaderinc"
 
 uniform sampler2D tex_base : filter_linear_mipmap, repeat_enable;   // zoom_distort_2, PoE srgb false
-HCURVE_U(c_shape);   // PoE: Mask Shape [0:1S 1:0]
-HCURVE_U(c_alife);   // PoE: Alpha Mask Curve [0:1 1:0]
+PCURVE_U(c_shape);   // PoE: Mask Shape [0:1S 1:0]
+PCURVE_U(c_alife);   // PoE: Alpha Mask Curve [0:1 1:0]
 uniform float cam_bias_cm = 10.0;                       // PoE: CameraDepthBias
 uniform vec4 shim_ctrl = vec4(1.0, 0.0, 1.0, 0.0);      // PoE: Individual CTRLs
 uniform float shim_multi = 0.25;                        // PoE: Shimmer Multi
@@ -31,12 +31,12 @@ void fragment() {
 	vec4 albedo = texture(tex_base, UV) * v_vc;
 	// PoE MASK_UVs_Static, Mask Type 2 (radial), Operation 6, scalar 1:
 	//   m = sat(Shape(pow(sat(len(2 uv - 1)), 1)) - 0); a = sat(lerp(a m, sat(a - (1 - m)), 1)).
-	float r = holy_sat(length(UV * 2.0 - 1.0));
-	float m = holy_sat(HCURVE(c_shape, pow(r, 1.0)) - 0.0);
-	albedo.w = holy_sat(mix(albedo.w * m, holy_sat(albedo.w - (1.0 - m)), 1.0));
+	float r = poe_sat(length(UV * 2.0 - 1.0));
+	float m = poe_sat(PCURVE(c_shape, pow(r, 1.0)) - 0.0);
+	albedo.w = poe_sat(mix(albedo.w * m, poe_sat(albedo.w - (1.0 - m)), 1.0));
 	// PoE Alpha_Lifetime_Mask_Texturing, erosion 0.
-	float l = max(HCURVE(c_alife, v_cus.y), 0.0);
-	albedo.w = holy_sat(mix(albedo.w * l, albedo.w - (1.0 - l), 0.0));
+	float l = max(PCURVE(c_alife, v_cus.y), 0.0);
+	albedo.w = poe_sat(mix(albedo.w * l, albedo.w - (1.0 - l), 0.0));
 	// PoE Shimmer: v = RGBToTbn(albedo.xy) * w; albedo = (max(v, 0), max(-v, 0)).
 	vec2 v = (albedo.xy * 2.0 - 1.0) * albedo.w;
 	vec4 sh = vec4(max(v, vec2(0.0)), max(-v, vec2(0.0)));

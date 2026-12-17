@@ -17,13 +17,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 zp = sb_zbias_pos(VERTEX, zbias);
-	DEPTH = sb_depth(PROJECTION_MATRIX, zp);
+	vec3 zp = poe_zbias_pos(VERTEX, zbias);
+	DEPTH = poe_depth(PROJECTION_MATRIX, zp);
 	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	sb_lumalpha(alb, 0.0, 0.0);
 	alb.rgb = col * alb.rgb * col_mult;
-	alb.a = sb_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, zp, soft_cm) * alb.a;
+	alb.a = poe_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, zp, soft_cm) * alb.a;
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

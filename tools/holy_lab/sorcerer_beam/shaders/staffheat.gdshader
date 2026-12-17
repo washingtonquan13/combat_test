@@ -27,7 +27,7 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	wp = wp + wn * 0.0001;
-	// PoE z = -Godot y * 100 (sb_g2p), so z / -100 = Godot world y in m.
+	// PoE z = -Godot y * 100 (poe_g2p), so z / -100 = Godot world y in m.
 	v_d = (-wp.y * 100.0) / -100.0;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 }

@@ -16,7 +16,7 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	sb_lumalpha(alb, 0.0, 0.0);
 	alb.rgb = col * alb.rgb * col_mult;
 	ALBEDO = alb.rgb;

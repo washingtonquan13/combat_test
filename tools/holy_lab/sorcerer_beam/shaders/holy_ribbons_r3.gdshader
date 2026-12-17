@@ -13,9 +13,9 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled, 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D tex_cm : filter_linear_mipmap, repeat_enable;     // PoE Noise_077 (custom muddle)
 uniform sampler2D tex_mask : filter_linear_mipmap, repeat_enable;   // PoE Noise_025
-SCURVE_U(c_shape); SCURVE_U(c_sol); SCURVE_U(c_cm); SCURVE_U(c_remap); SCURVE_U(c_m1); SCURVE_U(c_m0);
-SCURVE_U(c_anim); SCURVE_U(c_ashape); SCURVE_U(c_c2c); SCURVE_U(c_anim2); SCURVE_U(c_ashape2);
-SCURVE_U(c_lr); SCURVE_U(c_lg); SCURVE_U(c_lb); SCURVE_U(c_la); SCURVE_U(c_alife);
+PCURVE_U(c_shape); PCURVE_U(c_sol); PCURVE_U(c_cm); PCURVE_U(c_remap); PCURVE_U(c_m1); PCURVE_U(c_m0);
+PCURVE_U(c_anim); PCURVE_U(c_ashape); PCURVE_U(c_c2c); PCURVE_U(c_anim2); PCURVE_U(c_ashape2);
+PCURVE_U(c_lr); PCURVE_U(c_lg); PCURVE_U(c_lb); PCURVE_U(c_la); PCURVE_U(c_alife);
 
 void vertex() {
 	SB_RIBBON_VERTEX(31.25, 38.75, c_shape, c_sol, true)
@@ -25,37 +25,37 @@ void fragment() {
 	float seed = group_seed;
 	float phase = v_cus.y;
 	// @PixelInit 3.
-	vec2 tmp5 = sb_custom_muddle(tex_cm, SCURVE(c_cm, v_vuv.x), v_vuv, seed, node_hash, SB_T);
+	vec2 tmp5 = sb_custom_muddle(tex_cm, PCURVE(c_cm, v_vuv.x), v_vuv, seed, node_hash, POE_T);
 	vec2 md = (tmp5 - 0.5) * 2.0;
 	vec2 uv = v_vuv;
 	vec4 alb = vec4(1.0);
 	vec3 em = vec3(0.0);
 	// @Texturing 4: tiling [1, 1, .5, .5], scroll [-.5, -.5, 0, 0], offset [-5, 5, -5, 5], MI .15.
 	float s = sb_masktex_s(tex_mask, uv, seed, vec4(1.0, 1.0, 0.5, 0.5), vec4(-0.5, -0.5, 0.0, 0.0),
-			vec4(-5.0, 5.0, -5.0, 5.0), md, 0.14999999105930328, SB_T);
-	alb.a = sb_sat(alb.a * SB_MASKTEX(c_remap, s));
+			vec4(-5.0, 5.0, -5.0, 5.0), md, 0.14999999105930328, POE_T);
+	alb.a = poe_sat(alb.a * SB_MASKTEX(c_remap, s));
 	// 5: type 1, MI .41.
-	alb.a = sb_sat(alb.a * SB_MASK_UVS(c_m1, sb_mask_uvs_x(v_vuv, 1, md, 0.4099999964237213)));
+	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m1, sb_mask_uvs_x(v_vuv, 1, md, 0.4099999964237213)));
 	// 6: type None.
-	alb.a = sb_sat(alb.a * SB_MASK_UVS(c_m0, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0)));
+	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m0, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0)));
 	// 7: soft 20.
-	alb.a = sb_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX, 20.0) * alb.a;
+	alb.a = poe_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX, 20.0) * alb.a;
 	// 11: alpha, op 6, scalar .85.
 	float m11 = SB_MASK_ANIM_X(c_anim, c_ashape, v_vuv.x, phase);
-	alb.a = sb_sat(mix(alb.a * m11, sb_sat(alb.a - (1.0 - m11)), sb_sat(0.8499999642372131)));
+	alb.a = poe_sat(mix(alb.a * m11, poe_sat(alb.a - (1.0 - m11)), poe_sat(0.8499999642372131)));
 	// 14: alpha -> EM.
-	em = max(vec3(SCURVE(c_c2c, alb.a)), 0.0);
-	alb.a = sb_sat(alb.a);
+	em = max(vec3(PCURVE(c_c2c, alb.a)), 0.0);
+	alb.a = poe_sat(alb.a);
 	// 15: EM, op 2.
 	em = em * SB_MASK_ANIM_X(c_anim2, c_ashape2, v_vuv.x, phase);
 	// 17: x 3.82, limiter 500.
-	em = SLOOKUP(c_lr, c_lg, c_lb, c_la, em.x, 3.819999933242798, 500.0);
+	em = PLOOKUP(c_lr, c_lg, c_lb, c_la, em.x, 3.819999933242798, 500.0);
 	// 21: erosion .15.
-	alb.a = sb_alpha_lifetime(alb.a, SCURVE(c_alife, phase), 0.14999999105930328);
+	alb.a = sb_alpha_lifetime(alb.a, PCURVE(c_alife, phase), 0.14999999105930328);
 	// @Texturing_Final 18.
-	alb.a = sb_sat(alb.a * 1.5);
+	alb.a = poe_sat(alb.a * 1.5);
 	// @PreLighting 16.
-	float k = sb_ss(1.0, -0.11400000005960464, 1.0 - pow(alb.a, 1.0));
+	float k = poe_ss(1.0, -0.11400000005960464, 1.0 - pow(alb.a, 1.0));
 	em = mix(em, em * 0.0, k);
 	// @PreLighting_Final 10.
 	alb.rgb = 0.0 * alb.rgb;

@@ -1,5 +1,5 @@
 // LAB ONLY. Vertex stage shared by the GPU-particle materials of
-// light_proj_impact.pet (holy projectile impact). Needs holy_common first and
+// light_proj_impact.pet (holy projectile impact). Needs poe_nodes first and
 // render_mode skip_vertex_transform.
 //
 // Contract with proj_process.gdshader (other agent; read-only for us):

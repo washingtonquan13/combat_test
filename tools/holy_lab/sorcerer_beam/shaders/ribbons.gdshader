@@ -18,13 +18,13 @@ void vertex() {
 
 void fragment() {
 	// @UVSetup 4 (identity), 5, 11.
-	vec2 uv = sb_scale_uv_maya(UV, vec2(1.0)) + vec2(0.0);
+	vec2 uv = poe_scale_uv_maya(UV, vec2(1.0)) + vec2(0.0);
 	uv = sb_v_scale_byalpha(uv, v_vc.w, vec2(-1.0, 2.0), vec2(1.0, 0.0));
 	// INFERRED: MuddleTex freq None -> 1; no variance input -> 0.
-	uv = sb_muddletex(tex_muddle, true, uv, 1.0, vec2(0.1), 1.0, 0.0, SB_T);
+	uv = poe_muddletex(tex_muddle, true, uv, 1.0, vec2(0.1), 1.0, 0.0, POE_T);
 	// @Texturing_Init 3.
 	vec4 t = texture(tex_base, uv);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	// @Texturing 6, 8.
 	sb_lumalpha(alb, 0.0, 0.0);
 	alb.rgb = vec3(1.0, 0.734130859375, 0.3362267315387726) * alb.rgb * 10.0;

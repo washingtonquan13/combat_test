@@ -10,9 +10,9 @@ uniform sampler2D tex_base : filter_linear_mipmap, repeat_enable;     // PoE noi
 uniform sampler2D tex_muddle : filter_linear_mipmap, repeat_enable;   // PoE supercaustics_seamless, srgb
 uniform sampler2D tex_mask : filter_linear_mipmap, repeat_enable;     // PoE gradient_fill_03, srgb
 uniform sampler2D tex_grit : filter_linear_mipmap, repeat_enable;     // PoE noise_caustic_011, srgb
-SCURVE_U(c_fres);   // PoE mask_fresnelstatic: Mask Shape
-SCURVE_U(c_c2c);    // PoE channeltochannel: Adjustment Curve
-SCURVE_U(c_lr); SCURVE_U(c_lg); SCURVE_U(c_lb); SCURVE_U(c_la);   // PoE: Color Look Up RGB
+PCURVE_U(c_fres);   // PoE mask_fresnelstatic: Mask Shape
+PCURVE_U(c_c2c);    // PoE channeltochannel: Adjustment Curve
+PCURVE_U(c_lr); PCURVE_U(c_lg); PCURVE_U(c_lb); PCURVE_U(c_la);   // PoE: Color Look Up RGB
 
 void vertex() {
 	SB_BEGIN
@@ -25,32 +25,32 @@ void vertex() {
 void fragment() {
 	// @UVSetup 5, 6, 13.
 	vec2 uv = sb_uv_ctrls(UV, vec4(-0.758, 0.693, 0.0, -1.0));
-	uv = uv + SB_T * vec2(0.0, 0.589);
+	uv = uv + POE_T * vec2(0.0, 0.589);
 	// INFERRED param order (TEX; sampler; freq; scroll; I): freq None -> 1, variance 0.
-	uv = sb_muddletex(tex_muddle, true, uv, 1.0, vec2(0.264, 0.94), -0.33, 0.0, SB_T);
+	uv = poe_muddletex(tex_muddle, true, uv, 1.0, vec2(0.264, 0.94), -0.33, 0.0, POE_T);
 	// @Texturing_Init 3.
 	vec4 t = texture(tex_base, uv);
-	vec4 alb = vec4(sb_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
 	// @Texturing 8 addmask: G channel on VertexUV (rotate 0).
-	float mk = sb_srgb(texture(tex_mask, sb_rotate_uv(v_vuv, 0.0)).rgb).g;
-	alb.a = sb_sat(alb.a * mk);
+	float mk = poe_srgb(texture(tex_mask, poe_rotate_uv(v_vuv, 0.0)).rgb).g;
+	alb.a = poe_sat(alb.a * mk);
 	// 9 mask_fresnelstatic (op 2, rgb only): x = pow(dot(normalize(wp - cam), N), 1) + 0.
 	float fx = pow(dot(normalize(v_wp - CAMERA_POSITION_WORLD), normalize(v_wn)), 1.0);
-	alb.rgb = alb.rgb * sb_sat(SCURVE(c_fres, fx) - sb_sat(-0.0));
-	alb.a = sb_sat(alb.a);
+	alb.rgb = alb.rgb * poe_sat(PCURVE(c_fres, fx) - poe_sat(-0.0));
+	alb.a = poe_sat(alb.a);
 	// 10 col_rgb_mult (1, 1, 1) x 5.
 	alb.rgb = vec3(1.0) * alb.rgb * 5.0;
 	// 11 channeltochannel 1 -> 1 (alpha).
-	alb.a = sb_sat(max(SCURVE(c_c2c, alb.a), 0.0));
+	alb.a = poe_sat(max(PCURVE(c_c2c, alb.a), 0.0));
 	// 12 gritty: tile [1, 5], scroll [.01, .061], seed intensity None (0), SS None,
 	// alpha pow 1, RGB None, Final .627.
 	sb_gritty(alb, tex_grit, true, uv, vec2(1.0, 5.0), vec2(0.01, 0.061), 0.0, v_cus.z, vec2(0.0),
-			true, 1.0, false, 0.16, 0.627, SB_T);
+			true, 1.0, false, 0.16, 0.627, POE_T);
 	// 14 luminancealpha c .064, s .08.
 	sb_lumalpha(alb, 0.064, 0.08);
 	// 16 channel_lookupcolor on R, x 3.12, HDR limiter 10.
-	alb.rgb = SLOOKUP(c_lr, c_lg, c_lb, c_la, alb.r, 3.12, 10.0);
-	alb.a = sb_sat(alb.a);
+	alb.rgb = PLOOKUP(c_lr, c_lg, c_lb, c_la, alb.r, 3.12, 10.0);
+	alb.a = poe_sat(alb.a);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

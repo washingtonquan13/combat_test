@@ -8,8 +8,8 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, skip_vertex_transform;
 #include "sb_common.gdshaderinc"
 uniform sampler2D tex_base : filter_linear_mipmap, repeat_enable;   // PoE noise_caustic_013, not srgb
-SCURVE_U(c_mask);   // PoE: Mask Shape
-SCURVE_U(c_em);     // PoE: Emissive Multiplier Curve
+PCURVE_U(c_mask);   // PoE: Mask Shape
+PCURVE_U(c_em);     // PoE: Emissive Multiplier Curve
 
 void vertex() {
 	SB_BEGIN
@@ -26,19 +26,19 @@ void fragment() {
 	// @UVSetup 3, 4, 5, 6, 16.
 	vec2 uv = sb_uvmove(UV, seed, node_hash);
 	uv = sb_uv_ctrls(uv, vec4(0.44, 2.0, 0.0, 0.0));
-	uv = uv + SB_T * vec2(0.0, 2.0);
-	uv = sb_muddle(uv, 9.12, vec2(24.832, 6.144), 0.524, SB_T);
+	uv = uv + POE_T * vec2(0.0, 2.0);
+	uv = poe_muddle(uv, 9.12, vec2(24.832, 6.144), 0.524, POE_T);
 	// @Texturing_Init 8: FadeCenter .66, FadeSteepness .704, lod 0.
 	vec4 alb = sb_lumss2(tex_base, uv, 0.0, 0.66, 0.704, v_vc);
 	// @Texturing 1: a *= VC.w.
 	alb.a = alb.a * v_vc.w;
 	// @Texturing 10 mask_uvs_static: type 1 (VertexUV.y), channel alpha, all influences None.
-	float m = sb_sat(SCURVE(c_mask, pow(sb_sat(v_vuv.y), 1.0)) - sb_sat(-0.0));
-	alb.a = sb_sat(alb.a * m);
+	float m = poe_sat(PCURVE(c_mask, pow(poe_sat(v_vuv.y), 1.0)) - poe_sat(-0.0));
+	alb.a = poe_sat(alb.a * m);
 	// @PreLighting 9, 11, 13.
 	sb_rgbmult_hdr(alb, vec3(1.0, 0.5010691, 0.0985758), 5.0);
 	sb_fresnelfade(alb, CAMERA_POSITION_WORLD, v_wp, normalize(v_wn), 0.139, 1.504);
-	vec3 em = sb_em_lifetime(vec3(0.0), SCURVE(c_em, v_cus.y));
+	vec3 em = sb_em_lifetime(vec3(0.0), PCURVE(c_em, v_cus.y));
 	ALBEDO = alb.rgb + em;
 	ALPHA = alb.a;
 }
