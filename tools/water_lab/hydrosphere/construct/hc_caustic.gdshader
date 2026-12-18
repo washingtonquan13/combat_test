@@ -45,6 +45,29 @@ float c_edge(vec2 p, float t) {
 	return d2 - d1;
 }
 
+
+float n_val(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = c_hash2(i).x;
+	float b = c_hash2(i + vec2(1.0, 0.0)).x;
+	float c = c_hash2(i + vec2(0.0, 1.0)).x;
+	float d = c_hash2(i + vec2(1.0, 1.0)).x;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+	float s = 0.0;
+	float a = 0.5;
+	for (int k = 0; k < 4; k++) {
+		s += a * n_val(p);
+		p = p * 2.03 + vec2(1.7, 9.2);
+		a *= 0.5;
+	}
+	return s;
+}
+
 void vertex() {
 	lp = VERTEX.xz;
 }
@@ -53,22 +76,29 @@ void fragment() {
 	float t = time * speed;
 	float r = length(lp);
 	vec2 p = lp * cell;
-	// warp so the borders curve and swim
-	p += 0.28 * vec2(sin(p.y * 1.3 + t * 0.9 + seed), cos(p.x * 1.1 - t * 0.7));
-	float e1 = c_edge(p, t);
-	float e2 = c_edge(p * 1.8 + vec2(3.7, 1.9), t * 1.3 + 2.0);
-	float a1 = e1 / 0.085;
-	float b1 = e1 / 0.26;
-	float a2 = e2 / 0.07;
-	float l1 = exp(-a1 * a1) + 0.55 * exp(-b1 * b1);
-	float l2 = exp(-a2 * a2);
-	float c = l1 * 0.85 + l2 * 0.3 + l1 * l2 * 0.4;
-	float ang = atan(lp.y, lp.x);
-	float rr = r / radius * (1.0 + 0.12 * sin(ang * 3.0 + seed + t * 0.3) + 0.06 * sin(ang * 7.0 - t * 0.5));
-	float fall = 1.0 - smoothstep(0.25, 1.0, rr);
+	// "muddle": fbm domain warp so the cells wobble instead of reading as polygons
+	vec2 w = vec2(fbm(p * 0.9 + vec2(t * 0.15, seed)), fbm(p * 0.9 + vec2(5.2 - t * 0.12, seed + 3.1)));
+	p += (w - 0.5) * 1.1;
+	// two networks at different scales drifting in opposite directions; min of the
+	// border distances makes lines merge, pinch and split like real caustics
+	float e1 = c_edge(p + vec2(t * 0.10, t * 0.06), t * 0.8);
+	float e2 = c_edge(p * 1.37 + vec2(3.7 - t * 0.09, 1.9 - t * 0.11), t * 0.9 + 2.0);
+	float e = min(e1, e2 * 1.15);
+	// soft lines; widths differ slightly per channel = small colour fringe
+	vec3 wdt = vec3(0.075, 0.085, 0.098);
+	vec3 a = vec3(e) / wdt;
+	vec3 lines = exp(-a * a);
+	float bloom = exp(-pow(e / 0.22, 2.0)) * 0.25;
+	// patchy brightness: a few hot lines, most faint
+	float patchy = smoothstep(0.30, 0.75, fbm(lp * 0.8 + vec2(-t * 0.07, t * 0.05) + seed));
+	float hot = 0.25 + 1.15 * patchy;
+	// ragged radial fade
+	float rn = fbm(lp * 1.6 + seed * 1.3 + t * 0.05);
+	float rr = r / radius * (0.82 + 0.4 * rn);
+	float fall = 1.0 - smoothstep(0.2, 1.0, rr);
 	fall *= fall;
-	float glow = (1.0 - smoothstep(0.0, 0.8, rr)) * 0.12;
-	float v = (c * fall + glow) * strength * peak;
-	ALBEDO = col * min(v, peak * 1.2);
+	float glow = (1.0 - smoothstep(0.0, 0.8, rr)) * 0.08;
+	vec3 v = ((lines + bloom) * hot * fall + glow) * strength * peak;
+	ALBEDO = col * min(v, vec3(peak * 1.25));
 	ALPHA = 1.0;
 }
