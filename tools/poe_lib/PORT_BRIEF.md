@@ -57,6 +57,12 @@ if not there. Tools in `D:/poe2_study/scripts/`:
 - A graph whose node you can't port faithfully (unknown node, missing code): still write the
   function, mark the spot `// TODO(port): <why>`, set `@status unverified-partial`, list it.
 
+## Curves (decided 12-17: Godot-native first)
+
+A `curve` param is `sampler2D <name>` (a CurveTexture), read with `poe_curvetex(<name>, x)`;
+4-curve colour lookups use `PLOOKUP_T`. Don't use `PCURVE`/`vec4 name[10]` (labs only). Keep the
+PoE keys in the `@param ... curve <keys>` default. Curve inputs outside 0..1 need a remap: note it.
+
 ## Particle batches (`particles_*`) only
 
 - Same as above: one pure function per graph, slots as parameters. Never touch `TRANSFORM`,

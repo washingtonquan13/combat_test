@@ -54,7 +54,7 @@ name at that position. The generator checks this and refuses a mismatch.
 | `color3/color4` | `1.0,0.5,0.0` | `uniform vecN : source_color` |
 | `bool` | `true` | `uniform bool` |
 | `int{a,b,c}` | `b` | `uniform int`, editor shows a dropdown with the PoE option names in order |
-| `curve` | `k0;k1;...` each key `x,y,in,out` | `uniform vec4 name[10]` (PCURVE layout) |
+| `curve` | `k0;k1;...` each key `x,y,in,out` (domain 0..1) | `sampler2D name`: a native CurveTexture, read with `poe_curvetex(name, x)`; `PLOOKUP_T` for 4-curve lookups. The default keys build the node's default Curve |
 
 ## Slot table (PoE name -> param name, GLSL type)
 

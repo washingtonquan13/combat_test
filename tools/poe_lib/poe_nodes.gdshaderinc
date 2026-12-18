@@ -115,6 +115,16 @@ float poe_curve8(vec4 t0, vec4 t1, vec4 v0, vec4 v1, vec4 k0, vec4 k1, vec4 l0, 
 //   out = min(lut.rgb * max(lut.a, 0) * mult, limiter).
 #define PLOOKUP(cr, cg, cb, ca, x, mult, lim) min(vec3(PCURVE(cr, x), PCURVE(cg, x), PCURVE(cb, x)) * max(PCURVE(ca, x), 0.0) * (mult), vec3(lim))
 
+// Curve as a native Godot CurveTexture (user choice 12-17: Godot-native first).
+// CurveTexture texel i holds curve.sample_baked(i / width) (curve_texture.cpp:101), so x maps to
+// texel x*width; +0.5/width lands on texel centres and linear filtering interpolates between them.
+// Curve domain must be 0..1. Bind with hint `filter_linear, repeat_disable`.
+float poe_curvetex(sampler2D c, float x) {
+	float w = float(textureSize(c, 0).x);
+	return texture(c, vec2(clamp(x, 0.0, (w - 1.0) / w) + 0.5 / w, 0.5)).r;
+}
+#define PLOOKUP_T(cr, cg, cb, ca, x, mult, lim) min(vec3(poe_curvetex(cr, x), poe_curvetex(cg, x), poe_curvetex(cb, x)) * max(poe_curvetex(ca, x), 0.0) * (mult), vec3(lim))
+
 // ---------------------------------------------------------------- node maths
 float poe_sat(float x) { return clamp(x, 0.0, 1.0); }
 vec3 poe_sat3(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }

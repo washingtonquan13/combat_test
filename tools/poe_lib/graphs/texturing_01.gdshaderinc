@@ -579,10 +579,10 @@ void poeg_camerafade_noise(vec2 uv, vec3 world_pos, inout vec4 albedo, vec3 came
 // TODO(port): Ambient Occlusion is the PoE indirect.w channel; mapped to a new float slot
 // `ambient_occlusion`. Spline key tangents of the defaults are approximated as linear/flat.
 void poeg_channel_lookupcolor_channels(inout vec4 albedo, inout vec3 emissive, inout vec3 subsurface, inout vec3 specular, inout float ambient_occlusion,
-		vec4 lookup_r[10], vec4 lookup_g[10], vec4 lookup_b[10], vec4 lookup_a[10], int channel_selection, float final_color_multiplier, float hdr_limiter) {
+		sampler2D lookup_r, sampler2D lookup_g, sampler2D lookup_b, sampler2D lookup_a, int channel_selection, float final_color_multiplier, float hdr_limiter) {
 	vec3 src = poe_channelget(channel_selection, albedo, emissive, subsurface, specular, ambient_occlusion, 0.0);
 	float x = src.x;
-	vec3 r = PLOOKUP(lookup_r, lookup_g, lookup_b, lookup_a, x, final_color_multiplier, hdr_limiter);
+	vec3 r = PLOOKUP_T(lookup_r, lookup_g, lookup_b, lookup_a, x, final_color_multiplier, hdr_limiter);
 	if (channel_selection == 0) albedo.rgb = r;
 	else if (channel_selection == 1) albedo.a = r.x;
 	else if (channel_selection == 2) emissive = r;
@@ -605,9 +605,9 @@ void poeg_channel_lookupcolor_channels(inout vec4 albedo, inout vec3 emissive, i
 // TODO(port): Max3(curve(sel), 0) * multiplier is applied per component and written back to the
 // selected channel; ordering of the final write was inferred from the node list.
 void poeg_channel_rgbmultiplier(inout vec4 albedo, inout vec3 emissive, inout vec3 subsurface, inout vec3 specular, inout float ambient_occlusion,
-		vec4 adjustment_curve[10], int channel_selection, vec3 rgb_multiplier) {
+		sampler2D adjustment_curve, int channel_selection, vec3 rgb_multiplier) {
 	vec3 src = poe_channelget(channel_selection, albedo, emissive, subsurface, specular, ambient_occlusion, 0.0);
-	vec3 v = max(vec3(PCURVE(adjustment_curve, src.x), PCURVE(adjustment_curve, src.y), PCURVE(adjustment_curve, src.z)), vec3(0.0)) * rgb_multiplier;
+	vec3 v = max(vec3(poe_curvetex(adjustment_curve, src.x), poe_curvetex(adjustment_curve, src.y), poe_curvetex(adjustment_curve, src.z)), vec3(0.0)) * rgb_multiplier;
 	if (channel_selection == 0) albedo.rgb = v;
 	else if (channel_selection == 1) albedo.a = v.x;
 	else if (channel_selection == 2) emissive = v;
@@ -634,9 +634,9 @@ void poeg_channel_rgbmultiplier(inout vec4 albedo, inout vec3 emissive, inout ve
 // source), and Color Saturation/Hue pass the scalar straight to RemapHue; the elided
 // intermediate nodes were not individually verified.
 void poeg_channeltochannel(inout vec4 albedo, inout vec3 emissive, inout vec3 subsurface, inout vec3 specular, inout float ambient_occlusion, inout float glossiness,
-		int to_channel, vec4 adjustment_curve[10], int from_channel, int operation, float operations_scalar) {
+		int to_channel, sampler2D adjustment_curve, int from_channel, int operation, float operations_scalar) {
 	vec3 src = poe_channelget(from_channel, albedo, emissive, subsurface, specular, ambient_occlusion, glossiness);
-	vec3 b = max(vec3(PCURVE(adjustment_curve, src.x), PCURVE(adjustment_curve, src.y), PCURVE(adjustment_curve, src.z)), vec3(0.0));
+	vec3 b = max(vec3(poe_curvetex(adjustment_curve, src.x), poe_curvetex(adjustment_curve, src.y), poe_curvetex(adjustment_curve, src.z)), vec3(0.0));
 	vec3 a = poe_channelget(to_channel, albedo, emissive, subsurface, specular, ambient_occlusion, glossiness);
 	vec3 r = poe_channelop(operation, a, b, operations_scalar);
 	if (to_channel == 0) albedo.rgb = r;
@@ -1088,8 +1088,8 @@ void poeg_data_groundnormals_triplanar(vec3 vtx_pos, inout vec3 tbn_normal, inou
 // feeds it through the same operation switch as channeltochannel; the particle-phase roots with no
 // logic are not ported. Slot name `vtx_tmp5` carries a vec4.
 void poeg_animation_tochannel(vec4 vtx_tmp5, inout vec4 albedo, inout vec3 emissive, inout vec3 subsurface, inout vec3 specular,
-		inout float ambient_occlusion, inout float glossiness, int channel_selection, vec4 interpolation_curve[10], int operation, float operations_scalar) {
-	vec3 b = vec3(max(PCURVE(interpolation_curve, vtx_tmp5.w), 0.0));
+		inout float ambient_occlusion, inout float glossiness, int channel_selection, sampler2D interpolation_curve, int operation, float operations_scalar) {
+	vec3 b = vec3(max(poe_curvetex(interpolation_curve, vtx_tmp5.w), 0.0));
 	vec3 a = poe_channelget(channel_selection, albedo, emissive, subsurface, specular, ambient_occlusion, glossiness);
 	vec3 r = poe_channelop(operation, a, b, operations_scalar);
 	if (channel_selection == 0) albedo.rgb = r;

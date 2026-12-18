@@ -92,7 +92,12 @@ Any frame conversion the registry table states for an engine input (`poe_g2p` an
 written by the node in the unwired case only. A wired value is taken as already in the frame
 the registry states for that parameter.
 
-### 1.3 Curves (decision needed, see Open questions)
+### 1.3 Curves
+
+**Decided 12-17 (user): option C, Godot CurveTexture, native first.** Graph functions take
+`sampler2D` and call `poe_curvetex` (poe_nodes); existing ports converted with
+`convert_curves.py`. Exact `poe_curve8` stays for the labs. Revisit only if a curve visibly
+suffers (hard steps). The table below is the original analysis.
 
 PoE curves are `uniform vec4 name[10]` evaluated analytically by `poe_curve8`
 (`poe_nodes.gdshaderinc` 112-116). The graph functions take `vec4 c[10]`. A port cannot carry
@@ -488,7 +493,13 @@ batches have landed, so the state nodes are checked against real ported function
 
 ---
 
-## Open questions for the user
+## Decisions (12-17, user: "Use godot native options first")
+
+- Curves: CurveTexture (1.3).
+- Particle spawn timing: Godot owns it (5.1). PoE emission clock ported per effect only if one
+  visibly needs it.
+
+## Open questions for the user (answered above)
 
 1. **Curves.** Recommended: key texture (1.3 A), exact evaluation, each curve a named
    texture parameter. Alternative: a fixed pool of 16 shared array uniforms picked by

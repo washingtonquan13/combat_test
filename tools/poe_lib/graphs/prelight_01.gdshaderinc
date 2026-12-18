@@ -661,8 +661,8 @@ void poeg_data_groundnormals(vec3 world_pos, inout vec4 indirect, inout vec3 wor
 void poeg_vtx_mask_texture(vec2 vtx_uv, vec2 vtx_uv2, vec3 vtx_pos, inout vec4 vtx_tmp5, inout vec4 vtx_tmp6,
 		inout vec4 albedo, inout vec3 specular_color, inout vec3 emissive, inout vec3 subsurface,
 		float time, float start_time, float node_id_hash, float synced_random_seed, mat4 model, bool is_tool,
-		vec4 texture_remap[10], sampler2D grayscale_texture, vec2 uv_rotation, bool randomness_type, int uv_type,
-		vec4 uv_tiling, vec4 uv_scrolling, int uv_scrolling_time_function, vec4 animation_time_control_curve[10],
+		sampler2D texture_remap, sampler2D grayscale_texture, vec2 uv_rotation, bool randomness_type, int uv_type,
+		vec4 uv_tiling, vec4 uv_scrolling, int uv_scrolling_time_function, sampler2D animation_time_control_curve,
 		vec4 uv_offset, int texture_channel, bool animation_method, bool read_animation,
 		float steepness_for_animation, int mask_channel, bool debug_mask) {
 	float sel = randomness_type ? 1.0 : node_id_hash; // PoE: One
@@ -674,17 +674,17 @@ void poeg_vtx_mask_texture(vec2 vtx_uv, vec2 vtx_uv2, vec3 vtx_pos, inout vec4 v
 	vec2 tiling = vec2(mix(uv_tiling.x, uv_tiling.y, h0.x), mix(uv_tiling.z, uv_tiling.w, h0.z));
 	vec2 scroll = vec2(mix(uv_scrolling.x, uv_scrolling.y, h0.y), mix(uv_scrolling.z, uv_scrolling.w, h0.x));
 	float t = uv_scrolling_time_function == 1 ? clamp(time - start_time, 0.0, 1.0) : time;
-	t = uv_scrolling_time_function == 2 ? PCURVE(animation_time_control_curve, vtx_tmp5.w) : t;
+	t = uv_scrolling_time_function == 2 ? poe_curvetex(animation_time_control_curve, vtx_tmp5.w) : t;
 	vec2 uv = poe_rot2(rot, base * tiling + scroll * t) + 0.5;
 	vec3 h1 = poe_hs(vec3(sel, 0.0, synced_random_seed)); // PoE: OneMinus(One) = 0
 	uv += vec2(mix(uv_offset.x, uv_offset.y, h1.y), mix(uv_offset.z, uv_offset.w, h1.z));
 	vec4 smp = textureLod(grayscale_texture, uv, 0.0);
 	int ci = texture_channel - 1;
 	float ch = ci == 0 ? smp.x : (ci == 1 ? smp.y : (ci == 2 ? smp.z : (ci == 3 ? smp.w : 0.0)));
-	float a5 = PCURVE(animation_time_control_curve, vtx_tmp5.w);
+	float a5 = poe_curvetex(animation_time_control_curve, vtx_tmp5.w);
 	float moved = poe_fit(a5, 0.0, 1.0, -1.0, 1.0) + ch;
 	float tm = read_animation ? (animation_method ? moved : ch) : ch;
-	float s8 = PCURVE(texture_remap, tm);
+	float s8 = poe_curvetex(texture_remap, tm);
 	float ss = poe_ss(1.0 - s8, steepness_for_animation, a5);
 	float m18 = animation_method ? s8 : ss;
 	float m = clamp(read_animation ? m18 : s8, 0.0, 1.0);
@@ -738,9 +738,9 @@ void poeg_vtx_mask_sphere(vec3 vtx_pos, vec4 vtx_tmp1, vec4 vtx_tmp2, vec4 vtx_t
 		inout vec4 vtx_tmp5, inout vec4 vtx_tmp6, inout vec4 albedo, inout vec3 specular_color,
 		inout vec3 emissive, inout vec3 subsurface,
 		mat4 object_transform, vec4 actor_visual_size, bool is_tool,
-		vec4 sphere_mask_shape[10], int gameplay_override, vec3 mask_position_offset,
+		sampler2D sphere_mask_shape, int gameplay_override, vec3 mask_position_offset,
 		bool actorheight_offsets_mask_position, bool effectssize_affects_mask_radius, float sphere_mask_radius,
-		float sphere_mask_ramp, vec4 animation_time_control_curve[10], bool animation_method, bool read_animation,
+		float sphere_mask_ramp, sampler2D animation_time_control_curve, bool animation_method, bool read_animation,
 		float steepness_for_animation, bool mask_boundaries, int mask_channel, bool debug_mask) {
 	vec3 sel = gameplay_override == 0 ? vtx_tmp1.xyz : (gameplay_override == 1 ? vtx_tmp2.xyz : (gameplay_override == 2 ? vtx_tmp3.xyz : (gameplay_override == 3 ? vtx_tmp4.xyz : vec3(0.0))));
 	float w = gameplay_override == 4 ? 1.0 : 0.0;
@@ -753,10 +753,10 @@ void poeg_vtx_mask_sphere(vec3 vtx_pos, vec4 vtx_tmp1, vec4 vtx_tmp2, vec4 vtx_t
 	float r = max(sphere_mask_radius, 1e-4); // PoE Epsilon: 1e-4
 	float x = clamp(length(d) / r, 0.0, 1.0);
 	float p = poe_power(x, sphere_mask_ramp);
-	float a5 = PCURVE(animation_time_control_curve, vtx_tmp5.w);
+	float a5 = poe_curvetex(animation_time_control_curve, vtx_tmp5.w);
 	float moved = poe_fit(a5, 0.0, 1.0, 1.0, -1.0) + p;
 	float tm = read_animation ? (animation_method ? moved : p) : p;
-	float s8 = PCURVE(sphere_mask_shape, tm);
+	float s8 = poe_curvetex(sphere_mask_shape, tm);
 	float ss = poe_ss(1.0 - s8, steepness_for_animation, a5);
 	float m10 = mask_boundaries ? ss : ss * s8;
 	float m16 = animation_method ? s8 : m10;
@@ -1101,20 +1101,20 @@ void poeg_fresnelfade(vec3 world_pos, vec3 world_normal, inout vec4 albedo, vec3
 #ifndef POE_PARTICLES
 void poeg_concavityshape_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, vec2 vtx_uv, vec3 vtx_pos,
 		inout vec3 world_normal, float particle_phase, float emitter_phase, float particle_duration, float custom_data,
-		float emitter_time, float emitter_duration, vec4 elevation_shape[10], vec2 deformation_amplitude,
-		vec2 deformation_frequency, vec4 elevation_fade_controls[10], int lifetime_type, sampler2D noise_tex,
+		float emitter_time, float emitter_duration, sampler2D elevation_shape, vec2 deformation_amplitude,
+		vec2 deformation_frequency, sampler2D elevation_fade_controls, int lifetime_type, sampler2D noise_tex,
 		vec2 elevation_amplitude, float customdata_multiplier) {
 	float eps = 1e-4; // PoE Epsilon
 	float amp = deformation_amplitude.x;
 	float freq = deformation_frequency.x;
 	float life = poe_lifetime(lifetime_type, particle_phase, emitter_phase, particle_duration, custom_data, customdata_multiplier, emitter_time, emitter_duration);
-	float fade = clamp(PCURVE(elevation_fade_controls, life), 0.0, 1.0);
+	float fade = clamp(poe_curvetex(elevation_fade_controls, life), 0.0, 1.0);
 	// height multiplier (vertex-side radius, evolving noise)
 	float r = 1.0 - clamp(length(vtx_uv - 0.5) * 2.0, 0.0, 1.0);
 	vec3 np = vtx_pos * 0.03 * freq;
 	float n = (poe_evolving_noise21(np.xy, np.z) - 0.5) * 2.0 * amp;
 	float shape_r = clamp(r, 0.0, 1.0);
-	float h_mult = PCURVE(elevation_shape, clamp(r + n * PCURVE(elevation_shape, shape_r), 0.0, 1.0)) * elevation_amplitude.x;
+	float h_mult = poe_curvetex(elevation_shape, clamp(r + n * poe_curvetex(elevation_shape, shape_r), 0.0, 1.0)) * elevation_amplitude.x;
 	// FieldGroup
 	vec2 frame = poe_fieldgroup_frame(world_pos, uv);
 	vec3 row0 = normalize(tbn_basis[0]) * frame.x;
@@ -1129,7 +1129,7 @@ void poeg_concavityshape_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, vec2 vt
 		float oneminus = 1.0 - clamp(length(suv - 0.5) * 2.0, 0.0, 1.0);
 		float noise = textureLod(noise_tex, (swp * 0.0035 * freq).xy, 0.0).x;
 		float m = (noise - 0.5) * 2.0 * amp;
-		float hgt = PCURVE(elevation_shape, clamp(oneminus + m * PCURVE(elevation_shape, clamp(oneminus, 0.0, 1.0)), 0.0, 1.0)) * fade;
+		float hgt = poe_curvetex(elevation_shape, clamp(oneminus + m * poe_curvetex(elevation_shape, clamp(oneminus, 0.0, 1.0)), 0.0, 1.0)) * fade;
 		s[i] = hgt * w2uv;
 	}
 	vec3 field = vec3(s[0], (s[1] - s[0]) * inv_eps, (s[2] - s[0]) * inv_eps);
@@ -1213,8 +1213,8 @@ void poeg_groundbreak_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, inout vec4
 		float graph_id_hash, float random_seed, float group_seed, float emitter_seed, float synced_random_seed,
 		vec2 tile_ground_tiling, vec4 ground_scalemove_uv, int tile_ground_albedo_opaque,
 		int tile_ground_specular_metal, int tile_ground_normal_mode, float smoothness_range, sampler2D pebbles_tex,
-		sampler2D cracks_texture, vec4 breaking_mask_shape[10], vec4 moving_fade_controls[10],
-		int moving_fade_lifetime_type, vec2 moving_fade_max, float randomness_type, vec4 closing_fade_controls[10],
+		sampler2D cracks_texture, sampler2D breaking_mask_shape, sampler2D moving_fade_controls,
+		int moving_fade_lifetime_type, vec2 moving_fade_max, float randomness_type, sampler2D closing_fade_controls,
 		int closing_fade_lifetime_type, vec2 closing_fade_max, float mask_steepness, sampler2D noise_tex,
 		float inner_material_mask_steepness, vec2 height, bool uv_type, vec2 mask_deformation, vec2 cracks_tile,
 		vec2 pebbles_frequency, vec2 pebbles_amount, vec2 cracks_amount, vec2 local_cracks_uv_collapse,
@@ -1237,8 +1237,8 @@ void poeg_groundbreak_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, inout vec4
 	// fades
 	float move_life = poe_lifetime(moving_fade_lifetime_type, particle_phase, emitter_phase, particle_duration, custom_data, customdata_multiplier_for_moving_fade, emitter_time, emitter_duration);
 	float close_life = poe_lifetime(closing_fade_lifetime_type, particle_phase, emitter_phase, particle_duration, custom_data, customdata_multiplier_for_closing_fade, emitter_time, emitter_duration);
-	float move_fade = max(PCURVE(moving_fade_controls, move_life), 0.0) * mix(moving_fade_max.x, moving_fade_max.y, n3.x);
-	float close_fade = max(PCURVE(closing_fade_controls, close_life), 0.0) * mix(closing_fade_max.x, closing_fade_max.y, n3.z);
+	float move_fade = max(poe_curvetex(moving_fade_controls, move_life), 0.0) * mix(moving_fade_max.x, moving_fade_max.y, n3.x);
+	float close_fade = max(poe_curvetex(closing_fade_controls, close_life), 0.0) * mix(closing_fade_max.x, closing_fade_max.y, n3.z);
 	// variance values
 	float maskdef = mix(mask_deformation.x, mask_deformation.y, h03.y);
 	float tile = mix(cracks_tile.x, cracks_tile.y, h01.y);
@@ -1271,7 +1271,7 @@ void poeg_groundbreak_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, inout vec4
 		float add1 = clamp(two_len, 0.0, 1.0) * ((noise - 0.5) * 2.0 * maskdef) - maskdef;
 		float lerp1 = mix(-1.0 + maskdef, maskdef, move_fade); // PoE: -1
 		float add2 = sat0 + add1 + lerp1;
-		float shape = PCURVE(breaking_mask_shape, clamp(add2, 0.0, 1.0));
+		float shape = poe_curvetex(breaking_mask_shape, clamp(add2, 0.0, 1.0));
 		float hv = shape * close_fade; // Multiply#8
 		vec2 w25 = (swp * 0.025).xy; // PoE: 0.025
 		vec2 crack_uv_world = w25 * tile;
