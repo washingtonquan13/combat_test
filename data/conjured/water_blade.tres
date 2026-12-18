@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="GearItem" load_steps=8 format=3]
+
+[ext_resource type="Script" uid="uid://clhao6yvv8b25" path="res://systems/inventory_system/gear_item.gd" id="1_gear"]
+[ext_resource type="Texture2D" uid="uid://bltjfnyxwt1dy" path="res://assets/ability_icon/create_water_icon.png" id="2_icon"]
+[ext_resource type="Script" uid="uid://bgd2vy28ksd3v" path="res://systems/ability_system/stat_modifier_behavior.gd" id="3_mod"]
+[ext_resource type="Script" uid="uid://dcesewmrnfa2m" path="res://systems/inventory_system/weapon_data.gd" id="4_weapon"]
+[ext_resource type="Script" uid="uid://kj230cxxaog0" path="res://systems/inventory_system/attack_row.gd" id="5_row"]
+[ext_resource type="PackedScene" path="res://scenes/vfx/water_blade/water_blade.tscn" id="6_model"]
+
+[sub_resource type="Resource" id="Resource_swing"]
+script = ExtResource("5_row")
+label = "Swing"
+kind = 0
+damage_base = 0
+damage_bonus = 2
+wound_type = 1
+armor_divisor = 2.0
+reach = 1.0
+min_st = 0
+off_hand_ok = false
+to_hit_bonus = 0
+acc = 0
+half_damage_range = 0.0
+max_range = 0.0
+arc = 0.0
+thrown = false
+weapon_st = 0
+rof = 1
+recoil = 1
+fixed_dice_count = 1
+fixed_dice_sides = 6
+fixed_dice_bonus = 0
+motion = &""
+death_push = -1.0
+
+[sub_resource type="Resource" id="Resource_thrust"]
+script = ExtResource("5_row")
+label = "Thrust"
+kind = 0
+damage_base = 1
+damage_bonus = 2
+wound_type = 2
+armor_divisor = 2.0
+reach = 1.0
+min_st = 0
+off_hand_ok = false
+to_hit_bonus = 0
+acc = 0
+half_damage_range = 0.0
+max_range = 0.0
+arc = 0.0
+thrown = false
+weapon_st = 0
+rof = 1
+recoil = 1
+fixed_dice_count = 1
+fixed_dice_sides = 6
+fixed_dice_bonus = 0
+motion = &"attack.thrust"
+death_push = -1.0
+
+[sub_resource type="Resource" id="Resource_weapon"]
+script = ExtResource("4_weapon")
+attacks = Array[ExtResource("5_row")]([SubResource("Resource_swing"), SubResource("Resource_thrust")])
+two_handed = false
+shots = 0
+model_scene = ExtResource("6_model")
+held_in_off_hand = false
+stance_motion = &"stance.sword"
+reload_motion = &""
+sheath = 0
+
+[resource]
+script = ExtResource("1_gear")
+slot_type = 11
+stat_modifiers = Array[ExtResource("3_mod")]([])
+is_shield = false
+weapon_data = SubResource("Resource_weapon")
+id = &"water_blade"
+item_name = "Water Blade"
+value = 0
+icon = ExtResource("2_icon")
+width = 1
+height = 3
+maximum_stack_count = 1
+weight = 1.0
+conjured = true

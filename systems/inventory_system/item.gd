@@ -145,6 +145,9 @@ func owning_inventory() -> Inventory:
 	return layer.get_parent().get_parent() as Inventory
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
+	# A conjured weapon never leaves the hand (ItemDefinition.conjured).
+	if is_conjured():
+		return null
 	var preview := TextureRect.new()
 	preview.texture = icon
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -156,6 +159,12 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_drag_preview(preview)
 	return self
+
+## Made and held up by a spell (ItemDefinition.conjured): no drag, no
+## verbs, nothing used on it.
+func is_conjured() -> bool:
+	return instance != null and instance.definition != null and instance.definition.conjured
+
 
 func get_parent_equip_slot() -> EquipSlot:
 	var parent := get_parent()
@@ -201,6 +210,7 @@ func _show_sockets() -> void:
 ## through to the grid under this widget, as a move.
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	return data is Item and data != self and instance != null and data.instance != null \
+			and not is_conjured() \
 			and _usable_where(self) and _usable_where(data) \
 			and data.definition.can_apply_to(instance)
 
@@ -265,6 +275,8 @@ const VERB_PATHS: Array[String] = [
 ## with this item: its right-click menu (ContextMenu).
 func get_interactions(actor: Unit) -> Array[InteractionOption]:
 	var verbs: Array[InteractionOption] = []
+	if is_conjured():
+		return verbs
 	for path in VERB_PATHS:
 		verbs.append(load(path))
 	return InteractionOption.available(verbs, actor, self)

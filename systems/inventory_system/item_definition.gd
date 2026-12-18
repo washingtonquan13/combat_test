@@ -54,6 +54,14 @@ extends Resource
 ## over end, a javelin point first. Empty: a slow tumble
 ## (ThrowSpin.default_spin).
 @export var throw_spin: ThrowSpin
+## Made by a spell and held up by it (ConjureWeaponEffect: the Water
+## Blade): it exists only in the hand that conjured it. It can't be
+## dragged, dropped, thrown, sold, traded, put in any grid
+## (ItemContainer.place) or used on, has no right-click verbs (Item), is
+## never carried on the body when sheathed (UnitWeapons) and is never
+## saved (Character.to_record). The spell ending takes it away. Keep its
+## definition out of data/items/, which loot and ItemDatabase read.
+@export var conjured: bool = false
 
 
 ## Crafting items (a rune, a socket tool) are dragged onto another item

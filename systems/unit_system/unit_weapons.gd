@@ -12,7 +12,8 @@ extends Node
 ## carried on the body's sheath sockets (CharacterModel.sheath_socket):
 ## across the back or on a hip, by WeaponData.resolved_sheath(). A body
 ## without grips - a demon whose claws are its body - holds and carries
-## nothing, and a weapon without a model shows nothing.
+## nothing, and a weapon without a model shows nothing. A conjured weapon
+## (ItemDefinition.conjured) is only ever shown in the hand.
 
 ## What's in the hands changed, and with it maybe the stance.
 signal stance_changed(stance: StringName)
@@ -105,7 +106,7 @@ func refresh() -> void:
 				continue
 			if not unit.weapons_sheathed and EquipSlot.set_of(slot) == drawn:
 				_hold(body, slot, weapon)
-			elif homes.has(slot):
+			elif homes.has(slot) and not _gear_in(slot).conjured:
 				_carry(homes[slot], slot, weapon)
 	stance_changed.emit(stance())
 
@@ -156,7 +157,9 @@ func _homes(body: CharacterModel) -> Dictionary:
 	for slot in SLOTS:
 		var gear: GearItem = _gear_in(slot)
 		var weapon: WeaponData = gear.weapon_data if gear else null
-		if weapon == null or weapon.model_scene == null:
+		# A conjured weapon is only ever seen in the hand: sheathed, the
+		# spell keeps it out of sight rather than on a socket.
+		if weapon == null or weapon.model_scene == null or gear.conjured:
 			continue
 		var main_side: bool = _is_off_hand(slot) == weapon.held_in_off_hand
 		var hips: Array = [CharacterModel.SheathSocket.HIP_MAIN, CharacterModel.SheathSocket.HIP_OFF]

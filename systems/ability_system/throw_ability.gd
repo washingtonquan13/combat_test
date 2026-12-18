@@ -83,6 +83,8 @@ static func refusal_for(thrower: Unit, item: ItemInstance) -> String:
 		return "No one is here to throw it."
 	if item == null or item.definition == null:
 		return "Nothing to throw."
+	if item.definition.conjured:
+		return "It is held up by a spell."
 	if not thrower.can_lift(item.weight()):
 		return "Too heavy to throw."
 	return ""

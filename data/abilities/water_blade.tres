@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="Ability" load_steps=9 format=3]
+
+[ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="1_ability"]
+[ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://systems/ability_system/conjure_weapon_effect.gd" id="3_conjure"]
+[ext_resource type="Script" uid="uid://dr8ikn7mlllm6" path="res://systems/ability_system/self_targeting.gd" id="4_targeting"]
+[ext_resource type="Resource" path="res://data/conjured/water_blade.tres" id="5_weapon"]
+[ext_resource type="Resource" path="res://data/statuses/water_blade.tres" id="6_status"]
+[ext_resource type="Texture2D" uid="uid://bltjfnyxwt1dy" path="res://assets/ability_icon/create_water_icon.png" id="7_icon"]
+
+[sub_resource type="Resource" id="Resource_conjure"]
+script = ExtResource("3_conjure")
+weapon = ExtResource("5_weapon")
+maintained_by = ExtResource("6_status")
+
+[sub_resource type="Resource" id="Resource_targeting"]
+script = ExtResource("4_targeting")
+requires_ally = false
+any_unit = false
+aims_at_ground = false
+
+[resource]
+script = ExtResource("1_ability")
+ability_name = "Water Blade"
+icon = ExtResource("7_icon")
+icon_color = Color(0.45, 0.72, 0.98, 1)
+category = 1
+targeting = SubResource("Resource_targeting")
+effects = Array[ExtResource("2_effect")]([SubResource("Resource_conjure")])
+element = 0
+requires_to_hit = false
+uses_attack_action = true
+move_cost = 0.0
+fp_cost = 2.0
+motion = &"cast"
+plays_cast_animation = true

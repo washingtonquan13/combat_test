@@ -85,6 +85,10 @@ func fits(item: ItemInstance, cell: Vector2i) -> bool:
 
 
 func place(item: ItemInstance, cell: Vector2i) -> bool:
+	# A conjured weapon lives only in its caster's hand: no bag, stash,
+	# chest, body or merchant grid ever takes it (ItemDefinition.conjured).
+	if item.definition and item.definition.conjured:
+		return false
 	if not fits(item, cell):
 		return false
 	var moving := _cells.has(item)

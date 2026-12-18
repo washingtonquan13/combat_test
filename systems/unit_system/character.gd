@@ -305,7 +305,9 @@ func to_record() -> PartyMemberData:
 		data.skills.append(record)
 	for slot in equipment().equipped_slots():
 		var item: ItemInstance = equipment().get_item(slot)
-		if item and item.gear_data:
+		# A conjured weapon is never saved: the spell holding it ends on
+		# load and gives back what was stowed (EndConjuredWeaponBehavior).
+		if item and item.gear_data and not item.definition.conjured:
 			data.equipment[slot] = item.copy()
 	return data
 

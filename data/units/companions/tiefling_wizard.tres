@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="UnitDefinition" load_steps=46 format=3]
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=47 format=3]
 
 [ext_resource type="Script" path="res://systems/demon_system/unit_definition.gd" id="1_def"]
 [ext_resource type="PackedScene" path="res://systems/unit_system/unit.tscn" id="2_scene"]
@@ -44,6 +44,7 @@
 [ext_resource type="Resource" path="res://data/abilities/lightning_bolt.tres" id="a31_lightning_bolt"]
 [ext_resource type="Resource" path="res://data/abilities/water_orb.tres" id="a33_water_orb"]
 [ext_resource type="Resource" path="res://data/abilities/hydrosphere.tres" id="a34_hydrosphere"]
+[ext_resource type="Resource" path="res://data/abilities/water_blade.tres" id="a35_water_blade"]
 [ext_resource type="Script" path="res://systems/advantage_system/advantage.gd" id="adv_script"]
 [ext_resource type="Resource" path="res://data/advantages/charismatic.tres" id="adv_charismatic"]
 
@@ -72,7 +73,7 @@ portrait_texture = ExtResource("4_portrait")
 unit_scene = ExtResource("2_scene")
 model_scene = ExtResource("3_model")
 advantages = Dictionary[ExtResource("adv_script"), int]({ExtResource("adv_charismatic"): 2})
-abilities = Array[ExtResource("5_ability")]([ExtResource("a0"), ExtResource("a1"), ExtResource("a_hide"), ExtResource("a2"), ExtResource("a3"), ExtResource("a4"), ExtResource("a5"), ExtResource("a6"), ExtResource("a7"), ExtResource("a8"), ExtResource("a9"), ExtResource("a10"), ExtResource("a11"), ExtResource("a12"), ExtResource("a14"), ExtResource("a15"), ExtResource("a16"), ExtResource("a17_fog"), ExtResource("a18_dark"), ExtResource("a19_wall"), ExtResource("a20_enlarge"), ExtResource("a21_reduce"), ExtResource("a22_frost"), ExtResource("a23_lightning"), ExtResource("a24_web"), ExtResource("a25_water"), ExtResource("a26_firebolt"), ExtResource("a27_frost_ray"), ExtResource("a28_water_wall"), ExtResource("a29_puddle_step"), ExtResource("a30_shadow_step"), ExtResource("a31_lightning_bolt"), ExtResource("a32_invis"), ExtResource("a33_water_orb"), ExtResource("a34_hydrosphere")])
+abilities = Array[ExtResource("5_ability")]([ExtResource("a0"), ExtResource("a1"), ExtResource("a_hide"), ExtResource("a2"), ExtResource("a3"), ExtResource("a4"), ExtResource("a5"), ExtResource("a6"), ExtResource("a7"), ExtResource("a8"), ExtResource("a9"), ExtResource("a10"), ExtResource("a11"), ExtResource("a12"), ExtResource("a14"), ExtResource("a15"), ExtResource("a16"), ExtResource("a17_fog"), ExtResource("a18_dark"), ExtResource("a19_wall"), ExtResource("a20_enlarge"), ExtResource("a21_reduce"), ExtResource("a22_frost"), ExtResource("a23_lightning"), ExtResource("a24_web"), ExtResource("a25_water"), ExtResource("a26_firebolt"), ExtResource("a27_frost_ray"), ExtResource("a28_water_wall"), ExtResource("a29_puddle_step"), ExtResource("a30_shadow_step"), ExtResource("a31_lightning_bolt"), ExtResource("a32_invis"), ExtResource("a33_water_orb"), ExtResource("a34_hydrosphere"), ExtResource("a35_water_blade")])
 
 alignment = -100
 tendency = 100
