@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="Surface" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="Surface" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://systems/surface_system/surface.gd" id="1_surface"]
 [ext_resource type="Script" path="res://systems/surface_system/surface_reaction.gd" id="2_reaction"]
 [ext_resource type="Resource" path="res://data/surfaces/ice.tres" id="3_ground"]
-[ext_resource type="PackedScene" path="res://systems/surface_system/frozen_water_wall.tscn" id="4_look"]
+[ext_resource type="PackedScene" path="res://systems/surface_system/frozen_water_sheet_wall.tscn" id="4_look"]
+[ext_resource type="Resource" path="res://data/injury_presets/homogeneous.tres" id="5_injury"]
 
 [sub_resource type="Resource" id="Resource_melts"]
 script = ExtResource("2_reaction")
@@ -17,12 +18,18 @@ script = ExtResource("1_surface")
 surface_name = "Frozen Wall of Water"
 duration_rounds = 5
 shape = 2
-wall_height = 4.0
+wall_height = 3.0
+wall_half_thickness = 0.2
 leaves_behind = ExtResource("3_ground")
 lays_ground_under = true
 element = 2
 reactions = Array[ExtResource("2_reaction")]([SubResource("Resource_melts")])
 blocks_sight = false
 blocks_movement = true
+barrier_hp = 15
+barrier_name = "Ice"
+barrier_injury = ExtResource("5_injury")
+barrier_debris_color = Color(0.72, 0.88, 1, 1)
 ranged_penalty = -4
+ranged_penalty_weapons_only = true
 ambient_scene = ExtResource("4_look")

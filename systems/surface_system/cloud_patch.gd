@@ -17,6 +17,14 @@ var context: WorldContext
 ## that runs out on its own. With tally, the counts upkeep keeps.
 var caster: Unit
 var tally: Dictionary = {}
+## A WALL's line on the ground, as spawn_wall raised it, carried over to
+## what a reaction turns it into: a section-by-section reaction
+## (SurfaceReaction.section_length) measures along it. Equal when unknown.
+var line_from := Vector3.ZERO
+var line_to := Vector3.ZERO
+## A barrier that can be broken (Surface.barrier_hp): the HP it has left,
+## kept here because the barrier body is rebuilt whenever its cubes change.
+var barrier_hp_left: int = -1
 
 
 func _init(p_surface: Surface, p_context: WorldContext) -> void:

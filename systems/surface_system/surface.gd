@@ -63,6 +63,11 @@ enum Shape {
 ## rises off the ground in a reaction (steam off water, see
 ## SurfaceReaction.becomes) stands as tall over the cells it rose from.
 @export var wall_height: float = 4.0
+## How far either side of its line a WALL's cubes reach, across the
+## ground, in metres (SurfaceManager._within_wall). 0.75 is Wall of
+## Fire's 1.5 m band; Wall of Water is a thin sheet (0.2: one or two
+## cubes, enough that a diagonal line's cubes still touch face to face).
+@export var wall_half_thickness: float = 0.75
 ## A ground surface (a DISC) left on the floor where this one runs out:
 ## for a cloud, under its cubes as they run out, where they touched it
 ## (Wall of Fire's burning ground); for a ground surface, on its own
@@ -130,6 +135,16 @@ enum Shape {
 ## keeps over them. Only walking: sight and shots still follow
 ## blocks_sight and ranged_penalty.
 @export var blocks_movement: bool = false
+## Above 0, a blocks_movement cloud's barrier is also a thing that can be
+## hit and broken (a Frozen Wall of Water's section of ice, 5e: 15 HP per
+## 5-foot section): each patch's barrier is an InteractableProp with a
+## Breakable of this many HP, solid to shots as well as walkers (sight
+## still passes). Broken, the patch's cubes all go at once and nothing
+## flows back in. Its name, injury and debris colour below.
+@export var barrier_hp: int = 0
+@export var barrier_name: String = ""
+@export var barrier_injury: InjuryPreset
+@export var barrier_debris_color: Color = Color(0, 0, 0, 0)
 
 @export_group("Ranged")
 ## Added to the to-hit number of a ranged attack whose shot line passes
@@ -138,6 +153,11 @@ enum Shape {
 ## wall you can see through but that still deflects shots (Wall of
 ## Water). Read via SurfaceManager.ranged_penalty_between.
 @export var ranged_penalty: int = 0
+## ranged_penalty counts only against ranged weapon attacks (a bow, a
+## gun: a gear row of Kind RANGED), not ranged spells (Wall of Water,
+## 5e: "ranged weapon attacks that pass through the wall"). Read via
+## SurfaceManager.ranged_penalty_between's weapon argument.
+@export var ranged_penalty_weapons_only: bool = false
 
 @export_group("Visual")
 ## Persistent looping visual instantiated once when the surface spawns

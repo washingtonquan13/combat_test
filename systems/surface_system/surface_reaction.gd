@@ -31,6 +31,11 @@ enum Outcome {
 ## just those the landing surface reached: one spark sets the whole
 ## grease patch alight, one breath freezes the whole puddle.
 @export var spreads: bool = false
+## For a cloud with spreads: above 0, the run stops at the section of the
+## wall it struck, sections this many metres long along the wall's line
+## (CloudPatch.line_from/line_to), and each section struck becomes its own
+## patch. Cold freezes a Wall of Water 1.5 m (5 ft) at a time.
+@export var section_length: float = 0.0
 
 
 ## The Surface the cells turn into, or null to clear them (see becomes).

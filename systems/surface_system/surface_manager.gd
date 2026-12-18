@@ -51,9 +51,14 @@ const MAX_STEP: float = 0.45
 ## A ray hit flatter than this is floor; steeper is wall.
 const FLOOR_NORMAL: float = 0.6
 ## How far across the ground a WALL cloud's cubes reach from its line, to
-## their centres. Over half a cube's diagonal (0.71), so a wall run at an
-## angle to the grid stays face-connected and floods end to end.
+## their centres, unless its Surface says otherwise (wall_half_thickness:
+## Wall of Water's thin sheet). Over half a cube's diagonal (0.71), so a
+## wall run at an angle to the grid stays face-connected and floods end to
+## end; a thin wall needs at least half a cube's face diagonal (0.18).
 const WALL_HALF_THICKNESS: float = 0.75
+## Where movement_cost_multiplier_at also looks for a WALL's cubes round a
+## route's sample point: a body's width either way, at knee height.
+const COST_REACH: Array[Vector3] = [Vector3(0, 0.3, 0), Vector3(0.3, 0.3, 0), Vector3(-0.3, 0.3, 0), Vector3(0, 0.3, 0.3), Vector3(0, 0.3, -0.3)]
 ## How far round the struck spot a single-target attack at the ground
 ## touches the floor (touch), meters.
 const POINT_TOUCH_RADIUS: float = 0.4
@@ -108,7 +113,7 @@ func spawn(surface: Surface, position: Vector3, radius: float, caster: Node = nu
 
 
 ## Raises a WALL cloud (Wall of Fire) along the ground from from to to:
-## every cube within WALL_HALF_THICKNESS of the line, from the ground up
+## every cube within the surface's wall_half_thickness of the line, from the ground up
 ## to the surface's wall_height, flooded out from both ends the way any
 ## cloud fills — so a wall it meets cuts it off — and standing on stairs
 ## and slopes, the ground lerped between the two ends. Returns its
@@ -122,7 +127,8 @@ func spawn_wall(surface: Surface, from: Vector3, to: Vector3, caster: Node = nul
 	for end: Vector3 in [from, to]:
 		var lifted: Vector3 = end + Vector3.UP * 0.1
 		seeds[CloudGrid.key_of(lifted)] = lifted
-	var patch: CloudPatch = _fill(surface, seeds, _within_wall.bind(from, to, surface.wall_height), middle, context, parent, _wall_point.bind(from, to))
+	var patch: CloudPatch = _fill(surface, seeds, _within_wall.bind(from, to, surface.wall_height, surface.wall_half_thickness),
+			middle, context, parent, _wall_point.bind(from, to), false, from, to)
 	_hold(patch, caster)
 	# A wall with a front (Wall of Water's curl) faces away from its caster.
 	if patch and caster is Node3D and is_instance_valid(patch.visual) and patch.visual.has_method("lean_away_from"):
@@ -273,8 +279,14 @@ func _touch_clouds(element: Surface.Element, ability: Ability, attacker: Unit, t
 			if not space.intersect_ray(ray).is_empty():
 				continue
 		var cubes: Array[CloudCell] = [cell]
+		# A wall's line, for a section-by-section reaction and to hand on
+		# to what it becomes. Read now: the struck patch may be gone after.
+		var line_from: Vector3 = cell.patch.line_from if cell.patch else Vector3.ZERO
+		var line_to: Vector3 = cell.patch.line_to if cell.patch else Vector3.ZERO
 		if reaction.spreads:
 			cubes = _cloud_through(grid, cell)
+			if reaction.section_length > 0.0 and not line_from.is_equal_approx(line_to):
+				cubes = _same_section(cubes, cell, line_from, line_to, reaction.section_length)
 		for cube in cubes:
 			done[cube.key] = true
 		var becomes: Surface = reaction.becomes_surface()
@@ -297,7 +309,24 @@ func _touch_clouds(element: Surface.Element, ability: Ability, attacker: Unit, t
 			seeds[cube.key] = cube.centre()
 		_play_spawn_fx(becomes, parent, cell.centre())
 		_fill(becomes, seeds, func(point: Vector3) -> bool: return seeds.has(CloudGrid.key_of(point)),
-				cell.centre(), context, parent, Callable(), true)
+				cell.centre(), context, parent, Callable(), true, line_from, line_to)
+
+
+## Of cubes, those in the same section of the wall from line_from to
+## line_to as struck: sections length metres long along the line from
+## line_from (SurfaceReaction.section_length), the last one whatever is
+## left. A cube past either end counts in the end section.
+func _same_section(cubes: Array[CloudCell], struck: CloudCell, line_from: Vector3, line_to: Vector3, length: float) -> Array[CloudCell]:
+	var span := Vector2(line_to.x - line_from.x, line_to.z - line_from.z).length()
+	var last: int = maxi(ceili(span / length) - 1, 0)
+	var section := func(cube: CloudCell) -> int:
+		return clampi(floori(_along(cube.centre(), line_from, line_to) * span / length), 0, last)
+	var wanted: int = section.call(struck)
+	var kept: Array[CloudCell] = []
+	for cube in cubes:
+		if section.call(cube) == wanted:
+			kept.append(cube)
+	return kept
 
 
 ## The cloud cubes an attack reached (_touch_clouds), as {cells:
@@ -497,11 +526,11 @@ func _burst_cells(space: PhysicsDirectSpaceState3D, centre: Vector3, radius: flo
 
 
 ## Whether the cube centred on point is part of a wall from from to to:
-## its centre within WALL_HALF_THICKNESS of the line, across the ground,
+## its centre within half_thickness of the line, across the ground,
 ## and its height overlapping the ground there up to height.
-func _within_wall(point: Vector3, from: Vector3, to: Vector3, height: float) -> bool:
+func _within_wall(point: Vector3, from: Vector3, to: Vector3, height: float, half_thickness: float = WALL_HALF_THICKNESS) -> bool:
 	var on_line: Vector3 = from.lerp(to, _along(point, from, to))
-	if Vector2(point.x - on_line.x, point.z - on_line.z).length() > WALL_HALF_THICKNESS:
+	if Vector2(point.x - on_line.x, point.z - on_line.z).length() > half_thickness:
 		return false
 	var ground: float = on_line.y
 	var half: float = CloudGrid.CELL * 0.5
@@ -567,8 +596,15 @@ func _fill_point(key: Vector3i, point_of: Callable) -> Vector3:
 ## gas: a fill neither floods into its cubes nor takes them, so fog cast
 ## over ice leaves the ice. A reaction turning those very cubes into
 ## something else (_touch_clouds: fire melting the ice) passes
-## may_take_solid.
-func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Callable, position: Vector3, context: WorldContext, parent: Node, point_of: Callable = Callable(), may_take_solid: bool = false) -> CloudPatch:
+## may_take_solid; then the cubes change hands in place: a visual that
+## can (hand_over_cubes) drops the taken cubes at once rather than
+## receding them, and the new visual is told it is already formed
+## (formed), so water turning to ice or charged neither collapses nor
+## rises again.
+##
+## line_from/line_to: a WALL's line, kept on the patch (CloudPatch) and
+## given to a visual that asks for it (set_line) before its cubes.
+func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Callable, position: Vector3, context: WorldContext, parent: Node, point_of: Callable = Callable(), may_take_solid: bool = false, line_from := Vector3.ZERO, line_to := Vector3.ZERO) -> CloudPatch:
 	var grid: CloudGrid = _clouds_for(context)
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
 	var exclude: Array[RID] = []
@@ -625,6 +661,8 @@ func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Calla
 			frontier.append(next)
 
 	var patch := CloudPatch.new(surface, context)
+	patch.line_from = line_from
+	patch.line_to = line_to
 	var robbed: Array[CloudPatch] = []
 	var taken: Dictionary = {}
 	var start_patch: CloudPatch = null
@@ -653,15 +691,26 @@ func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Calla
 	for other: CloudPatch in robbed:
 		if other.cells.is_empty():
 			grid.patches.erase(other)
-		_recede(other, taken[other])
+		if may_take_solid and is_instance_valid(other.visual) and other.visual.has_method("hand_over_cubes"):
+			_sync_barrier(other, null)
+			other.visual.hand_over_cubes(taken[other])
+			# Every cube changed hands: nothing of it is left to show.
+			if other.cells.is_empty():
+				other.visual.queue_free()
+		else:
+			_recede(other, taken[other])
 
 	if patch.cells.is_empty():
 		return start_patch
 	grid.patches.append(patch)
 	if surface.ambient_scene:
 		patch.visual = surface.ambient_scene.instantiate()
+		if may_take_solid and "formed" in patch.visual:
+			patch.visual.formed = true
 		parent.add_child(patch.visual)
 		patch.visual.global_position = position
+		if patch.visual.has_method("set_line") and not line_from.is_equal_approx(line_to):
+			patch.visual.set_line(line_from, line_to)
 		if patch.visual.has_method("show_cubes"):
 			patch.visual.show_cubes(patch.cells)
 	_sync_barrier(patch, parent)
@@ -1125,10 +1174,14 @@ func blocks_sight(viewer: Node, from: Vector3, to: Vector3) -> bool:
 
 ## The to-hit modifier for a ranged shot from from to to: the worst (most
 ## negative) ranged_penalty of any cloud cube on the line in viewer's
-## world, once however many cubes it crosses. 0 if none.
-func ranged_penalty_between(viewer: Node, from: Vector3, to: Vector3) -> int:
+## world, once however many cubes it crosses. 0 if none. weapon: the shot
+## is a ranged weapon's (a gear row of Kind RANGED), not a spell; a
+## surface with ranged_penalty_weapons_only counts only against those.
+func ranged_penalty_between(viewer: Node, from: Vector3, to: Vector3, weapon: bool = true) -> int:
 	var worst: int = 0
 	for cell in _clouds_for(WorldManager.context_for(viewer)).cells_along(from, to):
+		if cell.surface.ranged_penalty_weapons_only and not weapon:
+			continue
 		worst = mini(worst, cell.surface.ranged_penalty)
 	return worst
 
@@ -1159,9 +1212,18 @@ func movement_cost_multiplier_at(point: Vector3, context: WorldContext) -> float
 	var cell: SurfaceCell = _grid_for(context).cell_under(point)
 	if cell:
 		multiplier = cell.surface.movement_cost_multiplier
-	var cube: CloudCell = _clouds_for(context).cell_at(point)
+	var clouds: CloudGrid = _clouds_for(context)
+	var cube: CloudCell = clouds.cell_at(point)
 	if cube:
 		multiplier = maxf(multiplier, cube.surface.movement_cost_multiplier)
+	# A thin wall (Wall of Water's sheet) can sit between two of a route's
+	# samples (RoutePlanner: every 0.5 m): look a body's width round the
+	# point, at knee height, so walking through it always costs.
+	if not clouds.is_empty():
+		for offset: Vector3 in COST_REACH:
+			cube = clouds.cell_at(point + offset)
+			if cube and cube.surface.shape == Surface.Shape.WALL:
+				multiplier = maxf(multiplier, cube.surface.movement_cost_multiplier)
 	return multiplier
 
 
@@ -1377,6 +1439,9 @@ func _sync_barrier(patch: CloudPatch, parent: Node) -> void:
 	if old:
 		region = _barrier_box(old)
 		changed = true
+		var held: Breakable = Breakable.of(old)
+		if held:
+			patch.barrier_hp_left = held.hp
 		parent = old.get_parent()
 		parent.remove_child(old)
 		old.queue_free()
@@ -1386,12 +1451,14 @@ func _sync_barrier(patch: CloudPatch, parent: Node) -> void:
 			var column := Vector2i(cell.key.x, cell.key.z)
 			var span: Vector2i = columns.get(column, Vector2i(cell.key.y, cell.key.y))
 			columns[column] = Vector2i(mini(span.x, cell.key.y), maxi(span.y, cell.key.y))
-		var body := StaticBody3D.new()
+		var breakable: bool = patch.surface.barrier_hp > 0
+		var body: StaticBody3D = _breakable_barrier(patch) if breakable else StaticBody3D.new()
 		body.name = "Barrier"
 		body.collision_layer = BARRIER_LAYER
 		body.collision_mask = 0
-		parent.add_child(body)
-		body.global_transform = Transform3D.IDENTITY
+		# Its middle, so a Breakable's box (from its own position) is the
+		# barrier's.
+		var origin: Vector3 = patch.centroid(patch.cells)
 		for column: Vector2i in columns:
 			var span: Vector2i = columns[column]
 			var low := Vector3(column.x, span.x, column.y) * CloudGrid.CELL
@@ -1400,8 +1467,13 @@ func _sync_barrier(patch: CloudPatch, parent: Node) -> void:
 			box.size = high - low
 			var shape := CollisionShape3D.new()
 			shape.shape = box
-			shape.position = (low + high) * 0.5
+			shape.position = (low + high) * 0.5 - origin
 			body.add_child(shape)
+		if breakable:
+			# Something to click and shoot (layer 1), as any prop is.
+			body.collision_layer |= 1
+		parent.add_child(body)
+		body.global_transform = Transform3D(Basis.IDENTITY, origin)
 		patch.barrier = body
 		var box: AABB = _barrier_box(body)
 		region = region.merge(box) if changed else box
@@ -1411,6 +1483,43 @@ func _sync_barrier(patch: CloudPatch, parent: Node) -> void:
 		NavigationGrid.invalidate_region(root, region)
 	if patch.barrier:
 		_put_out(patch)
+
+
+## A barrier that can be broken (Surface.barrier_hp): an InteractableProp
+## anyone can attack and sight passes, with a Breakable of the surface's
+## HP, carrying what the last one had left (the body is rebuilt with every
+## change to its cubes). Broken, the patch's cubes all go
+## (_on_barrier_broken).
+func _breakable_barrier(patch: CloudPatch) -> StaticBody3D:
+	var body := InteractableProp.new()
+	body.see_through = true
+	# Untyped: a typed Breakable here cannot resolve injury_preset while
+	# the autoloads are still compiling (a cyclic load).
+	var prop = Breakable.new()
+	prop.name = "Breakable"
+	prop.display_name = patch.surface.barrier_name if patch.surface.barrier_name != "" else patch.surface.surface_name
+	prop.max_hp = patch.surface.barrier_hp
+	prop.dr = 0
+	if patch.surface.barrier_injury:
+		prop.injury_preset = patch.surface.barrier_injury
+	prop.debris_color = patch.surface.barrier_debris_color
+	if patch.barrier_hp_left > 0:
+		prop.hp = patch.barrier_hp_left
+	body.add_child(prop)
+	prop.broken.connect(_on_barrier_broken.bind(patch))
+	return body
+
+
+## patch's barrier broke: Breakable takes the body away and re-bakes the
+## navigation grid where it stood, and every cube of the patch goes with it
+## (what it leaves behind lands as when they run out). Nothing flows back
+## into the gap: a breach in a frozen Wall of Water stays open.
+func _on_barrier_broken(patch: CloudPatch) -> void:
+	patch.barrier = null
+	patch.barrier_hp_left = 0
+	if patch.cells.is_empty():
+		return
+	expire_cloud_cells(_clouds_for(patch.context), patch, patch.cells.duplicate())
 
 
 ## Moves every walker whose footprint is in patch's barrier (a wave freezing
@@ -1424,7 +1533,9 @@ func _put_out(patch: CloudPatch) -> void:
 			continue
 		var feet: Vector3 = unit.global_position
 		var caught: bool = false
-		for shape: CollisionShape3D in body.get_children():
+		for shape in body.get_children():
+			if not shape is CollisionShape3D:
+				continue
 			var half: Vector3 = (shape.shape as BoxShape3D).size * 0.5
 			var centre: Vector3 = body.global_transform * shape.position
 			var off: Vector3 = (feet - centre).abs()
@@ -1441,7 +1552,9 @@ func _put_out(patch: CloudPatch) -> void:
 
 func _barrier_box(body: StaticBody3D) -> AABB:
 	var box := AABB()
-	for shape: CollisionShape3D in body.get_children():
+	for shape in body.get_children():
+		if not shape is CollisionShape3D:
+			continue
 		var size: Vector3 = (shape.shape as BoxShape3D).size
 		var one := AABB(body.global_transform * shape.position - size * 0.5, size)
 		box = one if box.size == Vector3.ZERO else box.merge(one)

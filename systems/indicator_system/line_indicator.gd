@@ -77,9 +77,9 @@ func _draw_wall(unit: Unit, ability: Ability, targeting: LineTargeting, start: V
 	var end: Vector3 = targeting.end_for(start, hover_point)
 	var legal: bool = targeting.is_valid_target(unit, LineTarget.new(start, end))
 	_shell.set_tint(wall_color if legal else blocked_color)
-	_shell.show_box(start, end, _wall_height(ability), SurfaceManager.WALL_HALF_THICKNESS)
+	_shell.show_box(start, end, _wall_height(ability), _wall_half_thickness(ability))
 	# A spawned surface filters no one: everyone it stands on is caught.
-	_set_targets(UnitQuery.line_affected(unit.get_tree(), unit, start, end, SurfaceManager.WALL_HALF_THICKNESS))
+	_set_targets(UnitQuery.line_affected(unit.get_tree(), unit, start, end, _wall_half_thickness(ability)))
 
 
 ## The wall's height, from the surface the ability raises — no separate
@@ -89,3 +89,11 @@ func _wall_height(ability: Ability) -> float:
 		if effect is SpawnSurfaceEffect and effect.surface:
 			return effect.surface.wall_height
 	return 0.0
+
+
+## How far either side of the line the wall reaches, as its surface says.
+func _wall_half_thickness(ability: Ability) -> float:
+	for effect in ability.effects:
+		if effect is SpawnSurfaceEffect and effect.surface:
+			return effect.surface.wall_half_thickness
+	return SurfaceManager.WALL_HALF_THICKNESS

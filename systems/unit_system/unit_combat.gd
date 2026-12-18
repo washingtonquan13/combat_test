@@ -497,24 +497,27 @@ func to_hit_target(target, ability: Ability) -> int:
 			number -= 2 * _math().deceptive_level()
 		var gear: GearDamageEffect = CharacterCombatMath.gear_effect(ability)
 		var ranged: bool = ability.targeting is RangedEnemyTargeting
-		if gear and gear.row_for(_owner.character).kind == AttackRow.Kind.RANGED:
+		var weapon: bool = gear != null and gear.row_for(_owner.character).kind == AttackRow.Kind.RANGED
+		if weapon:
 			ranged = true
 			number += range_penalty(_owner.edge_distance_to(target))
 		if ranged:
-			# A wall it shoots through (Wall of Water) deflects the shot.
+			# A wall it shoots through deflects the shot (Wall of Water: a
+			# weapon's only, not a spell's).
 			number += SurfaceManager.ranged_penalty_between(_owner, LineOfSight.shot_from(_owner),
-					LineOfSight.shot_to(target, _owner, 1, _owner.hit_location_for(ability)))
+					LineOfSight.shot_to(target, _owner, 1, _owner.hit_location_for(ability)), weapon)
 	elif target is Breakable:
 		# An object has no SM or statuses of its own; a shot at it still
 		# takes the range and anything it is fired through. (No GURPS bonus
 		# for its standing still: it has no defense, which is the bonus.)
 		var gear: GearDamageEffect = CharacterCombatMath.gear_effect(ability)
 		var ranged: bool = ability.targeting is RangedEnemyTargeting
-		if gear and gear.row_for(_owner.character).kind == AttackRow.Kind.RANGED:
+		var weapon: bool = gear != null and gear.row_for(_owner.character).kind == AttackRow.Kind.RANGED
+		if weapon:
 			ranged = true
 			number += range_penalty(target.gap_from(_owner))
 		if ranged:
-			number += SurfaceManager.ranged_penalty_between(_owner, LineOfSight.shot_from(_owner), LineOfSight.shot_to(target, _owner))
+			number += SurfaceManager.ranged_penalty_between(_owner, LineOfSight.shot_from(_owner), LineOfSight.shot_to(target, _owner), weapon)
 	return number
 
 
