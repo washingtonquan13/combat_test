@@ -89,6 +89,7 @@ A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` s
 - Apply: `StatusManager.apply` (`status_manager.gd:64-85`). Tick: start of the unit's encounter turn (`status_manager.gd:129-137`). Remove: expiry, cure, behavior-driven, Land.
 - Save: path + turns + stacks; effects with empty `resource_path` are dropped (`status_manager.gd:38-40`). Load: rebuilds `active` directly, no `on_apply`, no signals (deliberate, comment at `status_manager.gd:57-63`); stat modifiers are re-registered since `status_manager.gd:82` (review 11-15, DOC DRIFT fixed in doc).
 - Combat end / world travel / dialogue / cutscene: no status handling in this system.
+- Prone (2026-12-18, BG3's rule): `ProneBehavior` stops the countdown (`stopped`), so Slipped and Knocked Prone last until the unit stands. At its next turn start (`on_turn_start`; outside a fight the next RoundClock round) it stands unless another status holds it down (`Unit.status_prevents_turn(except)`), paying half its `move_per_turn()` in a fight; the get_up motion plays as the status comes off. It is recorded in `StatusManager.stood_up` (cleared each tick, read by `Unit.just_stood_up_from`) so `SurfaceManager._on_turn_started` doesn't knock it straight back down in the same grease or ice: it can walk out, and slips again only at a later turn start there or on stepping into a new patch. Incapacitate stays on both statuses: falling ends the turn, and a prone unit can't act until it stands.
 
 ## Known issues
 | # | Issue | Evidence (file:line) | Status |
@@ -117,4 +118,5 @@ A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` s
 - `tests/world/test_persistence.gd:19,51-73` — Weakened survives save/load (checks `has_status` only, NOT the DR modifier, so it misses issue 3; uses a file-backed status, so it misses issue 1).
 - `tests/combat/test_statuses_run_out_outside_a_fight.gd` — Weakened (3 turns) is still on after 2 quiet rounds and gone after 3.
 - `tests/combat/test_downed.gd` — Downed two tracks: hit = death mark (crit 2), turns end stable-or-dead within 5, hit on stable restarts, heal/pick-up at negative HP, fight end leaves stable.
+- `tests/combat/test_prone_units_get_up.gd` — slipped on ice, up after one quiet round with no re-roll that round, slips again on a later one; Knocked Prone in a fight stands at its turn for half its move and can act.
 - Gaps: no test for inline-status save/load, stacking, out-of-combat duration, or cure interactions.

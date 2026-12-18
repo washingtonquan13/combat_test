@@ -1523,6 +1523,9 @@ func _on_turn_started(unit: Unit) -> void:
 	if not unit.is_alive():
 		return
 	for effect in _statuses(_holding(unit), unit):
+		# Just got up from slipping here: it gets to walk out (ProneBehavior).
+		if unit.just_stood_up_from(effect):
+			continue
 		unit.inflict_status(effect, null)
 
 

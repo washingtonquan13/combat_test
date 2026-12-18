@@ -1799,8 +1799,19 @@ func tick_statuses() -> void:
 ## Whether any active status prevents this unit from acting at all this
 ## turn (Sleep, Stun, ...) — checked directly by move_to()/use_ability(),
 ## not just advisory.
-func status_prevents_turn() -> bool:
-	return _status_manager.prevents_turn()
+func status_prevents_turn(except: StatusEffect = null) -> bool:
+	return _status_manager.prevents_turn(except)
+
+
+## Getting up from effect at this turn start (ProneBehavior).
+func stood_up_from(effect: StatusEffect) -> void:
+	_status_manager.stood_up.append(effect)
+
+
+## Whether this unit got up from effect at this turn start, so a surface
+## doesn't knock it straight back down (SurfaceManager._on_turn_started).
+func just_stood_up_from(effect: StatusEffect) -> bool:
+	return _status_manager.stood_up.has(effect)
 
 
 ## Whether this unit is currently free to take a NEW action at all — not

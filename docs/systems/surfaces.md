@@ -114,7 +114,7 @@ Every surface belongs to a world.
 - **Signals in**
   - `CombatManager.round_started_in(encounter, n)` (combat_manager.gd:58, relayed from every encounter) triggers `_on_round_started_in`. This ages the encounter's world, but only when the encounter is the first fight running there: one clock per world.
   - `RoundClock.round_passed(context)` (every 6 s on that world's own clock, held during its dialogues and cutscenes; combat.md "Time outside a fight") triggers `_on_quiet_round`, which ages that world if no fight runs in it.
-  - `CombatManager.turn_started`, and `RoundClock.turn_passed` for a unit outside a fight, trigger `_on_turn_started`, which re-applies the statuses of the surfaces a unit is inside, in its own world, each once (`_statuses`).
+  - `CombatManager.turn_started`, and `RoundClock.turn_passed` for a unit outside a fight, trigger `_on_turn_started`, which re-applies the statuses of the surfaces a unit is inside, in its own world, each once (`_statuses`). A unit that got up from a status at this same turn start (ProneBehavior, `Unit.just_stood_up_from`) is skipped for it: it stands, and can walk out of the grease or ice before it slips again.
   - Every physics frame `_physics_process` applies the status to units that came into a surface and calls `_release` for those that left.
 
 ## Lifecycle

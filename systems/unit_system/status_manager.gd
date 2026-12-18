@@ -290,6 +290,7 @@ func _find(effect: StatusEffect) -> ActiveStatus:
 func tick_turn_start() -> void:
 	if _owner.body == null:
 		return
+	stood_up.clear()
 	for a in active.duplicate():
 		for behavior in a.effect.behaviors:
 			behavior.on_turn_start(_owner.body, a)
@@ -304,11 +305,20 @@ func tick_turn_start() -> void:
 			remove(a.effect)
 
 
+## The prone statuses the unit stood up from at this turn start
+## (ProneBehavior): the surface it lies in doesn't roll them again until
+## the next one.
+var stood_up: Array[StatusEffect] = []
+
+
 ## Whether ANY active status wants to prevent this unit from acting at
 ## all this turn — checked by Unit.move_to()/use_ability() directly, not
-## just advisory.
-func prevents_turn() -> bool:
+## just advisory. `except` leaves one status out (a prone unit asking
+## whether anything else holds it down).
+func prevents_turn(except: StatusEffect = null) -> bool:
 	for a in active:
+		if a.effect == except:
+			continue
 		for behavior in a.effect.behaviors:
 			if behavior.prevents_turn():
 				return true
