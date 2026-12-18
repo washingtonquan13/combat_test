@@ -57,6 +57,19 @@ if not there. Tools in `D:/poe2_study/scripts/`:
 - A graph whose node you can't port faithfully (unknown node, missing code): still write the
   function, mark the spot `// TODO(port): <why>`, set `@status unverified-partial`, list it.
 
+## Particle batches (`particles_*`) only
+
+- Same as above: one pure function per graph, slots as parameters. Never touch `TRANSFORM`,
+  `VELOCITY`, `CUSTOM`, `USERDATA*` or `ACTIVE`; storage nodes are hand-written separately.
+- Use the particle slot and engine tables in REGISTRY.md ("Particle slots and engine inputs").
+- A graph with both spawn/emit and update stages becomes two functions, `<name>_emit` and
+  `<name>_update` (draw graphs with vertex and pixel stages: `_vs` / `_ps`). The list is in
+  REGISTRY.md; any other graph that straddles both gets split the same way and reported.
+- Features in the "What cannot map" table: keep the function compiling, take the missing value
+  as an `in` param, mark `unverified-partial`.
+- Your check file compiles with `#define POE_PARTICLES` in a `shader_type particles;` shader:
+  no dFdx/dFdy/fwidth, no `return` at top level of start/process (functions may return).
+
 ## What you must not do
 
 No git commands of any kind. Don't run Godot. Don't edit files outside your output file.
