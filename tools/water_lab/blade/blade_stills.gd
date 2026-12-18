@@ -24,6 +24,7 @@ var _stage: Node3D
 var _body: Node3D
 var _player: AnimationPlayer
 var _held: Node3D
+var _close: Camera3D
 
 
 func _ready() -> void:
@@ -89,6 +90,7 @@ func _setup() -> Array:
 	vp2.add_child(close)
 	close.look_at_from_position(G + Vector3(-1.2, 1.7, 2.6), G + Vector3(0.15, 1.15, 0.0))
 	close.current = true
+	_close = close
 	for i in 6:
 		await get_tree().process_frame
 	return [vp, vp2]

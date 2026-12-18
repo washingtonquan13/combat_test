@@ -2,7 +2,7 @@
     python -I make_sheet.py <dir>
 Stills dirs: phases.tsv rows "<ms>\t<phase>" -> strip_<phase>.png (game row
 on top, close row below) and sheet.png (all strips stacked).
-Video dirs: moments.tsv rows "<frame>\t<label>" -> f<frame>.png, one row.
+Video dirs: moments.tsv rows "<frame>\t<label>" -> f<frame>.png, five per row.
 """
 import sys
 from pathlib import Path
@@ -37,15 +37,17 @@ def strip(cols, path):
 
 if (out / "moments.tsv").exists():
     rows = [l.split("\t") for l in (out / "moments.tsv").read_text().splitlines() if l.strip()]
-    cols = [(label, [out / f"f{int(tag):04d}.png"]) for tag, label in rows]
-    # stacked frames: make room for two cells
-    nr = 2
-    img = Image.new("RGB", (W * len(cols), LAB + nr * H), (20, 20, 24))
+    cols = [(label, out / f"f{int(tag):04d}.png") for tag, label in rows]
+    # single 16:9 frames, wrapped five to a row
+    per = 5
+    nr = (len(cols) + per - 1) // per
+    img = Image.new("RGB", (W * min(per, len(cols)), nr * (LAB + H)), (20, 20, 24))
     d = ImageDraw.Draw(img)
-    for c, (label, files) in enumerate(cols):
-        d.text((c * W + 8, 4), label, fill=(235, 235, 235), font=font)
-        if files[0].exists():
-            img.paste(Image.open(files[0]).convert("RGB").resize((W, 2 * H), Image.LANCZOS), (c * W, LAB))
+    for i, (label, f) in enumerate(cols):
+        x, y = (i % per) * W, (i // per) * (LAB + H)
+        d.text((x + 8, y + 4), label, fill=(235, 235, 235), font=font)
+        if f.exists():
+            img.paste(Image.open(f).convert("RGB").resize((W, H), Image.LANCZOS), (x, y + LAB))
     img.save(out / "sheet.png")
     print("sheet", img.size)
 else:
