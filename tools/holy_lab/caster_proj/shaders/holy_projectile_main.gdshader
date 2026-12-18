@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled, world_vertex_coords;
 
 #include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/caster_proj_graphs.gdshaderinc"
 #include "holy_trail.gdshaderinc"
 
 uniform sampler2D tex_mask : filter_linear_mipmap, repeat_enable;   // noise_caustic_05
@@ -34,63 +35,37 @@ PCURVE_U(c_emul);    // PoE: EmissiveMulti Controls [0:1 .2265:.3582 1:0]
 void vertex() {
 	HOLY_TRAIL_BEGIN
 	// LocalTransform, mat order: Scale (2), Displacement (11).
-	pos = holy_trail_scale(pos, piv, PCURVE(c_scale, t_phase));
-	// PoE VTX_TrailPhase_Displacement, frequency 1, scrolling (0, -.1), X/Y/Z offsets [0:0 1:0]:
-	//   q = uvsq * (1, 0) + (0, -.1) T + seed
-	//   n = (N31((q, 0) + (125, 65, -75)), N31(+ (35, -45, 155)), N31(+ (-100, 50, -25))) - .5
-	//   pos += (normalize(n * 2) * curve(phase) + 0) * 100   (PoE frame, cm)
-	vec2 q = t_uvsq * vec2(1.0, 0.0) + vec2(0.0, -0.10000000149011612) * POE_T + t_seed;
-	vec3 n = vec3(poe_vn(vec3(q, 0.0) + vec3(125.0, 65.0, -75.0)),
-			poe_vn(vec3(q, 0.0) + vec3(35.0, -45.0, 155.0)),
-			poe_vn(vec3(q, 0.0) + vec3(-100.0, 50.0, -25.0))) - 0.5;
-	vec3 d = (normalize(n * 2.0) * PCURVE(c_disp, t_phase) + vec3(0.0)) * 100.0;
-	pos = poe_p2g(poe_g2p(pos) + d);
+	poeg_vtx_trailphase_scale(pos, piv, t_phase, c_scale);
+	// Displacement: frequency 1, scrolling (0, -.1), X/Y/Z offsets [0:0 1:0].
+	poeg_vtx_trailphase_displacement(pos, t_uvsq, t_phase, t_seed, POE_T, 1.0, vec2(0.0, -0.10000000149011612), c_disp);
 	HOLY_TRAIL_END
 }
 
 void fragment() {
 	float T = POE_T;
-	// PoE Trail_UVSelect: tile 1, rot 0, scroll 0; random offset unset (condition 0).
-	vec2 uv = holy_trail_uvselect(t_uvn, 0.0, vec2(1.0), vec2(0.0), 0.0, T);
+	vec2 uv = UV;
 	vec4 albedo = vec4(0.0, 1.0, 0.0, 1.0);   // PoE InitMaterial
 	vec3 emissive = vec3(0.0);
+	// @PixelInit/UVSetup: Trail_UVSelect, rot 0, scroll 0, tile 1, no random offset.
+	poeg_trail_uvselect(uv, t_uvn, t_seed, T, 0.0, vec2(0.0), vec2(1.0), false);
 	// @Texturing, mat order.
-	// PoE MASK_TextureStatic: affect 1 (alpha), op unset (replace), tex channel 1,
-	// tiling (.3, .3, .6, .7), scroll (1, 1, 0, 0), offset (-4, 4, -4, 4).
-	vec3 h = poe_hs(vec3(poe_nid(4.0) + synced_seed, t_seed, poe_nid(100.0)));
-	vec2 muv = poe_mask_uv(uv - 0.5, h, vec4(0.30000001192092896, 0.30000001192092896, 0.6000000238418579, 0.699999988079071),
-			vec2(1.0), vec4(1.0, 1.0, 0.0, 0.0), vec4(-4.0, 4.0, -4.0, 4.0), vec2(0.0), T);
-	albedo.w = poe_sat(max(PCURVE(c_remap, textureLod(tex_mask, muv, 0.0).r), 0.0));
-	albedo.w = holy_trail_phase_mask(albedo.w, PCURVE(c_phase, t_phase), 0.44999998807907104);
-	// PoE Alpha_TrailWidth_Mask_Spline: s = sat(curve(uvn.y)); a = sat(lerp(a s, a - (1 - s), 0)).
-	float s = poe_sat(PCURVE(c_width, t_uvn.y));
-	albedo.w = poe_sat(poe_erode(albedo.w, s, 0.0));
-	// PoE ChannelToChannel (alpha -> albedo rgb).
-	albedo.rgb = max(vec3(PCURVE(c_c2c, albedo.w)), vec3(0.0));
-	albedo.w = poe_sat(albedo.w);
-	// PoE PerParticle_AlbedoMulti_Tex: rgb *= FitRange(SS(0, 0)(seed); 0..1 -> .5..1).
-	albedo.rgb *= mix(0.5, 1.0, poe_ss(0.0, 0.0, t_seed));
-	// PoE Channel_LookUpColor, selection 0 (albedo.x) -> albedo, x1.5, limiter 10.
-	albedo.rgb = PLOOKUP(c_l0r, c_l0g, c_l0b, c_l0a, albedo.x, 1.5, 10.0);
-	albedo.w = poe_sat(albedo.w);
-	albedo.w = holy_trail_dist_mask(albedo.w, t_dist, 150.0, 0.3709999918937683);
-	// PoE MASK_DispersedTextureStatic: affect 2 (emissive), tiling 1, scroll (T, 0),
-	// dispersion (.05, .05), mip 0. h1 = HS(nid1, seed, nid0).
-	// INFERRED: SampleDispersedTexture = (tex(uv).r, tex(uv + disp * .5).g, tex(uv + disp).b).
-	vec3 h1 = poe_hs(vec3(poe_nid(12.1), t_seed, poe_nid(12.0)));
-	vec2 duv = poe_mask_uv(uv - 0.5, h1.yxz, vec4(1.0), vec2(1.0), vec4(1.0, 1.0, 0.0, 0.0), vec4(0.0), vec2(0.0), T);
-	vec2 dsp = vec2(0.05000000074505806);
-	vec3 dc = vec3(textureLod(tex_disp, duv, 0.0).r, textureLod(tex_disp, duv + dsp * 0.5, 0.0).g,
-			textureLod(tex_disp, duv + dsp, 0.0).b);
-	vec3 dr = vec3(PCURVE(c_dremap, dc.r), PCURVE(c_dremap, dc.g), PCURVE(c_dremap, dc.b));
-	emissive += max(dr, vec3(0.0));
-	albedo.w = poe_sat(albedo.w);   // sat(Luminance(scalar)) = sat(a)
-	// PoE Channel_LookUpColor, selection 2 (emissive.x) -> emissive, x1, limiter 10.
-	emissive = PLOOKUP(c_l1r, c_l1g, c_l1b, c_l1a, emissive.x, 1.0, 10.0);
-	albedo.w = poe_sat(albedo.w);
-	albedo.rgb *= max(PCURVE(c_amul, t_phase), 0.0);
-	// @Texturing_Calc: Color_TrailPhase_EmissiveMulti.
-	emissive *= max(PCURVE(c_emul, t_phase), 0.0);
+	// MASK_TextureStatic: affect 1 (alpha), op unset (replace), tiling (.3, .3, .6, .7),
+	// scroll (1, 1, 0, 0), offset (-4, 4, -4, 4).
+	poeg_mask_texturestatic(albedo, emissive, uv, t_wp, t_seed, 4.0, T, 1, tex_mask, vec2(0.0), 0,
+			vec4(0.30000001192092896, 0.30000001192092896, 0.6000000238418579, 0.699999988079071), vec2(1.0),
+			vec4(1.0, 1.0, 0.0, 0.0), vec4(-4.0, 4.0, -4.0, 4.0), 0.0, c_remap, 3);
+	poeg_alpha_trailphase_mask(albedo, t_phase, c_phase, 0.44999998807907104);
+	poeg_alpha_trailwidth_mask_spline(albedo, t_uvn, c_width, 0.0);
+	poeg_channeltochannel(albedo, emissive, 0, c_c2c, 1, 3);   // alpha -> albedo rgb
+	poeg_perparticle_albedomulti_tex(albedo, t_seed, vec2(0.0), vec2(0.5, 1.0));
+	poeg_channel_lookupcolor(albedo, emissive, c_l0r, c_l0g, c_l0b, c_l0a, 0, 1.5, 10.0);
+	poeg_alpha_traildistance_mask(albedo, t_dist, vec2(0.0), 150.0, 0.3709999918937683);
+	poeg_mask_dispersedtexturestatic(albedo, emissive, uv, t_seed, T, c_dremap, tex_disp, vec4(1.0),
+			vec4(1.0, 1.0, 0.0, 0.0), vec2(0.05000000074505806), 0.0);
+	poeg_channel_lookupcolor(albedo, emissive, c_l1r, c_l1g, c_l1b, c_l1a, 2, 1.0, 10.0);
+	poeg_color_trailphase_albedomulti_tex(albedo, t_phase, c_amul);
+	// @Texturing_Calc.
+	poeg_color_trailphase_emissivemulti(emissive, t_phase, c_emul);
 
 	ALBEDO = albedo.rgb + emissive;
 	ALPHA = albedo.w;

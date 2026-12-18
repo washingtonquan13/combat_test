@@ -10,6 +10,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled, skip_vertex_transform;
 
 #include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/caster_proj_graphs.gdshaderinc"
 #include "holy_sprite.gdshaderinc"
 
 uniform sampler2D tex_bolt : filter_linear_mipmap, repeat_enable;   // strike02_4x1 (our bake)
@@ -34,78 +35,41 @@ void vertex() {
 	v_vc = COLOR;
 	v_cus = INSTANCE_CUSTOM;
 	float seed = INSTANCE_CUSTOM.z;
-	float vcw = COLOR.a;
 	mat4 M = MODEL_MATRIX;
 	vec3 sc = holy_model_scale_poe(M);
-	// PoE VTX_BoltDisplacement (@LocalTransform), PoE local frame:
-	//   uvb = meshUV * 1 * sqrt(scale.y) + (0, pow(vc.w, 4) * .5); flow = tex lod 5
-	//   sgn = floor(Noise33(seed) * 2) * 2 - 1; amp = XYZ * sgn * .25
-	//   ang = RGBToTbn(flow) * amp * 3.14 * sat(scale.y) * sat(4 v (1 - v) + sat(1 - CapEnds))
-	//   pos = Rotate3(ang, pos)
-	// INFERRED: Noise33 = poe_hash33 on vec3(seed); ModelTransformDecompose.scale =
-	// basis column lengths. INFERRED order: PoE runs this before Scale/Rotate_Local/RandomScale
-	// in LocalTransform; the process shader folds those into MODEL_MATRIX, so here it acts
-	// on the raw mesh vertex (the same LocalTransform input up to those factors).
-	vec2 uvb = UV * 1.0 * sqrt(sc.y) + vec2(0.0, pow(vcw, 4.0) * bd_flow_speed);
-	vec3 flow = textureLod(tex_flow, uvb, bd_mip).rgb;
-	vec3 n33 = poe_hash33(vec3(seed));
-	vec3 sgn = floor(n33 * 2.0) * 2.0 - 1.0;
-	vec3 ang = (flow * 2.0 - 1.0) * (bd_xyz * sgn * bd_global) * 3.14 * poe_sat(sc.y);
-	ang *= poe_sat(4.0 * UV.y * (1.0 - UV.y) + poe_sat(1.0 - 1.0));
-	vec3 lp = poe_p2g_dir(poe_rot3(ang, poe_g2p_dir(VERTEX)));
+	// @LocalTransform: VTX_BoltDisplacement, flow freq 1, flow-along power 4, Cap Ends 1.
+	// INFERRED order: PoE runs this before Scale/Rotate_Local/RandomScale in LocalTransform;
+	// the process shader folds those into MODEL_MATRIX, so here it acts on the raw mesh
+	// vertex (the same LocalTransform input up to those factors).
+	vec3 lp = VERTEX;
+	poeg_vtx_boltdisplacement(lp, UV, COLOR, seed, sc, tex_flow, 1.0, 4.0, bd_flow_speed, bd_mip, bd_xyz, bd_global, 1.0);
+	// Lab glue: local -> world per face lock.
 	vec3 wn;
 	vec3 wp = holy_sprite_world(face_lock, M, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD, lp, NORMAL, wn);
-	// PoE VTX_JacobsLadder (@WorldTransform), PoE world z (cm):
-	//   h3 = pow(vc.w, .5); amp = -(sat(URV(seed).y + sat(1 - var)) * 20) * sat(1 - frac(h3))
-	//   k = SS(sat(1 - frac(h3)), sat(URV.z * (0 - 0) + 0))(meshUV.y)
-	//   z += amp * 4 k (1 - k) * sat(sqrt(scale.y))
-	// INFERRED: UniqueRandomValue = poe_hash33(vec3(seed)).
-	vec3 urv = poe_hash33(vec3(seed));
-	float h3 = pow(vcw, jl_heat);
-	float amp = -(poe_sat(urv.y + poe_sat(1.0 - jl_amp_var)) * jl_amp) * poe_sat(1.0 - fract(h3));
-	float st = poe_sat(urv.z * (0.0 - 0.0) + 0.0);
-	float k = poe_ss(poe_sat(1.0 - fract(h3)), st, UV.y);
-	vec3 pp = poe_g2p(wp);
-	pp.z += amp * (4.0 * k * (1.0 - k)) * poe_sat(sqrt(sc.y));
-	wp = poe_p2g(pp);
-	wp = holy_cam_bias(wp, CAMERA_POSITION_WORLD, cam_bias_cm);
+	// @WorldTransform.
+	poeg_vtx_jacobsladder(wp, UV, COLOR, seed, sc, jl_amp_var, jl_amp, jl_heat);
+	// @WorldTransform_Final.
+	poeg_cameradepthbias(wp, CAMERA_POSITION_WORLD, cam_bias_cm);
 	HOLY_SPRITE_END
 }
 
 void fragment() {
 	float seed = v_cus.z;
-	float vcw = v_vc.a;
 	float T = POE_T;
-	vec4 tmp1 = vec4(0.0);
-	// PoE Selector_ParticleRandomSeed (@PixelInit): tmp1.w = HS(NodeID1, seed, NodeID0).y.
-	tmp1.w = poe_hs(vec3(poe_nid(41.0), seed, poe_nid(40.0))).y;
-	// PoE Lightning_Flicker (@PixelInit):
-	//   h = HS(seed, NodeID1, NodeID0); s = T * lerp(-7.5, 67.5, h.y) + vc.w
-	//   tmp1.z = sat(SS(.55, .95)(Noise31(s + h.z, s + h.x, h.z)) * curve(1 - vc.w))
-	vec3 hf = poe_hs(vec3(seed, poe_nid(91.0), poe_nid(90.0)));
-	float s = T * mix(flicker_speed.x, flicker_speed.y, hf.y) + vcw;
-	float fn = poe_vn(vec3(s + hf.z, s + hf.x, hf.z));
-	tmp1.z = poe_sat(poe_ss(0.55, 0.95, fn) * PCURVE(c_flicker, 1.0 - vcw));
-	// PoE PerParticle_VMove (@UVSetup): v += lerp(f, trunc(f), 0), f = fit(SS(0, 0)(HS(NodeID0, seed, NodeID1).y), 0..1 -> -10..10).
+	vec4 tmp1 = vec4(0.0);                    // PoE PixelTmp1
+	vec4 albedo = vec4(0.0, 1.0, 0.0, 1.0);   // PoE InitMaterial
 	vec2 uv = UV;
-	float hv = poe_hs(vec3(poe_nid(50.0), seed, poe_nid(51.0))).y;
-	float f = mix(vmove_range.x, vmove_range.y, poe_ss(0.0, 0.0, hv));
-	uv.y += mix(f, trunc(f), 0.0);
-	// PoE UV_CTRLs: scale = FitRange(xy; 0..1 -> 1..2) = 1 + xy; ScaleUVMaya pivot (0,1); + zw.
-	uv = poe_scale_uv_maya(uv, 1.0 + uv_ctrls.xy) + uv_ctrls.zw;
-	// PoE UV_RandomFlipV (@UVSetup_Calc).
-	uv.y = mix(uv.y, 1.0 - uv.y, poe_sat(floor(seed * 2.0)));
-	// PoE Lightning_Main. ($0 atlas UV and $1 frame index are computed but unused in the source.)
-	vec4 t2 = texture(tex_bolt, uv);
-	float p3 = pow(vcw, decay_power);
-	float a4 = t2.x - (1.0 - poe_sat(p3));
-	float a5 = poe_sat(a4) - tmp1.x;
-	float a6 = poe_ss(0.0, steep_vib.x, poe_sat(a5));
-	float a7 = t2.x - tmp1.y - tmp1.z;
-	float a = poe_sat(poe_sat(a6) * poe_sat(a7));
-	float vv = poe_sat(a * (1.0 - steep_vib.y) + steep_vib.y);
-	vec3 rgb = poe_vibrance(vv, bolt_color) * (bolt_color * 100.0);
-	// PoE AlphaTest threshold 0: clip(a - 0) never discards (a >= 0).
-	ALBEDO = rgb;
-	ALPHA = a;
+	// @PixelInit, mat order.
+	poeg_selector_particlerandomseed(tmp1, seed);
+	poeg_lightning_flicker(tmp1, v_vc, seed, T, flicker_speed, c_flicker);
+	// @UVSetup, mat order. PerParticle_VMove: Steepness unset (0, 0), Force Integers unset.
+	poeg_perparticle_vmove(uv, seed, vec2(0.0), vmove_range, 0.0);
+	poeg_uv_ctrls(uv, uv_ctrls);
+	// @UVSetup_Calc.
+	poeg_uv_randomflipv(uv, seed);
+	// @UVSetup/Texturing_Init/Texturing. AlphaTest threshold 0: clip(a - 0) never discards.
+	poeg_lightning_main(albedo, tmp1, uv, v_vc, steep_vib, tex_bolt, decay_power, bolt_color);
+
+	ALBEDO = albedo.rgb;
+	ALPHA = albedo.w;
 }

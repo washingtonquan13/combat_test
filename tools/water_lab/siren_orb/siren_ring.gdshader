@@ -13,6 +13,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/siren_graphs.gdshaderinc"
 
 uniform sampler2D tex_a : filter_linear_mipmap, repeat_disable;   // aoe_ring (srgb false in the mat)
 uniform sampler2D tex_b : filter_linear_mipmap, repeat_enable;    // shockwave (srgb false)
@@ -32,40 +33,24 @@ void vertex() {
 	v_col = COLOR;
 }
 
-// Luminance node: Rec.601 weights.
-float lum3(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-
-// RemapHueHelper as RGBMult_Albedo_HDR drives it (hue 1 deg, saturation and
-// brightness at identity): Rodrigues rotation about the grey axis.
-
 void fragment() {
 	float va = v_col.a;
-	// ---- UVSetup: Collapse_UVs: f = sat(1 - length(uv - 0.5));
-	//   k = FitRange(vc.w; 0..1 -> -2.5..5); uv = lerp(uv, (uv - 0.5) k + 0.5, sat(SS(1, 0.725)(f))).
-	float f = clamp(1.0 - length(UV - 0.5), 0.0, 1.0);
-	float k = mix(collapse.x, collapse.y, va);
-	vec2 uv = mix(UV, (UV - 0.5) * k + 0.5, clamp(poe_ss(1.0, 0.725, f), 0.0, 1.0));
-	// ---- Texturing_Init: BasicColour: albedo = tex x vc.
-	vec4 alb4 = texture(tex_a, uv) * v_col;
-	// Collapse_UVs: rgb = lum ^ 1 x sat(SS(0.625, 0.935)(f))
-	//   (exponent clamp(FitRange(1; 0..1 -> 1.25..1), 1, 1.25) = 1).
-	float lum = lum3(alb4.rgb) * clamp(poe_ss(0.625, 0.935, f), 0.0, 1.0);
-	vec3 alb = vec3(lum);
-	// Mask_AlbedoLuminance: a = sat(SS(centre, 0.1)(lum(rgb)) ^ 0.5) x a,
-	//   centre = FitRange(vc.w; 0..1 -> 0.15..0) = 0.15 (1 - vc.w) ("Center Curve Ranges" -;1;0.15;0).
-	float centre = mix(0.15, 0.0, va);
-	float a = clamp(pow(max(poe_ss(centre, 0.1, lum), 0.0), 0.5), 0.0, 1.0) * alb4.a;
-	// ---- Texturing: RGBMult_Albedo_HDR: RemapHue(1 deg, rgb x col x 0.6), HDR.
-	alb = poe_remap_hue(alb * pow(albedo_col, vec3(2.2)) * albedo_gain, 1.0, 0.5, 0.5);
-	// ---- PreLighting: AlbedoAdd_Tex: in_uv = the final (collapsed) uv x tile (1, 1);
-	//   MuddleTexFromInput: uv' = in_uv + (muddle(in_uv x 2 + t x (0.5, 0.5)).rg - 0.5) x 0.025;
-	//   value = 1.3 x shockwave.r at uv', LOD 0; s = SS(0.7, 0.4)(value)
-	//   x sat(FitRange(sat(vc.w ^ 1); 0.15..1 -> 0..1)); rgb = lerp(rgb, (rgb + c) x 1.504, s).
-	vec2 muv = uv + (texture(tex_c, uv * add_muddle.x + add_muddle.zw * clock).rg - 0.5) * add_muddle.y;
-	float s = poe_ss(add_ss.x, add_ss.y, textureLod(tex_b, muv, 0.0).r * add_int);
-	s *= clamp((clamp(va, 0.0, 1.0) - 0.15) / 0.85, 0.0, 1.0);
-	alb = mix(alb, (alb + pow(add_col.rgb, vec3(2.2))) * add_col.w, s);
+	vec4 albedo = vec4(0.0);
+	// ---- UVSetup: Collapse_UVs (-2.5, 5).
+	vec2 uv = UV;
+	float f;
+	poeg_collapse_uvs(uv, f, va, collapse);
+	// ---- Texturing_Init: BasicColour (slot srgb false); Collapse_UVs grey;
+	// Mask_AlbedoLuminance (centre FitRange(vc.w; 0.15..0), SS(., 0.1), power 0.5).
+	poeg_basiccolour(albedo, uv, v_col, tex_a, false);
+	poeg_collapse_uvs_texinit(albedo, f);
+	poeg_mask_albedoluminance(albedo, va, 0.1, vec2(0.15, 0.0), 0.5);
+	// ---- Texturing: RGBMult_Albedo_HDR (srgb-flagged colour) x 0.6.
+	poeg_rgbmult_albedo_hdr(albedo, 0.0, pow(albedo_col, vec3(2.2)), albedo_gain);
+	// ---- PreLighting: AlbedoAdd_Tex shockwave on the collapsed uv, muddled, by alpha.
+	poeg_albedoadd_tex(albedo, uv, va, clock, vec4(pow(add_col.rgb, vec3(2.2)), add_col.w), add_ss, tex_b,
+			add_muddle, tex_c, true, 0.0, add_int, true);
 	// HeightTerrainProject alpha x walkability: engine data, read as x 1.
-	ALBEDO = alb;
-	ALPHA = clamp(a, 0.0, 1.0);
+	ALBEDO = albedo.rgb;
+	ALPHA = clamp(albedo.a, 0.0, 1.0);
 }

@@ -75,7 +75,9 @@ void fragment() {
 	ROUGHNESS = clamp(v_rough, 0.0447, 1.0);
 	v_tr = tr;
 	// PoE: Fresnel_Emissive_Multi on the emissive, FresnelFactor uses InputWorldNormal (= n).
-	EMISSION = em * sw_fresnel_emissive(n, -ray, fresnel_cs.x, fresnel_cs.y);
+	// Fresnel Center & Steepness = fresnel_cs, Fresnel Exponent 0.1.
+	poeg_fresnel_emissive_multi(em, n, -ray, fresnel_cs, 0.1);
+	EMISSION = em;
 }
 
 void light() {

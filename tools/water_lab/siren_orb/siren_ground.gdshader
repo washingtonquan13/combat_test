@@ -20,6 +20,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, specular_schlick_ggx;
 
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/siren_graphs.gdshaderinc"
 
 uniform int fx_mode = 0;
 uniform bool is_particle = true;
@@ -72,26 +73,12 @@ void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-// Luminance node: Rec.601 weights.
-float lum3(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-
-// RemapHueHelper as RGBMult_Albedo_HDR drives it: hue 1 degree (angle uses
-// PoE's 3.1425), saturation FitRange(0; 0..1 -> 0.5..1) = 0.5 -> x2 = 1,
-// brightness 0.5 -> x2 - 1 = 0. So a Rodrigues rotation about the grey axis,
-// then lerp(lum, c, 1) = c.
-
-// MuddleTexHelper: uv + (tex(uv * freq + time * scroll + variance).rg - 0.5) * intensity.
-// variance = FromVertexVariance (uv2.x only under PARTICLE_VARIANCE_ENABLED,
-// an engine define not on disk): read as 0.
-vec2 poe_muddle(sampler2D t, vec2 uv, float freq, vec2 scroll, float inten) {
-	return uv + (texture(t, uv * freq + clock * scroll).rg - 0.5) * inten;
-}
-
+// MuddleTex nodes: FromVertexVariance (uv2.x only under PARTICLE_VARIANCE_ENABLED,
+// an engine define not on disk) is read as 0.
 void fragment() {
 	float va = v_alpha;
 	float t = v_t;
-	vec3 alb;
-	float a;
+	vec4 albedo = vec4(0.0);
 	float rough;
 	float ao = 1.0;
 	vec3 nmap = vec3(0.5, 0.5, 1.0);
@@ -100,75 +87,55 @@ void fragment() {
 	// ---- UVSetup ----
 	vec2 uv = UV;
 	if (fx_mode == 0) {
-		// MuddleTex_ByLifetime: uv = lerp(Muddle(uv), uv, lerp(p, 1 - p, Reverse)),
-		//   p = phase ^ FadeIn, Reverse 1 -> weight 1 - p (muddle grows with age).
-		// MuddleTex_ByAlpha: same with p = vc.w ^ FadeIn, Reverse 0 -> weight p
-		//   (muddle strongest as the alpha falls).
-		float w1 = muddle_by_alpha ? pow(va, zoom_fade_in) : 1.0 - pow(t, zoom_fade_in);
-		uv = mix(poe_muddle(tex_zoom, uv, 1.0, vec2(0.0), zoom_muddle), uv, w1);
-		float w2 = muddle_by_alpha ? pow(va, caus_fade_in) : 1.0 - pow(t, caus_fade_in);
-		uv = mix(poe_muddle(tex_caus, uv, caus_scale, caus_scroll, caus_muddle), uv, w2);
+		// MuddleTex_ByLifetime x2: weight 1 - phase ^ FadeIn (Reverse 1: muddle grows with age).
+		// MuddleTex_ByAlpha x2: weight vc.w ^ FadeIn (Reverse 0: strongest as the alpha falls).
+		if (muddle_by_alpha) {
+			poeg_muddletex_byalpha(uv, clock, tex_zoom, 1.0, vec2(0.0), zoom_muddle, pow(va, zoom_fade_in));
+			poeg_muddletex_byalpha(uv, clock, tex_caus, caus_scale, caus_scroll, caus_muddle, pow(va, caus_fade_in));
+		} else {
+			poeg_muddletex_bylifetime(uv, clock, tex_zoom, 1.0, vec2(0.0), zoom_muddle, 1.0 - pow(t, zoom_fade_in));
+			poeg_muddletex_bylifetime(uv, clock, tex_caus, caus_scale, caus_scroll, caus_muddle, 1.0 - pow(t, caus_fade_in));
+		}
 	} else {
 		// MuddleTex (static): muddle_double, freq 1, scroll 0, intensity 0.6584.
-		uv = poe_muddle(tex_zoom, uv, 1.0, vec2(0.0), 0.6584);
-		// Collapse_UVs: f from the incoming (muddled) uv; k = FitRange(vc.w; 0..1 -> -2.5..5);
-		// uv = lerp(uv, ScaleUV(uv, k, pivot 0.5), sat(SS(1, 0.725)(f))).
-		f = clamp(1.0 - length(uv - 0.5), 0.0, 1.0);
-		float k = mix(-2.5, 5.0, va);
-		uv = mix(uv, (uv - 0.5) * k + 0.5, clamp(poe_ss(1.0, 0.725, f), 0.0, 1.0));
+		poeg_muddletex(uv, clock, tex_zoom, 1.0, vec2(0.0), 0.6584);
+		// Collapse_UVs (-2.5, 5): f from the incoming (muddled) uv.
+		poeg_collapse_uvs(uv, f, va, vec2(-2.5, 5.0));
 	}
-	// ContactRenderProjectiveDecal (UVSetup part): WorldPos = DepthProjection(pos),
-	// uv += (ViewDir x dot(proj - pos, ViewDir)) . (T, B), with T, B, N from
-	// GetScreenspaceCotangentFrame(pos, uv). Done in view space (camera at 0).
+	// ContactRenderProjectiveDecal (UVSetup part), view space. Lab glue: the node is
+	// absent at Fade dist 0, and skipped where the depth buffer holds the far plane
+	// (reverse-z 0: nothing to project onto).
 	float decal_fade = 1.0;
 	if (decal_fade_m > 0.0) {
 		float dz = texture(depth_tex, SCREEN_UV).r;
-		if (dz > 0.0) {   // reverse-z 0 = far plane: nothing to project onto, node skipped
-			vec4 sp = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, dz, 1.0);
-			vec3 proj = sp.xyz / sp.w;
-			vec3 dpx = dFdx(VERTEX);
-			vec3 dpy = dFdy(VERTEX);
-			vec2 dux = dFdx(uv);
-			vec2 duy = dFdy(uv);
-			vec3 n = cross(dpx, dpy);
-			float nn = max(dot(n, n), 1e-20);
-			vec3 p2 = cross(dpy, n);
-			vec3 p1 = cross(n, dpx);
-			vec3 tt = (p2 * dux.x + p1 * duy.x) / nn;
-			vec3 bb = (p2 * dux.y + p1 * duy.y) / nn;
-			vec3 vd = normalize(VERTEX);   // ViewDir = -normalize(cam - pos)
-			vec3 d = vd * dot(proj - VERTEX, vd);
-			uv += vec2(dot(d, tt), dot(d, bb));
-			// Texturing_Final part: albedo.w *= 1 - sat(|d . N| / Fade dist)
-			// (rgb untouched: not premultiplied).
-			decal_fade = 1.0 - clamp(abs(dot(d, n * inversesqrt(nn))) / decal_fade_m, 0.0, 1.0);
+		if (dz > 0.0) {
+			poeg_contactrenderprojectivedecal(uv, decal_fade, VERTEX, SCREEN_UV, dz, INV_PROJECTION_MATRIX,
+					dFdx(VERTEX), dFdy(VERTEX), dFdx(uv), dFdy(uv), decal_fade_m);
 		}
 	}
 
 	if (fx_mode == 0) {
-		// ---- Texturing_Init: BasicColour ring_3_10 (srgb): albedo = tex x vc (vc.rgb = 1).
-		vec4 ring = texture(tex_ring, uv);
-		alb = poe_srgb(ring.rgb);
-		a = ring.a * va;
-		// ---- Texturing: LuminanceAlpha: a = sat(SS(0, steep)(a x lum(rgb))).
-		a = clamp(poe_ss(0.0, lum_steep, a * lum3(alb)), 0.0, 1.0);
-		// RGBMult_Albedo_HDR: RemapHue(1 deg, rgb x col x intensity), no saturate (HDR).
-		alb = poe_remap_hue(alb * pow(albedo_col, vec3(2.2)) * albedo_gain, 1.0, 0.5, 0.5);
-		// ---- Texturing_Final: FadeAlphaFromVertAlpha_TexFinal:
-		//   a *= sat(SS(Noise31(world cm x 1), 0.5)(vc.w)).
+		// ---- Texturing_Init: BasicColour ring_3_10 (srgb), vc.rgb = 1.
+		poeg_basiccolour(albedo, uv, vec4(1.0, 1.0, 1.0, va), tex_ring, true);
+		// ---- Texturing: LuminanceAlpha (0, steep); RGBMult_Albedo_HDR (srgb-flagged colour).
+		poeg_luminancealpha(albedo, lum_steep, 0.0);
+		poeg_rgbmult_albedo_hdr(albedo, 0.0, pow(albedo_col, vec3(2.2)), albedo_gain);
+		// ---- Texturing_Final: FadeAlphaFromVertAlpha_TexFinal (steepness 0.5).
 		if (vert_noise_fade) {
-			a *= clamp(poe_ss(siren_noise3(v_world * 100.0), 0.5, va), 0.0, 1.0);
+			poeg_fadealphafromvertalpha_texfinal(albedo, v_world, va, 0.5);
 		}
+		// ContactRenderProjectiveDecal (Texturing_Final part; 1 when absent).
+		poeg_contactrenderprojectivedecal_texfinal(albedo, decal_fade);
 		// ---- PreLighting: AddGrittyness_Albedo: perlin03 (srgb) at the final uv x (3, 3),
-		//   g = SS(0.0745, 0.1118)(lum); rgb *= sat(g ^ 0.35). Alpha untouched
-		//   ("08" off); "12" (2, 0) is inert while "10. Grittyness by Alpha" is off.
-		float g = poe_ss(0.0745, 0.1118, lum3(poe_srgb(texture(tex_grit, uv * 3.0).rgb)));
-		alb *= clamp(pow(max(g, 0.0), 0.35), 0.0, 1.0);
+		//   SS(0.0745, 0.1118), power 0.35. Alpha untouched ("08" off); "12" (2, 0) is
+		//   inert while "10. Grittyness by Alpha" is off.
+		poeg_addgrittyness_albedo(albedo, uv, vec2(0.0745, 0.1118), vec2(3.0), tex_grit, 0.35);
 		rough = 0.5;   // moot: BasicColour sets SpecularColor 0
 	} else {
-		// ---- Texturing_Init: DielectricSpecGloss: albedo = grd (srgb), TbnNormal =
-		//   NormalTexToTbn(NAG.x, NAG.y) (Normal_G_Flip off), Glossiness = NAG.w
-		//   (UseRoughness off), SpecularColor 0.04, IndirectColor = NAG.z.
+		// ---- Texturing_Init: DielectricSpecGloss (lab glue, not ported as a graph
+		//   function): albedo = grd (srgb), TbnNormal = NormalTexToTbn(NAG.x, NAG.y)
+		//   (Normal_G_Flip off), Glossiness = NAG.w (UseRoughness off), SpecularColor
+		//   0.04, IndirectColor = NAG.z.
 		vec4 grd = texture(tex_ring, uv);
 		vec4 nt = texture(tex_nrm, uv);
 		vec2 nxy = nt.xy * 2.0 - 1.0;
@@ -176,35 +143,32 @@ void fragment() {
 		nmap = tn * 0.5 + 0.5;   // Godot re-derives z from xy the same way
 		rough = 1.0 - nt.a;      // GlossinessToRoughness = sat(1 - gloss)
 		ao = nt.b;               // IndirectColor x AO -> Godot AO (indirect only)
-		// Collapse_UVs (Texturing_Init, after DielectricSpecGloss in mat order):
-		//   rgb = lum(rgb) ^ clamp(FitRange(1; 0..1 -> 1.25..1), 1, 1.25) = lum ^ 1,
-		//   x sat(SS(0.625, 0.935)(f)).
-		alb = vec3(lum3(poe_srgb(grd.rgb))) * clamp(poe_ss(0.625, 0.935, f), 0.0, 1.0);
-		a = grd.a;
-		// ---- Texturing: AddVertexColourAlpha a *= vc.w; MultiplyTexAlpha a *= mask.w
-		//   at the raw VertexUV (rgb x scale 1).
-		a *= va;
-		a *= texture(tex_grit, UV).a;
-		// ---- PreLighting: AlbedoAdd_Tex: s = SS(0.3789, 0.5528)(0.3602 x tex.r), tex at
-		//   the final uv x tile (1, 1), LOD 0 ("01. Mip Level" 0); its muddle is inert
-		//   (07 default freq 0, intensity 0); "11. Add Tex By Alpha" off.
-		//   rgb = lerp(rgb, (rgb + c.rgb) x c.w, s).
-		float s = clamp(poe_ss(add_ss.x, add_ss.y, textureLod(tex_caus, uv, 0.0).r * add_gain), 0.0, 1.0);
-		alb = mix(alb, (alb + pow(add_col.rgb, vec3(2.2))) * add_col.w, s);
+		albedo = vec4(poe_srgb(grd.rgb), grd.a);
+		// Collapse_UVs (Texturing_Init, after DielectricSpecGloss in mat order).
+		poeg_collapse_uvs_texinit(albedo, f);
+		// ---- Texturing: AddVertexColourAlpha a *= vc.w (lab glue); MultiplyTexAlpha
+		//   cloud_mask at the raw VertexUV.
+		albedo.a *= va;
+		poeg_multiplytexalpha(albedo, UV, tex_grit);
+		// ---- Texturing_Final: ContactRenderProjectiveDecal (Texturing_Final part).
+		poeg_contactrenderprojectivedecal_texfinal(albedo, decal_fade);
+		// ---- PreLighting: AlbedoAdd_Tex noise_caustic_02 at the final uv, LOD 0; its
+		//   muddle is inert (07 default freq 0, intensity 0); "11. Add Tex By Alpha" off.
+		poeg_albedoadd_tex(albedo, uv, va, clock, vec4(pow(add_col.rgb, vec3(2.2)), add_col.w), add_ss, tex_caus,
+				vec4(0.0), tex_zoom, false, 0.0, add_gain, false);
 	}
 	// HeightTerrainProject alpha x walkability spline: SceneColliders is engine
 	// data (not on disk); read as fully walkable (x 1).
-	a *= decal_fade;
 	// wave_grd_linger: BasicColour SpecularColor 0; water_grd: dielectric F0 0.04.
 	float f0 = fx_mode == 0 ? 0.0 : 0.04;
 	v_lf0 = f0;
-	ALBEDO = alb;
+	ALBEDO = albedo.rgb;
 	NORMAL_MAP = nmap;
 	ROUGHNESS = rough;
 	AO = ao;
 	SPECULAR = sqrt(f0 / 0.16);
 	METALLIC = 0.0;
-	ALPHA = clamp(a, 0.0, 1.0);
+	ALPHA = clamp(albedo.a, 0.0, 1.0);
 }
 
 // PoE ComputeDiffuse (no subsurface here) + GGXSpecular (section 6); I = LIGHT_COLOR / PI.

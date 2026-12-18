@@ -19,8 +19,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 albedo = texture(tex, UV) * vec4(1.0, 1.0, 1.0, v_alpha);
-	vec2 v = (2.0 * albedo.xy - 1.0) * albedo.w;
+	// ---- Texturing_Init
+	vec4 albedo;
+	poeg_basiccolour(albedo, UV, vec4(1.0, 1.0, 1.0, v_alpha), tex);
+	// ---- Texturing
+	vec2 v;
+	poeg_shimmer(albedo, v);
 	// PoE: post: screen_pos += v x 0.05; LinearClamp LOD 0.
 	ALBEDO = textureLod(screen_tex, SCREEN_UV + v * 0.05, 0.0).rgb;
 	ALPHA = 1.0;

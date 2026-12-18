@@ -18,13 +18,10 @@ void fragment() {
 	// @Texturing 3 addvertexcolour. INFERRED: ALB before it = 1 (no basiccolour node).
 	vec4 alb = v_vc * vec4(1.0);
 	// @PreLighting 4 blur_sphere2, Blur_intensity 4.
-	float d1 = poe_sat(poe_depth_distance_cm(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX) * 0.002);
 	// INFERRED: ViewDir = normalize(pos - cam) (siren precedent).
-	float d3 = -dot(normalize(v_wp - CAMERA_POSITION_WORLD), normalize(v_wn));
-	float d4 = PCURVE(c_blur, poe_sat(1.0 - d3));
-	float d5 = (1.0 - d4) * 0.88 * alb.w;
-	vec2 d8 = (poe_project_world(PROJECTION_MATRIX, VIEW_MATRIX, v_wp)
-			- poe_project_world(PROJECTION_MATRIX, VIEW_MATRIX, v_ppos)) * 4.0;
-	ALBEDO = vec3(d1 * d5 * d8, 0.0);
+	vec2 blur;
+	poeg_blur_sphere2(blur, alb, VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, v_wp, v_wn,
+			CAMERA_POSITION_WORLD, v_ppos, PROJECTION_MATRIX, VIEW_MATRIX, c_blur, 0.88);
+	ALBEDO = vec3(blur, 0.0);
 	ALPHA = 1.0;
 }

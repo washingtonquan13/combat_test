@@ -21,17 +21,19 @@ void vertex() {
 
 void fragment() {
 	// PoE zbias @UVSetup: WorldPos moves toward the camera; later WorldPos reads use it.
-	vec3 zp = poe_zbias_pos(VERTEX, zbias);
-	DEPTH = poe_depth(PROJECTION_MATRIX, zp);
+	vec3 zp = VERTEX;
+	float zd;
+	poeg_zbias(zp, zd, PROJECTION_MATRIX, zbias);
+	DEPTH = zd;
 	// PoE basiccolour @Texturing_Init: tex * VC.
-	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb;
+	poeg_basiccolour(alb, UV, v_vc, tex_base, true);
 	// @Texturing in node order: 4, 5, 7.
-	sb_lumalpha(alb, 0.0, 0.0);
-	alb.rgb = col * alb.rgb * col_mult;
-	alb.a = poe_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, zp, soft_cm) * alb.a;
+	poeg_luminancealpha(alb, 0.0, 0.0);
+	poeg_col_rgb_mult(alb, col, col_mult);
+	poeg_softalphaparticle(alb, zp, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, soft_cm);
 	// @PreLighting: 6.
-	sb_hueshift_fromalpha(alb, hue_shift, hue_sat, hue_ss);
+	poeg_albedohueshift_fromalpha_prelight(alb, hue_shift, hue_sat, hue_ss);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

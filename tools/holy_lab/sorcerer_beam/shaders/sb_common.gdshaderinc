@@ -6,6 +6,7 @@
 #ifndef SB_COMMON_INC
 #define SB_COMMON_INC
 #include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/sorcerer_beam_graphs.gdshaderinc"
 
 
 
@@ -24,40 +25,6 @@ void sb_offsetlocal(inout vec3 p, inout vec3 n, float seed, vec2 ox, vec2 oy, ve
 			poe_quat(mix(rz.x, rz.y, h4.z), vec3(0.0, 0.0, -1.0)));
 	p = poe_qrot(q, p) + (rot_off ? poe_qrot(q, off) : off);
 	n = poe_qrot(q, n);
-}
-// PoE VTX_PosRotOffset (@LocalTransform): h = Hash33Stable(SyncedRandomSeed, NodeIDHash, seed);
-//   r = (lerp(RX, h.x), lerp(RY, h.y), lerp(RZ, h.z)); t = (lerp(TX, h.z), lerp(TY, h.x), lerp(TZ, h.y))
-//   pos = Rot3(x, Rot3(y, Rot3(z, pos + t))); n = Rot3(x, Rot3(y, Rot3(z, n))).
-void sb_posrotoffset(inout vec3 p, inout vec3 n, float seed, float nid, vec2 rx, vec2 ry, vec2 rz,
-		vec2 tx, vec2 ty, vec2 tz) {
-	vec3 h = poe_hs(vec3(synced_seed, nid, seed));
-	vec3 r = vec3(mix(rx.x, rx.y, h.x), mix(ry.x, ry.y, h.y), mix(rz.x, rz.y, h.z));
-	vec3 t = vec3(mix(tx.x, tx.y, h.z), mix(ty.x, ty.y, h.x), mix(tz.x, tz.y, h.y));
-	p = poe_rot3(vec3(r.x, 0.0, 0.0), poe_rot3(vec3(0.0, r.y, 0.0), poe_rot3(vec3(0.0, 0.0, r.z), p + t)));
-	n = poe_rot3(vec3(r.x, 0.0, 0.0), poe_rot3(vec3(0.0, r.y, 0.0), poe_rot3(vec3(0.0, 0.0, r.z), n)));
-}
-// PoE fx_cylinder (pinch cones, @LocalTransform):
-//   z0 = |z|; s2 = (z0 / 100, 1 - z0 / 100) sat2(TBI); s3 = s2 + TBM; r = RH.x + 1
-//   p7 = xy (IM + 1); p8 = p7 BM; xy = lerp(xy, r lerp(p7, p8, s2.y), sat(s3.x + s3.y)); z *= RH.y + 1.
-void sb_fx_cyl(inout vec3 p, vec2 rh, vec2 tbi, vec2 tbm, vec2 im, vec2 bm) {
-	float z0 = abs(p.z);
-	vec2 s2 = vec2(z0 / 100.0, 1.0 - z0 / 100.0) * poe_sat2(tbi);
-	vec2 s3 = s2 + tbm;
-	float r = rh.x + 1.0;
-	vec2 p7 = p.xy * (im + 1.0);
-	vec2 p8 = p7 * bm;
-	p.xy = mix(p.xy, r * mix(p7, p8, s2.y), poe_sat(s3.x + s3.y));
-	p.z = p.z * (rh.y + 1.0);
-}
-// PoE fx_ring (shimmerwave, @LocalTransform):
-//   L = len(xy) 0.01; m3 = SS(0, .8)(1 - sat(L)); e = pow(sat(VC.w), .4)
-//   f7 = fit(sat(fit(e, 0..1 -> 0..1)), 0..1 -> .8..-1); pos = lerp(pos, pos (f7, f7, 1), sat(m3)).
-void sb_fx_ring(inout vec3 p, float vcw) {
-	float l = length(p.xy) * 0.01;
-	float m3 = poe_ss(0.0, 0.8, 1.0 - poe_sat(l));
-	float e = pow(poe_sat(vcw), 0.4);
-	float f7 = poe_fit(poe_sat(poe_fit(e, 0.0, 1.0, 0.0, 1.0)), 0.0, 1.0, 0.8, -1.0);
-	p = mix(p, p * vec3(f7, f7, 1.0), poe_sat(m3));
 }
 
 // ---------------------------------------------------------------- placement
@@ -211,49 +178,6 @@ vec3 sb_ribbon_pos(mat4 M, vec3 cam, vec3 pivot, vec3 der, bool face_cam, float 
 }
 
 
-// ---------------------------------------------------------------- shared fragment nodes
-// PoE general/luminancealpha: a = sat(SS(c, s)(a luma(rgb))) (FitToAlphaTestRange 0).
-void sb_lumalpha(inout vec4 alb, float c, float s) {
-	alb.a = poe_sat(poe_ss(c, s, alb.a * poe_luma(alb.rgb)));
-}
-// PoE general/addgrittyness_albedo_tex:
-//   uv = UV tile + T scroll + (seed - .5) 2 [SI]; s = SS(ss)(luma(tex));
-//   a *= sat(pow(s, apow)) (Affect Albedo Alpha); rgb *= sat(pow(s, rgbpow)); rgb *= Final.
-// NOT IN SOURCE: max(s, 0) before pow (GLSL pow of a negative is undefined).
-void sb_gritty(inout vec4 alb, sampler2D tex, bool srgb, vec2 uv, vec2 tile, vec2 scroll, float si,
-		float seed, vec2 ss, bool aff_a, float apow, bool aff_rgb, float rgbpow, float fin, float t) {
-	vec3 c = texture(tex, uv * tile + t * scroll + (seed - 0.5) * 2.0 * si).rgb;
-	if (srgb) c = poe_srgb(c);
-	float s = max(poe_ss(ss.x, ss.y, poe_luma(c)), 0.0);
-	if (aff_a) alb.a = alb.a * poe_sat(pow(s, apow));
-	if (aff_rgb) alb.rgb = alb.rgb * poe_sat(pow(s, rgbpow));
-	alb.rgb *= fin;
-}
-// PoE colorcorrection/albedohueshift_fromalpha_prelight:
-//   rgb = lerp(rgb, RemapHue(hue 360, sat, .5)(rgb), SS(m.x, m.y)(1 - a)).
-void sb_hueshift_fromalpha(inout vec4 alb, float hue, float sat, vec2 m) {
-	alb.rgb = mix(alb.rgb, poe_remap_hue(alb.rgb, hue * 360.0, sat, 0.5), poe_ss(m.x, m.y, 1.0 - alb.a));
-}
-// PoE rgbmult_albedo_hdr: rgb = RemapHue(1 deg, .5, .5)(C rgb I).
-void sb_rgbmult_hdr(inout vec4 alb, vec3 col, float inten) {
-	alb.rgb = poe_remap_hue(col * alb.rgb * inten, 1.0, 0.5, 0.5);
-}
-// PoE fresnelfade: a = sat(a (1 - pow(f, F) I)), f = FresnelFactor.
-void sb_fresnelfade(inout vec4 alb, vec3 cam, vec3 wp, vec3 n, float fp, float inten) {
-	alb.a = poe_sat(alb.a * (1.0 - pow(poe_fresnel(cam, wp, n), fp) * inten));
-}
-// PoE MuddleTex_ByAlpha: uv = lerp(muddled, uv, lerp(pow(VC.w, FIC), 1 - pow(VC.w, FIC), Reverse)).
-vec2 sb_muddle_byalpha(vec2 uv, vec2 muddled, float vcw, float fic, float rev) {
-	float e = pow(max(vcw, 0.0), fic);
-	return mix(muddled, uv, mix(e, 1.0 - e, rev));
-}
-// PoE v_scale_byalpha (Move True): f1 = fit(VC.w, AR.y..AR.x -> 0..1);
-//   uv.y = uv.y - clamp(0, -1, 1) + fit(sat(f1), 0..1 -> V.y..V.x).
-vec2 sb_v_scale_byalpha(vec2 uv, float vcw, vec2 v, vec2 ar) {
-	float f1 = poe_fit(vcw, ar.y, ar.x, 0.0, 1.0);
-	float f2 = poe_fit(poe_sat(f1), 0.0, 1.0, v.y, v.x);
-	return vec2(uv.x, uv.y - 0.0 + f2);
-}
 // PoE alpha_lifetime_mask: a = sat(lerp(a max(c, 0), a - (1 - max(c, 0)), er)).
 float sb_alpha_lifetime(float a, float c, float er) {
 	float m = max(c, 0.0);
@@ -263,35 +187,8 @@ float sb_alpha_lifetime(float a, float c, float er) {
 // NOT IN SOURCE: PoE NodeIDHash (per graph node instance) is not available; one constant per
 // material stands in.
 uniform float node_hash = 0.37;
-// PoE general/luminancealphasmoothstep2 (@Texturing_Init):
-//   t = lod(uv); l = luma(t); c = sat(1 - l l FC); alb = (t.rgb VC.rgb, l) SS(c, FS)(VC.w).
-vec4 sb_lumss2(sampler2D tex, vec2 uv, float lod, float fc, float fs, vec4 vc) {
-	vec4 t = textureLod(tex, uv, lod);
-	float l = poe_luma(t.rgb);
-	float c = poe_sat(1.0 - l * l * fc);
-	return vec4(t.rgb * vc.rgb, l) * poe_ss(c, fs, vc.w);
-}
-// PoE perparticle_umove / vmove (Variance Steepness None, Min & Max [1, 2], Force Integers 0):
-//   umove: h = Hash33Stable(seed, nid, nid).x; vmove: h = Hash33Stable(nid, seed, nid).y;
-//   uv += fit(SS(0, 0)(h), 0..1 -> 1..2) on u / v.
-vec2 sb_uvmove(vec2 uv, float seed, float nid) {
-	float hu = poe_hs(vec3(seed, nid, nid)).x;
-	uv.x = poe_fit(poe_ss(0.0, 0.0, hu), 0.0, 1.0, 1.0, 2.0) + uv.x;
-	float hv = poe_hs(vec3(nid, seed, nid)).y;
-	uv.y = uv.y + poe_fit(poe_ss(0.0, 0.0, hv), 0.0, 1.0, 1.0, 2.0);
-	return uv;
-}
-// PoE general/uvs/uv_ctrls: uv = ScaleUVMaya(uv, (fit(S.x), fit(S.y))) + S.zw, fit = v -> v + 1.
-vec2 sb_uv_ctrls(vec2 uv, vec4 sm) {
-	return poe_scale_uv_maya(uv, sm.xy + 1.0) + sm.zw;
-}
 // PoE color_lifetime_emissivemulti_prelighting (Erosion None): EM = EM max(c, 0).
 // INFERRED: EM is 0 in these unlit mats (no node writes it before), so this is a no-op kept for order.
 vec3 sb_em_lifetime(vec3 em, float c) { return em * max(c, 0.0); }
 
-// PoE ScaleUVMaya with a "- Pivot Fix" value p: real pivot (p.x, 1 - p.y) (hydro parity notes).
-vec2 sb_scale_uv_maya_p(vec2 uv, vec2 scale, vec2 pf) {
-	vec2 rp = vec2(pf.x, 1.0 - pf.y);
-	return (uv - rp) * scale + rp;
-}
 #endif

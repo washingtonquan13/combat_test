@@ -17,40 +17,38 @@ PCURVE_U(c_lr); PCURVE_U(c_lg); PCURVE_U(c_lb); PCURVE_U(c_la);   // PoE: Color 
 void vertex() {
 	SB_BEGIN
 	// @LocalTransform 4: RX -pi/2, RZ 4.537856, TZ 25.
-	sb_posrotoffset(p, n, INSTANCE_CUSTOM.z, node_hash, vec2(-1.5707963705), vec2(0.0),
+	poeg_vtx_posrotoffset(p, n, INSTANCE_CUSTOM.z, node_hash, vec2(-1.5707963705), vec2(0.0),
 			vec2(4.5378561020), vec2(0.0), vec2(0.0), vec2(25.0));
 	SB_END
 }
 
 void fragment() {
 	// @UVSetup 5, 6, 13.
-	vec2 uv = sb_uv_ctrls(UV, vec4(-0.758, 0.693, 0.0, -1.0));
-	uv = uv + POE_T * vec2(0.0, 0.589);
+	vec2 uv = UV;
+	poeg_uv_ctrls(uv, vec4(-0.758, 0.693, 0.0, -1.0), vec2(0.0));
+	poeg_scroll_uvs(uv, POE_T, vec2(0.0, 0.589));
 	// INFERRED param order (TEX; sampler; freq; scroll; I): freq None -> 1, variance 0.
-	uv = poe_muddletex(tex_muddle, true, uv, 1.0, vec2(0.264, 0.94), -0.33, 0.0, POE_T);
+	poeg_muddletex(uv, POE_T, 0.0, tex_muddle, true, 1.0, vec2(0.264, 0.94), -0.33);
 	// @Texturing_Init 3.
-	vec4 t = texture(tex_base, uv);
-	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb;
+	poeg_basiccolour(alb, uv, v_vc, tex_base, true);
+	vec3 em0 = vec3(0.0);   // unused emissive slot (no node writes it)
 	// @Texturing 8 addmask: G channel on VertexUV (rotate 0).
-	float mk = poe_srgb(texture(tex_mask, poe_rotate_uv(v_vuv, 0.0)).rgb).g;
-	alb.a = poe_sat(alb.a * mk);
+	poeg_addmask(alb, v_vuv, 0.0, tex_mask, true);
 	// 9 mask_fresnelstatic (op 2, rgb only): x = pow(dot(normalize(wp - cam), N), 1) + 0.
-	float fx = pow(dot(normalize(v_wp - CAMERA_POSITION_WORLD), normalize(v_wn)), 1.0);
-	alb.rgb = alb.rgb * poe_sat(PCURVE(c_fres, fx) - poe_sat(-0.0));
-	alb.a = poe_sat(alb.a);
+	poeg_mask_fresnelstatic(alb, v_wp, v_wn, CAMERA_POSITION_WORLD, c_fres, 1.0);
 	// 10 col_rgb_mult (1, 1, 1) x 5.
-	alb.rgb = vec3(1.0) * alb.rgb * 5.0;
+	poeg_col_rgb_mult(alb, vec3(1.0), 5.0);
 	// 11 channeltochannel 1 -> 1 (alpha).
-	alb.a = poe_sat(max(PCURVE(c_c2c, alb.a), 0.0));
+	poeg_channeltochannel(alb, em0, 1, c_c2c, 1, 3);
 	// 12 gritty: tile [1, 5], scroll [.01, .061], seed intensity None (0), SS None,
 	// alpha pow 1, RGB None, Final .627.
-	sb_gritty(alb, tex_grit, true, uv, vec2(1.0, 5.0), vec2(0.01, 0.061), 0.0, v_cus.z, vec2(0.0),
-			true, 1.0, false, 0.16, 0.627, POE_T);
+	poeg_addgrittyness_albedo_tex(alb, uv, POE_T, v_cus.z, v_vc.w, vec2(0.0), vec2(1.0, 5.0), vec2(0.01, 0.061), 0.0,
+			tex_grit, true, 1.0, vec2(1.0, 0.0), vec2(1.0, 0.0), false, true, 0.16, false, 0.627);
 	// 14 luminancealpha c .064, s .08.
-	sb_lumalpha(alb, 0.064, 0.08);
+	poeg_luminancealpha(alb, 0.08, 0.064);
 	// 16 channel_lookupcolor on R, x 3.12, HDR limiter 10.
-	alb.rgb = PLOOKUP(c_lr, c_lg, c_lb, c_la, alb.r, 3.12, 10.0);
-	alb.a = poe_sat(alb.a);
+	poeg_channel_lookupcolor(alb, em0, c_lr, c_lg, c_lb, c_la, 0, 3.12, 10.0);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

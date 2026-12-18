@@ -15,8 +15,8 @@ void vertex() {
 	SB_BEGIN
 	float seed = INSTANCE_CUSTOM.z;
 	// @LocalTransform 12 fx_cyl_ctrls, then 14 vtx_posrotoffset (node order).
-	sb_fx_cyl(p, vec2(-1.0, 0.501), vec2(-0.642, 0.0), vec2(0.746, -0.212), vec2(-1.0), vec2(1.0));
-	sb_posrotoffset(p, n, seed, node_hash, vec2(1.5707963705), vec2(0.0), vec2(0.7679448724),
+	poeg_fx_cyl_ctrls(p, vec2(-1.0, 0.501), vec2(-1.0), vec2(1.0), vec2(-0.642, 0.0), vec2(0.746, -0.212));
+	poeg_vtx_posrotoffset(p, n, seed, node_hash, vec2(1.5707963705), vec2(0.0), vec2(0.7679448724),
 			vec2(0.0), vec2(0.0), vec2(14.0));
 	SB_END
 }
@@ -24,20 +24,23 @@ void vertex() {
 void fragment() {
 	float seed = v_cus.z;
 	// @UVSetup 3, 4, 5, 6, 16.
-	vec2 uv = sb_uvmove(UV, seed, node_hash);
-	uv = sb_uv_ctrls(uv, vec4(0.44, 2.0, 0.0, 0.0));
-	uv = uv + POE_T * vec2(0.0, 2.0);
-	uv = poe_muddle(uv, 9.12, vec2(24.832, 6.144), 0.524, POE_T);
+	vec2 uv = UV;
+	poeg_perparticle_umove(uv, seed, node_hash, vec2(0.0), vec2(1.0, 2.0));
+	poeg_perparticle_vmove(uv, seed, node_hash, vec2(0.0), vec2(1.0, 2.0));
+	poeg_uv_ctrls(uv, vec4(0.44, 2.0, 0.0, 0.0), vec2(0.0));
+	poeg_scroll_uvs(uv, POE_T, vec2(0.0, 2.0));
+	poeg_muddle(uv, POE_T, vec4(24.832, 6.144, 9.12, 0.524));
 	// @Texturing_Init 8: FadeCenter .66, FadeSteepness .704, lod 0.
-	vec4 alb = sb_lumss2(tex_base, uv, 0.0, 0.66, 0.704, v_vc);
+	vec4 alb;
+	poeg_luminancealphasmoothstep2(alb, uv, v_vc, tex_base, false, 0.0, 0.66, 0.704);
+	vec3 em0 = vec3(0.0);   // unused emissive slot of mask_uvs_static
 	// @Texturing 1: a *= VC.w.
 	alb.a = alb.a * v_vc.w;
 	// @Texturing 10 mask_uvs_static: type 1 (VertexUV.y), channel alpha, all influences None.
-	float m = poe_sat(PCURVE(c_mask, pow(poe_sat(v_vuv.y), 1.0)) - poe_sat(-0.0));
-	alb.a = poe_sat(alb.a * m);
+	poeg_mask_uvs_static(alb, em0, v_vuv, vec2(-1.0), 1, c_mask, 0.0, 1, 1.0);
 	// @PreLighting 9, 11, 13.
-	sb_rgbmult_hdr(alb, vec3(1.0, 0.5010691, 0.0985758), 5.0);
-	sb_fresnelfade(alb, CAMERA_POSITION_WORLD, v_wp, normalize(v_wn), 0.139, 1.504);
+	poeg_rgbmult_albedo_hdr_prelight(alb, vec3(1.0, 0.5010691, 0.0985758), 5.0);
+	poeg_fresnelfade(alb, CAMERA_POSITION_WORLD, v_wp, normalize(v_wn), 1.504, 0.139);
 	vec3 em = sb_em_lifetime(vec3(0.0), PCURVE(c_em, v_cus.y));
 	ALBEDO = alb.rgb + em;
 	ALPHA = alb.a;

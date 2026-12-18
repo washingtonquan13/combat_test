@@ -16,7 +16,7 @@ PCURVE_U(c_lr); PCURVE_U(c_lg); PCURVE_U(c_lb); PCURVE_U(c_la);
 void vertex() {
 	SB_BEGIN
 	// @LocalTransform 3: RZ [-pi, pi].
-	sb_posrotoffset(p, n, INSTANCE_CUSTOM.z, node_hash, vec2(0.0), vec2(0.0),
+	poeg_vtx_posrotoffset(p, n, INSTANCE_CUSTOM.z, node_hash, vec2(0.0), vec2(0.0),
 			vec2(-3.1415927410125732, 3.1415927410125732), vec2(0.0), vec2(0.0), vec2(0.0));
 	SB_END
 }
@@ -24,25 +24,21 @@ void vertex() {
 void fragment() {
 	// INFERRED: ALB before node 1 = (1, 1, 1, 1) (no basiccolour node).
 	vec4 alb = vec4(1.0);
+	vec3 em0 = vec3(0.0);   // unused emissive slot (no node writes it)
 	// @Texturing 1: mip / rotation / collapse / scroll / offset / muddle None, tiling 1 -> uv = UV.
 	// Texture Channel 1 -> remap path. INFERRED: the remap samples the R channel.
-	vec4 t = textureLod(tex_mask, (UV - 0.5) * vec2(1.0) + 0.5, 0.0);
-	alb.a = poe_sat(max(PCURVE(c_remap, t.r) - poe_sat(-0.0), 0.0));
+	poeg_mask_texturestatic(alb, em0, UV, POE_T, v_cus.z, false, vec2(-1.0), 1, tex_mask, vec4(1.0),
+			vec4(0.0), vec4(0.0), 0.0, c_remap);
 	// 4: type 2 radial on VertexUV, ramp 1, op 6 with scalar None (0) -> multiply.
-	float m9 = pow(length((v_vuv - 0.5) * 2.0), 1.0);
-	float m12 = m9 + (PCURVE(c_anim, v_cus.y) - 0.5) * 2.0;
-	float m17 = PCURVE(c_ashape, m12) - poe_sat(-0.0);
-	alb.a = poe_sat(mix(alb.a * poe_sat(m17), poe_sat(alb.a - (1.0 - poe_sat(m17))), poe_sat(0.0)));
+	poeg_mask_animated_particle(alb, em0, v_vuv, v_cus.y, 1, c_ashape, 2, 1.0, c_anim, 6, 0.0);
 	// 5: alpha -> alpha, op 2.
-	alb.a = poe_sat(alb.a * max(PCURVE(c_c2c_a, alb.a), 0.0));
+	poeg_channeltochannel(alb, em0, 1, c_c2c_a, 1, 2);
 	// 6: erosion 0.
 	alb.a = sb_alpha_lifetime(alb.a, PCURVE(c_alife, v_cus.y), 0.0);
 	// 7: rgb = max(curve(a), 0).
-	alb.rgb = max(vec3(PCURVE(c_c2c_rgb, alb.a)), 0.0);
-	alb.a = poe_sat(alb.a);
+	poeg_channeltochannel(alb, em0, 0, c_c2c_rgb, 1, 3);
 	// 8: lookup on R, x 12.94, HDR limiter 100.
-	alb.rgb = PLOOKUP(c_lr, c_lg, c_lb, c_la, alb.r, 12.9399995803833, 100.0);
-	alb.a = poe_sat(alb.a);
+	poeg_channel_lookupcolor(alb, em0, c_lr, c_lg, c_lb, c_la, 0, 12.9399995803833, 100.0);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

@@ -20,6 +20,7 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, specular_schlick_ggx;
 
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/siren_graphs.gdshaderinc"
 #include "res://tools/water_lab/siren_orb/siren_billboard.gdshaderinc"
 
 uniform int fx_mode = 0;
@@ -89,52 +90,22 @@ void vertex() {
 	v_alpha = is_particle ? COLOR.a : mesh_alpha;
 	v_t = is_particle ? clamp(INSTANCE_CUSTOM.x / max(INSTANCE_CUSTOM.y, 1e-4), 0.0, 1.0) : 0.0;
 	v_seed = is_particle ? INSTANCE_CUSTOM.z : 0.0;
+	// ---- VertexInit / LocalTransform (mat order): FX_Cyl_CTRLs, then RampScale.
+	vec3 vtx = VERTEX;
 	if (fxc_on) {
-		float hn = abs(VERTEX.y);
-		vec2 vv = vec2(hn, 1.0 - hn) * fxc_mask_int;
-		vec2 mm = vv + fxc_mask_move;
-		float mk = clamp(mm.x + mm.y, 0.0, 1.0);
-		vec2 ind = vec2(1.0) + fxc_ind;
-		vec2 sc = (1.0 + fxc_rhs.x) * mix(ind, ind * fxc_bottom, vv.y);
-		VERTEX.xz = mix(VERTEX.xz, VERTEX.xz * sc, mk);
-		VERTEX.y *= 1.0 + fxc_rhs.y;
+		vec3 vnrm = NORMAL;   // the lab keeps NORMAL here: the normal fix-up is discarded
+		poeg_fx_cyl_ctrls(vtx, vnrm, fxc_rhs, fxc_ind, fxc_bottom, fxc_mask_int, fxc_mask_move);
 	}
 	if (ramp_on) {
-		float r = poe_ss(0.5, 0.5, 1.0 - UV.y);
-		VERTEX *= vec3(mix(0.0, 1.0, r), mix(0.5, 1.0, r), 1.0);
+		poeg_vtx_meshparticlerampscale(vtx, UV);
 	}
+	VERTEX = vtx;
 	SIREN_BILLBOARD
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-float lum3(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-
-// General/UVs/VTX_V_Mask (the non-legacy graph both mats reference): MultiplyConst 4.0
-// of x (1 - x), x = (V + move) x scale; defaults move 0, scale 1. Peak 1.0 at V = 0.5.
-float siren_v_mask(float v) { return 4.0 * v * (1.0 - v); }
-
-// RGBMult_*_HDR (+ _PreLight): RemapHueHelper with hue 1 deg, saturation x2 = 1,
-// brightness 0: the colour turned 1 deg about the grey axis (Rodrigues), PoE's pi 3.1425.
-vec3 siren_rgbmult_hue(vec3 c) {
-	float ang = 3.1425 / 180.0;
-	vec3 k = vec3(0.57735);
-	float ca = cos(ang);
-	return c * ca + cross(k, c) * sin(ang) + k * dot(k, c) * (1.0 - ca);
-}
-
-// SampleFlipbookOnce2 (effects.ffx flipbook_uvs) for FlipbookRandomPick: frame =
-// trunc(seed x size^2) / (size^2 - 1), so a whole frame and no blend; uv = frac(uv) / size
-// + cell, gradients of uv / size (no seam), clamp sampler.
-// gx, gy = dFdx / dFdy of uv x 0.5, taken in fragment().
-vec4 siren_flipbook2(sampler2D tex, vec2 uv, float seed, vec2 gx, vec2 gy) {
-	float fi = clamp(floor(seed * 4.0), 0.0, 3.0);
-	vec2 off = vec2(fract((fi + 0.5) / 2.0) - 0.25, floor((fi + 0.5) / 2.0) / 2.0);
-	return textureGrad(tex, fract(uv) * 0.5 + off, gx, gy);
-}
-
 void fragment() {
-	float a = v_alpha;
-	vec3 alb = vec3(0.0);
+	vec4 albedo = vec4(0.0, 0.0, 0.0, v_alpha);
 	vec3 emis = vec3(0.0);
 	vec3 sub = vec3(0.0);
 	float gloss = 0.0;
@@ -148,144 +119,145 @@ void fragment() {
 	vec2 rnd = vec2(fract(v_seed * 17.31), fract(v_seed * 29.17));
 	bool unlit_add = false;
 	if (fx_mode == 0) {
-		// water_ripple_render.mat: ScaleMoveUV (0.5, 0.1); PerParticle_UMove/VMove add
-		// lerp(1, 2, hash) per particle to U and V (defaults, Variance Steepness (0, 0) = linear).
-		vec2 uv = UV * vec2(0.5, 0.1) + vec2(1.0) + rnd;
-		// DielectricSpecGloss: smoke_23 rgba (slot srgb true -> decode); Sewage01 NAG,
-		// N = NAG.xy x Normal Intensity 0.29, gloss = NAG.w, IndirectColor x NAG.z.
+		// water_ripple_render.mat.
+		// ---- WorldTransform: ScaleMoveUV (0.5, 0.1).
+		vec2 uv = UV;
+		poeg_scalemoveuv_static(uv, vec2(0.5, 0.1));
+		// ---- UVSetup: PerParticle_UMove / VMove, lerp(1, 2, hash) (Variance Steepness
+		//   (0, 0) = linear); the hashes are the lab's own.
+		poeg_perparticle_umove(uv, rnd.x, vec2(1.0, 2.0));
+		poeg_perparticle_vmove(uv, rnd.y, vec2(1.0, 2.0));
+		// ---- Texturing_Init: DielectricSpecGloss (lab glue): smoke_23 rgba (slot srgb
+		//   true -> decode); Sewage01 NAG, N = NAG.xy x Normal Intensity 0.29,
+		//   gloss = NAG.w, IndirectColor x NAG.z.
 		vec4 c = texture(tex_a, uv);
 		vec4 nag = texture(tex_c, uv);
 		vec2 nt = (nag.xy * 2.0 - 1.0) * 0.29;
 		nts = vec3(nt, sqrt(max(1.0 - dot(nt, nt), 0.0)));
 		ao = nag.z;
-		// AddVertexColour (rgb 1) + RGBMult_Albedo_HDR Final Intensity 0.01 (+1 deg hue).
-		alb = siren_rgbmult_hue(poe_srgb(c.rgb) * albedo_gain);
-		// TWEAK_Gloss: sat(FitRange(gloss, 0..1) x 1.465).
+		albedo = vec4(poe_srgb(c.rgb), c.a);
+		// ---- Texturing: AddVertexColour (rgb 1: alpha only, lab glue);
+		//   RGBMult_Albedo_HDR Final Intensity 0.01 (+1 deg hue); TWEAK_Gloss (lab glue):
+		//   sat(FitRange(gloss, 0..1) x 1.465); VTX_V_Mask SS(0, 0) on the raw vertex V.
+		albedo.a *= v_alpha;
+		poeg_rgbmult_albedo_hdr_rodrigues(albedo, vec3(1.0), albedo_gain);
 		gloss = clamp(nag.a * gloss_mult, 0.0, 1.0);
-		// albedo.a = tex.a x vertex alpha; VTX_V_Mask SS(0, 0) = identity on raw vertex V;
-		// AddMaskScaleMoveUV_TexFinal: sat(a x cell_10_1.R(raw UV x (3, 1)));
-		// Alpha_SmoothStep_PreLight (0.1, 0.7).
-		float m = texture(tex_b, UV * vec2(3.0, 1.0)).r;
-		a = clamp(c.a * a * siren_v_mask(UV.y) * m, 0.0, 1.0);
-		a = poe_ss(alpha_ss.x, alpha_ss.y, a);
+		poeg_vtx_v_mask(albedo, UV.y, vec2(0.0));
+		// ---- Texturing_Final: AddMaskScaleMoveUV_TexFinal cell_10_1 at raw UV x (3, 1).
+		poeg_addmaskscalemoveuv_texfinal(albedo, UV, vec2(3.0, 1.0), tex_b);
+		// ---- PreLighting: Alpha_SmoothStep_PreLight.
+		poeg_alpha_smoothstep_prelight(albedo, alpha_ss.y, alpha_ss.x);
 		lpath = legacy_omni ? 2.0 : 0.0;
 	} else if (fx_mode == 1) {
-		// grd_caustics_render.mat (R2.10): ProjectiveUVs 0.004 / cm; MuddleTex turbulent_flow
-		// freq 1, scroll (-0.15, 0.15), uv + (tex - 0.5) x muddle_int (idle 0.15, AoE 0.1).
-		vec2 puv = v_world.xz * 0.4;
-		vec2 fl = texture(tex_flow, puv + vec2(-0.15, 0.15) * clock).rg - 0.5;
-		puv += fl * muddle_int;
-		// BasicColourWithChromaAbb: albedo = tex x vertex colour (slot srgb true);
-		// emissive = SampleDispersedTexture (R at uv, G at uv + 0.01, B at uv + 0.02).
-		vec4 c0 = texture(tex_a, puv);
-		c0.rgb = poe_srgb(c0.rgb);
-		vec3 disp = poe_srgb(vec3(texture(tex_a, puv).r, texture(tex_a, puv + vec2(0.01)).g, texture(tex_a, puv + vec2(0.02)).b));
-		float rm = poe_ss(1.0, 0.2, texture(tex_b, UV).r);
-		a = poe_ss(alpha_ss.x, alpha_ss.y, clamp(c0.a * a * rm, 0.0, 1.0));
-		// RGBMult_Albedo_HDR_PreLight (colour x Final Intensity, +1 deg hue) and
-		// RGBMult_Emissive_HDR_PreLight; NoLighting: pixel = albedo + emissive.
-		emis = siren_rgbmult_hue(c0.rgb * albedo_col * albedo_gain)
-			+ siren_rgbmult_hue(disp * emis_col * emis_gain);
+		// grd_caustics_render.mat (R2.10).
+		// ---- WorldTransform: ProjectiveUVs 0.004 / cm.
+		vec2 puv;
+		poeg_projectiveuvs(puv, v_world, 0.4);
+		// ---- UVSetup: MuddleTex turbulent_flow freq 1, scroll (-0.15, 0.15),
+		//   intensity muddle_int (idle 0.15, AoE 0.1).
+		poeg_muddletex(puv, clock, tex_flow, 1.0, vec2(-0.15, 0.15), muddle_int);
+		// ---- Texturing_Init: BasicColourWithChromaAbb (slot srgb true), dispersion
+		//   (0.01, 0.02).
+		poeg_basiccolourwithchormaabb(albedo, emis, puv, v_alpha, tex_a, vec2(0.01, 0.02));
+		// ---- Texturing_Final: AddMask_TexFinal SS(1, 0.2), no saturate on the channel.
+		poeg_addmask_texfinal(albedo, UV, vec2(1.0, 0.2), tex_b, false);
+		// ---- PreLighting: Alpha_SmoothStep_PreLight on the saturated alpha (lab glue
+		//   clamp); RGBMult_Albedo_HDR_PreLight and RGBMult_Emissive_HDR_PreLight.
+		albedo.a = clamp(albedo.a, 0.0, 1.0);
+		poeg_alpha_smoothstep_prelight(albedo, alpha_ss.y, alpha_ss.x);
+		poeg_rgbmult_albedo_hdr_prelight(albedo, albedo_col, albedo_gain);
+		poeg_rgbmult_emissive_hdr_prelight(emis, emis_col, emis_gain);
+		// NoLighting (lab glue): pixel = albedo + emissive, all through EMISSION.
+		emis = albedo.rgb + emis;
 		unlit_add = true;
 	} else if (fx_mode == 2 || fx_mode == 3) {
-		// ScaleMoveUV (2, 2).
-		vec2 uv = UV * uv_tile;
+		// ---- WorldTransform: ScaleMoveUV (2, 2).
+		vec2 uv = UV;
+		poeg_scalemoveuv_static(uv, uv_tile);
 		vec4 nag;
+		// ---- Texturing_Init.
 		if (fx_mode == 2) {
 			// foam_spray_r.mat: FlipbookRandomPick_DielectricSpecGlossBN, 2x2 flipbook of
 			// caustic_03 colour (srgb) and NAG, one frame per particle seed.
 			vec2 gx = dFdx(uv * 0.5);
 			vec2 gy = dFdy(uv * 0.5);
-			vec4 c = siren_flipbook2(tex_a, uv, v_seed, gx, gy);
-			nag = siren_flipbook2(tex_c, uv, v_seed, gx, gy);
-			alb = poe_srgb(c.rgb);
+			poeg_flipbookrandompick_dielectricspecglossbn(albedo, nag, uv, v_seed, gx, gy, tex_c, tex_a);
 		} else {
-			// tailsplash_02_render.mat: DielectricSpecGloss smoke_21 (srgb) + Sewage01 NAG.
-			alb = poe_srgb(texture(tex_a, uv).rgb);
+			// tailsplash_02_render.mat: DielectricSpecGloss (lab glue) smoke_21 (srgb) +
+			// Sewage01 NAG.
+			albedo.rgb = poe_srgb(texture(tex_a, uv).rgb);
 			nag = texture(tex_c, uv);
 		}
 		ao = nag.z;
-		// TWEAK_Gloss (0, 1) x 1.2 on NAG.w.
+		// TWEAK_Gloss (lab glue) (0, 1) x 1.2 on NAG.w.
 		gloss = clamp(nag.a * gloss_mult, 0.0, 1.0);
-		// FieldSplash (Texturing_Init, after the albedo graph): albedo.a REPLACED by
-		// sat(height x WATER DENSITY), normal = GradToNormalYFix(slope x FIELD HEIGHT), spec 0.04.
-		vec3 sph = siren_field_splash(tex_field, field_size, tex_addmask, addmask_size, uv,
-			field_scale, field_move, clock, field_alpha_multi);
-		nts = siren_grad_to_normal(sph.yz * field_height);
-		// AddVertexColour (Texturing): x lifetime alpha (LifetimeData_to_VertexColor A curve).
-		a = clamp(sph.x * field_density, 0.0, 1.0) * v_alpha;
+		// FieldSplash (after the albedo graph): albedo.a REPLACED, tangent normal from
+		// the slope; its translucency is overwritten by SSS_ColorOverride below.
+		float fs_trans;
+		poeg_fieldsplash(albedo, nts, fs_trans, uv, clock, tex_field, field_size, field_scale, field_move,
+				field_alpha_multi, tex_addmask, addmask_size, field_height, field_density);
+		// ---- Texturing: AddVertexColour (lab glue): x lifetime alpha.
+		albedo.a *= v_alpha;
 		if (fx_mode == 2) {
 			// MASK_TextureStatic_Atlas: Alpha x splash_goo.A on raw vertex UV, 2x2 atlas,
-			// cell from its own per-particle hash: n = 4h, cell = (floor(n mod 2), floor(n / 2)) / 2.
-			float n = floor(rnd.y * 4.0);
-			vec2 cell = vec2(mod(n, 2.0), floor(n / 2.0));
-			a *= texture(tex_b, (UV + cell) * 0.5).a;
+			// cell from its own per-particle hash.
+			poeg_mask_texturestatic_atlas(albedo, UV, rnd.y, tex_b);
 		}
-		// ChannelToChannel albedo -> subsurface (Override), then SSS_ColorOverride (later in
-		// the mat, same stage): SSS colour = (0.5565, 0.834, 1) x 0.2 (the .gd passes it as
-		// emis_col x emis_gain), translucency 0.6, front scattering 1. FieldSplash's own SSS
-		// colour and (1 - h) x TRANSLUCENCY are overwritten.
-		sub = emis_col * emis_gain;
-		trans = 0.6;
-		front = 1.0;
+		// ChannelToChannel albedo -> subsurface (Override) is fully overwritten by
+		// SSS_ColorOverride (later in the mat, same stage): not called. SSS colour =
+		// (0.5565, 0.834, 1) x 0.2 (the .gd passes emis_col, emis_gain), translucency 0.6,
+		// front scattering 1.
+		poeg_sss_coloroverride(sub, trans, front, emis_col, emis_gain, vec2(0.6, 1.0));
 		// RGBMult_Albedo_HDR defaults: x1, +1 deg hue.
-		alb = siren_rgbmult_hue(alb);
+		poeg_rgbmult_albedo_hdr_rodrigues(albedo, vec3(1.0), 1.0);
 	} else if (fx_mode == 4) {
-		// whitefoama_scroll.mat. ScaleMoveUV (2, 2) move (0.027, 0.0811).
-		vec2 uv0 = UV * uv_tile + uv_move * clock;
-		// MuddleTex_ByAlpha: muddle_double freq 2 scroll (0, 0.05) int 0.5,
-		// uv = lerp(muddled, uv, vc.a). NOT ON DISK: FromVertexVariance offset omitted.
-		vec2 md = (texture(tex_b, uv0 * 2.0 + vec2(0.0, 0.05) * clock).rg - 0.5) * 0.5;
-		vec2 uv = mix(uv0 + md, uv0, v_alpha);
-		// LuminanceAlphaSmoothStep2 (mip 0, srgb false): L = lum(tex);
-		// albedo = (tex.rgb x vc.rgb, L) x SS(sat(1 - 0.5 L^2), 0.5)(vc.a).
-		vec3 m = textureLod(tex_a, uv, 0.0).rgb;
-		float L = lum3(m);
-		float s = poe_ss(clamp(1.0 - L * L * 0.5, 0.0, 1.0), 0.5, v_alpha);
-		a = L * s;
-		alb = m * s;
-		// VTX_V_Mask SS(2, 0.25) of 4 v (1 - v).
-		a *= poe_ss(2.0, 0.25, siren_v_mask(UV.y));
-		// RGBMult_Albedo_HDR: (0.7796, 0.9387, 1) flagged srgb in the mat -> decoded, x 0.708.
-		alb = siren_rgbmult_hue(alb * poe_srgb(albedo_col) * albedo_gain);
-		// AddGrittyness_Albedo_Tex: dots_3 on the final pixel UV x 20 + t (0, 2)
-		// (seed intensity default 0); rgb x sat(SS(0.2702, 0.5)(lum) ^ 0.35).
-		float g = lum3(texture(tex_c, uv * 20.0 + vec2(0.0, 2.0) * clock).rgb);
-		alb *= clamp(pow(poe_ss(0.2702, 0.5, g), 0.35), 0.0, 1.0);
-		// PreLighting in mat order: FresnelFade 0.1 / 1.3, Alpha SS (0, 0.4392), then SoftAlpha.
-		a = siren_fresnel_fade(a, ndv, fresnel_fade, fresnel_fade_k);
-		a = poe_ss(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0));
+		// whitefoama_scroll.mat.
+		// ---- WorldTransform: ScaleMoveUV (2, 2) move (0.027, 0.0811).
+		vec2 uv = UV;
+		poeg_scalemoveuv(uv, clock, uv_move, uv_tile);
+		// ---- UVSetup: MuddleTex_ByAlpha muddle_double freq 2 scroll (0, 0.05) int 0.5,
+		//   weight vc.a (FadeIn 1, Reverse 0). NOT ON DISK: FromVertexVariance omitted.
+		poeg_muddletex_byalpha(uv, clock, tex_b, 2.0, vec2(0.0, 0.05), 0.5, v_alpha);
+		// ---- Texturing_Init: LuminanceAlphaSmoothStep2 (mip 0, srgb false).
+		poeg_luminancealphasmoothstep2(albedo, uv, v_alpha, tex_a, 0.0);
+		// ---- Texturing: VTX_V_Mask SS(2, 0.25); RGBMult_Albedo_HDR (0.7796, 0.9387, 1)
+		//   flagged srgb -> decoded, x 0.708; AddGrittyness_Albedo_Tex dots_3 at the final
+		//   uv x 20 + t (0, 2), SS(0.2702, 0.5), power 0.35.
+		poeg_vtx_v_mask(albedo, UV.y, vec2(2.0, 0.25));
+		poeg_rgbmult_albedo_hdr_rodrigues(albedo, poe_srgb(albedo_col), albedo_gain);
+		poeg_addgrittyness_albedo_tex(albedo, uv, clock, vec2(0.2702, 0.5), 20.0, vec2(0.0, 2.0), tex_c, 0.35);
+		// ---- PreLighting in mat order: FresnelFade 0.1 / 1.3, Alpha SS on the saturated
+		//   alpha (lab glue clamp), then SoftAlpha (below).
+		poeg_fresnelfade(albedo, ndv, fresnel_fade_k, fresnel_fade);
+		albedo.a = clamp(albedo.a, 0.0, 1.0);
+		poeg_alpha_smoothstep_prelight(albedo, alpha_ss.y, alpha_ss.x);
 		// No lighting override: Phong; LuminanceAlphaSmoothStep2 sets SpecularColor 0, so no
 		// specular and gloss is unused.
 		f0 = 0.0;
 		lpath = legacy_omni ? 2.0 : 1.0;
 	} else {
-		// water_droplets_r.mat. FXLit_Init: albedo 0.128 grey, Base Glossiness 1,
-		// SpecularColor 0, emissive 0, SSS colour override (0.2221, 0.305, 0.3992) (linear in
-		// the mat), SSS translucency 20, front scattering 1.
-		alb = vec3(0.128);
-		gloss = clamp(1.0 * gloss_mult, 0.0, 1.0);   // TWEAK_Gloss x 1.856 -> 1
+		// water_droplets_r.mat.
+		// ---- Texturing_Init: FXLit_Init: albedo 0.128 grey, Base Glossiness 1, emissive 0,
+		//   SSS colour override (0.2221, 0.305, 0.3992) (linear in the mat, passed as
+		//   albedo_col), SSS translucency 20, front scattering 1. SpecularColor 0 (lab glue).
+		poeg_fxlit_init(albedo, emis, gloss, sub, trans, front, vec3(0.128), 1.0, vec3(0.0), albedo_col, 20.0);
 		f0 = 0.0;
-		trans = 20.0;
-		front = 1.0;
-		// MASK_TextureStatic: Subsurface x Noise_028.R (srgb true), World UVs
-		// world.xy x 0.0024 / cm x tiling 4 (+0.5) = world.xz (m) x 0.96.
-		float n = poe_srgb(texture(tex_a, v_world.xz * 0.96 + 0.5).rgb).r;
-		sub = albedo_col * n;
-		// ChannelToChannel Subsurface -> Emissive, Override, curve A[0:0 Flat, 0.8867:1 Linear]
-		// per component: start-constrained quadratic, u^2.
-		vec3 u = clamp(sub / 0.8867, 0.0, 1.0);
-		emis = u * u;
-		// MASK_UVs_Static Radial: alpha x Shape(length(2 (uv - 0.5))), default shape
-		// A[0:1 1:0] linear (matches PoE source). ALPHA_Lifetime_Mask is COLOR.a from the process shader.
-		a *= clamp(1.0 - length(2.0 * (UV - 0.5)), 0.0, 1.0);
+		// TWEAK_Gloss (lab glue) x 1.856 -> 1.
+		gloss = clamp(gloss * gloss_mult, 0.0, 1.0);
+		// ---- Texturing: MASK_TextureStatic Subsurface x Noise_028.R (srgb), World UVs,
+		//   tiling 4 -> world.xz (m) x 0.96; ChannelToChannel Subsurface -> Emissive
+		//   (Override, end 0.8867); MASK_UVs_Static Radial. ALPHA_Lifetime_Mask is COLOR.a
+		//   from the process shader (already in albedo.a).
+		poeg_mask_texturestatic(sub, v_world, tex_a, 0.96);
+		poeg_channeltochannel(emis, sub, 0.8867);
+		poeg_mask_uvs_static(albedo, UV);
 	}
+	// ---- PreLighting: SoftAlphaParticle_PreLight (absent at distance 0).
 	if (soft_dist > 0.0) {
-		// SoftAlphaParticle_PreLight default SS (0, 0): a x sat(depth gap / Distance).
-		float scene_z = siren_scene_depth(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX);
-		a *= clamp((scene_z + VERTEX.z) / soft_dist, 0.0, 1.0);
+		poeg_softalphaparticle_prelight(albedo, VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, soft_dist);
 	}
-	a = clamp(a, 0.0, 1.0);
+	float a = clamp(albedo.a, 0.0, 1.0);
+	vec3 alb = albedo.rgb;
 	if (unlit_add) {
 		v_lalb = vec3(0.0);
 		v_lsub = vec3(0.0);

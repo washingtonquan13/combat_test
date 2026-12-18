@@ -24,11 +24,6 @@ varying vec2 v_planar;
 varying float v_tr;
 varying float v_rough;
 
-// INFERRED: PoE world (x, y, z) -> Godot (x, -z, y), the port's convention (z is PoE's vertical axis).
-vec3 poe_to_godot(vec3 p) {
-	return vec3(p.x, -p.z, p.y);
-}
-
 void vertex() {
 	v_planar = UV * sw_material_freq; // PoE: VertexUV = Material Frequency * (UV * 1)
 	// PoE: vertex stage is WorldTransform: world-space tangent frame and offset (vertex turbulence = Turbulence Bias).
@@ -41,13 +36,11 @@ void vertex() {
 	vec3 off_w = sw_vertex_offset(v_planar, wn, wt, wb, TIME) * 0.01; // PoE units (cm) -> m
 	VERTEX += inverse(m3) * off_w;
 	v_world = pet_vertex(VERTEX, NORMAL, TANGENT, BINORMAL, MODEL_MATRIX, VIEW_MATRIX, MODELVIEW_MATRIX, 0.0);
-	// PoE: VTX_DisplacementField: uv = world.xy / (freq * 1000) + (seed - 0.5) * 200 (scroll and turbulence
-	// speed unset = 0); offset = (2 * rgb - 1) * turbulence * 100 units.
-	vec2 poe_xy = v_world.xz * 100.0;
-	vec2 fuv = poe_xy / (field_freq * 1000.0) + (INSTANCE_CUSTOM.x - 0.5) * 2.0 * 100.0;
-	vec3 fd = (2.0 * textureLod(field_tex, fuv, 0.0).rgb - 1.0) * field_turbulence * 100.0;
-	vec3 woff = poe_to_godot(fd) * 0.01;
-	v_world += woff;
+	// PoE: VTX_DisplacementField (scroll and turbulence speed unset = 0); seed = INSTANCE_CUSTOM.x.
+	vec3 wp = v_world;
+	vec3 woff;
+	poeg_vtx_displacementfield(wp, woff, INSTANCE_CUSTOM.x, field_tex, field_freq, field_turbulence);
+	v_world = wp;
 	VERTEX += mat3(VIEW_MATRIX) * woff;
 }
 
@@ -70,8 +63,8 @@ void fragment() {
 	sw_subsurface(ray, n, TANGENT, BINORMAL, NORMAL, v_planar, sc, dc, depth, subsurface_glow, 0.145, 0.0, cl, sub, em);
 	vec3 sub_col = mix(sub, sp.foam.rgb, sp.foam.a); // PoE: Lerp4(subsurface, foam_color, foam.w).xyz
 	// PoE: WorldNormal@PreLighting = StormyWaterPixel.normal, the tangent-space vector written as a WORLD normal.
-	// INFERRED: mapped PoE world -> Godot world (poe_to_godot), then to view space.
-	vec3 nw = normalize(mat3(VIEW_MATRIX) * poe_to_godot(sp.normal_ts));
+	// INFERRED: mapped PoE world -> Godot world (poe_p2g_dir), then to view space.
+	vec3 nw = normalize(mat3(VIEW_MATRIX) * poe_p2g_dir(sp.normal_ts));
 	NORMAL = nw;
 	ALBEDO = sub_col; // PoE: AlbedoColor 0, SubsurfaceColor sub_col (see hs_sphere for the INFERRED mapping)
 	SPECULAR = 0.5;   // PoE: SpecularColor 0.04
@@ -81,7 +74,9 @@ void fragment() {
 	v_tr = mix(5.0, 0.7944, fs); // PoE: SubsurfaceTranslucency Lerp#1
 	// PoE: Fresnel_Emissive_Multi (after WaterDroplets in the mat) reads InputWorldNormal.
 	// INFERRED: that is the value WaterDroplets wrote (nw), since the later graph sees the earlier write.
-	EMISSION = em * sw_fresnel_emissive(nw, -ray, fresnel_cs.x, fresnel_cs.y);
+	// Fresnel Center & Steepness = fresnel_cs, Fresnel Exponent 0.1.
+	poeg_fresnel_emissive_multi(em, nw, -ray, fresnel_cs, 0.1);
+	EMISSION = em;
 }
 
 void light() {

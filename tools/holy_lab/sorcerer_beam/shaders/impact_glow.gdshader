@@ -15,12 +15,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
-	sb_lumalpha(alb, 0.0, 0.0);
-	alb.rgb = col * alb.rgb * col_mult;
+	vec4 alb;
+	poeg_basiccolour(alb, UV, v_vc, tex_base, true);
+	poeg_luminancealpha(alb, 0.0, 0.0);
+	poeg_col_rgb_mult(alb, col, col_mult);
 	// PoE perparticle_alphamulti: a *= fit(SS(0, 0)(seed), 0..1 -> min..max) (steepness None = 0).
-	alb.a = alb.a * poe_fit(poe_ss(0.0, 0.0, v_cus.z), 0.0, 1.0, var_mm.x, var_mm.y);
+	poeg_perparticle_alphamulti(alb, v_cus.z, vec2(0.0), var_mm);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

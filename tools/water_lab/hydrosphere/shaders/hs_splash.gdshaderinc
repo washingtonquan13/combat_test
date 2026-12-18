@@ -33,11 +33,11 @@ void vertex() {
 void fragment() {
 	float a = v_alpha;
 	// ---- UVSetup (Muddle is instance 7, MuddleTex_ByAlpha instance 11: Muddle runs first)
-	// PoE: Muddle: uv + (sin(u x freq + uv_scale.x x t), cos(v x freq + uv_scale.y x t)) x intensity / max(1e-7, freq).
+	// PoE: Muddle (uv_scale (13, 13), frequency 60, intensity 0.3).
 	vec2 uv = UV;
-	uv += vec2(sin(uv.x * 60.0 + 13.0 * TIME), cos(uv.y * 60.0 + 13.0 * TIME)) * (0.3 / max(1e-7, 60.0));
+	poeg_muddle(uv, TIME, vec4(13.0, 13.0, 60.0, 0.3));
 	// PoE: MuddleTex_ByAlpha, Scroll XY & Frequency (0, 0, 2), Values Over Range (0.5, 0).
-	uv = pet_muddle_by_alpha(flow_tex, uv, 2.0, vec2(0.0), TIME, a, 0.5, 0.0);
+	poeg_muddletex_byalpha(uv, TIME, a, flow_tex, vec3(0.0, 0.0, 2.0), 1.0, vec2(0.5, 0.0), vec2(1.0));
 
 	// ---- Texturing_Init
 	// PoE: BasicColour albedo = tex x vc, then DielectricSpecGloss sets albedo = AlbedoTransparency tex (rgba,
@@ -47,23 +47,18 @@ void fragment() {
 	vec4 nag = texture(splash_nrm, uv);
 	float gloss = nag.w;
 	float spec = 0.04;
-	// PoE: Mask_AlbedoLuminance: centre = FitRange(vc.a; 0..1 -> 1..0) (By Alpha replaces Smoothstep.x),
-	// a *= sat(Power(SS(centre, 0.6)(Luminance(rgb)), 0.6)).
-	float centre = poe_fit(a, 0.0, 1.0, 1.0, 0.0);
-	albedo.a *= clamp(pet_pow(poe_ss(centre, 0.6, poe_luma(albedo.rgb)), 0.6), 0.0, 1.0);
+	// PoE: Mask_AlbedoLuminance By Alpha, ranges 0..1 -> 1..0, Luminance Smoothstep (0, 0.6), power 0.6.
+	poeg_mask_albedoluminance(albedo, a, vec2(0.0, 0.6), vec4(0.0, 1.0, 1.0, 0.0), 0.6);
 
 	// ---- Texturing
 	// PoE: AddVertexColourAlpha: a *= vc.a.
 	albedo.a *= a;
-	// PoE: Col_Remap (luminance input; FitRange is not saturated):
-	// lerp(lerp(mid, shadow, SS(0.45, 0.25)(FitRange(L; 0.1..0.6 -> 1..0))), high, SS(1.06, 0.17)(FitRange(L; 0.5..1 -> 0..1))).
-	float lum = poe_luma(albedo.rgb);
-	vec3 col = mix(mid_col, shadow_col, poe_ss(0.45, 0.25, poe_fit(lum, 0.1, 0.6, 1.0, 0.0)));
-	albedo.rgb = mix(col, high_col, poe_ss(1.06, 0.17, poe_fit(lum, 0.5, 1.0, 0.0, 1.0)));
-	// PoE: SoftAlphaParticle: a *= sat(SS(0, 0)(DepthDistance / 20 cm)); DepthDistance discards behind the scene.
+	// PoE: Col_Remap, shadow range 0.1, midtone range 0.6, highlight range 0.5.
+	poeg_col_remap(albedo, mid_col, shadow_col, 0.1, 0.6, high_col, 0.5);
+	// PoE: SoftAlphaParticle, Distance 20 cm; DepthDistance discards behind the scene.
 	float dd = pet_depth_distance(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 	if (dd < 0.0) discard;
-	albedo.a *= clamp(poe_ss(0.0, 0.0, dd / 0.2), 0.0, 1.0);
+	poeg_softalphaparticle(albedo, dd, vec2(0.0, 0.0), 0.2);
 	// PoE: TWEAK_Gloss: sat(lerp(FitRange(gloss; 0..1 -> Gloss_MINMAX (0, 1)), gloss, off) x 1.22).
 	gloss = clamp(poe_fit(gloss, 0.0, 1.0, 0.0, 1.0) * 1.22, 0.0, 1.0);
 	// PoE: TWEAK_SpecColour: sat(spec x 0.7 x (1, 1, 1)).

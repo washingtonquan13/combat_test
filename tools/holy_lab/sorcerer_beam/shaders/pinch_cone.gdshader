@@ -15,8 +15,8 @@ void vertex() {
 	SB_BEGIN
 	float seed = INSTANCE_CUSTOM.z;
 	// @LocalTransform 13 fx_cyl_ctrls, then 15 vtx_posrotoffset.
-	sb_fx_cyl(p, vec2(-1.0, 1.0), vec2(-1.0, 0.0), vec2(0.8, 0.041), vec2(-1.0), vec2(1.0));
-	sb_posrotoffset(p, n, seed, node_hash, vec2(1.5707963705), vec2(0.0), vec2(0.0),
+	poeg_fx_cyl_ctrls(p, vec2(-1.0, 1.0), vec2(-1.0), vec2(1.0), vec2(-1.0, 0.0), vec2(0.8, 0.041));
+	poeg_vtx_posrotoffset(p, n, seed, node_hash, vec2(1.5707963705), vec2(0.0), vec2(0.0),
 			vec2(0.0), vec2(0.0), vec2(14.0));
 	SB_END
 }
@@ -24,25 +24,26 @@ void vertex() {
 void fragment() {
 	float seed = v_cus.z;
 	// @UVSetup 3, 4, 5 (scale [1, 0] -> (2, 1)), 6.
-	vec2 uv = sb_uvmove(UV, seed, node_hash);
-	uv = sb_uv_ctrls(uv, vec4(1.0, 0.0, 0.0, 0.0));
-	uv = uv + POE_T * vec2(0.0, 1.0);
+	vec2 uv = UV;
+	poeg_perparticle_umove(uv, seed, node_hash, vec2(0.0), vec2(1.0, 2.0));
+	poeg_perparticle_vmove(uv, seed, node_hash, vec2(0.0), vec2(1.0, 2.0));
+	poeg_uv_ctrls(uv, vec4(1.0, 0.0, 0.0, 0.0), vec2(0.0));
+	poeg_scroll_uvs(uv, POE_T, vec2(0.0, 1.0));
 	// @Texturing_Init 8: FadeCenter .5 (default), FadeSteepness None, lod 2.
-	vec4 alb = sb_lumss2(tex_base, uv, 2.0, 0.5, 0.0, v_vc);
+	vec4 alb;
+	poeg_luminancealphasmoothstep2(alb, uv, v_vc, tex_base, false, 2.0, 0.5, 0.0);
+	vec3 em0 = vec3(0.0);   // unused emissive slot of mask_uvs_static
 	// @Texturing 1, 10, 12.
 	alb.a = alb.a * v_vc.w;
-	float m = poe_sat(PCURVE(c_mask, pow(poe_sat(v_vuv.y), 1.0)) - poe_sat(-0.0));
-	alb.a = poe_sat(alb.a * m);
+	poeg_mask_uvs_static(alb, em0, v_vuv, vec2(-1.0), 1, c_mask, 0.0, 1, 1.0);
 	// 12: tile [4, 2], scroll [0, 1.767], SS [.5, .307], alpha only; Grittyness by Alpha:
 	// exp = fit(fit(VC.w, AR [1, 0] -> 0..1), 0..1 -> .688..0.09). Seed intensity default (1).
-	vec3 g = poe_srgb(texture(tex_grit, uv * vec2(4.0, 2.0) + POE_T * vec2(0.0, 1.767) + (seed - 0.5) * 2.0).rgb);
-	float gs = max(poe_ss(0.5, 0.307, poe_luma(g)), 0.0);   // NOT IN SOURCE: max 0 (GLSL pow)
-	float ge = poe_fit(poe_fit(v_vc.w, 0.0, 1.0, 0.0, 1.0), 0.0, 1.0, 0.688, 0.09);
-	alb.a = alb.a * poe_sat(pow(gs, ge));
-	alb.rgb = alb.rgb * 1.0;
+	// (The lab's alpha range literal is 0..1; kept.)
+	poeg_addgrittyness_albedo_tex(alb, uv, POE_T, seed, v_vc.w, vec2(0.5, 0.307), vec2(4.0, 2.0), vec2(0.0, 1.767),
+			1.0, tex_grit, true, 0.35, vec2(0.0, 1.0), vec2(0.688, 0.09), true, true, 0.35, false, 1.0);
 	// @PreLighting 9, 11 (14 is the identity curve on EM = 0).
-	sb_rgbmult_hdr(alb, vec3(1.0, 0.5307074, 0.2243746), 10.0);
-	sb_fresnelfade(alb, CAMERA_POSITION_WORLD, v_wp, normalize(v_wn), 0.2, 1.2);
+	poeg_rgbmult_albedo_hdr_prelight(alb, vec3(1.0, 0.5307074, 0.2243746), 10.0);
+	poeg_fresnelfade(alb, CAMERA_POSITION_WORLD, v_wp, normalize(v_wn), 1.2, 0.2);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

@@ -50,11 +50,6 @@ vec3 holy_sprite_world(int face, mat4 M, mat4 inv_view, vec3 cam, vec3 v, vec3 n
 	return (M * vec4(v, 1.0)).xyz;
 }
 
-// PoE CameraDepthBias (WorldTransform_Final): pos += normalize(cam - pos) * bias cm.
-vec3 holy_cam_bias(vec3 wp, vec3 cam, float bias_cm) {
-	return wp + normalize(cam - wp) * bias_cm * 0.01;
-}
-
 // PoE ModelTransformDecompose().scale in the PoE axis order (x, y, z):
 // PoE local y = Godot local z (P maps PoE (x,y,z) -> Godot (x,-z,y)).
 vec3 holy_model_scale_poe(mat4 M) {

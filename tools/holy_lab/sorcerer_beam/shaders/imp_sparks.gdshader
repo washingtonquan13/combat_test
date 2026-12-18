@@ -14,18 +14,15 @@ void vertex() {
 
 void fragment() {
 	// @UVSetup 3: RotateUV(3.142 + T 0).
-	vec2 uv = poe_rotate_uv(UV, 3.1419999599 + POE_T * 0.0);
+	vec2 uv = UV;
+	poeg_rotateuv(uv, POE_T, 3.1419999599, 0.0);
 	// @Texturing_Init 7: FadeCenter .5, FadeSteepness None (0), lod 0.
-	vec4 t = textureLod(tex_base, uv, 0.0);
-	float l = poe_luma(t.rgb);
-	float c = poe_sat(1.0 - l * l * 0.5);
-	float f = poe_ss(c, 0.0, v_vc.w);
-	vec4 alb = vec4(t.rgb * v_vc.rgb, l) * f;
+	vec4 alb;
+	poeg_luminancealphasmoothstep2(alb, uv, v_vc, tex_base, false, 0.0, 0.5, 0.0);
 	// @PreLighting 8: Vibrance(Hue, luma 1.05) * boost * 20.
-	alb.rgb = poe_vibrance(poe_luma(alb.rgb) * 1.0499999523, vec3(1.0, 0.584186, 0.4))
-			* vec3(1.0, 0.55, 0.251) * 20.0;
+	poeg_vibrance_albedo_prelight(alb, 1.0499999523, vec3(1.0, 0.584186, 0.4), vec3(1.0, 0.55, 0.251), 20.0);
 	// 10: SS(.062, .247)(a), saturated.
-	alb.a = poe_sat(poe_ss(0.062, 0.247, alb.a));
+	poeg_alpha_smoothstep_prelight(alb, 0.247, 0.062);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 	// PoE forcealphatest. INFERRED: threshold .502 (no value in source).

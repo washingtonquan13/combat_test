@@ -31,34 +31,30 @@ void fragment() {
 	vec4 alb = vec4(1.0);
 	vec3 em = vec3(0.0);
 	// @Texturing 4: tiling [1, 1, .5, .5], scroll [-.5, -.5, 0, 0], offset [-5, 5, -5, 5], MI .15.
-	float s = sb_masktex_s(tex_mask, uv, seed, vec4(1.0, 1.0, 0.5, 0.5), vec4(-0.5, -0.5, 0.0, 0.0),
-			vec4(-5.0, 5.0, -5.0, 5.0), md, 0.14999999105930328, POE_T);
-	alb.a = poe_sat(alb.a * SB_MASKTEX(c_remap, s));
+	poeg_mask_texturestatic(alb, em, uv, POE_T, seed, true, md, 1, tex_mask, vec4(1.0, 1.0, 0.5, 0.5),
+			vec4(-0.5, -0.5, 0.0, 0.0), vec4(-5.0, 5.0, -5.0, 5.0), 0.14999999105930328, c_remap);
 	// 5: type 1, MI .41.
-	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m1, sb_mask_uvs_x(v_vuv, 1, md, 0.4099999964237213)));
+	poeg_mask_uvs_static(alb, em, v_vuv, md, 1, c_m1, 0.4099999964237213, 1, 1.0);
 	// 6: type None.
-	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m0, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0)));
+	poeg_mask_uvs_static(alb, em, v_vuv, vec2(-1.0), 1, c_m0, 0.0, 0, 1.0);
 	// 7: soft 20.
-	alb.a = poe_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX, 20.0) * alb.a;
+	poeg_softalphaparticle(alb, VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, 20.0);
 	// 11: alpha, op 6, scalar .85.
-	float m11 = SB_MASK_ANIM_X(c_anim, c_ashape, v_vuv.x, phase);
-	alb.a = poe_sat(mix(alb.a * m11, poe_sat(alb.a - (1.0 - m11)), poe_sat(0.8499999642372131)));
+	poeg_mask_animated_particle(alb, em, v_vuv, phase, 1, c_ashape, 0, 1.0, c_anim, 6, 0.8499999642372131);
 	// 14: alpha -> EM.
-	em = max(vec3(PCURVE(c_c2c, alb.a)), 0.0);
-	alb.a = poe_sat(alb.a);
+	poeg_channeltochannel(alb, em, 2, c_c2c, 1, 3);
 	// 15: EM, op 2.
-	em = em * SB_MASK_ANIM_X(c_anim2, c_ashape2, v_vuv.x, phase);
+	poeg_mask_animated_particle(alb, em, v_vuv, phase, 2, c_ashape2, 0, 1.0, c_anim2, 2, 0.0);
 	// 17: x 3.82, limiter 500.
-	em = PLOOKUP(c_lr, c_lg, c_lb, c_la, em.x, 3.819999933242798, 500.0);
+	poeg_channel_lookupcolor(alb, em, c_lr, c_lg, c_lb, c_la, 2, 3.819999933242798, 500.0);
 	// 21: erosion .15.
 	alb.a = sb_alpha_lifetime(alb.a, PCURVE(c_alife, phase), 0.14999999105930328);
 	// @Texturing_Final 18.
-	alb.a = poe_sat(alb.a * 1.5);
+	poeg_alpha_multiply(alb, 1.5);
 	// @PreLighting 16.
-	float k = poe_ss(1.0, -0.11400000005960464, 1.0 - pow(alb.a, 1.0));
-	em = mix(em, em * 0.0, k);
+	poeg_emissivemulti_fromalpha_prelight(alb, em, 0.0, vec2(1.0, -0.11400000005960464), 1.0, true);
 	// @PreLighting_Final 10.
-	alb.rgb = 0.0 * alb.rgb;
+	poeg_darkentex_prelight(alb, 0.0);
 	ALBEDO = alb.rgb + em;
 	ALPHA = alb.a;
 }

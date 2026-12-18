@@ -15,13 +15,12 @@ void vertex() {
 
 void fragment() {
 	// @Texturing_Init 1.
-	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb;
+	poeg_basiccolour(alb, UV, v_vc, tex_base, true);
 	// @Texturing 2 shimmer. INFERRED: RGBToTbn(rgb) = rgb 2 - 1.
-	vec2 tbn = alb.xy * 2.0 - 1.0;
-	alb = vec4(max(tbn * alb.w, 0.0), max(-(tbn * alb.w), 0.0));
+	poeg_shimmer(alb);
 	// @Texturing_Final 3 shimmermulti: x .7 x (1, 1, 1, 1).
-	alb = alb * 0.7 * vec4(1.0);
+	poeg_shimmermulti(alb, 0.7, vec4(1.0));
 	ALBEDO = vec3(alb.xy - alb.zw, 0.0);
 	ALPHA = 1.0;
 }

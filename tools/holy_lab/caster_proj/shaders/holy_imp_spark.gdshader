@@ -14,6 +14,7 @@ shader_type spatial;
 render_mode blend_premul_alpha, depth_draw_never, cull_disabled, unshaded, fog_disabled, skip_vertex_transform;
 
 #include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/caster_proj_graphs.gdshaderinc"
 #include "holy_sprite.gdshaderinc"
 
 uniform sampler2D tex_atlas : filter_linear_mipmap, repeat_enable;   // powder_sparkFB_01 5x5 (our bake)
@@ -42,37 +43,17 @@ void fragment() {
 	float seed = v_cus.z;
 	float T = POE_T;
 	vec4 albedo = vec4(0.0, 1.0, 0.0, 1.0);   // PoE InitMaterial
-
-	// PoE MASK_TextureStatic_Atlas (Channel to Affect 1, Texture Channel 1, defaults):
-	//   h1 = HS(NodeIDHash1, seed, NodeIDHash0); tile x h1.x / y h1.z, scroll x h1.y / y h1.x.
-	vec3 h1 = poe_hs(vec3(poe_nid(61.0), seed, poe_nid(60.0)));
-	vec2 tile = vec2(mix(1.0, 1.0, h1.x), mix(1.0, 1.0, h1.z));
-	vec2 scr = vec2(mix(0.0, 0.0, h1.y), mix(0.0, 0.0, h1.x)) * T;
-	vec2 uv18 = poe_rot2(0.0, (UV - 0.5) * tile + scr) + 0.5;
-	vec3 h19 = poe_hs(vec3(seed, poe_nid(63.0), poe_nid(62.0)));
-	vec2 nf = max(round(atlas_frames), vec2(1.0));
-	float fr = mod(nf.x * nf.y * h19.x, nf.x * nf.y);
-	vec2 auv = (uv18 + vec2(0.0)) * (1.0 / nf) + vec2(floor(mod(fr, nf.x)) / nf.x, floor(fr / nf.y) / nf.y);
-	albedo.w = poe_sat(max(PCURVE(c_aremap, textureLod(tex_atlas, auv, 0.0).r), 0.0));
-	// PoE Alpha_Lifetime_Mask_Texturing, erosion 0.
-	float l = max(PCURVE(c_alife, phase), 0.0);
-	albedo.w = poe_sat(mix(albedo.w * l, albedo.w - (1.0 - l), 0.0));
-	// PoE ChannelToChannel alpha -> albedo rgb.
-	albedo.rgb = max(vec3(PCURVE(c_c2c, albedo.w)), vec3(0.0));
-	albedo.w = poe_sat(albedo.w);
-	// PoE MASK_TextureStatic Noise_009, UV Type 2 (WorldPos_cm.xy * 0.0024), Operation 2:
-	//   rgb *= max(remap(tex), 0).
-	vec3 h = poe_hs(vec3(poe_nid(9.0) + synced_seed, seed, poe_nid(100.0)));
-	vec2 nuv = poe_mask_uv(poe_g2p(v_wp).xy * 0.0024, h, vec4(0.25, 0.5, 0.25, 0.5), vec2(1.0),
-			vec4(-0.01, 0.01, -0.01, 0.01), vec4(0.0), vec2(0.0), T);
-	albedo.rgb *= max(PCURVE(c_nremap, textureLod(tex_noise, nuv, 0.0).r), 0.0);
-	albedo.w = poe_sat(albedo.w);
-	// PoE Color_Lifetime_AlbedoMulti_Texturing.
-	float c = max(PCURVE(c_amul, phase), 0.0);
-	albedo.rgb = mix(albedo.rgb * c, poe_sat3(albedo.rgb - (1.0 - c)), amul_er);
-	// PoE Channel_LookUpColor, selection None (albedo.x) -> albedo rgb.
-	albedo.rgb = PLOOKUP(c_lr, c_lg, c_lb, c_la, albedo.x, lut_mult, lut_limit);
-	albedo.w = poe_sat(albedo.w);
+	vec3 emissive = vec3(0.0);
+	// @Texturing, mat order.
+	// MASK_TextureStatic_Atlas: affect 1 (replace), tiling 1, scroll 0, mip 0.
+	poeg_mask_texturestatic_atlas(albedo, UV, seed, T, tex_atlas, vec4(1.0), vec4(0.0), atlas_frames, 0.0, c_aremap);
+	poeg_alpha_lifetime_mask_texturing(albedo, phase, c_alife, 0.0);
+	poeg_channeltochannel(albedo, emissive, 0, c_c2c, 1, 3);   // alpha -> albedo rgb
+	// MASK_TextureStatic Noise_009: UV Type 2 (WorldPos_cm.xy * 0.0024), affect 0, op 2 (multiply).
+	poeg_mask_texturestatic(albedo, emissive, UV, v_wp, seed, 9.0, T, 0, tex_noise, vec2(0.0), 2,
+			vec4(0.25, 0.5, 0.25, 0.5), vec2(1.0), vec4(-0.01, 0.01, -0.01, 0.01), vec4(0.0), 0.0, c_nremap, 2);
+	poeg_color_lifetime_albedomulti_texturing(albedo, phase, c_amul, amul_er);
+	poeg_channel_lookupcolor(albedo, emissive, c_lr, c_lg, c_lb, c_la, 0, lut_mult, lut_limit);   // selection None
 
 	ALBEDO = albedo.rgb;
 	ALPHA = albedo.w;

@@ -32,33 +32,31 @@ void fragment() {
 	vec3 em = vec3(0.0);
 	// @Texturing 4: tiling [1.99, 1.99, 1.32, 1.32], scroll [-2.75, -2.25, 0, 0],
 	// offset [-5, 5, -5, 5], Muddle Data 1, MI .02.
-	float s = sb_masktex_s(tex_mask, uv, seed, vec4(1.9900000095367432, 1.9900000095367432, 1.3200000524520874, 1.3200000524520874),
-			vec4(-2.75, -2.25, 0.0, 0.0), vec4(-5.0, 5.0, -5.0, 5.0), md, 0.019999999552965164, POE_T);
-	alb.a = poe_sat(alb.a * SB_MASKTEX(c_remap, s));
+	poeg_mask_texturestatic(alb, em, uv, POE_T, seed, true, md, 1, tex_mask,
+			vec4(1.9900000095367432, 1.9900000095367432, 1.3200000524520874, 1.3200000524520874),
+			vec4(-2.75, -2.25, 0.0, 0.0), vec4(-5.0, 5.0, -5.0, 5.0), 0.019999999552965164, c_remap);
 	// 5: type 1, Muddle Data 1, MI .37.
-	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m1, sb_mask_uvs_x(v_vuv, 1, md, 0.3700000047683716)));
+	poeg_mask_uvs_static(alb, em, v_vuv, md, 1, c_m1, 0.3700000047683716, 1, 1.0);
 	// 6: type None.
-	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m0, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0)));
+	poeg_mask_uvs_static(alb, em, v_vuv, vec2(-1.0), 1, c_m0, 0.0, 0, 1.0);
 	// 7: soft 20.
-	alb.a = poe_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX, 20.0) * alb.a;
+	poeg_softalphaparticle(alb, VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, 20.0);
 	// 13: alpha -> EM.
-	em = max(vec3(PCURVE(c_c2c, alb.a)), 0.0);
-	alb.a = poe_sat(alb.a);
+	poeg_channeltochannel(alb, em, 2, c_c2c, 1, 3);
 	// 14: EM, type None, op 2 (scalar .55 only feeds the alpha path).
-	em = em * SB_MASK_ANIM_X(c_anim, c_ashape, v_vuv.x, phase);
+	poeg_mask_animated_particle(alb, em, v_vuv, phase, 2, c_ashape, 0, 1.0, c_anim, 2, 0.55);
 	// 16: EM, type None.
-	em = em * SB_MASK_UVS(c_m2, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0));
+	poeg_mask_uvs_static(alb, em, v_vuv, vec2(-1.0), 2, c_m2, 0.0, 0, 1.0);
 	// 17: x 2.5, limiter 500.
-	em = PLOOKUP(c_lr, c_lg, c_lb, c_la, em.x, 2.5, 500.0);
+	poeg_channel_lookupcolor(alb, em, c_lr, c_lg, c_lb, c_la, 2, 2.5, 500.0);
 	// 21: erosion .15.
 	alb.a = sb_alpha_lifetime(alb.a, PCURVE(c_alife, phase), 0.14999999105930328);
 	// @Texturing_Final 18: x 1.5.
-	alb.a = poe_sat(alb.a * 1.5);
+	poeg_alpha_multiply(alb, 1.5);
 	// @PreLighting 15: Intensity None (0), SS [1, -.114], power 1.
-	float k = poe_ss(1.0, -0.11400000005960464, 1.0 - pow(alb.a, 1.0));
-	em = mix(em, em * 0.0, k);
+	poeg_emissivemulti_fromalpha_prelight(alb, em, 0.0, vec2(1.0, -0.11400000005960464), 1.0, true);
 	// @PreLighting_Final 10.
-	alb.rgb = 0.0 * alb.rgb;
+	poeg_darkentex_prelight(alb, 0.0);
 	ALBEDO = alb.rgb + em;
 	ALPHA = alb.a;
 }

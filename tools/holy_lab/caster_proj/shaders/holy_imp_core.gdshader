@@ -10,6 +10,7 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, skip_vertex_transform;
 
 #include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/caster_proj_graphs.gdshaderinc"
 #include "holy_sprite.gdshaderinc"
 
 uniform sampler2D tex_mask : filter_linear_mipmap, repeat_enable;   // Noise_001 (our bake)
@@ -36,38 +37,24 @@ void fragment() {
 	float phase = v_cus.y;
 	float seed = v_cus.z;
 	float T = POE_T;
-	// PoE Animation_ParticleTime: PixelTmp5.w = curve(ParticlePhase).
-	float tmp5w = PCURVE(c_ptime, phase);
-
+	vec4 tmp5 = vec4(0.0);                    // PoE PixelTmp5
 	vec4 albedo = vec4(0.0, 1.0, 0.0, 1.0);   // PoE InitMaterial
 	vec3 emissive = vec3(0.0);
-	// PoE MASK_TextureStatic: Channel to Affect 2 (emissive), Texture Channel 1, defaults.
-	vec3 h = poe_hs(vec3(poe_nid(4.0) + synced_seed, seed, poe_nid(100.0)));
-	vec2 muv = poe_mask_uv(UV - 0.5, h, vec4(1.0), vec2(1.0), vec4(0.0), vec4(0.0), vec2(0.0), T);
-	emissive = vec3(max(PCURVE(c_remap, textureLod(tex_mask, muv, 0.0).r), 0.0));
-	albedo.w = poe_sat(albedo.w);
-	// PoE DarkenTex: albedo.rgb * 0.
-	albedo.rgb *= 0.0;
-	// PoE PXL_Mask_Texture, Channel to Affect 1 (alpha replaced):
-	//   c = 1 - remap(tex); a = sat(max(SS(c, .55)(AnimCurve(tmp5.w)) - 0, 0)).
-	// INFERRED: its UV block is the MASK_TextureStatic one (tiling .25, scroll (0,0,-.2,-.2),
-	// offset +-10) with hash HS(NodeIDHash4, 1 - 1, SyncedRandomSeed).
-	vec3 hp = poe_hs(vec3(poe_nid(46.0), 1.0 - 1.0, synced_seed));
-	vec2 puv = poe_mask_uv(UV - 0.5, hp, vec4(0.25), vec2(1.0), vec4(0.0, 0.0, -0.2, -0.2), vec4(-10.0, 10.0, -10.0, 10.0), vec2(0.0), T);
-	float pc = 1.0 - PCURVE(c_premap, poe_srgb(textureLod(tex_pxl, puv, 0.0).rgb).r);
-	albedo.w = poe_sat(max(poe_ss(pc, 0.55, PCURVE(c_panim, tmp5w)) - 0.0, 0.0));
-	// PoE MASK_FresnelStatic, Operation 2 (multiply): d = dot(normalize(wp - cam), N);
-	// m = sat(Shape(pow(d, 1)) - 0); a = sat(a * m).
-	// INFERRED: pow of a negative base is NaN in HLSL and saturates to 0, so only faces
-	// whose normal points away from the camera (back faces) pass; cull_disabled.
-	float d = dot(normalize(v_wp - CAMERA_POSITION_WORLD), normalize(v_wn));
-	float fm = d > 0.0 ? poe_sat(PCURVE(c_fres, pow(d, 1.0)) - 0.0) : 0.0;
-	albedo.w = poe_sat(albedo.w * fm);
-	// PoE ChannelToChannel from alpha, Operation 2: emissive *= max(curve(a), 0).
-	emissive *= max(vec3(PCURVE(c_c2c, albedo.w)), vec3(0.0));
-	albedo.w = poe_sat(albedo.w);
-	// PoE Channel_LookUpColor, selection 2 (emissive.x).
-	emissive = PLOOKUP(c_lr, c_lg, c_lb, c_la, emissive.x, lut_mult, lut_limit);
+	// @PixelInit.
+	poeg_animation_particletime(tmp5, phase, c_ptime);
+	// @Texturing, mat order.
+	// MASK_TextureStatic: affect 2 (emissive), op unset (replace), defaults.
+	poeg_mask_texturestatic(albedo, emissive, UV, v_wp, seed, 4.0, T, 2, tex_mask, vec2(0.0), 0,
+			vec4(1.0), vec2(1.0), vec4(0.0), vec4(0.0), 0.0, c_remap, 3);
+	poeg_darkentex(albedo, 0.0);
+	// PXL_Mask_Texture, affect 1 (alpha replaced). INFERRED: its UV block is the
+	// MASK_TextureStatic one (tiling .25, scroll (0, 0, -.2, -.2), offset +-10).
+	poeg_pxl_mask_texture(albedo, tmp5, UV, T, c_premap, tex_pxl, vec2(0.0), vec4(0.25), vec4(0.0, 0.0, -0.2, -0.2),
+			c_panim, vec4(-10.0, 10.0, -10.0, 10.0), 0.55);
+	// MASK_FresnelStatic, Operation 2 (multiply), ramp 1. Only back faces pass (cull_disabled).
+	poeg_mask_fresnelstatic(albedo, v_wp, v_wn, CAMERA_POSITION_WORLD, c_fres, 1.0);
+	poeg_channeltochannel(albedo, emissive, 2, c_c2c, 1, 2);   // alpha -> emissive, multiply
+	poeg_channel_lookupcolor(albedo, emissive, c_lr, c_lg, c_lb, c_la, 2, lut_mult, lut_limit);
 
 	ALBEDO = albedo.rgb + emissive;
 	ALPHA = albedo.w;

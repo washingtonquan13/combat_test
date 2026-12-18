@@ -22,6 +22,7 @@
 // too) and light() divides that factor back out.
 
 #include "res://tools/water_lab/siren_orb/siren_common.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/siren_graphs.gdshaderinc"
 
 uniform int material_mode = 0;
 uniform bool is_particle = false;
@@ -199,25 +200,17 @@ void vertex() {
 	v_life = t;
 	v_seed = seed;
 	v_mscale = max(length(MODEL_MATRIX[0].xyz), 1e-3);
-	vec3 p = VERTEX + pos_offset;
+	// ---- LocalTransform: VTX_PosRotOffset (translation only).
+	vec3 p = VERTEX;
+	poeg_vtx_posrotoffset(p, pos_offset);
 	vec3 n = NORMAL;
 	v_local = VERTEX;   // raw mesh vertex (VertexInit position)
 	if (offset_local_rand.x != 0.0 || offset_local_rand.y != 0.0) {
 		p.y += mix(offset_local_rand.x, offset_local_rand.y, fract(seed * 41.37 + 0.13));
 	}
 	if (fxc_on) {
-		// FX_Cyl_CTRLs: v = (h, 1 - h) x MaskInt; mask = saturate(sum(v + MaskMove));
-		// xy' = lerp(xy, (1 + RHS.x) lerp(ind, ind Bottom, v.y) xy, mask); z' = z (1 + RHS.y).
-		float hn = abs(p.y);
-		vec2 vv = vec2(hn, 1.0 - hn) * fxc_mask_int;
-		vec2 mm = vv + fxc_mask_move;
-		float mk = clamp(mm.x + mm.y, 0.0, 1.0);
-		vec2 ind = vec2(1.0) + fxc_ind;
-		vec2 sc = (1.0 + fxc_rhs.x) * mix(ind, ind * fxc_bottom, vv.y);
-		p.xz = mix(p.xz, p.xz * sc, mk);
-		p.y *= 1.0 + fxc_rhs.y;
-		vec3 ns = vec3(1.0 / max(sc.x, 1e-3), 1.0 / max(1.0 + fxc_rhs.y, 1e-3), 1.0 / max(sc.y, 1e-3));
-		n = normalize(mix(n, n * ns, mk));
+		// ---- VertexInit / LocalTransform: FX_Cyl_CTRLs (with the lab's normal fix-up).
+		poeg_fx_cyl_ctrls(p, n, fxc_rhs, fxc_ind, fxc_bottom, fxc_mask_int, fxc_mask_move);
 	}
 	if (rand_rot > 0.0) {
 		vec3 a = vec3(fract(seed * 13.1), fract(seed * 7.7), fract(seed * 3.3)) * 6.2831853 * rand_rot;
@@ -261,13 +254,9 @@ void vertex() {
 		p += c * 2.0 * curl_amp * (1.0 - wo_core) * curl_on;
 	}
 	if (muddle_pos.z > 0.0) {
-		// Muddle3: s = sin(pos_cm x freq + time x speed); offset = lerp(s, (s.x + s.y + s.z) N, align) x intensity.
-		// Outside the Jacobian (matches PoE source; PoE works in cm world space).
-		vec3 wcm = (MODEL_MATRIX * vec4(p, 1.0)).xyz * 100.0;
-		vec3 sn = sin(wcm * muddle_pos.x + clock * muddle_pos.y);
-		vec3 wn = normalize(m3 * n);
-		vec3 off = mix(sn, (sn.x + sn.y + sn.z) * wn, muddle_pos.w) * muddle_pos.z * 0.01;
-		p += minv * off;
+		// ---- LocalTransform: MuddlePos, outside the Jacobian (matches PoE source; PoE
+		// works in cm world space).
+		poeg_muddlepos(p, n, MODEL_MATRIX, minv, clock, muddle_pos);
 	}
 	VERTEX = p;
 	NORMAL = n;
@@ -438,12 +427,15 @@ void fragment() {
 	if (front_only && !FRONT_FACING) discard;
 	float t = v_life;
 	float seed = v_seed;
-	vec2 uv = UV * uv_tile + uv_move * clock;
+	// ---- WorldTransform: ScaleMoveUV.
+	vec2 uv = UV;
+	poeg_scalemoveuv(uv, clock, uv_move, uv_tile);
+	// ---- UVSetup: PerParticle_UMove / VMove (lab glue: the lab's own offset form, not
+	// lerp(Min, Max, hash)).
 	if (uv_rand) uv += vec2(fract(seed * 17.3), fract(seed * 29.1));
 	vec3 ngeo = NORMAL;
 	float ndv = clamp(dot(ngeo, VIEW), 0.0, 1.0);
-	float a = v_alpha;
-	vec3 alb = vec3(0.0);
+	vec4 albedo = vec4(0.0, 0.0, 0.0, v_alpha);   // rgb = albedo, a = alpha
 	float gloss = 0.5;          // final gloss (multipliers included)
 	vec3 emis = vec3(0.0);
 	vec3 nm = ngeo;             // mapped normal
@@ -500,18 +492,16 @@ void fragment() {
 		gloss = siren_gloss_from_nds(gloss, dot(dnx, dnx) + dot(dny, dny));
 		// SURFACE_Init [V]: albedo.xyz = 0.65 x SmoothStep(1, 0.8)(colour.a), a scalar
 		// grey (the colour map rgb is not wired); then RGBMult_Albedo_HDR.
-		alb = vec3(0.65 * ss) * albedo_mult * albedo_gain;
+		albedo.rgb = vec3(0.65 * ss);
+		// ---- Texturing: RGBMult_Albedo_HDR (lab form: no hue turn).
+		poeg_rgbmult_albedo_hdr_nohue(albedo, albedo_mult, albedo_gain);
 		front = 1.0;   // SURFACE_Init FrontScattering 1
 		// MASK_FresnelStatic (row 6): Override emissive with
-		// sat(Spline[0:1 Flat, 1:0 Smooth](|V.N_mapped|) - erosion), then x tint x 0.1.
+		// sat(Spline[0:1 Flat, 1:0 Smooth](|V.N_mapped|) - erosion), then RGBMult_Emissive_HDR
+		// x tint x 0.1 (lab form: no hue turn).
 		if (fresnel_on) {
-			float rx = clamp(abs(dot(VIEW, nm)) / max(fresnel_end, 1e-3), 0.0, 1.0);
-			// Both keys constrained (Flat, Smooth end key): cubic Hermite, slopes 0.
-			float sp = 2.0 * rx * rx * rx - 3.0 * rx * rx + 1.0;
-			// Rec. 601 luminance weights.
-			float lum = dot(vec3(nts.xy, rim_lum_z), vec3(0.299, 0.587, 0.114));
-			float er = clamp(-((lum - 0.5) * 2.0 * rim_erosion), 0.0, 1.0);
-			emis = vec3(clamp(sp - er, 0.0, 1.0)) * rim_emis * rim_gain;
+			poeg_mask_fresnelstatic_emissive(emis, VIEW, nm, nts.xy, fresnel_end, rim_lum_z, rim_erosion);
+			poeg_rgbmult_emissive_hdr_nohue(emis, rim_emis, rim_gain);
 		}
 		// DiffusiveRefraction (3.2).
 		vec3 rd = siren_refract_tir(-VIEW, nm, 1.0 / ior);
@@ -560,24 +550,29 @@ void fragment() {
 	} else if (material_mode == 1) {
 		// FieldSplash (5.2): albedo.a = sat(s.x x density); TbnNormal = GradToNormalYFix(s.yz x H);
 		// translucency (1 - s.x) x 100; spec 0.04.
-		vec3 sph = siren_field_splash(tex_field, field_size, tex_addmask, addmask_size, uv,
-				field_scale, field_move, clock, field_alpha_multi);
-		a = clamp(sph.x * field_density, 0.0, 1.0);
-		nm = siren_tbn(siren_grad_to_normal(sph.yz * field_height), tan_v, bin_v, ngeo);
-		trans = vec3((1.0 - sph.x) * 100.0);
+		// ---- Texturing_Init: FieldSplash.
+		vec3 fs_tbn;
+		float fs_trans;
+		poeg_fieldsplash(albedo, fs_tbn, fs_trans, uv, clock, tex_field, field_size, field_scale, field_move,
+				field_alpha_multi, tex_addmask, addmask_size, field_height, field_density);
+		nm = siren_tbn(fs_tbn, tan_v, bin_v, ngeo);
+		trans = vec3(fs_trans);
 		// Row 1: FXLit_Init base glossiness 0 (x TWEAK = 0); DielectricSpecGloss shells read NAG.w.
 		gloss = use_nag ? clamp(texture(tex_nag, uv).a * gloss_mult, 0.0, 1.0) : 0.0;
 		if (fresnel_on) {
-			// MASK_FresnelStatic alpha, multiply, [0:1 Flat, 0.2857:0 Flat] over |N_mapped.V|.
-			float fx = abs(dot(nm, VIEW));
-			a *= 1.0 - smoothstep(0.0, max(fresnel_end, 1e-3), fx);
+			// ---- Texturing: MASK_FresnelStatic alpha, multiply, [0:1 Flat, 0.2857:0 Flat]
+			// over |N_mapped.V|.
+			poeg_mask_fresnelstatic(albedo, VIEW, nm, 1, fresnel_end);
 		}
-		if (lifetime_alpha) a *= v_alpha;
+		// ALPHA_Lifetime (lab glue): x lifetime alpha.
+		if (lifetime_alpha) albedo.a *= v_alpha;
 		if (mask_height_on) {
-			float hm = clamp((mask_height.x - v_local.y) / max(mask_height.y, 1e-3), 0.0, 1.0);
-			a *= poe_ss(mask_height_ss.x, mask_height_ss.y, hm);
+			// Mask_Height (Texturing_Init graph, applied here in the lab's order).
+			poeg_mask_height(albedo, v_local.y, mask_height_ss, mask_height);
 		}
-		alb = vec3(albedo_base) * albedo_mult * albedo_gain;
+		// FXLit_Init albedo override (lab glue), then RGBMult_Albedo_HDR (lab form: no hue).
+		albedo.rgb = vec3(albedo_base);
+		poeg_rgbmult_albedo_hdr_nohue(albedo, albedo_mult, albedo_gain);
 		float thick = textureLod(tex_thick, uv, thick_mip).r;
 		float sdepth = depth_var * poe_ss(thick_ss.x, thick_ss.y, thick);
 		vec3 sem;
@@ -596,17 +591,19 @@ void fragment() {
 		// the funnel sets UseRoughness True. Then TWEAK_Gloss x 1.303.
 		gloss = clamp((1.0 - nag.a) * gloss_mult, 0.0, 1.0);
 		// AddMask_TexFinal: RotateUV(vertex uv, pi). Pivot (0.5, 0.5) (matches PoE source).
-		float m = clamp(texture(tex_mask, vec2(1.0) - UV).r, 0.0, 1.0);
-		m = poe_ss(mask_ss.x, mask_ss.y, m);
-		a *= web.a * m;
+		// The lab groups AlbedoTransparency.a x mask before multiplying the alpha in: the
+		// mask is applied to a carrier holding web.a, then multiplied in (bit-identical).
+		vec4 web_mask = vec4(0.0, 0.0, 0.0, web.a);
+		poeg_addmask_texfinal(web_mask, vec2(1.0) - UV, mask_ss, tex_mask, true);
+		albedo.a *= web_mask.a;
 		// DielectricSpecGlossBN albedo = AlbedoTransparency_TEX rgb (srgb true).
 		// AddAlbedoColToEmissive (Texturing): emission += albedo; RGBMult_Emissive_HDR_PreLight
 		// scales it (siren_orb.gd passes that multiplier x intensity as albedo_mult x albedo_gain).
 		// RGBMult_Albedo_HDR_PreLight [V]: mult (1,1,1), intensity {} = graph default 1.0,
 		// so the albedo stays lit as the texture colour.
-		vec3 wcol = siren_srgb_lin(web.rgb);
-		emis = wcol * albedo_mult * albedo_gain;
-		alb = wcol;
+		albedo.rgb = siren_srgb_lin(web.rgb);
+		poeg_addalbedocoltoemissive(emis, albedo);
+		poeg_rgbmult_emissive_hdr_prelight_nohue(emis, albedo_mult, albedo_gain);
 		float thick = textureLod(tex_thick, uv, thick_mip).r;
 		float sdepth = depth_var * poe_ss(thick_ss.x, thick_ss.y, thick);
 		vec3 sem;
@@ -619,9 +616,12 @@ void fragment() {
 		// SoftAlphaParticle: SS(0, 0)(DepthDistance / Distance) = linear; discard behind.
 		float dd = siren_depth_dist(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 		if (dd < 0.0) discard;
-		a *= clamp(dd / max(soft_dist, 1e-4), 0.0, 1.0);
-		a = siren_fresnel_fade(a, ndv, fresnel_fade, fresnel_fade_k);
-		a = clamp(poe_ss(alpha_ss.x, alpha_ss.y, clamp(a, 0.0, 1.0)), 0.0, 1.0);
+		poeg_softalphaparticle(albedo, dd, soft_dist);
+		// ---- PreLighting: FresnelFade, Alpha_SmoothStep_PreLight (saturates around it: lab glue).
+		poeg_fresnelfade(albedo, ndv, fresnel_fade_k, fresnel_fade);
+		albedo.a = clamp(albedo.a, 0.0, 1.0);
+		poeg_alpha_smoothstep_prelight(albedo, alpha_ss.y, alpha_ss.x);
+		albedo.a = clamp(albedo.a, 0.0, 1.0);
 	} else if (material_mode == 3) {
 		// UvWater (legacy.ffx) [V]: specular colour 0, gloss 0.98, emission 0;
 		// albedo = BuildWaterRefraction(...).rgb, alpha 1, then lit normally.
@@ -638,30 +638,31 @@ void fragment() {
 		// GetRefractedWaterLight: colour_open density 0 -> absorb ratio 1 (no tint).
 		// refracted_ratio = 1 - lerp(Fresnel(N.V), 1, water_reflectiveness).
 		float refl = mix(siren_fresnel_factor(ndv), 1.0, uvw_reflect);
-		alb = light_in * (1.0 - refl);
+		albedo.rgb = light_in * (1.0 - refl);
 		// reflected_light (water-surface specular, gloss 0.99) omitted: NOT ON DISK
 		// reflectiveness; with it 0 only the Fresnel-weighted highlight is lost.
 	} else {
 		// water_impact column (R2.8).
-		vec2 mud = (texture(tex_flow, UV * 0.5).rg - 0.5) * mix(0.6, 0.0, v_alpha);
-		vec2 cuv = UV + mud;
+		// ---- UVSetup: uvs/MuddleTex_ByAlpha, freq 0.5, intensity lerp(0.6, 0, vc.a).
+		vec2 cuv = UV;
+		poeg_muddletex_byalpha_uvs(cuv, v_alpha, tex_flow, 0.5, vec2(0.6, 0.0));
+		// ---- Texturing_Init: DielectricSpecGloss albedo (lab glue) + AddVertexColourAlpha;
+		// Mask_LumaTex.
 		vec4 c = texture(tex_web, cuv);                       // cloud_noise07 albedo
-		alb = c.rgb;
-		a = c.a * v_alpha;                                    // AddVertexColourAlpha
-		vec2 lm = (texture(tex_muddle2, UV * 1.4 + vec2(-0.1, -0.5) * clock).rg - 0.5) * 0.5;
-		float l = texture(tex_luma, UV * vec2(3.0, 1.0) + vec2(0.1, 0.5) * clock + lm).r;
-		a *= pow(max(l, 0.0), luma_power);
+		albedo = vec4(c.rgb, c.a * v_alpha);
+		poeg_mask_lumatex(albedo, UV, clock, tex_luma, tex_muddle2, luma_power);
 		// DielectricSpecGloss NAG normal (tex_nag) combined by NormalDetail_Tex [V]:
 		// CombineTbnNormals xy = n1.xy x 1 + n2.xy x 1, z = sqrt(max(1 - |xy|^2, 0));
 		// detail uv = uv x (4, 0.5) + (0, -0.08) x time (graph default scroll).
-		vec3 n1 = siren_nag_normal(texture(tex_nag, cuv).xy);
-		vec3 n2 = siren_nag_normal(texture(tex_detail, cuv * vec2(4.0, 0.5) + vec2(0.0, -0.08) * clock).xy);
-		vec2 cxy = n1.xy + n2.xy;
-		nm = siren_tbn(vec3(cxy, sqrt(max(1.0 - dot(cxy, cxy), 0.0))), tan_v, bin_v, ngeo);
-		float hm = clamp((mask_height.x - v_local.y) / max(mask_height.y, 1e-3), 0.0, 1.0);
-		a *= poe_ss(mask_height_ss.x, mask_height_ss.y, hm);
-		// SSS_FromAlbedo: sub 2 x (0.9023, 1, 0.9986) x albedo, front 0.4, translucency 2.
-		sub = sss_color * alb;
+		vec3 n4 = siren_nag_normal(texture(tex_nag, cuv).xy);
+		// ---- Texturing_Final: NormalDetail_Tex.
+		poeg_normaldetail_tex(n4, cuv, clock, vec2(4.0, 0.5), vec2(0.0, -0.08), tex_detail);
+		nm = siren_tbn(n4, tan_v, bin_v, ngeo);
+		// Mask_Height (Texturing_Init graph, applied here in the lab's order).
+		poeg_mask_height(albedo, v_local.y, mask_height_ss, mask_height);
+		// SSS_FromAlbedo (lab glue): sub 2 x (0.9023, 1, 0.9986) x albedo, front 0.4,
+		// translucency 2.
+		sub = sss_color * albedo.rgb;
 		trans = vec3(2.0);
 		// RefractionAlphaInit [V]: specular colour 1, emissive 0, gloss 0.8 (overrides
 		// DielectricSpecGloss's 1 - nag.w).
@@ -688,25 +689,22 @@ void fragment() {
 		// Mode 3 [V]: UvWater wrote albedo.w = 1 @Texturing, so the incoming alpha is 1.
 		// Mode 0 (bu_droplets) [V]: FadeAlpha is stacked before DiffusiveRefraction, which
 		// rewrites albedo.w = vertex colour alpha at the same stage, so the fade is lost.
-		float nz = texture(tex_mask, UV * fade_tile).r;
-		float a_pre = material_mode == 3 ? 1.0 : a;
-		a = clamp(a_pre * (nz + 1.0) * v_alpha, 0.0, 1.0);
+		if (material_mode == 3) albedo.a = 1.0;
+		poeg_fadealpha_noisetex_texfinal(albedo, UV, v_alpha, tex_mask, fade_tile);
 	}
 	if (fade_noise > 0.0) {
 		// orb_fadeout (appended after the orb stack). NOT IN SOURCE: the vertex-colour alpha; vc.a = 1 - fade_noise stands in.
 		float vca = 1.0 - fade_noise;
 		// DarkenTex_ByAlpha (R2.6): albedo *= clamp(pow(Intensity x vc.a, 2), 0, 1).
-		alb *= clamp(pow(darken * vca, 2.0), 0.0, 1.0);
+		poeg_darkentex_byalpha(albedo, vca, darken);
 		// FadeAlpha_NoiseTex (R2.7). Mode 0 [V]: DiffusiveRefraction set albedo.w = vc.a
 		// earlier in the same stage, so the incoming alpha is vc.a.
-		float nz = texture(tex_mask, UV * fade_tile).r;
-		float a_in = material_mode == 0 ? vca : a;
-		a = clamp(a_in * (nz + 1.0) * vca, 0.0, 1.0);
+		if (material_mode == 0) albedo.a = vca;
+		poeg_fadealpha_noisetex_texfinal(albedo, UV, vca, tex_mask, fade_tile);
 	}
 	if (fade_bias_on) {
 		// AlphaFade_Bias: SmoothStep(saturate(fit(vertex a, 0..1 -> range)), threshold)(a)
-		float cbias = clamp(mix(fade_bias_range.x, fade_bias_range.y, v_alpha), 0.0, 1.0);
-		a = poe_ss(cbias, fade_bias_steep, clamp(a, 0.0, 1.0));
+		poeg_alphafade_bias(albedo, v_alpha, fade_bias_range, fade_bias_steep);
 	}
 	float metal = 0.0;
 	if (refr_on) {
@@ -714,7 +712,7 @@ void fragment() {
 		// + emission (0); lit diffuse / subsurface / ambient are discarded. The refracted
 		// part goes to EMISSION; the specular (F0 1, gloss 0.8) is weighted by fresnel.
 		emis = refr_col * (1.0 - refr_fres);
-		alb = vec3(0.0);
+		albedo.rgb = vec3(0.0);
 		sub = vec3(0.0);
 		spec_w = refr_fres;
 		// Godot env specular: metallic 1 makes F0 = ALBEDO and zeroes the diffuse,
@@ -722,20 +720,20 @@ void fragment() {
 		metal = 1.0;
 		// out alpha = pow(sat(a), 1 + sat(1 - cos) x NormalFade 0); AlphaTest 1:
 		// a > 0.5 ? 1 : 0, discard below 1e-3.
-		a = a > 0.5 ? 1.0 : 0.0;
-		if (a < 1e-3) discard;
+		albedo.a = albedo.a > 0.5 ? 1.0 : 0.0;
+		if (albedo.a < 1e-3) discard;
 	}
-	v_lalb = alb;
+	v_lalb = albedo.rgb;
 	v_lsub = sub;
 	v_lpar = vec4(front, 0.0, f0, spec_w);
 	v_ltr = trans;
-	ALBEDO = refr_on ? vec3(refr_fres) : alb + sub;
+	ALBEDO = refr_on ? vec3(refr_fres) : albedo.rgb + sub;
 	NORMAL = nm;
 	ROUGHNESS = 1.0 - clamp(gloss, 0.0, 1.0);
 	SPECULAR = sqrt(min(f0, 0.16) / 0.16);   // Godot F0 = 0.16 x SPECULAR^2 (env specular)
 	METALLIC = metal;
 	EMISSION = emis;
-	ALPHA = clamp(a, 0.0, 1.0);
+	ALPHA = clamp(albedo.a, 0.0, 1.0);
 #ifdef SIREN_SCISSOR
 	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 #endif

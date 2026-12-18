@@ -27,33 +27,29 @@ void fragment() {
 	vec2 tmp5 = sb_custom_muddle(tex_cm, PCURVE(c_cm, v_vuv.x), v_vuv, seed, node_hash, POE_T);
 	// @UVSetup 4: vmove [1, 20], steepness None, Force Integers 0.
 	vec2 uv = v_vuv;
-	float hv = poe_hs(vec3(node_hash, seed, node_hash)).y;
-	uv.y = uv.y + poe_fit(poe_ss(0.0, 0.0, hv), 0.0, 1.0, 1.0, 20.0);
+	poeg_perparticle_vmove(uv, seed, node_hash, vec2(0.0), vec2(1.0, 20.0));
 	vec4 alb = vec4(1.0);
 	vec3 em = vec3(0.0);
 	// @Texturing 6: type 1, Muddle Data 1, MI .32.
-	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m1, sb_mask_uvs_x(v_vuv, 1, (tmp5 - 0.5) * 2.0, 0.3199999928474426)));
+	poeg_mask_uvs_static(alb, em, v_vuv, (tmp5 - 0.5) * 2.0, 1, c_m1, 0.3199999928474426, 1, 1.0);
 	// 7: type None (0), no muddle data.
-	alb.a = poe_sat(alb.a * SB_MASK_UVS(c_m0, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0)));
+	poeg_mask_uvs_static(alb, em, v_vuv, vec2(-1.0), 1, c_m0, 0.0, 0, 1.0);
 	// 8: soft, Distance 20.
-	alb.a = poe_soft(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, VERTEX, 20.0) * alb.a;
+	poeg_softalphaparticle(alb, VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, 20.0);
 	// 10: alpha -> emissive.
-	em = max(vec3(PCURVE(c_c2c, alb.a)), 0.0);
-	alb.a = poe_sat(alb.a);
+	poeg_channeltochannel(alb, em, 2, c_c2c, 1, 3);
 	// 11: EM mask, type None.
-	em = em * SB_MASK_UVS(c_m2, sb_mask_uvs_x(v_vuv, 0, vec2(-1.0), 0.0));
+	poeg_mask_uvs_static(alb, em, v_vuv, vec2(-1.0), 2, c_m2, 0.0, 0, 1.0);
 	// 12: lookup on EM.x, x 20, HDR limiter 500.
-	em = PLOOKUP(c_lr, c_lg, c_lb, c_la, em.x, 20.0, 500.0);
+	poeg_channel_lookupcolor(alb, em, c_lr, c_lg, c_lb, c_la, 2, 20.0, 500.0);
 	// 13: erosion 0.
 	alb.a = sb_alpha_lifetime(alb.a, PCURVE(c_alife, phase), 0.0);
 	// 14: Noise_076 remap -> EM; tiling [.625, .625, .375, .375], scroll [0, .5, 0, 0],
 	// offset [0, 0, -5, 5], no muddle data.
-	float s = sb_masktex_s(tex_mask, uv, seed, vec4(0.625, 0.625, 0.375, 0.375), vec4(0.0, 0.5, 0.0, 0.0),
-			vec4(0.0, 0.0, -5.0, 5.0), vec2(-1.0), 0.0, POE_T);
-	em = em * SB_MASKTEX(c_remap, s);
-	alb.a = poe_sat(alb.a);
+	poeg_mask_texturestatic(alb, em, uv, POE_T, seed, true, vec2(-1.0), 2, tex_mask,
+			vec4(0.625, 0.625, 0.375, 0.375), vec4(0.0, 0.5, 0.0, 0.0), vec4(0.0, 0.0, -5.0, 5.0), 0.0, c_remap);
 	// @PreLighting_Final 9: rgb x 0.
-	alb.rgb = 0.0 * alb.rgb;
+	poeg_darkentex_prelight(alb, 0.0);
 	ALBEDO = alb.rgb + em;
 	ALPHA = alb.a;
 }

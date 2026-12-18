@@ -26,31 +26,27 @@ void fragment() {
 	// ---- UVSetup
 	// PoE: MuddleTex2: uv + (tex(uv x f1 + t x s1).rg - 0.5) x i1 + (tex(uv x f2 + t x s2).rg - 0.5) x i2.
 	vec2 uv = UV;
-	vec2 m1 = texture(muddle2, uv * 1.0 + TIME * vec2(0.0, 0.0932)).rg;
-	vec2 m2 = texture(muddle2, uv * 1.0 + TIME * vec2(0.0, 0.0)).rg;
-	uv = uv + (m1 - 0.5) * 0.2609 + (m2 - 0.5) * 0.0;
+	poeg_muddletex2(uv, TIME, muddle2, vec4(1.0, 0.0, 0.0932, 0.2609), vec4(1.0, 0.0, 0.0, 0.0));
 	// PoE: MuddleTex_ByAlpha, Scroll XY & Frequency (0, 0, 1), Values Over Range (0.1, 0).
-	uv = pet_muddle_by_alpha(flow_tex, uv, 1.0, vec2(0.0), TIME, a, 0.1, 0.0);
-	// PoE: ZBias: WorldPos += normalize(camera - WorldPos) x 100 x DepthChange (cm) = 0.125 m, at a pixel stage;
-	// the moved point writes the depth and feeds DepthDistance below, the quad keeps its projected size.
-	// NOT IN SOURCE: the step is capped short of the camera (as the Siren port does).
-	float vlen = length(VERTEX);
-	vec3 zp = VERTEX - VERTEX / max(vlen, 1e-6) * min(0.125, max(vlen - 0.01, 0.0));
-	vec4 zc = PROJECTION_MATRIX * vec4(zp, 1.0);
-	DEPTH = clamp(zc.z / zc.w, 0.0, 1.0);
+	poeg_muddletex_byalpha(uv, TIME, a, flow_tex, vec3(0.0, 0.0, 1.0), 1.0, vec2(0.1, 0.0), vec2(1.0));
+	// PoE: ZBias 0.125 m at a pixel stage; the moved point writes the depth and feeds DepthDistance below,
+	// the quad keeps its projected size.
+	vec3 zp = VERTEX;
+	float zdepth;
+	poeg_zbias(zp, zdepth, PROJECTION_MATRIX, 0.125);
+	DEPTH = zdepth;
 
 	// ---- Texturing_Init
-	// PoE: BasicColour albedo = tex(uv) x vertex colour (1, 1, 1, alpha curve).
-	vec4 albedo = texture(tex, uv) * vec4(1.0, 1.0, 1.0, a);
+	vec4 albedo;
+	poeg_basiccolour(albedo, uv, vec4(1.0, 1.0, 1.0, a), tex);
 
 	// ---- Texturing
-	// PoE: SoftAlphaParticle: a *= sat(SS(c, s)(DepthDistance / Distance)), Distance 20 cm = 0.2 m,
-	// Center & Steepness default (0, 0) = linear. DepthDistance discards behind the scene.
+	// PoE: SoftAlphaParticle, Distance 20 cm = 0.2 m, Center & Steepness default (0, 0) = linear.
+	// DepthDistance discards behind the scene.
 	float dd = pet_depth_distance(SCREEN_UV, zp, INV_PROJECTION_MATRIX);
 	if (dd < 0.0) discard;
-	albedo.a *= clamp(poe_ss(0.0, 0.0, dd / 0.2), 0.0, 1.0);
-	// PoE: DarkenTex: rgb x scale 1.
-	albedo.rgb *= 1.0;
+	poeg_softalphaparticle(albedo, dd, vec2(0.0, 0.0), 0.2);
+	poeg_darkentex(albedo, 1.0);
 	// PoE: NoLighting + IndirectLightMult 0.1: no lighting, so the indirect multiplier has nothing to act on.
 
 	ALBEDO = albedo.rgb;

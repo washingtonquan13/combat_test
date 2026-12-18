@@ -242,14 +242,6 @@ void sw_subsurface(vec3 ray, vec3 n, vec3 t, vec3 b, vec3 tn, vec2 uv, vec4 scat
 	out_sub = sc * refr * sub_mult;
 }
 
-// PoE: Fresnel_Emissive_Multi with FresnelFactor (ZeroFactor 0), Fresnel Exponent 0.1, Use Time 0,
-// Inverse Fresnel Factor 1, Final Intensity 1: emissive *= SmoothStep node(c, s, 1 - F^0.1).
-// v = normalize(camera - world_pos).
-float sw_fresnel_emissive(vec3 n, vec3 v, float c, float s) {
-	float f = clamp(pow(clamp(1.0 - dot(v, n), 0.0, 1.0), 5.0), 1e-5, 1.0 - 1e-5);
-	return poe_ss(c, s, 1.0 - pow(f, 0.1));
-}
-
 // PoE: lighting.ffx ComputeDiffuse + GGXSpecular (ComputeLight, GGX path). AlbedoColor is 0 on these
 // materials, so the only diffuse is the subsurface term lerp(sat(1 - NdotL), 1, front_scattering 1) *
 // sat((NdotL + tr) / (1 + tr)) * subsurface_color. INFERRED: Godot multiplies DIFFUSE_LIGHT by ALBEDO (= subsurface

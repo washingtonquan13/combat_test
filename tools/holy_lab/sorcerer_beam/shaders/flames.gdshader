@@ -19,20 +19,19 @@ void fragment() {
 	float seed = v_cus.z;
 	// @UVSetup 7: PoE MuddleTex(turbulent_flow; None; .7; [.2, .2]; 2), variance =
 	// FromVertexVariance (INFERRED: RandomSeed); uv = lerp(muddled, uv, pow(VC.w, 1)) (Reverse None = 0).
-	vec2 uv = sb_muddle_byalpha(UV, poe_muddletex(tex_muddle, false, UV, 0.7, vec2(0.2), 2.0, seed, POE_T),
-			v_vc.w, 1.0, 0.0);
+	vec2 uv = UV;
+	poeg_muddletex_byalpha(uv, POE_T, v_vc.w, seed, tex_muddle, false, 0.7, vec2(0.2), 2.0, 1.0, 0.0);
 	// @Texturing_Init 3: frame = trunc(seed 2^2) / (2^2 - 1), SampleFlipbookOnce2 size 2.
-	vec4 alb = poe_flipbook(tex_base, uv, trunc(seed * 4.0) / 3.0, vec2(2.0)) * v_vc;
+	vec4 alb;
+	poeg_flipbookrandompick_basic(alb, uv, v_vc, seed, tex_base, 2.0);
 	// @Texturing 4, 6, 8, 9.
-	sb_lumalpha(alb, 0.0, 0.0);
-	alb.rgb = col * alb.rgb * col_mult;
+	poeg_luminancealpha(alb, 0.0, 0.0);
+	poeg_col_rgb_mult(alb, col, col_mult);
 	// PoE albedomulti_byalpha: range [.2, 1] -> values [0, 1], boost 1, alpha power 1.
-	float f1 = poe_fit(pow(poe_sat(v_vc.w), 1.0), 0.2, 1.0, 0.0, 1.0);
-	float f2 = poe_fit(poe_sat(f1), 0.0, 1.0, 0.0, 1.0);
-	alb.rgb = alb.rgb * (poe_sat(f2) * 1.0);
+	poeg_albedomulti_byalpha(alb, v_vc.w, 1.0, vec2(0.2, 1.0), vec2(0.0, 1.0), 1.0);
 	// PoE gritty: tile .5, scroll .1, seed intensity 2, SS None, alpha pow .5, RGB None, Final 1.
-	sb_gritty(alb, tex_grit, true, uv, vec2(0.5), vec2(0.1), 2.0, seed, vec2(0.0), true, 0.5,
-			false, 0.35, 1.0, POE_T);
+	poeg_addgrittyness_albedo_tex(alb, uv, POE_T, seed, v_vc.w, vec2(0.0), vec2(0.5), vec2(0.1), 2.0,
+			tex_grit, true, 0.5, vec2(1.0, 0.0), vec2(1.0, 0.0), false, true, 0.35, false, 1.0);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

@@ -12,30 +12,31 @@ uniform float zbias = 0.1;                                          // PoE: Dept
 void vertex() {
 	SB_BEGIN
 	// @LocalTransform 2: fx_ring_ctrls (Radius by Alpha, Alpha Power .4, CTRLs [0, 1, .8, -1]).
-	sb_fx_ring(p, COLOR.a);
+	poeg_fx_ring_ctrls(p, COLOR.a, 0.4, vec4(0.0, 1.0, 0.8, -1.0));
 	SB_END
 }
 
 void fragment() {
 	// @UVSetup 5, 7, 8, 11.
-	vec2 uv = poe_polar(UV - 0.5);
-	uv = sb_uv_ctrls(uv, vec4(1.0, 6.0, 0.0, 0.0));
-	vec3 zp = poe_zbias_pos(VERTEX, zbias);
-	DEPTH = poe_depth(PROJECTION_MATRIX, zp);
-	uv = uv + pow(v_vc.w, 2.0) * vec2(1.0, 0.0);
+	vec2 uv = UV;
+	poeg_uv_polarcoordinates(uv);
+	poeg_uv_ctrls(uv, vec4(1.0, 6.0, 0.0, 0.0), vec2(0.0));
+	vec3 zp = VERTEX;
+	float zd;
+	poeg_zbias(zp, zd, PROJECTION_MATRIX, zbias);
+	DEPTH = zd;
+	// 11: Scroll Over alpha, power 2 (the time argument is pow(VC.w, 2)).
+	poeg_scroll_uvs(uv, pow(v_vc.w, 2.0), vec2(1.0, 0.0));
 	// @Texturing_Init 6: VTX Alpha Influence 1 -> a = tex.a VC.w; rgb = tex.rgb.
-	vec4 t = texture(tex_base, uv);
-	vec4 alb = vec4(t.rgb, mix(t.a, t.a * v_vc.w, 1.0));
+	vec4 alb;
+	poeg_basic_colournovtxdata(alb, uv, v_vc, tex_base, 1.0);
 	// @Texturing 9, 10 (RadiusToPolar Mask on VertexUV, scale 1, move 0).
-	float r = poe_polar(v_vuv - 0.5).x;
-	float m3 = 4.0 * (r * (1.0 - r));
-	alb.a = alb.a * poe_ss(1.0, 0.25, m3);
-	alb.a = alb.a * poe_ss(0.0, 0.971, 1.0 - m3);   // Invert Mask True
+	poeg_vtx_u_mask(alb, v_vuv, vec2(1.0, 0.25), true, false);
+	poeg_vtx_u_mask(alb, v_vuv, vec2(0.0, 0.971), true, true);   // Invert Mask True
 	// 12 shimmer. INFERRED: RGBToTbn(rgb) = rgb 2 - 1.
-	vec2 tbn = alb.xy * 2.0 - 1.0;
-	alb = vec4(max(tbn * alb.w, 0.0), max(-(tbn * alb.w), 0.0));
+	poeg_shimmer(alb);
 	// @Texturing_Final 13: x .75 x (1, 1, 0, 1).
-	alb = alb * 0.75 * vec4(1.0, 1.0, 0.0, 1.0);
+	poeg_shimmermulti(alb, 0.75, vec4(1.0, 1.0, 0.0, 1.0));
 	ALBEDO = vec3(alb.xy - alb.zw, 0.0);
 	ALPHA = 1.0;
 }

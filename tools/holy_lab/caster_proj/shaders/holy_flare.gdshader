@@ -9,6 +9,7 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, skip_vertex_transform;
 
 #include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/lab_graphs/caster_proj_graphs.gdshaderinc"
 #include "holy_sprite.gdshaderinc"
 
 uniform sampler2D tex_mask : filter_linear_mipmap, repeat_enable;   // shockwave_impact_02 (our bake)
@@ -31,33 +32,24 @@ void fragment() {
 	float phase = v_cus.y;
 	float seed = v_cus.z;
 	float T = POE_T;
-	// PoE ZBias (@UVSetup): pos += DepthChange * 100 cm * normalize(cam - pos); custom depth.
-	// View space (camera at 0). Step capped short of the camera (NOT IN SOURCE, siren precedent).
-	float vlen = length(VERTEX);
-	vec3 zp = VERTEX - VERTEX / max(vlen, 1e-6) * min(zbias, max(vlen - 0.01, 0.0));
-	vec4 zc = PROJECTION_MATRIX * vec4(zp, 1.0);
-	DEPTH = clamp(zc.z / zc.w, 0.0, 1.0);
-
 	vec4 albedo = vec4(0.0, 1.0, 0.0, 1.0);   // PoE InitMaterial
-	// PoE MASK_TextureStatic: Channel to Affect 1 (alpha), Texture Channel 1, tiling 1, no scroll.
-	vec3 h = poe_hs(vec3(poe_nid(3.0) + synced_seed, seed, poe_nid(100.0)));
-	vec2 muv = poe_mask_uv(UV - 0.5, h, vec4(1.0), vec2(1.0), vec4(0.0), vec4(0.0), vec2(0.0), T);
-	float m = textureLod(tex_mask, muv, 0.0).r;
-	albedo.w = poe_sat(max(PCURVE(c_remap, m), 0.0));
-	// PoE ChannelToChannel from alpha -> albedo rgb.
-	albedo.rgb = max(vec3(PCURVE(c_c2c, albedo.w)), vec3(0.0));
-	albedo.w = poe_sat(albedo.w);
-	// PoE Color_Lifetime_AlbedoMulti_Texturing, erosion 0.
-	float c = max(PCURVE(c_amul, phase), 0.0);
-	albedo.rgb = mix(albedo.rgb * c, poe_sat3(albedo.rgb - (1.0 - c)), 0.0);
-	// PoE Vibrance_Albedo (@Texturing_Final): Vibrance(lum * Range 1, Hue) * Boost (1,1,1) * Intensity.
-	albedo.rgb = poe_vibrance(poe_luma(albedo.rgb) * 1.0, vib_hue) * vec3(1.0) * vib_intensity;
-	// PoE SoftAlphaParticle: a *= sat(SS(0, 0)(DepthDistance(ZBias-moved pos) / Distance)).
-	float dd = poe_depth_distance_cm(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX, zp);
-	albedo.w = poe_sat(poe_ss(0.0, 0.0, dd / soft_cm)) * albedo.w;
-	// PoE Alpha_Lifetime_Mask_PreLight, erosion 1.
-	float l = max(PCURVE(c_alife, phase), 0.0);
-	albedo.w = poe_sat(mix(albedo.w * l, albedo.w - (1.0 - l), 1.0));
+	vec3 emissive = vec3(0.0);
+	// @UVSetup: ZBias; zp = the moved view-space position (read again by SoftAlphaParticle).
+	vec3 zp = VERTEX;
+	float zdepth;
+	poeg_zbias(zp, zdepth, PROJECTION_MATRIX, zbias);
+	DEPTH = zdepth;
+	// @Texturing, mat order.
+	// MASK_TextureStatic: affect 1 (alpha), op unset (replace), tiling 1, no scroll.
+	poeg_mask_texturestatic(albedo, emissive, UV, v_wp, seed, 3.0, T, 1, tex_mask, vec2(0.0), 0,
+			vec4(1.0), vec2(1.0), vec4(0.0), vec4(0.0), 0.0, c_remap, 3);
+	poeg_channeltochannel(albedo, emissive, 0, c_c2c, 1, 3);   // alpha -> albedo rgb
+	poeg_color_lifetime_albedomulti_texturing(albedo, phase, c_amul, 0.0);
+	poeg_softalphaparticle(albedo, zp, SCREEN_UV, INV_PROJECTION_MATRIX, depth_tex, vec2(0.0), soft_cm);
+	// @Texturing_Final: Vibrance_Albedo, Range 1, Boost (1, 1, 1).
+	poeg_vibrance_albedo(albedo, 1.0, vib_hue, vec3(1.0), vib_intensity);
+	// @PreLighting.
+	poeg_alpha_lifetime_mask_prelight(albedo, phase, c_alife, 1.0);
 
 	ALBEDO = albedo.rgb;
 	ALPHA = albedo.w;

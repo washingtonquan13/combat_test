@@ -53,36 +53,4 @@ vec2 sb_custom_muddle(sampler2D tex, float m_over_uv, vec2 uv, float seed, float
 	return vec2(r) + vec2(r, 0.5);
 }
 
-// PoE general/masks/mask_uvs_static (op 2, ramp 1, normals terms 0, offset / scale adjust 0 / 1).
-//   type 0: x = sat((VertexUV + md MI).x); type 1: .y; type 2: sat(length((VertexUV - .5) 2) + luma(md MI))
-//   md = Muddle Data ? (Tmp5.xy - .5) 2 : (0 - .5) 2;  m = sat(Shape(x) - 0); a = sat(a m)
-// sb_mask_uvs_x gives pow(sat(x), ramp 1); SB_MASK_UVS applies the shape.
-float sb_mask_uvs_x(vec2 vuv, int type, vec2 md, float mi) {
-	vec2 mm = md * mi;
-	float x;
-	if (type == 2) x = length((vuv - 0.5) * 2.0) + poe_luma(vec3(mm, 0.0));
-	else x = type == 1 ? (vuv + mm).y : (vuv + mm).x;
-	return pow(poe_sat(x), 1.0);
-}
-#define SB_MASK_UVS(shape, x) poe_sat(PCURVE(shape, x) - poe_sat(-0.0))
-
-// PoE general/masks/mask_animated_particle, type 0 (x = VertexUV.x), ramp 1:
-//   m = sat(Shape(x + (Anim(phase) - .5) 2) - 0); a-path: lerp(a m, sat(a - (1 - m)), sat(scalar)).
-#define SB_MASK_ANIM_X(anim, shape, vux, phase) \
-	poe_sat(PCURVE(shape, pow(vux, 1.0) + (PCURVE(anim, phase) - 0.5) * 2.0) - poe_sat(-0.0))
-
-// PoE general/masks/mask_texturestatic, Texture Channel 1 (remap path), op 2, lod None (0),
-// rotation / collapse 0, tiling multiplier 1:
-//   h = Hash33Stable(GraphIDHash + SyncedRandomSeed, RandomSeed, pass id)
-//   uv' = Rotate(0, (uv - .5) tile + T scroll) + .5 + offset + md MI
-//   m = max(Remap(tex(uv').r) - 0, 0)
-// INFERRED: channel 1 = R; GraphIDHash / pass id stand-ins (poe_nid constants).
-// sb_masktex_s gives the sampled channel; SB_MASKTEX applies the remap.
-float sb_masktex_s(sampler2D tex, vec2 uv, float seed, vec4 tiling, vec4 scroll,
-		vec4 offset, vec2 md, float mi, float t) {
-	vec3 h = poe_hs(vec3(poe_nid(11.0) + synced_seed, seed, poe_nid(12.0)));
-	vec2 muv = poe_mask_uv(uv - 0.5, h, tiling, vec2(1.0), scroll, offset, vec2(0.0), t) + md * mi;
-	return textureLod(tex, muv, 0.0).r;
-}
-#define SB_MASKTEX(remap, s) max(PCURVE(remap, s) - poe_sat(-0.0), 0.0)
 #endif

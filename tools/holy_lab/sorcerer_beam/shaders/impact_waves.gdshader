@@ -14,13 +14,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 t = texture(tex_base, UV);
-	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
-	alb.rgb = col * alb.rgb * col_mult;
+	vec4 alb;
+	poeg_basiccolour(alb, UV, v_vc, tex_base, true);
+	poeg_col_rgb_mult(alb, col, col_mult);
 	// PoE gritty: tile .3, scroll None (0), seed intensity 2, SS None (0, 0),
 	// Affect Albedo Alpha None (off), RGB True pow 2, Final 1.
-	sb_gritty(alb, tex_grit, true, UV, vec2(0.3), vec2(0.0), 2.0, v_cus.z, vec2(0.0), false, 0.9,
-			true, 2.0, 1.0, POE_T);
+	poeg_addgrittyness_albedo_tex(alb, UV, POE_T, v_cus.z, v_vc.w, vec2(0.0), vec2(0.3), vec2(0.0), 2.0,
+			tex_grit, true, 0.9, vec2(1.0, 0.0), vec2(1.0, 0.0), false, false, 2.0, true, 1.0);
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }

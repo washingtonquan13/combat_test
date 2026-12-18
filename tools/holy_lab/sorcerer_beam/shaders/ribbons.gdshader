@@ -18,18 +18,19 @@ void vertex() {
 
 void fragment() {
 	// @UVSetup 4 (identity), 5, 11.
-	vec2 uv = poe_scale_uv_maya(UV, vec2(1.0)) + vec2(0.0);
-	uv = sb_v_scale_byalpha(uv, v_vc.w, vec2(-1.0, 2.0), vec2(1.0, 0.0));
+	vec2 uv = UV;
+	poeg_uv_ctrls(uv, vec4(0.0), vec2(0.0));
+	poeg_v_scale_byalpha(uv, v_vc.w, vec2(1.0, 0.0), vec2(-1.0, 2.0));
 	// INFERRED: MuddleTex freq None -> 1; no variance input -> 0.
-	uv = poe_muddletex(tex_muddle, true, uv, 1.0, vec2(0.1), 1.0, 0.0, POE_T);
+	poeg_muddletex(uv, POE_T, 0.0, tex_muddle, true, 1.0, vec2(0.1), 1.0);
 	// @Texturing_Init 3.
-	vec4 t = texture(tex_base, uv);
-	vec4 alb = vec4(poe_srgb(t.rgb), t.a) * v_vc;
+	vec4 alb;
+	poeg_basiccolour_clamp(alb, uv, v_vc, tex_base, true);
 	// @Texturing 6, 8.
-	sb_lumalpha(alb, 0.0, 0.0);
-	alb.rgb = vec3(1.0, 0.734130859375, 0.3362267315387726) * alb.rgb * 10.0;
+	poeg_luminancealpha(alb, 0.0, 0.0);
+	poeg_col_rgb_mult(alb, vec3(1.0, 0.734130859375, 0.3362267315387726), 10.0);
 	// @PreLighting 12: hue -.06, saturation 2, alpha mask SS [1, .785].
-	sb_hueshift_fromalpha(alb, -0.05999999865889549, 2.0, vec2(1.0, 0.7850000262260437));
+	poeg_albedohueshift_fromalpha_prelight(alb, -0.05999999865889549, 2.0, vec2(1.0, 0.7850000262260437));
 	ALBEDO = alb.rgb;
 	ALPHA = alb.a;
 }
