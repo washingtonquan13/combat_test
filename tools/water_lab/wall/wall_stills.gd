@@ -41,33 +41,10 @@ var _section: Array = []
 
 
 func _ready() -> void:
-	seed(7)
-	var args := Array(OS.get_cmdline_user_args()).filter(func(x: String) -> bool: return not x.begins_with("--"))
-	var out: String = args[0] if args.size() > 0 else "user://wall_stills"
-	DirAccess.make_dir_recursive_absolute(out)
-	var vp := _viewport()
-	vp.own_world_3d = true
-	add_child(vp)
-	_stage = Node3D.new()
-	vp.add_child(_stage)
-	Lab.build_world(_stage)
-	_add_props()
-	var game := Camera3D.new()
-	game.fov = 40.0
-	_stage.add_child(game)
-	game.look_at_from_position(Vector3(4.5, 9.0, 9.5), Vector3(5.5, 1.0, 0.5))
-	game.current = true
-	var vp2 := _viewport()
-	add_child(vp2)
-	vp2.world_3d = vp.find_world_3d()
-	var close := Camera3D.new()
-	close.fov = 55.0
-	vp2.add_child(close)
-	close.look_at_from_position(Vector3(3.0, 2.2, 5.0), Vector3(5.8, 1.3, 0.6))
-	close.current = true
-	_make_cells()
-	for i in 6:
-		await get_tree().process_frame
+	var out := _out_dir()
+	var views := await _setup()
+	var vp: SubViewport = views[0]
+	var vp2: SubViewport = views[1]
 	var times: Array[float] = []
 	var lines := PackedStringArray()
 	for ph: Array in PHASES:
@@ -92,6 +69,41 @@ func _ready() -> void:
 				vp2.get_texture().get_image().save_png("%s/%s_close.png" % [out, tag])
 	print("WALL STILLS: done")
 	get_tree().quit()
+
+
+func _out_dir() -> String:
+	var args := Array(OS.get_cmdline_user_args()).filter(func(x: String) -> bool: return not x.begins_with("--"))
+	var out: String = args[0] if args.size() > 0 else "user://wall_stills"
+	DirAccess.make_dir_recursive_absolute(out)
+	return out
+
+
+func _setup() -> Array:
+	seed(7)
+	var vp := _viewport()
+	vp.own_world_3d = true
+	add_child(vp)
+	_stage = Node3D.new()
+	vp.add_child(_stage)
+	Lab.build_world(_stage)
+	_add_props()
+	var game := Camera3D.new()
+	game.fov = 40.0
+	_stage.add_child(game)
+	game.look_at_from_position(Vector3(4.5, 9.0, 9.5), Vector3(5.5, 1.0, 0.5))
+	game.current = true
+	var vp2 := _viewport()
+	add_child(vp2)
+	vp2.world_3d = vp.find_world_3d()
+	var close := Camera3D.new()
+	close.fov = 55.0
+	vp2.add_child(close)
+	close.look_at_from_position(Vector3(3.0, 2.2, 5.0), Vector3(5.8, 1.3, 0.6))
+	close.current = true
+	_make_cells()
+	for i in 6:
+		await get_tree().process_frame
+	return [vp, vp2]
 
 
 func _make_cells() -> void:
