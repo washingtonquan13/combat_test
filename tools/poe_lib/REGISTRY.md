@@ -76,6 +76,9 @@ name at that position. The generator checks this and refuses a mismatch.
 | Depth (custom) | `depth` | float |
 | BlurOffset | `blur_offset` | vec2 |
 | PixelTmpN / VertexTmpN | `pixel_tmpN` / `vtx_tmpN` | vec4 |
+| SpecularColor | `specular_color` | vec3 |
+| SpecularPower | `specular_power` | float |
+| Indirect.w (ambient occlusion) | `ambient_occlusion` | float |
 
 A graph-local intermediate that two graphs pass between stages (e.g. `collapse_field`)
 uses a PixelTmp slot.
@@ -96,6 +99,9 @@ uses a PixelTmp slot.
 | SceneDepth | `depth_texture` | `hint_depth_texture` uniform |
 | Model | `model` | `MODEL_MATRIX` |
 | Projection / InvProjection / View | `proj` / `inv_proj` / `view` | `PROJECTION_MATRIX` / `INV_PROJECTION_MATRIX` / `VIEW_MATRIX` |
+
+Engine textures (ground, override maps) are `@engine <param> <Name>` with a `sampler2D` param.
+`@stage` lists PoE stage names space-separated. An `int{...}` default is the option name.
 
 New engine inputs are added to this table first, then used.
 
