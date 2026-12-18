@@ -32,6 +32,7 @@ uniform float refract_blur = 0.7;
 uniform float wobble = 0.04;       // small lumps (script-driven)
 uniform float wobble_lo = 0.08;    // large slow wobble (script-driven)
 uniform float lumps = 0.035;       // always-on lumpiness
+uniform float perfectness : hint_range(0.0, 1.0) = 0.0; // 1 = smooth sphere (idle shape only; hits still ripple)
 uniform float flow_speed = 1.2;
 uniform float stretch = 0.0;
 uniform float rim_glow = 0.55;
@@ -60,7 +61,7 @@ float shape_h(vec3 n, float t) {
 	// lumps: two smooth octaves only (more read as crumpled foil, not water)
 	float lump = wb_noise(n * 2.7 + vec3(seed, t * 0.75, -t * 0.5)) - 0.5;
 	lump += (wb_noise(n * 4.4 - vec3(t * 0.5, seed, t * 0.6)) - 0.5) * 0.35;
-	return (big * 1.4 + big2 * 0.8) * wobble_lo * 1.6 + lump * 2.2 * (wobble * 1.4 + lumps);
+	return ((big * 1.4 + big2 * 0.8) * wobble_lo * 1.6 + lump * 2.2 * (wobble * 1.4 + lumps)) * (1.0 - perfectness);
 }
 
 void vertex() {

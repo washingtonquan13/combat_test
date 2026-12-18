@@ -23,6 +23,9 @@ const EVENTS := [
 	[10.5, "dismiss"],
 ]
 
+## 0 = lumpy wobbling water, 1 = a smooth perfect sphere. Live in the inspector.
+@export_range(0.0, 1.0, 0.01) var perfectness := 0.0
+
 var _t := 0.0
 var _dir: Director
 
@@ -41,6 +44,9 @@ func _process(delta: float) -> void:
 		_dir.queue_free()
 		_dir = Director.new()
 		add_child(_dir)
+	_dir.perfectness = perfectness
+	if is_instance_valid(_dir.h):
+		_dir.h.perfectness = perfectness
 
 
 ## Fires EVENTS on accumulated delta. Add it under the stage.
@@ -49,6 +55,14 @@ class Director extends Node:
 	var t := 0.0
 	var next := 0
 	var h: Node3D
+	var perfectness := Director.cmdline_perfectness()
+
+	## --perfect=0.7 on the command line (stills/video runs)
+	static func cmdline_perfectness() -> float:
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with("--perfect="):
+				return clampf(a.trim_prefix("--perfect=").to_float(), 0.0, 1.0)
+		return 0.0
 
 	func _ready() -> void:
 		_fire()
@@ -64,6 +78,7 @@ class Director extends Node:
 			next += 1
 			if what == "summon":
 				h = H.summon(get_parent(), preload("res://tools/water_lab/hydrosphere/construct/hydrosphere_lab.gd").G)
+				h.perfectness = perfectness
 				continue
 			if not is_instance_valid(h):
 				continue

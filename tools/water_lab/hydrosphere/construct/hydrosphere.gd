@@ -90,6 +90,13 @@ var _dismiss_t := -1.0
 var _splashed := false
 var _flash_e := 0.0
 
+## 0 = lumpy, wobbling water; 1 = a smooth, perfect sphere. Hit ripples still show.
+@export_range(0.0, 1.0, 0.01) var perfectness := 0.0:
+	set(v):
+		perfectness = clampf(v, 0.0, 1.0)
+		if _globe_mat:
+			_globe_mat.set_shader_parameter("perfectness", perfectness)
+
 
 ## Places the construct over ground_pos and starts the summon.
 static func summon(parent: Node, ground_pos: Vector3) -> Node3D:
@@ -191,6 +198,7 @@ func _build() -> void:
 	_globe_mat = ShaderMaterial.new()
 	_globe_mat.shader = GLOBE_SHADER
 	_globe_mat.set_shader_parameter("seed", _seed)
+	_globe_mat.set_shader_parameter("perfectness", perfectness)
 	_globe.material_override = _globe_mat
 	# clear water: no solid shadow; the caustic network is what lands below it
 	_globe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
