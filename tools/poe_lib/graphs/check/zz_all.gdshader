@@ -4,4 +4,5 @@ shader_type spatial;
 #include "res://tools/poe_lib/graphs/prelight_01.gdshaderinc"
 #include "res://tools/poe_lib/graphs/uv_01.gdshaderinc"
 #include "res://tools/poe_lib/graphs/texturing_02.gdshaderinc"
+#include "res://tools/poe_lib/graphs/texturing_03.gdshaderinc"
 void fragment() { ALBEDO = vec3(0.0); }

@@ -2,16 +2,9 @@
 // Include after poe_nodes.gdshaderinc. All graphs are unverified.
 #ifndef POEG_TEXTURING_01_INC
 #define POEG_TEXTURING_01_INC
+#include "res://tools/poe_lib/poe_nodes_shared.gdshaderinc"
 
 // ---- Local nodes (not in poe_nodes) ----
-#ifndef POE_NODE_POWER
-#define POE_NODE_POWER
-float poe_power(float b, float e) { return pow(max(abs(b), 1e-7), e); }
-#endif
-#ifndef POE_NODE_DIVIDE
-#define POE_NODE_DIVIDE
-float poe_divide(float a, float b) { return abs(b) > 0.0 ? a / b : 0.0; }
-#endif
 // Channel read/write used by the channel graphs. ch: 0 Albedo, 1 Alpha, 2 Emissive,
 // 3 Subsurface, 4 Specular, 5 Ambient Occlusion, 6 Glossiness. Scalars read as vec3(x).
 #ifndef POE_NODE_CHANNELGET
@@ -956,7 +949,7 @@ void poeg_darkentex_byalpha(inout vec4 albedo, vec4 vtx_color, float clamp_min, 
 // TODO(port): the engine tile-ground texture and its UV inputs (ground_tex, ground_scalemove_uv,
 // tile_ground_tiling) are new engine inputs. The exact weighting of the original/ground colours
 // per blend method is approximated: Override = ground, Max/Min = component max/min of weighted colours.
-void poeg_data_groundcolor(vec3 world_pos, inout vec4 albedo, sampler2D ground_tex, vec4 ground_scalemove_uv, float tile_ground_tiling,
+void poeg_data_groundcolor(vec3 world_pos, inout vec4 albedo, sampler2D ground_tex, vec4 ground_scalemove_uv, vec2 tile_ground_tiling,
 		float original_color_weight, float ground_color_max_weight, int blend_method, float ground_color_min_weight, float blending_weight) {
 	vec2 guv = tile_ground_tiling * world_pos.xy * ground_scalemove_uv.xy;
 	vec3 g = texture(ground_tex, guv).rgb;
@@ -1018,7 +1011,7 @@ void poeg_data_groundcolor_triplanar(vec3 vtx_pos, vec3 tbn_normal, inout vec4 a
 // @status unverified-partial
 // TODO(port): ground normal texture (glossiness in .w) is a new engine input; the blend weighting
 // per method is approximated like data_groundcolor.
-void poeg_data_groundglossiness(vec3 world_pos, inout float glossiness, sampler2D ground_normal_tex, vec4 ground_scalemove_uv, float tile_ground_tiling,
+void poeg_data_groundglossiness(vec3 world_pos, inout float glossiness, sampler2D ground_normal_tex, vec4 ground_scalemove_uv, vec2 tile_ground_tiling,
 		int blend_method, float original_glossiness, float ground_glossiness_max_weight, float ground_glossiness_min_weight, float blending_weight) {
 	vec2 guv = tile_ground_tiling * world_pos.xy * ground_scalemove_uv.xy;
 	float g = texture(ground_normal_tex, guv).w;

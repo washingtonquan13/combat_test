@@ -3,145 +3,14 @@
 // Per-node NodeIDHash constants are poe_nid(1000 + 20 * <graph no.> + <node>) (graph no. = line order in uv_01.tsv).
 #ifndef POEG_UV_01_INC
 #define POEG_UV_01_INC
+#include "res://tools/poe_lib/poe_nodes_shared.gdshaderinc"
 
 // ================================================================ new nodes
-// PoE Worley31 (GetWorleyNoise): s = 0.01, 27 cells, min squared distance (init 1).
-#ifndef POE_NODE_WORLEYNOISE31
-#define POE_NODE_WORLEYNOISE31
-float poe_worleynoise31(vec3 pos) {
-	vec3 sp = pos * 0.01;
-	ivec3 id = ivec3(floor(sp));
-	vec3 fd = fract(sp);
-	float m = 1.0;
-	for (int z = -1; z <= 1; z++) {
-		for (int y = -1; y <= 1; y++) {
-			for (int x = -1; x <= 1; x++) {
-				vec3 c = vec3(float(x), float(y), float(z));
-				vec3 r = c + poe_hash3i(id + ivec3(x, y, z)) - fd;
-				m = min(m, dot(r, r));
-			}
-		}
-	}
-	return m;
-}
-#endif
-
-// PoE PerlinNoise31: trilinear (3r^2 - 2r^3) blend of gradient dots, gradient = normalize(hash - 0.5).
-#ifndef POE_NODE_PERLINNOISE31
-#define POE_NODE_PERLINNOISE31
-float poe_perlinnoise31(vec3 pos) {
-	vec3 b = floor(pos);
-	vec3 r = pos - b;
-	vec3 w = r * r * (3.0 - 2.0 * r);
-	float sum = 0.0;
-	for (int k = 0; k < 8; k++) {
-		vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
-		vec3 corner = b + o;
-		vec3 g = poe_hash3i(ivec3(corner)) - 0.5;
-		g = g / (length(g) + 1e-5);
-		vec3 wt3 = mix(vec3(1.0) - w, w, o);
-		sum += dot(pos - corner, g) * wt3.x * wt3.y * wt3.z;
-	}
-	return sum / (sqrt(3.0) * 0.5) * 0.5 + 0.5;
-}
-#endif
-
-// Hex node i (0..2) of the skewed triangular lattice used by EvolvingNoise21/23.
-#ifndef POE_NODE_HEXNODE
-#define POE_NODE_HEXNODE
-void poe_hx_node(vec2 pos, int i, out vec2 hpos, out ivec2 hidx, out float soft) {
-	float hs = sqrt(3.0);
-	float s = sqrt(3.0) * 0.5;
-	vec2 g = pos / hs;
-	float fi = float(i) / 3.0;
-	vec2 sk = vec2(g.x - 0.5 * g.y / s, g.y / s) + fi;
-	vec3 cube = vec3(sk, -sk.x - sk.y);
-	vec3 tri = floor(cube - cube.zxy);
-	vec3 hexv = round((tri - tri.yzx) / 3.0);
-	vec2 hxy = hexv.xy - fi;
-	hpos = vec2(hxy.x + 0.5 * hxy.y, hxy.y * s) * hs;
-	hidx = ivec2(hexv.xy) * ivec2(3, 1) + ivec2(i, 0);
-	soft = clamp(1.0 - length(cube - hexv) / (sqrt(2.0) * 0.5), 0.0, 1.0);
-}
-#endif
-
-// Linear node j (0..1) along the evolution axis.
-#ifndef POE_NODE_LINNODE
-#define POE_NODE_LINNODE
-void poe_lin_node(float p, int j, out float lpos, out int lidx, out float lw) {
-	float g = j == 0 ? floor(p * 0.5 + 0.5) : floor(p * 0.5);
-	lpos = g * 2.0 + (j == 0 ? 0.0 : 1.0);
-	lidx = int(g) * 2 + j;
-	lw = 1.0 - abs(p - lpos);
-}
-#endif
-
-// PoE EvolvingNoise23: vec3 random-valued noise, radial hex weights x linear evolution blend.
-#ifndef POE_NODE_EVOLVINGNOISE23
-#define POE_NODE_EVOLVINGNOISE23
-vec3 poe_evolvingnoise23(vec2 uv, float t) {
-	vec2 hp[3];
-	ivec2 hi[3];
-	float sf[3];
-	float sum = 0.0;
-	for (int i = 0; i < 3; i++) {
-		poe_hx_node(uv, i, hp[i], hi[i], sf[i]);
-		sum += sf[i];
-	}
-	vec3 res = vec3(0.0);
-	for (int i = 0; i < 3; i++) {
-		float w = sf[i] / max(1e-5, sum);
-		float ph = t + poe_hash3i(ivec3(hi[i], 0)).x;
-		vec3 acc = vec3(0.0);
-		for (int j = 0; j < 2; j++) {
-			float lp;
-			int li;
-			float lw;
-			poe_lin_node(ph, j, lp, li, lw);
-			acc += poe_hash3i(ivec3(hi[i], li)) * lw;
-		}
-		res += acc * w;
-	}
-	return res;
-}
-#endif
-
-// PoE EvolvingNoise21: scalar gradient noise, smoothstepped hex weights.
-#ifndef POE_NODE_EVOLVINGNOISE21
-#define POE_NODE_EVOLVINGNOISE21
-float poe_evolvingnoise21(vec2 uv, float t) {
-	vec2 hp[3];
-	ivec2 hi[3];
-	float sf[3];
-	float sum = 0.0;
-	for (int i = 0; i < 3; i++) {
-		poe_hx_node(uv, i, hp[i], hi[i], sf[i]);
-		sf[i] = smoothstep(0.0, 1.0, sf[i]);
-		sum += sf[i];
-	}
-	float res = 0.0;
-	for (int i = 0; i < 3; i++) {
-		float wh = sf[i] / max(1e-5, sum);
-		float ph = t + poe_hash3i(ivec3(hi[i], 0)).x;
-		for (int j = 0; j < 2; j++) {
-			float lp;
-			int li;
-			float lw;
-			poe_lin_node(ph, j, lp, li, lw);
-			vec3 grad = poe_hash3i(ivec3(hi[i], li)) - 0.5;
-			grad = grad / (length(grad) + 1e-5);
-			vec3 delta = vec3(uv, ph) - vec3(hp[i], lp);
-			res += dot(grad, delta) * wh * lw;
-		}
-	}
-	return res / sqrt(1.0 / 3.0 + 1.0 / 4.0) * 0.5 + 0.5;
-}
-#endif
 
 // Shared "UV Type" block of the utility_muddle* graphs.
 // 0 UV - 0.5, 1 Vertex UV - 0.5, 2 WorldPos.xy * 0.0024, 3 (WorldPos - model origin).xy * 0.0024, 4 Vertex UV2.
-#ifndef POE_NODE_MUDDLEBASE
-#define POE_NODE_MUDDLEBASE
+#ifndef POE_NODE_MUDDLE_BASE
+#define POE_NODE_MUDDLE_BASE
 vec2 poe_muddle_base(int type, vec2 uv, vec2 vtx_uv, vec2 vtx_uv2, vec3 world_pos, mat4 model) {
 	if (type == 1) return vtx_uv - 0.5;
 	if (type == 2) return world_pos.xy * 0.0024;
@@ -152,8 +21,8 @@ vec2 poe_muddle_base(int type, vec2 uv, vec2 vtx_uv, vec2 vtx_uv2, vec3 world_po
 #endif
 
 // PoE Hash-of-node helpers: UV scroll time selector of the muddle graphs.
-#ifndef POE_NODE_MUDDLETSEL
-#define POE_NODE_MUDDLETSEL
+#ifndef POE_NODE_MUDDLE_TSEL
+#define POE_NODE_MUDDLE_TSEL
 float poe_muddle_tsel(int f, float time, vec4 vtx_color) {
 	if (f == 1) return vtx_color.w;
 	if (f == 2) return vtx_color.x;
@@ -338,7 +207,6 @@ void poeg_renderorder_03() {}
 // @header effect_order=3
 // @status unverified
 void poeg_renderorder_04() {}
-
 
 // ================================================================ animation
 // general/effectspacks/animation_animationdata.fxgraph  @VertexInit, PixelInit
@@ -881,7 +749,6 @@ void poeg_utility_muddletexture(vec2 vtx_uv, vec2 vtx_uv2, vec3 world_pos, vec2 
 	pixel_tmp5.xy = vec2(clamp(poe_curvetex(texture_remap, t.x), 0.0, 1.0));
 }
 
-
 // general/masks/utility_muddleflowtex.fxgraph  @VertexInit, PixelInit
 // Shared muddle UV pipeline (see PoE): seed = Randomness ? synced seed : particle seed; h0/h1 = Hash33Stable of seed and node ids.
 // @graph general/masks/utility_muddleflowtex.fxgraph
@@ -926,7 +793,6 @@ void poeg_utility_muddleflowtex(vec2 vtx_uv, vec2 vtx_uv2, vec3 world_pos, vec2 
 	pixel_tmp5.xy = t.xy;
 }
 
-
 // general/masks/utility_muddleenoise21.fxgraph  @PixelInit, VertexOutput
 // @graph general/masks/utility_muddleenoise21.fxgraph
 // @stage PixelInit VertexOutput
@@ -962,7 +828,6 @@ void poeg_utility_muddleenoise21(vec2 vtx_uv, vec2 vtx_uv2, vec3 world_pos, vec2
 	float t = mix(noise_evolution.x, noise_evolution.y, h1.x) * (time + evolution_stagger * en.x);
 	pixel_tmp5.xy = vec2(poe_evolvingnoise21(p, t));
 }
-
 
 // general/masks/utility_muddlepnoise31.fxgraph  @PixelInit, VertexOutput
 // @graph general/masks/utility_muddlepnoise31.fxgraph

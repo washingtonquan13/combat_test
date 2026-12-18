@@ -38,6 +38,15 @@ if not there. Tools in `D:/poe2_study/scripts/`:
   file). A node it lacks goes at the top of your file as `poe_<nodetype lowercase>`, wrapped in its
   own guard `#ifndef POE_NODE_<NODETYPE upper>` / `#define` / `#endif`, ported from the .ffx code,
   so other batches defining the same node don't clash. Same node = same name = same body.
+- **Shared nodes (rule, 12-17):** also read `tools/poe_lib/poe_nodes_shared.gdshaderinc` and
+  `#include "res://tools/poe_lib/poe_nodes_shared.gdshaderinc"` at the top of your batch file (after
+  the header comment / file guard). Use its nodes (power, divide, selectchannel(uint), rampnorm,
+  normal/grad, normaltextotbn(x,y,scale), tilegrounduvs(vec2 tiling), field ops `poe_fieldmul` etc.,
+  perlin/worley/evolving noises, hsv, material override...). Never redefine a function that is
+  there, not even under another name or guard. Any new helper node goes in your batch file under
+  `#ifndef POE_NODE_<FUNCNAME_UPPER>` exactly matching the function name without `poe_`
+  (`poe_fieldmul` -> `POE_NODE_FIELDMUL`), one function per guard. Check with
+  `python -I guard_diff.py` (run from tools/poe_lib) before reporting.
 - **Units/axes:** graphs work in PoE space (cm, Z up as in PoE). Inputs arrive already in PoE space;
   callers convert. Don't convert inside graphs.
 - **Godot shader gotchas (all have bitten us):**

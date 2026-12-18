@@ -1,159 +1,7 @@
 #ifndef POEG_PRELIGHT_01_INC
 #define POEG_PRELIGHT_01_INC
+#include "res://tools/poe_lib/poe_nodes_shared.gdshaderinc"
 // ---- nodes this batch needs that poe_nodes.gdshaderinc lacks ----
-#ifndef POE_NODE_POWER
-#define POE_NODE_POWER
-// PoE Power: pow(max(abs(b), 1e-7), e)
-float poe_power(float b, float e) { return pow(max(abs(b), 1e-7), e); }
-#endif
-
-#ifndef POE_NODE_NORMAL2
-#define POE_NODE_NORMAL2
-// PoE normal2 declarations
-vec2 poe_normal_to_grad(vec3 n) { return -n.xy / (abs(n.z) > 1e-7 ? n.z : 1e-7); }
-vec3 poe_grad_to_normal(vec2 g) { return normalize(vec3(-g, 1.0)); }
-vec3 poe_grad_to_normal_yfix(vec2 g) { return poe_grad_to_normal(g) * vec3(1.0, -1.0, 1.0); }
-#endif
-
-#ifndef POE_NODE_COMBINEWORLDNORMALS
-#define POE_NODE_COMBINEWORLDNORMALS
-// PoE CombineWorldNormals. basis = GLSL mat3(row0,row1,row2) of the PoE float3x3 (HLSL mul(v,M) == B*v).
-vec3 poe_combineworldnormals(vec3 wn0, vec3 wn1, float w0, float w1, mat3 basis) {
-	vec3 t0 = wn0 * basis; // mul(wn, transpose(M))
-	vec3 t1 = wn1 * basis;
-	vec2 g = poe_normal_to_grad(t0) * w0 + poe_normal_to_grad(t1) * w1;
-	return basis * poe_grad_to_normal(g);
-}
-#endif
-
-#ifndef POE_NODE_GETGROUNDTBN
-#define POE_NODE_GETGROUNDTBN
-// PoE GetGroundTBN: rows (1,0,0) (0,-1,0) (0,0,-1)
-mat3 poe_getgroundtbn() { return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, -1.0, 0.0), vec3(0.0, 0.0, -1.0)); }
-#endif
-
-#ifndef POE_NODE_TILEGROUNDUVS
-#define POE_NODE_TILEGROUNDUVS
-vec2 poe_tilegrounduvs(vec3 world_pos, bool scroll, vec2 tiling, vec4 scalemove) {
-	vec2 pos = world_pos.xy;
-	if (scroll) pos += scalemove.zw;
-	return tiling * pos * scalemove.xy;
-}
-#endif
-
-#ifndef POE_NODE_MATERIALOVERRIDENORMAL
-#define POE_NODE_MATERIALOVERRIDENORMAL
-// PoE MaterialOverrideNormal (sampled colour already fetched). returns (normal.xy, ao, gloss)
-vec4 poe_materialoverridenormal(vec4 s, int mode) {
-	vec2 n = mode == 1 ? s.wy : s.xy;
-	float g = mode == 1 ? 0.0 : s.w;
-	float ao = mode == 0 ? s.z : 1.0;
-	return vec4(n, ao, g);
-}
-#endif
-
-#ifndef POE_NODE_NORMALTEXTOTBN
-#define POE_NODE_NORMALTEXTOTBN
-vec3 poe_normaltextotbn(float x, float y, float scale) {
-	vec2 xy = (2.0 * vec2(x, y) - 1.0) * scale;
-	return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
-}
-#endif
-
-#ifndef POE_NODE_MATERIALOVERRIDEALBEDOSPECULAR
-#define POE_NODE_MATERIALOVERRIDEALBEDOSPECULAR
-// PoE SampleMaterialOverrideAlbedoSpecular + MaterialOverrideAlbedoSpecular (modes are engine uints).
-void poe_sample_matoverride(sampler2D tex_a, sampler2D tex_s, vec2 uv, int opaque_mode, out vec4 sa, out vec4 ss) {
-	if (opaque_mode == 3) {
-		uv.x = (uv.x + 1.0) - trunc(uv.x + 1.0); // PoE fmod(uv.x + 1, 1)
-		vec2 uv1 = uv * vec2(0.5, 1.0);
-		vec2 uv2 = uv * vec2(0.5, 1.0) + vec2(0.5, 0.0);
-		sa = texture(tex_a, uv1);
-		ss = texture(tex_a, uv2);
-	} else {
-		sa = texture(tex_a, uv);
-		ss = texture(tex_s, uv);
-	}
-}
-void poe_matoverride_albedospec(vec4 sa, vec4 ss, int opaque_mode, int metal_mode, out vec4 albedo, out vec3 spec, out float metallic) {
-	metallic = 0.0;
-	albedo = sa;
-	spec = vec3(0.04);
-	if (opaque_mode == 1) { albedo.w = 1.0; }
-	else if (opaque_mode == 2) { metallic = sa.w; albedo.w = 1.0; }
-	else if (opaque_mode == 3) { spec = ss.xyz; metallic = 0.0; }
-	if (metal_mode == 1) { spec = ss.xyz; }
-	else if (metal_mode == 2) { metallic = ss.x; }
-	albedo.xyz *= (1.0 - metallic);
-	spec = mix(spec, sa.xyz, metallic);
-}
-#endif
-
-#ifndef POE_NODE_HSV
-#define POE_NODE_HSV
-// PoE hsv_color_space: RGBtoHSV / HSVtoRGB (chilliant).
-vec3 poe_rgbtohsv(vec3 rgb) {
-	float eps = 1e-7;
-	vec4 p = (rgb.g < rgb.b) ? vec4(rgb.b, rgb.g, -1.0, 2.0 / 3.0) : vec4(rgb.g, rgb.b, 0.0, -1.0 / 3.0);
-	vec4 q = (rgb.r < p.x) ? vec4(p.x, p.y, p.w, rgb.r) : vec4(rgb.r, p.y, p.z, p.x);
-	float c = q.x - min(q.w, q.y);
-	float h = abs((q.w - q.y) / (6.0 * c + eps) + q.z);
-	return vec3(h, c / (q.x + eps), q.x);
-}
-vec3 poe_hsvtorgb(vec3 hsv) {
-	vec3 rgb = clamp(abs(hsv.x * 6.0 - vec3(3.0, 2.0, 4.0)) * vec3(1.0, -1.0, -1.0) + vec3(-1.0, 2.0, 2.0), 0.0, 1.0);
-	return ((rgb - 1.0) * hsv.y + 1.0) * hsv.z;
-}
-// PoE GrayScale: dot((.222, .707, .071), c).
-float poe_grayscale(vec3 c) { return dot(vec3(0.222, 0.707, 0.071), c); }
-#endif
-
-#ifndef POE_NODE_EVOLVINGNOISE
-#define POE_NODE_EVOLVINGNOISE
-// PoE hex_grid_interp + linear_interp + GetEvolvingGradNoise21 (value .x only).
-// Assumes poe_hash3i(ivec3) is PoE's hash3i3fStable.
-vec2 poe_grid_to_skewed(vec2 g) { return vec2(g.x - g.y / sqrt(3.0), g.y * 2.0 / sqrt(3.0)); }
-vec2 poe_skewed_to_grid(vec2 s) { return vec2(s.x + 0.5 * s.y, s.y * sqrt(3.0) * 0.5); }
-float poe_evolving_noise21(vec2 uv, float time) {
-	float hex_size = sqrt(3.0); // PoE: grid_step 1 * sqrt(3)
-	vec2 positions[3];
-	ivec2 indices[3];
-	float weights[3];
-	for (int i = 0; i < 3; i++) {
-		vec2 grid_pos = uv / hex_size;
-		vec2 so = vec2(float(i) / 3.0);
-		vec2 sp = poe_grid_to_skewed(grid_pos) + so;
-		vec3 cube = vec3(sp, -sp.x - sp.y);
-		vec3 tri = floor(cube - cube.zxy);
-		vec3 hx = roundEven((tri - tri.yzx) / 3.0);
-		vec2 hgp = poe_skewed_to_grid(hx.xy - so);
-		positions[i] = hgp * hex_size;
-		indices[i] = ivec2(hx.xy) * ivec2(3, 1) + ivec2(i, 0);
-		float d = length(cube - hx) / (sqrt(2.0) * 0.5);
-		weights[i] = clamp(1.0 - d, 0.0, 1.0);
-	}
-	for (int i = 0; i < 3; i++) { weights[i] = smoothstep(0.0, 1.0, weights[i]); }
-	float wsum = max(1e-5, weights[0] + weights[1] + weights[2]);
-	float res = 0.0;
-	for (int i = 0; i < 3; i++) {
-		float w3 = weights[i] / wsum;
-		vec3 node_hash = poe_hash3i(ivec3(indices[i], 0));
-		float node_phase = time + node_hash.x;
-		vec2 gp = floor(vec2(node_phase * 0.5) + vec2(0.5, 0.0));
-		vec2 idx2f = gp * 2.0 + vec2(0.0, 1.0);
-		vec2 w2 = 1.0 - abs(vec2(node_phase) - idx2f);
-		ivec2 idx2 = ivec2(gp) * 2 + ivec2(0, 1);
-		for (int j = 0; j < 2; j++) {
-			vec3 g = poe_hash3i(ivec3(indices[i], idx2[j])) - 0.5;
-			g /= length(g) + 1e-5;
-			vec3 delta = vec3(uv, node_phase) - vec3(positions[i], idx2f[j]);
-			res += dot(g, delta) * w3 * w2[j];
-		}
-	}
-	float range = sqrt(1.0 / 3.0 + 1.0 / 4.0);
-	return res / range * 0.5 + 0.5;
-}
-#endif
 
 #ifndef POE_NODE_LIFETIME
 #define POE_NODE_LIFETIME
@@ -174,8 +22,8 @@ float poe_lifetime(int sel, float particle_phase, float emitter_phase, float par
 #endif
 
 #ifndef POE_PARTICLES
-#ifndef POE_NODE_FIELDGROUP
-#define POE_NODE_FIELDGROUP
+#ifndef POE_NODE_FIELDGROUP_FRAME
+#define POE_NODE_FIELDGROUP_FRAME
 // PoE FieldGroup prologue: world metres per uv unit = (|T|, |B|) of the screenspace tangent frame.
 // Needs derivatives (spatial shaders only).
 vec2 poe_fieldgroup_frame(vec3 world_pos, vec2 uv) {
@@ -612,7 +460,7 @@ void poeg_data_groundnormals(vec3 world_pos, inout vec4 indirect, inout vec3 wor
 		bool include_ambient_occlusion, vec2 original_ground_normals_intensity,
 		sampler2D tile_ground_normal_texture) {
 	vec2 guv = poe_tilegrounduvs(world_pos, false, tile_ground_tiling, ground_scalemove_uv);
-	vec4 s = poe_materialoverridenormal(texture(tile_ground_normal_texture, guv), tile_ground_normal_mode);
+	vec4 s = poe_materialoverridenormal(tile_ground_normal_texture, guv, tile_ground_normal_mode);
 	if (include_ambient_occlusion) indirect.w = min(indirect.w, s.z);
 	mat3 basis = poe_getgroundtbn();
 	vec3 tbn = poe_normaltextotbn(s.x, s.y, 1.0); // PoE: scale 1
@@ -982,7 +830,7 @@ void poeg_innermaterial_tileground(vec3 world_pos, vec4 pixel_tmp1, inout vec4 a
 	poe_sample_matoverride(tile_ground_texture, tile_ground_specular_tex, guv, tile_ground_albedo_opaque, sa, ss);
 	vec4 g_albedo; vec3 g_spec; float metallic;
 	poe_matoverride_albedospec(sa, ss, tile_ground_albedo_opaque, tile_ground_specular_metal, g_albedo, g_spec, metallic);
-	vec4 ns = poe_materialoverridenormal(texture(tile_ground_normal_texture, guv), tile_ground_normal_mode);
+	vec4 ns = poe_materialoverridenormal(tile_ground_normal_texture, guv, tile_ground_normal_mode);
 	float w = pixel_tmp1.x;
 	vec3 l3 = mix(g_albedo.rgb, vec3(0.0), metallic);
 	vec3 l4 = mix(l3, l3 * dust_color.rgb, dust_color_influence);
@@ -1112,7 +960,7 @@ void poeg_concavityshape_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, vec2 vt
 	// height multiplier (vertex-side radius, evolving noise)
 	float r = 1.0 - clamp(length(vtx_uv - 0.5) * 2.0, 0.0, 1.0);
 	vec3 np = vtx_pos * 0.03 * freq;
-	float n = (poe_evolving_noise21(np.xy, np.z) - 0.5) * 2.0 * amp;
+	float n = (poe_evolvingnoise21(np.xy, np.z) - 0.5) * 2.0 * amp;
 	float shape_r = clamp(r, 0.0, 1.0);
 	float h_mult = poe_curvetex(elevation_shape, clamp(r + n * poe_curvetex(elevation_shape, shape_r), 0.0, 1.0)) * elevation_amplitude.x;
 	// FieldGroup
@@ -1133,7 +981,7 @@ void poeg_concavityshape_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, vec2 vt
 		s[i] = hgt * w2uv;
 	}
 	vec3 field = vec3(s[0], (s[1] - s[0]) * inv_eps, (s[2] - s[0]) * inv_eps);
-	vec3 tbn_n = poe_grad_to_normal_yfix(field.yz * h_mult);
+	vec3 tbn_n = poe_gradtonormalyfix(field.yz * h_mult);
 	world_normal = poe_combineworldnormals(world_normal, tbn_basis * tbn_n, 1.0, 1.0, tbn_basis);
 }
 #endif
@@ -1302,14 +1150,14 @@ void poeg_groundbreak_radial(vec2 uv, vec3 world_pos, mat3 tbn_basis, inout vec4
 	poe_sample_matoverride(tile_ground_texture, tile_ground_specular_tex, guv, tile_ground_albedo_opaque, sa, ss);
 	vec4 g_albedo; vec3 g_spec; float metallic;
 	poe_matoverride_albedospec(sa, ss, tile_ground_albedo_opaque, tile_ground_specular_metal, g_albedo, g_spec, metallic);
-	vec4 ns = poe_materialoverridenormal(texture(tile_ground_normal_texture, guv), tile_ground_normal_mode);
+	vec4 ns = poe_materialoverridenormal(tile_ground_normal_texture, guv, tile_ground_normal_mode);
 	albedo.rgb = mix(g_albedo.rgb, vec3(0.0), metallic);
 	albedo.a = clamp(cs, 0.0, 1.0);
 	glossiness = ns.w;
 	specular_color = mix(vec3(0.04), g_spec, metallic); // PoE: 0.04
 	indirect.w = ns.z;
 	// Texturing: field normal combined with the incoming tbn normal (scale1 = scale2 = 1)
-	vec3 fn = poe_grad_to_normal_yfix(field.yz * h_mult);
+	vec3 fn = poe_gradtonormalyfix(field.yz * h_mult);
 	vec2 cxy = tbn_normal.xy + fn.xy;
 	tbn_normal = vec3(cxy, sqrt(max(1.0 - dot(cxy, cxy), 0.0)));
 	// PreLighting: ground normal

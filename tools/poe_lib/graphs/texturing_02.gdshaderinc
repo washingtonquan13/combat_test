@@ -4,87 +4,13 @@
 // (HLSL row-vector) matrix, i.e. GLSL `v * M` equals HLSL `mul(v, M)`.
 #ifndef POEG_TEXTURING_02_INC
 #define POEG_TEXTURING_02_INC
+#include "res://tools/poe_lib/poe_nodes_shared.gdshaderinc"
 
 // ---- Local nodes (not in poe_nodes) ----
-#ifndef POE_NODE_POWER
-#define POE_NODE_POWER
-float poe_power(float b, float e) { return pow(max(abs(b), 1e-7), e); }
-#endif
-#ifndef POE_NODE_DIVIDE
-#define POE_NODE_DIVIDE
-float poe_divide(float a, float b) { return abs(b) > 0.0 ? a / b : 0.0; }
-#endif
-// SelectChannel: index 0..3 -> x,y,z,w, anything else 0.
-#ifndef POE_NODE_SELECTCHANNEL
-#define POE_NODE_SELECTCHANNEL
-float poe_selectchannel(vec4 v, int i) {
-	return i == 0 ? v.x : (i == 1 ? v.y : (i == 2 ? v.z : (i == 3 ? v.w : 0.0)));
-}
-#endif
-// PoE RampNorm(value, center).
-#ifndef POE_NODE_RAMPNORM
-#define POE_NODE_RAMPNORM
-float poe_rampnorm(float v, float center) {
-	float eps = 1e-3;
-	center = clamp(center, eps, 1.0 - eps);
-	bool mirror = center < 0.5;
-	float mv = mirror ? v : 1.0 - v;
-	float mc = mirror ? center : 1.0 - center;
-	float ramp = mv / max(1e-5, (2.0 * mc) * (2.0 * mc) * (1.0 - mv) + mv);
-	return mirror ? ramp : 1.0 - ramp;
-}
-#endif
-// PoE norm fields: vec3(height, d/du, d/dv).
-#ifndef POE_NODE_FIELDOPS
-#define POE_NODE_FIELDOPS
-vec3 poe_fieldmul(vec3 a, vec3 b) { return vec3(a.x * b.x, a.x * b.yz + b.x * a.yz); }
-vec3 poe_fieldsqrt(vec3 v) {
-	float s = sqrt(max(v.x, 0.0));
-	return vec3(s, v.yz / (2.0 * s + 1e-5));
-}
-vec3 poe_fieldinverse(vec3 v) {
-	float inv = 1.0 / v.x;
-	return vec3(inv, -inv * inv * v.yz);
-}
-vec3 poe_fieldmax(vec3 a, vec3 b) { return a.x > b.x ? a : b; }
-vec3 poe_fieldmin(vec3 a, vec3 b) { return a.x < b.x ? a : b; }
-// FieldDissolve(value, alpha) from field_ops.
-vec3 poe_fielddissolve(vec3 value, vec3 alpha) {
-	float eps = 1e-2;
-	vec3 steepness = alpha.x > eps ? poe_fieldinverse(alpha) : vec3(1.0 / eps, 0.0, 0.0);
-	vec3 res = poe_fieldmul(poe_fieldmin(vec3(0.0), value - vec3(1.0, 0.0, 0.0)), steepness) + vec3(1.0, 0.0, 0.0);
-	res -= poe_fieldmax(vec3(0.0), vec3(eps, 0.0, 0.0) - alpha) / eps * 2.0;
-	return res.x < 0.0 ? vec3(-1e-5, 0.0, 0.0) : res;
-}
-// FieldLinearToSpherical.
-vec3 poe_fieldlineartospherical(vec3 lf) {
-	lf.yz /= length(lf.yz) + 1e-5;
-	vec3 cd = vec3(1.0, 0.0, 0.0) - lf;
-	vec3 sq = vec3(1.0, 0.0, 0.0) - poe_fieldmul(cd, cd);
-	return poe_fieldsqrt(sq);
-}
-// GradToNormalYFix.
-vec3 poe_gradtonormalyfix(vec2 grad) { return normalize(vec3(-grad, 1.0)) * vec3(1.0, -1.0, 1.0); }
-// FieldToTbnNormalYFix: returns tbn_normal, height in `height`.
-vec3 poe_fieldtotbnnormalyfix(vec3 value, float height_mult, out float height) {
-	height = value.x;
-	return poe_gradtonormalyfix(value.yz * height_mult);
-}
-#endif
-// SampleInputTriplanar (weights from the squared, normalised world normal).
-#ifndef POE_NODE_SAMPLEINPUTTRIPLANAR
-#define POE_NODE_SAMPLEINPUTTRIPLANAR
-vec4 poe_sampleinputtriplanar(sampler2D tex, vec3 uv, vec3 world_normal) {
-	world_normal /= max(1e-5, length(world_normal));
-	vec3 w = world_normal * world_normal;
-	w /= max(1e-5, w.x + w.y + w.z);
-	return texture(tex, uv.yz) * w.x + texture(tex, uv.xz) * w.y + texture(tex, uv.xy) * w.z;
-}
-#endif
 // Shared tail of the five pxl_mask_* graphs. Current value of the "Channel to Affect"
 // (0 Albedo, 1 Alpha, 2 Emissive, 3 Subsurface, 4 Specular; else 0).
-#ifndef POE_NODE_PXLMASK
-#define POE_NODE_PXLMASK
+#ifndef POE_NODE_PXLMASK_CUR
+#define POE_NODE_PXLMASK_CUR
 vec3 poe_pxlmask_cur(int ch, vec4 albedo, vec3 emissive, vec3 subsurface, vec3 specular) {
 	vec3 c = vec3(0.0);
 	if (ch == 0) c = albedo.rgb;
@@ -94,9 +20,12 @@ vec3 poe_pxlmask_cur(int ch, vec4 albedo, vec3 emissive, vec3 subsurface, vec3 s
 	if (ch == 4) c = specular;
 	return c;
 }
+#endif
 // "Operation on Channel": a = current value, m = mask scalar, s = Operations Scalar.
 // 0 Add, 1 Subtract, 2 Multiply, 3 Override, 4 Max, 5 Min, 6 Erosion, 7 Threshold,
 // 8 Color Saturation, 9 Color Hue; anything else 0 (the PoE select chain starts at Zero).
+#ifndef POE_NODE_PXLMASK_OP
+#define POE_NODE_PXLMASK_OP
 vec3 poe_pxlmask_op(int op, vec3 a, float m, float s) {
 	vec3 r = vec3(0.0);
 	if (op == 0) r = a + m;
@@ -729,7 +658,7 @@ void poeg_pxl_mask_texture(vec2 vtx_uv, vec2 vtx_uv2, vec3 world_pos, vec2 uv, v
 	vec2 mdl = muddle_data == 1 ? pixel_tmp5_init.xy : vec2(0.0);
 	vec2 a4 = a2 + offs + (mdl - 0.5) * 2.0 * mix(muddle_intensity.x, muddle_intensity.y, h1.x);
 	// texture_channel is the dropdown index (PoE value - 1, as SubtractUInt does)
-	float chan = poe_selectchannel(texture(grayscale_texture, a4), texture_channel);
+	float chan = poe_selectchannel(texture(grayscale_texture, a4), uint(texture_channel));
 	float tA = poe_curvetex(animation_time_control_curve, tmp5_w);
 	float add0 = chan + poe_fit(tA, 0.0, 1.0, -1.0, 1.0);
 	float sel10 = animation_method ? add0 : chan;
@@ -819,7 +748,7 @@ void poeg_pxl_mask_triplanartex_local(vec2 vtx_uv, vec2 vtx_uv2, vec4 vtx_pos, v
 	mat3 rows3 = mat3(attached_bind_transform);
 	mat3 nm = transpose(inverse(rows3));
 	vec3 wn = vtx_normal * nm;
-	float chan = poe_selectchannel(poe_sampleinputtriplanar(grayscale_texture, uv3, wn), texture_channel);
+	float chan = poe_selectchannel(poe_sampleinputtriplanar(grayscale_texture, uv3, wn), uint(texture_channel));
 	float tA = poe_curvetex(animation_time_control_curve, tmp5_w);
 	float add0 = poe_fit(tA, 0.0, 1.0, -1.0, 1.0) + chan;
 	float sel12 = animation_method ? add0 : chan;
