@@ -1,0 +1,8 @@
+shader_type particles;
+#define POE_PARTICLES
+#include "res://tools/poe_lib/poe_nodes.gdshaderinc"
+#include "res://tools/poe_lib/graphs/particles_01.gdshaderinc"
+#include "res://tools/poe_lib/graphs/particles_02.gdshaderinc"
+#include "res://tools/poe_lib/graphs/particles_03.gdshaderinc"
+void start() { }
+void process() { }
