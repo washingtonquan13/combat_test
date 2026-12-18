@@ -48,8 +48,10 @@ const SUMMON_TIME := 0.8
 const WAVE_R := 5.0
 const PUDDLE_R := 1.25
 const BOB := 0.06
-const DISMISS_SAG := 0.35    # loses cohesion, sags
-const DISMISS_FALL_A := 14.0 # m/s^2 once it lets go
+const DISMISS_SAG := 0.45    # loses cohesion: lifts a little and droops into a drop
+const DISMISS_LIFT := 0.7    # rise before it lets go, so the fall has height to read
+const DISMISS_FALL_A := 24.0 # m/s^2 once it lets go (faster than g: it is thrown down)
+const DISMISS_Y_HIT := RADIUS * 1.2  # centre height when the stretched bottom touches
 const DISMISS_LINGER := 5.0  # puddle drains after the splash
 
 static var _drop_mesh: SphereMesh
@@ -398,39 +400,44 @@ func _update(delta: float) -> void:
 		merge = maxf(merge, 0.25 * (1.0 - smoothstep(0.1, 0.3, tw)) * smoothstep(0.0, 0.05, tw))
 	grow *= gulp_s
 
+	var elong := 1.0  # vertical stretch, volume kept (falling drop)
 	if _dismiss_t >= 0.0:
 		var td := t - _dismiss_t
 		if td < DISMISS_SAG:
+			# smooth droop, not a crumple: the surface calms as it gathers itself
 			var k := td / DISMISS_SAG
-			wob = lerpf(wob, 0.16, k)
-			wob_lo = lerpf(wob_lo, 0.3, k)
-			stretch = 0.3 * k * k
+			wob = lerpf(wob, 0.05, k)
+			wob_lo = lerpf(wob_lo, 0.1, k)
+			stretch = 0.18 * k * k
 			tail_down = true
-			y -= 0.15 * k * k
+			y += DISMISS_LIFT * smoothstep(0.0, 1.0, k)
+			elong = 1.0 + 0.1 * k * k
 		else:
 			var tf := td - DISMISS_SAG
-			var y0 := y - 0.15
-			var y_hit := RADIUS * 0.55
+			var y0 := y + DISMISS_LIFT
 			var fall := 0.5 * DISMISS_FALL_A * tf * tf
 			tail_down = true
-			if y0 - fall > y_hit:
+			if y0 - fall > DISMISS_Y_HIT:
 				y = y0 - fall
-				stretch = 0.3 + 0.2 * clampf(tf / 0.3, 0.0, 1.0)
-				wob = 0.16
-				wob_lo = 0.3
+				var v := clampf(DISMISS_FALL_A * tf / 7.0, 0.0, 1.0)
+				stretch = 0.18 + 0.07 * v
+				elong = 1.1 + 0.15 * v
+				wob = 0.05
+				wob_lo = 0.1
 			else:
-				var t_hit := sqrt(2.0 * (y0 - y_hit) / DISMISS_FALL_A)
+				var t_hit := sqrt(2.0 * (y0 - DISMISS_Y_HIT) / DISMISS_FALL_A)
 				if not _splashed:
 					_splashed = true
 					_splash()
 				var ca := tf - t_hit
-				var kk := 1.0 - pow(1.0 - clampf(ca / 0.05, 0.0, 1.0), 2.0)
+				var kq := 1.0 - clampf(ca / 0.09, 0.0, 1.0)
+				var kk := 1.0 - kq * kq
 				var sink := smoothstep(0.14, 0.34, ca)
 				var s := RADIUS * 2.0
 				_globe.visible = ca < 0.34
 				_globe.global_transform = Transform3D(Basis.from_scale(Vector3(
 						s * (1.0 + 1.6 * kk), s * (1.0 - 0.8 * kk) * (1.0 - 0.6 * sink), s * (1.0 + 1.6 * kk))),
-						_ground + Vector3.UP * (RADIUS * (1.0 - 0.8 * kk) * 0.55 * (1.0 - sink) + 0.02))
+						_ground + Vector3.UP * (lerpf(DISMISS_Y_HIT * 0.85, RADIUS * 0.11, kk) * (1.0 - sink) + 0.02))
 				_globe_pos = _globe.global_position
 				_globe_mat.set_shader_parameter("stretch", 0.0)
 				_globe_mat.set_shader_parameter("dip", 0.55 * smoothstep(0.02, 0.1, ca))
@@ -458,7 +465,8 @@ func _update(delta: float) -> void:
 	var outer := Basis(a * a.x * 1.5 * sq, a * a.y * 1.5 * sq, a * a.z * 1.5 * sq)
 	squash = Basis(squash.x + outer.x, squash.y + outer.y, squash.z + outer.z)
 	_globe.visible = grow > 0.13 or t > 0.1
-	_globe.global_transform = Transform3D(squash * rot * Basis.from_scale(Vector3.ONE * s), _globe_pos)
+	var el := Basis.from_scale(Vector3(1.0 / sqrt(elong), elong, 1.0 / sqrt(elong)))
+	_globe.global_transform = Transform3D(el * squash * rot * Basis.from_scale(Vector3.ONE * s), _globe_pos)
 	_globe_mat.set_shader_parameter("time", t)
 	_globe_mat.set_shader_parameter("wobble", wob)
 	_globe_mat.set_shader_parameter("wobble_lo", wob_lo)
