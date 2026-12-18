@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/vfx/water_orb/water_orb.gd" id="1_orb"]
+
+[node name="WaterOrb" type="Node3D"]
+script = ExtResource("1_orb")

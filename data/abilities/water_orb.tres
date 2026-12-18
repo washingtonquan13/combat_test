@@ -1,0 +1,91 @@
+[gd_resource type="Resource" script_class="Ability" load_steps=23 format=3]
+
+[ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="1_effect"]
+[ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="2_ability"]
+[ext_resource type="Script" uid="uid://dley113smhdn3" path="res://systems/ability_system/area_damage_effect.gd" id="3_damage"]
+[ext_resource type="Script" uid="uid://b31m1uvps4rb" path="res://systems/ability_system/area_apply_status_effect.gd" id="4_status"]
+[ext_resource type="Resource" path="res://data/statuses/knocked_prone.tres" id="5_prone"]
+[ext_resource type="Script" uid="uid://5apipwrij8ef" path="res://systems/ability_system/spawn_surface_effect.gd" id="6_spawn"]
+[ext_resource type="Resource" uid="uid://c1bqphlx1h076" path="res://data/surfaces/water.tres" id="7_water"]
+[ext_resource type="Script" uid="uid://bxkhckhwjfgdu" path="res://systems/ability_system/shove_props_effect.gd" id="8_shove"]
+[ext_resource type="Script" uid="uid://bhfvvo8gbkewp" path="res://systems/ability_system/area_targeting.gd" id="9_area"]
+[ext_resource type="Texture2D" uid="uid://bltjfnyxwt1dy" path="res://assets/ability_icon/create_water_icon.png" id="10_icon"]
+[ext_resource type="Script" uid="uid://bjatij1rn26yg" path="res://systems/ability_system/ability_timing.gd" id="11_timing"]
+[ext_resource type="Script" uid="uid://ddgwd7w0n6s0h" path="res://systems/ability_system/vfx_effect.gd" id="12_vfx"]
+[ext_resource type="Script" uid="uid://dbfn018d5k2hh" path="res://systems/ability_system/vfx_step.gd" id="13_step"]
+[ext_resource type="Script" uid="uid://dcgjthqwkn30" path="res://systems/ability_system/spawn_particle_step.gd" id="14_particle"]
+[ext_resource type="Script" uid="uid://cxw1fgu62vv5i" path="res://systems/ability_system/delay_step.gd" id="15_delay"]
+[ext_resource type="Script" uid="uid://bkpdhvqqgfc8o" path="res://systems/ability_system/impact_signal_step.gd" id="16_impact"]
+[ext_resource type="PackedScene" path="res://scenes/vfx/water_orb/water_orb.tscn" id="17_orb"]
+
+[sub_resource type="Resource" id="Resource_damage"]
+script = ExtResource("3_damage")
+dice_count = 2
+dice_sides = 6
+dice_bonus = 0
+wound_type = 0
+armor_divisor = 1.0
+affects_hostiles = true
+affects_allies = true
+
+[sub_resource type="Resource" id="Resource_prone"]
+script = ExtResource("4_status")
+status = ExtResource("5_prone")
+affects_hostiles = true
+affects_allies = true
+
+[sub_resource type="Resource" id="Resource_spawn"]
+script = ExtResource("6_spawn")
+surface = ExtResource("7_water")
+front_seconds = 0.0
+radius = 0.0
+
+[sub_resource type="Resource" id="Resource_shove"]
+script = ExtResource("8_shove")
+
+[sub_resource type="Resource" id="Resource_area"]
+script = ExtResource("9_area")
+max_range = 15.0
+radius = 3.0
+requires_line_of_sight = true
+los_obstruction_mask = 1
+
+[sub_resource type="Resource" id="Resource_timing"]
+script = ExtResource("11_timing")
+waits_for_impact = true
+impact_timeout = 3.0
+
+[sub_resource type="Resource" id="Resource_orb"]
+script = ExtResource("14_particle")
+scene = ExtResource("17_orb")
+at = 1
+force_one_shot = false
+fallback_lifetime = 9.0
+scale_to_ability_radius = false
+
+[sub_resource type="Resource" id="Resource_delay"]
+script = ExtResource("15_delay")
+duration = 1.4836
+
+[sub_resource type="Resource" id="Resource_impact"]
+script = ExtResource("16_impact")
+
+[sub_resource type="Resource" id="Resource_cast_vfx"]
+script = ExtResource("12_vfx")
+steps = Array[ExtResource("13_step")]([SubResource("Resource_orb"), SubResource("Resource_delay"), SubResource("Resource_impact")])
+
+[resource]
+script = ExtResource("2_ability")
+ability_name = "Water Orb"
+icon = ExtResource("10_icon")
+icon_color = Color(0.45, 0.65, 0.9, 1)
+category = 1
+targeting = SubResource("Resource_area")
+effects = Array[ExtResource("1_effect")]([SubResource("Resource_damage"), SubResource("Resource_prone"), SubResource("Resource_spawn"), SubResource("Resource_shove")])
+element = 3
+requires_to_hit = false
+uses_attack_action = true
+timing = SubResource("Resource_timing")
+cast_vfx = SubResource("Resource_cast_vfx")
+motion = &"cast"
+plays_cast_animation = true
