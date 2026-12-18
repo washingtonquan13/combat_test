@@ -39,7 +39,6 @@ const ARC_INNER_SHADER := preload("res://tools/water_lab/hydrosphere/construct/h
 const FOGWALL_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_fogwall.gdshader")
 const SURGE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_surge.gdshader")
 const CAUSTIC_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_caustic.gdshader")
-const CAUSTIC_SHADE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_caustic_shade.gdshader")
 const ARC_GLOW := Color(0.62, 0.48, 1.0)
 const ARC_CORE := Color(0.95, 0.92, 1.0)
 
@@ -77,11 +76,6 @@ var _puddle: MeshInstance3D
 var _puddle_mat: ShaderMaterial
 var _caustic: MeshInstance3D
 var _caustic_mat: ShaderMaterial
-var _shade: MeshInstance3D
-var _shade_mat: ShaderMaterial
-var _sun_dir := Vector3(0.4, -0.75, 0.5)
-var _sun_next := 0.0
-const CAUSTIC_LEAN := 0.3
 var _crawl: Node3D
 var _crawl_strength := 0.0
 var _hits: Array = []            # [Vector4(dir*amp, age)] for the shader
@@ -315,18 +309,6 @@ func _build() -> void:
 	_caustic.sorting_offset = -1.0
 	add_child(_caustic)
 	_caustic.global_position = _ground + Vector3.UP * 0.014
-	# dim footprint around the focus (multiplies the floor)
-	_shade = MeshInstance3D.new()
-	_shade.mesh = cp
-	_shade_mat = ShaderMaterial.new()
-	_shade_mat.shader = CAUSTIC_SHADE_SHADER
-	_shade_mat.set_shader_parameter("seed", _seed)
-	_shade_mat.set_shader_parameter("strength", 0.0)
-	_shade.material_override = _shade_mat
-	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_shade.sorting_offset = -2.0
-	add_child(_shade)
-	_shade.global_position = _ground + Vector3.UP * 0.012
 
 	# charge skittering over the wet patch after a lightning hit
 	_crawl = Crawl.new()
@@ -494,39 +476,9 @@ func _update(delta: float) -> void:
 
 func _update_caustic(t: float, strength: float) -> void:
 	_caustic.visible = strength > 0.001
-	_shade.visible = _caustic.visible
-	if t >= _sun_next:  # the scene's sun may be added or turned after summon
-		_sun_next = t + 1.0
-		_sun_dir = _find_sun_dir()
-	# where the ray through the globe centre meets the ground
-	var h := _globe_pos.y - _ground.y
-	var d := _sun_dir
-	# pulled most of the way back under the globe so the camera can see it
-	# (the true landing point usually hides behind the orb)
-	var land := _globe_pos + d * (h / maxf(-d.y, 0.2)) * CAUSTIC_LEAN
-	var axis := Vector2(d.x, d.z)
-	axis = axis.normalized() if axis.length() > 0.01 else Vector2(1, 0)
-	var stretch := lerpf(1.0, 1.0 / maxf(-d.y, 0.3), 0.5)
-	for m: ShaderMaterial in [_caustic_mat, _shade_mat]:
-		m.set_shader_parameter("strength", strength)
-		m.set_shader_parameter("time", t)
-		m.set_shader_parameter("light_axis", axis)
-		m.set_shader_parameter("stretch", stretch)
-		m.set_shader_parameter("radius", RADIUS)
-	_caustic.global_position = Vector3(land.x, _ground.y + 0.014, land.z)
-	_shade.global_position = Vector3(land.x, _ground.y + 0.012, land.z)
-
-
-# direction the strongest shadow-casting sun travels (falls back to a default)
-func _find_sun_dir() -> Vector3:
-	var best: DirectionalLight3D = null
-	for n in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
-		var l := n as DirectionalLight3D
-		if l.visible and l.shadow_enabled and (best == null or l.light_energy > best.light_energy):
-			best = l
-	if best == null:
-		return _sun_dir
-	return -best.global_transform.basis.z.normalized()
+	_caustic.global_position = Vector3(_globe_pos.x, _ground.y + 0.014, _globe_pos.z)
+	_caustic_mat.set_shader_parameter("strength", strength)
+	_caustic_mat.set_shader_parameter("time", t)
 
 
 func _update_reactions(t: float, delta: float, grow: float) -> void:
