@@ -22,6 +22,8 @@
 | Slipped | inline `data/abilities/grease.tres:25` (`Resource_efyr5`), also the Grease surface's status (`grease.tres:44`) | Incapacitate, Prone |
 | Invisible | `data/statuses/invisible.tres` (maintained, group `invisible` rank 1) | Invisible (`ends_on_action` false), OutgoingAttackModifier +4, FpDrain 3 FP every 60 s |
 | Hydrosphere | `data/statuses/hydrosphere.tres` (on the caster, maintained, curable=false) | EndSummonedObject (dismisses the globe when it comes off; takes itself off on load), FpDrain 2 FP every 60 s |
+| Chilled | `data/statuses/chilled.tres` (2 turns, HT resists; from the Hydrosphere frost wave) | StatModifier Move x0.5 |
+| Wet | `data/statuses/wet.tres` (3 turns, not resisted; from the Hydrosphere water pulse) | none: a placeholder until its rules are decided |
 Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .tres references them). `StatModifierBehavior` is also reused by 7 items in `data/items/`.
 
 ## State it owns (source of truth)

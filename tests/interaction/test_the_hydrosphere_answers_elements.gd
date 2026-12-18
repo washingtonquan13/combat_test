@@ -53,6 +53,7 @@ func run() -> void:
 		await get_tree().physics_frame
 	check("and shoves who stands round it", ally.global_position.distance_to(at) > stood.distance_to(at) + 0.5,
 		"%s -> %s" % [stood, ally.global_position])
+	check("and leaves them Wet", ally.has_status(load("res://data/statuses/wet.tres")))
 
 	SurfaceManager.spawn(water, at + Vector3(-3, 0, 0), 1.0)
 	hp = ally.get_pool(StatIds.HP)
@@ -61,6 +62,11 @@ func run() -> void:
 		"%d -> %d" % [hp, ally.get_pool(StatIds.HP)])
 	var frozen: Surface = SurfaceManager.surface_at(at + Vector3(-3, 0, 0), context)
 	check("the frost wave freezes water round it", frozen != null and frozen.resource_path.ends_with("ice.tres"), frozen.resource_path if frozen else "none")
+	var chilled: StatusEffect = load("res://data/statuses/chilled.tres")
+	var full_move: float = foe.move_per_turn()
+	foe.apply_status(chilled)
+	check_equalf("Chilled halves Move", foe.move_per_turn(), ceilf(full_move * 0.5))
+	foe.remove_status(chilled)
 
 	# The frost wave caught the ally: the foe's act starts a fight, so
 	# what follows does not wait on anyone's turn.
