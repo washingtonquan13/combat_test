@@ -12,6 +12,7 @@
 #define POEG_PRELIGHT_02_INC
 
 #include "res://tools/poe_lib/poe_nodes_shared.gdshaderinc"
+#include "res://tools/poe_lib/poe_water.gdshaderinc"
 
 // ---------------------------------------------------------------- new nodes
 
@@ -225,11 +226,41 @@ void poeg_softalphaparticle_prelight(vec3 world_pos, vec3 view_pos, inout vec4 a
 // @status  unverified-partial
 void poeg_uvwater(inout vec4 albedo, inout float glossiness, inout vec3 specular_color,
 		vec4 water_uv_color_open, float wind_intensity, float freq_mult, float caustics_mult, float time_mult) {
-	// TODO(port): the real graph calls the whole procedural UV water renderer (renderer/water.ffx:
-	// wind waves, caustics, refraction). That is a separate shader family; this stand-in applies only the
-	// open-water colour, near-mirror glossiness and zero specular colour, and ignores the wind/freq/caustics/time params.
-	albedo = vec4(water_uv_color_open.rgb, max(albedo.a, 1.0 - water_uv_color_open.a));
-	glossiness = 0.98;
+	// Real graph (legacy uvwater path in renderer/water.ffx):
+	//   state  = GetTotalWaveSurfaceUV(uv, world_pos, tangent, binormal, normal, camera, time, freq_mult, time_mult, props)
+	//   albedo = BuildWaterRefraction(state, gbuffer_depth, 1e3, props)
+	// -> poe_water_surface_uv + poe_water_build_refraction. Those need engine data this slot signature does not
+	// carry: mesh UV/TBN/world position + time (surface_tex wind waves, uses freq_mult/time_mult), and the
+	// screen/depth textures, projection/view matrices, camera and lighting (refraction, SSR, caustics_mult).
+	// See tools/poe_lib/lab_graphs/poe_water.gdshader for the full path. Here only the parts computable from
+	// the material params run: the props, the medium colour and the foam-free surface data. freq_mult,
+	// time_mult and caustics_mult stay unused (they only feed the engine-data paths above).
+	// unverified-partial: needs uv, TBN, world pos, time, screen/depth textures, matrices, lighting.
+	PoeWaterProps props = poe_water_init_props(water_uv_color_open, wind_intensity, caustics_mult, 1.33, 0.1, 1.0, 0.0);
+	PoeWaterGlobals g;
+	g.water_color_terrain = water_uv_color_open; // unverified-partial: pass uniform; unused at ground_water_ratio 0
+	g.wind_direction = vec2(1.0, 0.0);
+	g.wind_speed = 1.0;
+	g.directionness = 0.0;
+	g.swell_intensity = 0.0;
+	g.swell_height = 0.0;
+	g.swell_angle = 0.0;
+	g.swell_period = 1.0;
+	g.flow_intensity = 0.0;
+	g.flow_foam = 0.0;
+	g.sum_longitude = 1.0;
+	g.shoreline_aabb = vec4(0.0, 0.0, 1.0, 1.0);
+	g.flowmap_aabb = vec4(0.0, 0.0, 1.0, 1.0);
+	g.subsurface_scattering = 0.0; // unverified-partial: pass uniform
+	g.debug = false;
+	// flat surface: curvature 0, open water (ground_water_ratio 0), no foam
+	PoeWaterMediumColor med = poe_water_medium_color(0.0, 0.0, props, g);
+	PoeWaterSurfaceData surf = poe_water_surface_data(med, vec4(0.0), props);
+	// The water's absorbed colour (what refraction fades towards with depth) is the subsurface term of the
+	// medium colour; with no engine lighting it stands in for the lit absorb colour.
+	albedo = vec4(surf.subsurface, max(albedo.a, 1.0 - water_uv_color_open.a));
+	glossiness = surf.glossiness;
+	// PoE's reflection is the Fresnel term inside BuildWaterRefraction, not the specular slot.
 	specular_color = vec3(0.0);
 }
 
