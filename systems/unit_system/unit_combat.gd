@@ -666,11 +666,12 @@ func _apply_effects(action: AbilityAction, hit: int = -1) -> Dictionary:
 	var total_damage: int = 0
 	var effects: Array = action.ability.effects
 	# Not a ternary: its `[]` would be an untyped Array, refused here.
-	var burning: Array[Breakable] = []
+	var reached: Array[Breakable] = []
+	var element: Surface.Element = action.ability.element
 	if hit <= 0:
-		burning = _fire_reaches(action)
-	for prop in burning:
-		prop.heat(_owner)
+		reached = _element_reaches(action)
+	for prop in reached:
+		prop.element_reaching(element, _owner)
 	for i in effects.size():
 		var plan: Dictionary = action.plans[i]
 		if hit >= 0 and effects[i] is GearDamageEffect:
@@ -684,19 +685,21 @@ func _apply_effects(action: AbilityAction, hit: int = -1) -> Dictionary:
 			total_damage += effect_result["damage"]
 	if hit <= 0:
 		_touch_ground(action)
-	for prop in burning:
+	for prop in reached:
 		if is_instance_valid(prop):
-			prop.ignite(_owner)
+			prop.element_reached(element, _owner)
 	return {"effects": effect_results, "damage": total_damage}
 
 
-## The props a fire attack that landed reaches: the one it struck, or
-## those its area caught. Heated before its damage, so one it breaks goes
-## off; one left standing with an explosion is set off after (Breakable).
-func _fire_reaches(action: AbilityAction) -> Array[Breakable]:
+## The props an attack of an element that landed reaches: the one it
+## struck, or those its area caught. Told before its damage
+## (Breakable.element_reaching: fire heats, so one it breaks goes off; an
+## absorbed element does no harm) and after (element_reached: an explosive
+## one left standing is set off, a Hydrosphere answers with its wave).
+func _element_reaches(action: AbilityAction) -> Array[Breakable]:
 	var found: Array[Breakable] = []
 	# Read at impact: the caster may have left the tree during the flight.
-	if action.ability.element != Surface.Element.FIRE or not _owner.is_inside_tree():
+	if action.ability.element == Surface.Element.NONE or not _owner.is_inside_tree():
 		return found
 	var target = action.target
 	if typeof(target) == TYPE_OBJECT and not is_instance_valid(target):
@@ -716,23 +719,13 @@ func _fire_reaches(action: AbilityAction) -> Array[Breakable]:
 ## fire under it).
 func _touch_ground(action: AbilityAction) -> void:
 	var ability: Ability = action.ability
-	if ability.element == Surface.Element.NONE:
+	if ability.element == Surface.Element.NONE or AbilityRunner.lays_own_element(ability):
 		return
-	for effect in ability.effects:
-		if effect is SpawnSurfaceEffect and _lays_element(effect.surface, ability.element):
-			return
 	var target = action.target
 	if typeof(target) == TYPE_OBJECT and not is_instance_valid(target):
 		return
 	SurfaceManager.touch(ability.element, ability, _owner, target)
 
-
-func _lays_element(surface: Surface, element: Surface.Element) -> bool:
-	while surface:
-		if surface.element == element:
-			return true
-		surface = surface.leaves_behind
-	return false
 
 ## Two _apply_effects results as one: damage summed, per effect too.
 static func _merged_effects(a: Dictionary, b: Dictionary) -> Dictionary:

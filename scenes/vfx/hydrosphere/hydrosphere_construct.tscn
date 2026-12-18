@@ -1,0 +1,34 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scenes/vfx/hydrosphere/hydrosphere_construct.gd" id="1_construct"]
+[ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_option"]
+[ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
+[ext_resource type="Script" path="res://systems/combat_system/breakable.gd" id="4_breakable"]
+[ext_resource type="Resource" path="res://data/injury_presets/diffuse.tres" id="5_diffuse"]
+[ext_resource type="Resource" path="res://data/abilities/hydrosphere/frost_wave.tres" id="6_frost"]
+[ext_resource type="Resource" path="res://data/abilities/hydrosphere/lightning_wave.tres" id="7_lightning"]
+[ext_resource type="Resource" path="res://data/abilities/hydrosphere/water_pulse.tres" id="8_water"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_globe"]
+radius = 1.1
+
+[node name="Hydrosphere" type="StaticBody3D"]
+script = ExtResource("1_construct")
+frost_wave = ExtResource("6_frost")
+lightning_wave = ExtResource("7_lightning")
+water_wave = ExtResource("8_water")
+interactions = Array[ExtResource("2_option")]([ExtResource("3_examine")])
+see_through = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+shape = SubResource("SphereShape3D_globe")
+
+[node name="Breakable" type="Node3D" parent="."]
+script = ExtResource("4_breakable")
+display_name = "Hydrosphere"
+max_hp = 15
+dr = 0
+injury_preset = ExtResource("5_diffuse")
+absorbs = Array[int]([3])
+leaves_debris = false

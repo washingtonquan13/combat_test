@@ -5,7 +5,7 @@ extends Node3D
 ## TIMELINE: summon 0, frost hit 2.0, lightning 4.0, water 6.0, all three at
 ## 8.0, dismiss 10.5; loops every CYCLE_LEN.
 
-const Hydro := preload("res://tools/water_lab/hydrosphere/construct/hydrosphere.gd")
+const Hydro := preload("res://scenes/vfx/hydrosphere/hydrosphere.gd")
 const STONE := preload("res://tools/water_lab/hydrosphere/construct/hc_stone.gdshader")
 const G := Vector3(5.5, 0.0, 0.0)          # construct's ground point
 const PILLAR_POS := Vector3(9.5, 1.5, 0.0)
@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 
 ## Fires EVENTS on accumulated delta. Add it under the stage.
 class Director extends Node:
-	const H := preload("res://tools/water_lab/hydrosphere/construct/hydrosphere.gd")
+	const H := preload("res://scenes/vfx/hydrosphere/hydrosphere.gd")
 	var t := 0.0
 	var next := 0
 	var h: Node3D

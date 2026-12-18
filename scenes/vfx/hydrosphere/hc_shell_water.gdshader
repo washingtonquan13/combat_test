@@ -4,7 +4,7 @@ shader_type spatial;
 // blue tint, a thin bright edge, flecked with spray-white where noise peaks.
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
-#include "res://tools/water_lab/hydrosphere/construct/hc_common.gdshaderinc"
+#include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;

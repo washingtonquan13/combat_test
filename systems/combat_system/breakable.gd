@@ -39,6 +39,15 @@ extends Node3D
 ## What hurts it: single-target attacks (UnitCombat.use_ability), area
 ## spells (AbilityTargeting.breakables_caught), and ground surfaces each
 ## round (SurfaceManager._burn_breakables).
+##
+## Elements: a unit's attack of an element (Ability.element) that lands on
+## it calls element_reaching before its damage and element_reached after
+## (UnitCombat._apply_effects). Fire heats and ignites it (above); any
+## element in `absorbs` does it no harm (a Hydrosphere drinks water); and
+## element_hit tells the prop, for one that answers a hit (a Hydrosphere's
+## wave). Only a unit's attack: a blast or a wave run with nobody casting
+## it (AbilityRunner) reaches no element hook, so two constructs never
+## set each other off in a loop.
 
 const UNLIVING: InjuryPreset = preload("res://data/injury_presets/unliving.tres")
 ## The right-click Attack its prop offers. Loaded, not preloaded: its
@@ -55,6 +64,8 @@ const FUSE_SECONDS: float = 0.35
 
 signal damaged(amount: int)
 signal broken
+## A unit's attack of element landed on it and it is still standing.
+signal element_hit(element: Surface.Element, by: Unit)
 
 @export var display_name: String = "Crate"
 ## In lb. 0 takes the prop's own (MovableProp.weight_lb).
@@ -76,6 +87,10 @@ signal broken
 ## An Ability with an AreaTargeting, run by AbilityRunner: only effects
 ## that need no caster do anything.
 @export var explosion: Ability
+## Elements whose attacks do it no harm: their damage is swallowed.
+@export var absorbs: Array[Surface.Element] = []
+## Off for a prop that is not a solid thing (a Hydrosphere): no chunks.
+@export var leaves_debris: bool = true
 
 var hp: int = 0
 ## Who set it off, if anyone can be named: see the header.
@@ -89,6 +104,8 @@ var _heated: bool = false
 ## nothing until then.
 var _fused: bool = false
 var _last_box: AABB
+## An attack of an absorbed element is landing (element_reaching).
+var _absorbing: bool = false
 
 
 func _ready() -> void:
@@ -177,6 +194,9 @@ func multiplier(wound_type: DamageResolver.WoundType) -> float:
 func take_damage(amount: int, _critical: bool = false) -> void:
 	if not is_alive() or amount <= 0 or _fused:
 		return
+	if _absorbing:
+		SystemLog.print("%s absorbs the hit." % display_name)
+		return
 	hp -= amount
 	damaged.emit(amount)
 	SystemLog.print("%s takes %d damage (%d/%d HP)." % [display_name, amount, maxi(hp, 0), full_hp()])
@@ -208,6 +228,26 @@ func ignite(by: Unit = null) -> void:
 	_heated = true
 	_blame(by)
 	break_apart()
+
+
+## A unit's attack of element is about to land on it (UnitCombat):
+## before its damage, so an absorbed element does none and fire's break
+## is a blast.
+func element_reaching(element: Surface.Element, by: Unit = null) -> void:
+	_absorbing = absorbs.has(element)
+	if element == Surface.Element.FIRE:
+		heat(by)
+
+
+## The same attack has landed: fire sets off an explosive one still
+## standing; a prop still standing hears element_hit.
+func element_reached(element: Surface.Element, by: Unit = null) -> void:
+	_absorbing = false
+	if not is_alive():
+		return
+	element_hit.emit(element, by if is_instance_valid(by) else null)
+	if element == Surface.Element.FIRE:
+		ignite(by)
 
 
 ## A blast has reached it (AbilityRunner): one with an explosion goes off
@@ -313,7 +353,8 @@ func break_apart() -> void:
 	elif spill and p:
 		SurfaceManager.spawn(spill, ground_point(), spill_radius, p)
 	if parent:
-		_spawn_debris(parent, was)
+		if leaves_debris:
+			_spawn_debris(parent, was)
 		_drop_contents(parent, was)
 	if p:
 		# Out of the tree first, so the re-bake no longer sees it.

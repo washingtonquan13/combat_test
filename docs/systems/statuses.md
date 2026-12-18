@@ -21,6 +21,7 @@
 | Burning | inline `data/abilities/explosive_fireball.tres:108` (`Resource_inwvo`) | DamageOverTime |
 | Slipped | inline `data/abilities/grease.tres:25` (`Resource_efyr5`), also the Grease surface's status (`grease.tres:44`) | Incapacitate, Prone |
 | Invisible | `data/statuses/invisible.tres` (maintained, group `invisible` rank 1) | Invisible (`ends_on_action` false), OutgoingAttackModifier +4, FpDrain 3 FP every 60 s |
+| Hydrosphere | `data/statuses/hydrosphere.tres` (on the caster, maintained, curable=false) | EndSummonedObject (dismisses the globe when it comes off; takes itself off on load), FpDrain 2 FP every 60 s |
 Unused behaviors: `HealOverTimeBehavior`, `IncomingAttackModifierBehavior` (no .tres references them). `StatModifierBehavior` is also reused by 7 items in `data/items/`.
 
 ## State it owns (source of truth)
@@ -79,6 +80,7 @@ A status with `FpDrainBehavior` is maintained: it has no countdown (`on_apply` s
 | Fog Cloud | Fog Cloud cloud | 5 FP | minute | Fog: Area, base 2, half to maintain, x 5 yd |
 | Wall of Fire | Wall of Fire wall | 1 FP | minute | none in GURPS Magic; 1 FP a minute default |
 | Wall of Water | Wall of Water wall | 1 FP | minute | none in GURPS Magic; 1 FP a minute default |
+| Hydrosphere | Hydrosphere (hydrosphere.tres, on the caster) | 2 FP | minute | Shape Water / Create Water flavour: 3 to cast, 2 to maintain, 1 minute (no exact GURPS spell) |
 
 - Not maintained, on purpose: Bless, Weaken, Web, Grease, Sleep Dart and every instant spell. Cling is not a spell: it is the Clinging advantage's toggle (`cling.tres`, `while_on` via `add_permanent`, no caster), already ended from the hotbar, so it has no upkeep.
 

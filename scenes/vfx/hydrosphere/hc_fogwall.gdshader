@@ -6,7 +6,7 @@ shader_type spatial;
 // into wisps with gaps, so it never reads as a clean circle.
 render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
 
-#include "res://tools/water_lab/hydrosphere/construct/hc_common.gdshaderinc"
+#include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float front = 1.0;       // metres from the node origin

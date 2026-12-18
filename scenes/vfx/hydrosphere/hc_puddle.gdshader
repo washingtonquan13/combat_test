@@ -4,7 +4,7 @@ shader_type spatial;
 // points. `radius` sizes it, `cover` fades it, `rain` scales ripple rate.
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
-#include "res://tools/water_lab/hydrosphere/construct/hc_common.gdshaderinc"
+#include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
 
 uniform vec3 center = vec3(0.0);
 uniform float radius = 1.2;

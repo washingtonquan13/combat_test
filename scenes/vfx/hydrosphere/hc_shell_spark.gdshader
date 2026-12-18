@@ -3,7 +3,7 @@ shader_type spatial;
 // Additive electric rim, torn into streaks, fading with `strength`.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
-#include "res://tools/water_lab/hydrosphere/construct/hc_common.gdshaderinc"
+#include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
 
 uniform float strength = 1.0;
 uniform float time = 0.0;

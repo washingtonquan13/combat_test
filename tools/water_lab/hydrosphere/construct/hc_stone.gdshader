@@ -2,7 +2,7 @@ shader_type spatial;
 // LAB ONLY: procedural flagstones so refraction has something to bend.
 render_mode diffuse_burley, specular_schlick_ggx;
 
-#include "res://tools/water_lab/hydrosphere/construct/hc_common.gdshaderinc"
+#include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
 
 uniform vec3 base_col : source_color = vec3(0.36, 0.33, 0.29);
 uniform float tile = 0.9;

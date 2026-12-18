@@ -194,14 +194,17 @@ func spawn_cone(surface: Surface, cone: ConeShape, caster: Node = null, front_se
 ## single-target attack aimed at the ground, the spot it struck. Nothing of the
 ## element is left behind, so a reaction that would only let it TAKE the
 ## cells does nothing.
-func touch(element: Surface.Element, ability: Ability, attacker: Unit, target) -> void:
+## `source` is where it came from when nobody cast it (AbilityRunner: a
+## blast, a Hydrosphere's wave): its world is the one touched.
+func touch(element: Surface.Element, ability: Ability, attacker: Unit, target, source: Node3D = null) -> void:
 	if element == Surface.Element.NONE:
 		return
 	# A prop struck: the floor under it, as a shot at the ground would.
 	if target is Breakable:
 		target = target.ground_point()
-	var context: WorldContext = WorldManager.context_for(attacker) if attacker else WorldManager.context()
-	var parent: Node = _parent_for(context, attacker)
+	var from: Node = attacker if attacker else source
+	var context: WorldContext = WorldManager.context_for(from) if from else WorldManager.context()
+	var parent: Node = _parent_for(context, from)
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
 	# The air first, so a cloud the ground gives off now (steam off water
 	# under fire) isn't touched by the same attack.

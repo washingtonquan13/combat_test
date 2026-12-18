@@ -1,8 +1,10 @@
 extends Node3D
-## LAB ONLY (visual, no gameplay): the Hydrosphere water construct. Original
-## effect. A globe of water gathers over a ground point and hovers there,
-## churning, until dismissed. Every time it is hit by an elemental ability it
-## flinches and answers with a wave out to WAVE_R metres:
+## The Hydrosphere water construct's LOOK (no gameplay here: the ability's
+## rules live in HydrosphereConstruct, which owns one of these and drives it).
+## Original effect; tuned in tools/water_lab/hydrosphere/construct (the lab).
+## A globe of water gathers over a ground point and hovers there, churning,
+## until dismissed. Every time it is hit by an elemental ability it flinches
+## and answers with a wave out to WAVE_R metres:
 ##   hit_frost(dir)      cold rime on the skin, then a FROST WAVE: bright icy
 ##                       shock line + hoarfrost over the ground, a cold shock
 ##                       band at globe height, rolling cold mist, glitter
@@ -22,23 +24,23 @@ extends Node3D
 ## Lightning arcs use the project's lightning_arcs.gd (and electric_crawl.gd
 ## on the puddle); the water look is copied from tools/water_lab/water_bolt.
 
-const DIR := "res://tools/water_lab/hydrosphere/construct/"
+const DIR := "res://scenes/vfx/hydrosphere/"
 const Arcs := preload("res://scenes/vfx/lightning/lightning_arcs.gd")
 const Crawl := preload("res://scenes/vfx/lightning/electric_crawl.gd")
 const FLIPBOOK: Texture2D = preload("res://assets/vfx/lightning/lightning_flipbook.png")
-const GLOBE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_globe.gdshader")
-const DROP_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_drop.gdshader")
-const SHEET_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_sheet.gdshader")
-const CONVERGE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_converge.gdshader")
-const GROUND_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_ground.gdshader")
-const PUDDLE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_puddle.gdshader")
-const SPRITE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_sprite.gdshader")
-const SHELL_SPARK_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_shell_spark.gdshader")
-const SHELL_WATER_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_shell_water.gdshader")
-const ARC_INNER_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_arc_inner.gdshader")
-const FOGWALL_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_fogwall.gdshader")
-const SURGE_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_surge.gdshader")
-const CAUSTIC_SHADER := preload("res://tools/water_lab/hydrosphere/construct/hc_caustic.gdshader")
+const GLOBE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_globe.gdshader")
+const DROP_SHADER := preload("res://scenes/vfx/hydrosphere/hc_drop.gdshader")
+const SHEET_SHADER := preload("res://scenes/vfx/hydrosphere/hc_sheet.gdshader")
+const CONVERGE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_converge.gdshader")
+const GROUND_SHADER := preload("res://scenes/vfx/hydrosphere/hc_ground.gdshader")
+const PUDDLE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_puddle.gdshader")
+const SPRITE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_sprite.gdshader")
+const SHELL_SPARK_SHADER := preload("res://scenes/vfx/hydrosphere/hc_shell_spark.gdshader")
+const SHELL_WATER_SHADER := preload("res://scenes/vfx/hydrosphere/hc_shell_water.gdshader")
+const ARC_INNER_SHADER := preload("res://scenes/vfx/hydrosphere/hc_arc_inner.gdshader")
+const FOGWALL_SHADER := preload("res://scenes/vfx/hydrosphere/hc_fogwall.gdshader")
+const SURGE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_surge.gdshader")
+const CAUSTIC_SHADER := preload("res://scenes/vfx/hydrosphere/hc_caustic.gdshader")
 const ARC_GLOW := Color(0.62, 0.48, 1.0)
 const ARC_CORE := Color(0.95, 0.92, 1.0)
 
@@ -984,7 +986,7 @@ class Sheet extends Node:
 ## FROST WAVE: icy shock line and hoarfrost along the ground, a cold shock
 ## band at globe height, rolling cold mist and glitter, a cold flash.
 class FrostWave extends Node3D:
-	const H := preload("res://tools/water_lab/hydrosphere/construct/hydrosphere.gd")
+	const H := preload("res://scenes/vfx/hydrosphere/hydrosphere.gd")
 	const DELAY := 0.06
 	const TRAVEL := 0.85
 	const MELT_AT := 1.3
@@ -1062,7 +1064,7 @@ class FrostWave extends Node3D:
 ## LIGHTNING WAVE: a flash at the globe, leader arcs down to the ground, a
 ## ring of arcs crawling out over the ground, a spherical shell pulse.
 class SparkWave extends Node3D:
-	const H := preload("res://tools/water_lab/hydrosphere/construct/hydrosphere.gd")
+	const H := preload("res://scenes/vfx/hydrosphere/hydrosphere.gd")
 	const Arcs := preload("res://scenes/vfx/lightning/lightning_arcs.gd")
 	const DELAY := 0.1
 	const TRAVEL := 0.55
@@ -1226,7 +1228,7 @@ class SparkWave extends Node3D:
 ## WATER PULSE: the gulped water fired back out as a low surging ring wave
 ## with spray off its crest, a refracting shell at globe height, wet ground.
 class WaterPulse extends Node3D:
-	const H := preload("res://tools/water_lab/hydrosphere/construct/hydrosphere.gd")
+	const H := preload("res://scenes/vfx/hydrosphere/hydrosphere.gd")
 	const DELAY := 0.3          # the gulp; fires as the globe contracts
 	const GROW := 0.2           # inner crown spread time
 	const TRAVEL := 0.85        # surge wall reaches WAVE_R

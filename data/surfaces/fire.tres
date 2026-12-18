@@ -1,9 +1,17 @@
-[gd_resource type="Resource" script_class="Surface" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="Surface" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://systems/surface_system/surface.gd" id="1_surface"]
 [ext_resource type="Resource" uid="uid://cbjshhpmy5ovp" path="res://data/statuses/burning.tres" id="2_burning"]
 [ext_resource type="PackedScene" path="res://systems/surface_system/fire_ground.tscn" id="3_look"]
 [ext_resource type="Script" path="res://systems/ability_system/status_effect.gd" id="90_status_effect"]
+[ext_resource type="Script" uid="uid://cog6samh014mo" path="res://systems/surface_system/surface_reaction.gd" id="4_reaction"]
+
+[sub_resource type="Resource" id="Resource_doused"]
+script = ExtResource("4_reaction")
+element = 3
+outcome = 1
+becomes = "res://data/surfaces/water.tres"
+spreads = false
 
 [resource]
 script = ExtResource("1_surface")
@@ -12,4 +20,5 @@ duration_rounds = 2
 shape = 0
 status_effects = Array[ExtResource("90_status_effect")]([ExtResource("2_burning")])
 element = 1
+reactions = Array[ExtResource("4_reaction")]([SubResource("Resource_doused")])
 ambient_scene = ExtResource("3_look")

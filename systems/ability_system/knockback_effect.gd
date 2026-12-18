@@ -18,6 +18,10 @@ extends AbilityEffect
 ## Doesn't touch anyone's move_remaining: being shoved isn't the target's
 ## own movement. Area3D overlaps (Grease and the like) still fire, since
 ## the physics engine sees the shape move whatever moved it.
+##
+## With nobody casting it (AbilityRunner, an AreaTargeting: a Hydrosphere's
+## water pulse) it shoves everyone in the area straight out from the
+## middle, the fixed `distance` (there is no ST to read).
 
 @export var distance_from_strength: bool = true
 ## See ArcFlight.StrengthRule.
@@ -52,14 +56,18 @@ func apply(attacker: Unit, target, _ability: Ability, _is_critical: bool) -> Dic
 ## the same spot (no direction to push). A wall on the way stops it short
 ## (_stop_short).
 func landing_point(attacker: Unit, target: Unit):
-	var from: Vector3 = attacker.global_position
+	return landing_from(attacker.global_position, target, push_distance(attacker))
+
+
+## Where target would land shoved `push` metres straight away from `from`.
+func landing_from(from: Vector3, target: Unit, push: float):
 	var to: Vector3 = target.global_position
 	var offset: Vector3 = to - from
 	offset.y = 0.0
 	if offset.length() < 0.001:
 		return null
 	var direction: Vector3 = offset.normalized()
-	var landing: Vector3 = _land(target, to + direction * push_distance(attacker))
+	var landing: Vector3 = _land(target, to + direction * push)
 	var clear: float = ArcFlight.clear_fraction(target, to, landing, arc_height)
 	if clear >= 1.0:
 		return landing
@@ -93,6 +101,25 @@ func _land(target: Unit, point: Vector3) -> Vector3:
 	var clearance: float = target.radius + target.avoidance_margin
 	var snap: Dictionary = NavigationGrid.nearest_valid_point(tree, point, clearance, false, target)
 	return snap.point if snap.found else to
+
+
+## Nobody cast it: everyone in the area, out from point (see the header).
+func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
+	var targeting := ability.targeting as AreaTargeting
+	if targeting == null:
+		return {}
+	var shoved: Array[Unit] = []
+	for unit in targeting.units_around(source, point):
+		var destination = landing_from(point, unit, distance)
+		if destination == null or unit.global_position.distance_to(destination) <= 0.001:
+			continue
+		ArcFlight.fly(unit, destination, arc_height)
+		shoved.append(unit)
+	return {"shoved": shoved}
+
+
+func can_apply_from() -> bool:
+	return true
 
 
 func describe() -> String:

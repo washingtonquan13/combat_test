@@ -11,7 +11,7 @@ shader_type spatial;
 //   3 SPARK GROUND  faint electric blue glow band under the lightning ring
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
-#include "res://tools/water_lab/hydrosphere/construct/hc_common.gdshaderinc"
+#include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
 
 uniform int mode = 0;
 uniform vec3 center = vec3(0.0);

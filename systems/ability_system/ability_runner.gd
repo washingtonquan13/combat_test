@@ -21,6 +21,11 @@ extends RefCounted
 ## - a fire ability lights the fuse of every explosive prop it reaches
 ##   (Breakable.light_fuse) in `by`'s name, so a row of barrels is all
 ##   the act of whoever set off the first.
+##
+## The ground: an area ability of an element touches what lies in its
+## radius (SurfaceManager.touch) as a unit's would (UnitCombat._touch_ground)
+## - a Hydrosphere's frost wave freezes the water round it - unless it lays
+## a surface of that element itself (lays_own_element: the barrel's fire).
 
 ## Runs `ability` at `point`. `source` is the thing it comes from, in the
 ## tree: its world is the one reached, and it is not caught itself.
@@ -53,7 +58,25 @@ static func run_at(ability: Ability, source: Node3D, point: Vector3, by: Unit = 
 		for entry in result.get("affected", []):
 			if is_instance_valid(entry.unit) and entry.has("damage"):
 				SystemLog.print("%s hits %s for %d." % [label, LogFormat.unit_name(entry.unit), entry.damage])
+	if area and ability.element != Surface.Element.NONE and not lays_own_element(ability) \
+			and source.is_inside_tree():
+		SurfaceManager.touch(ability.element, ability, null, point, source)
 	return results
+
+
+## Whether ability lays a surface of its own element - directly, or as
+## what its surface leaves behind (Wall of Fire's wall lays fire under
+## it) - whose landing already reacts with the ground, so touching it
+## again would be twice.
+static func lays_own_element(ability: Ability) -> bool:
+	for effect in ability.effects:
+		if effect is SpawnSurfaceEffect:
+			var surface: Surface = effect.surface
+			while surface:
+				if surface.element == ability.element:
+					return true
+				surface = surface.leaves_behind
+	return false
 
 
 ## Whether `ability` hurts who it catches: the test for a hostile act.

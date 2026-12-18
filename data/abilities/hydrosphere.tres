@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="Ability" load_steps=9 format=3]
+
+[ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="1_ability"]
+[ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://systems/ability_system/summon_object_effect.gd" id="3_summon"]
+[ext_resource type="Script" uid="uid://drd20fn8tucu" path="res://systems/ability_system/ground_point_targeting.gd" id="4_targeting"]
+[ext_resource type="PackedScene" path="res://scenes/vfx/hydrosphere/hydrosphere_construct.tscn" id="5_scene"]
+[ext_resource type="Resource" path="res://data/statuses/hydrosphere.tres" id="6_status"]
+[ext_resource type="Texture2D" uid="uid://bltjfnyxwt1dy" path="res://assets/ability_icon/create_water_icon.png" id="7_icon"]
+
+[sub_resource type="Resource" id="Resource_summon"]
+script = ExtResource("3_summon")
+scene = ExtResource("5_scene")
+maintained_by = ExtResource("6_status")
+
+[sub_resource type="Resource" id="Resource_targeting"]
+script = ExtResource("4_targeting")
+max_range = 15.0
+navmesh_tolerance = 0.5
+validate_as_caster_flying = false
+requires_ally = false
+
+[resource]
+script = ExtResource("1_ability")
+ability_name = "Hydrosphere"
+icon = ExtResource("7_icon")
+icon_color = Color(0.4, 0.75, 0.95, 1)
+category = 1
+targeting = SubResource("Resource_targeting")
+effects = Array[ExtResource("2_effect")]([SubResource("Resource_summon")])
+requires_to_hit = false
+uses_attack_action = true
+move_cost = 0.0
+fp_cost = 3.0
+motion = &"cast"
+plays_cast_animation = true
