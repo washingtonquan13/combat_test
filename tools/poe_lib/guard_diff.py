@@ -18,6 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = ["poe_nodes.gdshaderinc", "poe_nodes_shared.gdshaderinc"]
+FUNC_START_RE = re.compile(r"^\s*(?:(?:in|out|inout|highp|mediump|lowp)\s+)*[A-Za-z_]\w*\s+(poe_\w+)\s*\(")
 FUNC_RE = re.compile(r"^\s*(?:(?:in|out|inout|highp|mediump|lowp)\s+)*[A-Za-z_]\w*\s+(poe_\w+)\s*\(([^)]*)\)\s*\{")
 
 
@@ -44,6 +45,14 @@ def scan(path):
                 stack.pop()
         else:
             m = FUNC_RE.match(ln)
+            if not m and FUNC_START_RE.match(ln) and "{" not in ln:
+                # signature split over several lines: join up to the opening brace
+                k = i
+                joined = ln
+                while k + 1 < len(lines) and "{" not in joined and k - i < 12:
+                    k += 1
+                    joined += " " + lines[k].strip()
+                m = FUNC_RE.match(joined)
             if m:
                 # collect body by brace matching
                 depth = 0
