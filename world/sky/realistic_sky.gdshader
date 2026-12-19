@@ -1,5 +1,5 @@
 // =============================================================================
-// realistic_sky.gdshader: physically based sky with volumetric clouds.
+// realistic_sky.gdshader: physically based sky with painted clouds.
 //
 // Owner doc: docs/systems/sky.md (structure, update costs, tuning, limits).
 //
@@ -7,9 +7,7 @@
 //   world/sky/sky_atmosphere.gdshaderinc  Hillaire 2020 atmosphere (LUTs baked
 //       by the SkyAtmosphereLuts node, world/sky/sky_atmosphere_luts.gd).
 //       MIT, Copyright (c) 2020 Epic Games, Inc.; notice in that file.
-//   world/sky/sky_clouds.gdshaderinc      volumetric cumulus (after Clay John's
-//       godot-volumetric-cloud-demo and Hillaire's TileableVolumeNoise). MIT;
-//       notices in that file.
+//   world/sky/sky_paint.gdshaderinc       painted cloud layers, lit live.
 // The atmosphere include must come first: the clouds call its atmo_* exports.
 //
 // Pass structure kept from the GDQuest stylized sky (MIT, Copyright (c)
@@ -19,8 +17,7 @@
 //
 // PASSES
 //   half-res (screen and cubemap): atmosphere (sky-view LUT) behind the
-//       clouds: COLOR = bg * a + rgb, a = cloud transmittance. The clouds'
-//       cubemap branch is the cheap march (cloud_cubemap_* uniforms).
+//       painted clouds: COLOR = bg * a + rgb, a = cloud transmittance.
 //   full (screen): HALF_RES_COLOR + sun disk (hidden by clouds) + night
 //       stars + dither; with sky_tod 1 also the moon disc, and the stars turn
 //       about the pole.
@@ -37,7 +34,6 @@ shader_type sky;
 render_mode use_half_res_pass;
 
 #include "res://world/sky/sky_atmosphere.gdshaderinc"
-#include "res://world/sky/sky_clouds.gdshaderinc"
 #include "res://world/sky/sky_paint.gdshaderinc"
 
 // -----------------------------------------------------------------------------
@@ -191,10 +187,6 @@ uniform sampler2D moon_albedo_map : source_color, filter_linear_mipmap, repeat_e
 // Scales the map so the near side's mean equals the old noise maria's (the
 // map's near-side mean linear luminance is 0.396; 0.82 / 0.396).
 uniform float moon_albedo_scale : hint_range(0.0, 4.0, 0.01) = 2.07;
-// Steps of the moon disc's own cloud transmittance march (0 = use the
-// half-res composite's clearance, which is faded by aerial perspective and
-// half-res; see clouds_transmittance()).
-uniform int moon_cloud_steps : hint_range(0, 48) = 16;
 // Aureole: forward scatter by haze around the moon, like the sun's, as a
 // fraction of the lit face's radiance; fades with the lit share and the
 // clouds in front.
@@ -465,11 +457,10 @@ void sky() {
 
 	if (AT_HALF_RES_PASS) {
 		// Smooth clock on screen, stepped clock in the cubemap (see the
-		// sky_cloud_clock comment in sky_clouds.gdshaderinc).
+		// sky_cloud_clock comment in sky_paint.gdshaderinc).
 		float clock = AT_CUBEMAP_PASS ? cloud_time : sky_cloud_clock;
-		vec3 eye = vec3(0.0, atmo_camera_altitude_m, 0.0);
 		vec3 bg = vec3(0.0);
-		vec4 c = vec4(0.0, 0.0, 0.0, 1.0);
+		float clear = 1.0;
 		// The clouds' moonlight: sky_tod_moon_cloud_scale overall, full in
 		// the forward-scatter cone around the moon (thin cloud in front of
 		// it glows, as it does around the sun).
@@ -480,22 +471,14 @@ void sky() {
 			float a = 2.0 * asin(clamp(length(dir - normalize(sky_moon_dir)) * 0.5, 0.0, 1.0));
 			moon_cloud = mix(moon_cloud, 1.0, exp(-a / radians(moon_cloud_lobe_deg)));
 		}
-		if (mw > 0.0 && mw < 1.0) {
-			// Cross-fade: both bodies. The clouds' density march is shared
-			// (one march lit by both); the atmosphere is one sky-view LUT
-			// read per body, nothing to share.
-			bg = mix(atmo_sky(dir, sun_dir) * sun_irr, atmo_sky(dir, moon_dir) * moon_irr, mw);
-			c = clouds_render_two(eye, dir, sun_dir, sun_irr,
-					moon_dir, moon_irr * moon_cloud, mw, SCREEN_UV, clock);
-		} else if (mw < 1.0) {
+		// Both bodies across the hand-over, else the one that lights the sky.
+		if (mw < 1.0) {
 			bg = atmo_sky(dir, sun_dir) * sun_irr;
-			c = clouds_render(eye, dir, sun_dir, sun_irr, SCREEN_UV, clock);
-		} else {
-			vec4 cm = clouds_render(eye, dir, moon_dir, moon_irr * moon_cloud, SCREEN_UV, clock);
-			bg = mix(bg, atmo_sky(dir, moon_dir) * moon_irr, mw);
-			c = vec4(mix(c.rgb, cm.rgb, mw), cm.a);
 		}
-		// Painted layers: behind the 3D clouds, in front of the sun and stars.
+		if (mw > 0.0) {
+			bg = mix(bg, atmo_sky(dir, moon_dir) * moon_irr, mw);
+		}
+		// Painted clouds, in front of the sun, moon and stars.
 		if (paint_amount > 0.0) {
 			float lod = AT_CUBEMAP_PASS ? 3.0 : 0.5;
 			vec4 p = vec4(0.0, 0.0, 0.0, 1.0);
@@ -507,12 +490,10 @@ void sky() {
 				p = vec4(mix(p.rgb, pm.rgb, mw), pm.a);
 			}
 			bg = paint_air(bg, dir) * p.a + p.rgb;
-			c.rgb += bg * c.a;
-			c.a *= p.a;
-			bg = vec3(0.0);
+			clear = p.a;
 		}
-		COLOR = bg * c.a + c.rgb;
-		ALPHA = 1.0 - c.a;
+		COLOR = bg;
+		ALPHA = 1.0 - clear;
 	} else if (AT_CUBEMAP_PASS) {
 		COLOR = HALF_RES_COLOR.rgb;
 	} else {
@@ -581,15 +562,8 @@ void sky() {
 						&& dot(dir, m) > cos(radians(moon_angular_diameter_deg) * 0.53)) {
 					vec4 moon = moon_disc(dir, m, normalize(sky_sun_dir), px_angle);
 					vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-					// The disc's own cloud transmittance at full resolution:
-					// the composite's clearance is half-res and never below
-					// ~5% (its opacity carries the clouds' haze fade), which
-					// left a bright blocky disc behind thick cloud.
-					float moon_t = moon_cloud_steps > 0
-							? clouds_transmittance(vec3(0.0, atmo_camera_altitude_m, 0.0), dir,
-									sky_cloud_clock, moon_cloud_steps)
-							: -1.0;
-					moon_t = moon_t < 0.0 ? clear : moon_t * painted;
+					// At full resolution: the composite's clearance is half-res.
+					float moon_t = painted;
 					color *= 1.0 - moon_sky_mask * moon.a * moon_t * painted * painted * mw;
 					color += moon.rgb * moon_disc_intensity * sky_exposure * t * moon_t;
 					moon_cover = moon.a;

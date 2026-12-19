@@ -4,14 +4,23 @@
 // Owner doc: docs/systems/sky.md. Include after sky_atmosphere.gdshaderinc.
 // A 360-degree painting of the upper half of the sky holds cloud THICKNESS
 // only (R = high layer, G = low layer), never colour or light, so the sun and
-// moon light it live at any hour. It sits between the air and the 3D clouds.
+// moon light it live at any hour. It sits between the air and the sun and moon.
 // Made by tools/sky/paint_sky.py. Mapping: u = azimuth atan(x, z) / TAU,
 // v = 1 - (elevation / 90 deg)^(2/3) (more texels near the horizon).
 // Each layer turns slowly about the zenith (the cloud clock, never TIME).
 // =============================================================================
 
 group_uniforms painted_sky;
-// 0 = off (the sky as it was, no texture read).
+// Seconds, set by SkyDriver. Each change re-renders the radiance cubemap: step
+// it coarsely. Read only by the cubemap pass; the visible sky reads
+// sky_cloud_clock below.
+uniform float cloud_time = 0.0;
+// The same clock, set every frame by SkyDriver (project shader global). A
+// non-texture global lives in a shared buffer and never marks the sky dirty
+// (MaterialStorage::global_shader_parameter_set), so the visible sky moves
+// smoothly while the radiance cubemap still redraws only per cloud_time step.
+global uniform float sky_cloud_clock;
+// 0 = off (clear sky, no texture read).
 uniform float paint_amount : hint_range(0.0, 1.0, 0.01) = 0.0;
 uniform sampler2D paint_map : filter_linear_mipmap, repeat_enable, hint_default_black;
 // Optical depth where the painting is white: high layer, low layer.

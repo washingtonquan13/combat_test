@@ -89,7 +89,7 @@ func _run() -> void:
 		# own hour first.
 		driver = scene.get_node("SkyDriver") as SkyDriver
 		driver.pinned_hour = tod
-		# --no-painting: the profile's 3D clouds, without the area's painted sky.
+		# --no-painting: a clear sky, without the area's painted clouds.
 		if args.has("--no-painting"):
 			driver.painting = null
 		driver.snap()

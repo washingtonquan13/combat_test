@@ -1,18 +1,12 @@
-// sky_dev_atmo.gdshader: DEV harness for world/sky/sky_atmosphere.gdshaderinc
-// (and, once it exists, world/sky/sky_clouds.gdshaderinc: uncomment the
-// define below). Not for the game: realistic_sky.gdshader is the real one.
+// sky_dev_atmo.gdshader: DEV harness for world/sky/sky_atmosphere.gdshaderinc.
+// Not for the game: realistic_sky.gdshader is the real one.
 // Needs a SkyAtmosphereLuts node (world/sky/sky_atmosphere_luts.gd) feeding
 // its atmo_* LUTs. Composite rules follow realistic_sky.gdshader: half res =
-// atmosphere (+ clouds), full res = sun disk + dither.
+// atmosphere, full res = sun disk + dither.
 shader_type sky;
 render_mode use_half_res_pass;
 
-#define ATMO_DEV_CLOUDS
-
 #include "res://world/sky/sky_atmosphere.gdshaderinc"
-#ifdef ATMO_DEV_CLOUDS
-#include "res://world/sky/sky_clouds.gdshaderinc"
-#endif
 
 uniform float sky_exposure : hint_range(0.0, 20.0, 0.01) = 5.0;
 uniform float light_color_amount : hint_range(0.0, 1.0, 0.01) = 0.5;

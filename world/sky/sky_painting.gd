@@ -52,6 +52,3 @@ const MATERIAL_FIELDS: Array[StringName] = [
 ## must match the tool's. Lower = smaller, slower patches.
 @export var shadow_height := 150.0
 @export var shadow_half_size := 900.0
-## Multiplies the mood's 3D cloud cover while this painting shows. 0 = no 3D
-## clouds at all (and none of their cost).
-@export_range(0.0, 2.0, 0.01) var volumetric_cover := 0.0

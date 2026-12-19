@@ -30,7 +30,6 @@ extends Resource
 @export var sky_exposure := 5.0
 @export var light_color_amount := 0.5
 @export var atmo_haze_strength := 0.0
-@export var cloud_coverage := 0.6
 @export var sun_disk_intensity := 200.0
 @export var dither_strength := 0.008
 @export var stars_intensity := 0.0
@@ -73,7 +72,7 @@ const ENVIRONMENT_FIELDS: Array[StringName] = [
 	&"adjustment_saturation", &"tonemap_exposure",
 ]
 const MATERIAL_FIELDS: Array[StringName] = [
-	&"sky_exposure", &"light_color_amount", &"atmo_haze_strength", &"cloud_coverage",
+	&"sky_exposure", &"light_color_amount", &"atmo_haze_strength",
 	&"sun_disk_intensity", &"dither_strength", &"stars_intensity",
 	&"sky_grade_amount", &"sky_grade_full_deg", &"sky_grade_zero_deg",
 	&"sky_zenith_tint", &"sky_horizon_tint", &"sky_horizon_tint_away",

@@ -42,21 +42,18 @@ const GROUP := &"sky_rig"
 ## Seconds between cloud_time (cubemap) updates. Only ambient light and
 ## reflections see this clock, so a coarse step does not show.
 @export var time_step := 1.0
-## Cloud clock seconds per real second: how fast the clouds drift
-## (cloud_wind_kmh) and boil (cloud_evolve_kmh). At 1 a real 5 m/s wind
-## moves clouds a kilometre or more away by 0.1-2 px a second at 1080p,
-## which reads as a painted sky. 6 gives 2-3.5 px a second, a breezy day.
-## Not tied to the game day's 20x: at 20 the clouds time-lapse and break
-## immersion (user, 12-11). Real time, not the game clock's: a time-lapse
-## or a jump does not race the clouds.
+## Cloud clock seconds per real second: how fast the painted
+## layers turn (SkyPainting's turn) and their shadows drift. Not tied to
+## the game day's 20x: at 20 the clouds time-lapse and break immersion
+## (user, 12-11). Real time, not the game clock's: a time-lapse or a jump
+## does not race the clouds.
 @export var cloud_clock_rate := 6.0
 
 @export_group("Day/night")
 ## The climate. Null: no day/night, the scene's light and Environment are
 ## left as authored and the sky runs `sky_tod` 0.
 @export var profile: Profile
-## The area's painted sky. Null: the profile's 3D clouds alone. Needs a
-## profile.
+## The area's painted clouds. Null: a clear sky. Needs a profile.
 @export var painting: Painting:
 	set(value):
 		painting = value
@@ -92,7 +89,7 @@ const GROUP := &"sky_rig"
 ## energy above 0, and the hand-off would otherwise touch 0.
 @export var light_energy_floor := 0.02
 ## Around this sun elevation the sky shader hands over from the sun to the
-## moon: both light the sky (atmosphere and clouds drawn twice, a second
+## moon: both light the sky (air and clouds lit twice, a second
 ## sky-view bake) across sky_moon_blend_deg either side, weighted by a
 ## smoothstep, so the change of body never pops.
 @export var sky_moon_below_deg := -12.0
@@ -376,10 +373,7 @@ func _drive(delta: float) -> void:
 	_since_step = 0.0
 	_step_shown = _shown
 	for field: StringName in Mood.MATERIAL_FIELDS:
-		var value: Variant = _mood.get(field)
-		if field == &"cloud_coverage" and painting:
-			value *= painting.volumetric_cover
-		_set_param_if_changed(mat, field, value)
+		_set_param_if_changed(mat, field, _mood.get(field))
 	_write_painting(mat)
 	_set_param_if_changed(mat, &"sky_tod_sun_min_deg", sky_sun_min_deg)
 	_set_param_if_changed(mat, &"sky_tod_moon_min_deg", moon_light_min_elevation_deg)
