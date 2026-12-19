@@ -20,7 +20,9 @@ CLIFF, PALE, DARK, CUT, EARTH, CLAY, GRAVEL, STONES, SCREE, SOIL, DRY, TURF, MOS
 
 # Local bottom and top of each mesh (native_ground.gd LITTER has the files).
 MESHES = {"chip": (0.0, 0.03), "stone": (0.0, 0.14), "slab_a": (-0.01, 0.51), "slab_b": (-0.03, 0.57), "slab_c": (-0.03, 0.74),
-          "lump_a": (-0.57, 0.64), "lump_b": (-0.41, 0.69), "twig": (-0.06, 0.08), "bark": (-0.02, 0.05)}
+          "lump_a": (-0.57, 0.64), "lump_b": (-0.41, 0.69), "twig": (-0.06, 0.08), "bark": (-0.02, 0.05),
+          "apron": (-0.03, 0.34), "shoulder": (-0.03, 0.16), "spill": (-0.03, 0.22)}
+MACRO = np.array([0.93, 0.905, 0.86])  # what the ground's macro variation darkens it by, on average
 
 
 def ss(a, b, x):
@@ -48,6 +50,9 @@ def main():
     seed = next((int(a[5:]) for a in sys.argv[2:] if a.startswith("seed=")), 3)
     rng = np.random.default_rng(seed)
     h, ctl = read(d, "new_height", "<f4").astype(float), read(d, "new_control", "<u4")
+    tint = read(d, "new_color", "<u4")
+    tint = np.stack([(tint >> s & 255) / 255.0 for s in (0, 8, 16)])
+    tint = np.where(tint <= 0.04045, tint / 12.92, ((tint + 0.055) / 1.055) ** 2.4)
     k = json.load(open(os.path.join(d, "shapes.json")))
     blend = (ctl >> 14 & 255) / 255.0
     w = np.zeros((15,) + h.shape)
@@ -81,7 +86,7 @@ def main():
     lie = slope < 0.95
     rows = {n: [] for n in MESHES}
 
-    def put(names, per_m2, size, squash=(1, 1), sink=(0.1, 0.3), lean=1.0, tip=0.15, cap=None, ground=lie):
+    def put(names, per_m2, size, squash=(1, 1), sink=(0.1, 0.3), lean=1.0, tip=0.15, cap=None, ground=lie, painted=False):
         """Pieces at per_m2; size from a lognormal between its two numbers."""
         rate = np.clip(per_m2, 0, None) * ground * S * S
         count = rng.poisson(rate)
@@ -110,8 +115,11 @@ def main():
                 base -= np.maximum(hi * y + base - cap, 0)
             o = np.stack([c[m] * S + XS[0] * R * S, ground_y[m], r[m] * S + ZS[0] * R * S], -1) + up[m] * base[:, None]
             tone = rng.uniform(0.82, 1.08, m.sum())[:, None].clip(0, 1)
+            rgb = np.hstack([tone, tone, tone])
+            if painted:  # wears the ground's own texture: take the colour painted where it lies
+                rgb = (0.94 + 0.12 * rng.random((m.sum(), 1))) * MACRO * np.stack([at(t)[m] for t in tint], -1)
             x_, y_, z_ = side[m] * scale[m, None], up[m] * y[:, None], fwd[m] * scale[m, None]
-            rows[name].append(np.hstack([np.stack([x_, y_, z_, o], -1).reshape(-1, 12), tone, tone, tone, np.ones((m.sum(), 1))]))
+            rows[name].append(np.hstack([np.stack([x_, y_, z_, o], -1).reshape(-1, 12), rgb, np.ones((m.sum(), 1))]))
 
     # Small chips, thick where the paint is stony and along every edge between two grounds.
     put(["chip"], (2.6 * stony + 0.35 * bare * rare + 1.6 * edge * clumps + 1.2 * verge * clumps) * (0.25 + clumps) * (0.12 + 0.88 * trodden), (0.6, 2.6), sink=(0.1, 0.5))
@@ -131,6 +139,12 @@ def main():
     soft = w[SOIL] + 0.6 * w[TURF] + w[MOSS]
     put(["twig"], 0.12 * soft * rare * trodden, (0.35, 0.9), sink=(0.2, 0.4), cap=WALK_OVER)
     put(["bark"], 0.25 * soft * rare * trodden, (0.35, 1.0), sink=(0.2, 0.4))
+    # Banks whose edges melt into the ground: scree against the cliffs' feet, gravel
+    # pushed up along the paths, stones spilled where two grounds meet.
+    dry = w[BED] + w[MUD] < 0.2
+    put(["apron"], 1.1 * foot * ss(1.8, 0.2, to_cliff) * (0.25 + broken) * dry, (0.7, 1.9), squash=(0.6, 1.3), sink=(0.05, 0.25), tip=0.05, painted=True)
+    put(["shoulder"], 0.45 * ss(1.3, 1.9, path) * ss(3.0, 2.2, path) * (0.15 + clumps) * dry, (0.6, 1.5), squash=(0.3, 0.6), sink=(0.1, 0.3), tip=0.02, cap=0.06, painted=True)
+    put(["spill"], 0.30 * edge * clumps * trodden * dry, (0.5, 1.3), squash=(0.2, 0.45), sink=(0.1, 0.3), tip=0.02, cap=0.06, painted=True)
     for name, parts in rows.items():
         a = np.vstack(parts).astype("<f4")
         a.tofile(os.path.join(d, f"litter_{name}.bin"))

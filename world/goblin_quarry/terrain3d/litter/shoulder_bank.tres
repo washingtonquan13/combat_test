@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/gravel_bank.res" id="1_s8iki"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/gravel_normal_rough.res" id="2_cvk4d"]
+
+[resource]
+render_priority = -10
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.28324, 1.20109, 1.08358, 1)
+albedo_texture = ExtResource("1_s8iki")
+roughness_texture = ExtResource("2_cvk4d")
+roughness_texture_channel = 3
+normal_enabled = true
+normal_scale = 1.2
+normal_texture = ExtResource("2_cvk4d")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
+uv1_world_triplanar = true
+proximity_fade_enabled = true
+proximity_fade_distance = 0.08

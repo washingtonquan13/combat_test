@@ -62,7 +62,14 @@ const LITTER := [
 	{"name": "lump_b", "mesh": "rock_moss_set_01_2", "far": 120.0, "dim": 0.8},
 	{"name": "twig", "mesh": "dry_branches_medium_01_1", "far": 45.0},
 	{"name": "bark", "mesh": "bark_debris_01_0", "far": 30.0, "shadow": false},
+	# Banks: low mounds of a ground texture whose edges melt into the ground.
+	{"name": "apron", "bank": "scree", "tone": Color(1.45, 1.36, 1.2), "high": 0.34, "seed": 11, "far": 90.0, "shadow": false},
+	{"name": "shoulder", "bank": "gravel", "tone": Color(1.12, 1.0, 0.76), "high": 0.16, "seed": 23, "far": 60.0, "shadow": false},
+	{"name": "spill", "bank": "loose_stones", "tone": Color(1.12, 1.0, 0.76), "high": 0.22, "seed": 37, "far": 60.0, "shadow": false},
 ]
+# How much the banks' alpha outweighs the stone heights in their texture's alpha:
+# higher, and the edge is a soft line; lower, and it breaks up stone by stone.
+const BANK_ALPHA := 3.2
 
 # Terrain3DMaterial properties, then the native shader's own parameters.
 const MATERIAL := {
@@ -209,7 +216,7 @@ func _write_assets() -> bool:
 		var l: Dictionary = LITTER[i]
 		var mi := MeshInstance3D.new()
 		mi.name = l.name
-		mi.mesh = load("res://world/goblin_quarry/meshes/%s.res" % l.mesh)
+		mi.mesh = _bank_mesh(l) if l.has("bank") else load("res://world/goblin_quarry/meshes/%s.res" % l.mesh)
 		var scene := PackedScene.new()
 		scene.pack(mi)
 		mi.free()
@@ -225,7 +232,7 @@ func _write_assets() -> bool:
 		ma.lod0_range = l.far
 		ma.fade_margin = 4.0
 		# Loose stone is dusted with the soil it lies in: darker than the cliff.
-		var rock := (load("res://world/goblin_quarry/meshes/%s.res" % l.mesh) as Mesh).surface_get_material(0) as ShaderMaterial
+		var rock: ShaderMaterial = null if l.has("bank") else (load("res://world/goblin_quarry/meshes/%s.res" % l.mesh) as Mesh).surface_get_material(0) as ShaderMaterial
 		if rock and l.has("dim"):
 			rock = rock.duplicate()
 			rock.set_shader_parameter("cliff_tint", Vector3(0.65, 0.86, 1.04) * l.dim)
@@ -234,6 +241,14 @@ func _write_assets() -> bool:
 				push_error("can't save %s" % rock_path)
 				return false
 			ma.material_override = load(rock_path)
+		elif l.has("bank"):
+			var bank_path: String = LITTER_DIR + l.name + "_bank.tres"
+			if not _bank_albedo(l.bank):
+				return false
+			if ResourceSaver.save(_bank_material(l.bank, l.tone), bank_path) != OK:
+				push_error("can't save %s" % bank_path)
+				return false
+			ma.material_override = load(bank_path)
 		assets.set_mesh_asset(i, ma)
 	if ResourceSaver.save(assets, ASSETS) != OK:
 		push_error("can't save %s" % ASSETS)
@@ -263,3 +278,80 @@ func _write_assets() -> bool:
 		return false
 	print("material: %s" % MATERIAL_PATH)
 	return true
+
+
+## A mound one metre in radius, uneven, its rim ragged, just under the ground and
+## clear: the vertex alpha is 1 in the middle and 0 at the rim.
+func _bank_mesh(l: Dictionary) -> ArrayMesh:
+	const RINGS := 12
+	const SPOKES := 30
+	var noise := FastNoiseLite.new()
+	noise.seed = l.seed
+	noise.frequency = 0.9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in RINGS + 1:
+		var t := float(ring) / RINGS
+		for spoke in SPOKES:
+			var a := TAU * spoke / SPOKES
+			var dir := Vector2(cos(a), sin(a))
+			var p := dir * t * (0.82 + 0.3 * noise.get_noise_2d(dir.x * 1.4 + 7.0, dir.y * 1.4))
+			var bump := 1.0 + 0.7 * noise.get_noise_2d(p.x * 3.0, p.y * 3.0 + 40.0)
+			var body := 1.0 - smoothstep(0.0, 1.0, t)
+			st.set_color(Color(1, 1, 1, clampf(1.6 * (1.0 - smoothstep(0.25, 1.0, t)) * bump, 0.0, 1.0)))
+			st.add_vertex(Vector3(p.x, float(l.high) * body * bump - 0.03 * t, p.y))
+	for ring in RINGS:
+		for spoke in SPOKES:
+			var a := ring * SPOKES + spoke
+			var b := ring * SPOKES + (spoke + 1) % SPOKES
+			for i: int in [a, a + SPOKES, b, b, a + SPOKES, b + SPOKES]:
+				st.add_index(i)
+	st.generate_normals()
+	return st.commit()
+
+
+## The slot's colour with its height pushed up and clamped as opacity: solid over
+## most of the stone, open in the gaps. It can't be done in the material, whose
+## alpha isn't clamped: above 1 the blend subtracts the ground behind it.
+func _bank_albedo(slot: String) -> bool:
+	var img := (load(OUT + slot + "_albedo_height.res") as Texture2D).get_image()
+	img.decompress()
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	var side := img.get_width()
+	var data := img.get_data()
+	for i in range(3, data.size(), 4):
+		data[i] = mini(255, int(data[i] * BANK_ALPHA))
+	img = Image.create_from_data(side, img.get_height(), false, Image.FORMAT_RGBA8, data)
+	img.generate_mipmaps()
+	if img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB) != OK:
+		return false
+	return ResourceSaver.save(ImageTexture.create_from_image(img), OUT + slot + "_bank.res", ResourceSaver.FLAG_COMPRESS) == OK
+
+
+## Godot's own material, wearing a ground texture at the scale the ground has it.
+## `tone` (linear) brings a mound to the colour of the stone or earth it lies on.
+func _bank_material(slot: String, tone: Color) -> StandardMaterial3D:
+	var s: Dictionary
+	for each: Dictionary in SLOTS:
+		if each.name == slot:
+			s = each
+	var m := StandardMaterial3D.new()
+	var tint := (s.tint as Color) * tone
+	var srgb := tint.linear_to_srgb()
+	m.albedo_color = srgb
+	m.albedo_texture = load(OUT + slot + "_bank.res")
+	m.normal_enabled = true
+	m.normal_texture = load(OUT + slot + "_normal_rough.res")
+	m.normal_scale = s.get("depth", 1.0)
+	m.roughness_texture = m.normal_texture
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / float(s.tile)
+	m.vertex_color_use_as_albedo = true  # the rim's alpha, and the colour map where it lies
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.08
+	m.render_priority = -10  # under target rings and surfaces
+	return m
