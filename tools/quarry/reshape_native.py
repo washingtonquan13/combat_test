@@ -19,6 +19,8 @@ In order:
   5. Gullies: water's paths cut into the open slopes.
   6. Rubble banked against the feet of the cliffs.
   7. Swells and uneven ground.
+  8. Small shape, 8 cm at most and on the protected paths and camp too: trodden
+     hollows with a bank each side, wheel troughs, bumps.
 """
 import heapq
 import os
@@ -42,7 +44,7 @@ P = dict(
     chip=2.2, chip_push=0.6,          # small joints
     ledge=0.9, bed0=2.0, bed1=3.6, riser=0.45,
     gully=0.6, rubble=1.5, rubble_m=5.0,
-    swell=0.55, swell_m=16.0, uneven=0.2, rough=0.04,
+    small=1.0, roots=0.25, swell=0.55, swell_m=16.0, uneven=0.2, rough=0.04,
     soft=0.22,                        # metres of smoothing, so edges aren't saw teeth
     crown=1.1,                        # metres a block on a cliff's top stands proud or has dropped
     bank=1.35,                        # gentlest rise of the stream's slumped banks (53 deg: not walkable)
@@ -62,6 +64,14 @@ FILLS = [(-6.0, -59.2, 8.5, 7.0, 0.08, -3.0), (5.6, -59.6, 6.0, 5.6, -0.12, -4.4
 # As bake_goblin_quarry.gd has them.
 STREAM = [(-40, -17), (-28, -22), (-14, -25.5), (0, -26), (10, -24.5), (17.5, -23.4)]
 GULLY_HW = 2.6
+CAMP_O, CAMP_HALF = (66, -6), 15
+# The paths' middles, as the bake has them.
+ELDERS = [(80.35, -35.92), (57.99, -68.86), (73.35, 24.42), (-14.22, -10.99), (-26.86, 32.67)]  # the Trunk colliders
+WALKED = [[(2, 22), (8, 0), (13, -20), (15.5, -33.5)],
+         [(9.5, -50), (5, -48.5), (0, -46.5), (-7, -48), (-12.5, -50)],
+         [(15.5, -31), (24, -32.5), (34, -31.5), (46, -32), (57, -33), (64.9, -36)],
+         [(66, -20), (66.6, -28), (64.6, -38), (67, -48), (69, -61), (70.5, -78)],
+         [(66, 9), (65, 18), (62, 27), (52, 34), (40, 36), (30, 34), (22, 33)]]
 
 
 def ss(a, b, x):
@@ -314,6 +324,24 @@ def main():
         side = np.maximum(np.abs(dx * c + dz * s_) - w / 2, np.abs(dz * c - dx * s_) - deep / 2)
         # A sharp edge: softer than this, the route from the town to the camp runs past the pathfinder's search limit.
         solid = solid + (np.maximum(solid, top + 0.12 * noise(rng, 3, 2)) - solid) * ss(0.15, -0.15, side)
+    # 8. Small shape. Kept off whatever stands on the rest of the protected ground.
+    rng = np.random.default_rng(int(P["seed"]) + 8)
+    bend = np.stack([noise(rng, 8, 2), noise(rng, 8, 2)]) * 1.2
+    bend.astype("<f4").tofile(os.path.join(d, "bend.bin"))  # the paint follows the same bends
+    path = np.minimum.reduce([along(xx + bend[0], zz + bend[1], n) for n in WALKED])
+    camp = np.maximum(np.abs(xx - CAMP_O[0]), np.abs(zz - CAMP_O[1])) - CAMP_HALF
+    where = np.maximum.reduce([free, ss(3.2, 2.0, path), ss(0.5, -0.5, camp)]) * ss(0.7, 0.4, slope(blur(solid, 0.6)))
+    onpath = ss(0.2, 0.8, 0.5 + 0.5 * noise(rng, 9, 2)) * 0.6 + 0.4
+    small = onpath * (-0.07 * ss(1.5, 0.5, path) + 0.07 * ss(0.5, 0.0, np.abs(path - 1.9)) * (0.5 + 0.5 * noise(rng, 2.5, 2)))
+    small = small - 0.05 * ss(0.28, 0.08, np.abs(path - 0.75)) * ss(-0.3, 0.5, noise(rng, 6, 2))
+    small = small + (0.05 * noise(rng, 5, 2) + 0.02 * noise(rng, 1.4, 1)) * (1 - 0.5 * ss(2.0, 1.0, path)) * (1 + 0.8 * free)
+    lim = 0.08 + 0.10 * free
+    tree = np.minimum.reduce([np.hypot(xx - x, zz - z) for x, z in ELDERS])
+    where = where * ss(5.5, 8.0, tree)
+    solid = solid + P["small"] * np.clip(small, -lim, lim) * where
+    # Soil banked round the big trees' roots, whose undersides are open. Level at
+    # the trunk, which sits by the height there.
+    solid = solid + P["roots"] * ss(1.2, 2.4, tree) * ss(7.5, 5.0, tree)
     delta = solid - old
     out, H = old + delta, old
     for x in XS:

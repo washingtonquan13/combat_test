@@ -19,6 +19,7 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 
 # Texture ids: SLOTS in native_ground.gd.
 (CLIFF, PALE, DARK, CUT, EARTH, CLAY, GRAVEL, STONES, SCREE, SOIL, DRY, TURF,
@@ -40,6 +41,8 @@ P = dict(
     drift=0.16,                       # slow light and dark across the valley
     margin=0.30,                      # how much darker ground is at a wall's foot than out in the open
     soft_m=1.1,                       # metres one ground takes to become the next
+    crisp=0.36,                       # half the blend kept between two textures; the rest is one or the other
+    turn=1.0, resize=1.0,             # patches of loose ground turned and scaled, against visible tiling
     auto=1.0, seed=7)
 
 # Where grass belongs: (x, z, radius x, radius z). Plus the cliff tops.
@@ -137,7 +140,12 @@ def main():
     ux, uz = wx, wz
     n6, m6 = noise(rng, 7.0), noise(rng, 7.0)
     wx, wz = ux + (n6 - 0.5) * P["wander"], uz + (m6 - 0.5) * P["wander"]
+    # A path bends as reshape_native.py sank it.
+    bend = np.fromfile(os.path.join(d, "bend.bin"), "<f4").reshape(2, *h.shape)
+    at_camp = wx, wz
+    wx, wz = ux + bend[0], uz + bend[1]
     path_d = np.minimum.reduce([line(k[n]) for n in ("ROAD", "FLOOR_PATH", "SADDLE_ROAD", "CAMP_ROAD", "TOWN_PATH")])
+    wx, wz = at_camp
     ox, oz = np.abs(wx - k["CAMP_O"][0]) - k["CAMP_HALF"], np.abs(wz - k["CAMP_O"][1]) - k["CAMP_HALF"]
     camp_d = np.hypot(np.maximum(ox, 0), np.maximum(oz, 0)) + np.minimum(np.maximum(ox, oz), 0)
     half = k["CAMP_HALF"]
@@ -171,10 +179,12 @@ def main():
     # Grass, only in its spots.
     spot = np.maximum.reduce([ss(1.3, 0.45, near(*g) + (n4 - 0.5) * 0.6 + (n1 - 0.5) * 0.5) for g in GRASS_SPOTS])
     spot = np.maximum(spot, top * ss(0.45, 0.6, n9 * 0.7 + n2 * 0.3))
-    lay(TURF, P["turf"] * spot * ss(0.62, 0.42, slope) * ss(0.0, 1.1, n2 * 0.6 + n1 * 0.4 + spot - 0.7) * (0.5 + 0.5 * ss(0.2, 0.8, n1)) * (1 - cave))
+    lay(TURF, P["turf"] * spot * ss(0.48, 0.28, slope) * ss(0.0, 1.1, n2 * 0.6 + n1 * 0.4 + spot - 0.7) * (0.5 + 0.5 * ss(0.2, 0.8, n1)) * ss(9.0, 14.0, cave_d + (n4 - 0.5) * 4))
     # What falls off a cliff lies at its foot, big pieces nearest.
-    foot = P["foot_m"] * (0.35 + 0.9 * n9)
-    fallen = ss(0.8, 1.8, above) * (1 - ss(0.6, 0.85, slope)) * ss(0.5, 0.1, h - blur(h, 2.5))
+    # It comes down in places: a wide apron here, bare rock into soil there.
+    foot = P["foot_m"] * (0.15 + 1.5 * ss(0.3, 0.95, n9 * 0.75 + n2 * 0.25))
+    gaps = ss(0.3, 0.5, n9 * 0.5 + n4 * 0.5)
+    fallen = ss(0.8, 1.8, above) * (1 - ss(0.6, 0.85, slope)) * ss(0.5, 0.1, h - blur(h, 2.5)) * gaps
     f = to_cliff + (n1 - 0.5) * 1.2
     lay(GRAVEL, fallen * ss(1.5, 0.5, f / foot))
     lay(STONES, fallen * ss(0.85, 0.4, f / foot))
@@ -203,13 +213,17 @@ def main():
     # The camp is worn where people walk: a lane through it, its middle, and less towards its sides.
     camp_in = ss(2.0, -2.0, camp_d)
     lanes = np.maximum(ss(5.0, 1.5, np.abs(wx - k["CAMP_O"][0] + (n9 - 0.5) * 8)), ss(-5.0, -11.0, camp_d + (n4 - 0.5) * 5))
-    trod = trod * (1 - camp_in * (1 - lanes) * ss(0.35, 0.6, n4 * 0.5 + n2 * 0.3 + n1 * 0.2))
+    idle = camp_in * (1 - lanes) * ss(0.35, 0.6, n4 * 0.5 + n2 * 0.3 + n1 * 0.2)
+    trod = trod * (1 - idle)
     trod = blur(trod * (onpath + (1 - onpath) * (1 - P["pad_break"] * ss(0.2, 1.0, n9 * 0.75 + n2 * 0.25))), P["soft_m"])
     lay(SOIL, flat * ss(0.0, 0.5, blur(trod, 1.2)) * (1 - trod) * (1 - wet))
+    ring = ring * (1 - blur(idle, P["soft_m"]))
     lay(EARTH, flat * np.maximum(trod, ring * (0.5 + 0.5 * n9)))
+    # Chippings lie where feet don't keep the camp swept.
+    lay(GRAVEL, 0.8 * flat * blur(idle * ss(0.45, 0.7, n9 * 0.6 + n2 * 0.4), 0.3))
     # Mud dries and cracks where water stood: the low, level spots of worn ground.
     level = flat * ss(0.16, 0.06, slope)
-    lay(CLAY, level * P["clay"] * np.maximum(trod, ring) * 0.85 * ss(0.52, 0.8, dip * 0.6 + n9 * 0.4) * (1 - wet))
+    lay(CLAY, level * P["clay"] * np.maximum(trod, ring) * 0.95 * ss(0.62, 0.72, dip * 0.5 + n4 * 0.35 + n1 * 0.15) * (1 - wet))
     n14 = noise(rng, 14.0)
     open_yard = np.maximum(ss(1.0, -4.0, camp_d), ss(13.0, 9.0, pit_d))
     # The pit floor: chippings under the walls, thinning towards the trodden middle.
@@ -250,9 +264,19 @@ def main():
     lo, hi = order.min(0), order.max(0)
     a, b = (np.take_along_axis(w, i[None], 0)[0] - third for i in (lo, hi))
     blend = np.where(b + a > 0, b / np.maximum(a + b, 1e-6), 0)
+    # One or the other, with the textures' own heights drawing the line between them.
+    blend = ss(0.5 - P["crisp"], 0.5 + P["crisp"], blend)
     auto = (P["auto"] > 0) & (w[CLIFF] + w[SOIL] > 0.97)
     out = (lo.astype("<u4") << 27) | (hi.astype("<u4") << 22) | (np.round(blend * 255).astype("<u4") << 14) | auto.astype("<u4")
     out |= ctl & 0b110  # holes and navigation stay
+    # Patches some metres across, each turned and scaled its own way, ragged at the edges. Rock keeps its beds level.
+    seeds = rng.uniform(0, [h.shape[0], h.shape[1]], (int(h.size * S * S / 30), 2))
+    at = np.stack([np.mgrid[0:h.shape[0], 0:h.shape[1]][i] + (m - 0.5) * 14 + rng.normal(0, 0.8, h.shape) for i, m in enumerate((n2, n1))], -1)
+    cell = cKDTree(seeds).query(at)[1]
+    loose = ~np.isin(lo, (CLIFF, PALE, DARK, CUT)) & ~np.isin(hi, (PALE, DARK, CUT)) & ~auto
+    turn = rng.integers(0, 16, len(seeds))[cell] if P["turn"] else np.zeros_like(cell)
+    size = np.array([0, 0, 1, 7])[rng.integers(0, 4, len(seeds))][cell] if P["resize"] else np.zeros_like(cell)
+    out |= np.where(loose, turn << 10 | size << 7, 0).astype("<u4")
 
     # Tint: water's dark, seeps down the cliffs, slow drift over the valley.
     seep = P["seep"] * rock * ss(0.45, 0.85, runoff) * ss(0.35, 0.7, n2 * 0.4 + n9 * 0.6)

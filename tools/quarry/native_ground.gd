@@ -39,11 +39,26 @@ const SLOTS := [
 	{"name": "loose_stones", "src": CC0 + "rocky_trail", "tile": 3.0, "depth": 1.3, "ao": 0.8, "detile": 0.2, "tint": Color(1.01, 1.20, 1.48)},
 	{"name": "scree", "src": CC0 + "rocks_ground_01", "tile": 3.5, "depth": 1.3, "ao": 0.9, "detile": 0.2, "tint": Color(1.10, 1.12, 1.15)},
 	{"name": "forest_soil", "src": CC0 + "forest_ground_04", "tile": 3.0, "detile": 0.2, "tint": Color(1.18, 1.36, 1.62)},
-	{"name": "dry_ground", "src": CC0 + "Ground054", "tile": 3.0, "detile": 0.2, "tint": Color(0.70, 0.78, 0.98)},
+	{"name": "dry_ground", "src": CC0 + "Ground054", "tile": 2.2, "depth": 0.45, "detile": 0.2, "tint": Color(0.70, 0.78, 0.98)},
 	{"name": "turf", "src": CC0 + "Grass004", "tile": 2.5, "detile": 0.2, "tint": Color(0.90, 0.86, 1.41)},
 	{"name": "moss", "src": CC0 + "forest_leaves_02", "tile": 3.0, "detile": 0.2, "tint": Color(0.26, 0.56, 0.59)},
 	{"name": "mud", "src": CC0 + "brown_mud_03", "tile": 3.0, "detile": 0.15, "rough": 0.1, "tint": Color(0.92, 0.92, 0.98)},
 	{"name": "riverbed", "src": CC0 + "river_small_rocks", "tile": 2.5, "depth": 1.3, "ao": 0.8, "detile": 0.2, "rough": 0.25, "tint": Color(1.03, 1.11, 1.21)},
+]
+
+# Loose pieces for Terrain3D's instancer (scatter_native.gd). The order is the
+# mesh id. far: metres it's drawn to.
+const LITTER_DIR := "res://world/goblin_quarry/terrain3d/litter/"
+const LITTER := [
+	{"name": "chip", "mesh": "rock_09_0", "far": 45.0, "dim": 0.55, "shadow": false},
+	{"name": "stone", "mesh": "rock_07_0", "far": 80.0, "dim": 0.62},
+	{"name": "slab_a", "mesh": "rock_moss_set_02_1", "far": 120.0, "dim": 0.8},
+	{"name": "slab_b", "mesh": "rock_moss_set_02_2", "far": 120.0, "dim": 0.8},
+	{"name": "slab_c", "mesh": "rock_moss_set_02_3", "far": 120.0, "dim": 0.8},
+	{"name": "lump_a", "mesh": "rock_moss_set_01_4", "far": 120.0, "dim": 0.8},
+	{"name": "lump_b", "mesh": "rock_moss_set_01_2", "far": 120.0, "dim": 0.8},
+	{"name": "twig", "mesh": "dry_branches_medium_01_1", "far": 45.0},
+	{"name": "bark", "mesh": "bark_debris_01_0", "far": 30.0, "shadow": false},
 ]
 
 # Terrain3DMaterial properties, then the native shader's own parameters.
@@ -185,6 +200,37 @@ func _write_assets() -> bool:
 		ta.detiling_rotation = s.get("detile", 0.0)
 		ta.detiling_shift = s.get("detile", 0.0)
 		assets.set_texture_asset(i, ta)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(LITTER_DIR))
+	for i in LITTER.size():
+		var l: Dictionary = LITTER[i]
+		var mi := MeshInstance3D.new()
+		mi.name = l.name
+		mi.mesh = load("res://world/goblin_quarry/meshes/%s.res" % l.mesh)
+		var scene := PackedScene.new()
+		scene.pack(mi)
+		mi.free()
+		var path: String = LITTER_DIR + l.name + ".tscn"
+		if ResourceSaver.save(scene, path) != OK:
+			push_error("can't save %s" % path)
+			return false
+		var ma := Terrain3DMeshAsset.new()
+		ma.name = l.name
+		ma.id = i
+		ma.scene_file = load(path)
+		ma.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON if l.get("shadow", true) else RenderingServer.SHADOW_CASTING_SETTING_OFF
+		ma.lod0_range = l.far
+		ma.fade_margin = 4.0
+		# Loose stone is dusted with the soil it lies in: darker than the cliff.
+		var rock := (load("res://world/goblin_quarry/meshes/%s.res" % l.mesh) as Mesh).surface_get_material(0) as ShaderMaterial
+		if rock and l.has("dim"):
+			rock = rock.duplicate()
+			rock.set_shader_parameter("cliff_tint", Vector3(0.65, 0.86, 1.04) * l.dim)
+			var rock_path: String = LITTER_DIR + l.name + "_rock.tres"
+			if ResourceSaver.save(rock, rock_path) != OK:
+				push_error("can't save %s" % rock_path)
+				return false
+			ma.material_override = load(rock_path)
+		assets.set_mesh_asset(i, ma)
 	if ResourceSaver.save(assets, ASSETS) != OK:
 		push_error("can't save %s" % ASSETS)
 		return false

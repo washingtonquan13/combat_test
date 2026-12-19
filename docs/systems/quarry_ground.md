@@ -14,6 +14,7 @@ The addon is our own build of Terrain3D 1.1.0 against godot-cpp 4.4: 1.1 officia
 | `repaint_native.gd` + `.py` | The whole paint: which texture lies where, and the tint and roughness. The `.gd` moves the maps in and out of the region files, the `.py` holds the rules | Re-runnable: it always starts from `paint_base/`. `--export=<dir>`, then `python tools/quarry/repaint_native.py <dir>`, then `--write=<dir> --out=<dir>` for a preview or `--write=<dir> --real` for the game. `--restore` puts `paint_base/` back |
 | `reshape_native.py` | The land's shape: benches, cut faces, rounded rims, level paths. Reads and writes the same work folder as `repaint_native.py`, and needs the mask picture from `sculpt_terrain3d.gd -- --dry ... --masks <png>`. The game uses `ease=2.5` | Re-runnable: `repaint_native.gd` exports the heights from `height_base/`. Run it before the paint, which reads the new heights |
 | `reseat_dressing.gd` | `terrain.scn`: every rock, bush, tree and collider moves up or down with the ground under it, the ivy is grown again, and the cave mouth gets the cliffs' colour | `--real` after every reshape, windowed. It remembers the heights it last seated on in `height_seat/`, so a second run moves nothing twice |
+| `scatter_native.py` + `.gd` | Loose stone, rubble at cliff feet, half-buried slabs, twigs and bark, on Terrain3D's instancer. The `.py` picks the places from the work folder's heights and paint, the `.gd` puts them in the region files. The nine pieces are `terrain3d/litter/*.tscn`, written by `native_ground.gd --assets` (`LITTER`) | After **every** repaint: a repaint rewrites the region files, which drops the instances. Headless is fine |
 | `regen_grass.gd` | Also the two maps rocks read to blend into the ground (`meshes/ground_height.res`, `meshes/ground_paint.res`). Grass tufts and meadow plants. They grow only where the region files are painted with the `turf` slot, so moving grass means repainting (`GRASS_SPOTS` in `repaint_native.py`) | After every repaint, windowed |
 | `pack_cc0_textures.gd` | Packs `assets/level/quarry/textures/cc0/<id>/` into Terrain3D's layout. `--assign` writes `quarry_t3d_assets_cc0.tres` | Re-runnable |
 | `ground_look_ab.gd` | Nothing in `--stills` mode (an in-memory A/B with GPU ms). `--set` writes the material. A variant can swap `assets=`, `material=` and `data=<dir>`, and set `node.<p>=`, `mat.<p>=` and `tex.<slot or all>.<p>=` | Re-runnable |
@@ -25,11 +26,12 @@ Run order, all from one work folder `<w>`:
 2. `reshape_native.py <w> <masks.png> ease=2.5`
 3. `repaint_native.py <w>`
 4. `repaint_native.gd -- --write=<w> --heights --real`
-5. `reseat_dressing.gd -- --real` (windowed)
-6. `regen_grass.gd` (windowed)
-7. `build_terrain3d.gd -- --check`, then the suites `goblin_quarry_routes`, `raid_camp_gate` and `ladder_climb`
+5. `scatter_native.py <w>`, then `scatter_native.gd -- --from=<w> --real`
+6. `reseat_dressing.gd -- --real` (windowed)
+7. `regen_grass.gd` (windowed)
+8. `build_terrain3d.gd -- --check`, then the suites `goblin_quarry_routes`, `raid_camp_gate` and `ladder_climb`
 
-For paint alone, skip 2 and 5. No nav rebake is needed (see `navigation_authoring.md`). `sculpt_terrain3d.gd --sculpt` belongs to the old land: only its mask picture is still used.
+For paint alone, skip 2 and 6. No nav rebake is needed (see `navigation_authoring.md`). `sculpt_terrain3d.gd --sculpt` belongs to the old land: only its mask picture is still used.
 
 ## History: the old shader and sculpt (2026-12-11, stage 3)
 A cold critic failed stage 2: the cliffs still read as drapes (tent and shark-fin peaks, organ-pipe folds, smeared faces, grass caps like cloth), with a new spike on the pit rim. Stage 3 is below; stage 2's numbers follow it.
@@ -132,12 +134,13 @@ Today the bake's dressing is MultiMeshInstance3D batches in `terrain.scn` (Clutt
    - Grass (`grass.scn`) stays out: it has its own per-blade shader and trample.
    - The windowed-only MultiMesh read (headless transforms are zero) applies to the import as well.
 
-## Current state (2026-12-18)
+## Current state (2026-12-19)
 - **Shader:** Terrain3D 1.1's own, with nothing added to it. `quarry_terrain3d.tscn` uses `quarry_t3d_material_native.tres` and `quarry_t3d_assets_native.tres` (15 textures, `textures_native/`).
-- **Shape:** reworked by `reshape_native.py`. The layout (routes, raid camp, ladder, cave) is the old one; the cliffs, pit benches and rims are new. The heights run from -7.40 to 22.15 m. The land before it is in `height_base/`.
+- **Shape:** reworked by `reshape_native.py`. The layout (routes, raid camp, ladder, cave) is the old one; the cliffs, pit benches and rims are new. The heights run from -7.40 to 22.12 m. Worn paths are sunk a little (`small=1.0`), and soil is banked round the big trees' roots (`roots`, `ELDERS`), because their undersides are open. The land before it is in `height_base/`.
 - **Paint:** `repaint_native.py`. Only two textures ever meet at a visible edge, because a vertex holds two: a third gives jigsaw steps.
 - **Rocks match the cliffs.** `cliff_tint` in `quarry_rock.gdshader` is measured against the rendered cliff, not copied from `cliff_rock`'s tint, which the colour map and macro variation darken by about half. The cave mouth gets the same colour from `_tint_mouth()` in the bake. Change the cliff's tint and both need matching again.
+- **Litter:** about 79,000 pieces, mostly chips and stones. They have no collision and don't block movement. Loose stone is darker than the cliffs (`dim` in `LITTER`), or it glares in the shade. They sit on the default visibility layer, like the old clutter.
 - **Grass** grows only where turf is painted.
-- **Cost:** the ground alone at 25 m, 1080p: 10.1 to 10.7 ms (the old shader 8.7 ms). Reported, not a limit.
+- **Cost:** the ground alone at 25 m, 1080p: 11.8 ms with the litter, 10.9 ms without (the old shader 8.7 ms). Reported, not a limit.
 - **Checks:** `--check` fails only on collider against drawn ground: 0.0179 m at most, limit 0.01 m (0.0121 m before the reshape). The routes suite has the same 3 failures as before this work. `raid_camp_gate` and `ladder_climb` pass.
-- **Not built yet:** displacement (turning it on changes nothing on screen, cause not found), small loose stones and rubble on the instancer, edge meshes at the foot of walls, decals.
+- **Not built yet:** displacement (turning it on changes nothing on screen, cause not found), decals.

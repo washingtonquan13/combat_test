@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/meshes/bark_debris_01_0.res" id="1_ktkgc"]
+
+[node name="bark" type="MeshInstance3D"]
+mesh = ExtResource("1_ktkgc")

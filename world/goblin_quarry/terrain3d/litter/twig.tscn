@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/meshes/dry_branches_medium_01_1.res" id="1_5win5"]
+
+[node name="twig" type="MeshInstance3D"]
+mesh = ExtResource("1_5win5")

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/meshes/rock_09_0.res" id="1_aorgi"]
+
+[node name="chip" type="MeshInstance3D"]
+mesh = ExtResource("1_aorgi")

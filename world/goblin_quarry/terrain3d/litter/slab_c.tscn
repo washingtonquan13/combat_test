@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/meshes/rock_moss_set_02_3.res" id="1_8p27c"]
+
+[node name="slab_c" type="MeshInstance3D"]
+mesh = ExtResource("1_8p27c")

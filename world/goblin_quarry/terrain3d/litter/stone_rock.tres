@@ -1,0 +1,50 @@
+[gd_resource type="ShaderMaterial" load_steps=12 format=3]
+
+[ext_resource type="Shader" path="res://world/goblin_quarry/quarry_rock.gdshader" id="1_usaua"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/models/rock_07_rock_07_diff_2k.jpg" id="2_kkox4"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/models/rock_07_rock_07_arm_2k.jpg" id="3_0dqh0"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/dirt_floor_diff_2k.jpg" id="4_a2g44"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/grass_path_2_diff_2k.jpg" id="5_r0786"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/meshes/ground_height.res" id="6_1hpjt"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/meshes/ground_paint.res" id="7_j56ba"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/models/rock_07_rock_07_nor_gl_2k.jpg" id="8_flyxb"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/forest_ground_04_diff_2k.jpg" id="9_h2ayj"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_diff_2k.jpg" id="10_xxb1x"]
+[ext_resource type="Texture2D" path="res://assets/level/quarry/textures/rock_face_03_nor_gl_2k.jpg" id="11_xnob6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_usaua")
+shader_parameter/albedo_tex = ExtResource("2_kkox4")
+shader_parameter/normal_tex = ExtResource("8_flyxb")
+shader_parameter/arm_tex = ExtResource("3_0dqh0")
+shader_parameter/flat_roughness = 0.92
+shader_parameter/arm_occlusion = true
+shader_parameter/stone_albedo = ExtResource("10_xxb1x")
+shader_parameter/stone_normal = ExtResource("11_xnob6")
+shader_parameter/stone_tile = 0.55
+shader_parameter/stone_mix = 0.75
+shader_parameter/cliff_tint = Vector3(0.403, 0.5332, 0.6448)
+shader_parameter/stone_bump = 1.0
+shader_parameter/scan_mean = 0.133
+shader_parameter/moss_dark = Color(0.07, 0.11, 0.04, 1)
+shader_parameter/moss_light = Color(0.17, 0.25, 0.07, 1)
+shader_parameter/ground_height = ExtResource("6_1hpjt")
+shader_parameter/ground_paint = ExtResource("7_j56ba")
+shader_parameter/ground_rect = Vector4(-64.2, -112.2, 0.00530786, 0.00509165)
+shader_parameter/soil_albedo = ExtResource("9_h2ayj")
+shader_parameter/grass_albedo = ExtResource("5_r0786")
+shader_parameter/dirt_albedo = ExtResource("4_a2g44")
+shader_parameter/soil_tile = 0.3
+shader_parameter/grass_tile = 0.33
+shader_parameter/dirt_tile = 0.36
+shader_parameter/soil_tint = Vector3(1.18, 1.36, 1.62)
+shader_parameter/dirt_tint = Vector3(0.57, 0.82, 1.22)
+shader_parameter/copy_variation = 0.16
+shader_parameter/drift_variation = 0.14
+shader_parameter/settle_amount = 0.9
+shader_parameter/settle_slope = 0.45
+shader_parameter/rock_height = 0.142395
+shader_parameter/foot_share = 0.12
+shader_parameter/foot_max = 0.22
+shader_parameter/foot_amount = 0.8
