@@ -32,6 +32,7 @@ const Cel := preload("res://world/sky/celestial.gd")
 const Mood := preload("res://world/sky/sky_mood.gd")
 const Profile := preload("res://world/sky/sky_time_profile.gd")
 const Painting := preload("res://world/sky/sky_painting.gd")
+const CloudShadowMap := preload("res://world/sky/cloud_shadow_map.gd")
 ## Every SkyDriver joins this group (the debug Time tab finds the focused one).
 const GROUP := &"sky_rig"
 
@@ -42,8 +43,8 @@ const GROUP := &"sky_rig"
 ## Seconds between cloud_time (cubemap) updates. Only ambient light and
 ## reflections see this clock, so a coarse step does not show.
 @export var time_step := 1.0
-## Cloud clock seconds per real second: how fast the painted
-## layers turn (SkyPainting's turn) and their shadows drift. Not tied to
+## Cloud clock seconds per real second: how fast the wind carries
+## the clouds (SkyPainting's wind_speed is at 6) and their shadows. Not tied to
 ## the game day's 20x: at 20 the clouds time-lapse and break immersion
 ## (user, 12-11). Real time, not the game clock's: a time-lapse or a jump
 ## does not race the clouds.
@@ -116,6 +117,7 @@ static var _clock := 0.0
 static var _clock_frame := -1
 
 var _luts: SkyAtmosphereLuts
+var _cloud_shadows: CloudShadowMap
 var _last_step := -INF
 
 # --- Day/night state ---
@@ -152,6 +154,9 @@ func _ready() -> void:
 	_luts.sun = sun
 	_luts.sky_material = _material()
 	add_child(_luts)
+	_cloud_shadows = CloudShadowMap.new()
+	_cloud_shadows.name = "CloudShadowMap"
+	add_child(_cloud_shadows)
 	_ready_done = true
 	if profile:
 		snap()
@@ -354,7 +359,8 @@ func _drive(delta: float) -> void:
 		_set_if_changed(sun, &"light_energy", maxf(sun_e + moon_e, light_energy_floor))
 		_set_if_changed(sun, &"light_volumetric_fog_energy", _mood.light_volumetric_fog_energy)
 
-		_cast_cloud_shadows()
+		if _drives_globals():  # the cloud clock too is the focused world's
+			_cloud_shadows.follow(sun, painting, _clock)
 
 	if _drives_globals():
 		RenderingServer.global_shader_parameter_set(&"sky_sun_dir", sun_dir)
@@ -435,33 +441,8 @@ func _write_painting(mat: ShaderMaterial) -> void:
 	if painting == null:
 		_set_param_if_changed(mat, &"paint_amount", 0.0)
 		return
-	for field: StringName in Painting.MATERIAL_FIELDS:
+	for field: StringName in Painting.MATERIAL_FIELDS + Painting.WIND_FIELDS:
 		_set_param_if_changed(mat, field, painting.get(field))
-
-
-## Lays the painting's shadow map over the light, where the clouds stand
-## between it and the ground: a point looks up along the light to the cloud
-## plane, turned with the low layer.
-func _cast_cloud_shadows() -> void:
-	if not RenderingServer.has_method(&"light_directional_set_projector_transform"):
-		return
-	var map: Texture2D = painting.shadow_map if painting else null
-	_set_if_changed(sun, &"light_projector", map)
-	if map == null:
-		return
-	var to_light := sun.global_basis.z
-	var kx := to_light.x / maxf(to_light.y, 0.05)
-	var kz := to_light.z / maxf(to_light.y, 0.05)
-	var h := painting.shadow_height
-	var turn := deg_to_rad(painting.paint_turn_deg_h.y * _clock / 3600.0)
-	var c := cos(turn)
-	var s := sin(turn)
-	var u := Vector3(c, s * kz - c * kx, -s)
-	var v := Vector3(s, -s * kx - c * kz, c)
-	var to_uv := Basis(u, v, Vector3.ZERO).transposed() * (0.5 / painting.shadow_half_size)
-	var at := Vector3(h * (c * kx - s * kz), h * (s * kx + c * kz), 0.0) * (0.5 / painting.shadow_half_size)
-	RenderingServer.call(&"light_directional_set_projector_transform", sun.get_base(),
-			Transform3D(to_uv, at + Vector3(0.5, 0.5, 0.0)))
 
 
 static func _set_param_if_changed(mat: ShaderMaterial, param: StringName, value: Variant) -> void:

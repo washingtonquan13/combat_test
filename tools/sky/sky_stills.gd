@@ -264,11 +264,11 @@ func _apply(kv: String, mat: ShaderMaterial) -> void:
 	var pair := kv.split("=")
 	var k := pair[0]
 	var sun := root.find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D
-	if k == "paint_map":  # a tools/sky/paint_sky.py PNG, read from disk
+	if k == "wind_sheet":  # a tools/sky/paint_sheet.py PNG, read from disk
 		var img := Image.load_from_file(ProjectSettings.globalize_path(pair[1]))
 		img.generate_mipmaps()
 		mat.set_shader_parameter(k, ImageTexture.create_from_image(img))
-	elif k in ["paint_depth", "paint_turn_deg_h"]:
+	elif k == "paint_depth":
 		var xy := pair[1].split(":")
 		mat.set_shader_parameter(k, Vector2(float(xy[0]), float(xy[1])))
 	elif k == "sun_elev":

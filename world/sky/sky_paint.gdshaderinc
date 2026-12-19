@@ -2,12 +2,11 @@
 // sky_paint.gdshaderinc: authored ("painted") cloud layers for realistic_sky.
 //
 // Owner doc: docs/systems/sky.md. Include after sky_atmosphere.gdshaderinc.
-// A 360-degree painting of the upper half of the sky holds cloud THICKNESS
-// only (R = high layer, G = low layer), never colour or light, so the sun and
-// moon light it live at any hour. It sits between the air and the sun and moon.
-// Made by tools/sky/paint_sky.py. Mapping: u = azimuth atan(x, z) / TAU,
-// v = 1 - (elevation / 90 deg)^(2/3) (more texels near the horizon).
-// Each layer turns slowly about the zenith (the cloud clock, never TIME).
+// The clouds are flat sheets the wind carries over the viewer
+// (sky_wind.gdshaderinc): streaks high up, a thick low deck, torn scraps under
+// it. They hold cloud THICKNESS only, never colour or light, so the sun and
+// moon light them live at any hour. They sit between the air and the sun and
+// moon, and move by the cloud clock, never TIME.
 // =============================================================================
 
 group_uniforms painted_sky;
@@ -22,11 +21,6 @@ uniform float cloud_time = 0.0;
 global uniform float sky_cloud_clock;
 // 0 = off (clear sky, no texture read).
 uniform float paint_amount : hint_range(0.0, 1.0, 0.01) = 0.0;
-uniform sampler2D paint_map : filter_linear_mipmap, repeat_enable, hint_default_black;
-// Optical depth where the painting is white: high layer, low layer.
-uniform vec2 paint_depth = vec2(0.8, 4.0);
-// Turn of each layer, degrees per cloud-clock hour.
-uniform vec2 paint_turn_deg_h = vec2(2.0, 5.0);
 uniform float paint_sun : hint_range(0.0, 4.0, 0.01) = 1.0;
 uniform float paint_ambient : hint_range(0.0, 4.0, 0.01) = 1.0;
 // 0 = grey cloud shade, 1 = as blue as the air.
@@ -47,17 +41,36 @@ uniform float paint_moon_glow : hint_range(0.0, 4.0, 0.01) = 1.1;
 uniform float paint_lining : hint_range(0.0, 10.0, 0.01) = 1.3;
 group_uniforms;
 
-vec2 paint_uv(vec3 d) {
-	float el = asin(clamp(d.y, 0.0, 1.0)) * 0.63661977;
-	return vec2(atan(d.x, d.z) * 0.15915494, 1.0 - pow(el, 0.6666667));
+#include "res://world/sky/sky_wind.gdshaderinc"
+
+// Raw noise of layer i where the ray d meets its curved sheet.
+vec4 wind_tap(vec3 d, int i, float clock, float ang, float finer, float faster) {
+	float s = max(d.y, 0.004);
+	float es = 6371.0 * s;
+	float km = WIND_KM[i];
+	float dist = 2.0 * 6371.0 * km / (es + sqrt(es * es + 2.0 * 6371.0 * km));
+	vec2 flat_dir = d.xz / max(length(d.xz), 1e-5);
+	float foot = dist * ang;
+	return wind_at(d.xz * dist, flat_dir * foot / (s + 0.02),
+			vec2(-flat_dir.y, flat_dir.x) * foot, i, clock, finer, faster);
 }
 
-vec2 paint_depth_at(vec3 d, float clock, float lod) {
-	vec2 uv = paint_uv(d);
-	uv.y = clamp(uv.y, 0.001, 0.998);
-	vec2 turn = paint_turn_deg_h * clock / (3600.0 * 360.0);
-	return vec2(textureLod(paint_map, uv - vec2(turn.x, 0.0), lod).r,
-			textureLod(paint_map, uv - vec2(turn.y, 0.0), lod).g) * paint_depth;
+// How much cloud the sky holds here: none at the horizon, gaps that drift.
+float wind_place(vec3 d, float clock) {
+	float el = degrees(asin(clamp(d.y, 0.0, 1.0)));
+	float gap = wind_tap(d, 3, clock, 0.004, 1.0, 1.0).a;
+	return smoothstep(4.5, 16.0, el) * wind_cover(gap);
+}
+
+// Depth of the high layer, the low layer and the scraps.
+vec3 wind_depth_at(vec3 d, float place, float clock, float lod) {
+	float ang = 0.0012 * exp2(lod);
+	float hi = wind_tap(d, 0, clock, ang, 1.0, 1.0).r;
+	float lo = wind_tap(d, 1, clock, ang, 1.0, 1.0).g;
+	// Finer streaks that slip past the big shapes, so the forms keep changing.
+	lo += 0.3 * wind_tap(d, 1, clock, ang, 3.7, 1.2).g;
+	return vec3(wind_high_depth(hi), wind_low_depth(lo, place),
+			wind_scraps > 0.0 ? wind_scrap_depth(wind_tap(d, 2, clock, ang, 1.0, 1.0).b) : 0.0);
 }
 
 vec3 paint_air(vec3 bg, vec3 dir) {
@@ -73,9 +86,9 @@ float paint_transmittance(vec3 dir, float clock) {
 		return 1.0;
 	}
 	float el = degrees(asin(clamp(dir.y, 0.0, 1.0)));
-	vec2 a = (1.0 - exp(-paint_depth_at(dir, clock, 0.0)))
+	vec3 a = (1.0 - exp(-wind_depth_at(dir, wind_place(dir, clock), clock, 0.0)))
 			* (1.0 - exp(-el / paint_haze_deg)) * paint_amount;
-	return (1.0 - a.x) * (1.0 - a.y);
+	return (1.0 - a.x) * (1.0 - a.y) * (1.0 - a.z);
 }
 
 // The painted clouds lit by one body: rgb to add, a = what shows through.
@@ -83,19 +96,20 @@ vec4 paint_clouds(vec3 dir, vec3 body_dir, vec3 irr, float clock, float lod) {
 	if (dir.y <= 0.0) {
 		return vec4(0.0, 0.0, 0.0, 1.0);
 	}
-	vec2 tau = paint_depth_at(dir, clock, lod);
+	float place = wind_place(dir, clock);
+	vec3 tau = wind_depth_at(dir, place, clock, lod);
 	float el = degrees(asin(clamp(dir.y, 0.0, 1.0)));
-	vec2 a = (1.0 - exp(-tau)) * (1.0 - exp(-el / paint_haze_deg)) * paint_amount;
-	if (max(a.x, a.y) < 0.002) {
+	vec3 a = (1.0 - exp(-tau)) * (1.0 - exp(-el / paint_haze_deg)) * paint_amount;
+	if (max(max(a.x, a.y), a.z) < 0.002) {
 		return vec4(0.0, 0.0, 0.0, 1.0);
 	}
 	// Depth the light crossed: own depth plus three looks toward the body.
 	vec3 side = body_dir - dir * dot(body_dir, dir);
 	side = side / max(length(side), 0.15);
-	vec2 ts = tau * 0.5;
-	ts += paint_depth_at(normalize(dir + side * 0.012), clock, lod) * 0.3;
-	ts += paint_depth_at(normalize(dir + side * 0.030), clock, lod + 1.0) * 0.4;
-	ts += paint_depth_at(normalize(dir + side * 0.065), clock, lod + 2.0) * 0.5;
+	vec3 ts = tau * 0.5;
+	ts += wind_depth_at(normalize(dir + side * 0.012), place, clock, lod) * 0.3;
+	ts += wind_depth_at(normalize(dir + side * 0.030), place, clock, lod + 1.0) * 0.4;
+	ts += wind_depth_at(normalize(dir + side * 0.065), place, clock, lod + 2.0) * 0.5;
 	float c = dot(dir, body_dir);
 	// Silver lining: a broad glow plus a tight one around the body.
 	float fwd = 0.35 * pow(max(c, 0.0), 6.0) + paint_lining * pow(max(c, 0.0), 60.0);
@@ -106,6 +120,10 @@ vec4 paint_clouds(vec3 dir, vec3 body_dir, vec3 irr, float clock, float lod) {
 	amb = mix(vec3(dot(amb, vec3(0.2126, 0.7152, 0.0722))), amb, paint_ambient_saturation) * paint_ambient;
 	vec3 hi = sun * (0.55 * exp(-ts.x * paint_shade) + fwd * exp(-ts.x)) + amb;
 	vec3 lo = sun * (0.55 * exp(-ts.y * paint_shade) + fwd * exp(-ts.y)) + amb * mix(1.0, 0.7, a.y);
-	// Low layer in front of the high one.
-	return vec4(lo * a.y + hi * a.x * (1.0 - a.y), (1.0 - a.x) * (1.0 - a.y));
+	// The scraps hang under the deck, in its shadow.
+	vec3 scrap = sun * (0.55 * exp(-ts.z * paint_shade) + fwd * exp(-ts.z)) * (1.0 - 0.85 * a.y)
+			+ amb * mix(0.7, 0.42, a.y);
+	// Scraps in front of the low layer, that in front of the high one.
+	return vec4(scrap * a.z + (1.0 - a.z) * (lo * a.y + hi * a.x * (1.0 - a.y)),
+			(1.0 - a.x) * (1.0 - a.y) * (1.0 - a.z));
 }

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gaq7442s2uyc"
-path.bptc="res://.godot/imported/uneasy.png-5fc8e53b7887254febf1dc67c6e5c3c2.bptc.ctex"
+uid="uid://cjkwjrj67hdfs"
+path.bptc="res://.godot/imported/uneasy_sheet.png-d4f2f7ff2c58706bce8e7000e46891ea.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://world/sky/paintings/uneasy.png"
-dest_files=["res://.godot/imported/uneasy.png-5fc8e53b7887254febf1dc67c6e5c3c2.bptc.ctex"]
+source_file="res://world/sky/paintings/uneasy_sheet.png"
+dest_files=["res://.godot/imported/uneasy_sheet.png-d4f2f7ff2c58706bce8e7000e46891ea.bptc.ctex"]
 
 [params]
 
