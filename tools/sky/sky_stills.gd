@@ -17,6 +17,9 @@ extends SceneTree
 ## pins the hours where the sun stands at those elevations (evening side,
 ## morning with --dawn) and saves <out>_e+DD.DD.png. --day N moves the clock
 ## N game days on first (the moon's phase).
+## --video <frames> [--from <hour>] [--every <n>]: one whole day as that many frames,
+## <out>_f00000.jpg on (run with --fixed-fps 30). The clouds drift in step
+## with the day, as if the game had been filmed and sped up.
 
 const SIZE := Vector2i(960, 540)
 const FOV := 75.0
@@ -147,7 +150,7 @@ func _run() -> void:
 		_apply(kv, mat)
 
 	var cam := Camera3D.new()
-	cam.fov = FOV
+	cam.fov = float(_arg("--fov")) if _arg("--fov") != "" else FOV
 	cam.far = 4000.0
 	sv.add_child(cam)
 	cam.position = cam_pos
@@ -176,6 +179,10 @@ func _run() -> void:
 		quit()
 		return
 	var path := ProjectSettings.globalize_path(out) if out.begins_with("res://") else out
+	if _arg("--video") != "" and driver:
+		await _video(sv, driver, int(_arg("--video")), path)
+		quit()
+		return
 	if timelapse and driver:
 		for shot: Array in _timelapse_shots():
 			driver.pinned_hour = shot[1]
@@ -203,6 +210,28 @@ func _run() -> void:
 		sv.get_texture().get_image().save_png(vp)
 		print("saved ", vp)
 	quit()
+
+
+func _video(sv: SubViewport, driver: SkyDriver, frames: int, path: String) -> void:
+	var clock := root.get_node(^"GameClock")
+	var from := float(_arg("--from")) if _arg("--from") != "" else 5.0
+	var start: float = (floorf(clock.seconds / Celestial.DAY_SECONDS) + from / 24.0) * Celestial.DAY_SECONDS
+	var per_frame: float = Celestial.DAY_SECONDS / frames
+	var every := int(_arg("--every")) if _arg("--every") != "" else 1
+	# The sky changes every frame here, so an incremental cubemap would never
+	# finish and the ambient light would lag: redraw it whole each frame.
+	driver.world_environment.environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	driver.cloud_clock_rate *= per_frame * 30.0
+	driver.pinned_hour = -1.0
+	clock.set_process(false)
+	for f in range(-10, frames, every):
+		clock.seconds = start + maxi(f, 0) * per_frame
+		driver.snap()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		if f >= 0:
+			sv.get_texture().get_image().save_jpg(path.get_basename() + "_f%05d.jpg" % f, 0.95)
+	print("saved ", frames, " frames")
 
 
 ## [file suffix, hour] pairs for --timelapse: TIMELAPSE_HOURS, or --hours
