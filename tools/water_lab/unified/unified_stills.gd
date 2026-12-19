@@ -10,6 +10,10 @@ extends Node
 ##         SurfaceManager.touch, as AbilityRunner.run_at does) freezing it.
 ## Stills <ms>_orb.png and <ms>_hydro.png at TIMES. Use render.sh
 ## (--no-frost-vfx: the frost through SurfaceManager only, no wave).
+## The floor, the pillar and a low wall in the pulse's reach are solid, so
+## the nav grid (where the water lies) stops at them; the ground VFX follow
+## that outline (GroundOutline). --no-clip: the VFX at their radius, as
+## before the outline clip. --top: both cameras look straight down.
 
 const BoltLab := preload("res://tools/water_lab/water_bolt/water_bolt_lab.gd")
 const OrbLab := preload("res://tools/water_lab/water_orb/water_orb_lab.gd")
@@ -39,7 +43,12 @@ func _ready() -> void:
 	# Surfaces land in this stage (no world is loaded: spawn_parent()).
 	WorldManager.register_scene_root(stage)
 	BoltLab.build_world(stage)
-	BoltLab.make_camera(stage).current = true
+	var ocam := BoltLab.make_camera(stage)
+	ocam.current = true
+	# --top: both views straight down, so a clip at an obstacle reads.
+	var top := OS.get_cmdline_user_args().has("--top")
+	if top:
+		ocam.look_at_from_position(OrbLab.TARGET + Vector3(0, 12, 0.01), OrbLab.TARGET)
 	var vp2 := _viewport()
 	add_child(vp2)
 	vp2.world_3d = vp.find_world_3d()
@@ -47,9 +56,19 @@ func _ready() -> void:
 	hcam.fov = 40.0
 	vp2.add_child(hcam)
 	hcam.look_at_from_position(H + Vector3(-0.5, 9.0, 9.0), H + Vector3(0, 0.8, 0))
+	if top:
+		hcam.look_at_from_position(H + Vector3(0, 14, 0.01), H)
 	hcam.current = true
+	_solid(stage, Vector3(0, -0.5, 0), Vector3(40, 1, 40), false)
+	_solid(stage, BoltLab.PILLAR_POS, BoltLab.PILLAR_SIZE, false)
+	_solid(stage, H + Vector3(2.5, 0.6, 0.0), Vector3(0.4, 1.2, 12.0), true)
+	NavigationGrid.register_world(stage)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	NavigationGrid.invalidate()
 	for i in 6:
 		await get_tree().process_frame
+	var no_clip := OS.get_cmdline_user_args().has("--no-clip")
 	var orb_r: float = (ORB_ABILITY.targeting as AreaTargeting).radius
 	var pulse_r: float = (PULSE.targeting as AreaTargeting).radius
 	var orb_fx := _effect(ORB_ABILITY)
@@ -73,6 +92,8 @@ func _ready() -> void:
 	var n := int(ceil(float(TIMES.back()) * FPS)) + 1
 	for f in n:
 		await RenderingServer.frame_post_draw
+		if no_clip:
+			_unclip(stage)
 		var t := float(f) / FPS
 		for e: Array in events:
 			if e[0] >= 0.0 and t + 0.5 / FPS >= e[0]:
@@ -97,6 +118,38 @@ func _effect(ability: Ability) -> SpawnSurfaceEffect:
 			return e
 	push_error("no SpawnSurfaceEffect on %s" % ability.resource_path)
 	return null
+
+
+## A static box; shown draws it (the pillar has its own mesh).
+func _solid(stage: Node3D, at: Vector3, size: Vector3, shown: bool) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = at
+	stage.add_child(body)
+	if shown:
+		var mesh := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mesh.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.5, 0.46, 0.4)
+		mesh.material_override = m
+		body.add_child(mesh)
+
+
+## --no-clip: every GroundOutline let go, its materials back at full radius.
+func _unclip(root: Node) -> void:
+	for c in root.get_children():
+		if c is GroundOutline:
+			for m: ShaderMaterial in c.materials:
+				m.set_shader_parameter("ground_clip", 0.0)
+			c.queue_free()
+		else:
+			_unclip(c)
 
 
 func _viewport() -> SubViewport:

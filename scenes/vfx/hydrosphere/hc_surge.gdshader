@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
 #include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
+#include "res://systems/surface_system/ground_outline.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -83,5 +84,5 @@ void fragment() {
 	NORMAL = N;
 	// feet fade into the wet ground; the whole wall fades with strength
 	float feet = smoothstep(0.0, 0.25, sv) * (1.0 - smoothstep(0.93, 1.0, sv));
-	ALPHA = clamp(0.92 * feet * min(strength * 1.5, 1.0), 0.0, 1.0);
+	ALPHA = clamp(0.92 * feet * min(strength * 1.5, 1.0), 0.0, 1.0) * ground_outline(wv.xz);
 }

@@ -81,6 +81,9 @@ var _mask: ImageTexture
 ## distance_field's texture, redrawn when the cells change.
 var _sdf: ImageTexture
 var _sdf_stale: bool = true
+## Where _sdf lies: its corner and size in meters on the XZ plane.
+var _sdf_origin_m: Vector2
+var _sdf_size_m: Vector2
 var _copy_pending: bool = false
 ## Per loop picture, its texture for each pass that moves, by pass.
 var _loop: Array[Dictionary] = []
@@ -173,6 +176,16 @@ func show_cells(cells: Array[SurfaceCell], fresh: Array[SurfaceCell], from: Vect
 			_arrive[cell.key] = -INF
 		_live[cell.key] = cell
 	_changed()
+
+
+## The film's outline for VFX that lie on it (GroundOutline): the
+## distance field the film's own edge is drawn from, with where it lies,
+## as {sdf, origin_m, size_m}, or empty before the first draw or without
+## distance_field.
+func outline() -> Dictionary:
+	if not _sdf:
+		return {}
+	return {"sdf": _sdf, "origin_m": _sdf_origin_m, "size_m": _sdf_size_m}
 
 
 ## Thins `cells` away, then drops them.
@@ -395,6 +408,8 @@ func _draw_distances(origin: Vector2i, dims: Vector2i) -> void:
 		_sdf.update(image)
 	else:
 		_sdf = ImageTexture.create_from_image(image)
+	_sdf_origin_m = Vector2(origin) * SurfaceGrid.CELL
+	_sdf_size_m = Vector2(dims) * SurfaceGrid.CELL
 	for material in _materials:
 		material.set_shader_parameter("edge_sdf", _sdf)
 		material.set_shader_parameter("patch_radius_m", most)

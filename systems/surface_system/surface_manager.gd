@@ -47,9 +47,6 @@ extends Node
 ##    time, BG3's rule), so a surface cast outside combat still runs out.
 ##    Combat ending does NOT clear them — they finish their time.
 
-## A ray hit flatter than this is floor; steeper is wall. The blast's
-## floor only (_burst_cells); everything else asks the nav grid.
-const FLOOR_NORMAL: float = 0.6
 ## The body whose footing a spill covers (NavigationGrid.spill_cells): it
 ## floods where a body this wide could stand, and the floor that body
 ## covers. Unit.radius's default, with no avoidance margin; one cell tall,
@@ -245,7 +242,7 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target, s
 			reached = _cone_cells(space, volume, attacker, parent, context)
 		elif area is AerialAreaTargeting:
 			radius = area.radius
-			reached = _burst_cells(space, position, radius)
+			reached = _burst_cells(space, parent, context, position, radius)
 		elif area:
 			radius = area.radius
 			reached = _spill_cells(parent, context, position, radius)
@@ -485,29 +482,33 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit
 func spawn_burst(surface: Surface, centre: Vector3, radius: float, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
 	var parent: Node = _parent_for(context, caster)
-	var reached: Dictionary = _burst_cells(_space_of(parent), centre, radius)
+	var reached: Dictionary = _burst_cells(_space_of(parent), parent, context, centre, radius)
 	if reached.is_empty():
 		return null
 	return _land(surface, reached, context, parent, centre, radius, 0, front_seconds)
 
 
 ## The floor cells (SurfaceGrid key -> floor y) a blast round centre
-## reaches, as spawn_burst lays them. Empty with no physics space.
-func _burst_cells(space: PhysicsDirectSpaceState3D, centre: Vector3, radius: float) -> Dictionary:
+## reaches, as spawn_burst lays them. The floor is the nav grid's, as for
+## spills and cones (_floors_in_column): where units stand, nothing else.
+## Whether the blast reaches it is a ray, its line of effect: a crate or
+## wall between leaves the floor behind it dry. Empty with no physics
+## space or no nav grid.
+func _burst_cells(space: PhysicsDirectSpaceState3D, parent: Node, context: WorldContext, centre: Vector3, radius: float) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
 	var exclude: Array[RID] = []
 	for unit in UnitQuery.all_units(get_tree()):
 		exclude.append(unit.get_rid())
-	# The floor is looked for through breakable props: a blast lights the
-	# ground under a barrel, not its lid, which would float once the barrel
-	# is gone. Sight still stops at them, so a crate shadows what's behind.
-	var floor_exclude: Array[RID] = exclude.duplicate()
+	# A breakable's top is floor to the nav grid, but a blast burns the
+	# ground, not a barrel's lid, which would float once the barrel is
+	# gone. Sight still stops at them, so a crate shadows what's behind.
+	var props: Dictionary = {}  # RID -> true
 	for node in get_tree().get_nodes_in_group(&"breakables"):
 		var body := (node as Breakable).prop() as CollisionObject3D if node is Breakable else null
 		if body:
-			floor_exclude.append(body.get_rid())
+			props[body.get_rid()] = true
 	# Lifted a little, so a burst on the ground sees the floor round it
 	# rather than grazing it.
 	var eye: Vector3 = centre + Vector3.UP * 0.3
@@ -519,17 +520,22 @@ func _burst_cells(space: PhysicsDirectSpaceState3D, centre: Vector3, radius: flo
 			var column: Vector3 = SurfaceGrid.centre_of(key, centre.y)
 			if Vector2(column.x - centre.x, column.z - centre.z).length() > radius:
 				continue
-			var down := PhysicsRayQueryParameters3D.create(column + Vector3.UP * 0.5, column + Vector3.DOWN * radius, 1, floor_exclude)
-			var hit: Dictionary = space.intersect_ray(down)
-			if hit.is_empty() or hit.normal.y < FLOOR_NORMAL:
-				continue
-			var floor_point: Vector3 = hit.position + Vector3.UP * 0.05
-			if floor_point.distance_to(centre) > radius:
-				continue
-			var sight := PhysicsRayQueryParameters3D.create(eye, floor_point, 1, exclude)
-			if not space.intersect_ray(sight).is_empty():
-				continue
-			reached[key] = hit.position.y
+			# The nearest floor the sphere reaches with nothing between:
+			# highest first, so a deck over the blast shadows the ground
+			# under it (the ray to the lower floor hits the deck).
+			for y: float in _floors_in_column(space, parent, context, key, centre.y + radius, centre.y - radius, exclude):
+				var floor_point := Vector3(column.x, y + 0.05, column.z)
+				if floor_point.distance_to(centre) > radius:
+					continue
+				if not props.is_empty():
+					var down := PhysicsRayQueryParameters3D.create(floor_point + Vector3.UP * 0.2, floor_point + Vector3.DOWN * 0.3, 1, exclude)
+					var under: Dictionary = space.intersect_ray(down)
+					if not under.is_empty() and props.has(under.rid):
+						continue
+				var sight := PhysicsRayQueryParameters3D.create(eye, floor_point, 1, exclude)
+				if space.intersect_ray(sight).is_empty():
+					reached[key] = y
+					break
 	return reached
 
 
@@ -1137,6 +1143,19 @@ func surfaces_under(unit: Unit) -> Array[Surface]:
 func surface_at(point: Vector3, context: WorldContext) -> Surface:
 	var cell: SurfaceCell = _grid_for(context).cell_under(point)
 	return cell.surface if cell else null
+
+
+## The film (a DecalSurface with a distance field) of the ground patch
+## at point in context, or null: what GroundOutline clips VFX to. Looks
+## half a meter round point too, for a target on a cell nothing covers
+## (a pillar's foot).
+func film_at(point: Vector3, context: WorldContext) -> Node:
+	var grid: SurfaceGrid = _grid_for(context)
+	for offset: Vector3 in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
+		var cell: SurfaceCell = grid.cell_under(point + offset)
+		if cell and cell.patch and is_instance_valid(cell.patch.visual) and cell.patch.visual.has_method("outline"):
+			return cell.patch.visual
+	return null
 
 
 ## Whether point in context is on element: a ground patch of it, or for

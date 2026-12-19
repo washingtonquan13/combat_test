@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://scenes/vfx/hydrosphere/hc_common.gdshaderinc"
+#include "res://systems/surface_system/ground_outline.gdshaderinc"
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -34,6 +35,7 @@ uniform float lobe_amp = 0.6;     // height/reach variation around the ring (0.6
 
 varying vec2 uvv;
 varying vec2 ang;
+varying vec3 gwp;
 
 float lobe_at(vec2 cs) {
 	return wb_noise(vec3(cs * 1.6, seed * 3.7));
@@ -60,6 +62,7 @@ void vertex() {
 	NORMAL = normalize(vec3(cs.x * dy, -dr, cs.y * dy));
 	uvv = UV;
 	ang = cs;
+	gwp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -113,5 +116,5 @@ void fragment() {
 	NORMAL = N;
 	float scene = wb_scene_depth(depth_tex, SCREEN_UV, INV_PROJECTION_MATRIX);
 	float soft = clamp((scene + VERTEX.z) / 0.03, 0.0, 1.0);
-	ALPHA = fade * mix(0.35, 1.0, soft) * smoothstep(0.0, 0.015, m) * mix(0.7, 0.95, max(foam, max(fres, edge * 0.8)));
+	ALPHA = fade * mix(0.35, 1.0, soft) * smoothstep(0.0, 0.015, m) * mix(0.7, 0.95, max(foam, max(fres, edge * 0.8))) * ground_outline(gwp.xz);
 }

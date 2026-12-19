@@ -328,6 +328,7 @@ func _build() -> void:
 	_rings_mat.set_shader_parameter("center", _ground)
 	_rings_mat.set_shader_parameter("drip_r", RADIUS * 0.6)
 	_rings.material_override = _rings_mat
+	GroundOutline.follow(self, _ground, [_rings_mat])
 	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rings.layers = DECAL_FREE_LAYERS
 	add_child(_rings)
@@ -1334,6 +1335,9 @@ class WaterPulse extends Node3D:
 		add_child(life)
 		life.setup([inner], [0.7])
 		var b := Basis()
+		# The wave's ground layers stop where the water the pulse lays
+		# stops (walls, ledges), not at its radius; the spray doesn't.
+		var outline := GroundOutline.follow(self, centre, [surge, inner.material_override])
 		# drops riding the wave out along the ground
 		var pm := H.drop_pm()
 		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
@@ -1360,6 +1364,9 @@ class WaterPulse extends Node3D:
 		pm.collision_use_scale = true
 		H.speed_stretch(pm, 0.5, 12.0, 3.0)
 		var e := H.emitter(self, pm, H._drop_mesh, 450, 1.0, true, 0.95)
+		var drops_mat: ShaderMaterial = H._drop_mesh.material.duplicate()
+		e.material_override = drops_mat
+		outline.add(drops_mat)
 		e.global_transform = Transform3D(b, centre + Vector3.UP * 0.08)
 		e.restart()
 		# spray thrown up and out off the crest (staggered so it leaves

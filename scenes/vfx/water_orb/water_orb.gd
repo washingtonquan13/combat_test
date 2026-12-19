@@ -85,6 +85,7 @@ var _globs: GPUParticles3D
 var _ring_drops: GPUParticles3D
 var _wall_spray: GPUParticles3D
 var _mist: GPUParticles3D
+var _mist_mat: ShaderMaterial
 var _crown: MeshInstance3D
 var _crown_mat: ShaderMaterial
 var _wave: MeshInstance3D
@@ -460,6 +461,7 @@ func _build() -> void:
 	var mmat := ShaderMaterial.new()
 	mmat.shader = MIST_SHADER
 	q.material = mmat
+	_mist_mat = mmat
 	_mist.draw_pass_1 = q
 	_mist.amount = 16
 	_mist.lifetime = 1.1
@@ -685,6 +687,11 @@ func _impact() -> void:
 	_ring_drops.restart()
 	_mist.global_transform = Transform3D(b, p + Vector3.UP * 0.3)
 	_mist.restart()
+	# The ground layers stop where the water this spell laid stops (walls,
+	# ledges), not at the ability's circle; the splash in the air doesn't.
+	var drops_mat: ShaderMaterial = WaterFx._drop_mat.duplicate()
+	_ring_drops.material_override = drops_mat
+	GroundOutline.follow(self, p, [_wave_mat, drops_mat, _mist_mat])
 
 
 func _update_sheet(node: MeshInstance3D, mat: ShaderMaterial, age: float, life: float) -> void:

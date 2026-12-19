@@ -9,6 +9,8 @@ shader_type spatial;
 // `rain` fades the rings out (after the collapse), `cover` the lot.
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
+#include "res://systems/surface_system/ground_outline.gdshaderinc"
+
 uniform vec3 center = vec3(0.0);
 uniform float drip_r = 0.66;     // where drips land
 uniform float cover = 1.0;
@@ -54,5 +56,5 @@ void fragment() {
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.5;
 	EMISSION = sky_tint * (fres * 0.12 + g * ring_glint) * cover;
-	ALPHA = clamp(g * ring_alpha, 0.0, 0.9) * cover;
+	ALPHA = clamp(g * ring_alpha, 0.0, 0.9) * cover * ground_outline(wpos.xz);
 }
