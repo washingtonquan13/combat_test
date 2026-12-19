@@ -1,6 +1,6 @@
 # Quarry ground (Terrain3D)
 
-The goblin quarry's ground is a Terrain3D 1.1.0 node, `world/goblin_quarry/terrain3d/quarry_terrain3d.tscn`, with a 0.25 m vertex spacing and 12 regions of 256 vertices each. The region files (`terrain3d*.res`) are the source of truth for heights and paint. The owner is `quarry_terrain3d.gd`: it supplies the camera and builds the `GroundBody` collider from the regions at load. The look comes from `quarry_t3d_ground.gdshader`, a shader override that reproduces the old bake's blend.
+The goblin quarry's ground is a Terrain3D 1.1.0 node, `world/goblin_quarry/terrain3d/quarry_terrain3d.tscn`, with a 0.25 m vertex spacing and 12 regions of 256 vertices each. The region files (`terrain3d*.res`) are the source of truth for heights and paint. The owner is `quarry_terrain3d.gd`: it supplies the camera and builds the `GroundBody` collider from the regions at load. The look comes from Terrain3D's own shader, with no override and no code added on top: `quarry_t3d_material_native.tres` and the 15 texture slots of `quarry_t3d_assets_native.tres`. What the built-in shader has no setting for (rock strata, sky occlusion, puddles, seeps, wheel ruts) is painted into the colour map, which it reads as a tint (RGB, white is neutral) and a roughness offset (alpha, 0.5 is neutral). `quarry_t3d_ground.gdshader`, the old override, and its material and assets are retired but kept: they only fit the paint in `terrain3d/paint_base/`, because they read the colour map as masks.
 
 The addon is our own build of Terrain3D 1.1.0 against godot-cpp 4.4: 1.1 officially needs Godot 4.5, but the only call missing in 4.4 is `instance_teleport`, replaced by `instance_reset_physics_interpolation` (the same thing for the clipmap). `terrain.gdextension` therefore says `compatibility_minimum` 4.4. The C# wrappers are left out.
 
@@ -9,13 +9,16 @@ The addon is our own build of Terrain3D 1.1.0 against godot-cpp 4.4: 1.1 officia
 |---|---|---|
 | `build_terrain3d.gd` | A one-off import from the old bake's dump, plus `--check` and `--stills` | `--check` after any edit |
 | `sculpt_terrain3d.gd` | Heights, on steep ground only | Re-runnable: it always sculpts from `terrain3d/sculpt_base/` |
-| `paint_terrain3d.gd` | The colour map's damp (B) and the control map's dirt overlay round the raid camp | Re-runnable: it always paints over `terrain3d/paint_base/` |
+| `paint_terrain3d.gd` | **Retired.** It painted masks for the old override, so running it now would break the native paint | Don't run it |
+| `native_ground.gd` | `--pack [slot ...]` writes `terrain3d/textures_native/*.res` (albedo + height, normal + roughness, occlusion baked into the normal). `--assets` writes the native assets and material, which hold every tint, tile size and material setting | Re-runnable. `--assets` has to run windowed: Terrain3D only takes material settings while it draws |
+| `repaint_native.gd` + `.py` | The whole paint: which texture lies where, and the tint and roughness. The `.gd` moves the maps in and out of the region files, the `.py` holds the rules | Re-runnable: it always starts from `paint_base/`. `--export=<dir>`, then `python tools/quarry/repaint_native.py <dir>`, then `--write=<dir> --out=<dir>` for a preview or `--write=<dir> --real` for the game. `--restore` puts `paint_base/` back |
+| `regen_grass.gd` | Grass tufts and meadow plants. They grow only where the region files are painted with the `turf` slot, so moving grass means repainting (`GRASS_SPOTS` in `repaint_native.py`) | After every repaint, windowed |
 | `pack_cc0_textures.gd` | Packs `assets/level/quarry/textures/cc0/<id>/` into Terrain3D's layout. `--assign` writes `quarry_t3d_assets_cc0.tres` | Re-runnable |
-| `ground_look_ab.gd` | Nothing in `--stills` mode (an in-memory A/B with GPU ms). `--set` writes the material | Re-runnable |
+| `ground_look_ab.gd` | Nothing in `--stills` mode (an in-memory A/B with GPU ms). `--set` writes the material. A variant can swap `assets=`, `material=` and `data=<dir>`, and set `node.<p>=`, `mat.<p>=` and `tex.<slot or all>.<p>=` | Re-runnable |
 
 `ground_look_ab.gd --stills` caveat: a variant that follows one with `assets=` can render untextured (a grey checker, and a bench near 3 ms). Put asset variants last, and throw away any still that shows the checker.
 
-Run order: sculpt, then paint (paint's flat-ground test reads the sculpted heights), then `build_terrain3d.gd --check`. No nav rebake is needed (see `navigation_authoring.md`).
+Run order: sculpt, then repaint (its rules read the sculpted heights), then `regen_grass.gd`, then `build_terrain3d.gd --check`. No nav rebake is needed (see `navigation_authoring.md`).
 
 ## Current state (2026-12-11, stage 3)
 A cold critic failed stage 2: the cliffs still read as drapes (tent and shark-fin peaks, organ-pipe folds, smeared faces, grass caps like cloth), with a new spike on the pit rim. Stage 3 is below; stage 2's numbers follow it.
@@ -117,3 +120,19 @@ Today the bake's dressing is MultiMeshInstance3D batches in `terrain.scn` (Clutt
    - The see-through/cutaway layers the camera's wall cutaway uses must be checked on instancer meshes.
    - Grass (`grass.scn`) stays out: it has its own per-blade shader and trample.
    - The windowed-only MultiMesh read (headless transforms are zero) applies to the import as well.
+
+## Current state (2026-12-18)
+
+- The ground is drawn by Terrain3D 1.1's own shader, with nothing added to it.
+  `quarry_terrain3d.tscn` uses `quarry_t3d_material_native.tres` and
+  `quarry_t3d_assets_native.tres` (15 textures, `textures_native/`).
+- The paint comes from `repaint_native.gd` + `repaint_native.py`. Heights are
+  still the old ones; reshaping is the next step (`reshape_native.py`, then
+  `repaint_native.gd --write --heights`).
+- Grass grows only where turf is painted. `regen_grass.gd` reads the paint and
+  the heights from the region files and takes about 25 s; `grass.scn` went from
+  4.6 MB to 0.6 MB.
+- Ground alone at 25 m, 1080p: 10.6 ms (the old shader 8.7 ms). Reported, not a
+  limit.
+- Checks: `--check` fails only on the collider's 0.0121 m against its 0.01 m
+  limit, and the routes suite has 3 failures. Both were there before this work.

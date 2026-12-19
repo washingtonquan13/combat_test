@@ -104,6 +104,10 @@ const BENCH_HALF := 0.2
 ## [centre, radius, height].
 const SPOIL := [[Vector2(24, -55), 5.0, 2.4], [Vector2(20, -62), 4.0, 1.8], [Vector2(-19, -38), 4.5, 2.0]]
 
+## The Terrain3D ground's vertex spacing and region size, in metres and vertices.
+const TURF_VERTEX := 0.25
+const TURF_REGION := 256
+
 var _rng := RandomNumberGenerator.new()
 var _warp := FastNoiseLite.new()
 var _big := FastNoiseLite.new()
@@ -2775,15 +2779,48 @@ func _save_grass() -> PackedScene:
 
 
 func _grass_room(x: float, z: float) -> float:
-	# How much grass a spot takes, 0-1: none on steep, wet or indoor ground,
-	# and rising with grassiness over 0.08-0.25. The old clumps (15 a square
-	# metre, kept with chance grassiness / 0.5) already covered the ground
-	# fully from about 0.15, so the field reaches as far as it did.
-	# Grass climbs the hillsides, thinning as they steepen into rock.
+	# How much grass a spot takes, 0-1: it grows where turf is painted on the
+	# Terrain3D ground and nowhere else, and not on steep, wet or indoor
+	# ground. The paint is the one source: paint turf in the editor, run
+	# regen_grass.gd, and it grows there.
+	var turf := _turf_at(x, z)	# first: it is the cheap test, and most ground fails it
+	if turf <= 0.0:
+		return 0.0
 	var up := _n_at(x, z).y
 	if up < 0.74 or _water_at(x, z).y < 0.5 or _indoors(x, z):
 		return 0.0
-	return smoothstep(0.08, 0.25, _grassiness(x, z)) * smoothstep(0.74, 0.86, up)
+	return turf * smoothstep(0.74, 0.86, up) * (1.0 - 0.8 * _canopy_at(x, z))
+
+
+## Region location -> its control map's words, loaded on first use.
+var _turf_paint := {}
+var _turf_id := -1
+
+
+func _turf_at(x: float, z: float) -> float:
+	# The share of turf in the ground's paint here, 0-1.
+	var dir := OUT + "terrain3d/"
+	if _turf_id < 0:
+		# Held in a variable: freeing the assets empties the list it hands out.
+		var assets: Resource = load(dir + "quarry_t3d_assets_native.tres")
+		for t: Object in assets.get("texture_list"):
+			if t.get("name") == "turf":
+				_turf_id = t.get("id")
+		assert(_turf_id >= 0, "no texture named turf in quarry_t3d_assets_native.tres")
+		for f in ResourceLoader.list_directory(dir):
+			if f.begins_with("terrain3d") and f.ends_with(".res"):
+				var r: Resource = load(dir + f)
+				_turf_paint[r.get("location")] = (r.get("control_map") as Image).get_data().to_int32_array()
+	var cell := Vector2i(floori(x / TURF_VERTEX), floori(z / TURF_VERTEX))
+	var loc := Vector2i(floori(float(cell.x) / TURF_REGION), floori(float(cell.y) / TURF_REGION))
+	if not _turf_paint.has(loc):
+		return 0.0
+	var at := cell - loc * TURF_REGION
+	var word: int = _turf_paint[loc][at.y * TURF_REGION + at.x] & 0xFFFFFFFF
+	if word & 1:
+		return 0.0	# the auto shader's ground: cliff rock or forest soil
+	var blend := float((word >> 14) & 0xFF) / 255.0
+	return (1.0 - blend if word >> 27 == _turf_id else 0.0) + (blend if (word >> 22) & 0x1F == _turf_id else 0.0)
 
 
 func _build_grass() -> Node3D:
@@ -2844,7 +2881,7 @@ func _build_grass() -> Node3D:
 				var density := clampf(room / 9.0, 0.0, 1.0)
 				if density < 0.12:
 					continue
-				var g := _grassiness(x, z)
+				var g := room
 				var stand := smoothstep(-0.4, 0.5, _patch.get_noise_2d(x * 3.1 + 17.0, z * 3.1))
 				var v := _patch.get_noise_2d(x * 2.0, z * 2.0)
 				var tint := Color(1.0 + v * 0.12 + _grng.randf() * 0.08, 1.0 + _grng.randf() * 0.08, 0.95 + v * 0.08)
@@ -2885,7 +2922,7 @@ func _build_grass() -> Node3D:
 			for i in int(chunk * chunk * 1.4):
 				var x := cx + _grng.randf() * chunk
 				var z := cz + _grng.randf() * chunk
-				var g := _grassiness(x, z)
+				var g := _grass_room(x, z)
 				if g < 0.25:
 					continue
 				if _n_at(x, z).y < 0.84 or _water_at(x, z).y < 0.5 or _indoors(x, z):

@@ -12,7 +12,12 @@ extends SceneTree
 # (the SubViewport's own measure, as build_terrain3d.gd --stills). A variant
 # is a name and the uniforms it sets (value: a number, a;b for a vec2, or
 # r;g;b for a colour), and assets=<path> for another Terrain3DAssets. Changes are made in
-# memory only.
+# memory only. Besides uniforms, a variant takes:
+#   material=<path>  another Terrain3DMaterial (its own parameters then apply)
+#   data=<dir>       region files from another directory (repaint_native.gd --out)
+#   node.<p>=        a Terrain3D property (node.tessellation_level=4)
+#   mat.<p>=         a Terrain3DMaterial property (mat.displacement_scale=1)
+#   tex.<slot>.<p>=  a texture asset's property by its name (tex.gravel.uv_scale=1)
 # --set writes uniforms (and assets) into the quarry's saved material and
 # scene: the kept result of an A/B. --get lists the material's uniforms.
 # Out dirs belong in the scratchpad, not reports/.
@@ -112,16 +117,44 @@ func _shader_default(code: String, k: String) -> Variant:
 
 
 func _apply(t: Terrain3D, vals: Dictionary) -> bool:
-	var mat := t.material
+	# The resources first: the other keys change what they bring.
+	if vals.has("data"):
+		t.data_directory = vals.data
+	for k: String in ["assets", "material"]:
+		if not vals.has(k):
+			continue
+		# A fresh copy, so one variant's changes don't reach the next.
+		var res := ResourceLoader.load(vals[k], "", ResourceLoader.CACHE_MODE_IGNORE)
+		if res == null:
+			push_error("can't load %s %s" % [k, vals[k]])
+			return false
+		t.set(k, res)
+	for i in 2:
+		await process_frame
+	t.material.get_property_list()  # fills the list of parameters it accepts
 	for k: String in vals.keys():
-		if k == "assets":
-			var a := load(vals[k]) as Terrain3DAssets
-			if a == null:
-				push_error("can't load assets %s" % vals[k])
+		if k in ["data", "assets", "material"]:
+			continue
+		var v: Variant = _value(vals[k])
+		if k.begins_with("node."):
+			t.set(k.trim_prefix("node."), v)
+		elif k.begins_with("mat."):
+			t.material.set(k.trim_prefix("mat."), v)
+			t.material.update(Terrain3DMaterial.FULL_REBUILD)
+			t.material.get_property_list()
+		elif k.begins_with("tex."):
+			var p := k.split(".")
+			var hit := false
+			for i in t.assets.get_texture_count():
+				var ta := t.assets.get_texture_asset(i)
+				if ta != null and (p[1] == "all" or ta.name == p[1]):
+					ta.set(p[2], v)
+					hit = true
+			if not hit:
+				push_error("no texture asset %s" % p[1])
 				return false
-			t.assets = a
 		else:
-			mat.set_shader_param(k, _value(vals[k]))
+			t.material.set_shader_param(k, v)
 	return true
 
 
@@ -210,9 +243,12 @@ func _stills(out_dir: String, variants: Array) -> bool:
 	var t: Terrain3D = (load(SCENE) as PackedScene).instantiate()
 	sv.add_child(t)
 	t.set_camera(cam)
-	# Each variant starts from the saved material and assets.
-	var mat0: Dictionary = t.material._get_shader_parameters().duplicate()
+	# Each variant starts from the saved material, assets, data and node.
+	var material0 := t.material
+	var mat0: Dictionary = material0._get_shader_parameters().duplicate()
 	var assets0 := t.assets
+	var data0 := t.data_directory
+	var node0 := {}
 
 	var views := []
 	for v: Array in VIEWS:
@@ -230,14 +266,21 @@ func _stills(out_dir: String, variants: Array) -> bool:
 	var code := FileAccess.get_file_as_string(DIR + "quarry_t3d_ground.gdshader")
 	for vr: Dictionary in variants:
 		for k: String in vr.vals.keys():
-			if k != "assets" and mat0.get(k) == null:
+			if k.begins_with("node."):
+				node0[k.trim_prefix("node.")] = t.get(k.trim_prefix("node."))
+			elif not vr.vals.has("material") and not k.contains(".") and not k in ["assets", "data"] and mat0.get(k) == null:
 				mat0[k] = _shader_default(code, k)
 	for vr: Dictionary in variants:
+		t.material = material0
+		for k: String in node0:
+			t.set(k, node0[k])
+		if t.data_directory != data0:
+			t.data_directory = data0
 		for k in mat0.keys():
 			if mat0[k] != null:
 				t.material.set_shader_param(k, mat0[k])
 		t.assets = assets0
-		if not _apply(t, vr.vals):
+		if not await _apply(t, vr.vals):
 			return false
 		for view: Array in views:
 			cam.position = view[1]

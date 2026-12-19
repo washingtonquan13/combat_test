@@ -1,0 +1,204 @@
+[gd_resource type="Terrain3DAssets" load_steps=40 format=3]
+
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_albedo_height.res" id="1_iikva"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_normal_rough.res" id="2_8rpdc"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/packed_earth_albedo_height.res" id="3_ty4ty"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/packed_earth_normal_rough.res" id="4_t18i6"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cracked_clay_albedo_height.res" id="5_ale6d"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cracked_clay_normal_rough.res" id="6_avba3"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/gravel_albedo_height.res" id="7_pq6jk"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/gravel_normal_rough.res" id="8_sw722"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/loose_stones_albedo_height.res" id="9_w0vmb"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/loose_stones_normal_rough.res" id="10_38et2"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/scree_albedo_height.res" id="11_kf3j8"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/scree_normal_rough.res" id="12_kjvtn"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/forest_soil_albedo_height.res" id="13_7s3p7"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/forest_soil_normal_rough.res" id="14_y0cba"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/dry_ground_albedo_height.res" id="15_6agm1"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/dry_ground_normal_rough.res" id="16_0w8ih"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/turf_albedo_height.res" id="17_64hxf"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/turf_normal_rough.res" id="18_er8v7"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/moss_albedo_height.res" id="19_164ve"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/moss_normal_rough.res" id="20_nbhnx"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/mud_albedo_height.res" id="21_kr1hh"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/mud_normal_rough.res" id="22_dsp0a"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/riverbed_albedo_height.res" id="23_yyjbb"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/riverbed_normal_rough.res" id="24_h6b8k"]
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_onofj"]
+name = "cliff_rock"
+albedo_color = Color(0.7, 0.76, 0.84, 1)
+albedo_texture = ExtResource("1_iikva")
+normal_texture = ExtResource("2_8rpdc")
+normal_depth = 1.3
+ao_strength = 0.8
+uv_scale = 0.4
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_pigt3"]
+name = "pale_rock"
+id = 1
+albedo_color = Color(0.95, 0.93, 0.88, 1)
+albedo_texture = ExtResource("1_iikva")
+normal_texture = ExtResource("2_8rpdc")
+ao_strength = 0.6
+roughness = 0.1
+uv_scale = 0.5
+detiling_rotation = 0.1
+detiling_shift = 0.1
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_6tlu6"]
+name = "dark_rock"
+id = 2
+albedo_color = Color(0.52, 0.54, 0.56, 1)
+albedo_texture = ExtResource("1_iikva")
+normal_texture = ExtResource("2_8rpdc")
+normal_depth = 1.4
+ao_strength = 0.6
+roughness = 0.15
+uv_scale = 0.571429
+detiling_rotation = 0.1
+detiling_shift = 0.1
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_sjl8m"]
+name = "cut_stone"
+id = 3
+albedo_color = Color(0.66, 0.72, 0.8, 1)
+albedo_texture = ExtResource("1_iikva")
+normal_texture = ExtResource("2_8rpdc")
+normal_depth = 1.2
+ao_strength = 0.6
+uv_scale = 0.666667
+detiling_rotation = 0.1
+detiling_shift = 0.1
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_vkxg4"]
+name = "packed_earth"
+id = 4
+albedo_color = Color(0.55, 0.62, 0.7, 1)
+albedo_texture = ExtResource("3_ty4ty")
+normal_texture = ExtResource("4_t18i6")
+normal_depth = 0.9
+ao_strength = 0.6
+uv_scale = 0.666667
+detiling_rotation = 0.15
+detiling_shift = 0.15
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_pjmlx"]
+name = "cracked_clay"
+id = 5
+albedo_color = Color(0.62, 0.66, 0.7, 1)
+albedo_texture = ExtResource("5_ale6d")
+normal_texture = ExtResource("6_avba3")
+normal_depth = 1.2
+ao_strength = 0.6
+uv_scale = 0.666667
+detiling_rotation = 0.15
+detiling_shift = 0.15
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_156tj"]
+name = "gravel"
+id = 6
+albedo_color = Color(0.85, 0.81, 0.76, 1)
+albedo_texture = ExtResource("7_pq6jk")
+normal_texture = ExtResource("8_sw722")
+normal_depth = 1.2
+ao_strength = 0.8
+uv_scale = 0.8
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_uid2w"]
+name = "loose_stones"
+id = 7
+albedo_color = Color(0.72, 0.74, 0.76, 1)
+albedo_texture = ExtResource("9_w0vmb")
+normal_texture = ExtResource("10_38et2")
+normal_depth = 1.3
+ao_strength = 0.8
+uv_scale = 0.666667
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ks725"]
+name = "scree"
+id = 8
+albedo_color = Color(0.8, 0.78, 0.76, 1)
+albedo_texture = ExtResource("11_kf3j8")
+normal_texture = ExtResource("12_kjvtn")
+normal_depth = 1.3
+ao_strength = 0.9
+uv_scale = 0.571429
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_svir1"]
+name = "forest_soil"
+id = 9
+albedo_color = Color(0.62, 0.68, 0.76, 1)
+albedo_texture = ExtResource("13_7s3p7")
+normal_texture = ExtResource("14_y0cba")
+ao_strength = 0.6
+uv_scale = 0.666667
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_g2nch"]
+name = "dry_ground"
+id = 10
+albedo_color = Color(0.5, 0.5, 0.5, 1)
+albedo_texture = ExtResource("15_6agm1")
+normal_texture = ExtResource("16_0w8ih")
+ao_strength = 0.6
+uv_scale = 0.666667
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_l5rfi"]
+name = "turf"
+id = 11
+albedo_color = Color(0.66, 0.6, 0.8, 1)
+albedo_texture = ExtResource("17_64hxf")
+normal_texture = ExtResource("18_er8v7")
+ao_strength = 0.6
+uv_scale = 0.8
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_fpntv"]
+name = "moss"
+id = 12
+albedo_color = Color(0.39, 0.44, 0.52, 1)
+albedo_texture = ExtResource("19_164ve")
+normal_texture = ExtResource("20_nbhnx")
+ao_strength = 0.6
+uv_scale = 0.666667
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ns4jl"]
+name = "mud"
+id = 13
+albedo_color = Color(0.95, 0.92, 0.9, 1)
+albedo_texture = ExtResource("21_kr1hh")
+normal_texture = ExtResource("22_dsp0a")
+ao_strength = 0.6
+roughness = 0.1
+uv_scale = 0.666667
+detiling_rotation = 0.15
+detiling_shift = 0.15
+
+[sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_wwbl0"]
+name = "riverbed"
+id = 14
+albedo_color = Color(0.8, 0.78, 0.74, 1)
+albedo_texture = ExtResource("23_yyjbb")
+normal_texture = ExtResource("24_h6b8k")
+normal_depth = 1.3
+ao_strength = 0.8
+roughness = 0.25
+uv_scale = 0.8
+detiling_rotation = 0.2
+detiling_shift = 0.2
+
+[resource]
+texture_list = Array[Terrain3DTextureAsset]([SubResource("Terrain3DTextureAsset_onofj"), SubResource("Terrain3DTextureAsset_pigt3"), SubResource("Terrain3DTextureAsset_6tlu6"), SubResource("Terrain3DTextureAsset_sjl8m"), SubResource("Terrain3DTextureAsset_vkxg4"), SubResource("Terrain3DTextureAsset_pjmlx"), SubResource("Terrain3DTextureAsset_156tj"), SubResource("Terrain3DTextureAsset_uid2w"), SubResource("Terrain3DTextureAsset_ks725"), SubResource("Terrain3DTextureAsset_svir1"), SubResource("Terrain3DTextureAsset_g2nch"), SubResource("Terrain3DTextureAsset_l5rfi"), SubResource("Terrain3DTextureAsset_fpntv"), SubResource("Terrain3DTextureAsset_ns4jl"), SubResource("Terrain3DTextureAsset_wwbl0")])
