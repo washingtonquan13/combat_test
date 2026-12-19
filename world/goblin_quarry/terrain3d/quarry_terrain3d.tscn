@@ -12,6 +12,7 @@ assets = ExtResource("2_w3tl1")
 collision_mode = 0
 tessellation_level = 4
 displacement_scale = 1.0
+free_editor_textures = false
 vertex_spacing = 0.25
 script = ExtResource("3_dv7it")
 

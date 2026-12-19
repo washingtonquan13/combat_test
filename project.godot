@@ -337,6 +337,10 @@ sky_star_angle={
 "type": "float",
 "value": 0.0
 }
+ground_wetness={
+"type": "float",
+"value": 0.0
+}
 player_position={
 "type": "vec3",
 "value": Vector3(1e+06, 0, 1e+06)

@@ -1,6 +1,6 @@
 extends Terrain3D
 ## The quarry's ground. Its region files (terrain3d_*.res beside this script)
-## are the ground: heights and paint, edited with Terrain3D's own tools. Two
+## are the ground: heights and paint, edited with Terrain3D's own tools. Three
 ## things are added at game time.
 ##
 ## The camera. Terrain3D centres its mesh on a camera it looks for only when it
@@ -20,12 +20,51 @@ extends Terrain3D
 ## shapes, which puts Jolt's split of every cell on the (x, z)-(x+1, z+1)
 ## diagonal the mesh draws (Jolt splits a height map's cells on the other
 ## diagonal of its own frame). See tools/quarry/build_terrain3d.gd --check.
+##
+## Wetness. One value from dry to just rained on, through each texture asset's
+## own colour and roughness. Terrain3D sends those to its shader whenever they
+## change, so wetness can move every frame. free_editor_textures is off in the
+## scene for this: on, Terrain3D empties the texture list at load.
 
 ## The ground that collides: the old bake's collision rect.
 @export var collision_rect := Rect2(-52.0, -100.0, 162.0, 172.0)
 ## Largest tile, in cells (Jolt keeps a square height map as a height field;
 ## a non-square one becomes a mesh).
 const MAX_TILE := 256
+
+## 0 dry, 1 just after rain. Nothing in the game changes it yet. No preview in
+## the editor: saving there would write the wet values into the assets.
+@export_range(0.0, 1.0, 0.01) var wetness := 0.0:
+	set(v):
+		v = clampf(v, 0.0, 1.0)
+		if v == wetness:
+			return
+		wetness = v
+		if is_inside_tree() and not Engine.is_editor_hint():
+			_apply_wetness(v)
+
+## Soaked: what a texture's linear colour is multiplied by, and what its
+## roughness loses. Soil drinks water and darkens; stone darkens less and shines.
+const WET_SOIL := Vector2(0.34, 0.5)
+const WET_OTHER := {
+	"cliff_rock": Vector2(0.46, 0.55),
+	"pale_rock": Vector2(0.44, 0.55),
+	"dark_rock": Vector2(0.55, 0.55),
+	"cut_stone": Vector2(0.44, 0.55),
+	"gravel": Vector2(0.4, 0.55),
+	"loose_stones": Vector2(0.4, 0.55),
+	"scree": Vector2(0.42, 0.55),
+	"mud": Vector2(0.36, 0.65),
+	"turf": Vector2(0.6, 0.35),
+	"moss": Vector2(0.55, 0.35),
+	"riverbed": Vector2(0.85, 0.15),
+}
+# The rubble banks are ordinary materials: Terrain3D's ground holds its sky
+# reflections back and they don't, so the same gloss looks like plastic wrap.
+const WET_BANK_GLOSS := 0.12
+# As saved, so dry is exactly what it was: texture assets and the banks'
+# materials -> [colour, roughness], ground marks -> [colour].
+var _dry := {}
 
 var _stand_in: Camera3D
 
@@ -38,12 +77,62 @@ func _enter_tree() -> void:
 		set_camera(_stand_in)
 	if not Engine.is_editor_hint():
 		build_collision()
+		if wetness > 0.0:
+			_apply_wetness(wetness)
+
+
+func _exit_tree() -> void:
+	# The resources are shared and outlive this node: leave them dry.
+	if not _dry.is_empty():
+		_apply_wetness(0.0)
+		_dry.clear()
 
 
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and cam != get_camera():
 		set_camera(cam)
+
+
+func _apply_wetness(amount: float) -> void:
+	RenderingServer.global_shader_parameter_set("ground_wetness", amount)  # loose and scanned rocks
+	if assets == null:
+		return
+	var last: Terrain3DTextureAsset = null
+	for i in assets.get_texture_count():
+		var ta := assets.get_texture_asset(i)
+		if ta == null:
+			continue
+		if not _dry.has(ta):
+			_dry[ta] = [ta.albedo_color, ta.roughness]
+		# Every change would send all the textures' settings again; send once.
+		ta.set_block_signals(true)
+		var soaked: Vector2 = WET_OTHER.get(ta.name, WET_SOIL)
+		ta.albedo_color = _soak(_dry[ta][0], soaked.x, amount)
+		ta.roughness = _dry[ta][1] - soaked.y * amount
+		ta.set_block_signals(false)
+		last = ta
+	if last:
+		last.emit_signal("setting_changed")
+	for i in assets.get_mesh_count():
+		var ma := assets.get_mesh_asset(i)
+		var mat := ma.material_override as StandardMaterial3D if ma else null
+		if mat == null:
+			continue
+		if not _dry.has(mat):
+			_dry[mat] = [mat.albedo_color, mat.roughness]
+		mat.albedo_color = _soak(_dry[mat][0], WET_OTHER.scree.x, amount)
+		mat.roughness = _dry[mat][1] * (1.0 - WET_BANK_GLOSS * amount)
+	for mark: Decal in find_children("*", "Decal", true, false):
+		if not _dry.has(mark):
+			_dry[mark] = [mark.modulate]
+		mark.modulate = _soak(_dry[mark][0], WET_SOIL.x, amount)
+
+
+func _soak(srgb: Color, darker: float, amount: float) -> Color:
+	var c := srgb.srgb_to_linear() * lerpf(1.0, darker, amount)
+	c.a = srgb.a
+	return c.linear_to_srgb()
 
 
 ## (Re)builds GroundBody's tiles from the region data. Returns the tile count.

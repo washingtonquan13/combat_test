@@ -65,6 +65,8 @@ uniform float rock_height = 1.0;
 uniform float foot_share : hint_range(0.0, 1.0) = 0.12;
 uniform float foot_max = 0.22;
 uniform float foot_amount : hint_range(0.0, 1.0) = 0.8;
+// 0 dry, 1 after rain: set with the ground's (quarry_terrain3d.gd).
+global uniform float ground_wetness;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -186,8 +188,9 @@ void fragment() {
 	float contact = mix(0.78, 1.0, smoothstep(-0.02, foot * 1.6, above));
 
 	float cover = max(max(moss, dusted), base);
-	ALBEDO = albedo * contact;
-	ROUGHNESS = mix(max(rough, 0.8), 0.97, cover);
+	// Wet: what has settled soaks and darkens; bare stone darkens less and shines.
+	ALBEDO = albedo * contact * mix(1.0, mix(0.46, 0.36, cover), ground_wetness);
+	ROUGHNESS = mix(max(rough, 0.8), 0.97, cover) - mix(0.26, 0.2, cover) * ground_wetness;
 	AO = occ * contact;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * mix(bumped, n, cover * 0.6));
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
