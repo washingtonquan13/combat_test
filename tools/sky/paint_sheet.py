@@ -59,4 +59,5 @@ def main():
     cv2.imwrite(sys.argv[1], np.clip(img, 0, 255).astype(np.uint8))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -44,3 +44,10 @@ From [game-icons.net](https://game-icons.net), licensed under
 | wall_of_water_icon.png | Big wave | Lorc |
 | hide_icon.png | Hood | Lorc |
 
+## Night sky stars
+
+Star positions, brightness and colours in `assets/sky/stars/star_catalogue.tres`
+come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn,
+BSD 3-Clause (`assets/sky/stars/LICENSE.txt`), built on the XHIP / Hipparcos
+catalogue (Anderson & Francis 2012, VizieR V/137D). The faintest stars and the
+Milky Way picture are our own.

@@ -1,7 +1,9 @@
-[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
 
 [ext_resource type="Shader" path="res://world/sky/realistic_sky.gdshader" id="1_shader"]
 [ext_resource type="Texture2D" path="res://assets/sky/moon/moon_color_2k.jpg" id="7_moon"]
+[ext_resource type="Texture2D" path="res://assets/sky/stars/star_catalogue.tres" id="8_stars"]
+[ext_resource type="Texture2D" path="res://assets/sky/stars/milky_way.png" id="9_milky"]
 
 [resource]
 shader = ExtResource("1_shader")
@@ -22,4 +24,6 @@ shader_parameter/sun_aureole_width_deg = 1.5
 shader_parameter/sun_disk_intensity = 200.0
 shader_parameter/limb_darkening = 0.6
 shader_parameter/stars_intensity = 0.0
+shader_parameter/star_catalogue = ExtResource("8_stars")
+shader_parameter/milky_way_map = ExtResource("9_milky")
 shader_parameter/dither_strength = 0.008

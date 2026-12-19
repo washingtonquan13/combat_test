@@ -110,13 +110,33 @@ group_uniforms stars;
 uniform float stars_intensity : hint_range(0.0, 10.0, 0.01) = 0.0;
 // Grid cells per unit direction; more = more, smaller stars. 100..400.
 uniform float stars_density : hint_range(20.0, 800.0, 1.0) = 220.0;
-// sky_tod 1 only: stars fade out as the sky behind them brightens, gone at
-// this luminance (linear, before exposure). Replaces the sun-height gate.
-// The Milky Way's brightness, times stars_intensity (sky_tod 1).
+// The rest: sky_tod 1 only. The real stars and the Milky Way's glow, baked by
+// tools/sky/bake_stars.py; without the textures there are none.
+uniform sampler2D star_catalogue : filter_nearest, repeat_disable, hint_default_black;
+uniform sampler2D milky_way_map : source_color, filter_linear_mipmap, repeat_enable, hint_default_black;
+// Brightness steps between magnitudes: 1 = as measured, less = flatter.
+uniform float stars_contrast : hint_range(0.2, 1.5, 0.01) = 0.8;
+// A star's width (sigma) in screen pixels, at any resolution.
+uniform float stars_point_size : hint_range(0.1, 2.0, 0.01) = 0.6;
+// The soft glow round the brightest few, relative to the star.
+uniform float stars_glow : hint_range(0.0, 1.0, 0.001) = 0.05;
+// The Milky Way's brightness, times stars_intensity.
 uniform float stars_milky_way : hint_range(0.0, 1.0, 0.001) = 0.1;
+// Stars fade out as the sky behind them brightens, gone at this luminance
+// (linear, before exposure). Replaces the sun-height gate.
 uniform float stars_fade_luminance : hint_range(0.001, 5.0, 0.001) = 0.3;
 // sky_tod 1 only: the axis the star field turns about (Celestial.DEFAULT_POLE).
 uniform vec3 sky_star_pole = vec3(0.3281443898, 0.7306294003, -0.5987503127);
+// bake_stars.py's layout: CELLS, WIDTH, REACH, GLOW_REACH, GLOW_MAG.
+const int STAR_CELLS = 64;
+const int STAR_ROW = 256;
+const float STAR_REACH = 0.006;
+const float STAR_GLOW_REACH = 0.02;
+const float STAR_GLOW_MAG = 2.6;
+// The galaxy's axes in the catalogue's frame (bake_stars.py galactic_axes).
+const vec3 GALAXY_CENTRE = vec3(-0.857880, -0.173057, -0.483832);
+const vec3 GALAXY_EAST = vec3(-0.301788, -0.592397, 0.746987);
+const vec3 GALAXY_POLE = vec3(-0.415890, 0.786840, 0.455980);
 
 // -----------------------------------------------------------------------------
 // TIME OF DAY (SKY day/night, docs/systems/sky.md "Day/night paths and moods")
@@ -245,86 +265,76 @@ float stars(vec3 dir) {
 	return brightness * exp(-d * d * 30.0);
 }
 
-float sky_noise(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = p - i;
-	f = f * f * (3.0 - 2.0 * f);
-	uvec3 u = uvec3(ivec3(i) + ivec3(4096));
-	float a = mix(hash3(u).x, hash3(u + uvec3(1u, 0u, 0u)).x, f.x);
-	float b = mix(hash3(u + uvec3(0u, 1u, 0u)).x, hash3(u + uvec3(1u, 1u, 0u)).x, f.x);
-	float c = mix(hash3(u + uvec3(0u, 0u, 1u)).x, hash3(u + uvec3(1u, 0u, 1u)).x, f.x);
-	float d = mix(hash3(u + uvec3(0u, 1u, 1u)).x, hash3(u + uvec3(1u, 1u, 1u)).x, f.x);
-	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
-}
-
-// One star at most per cell of a grid on the cube's faces, kept clear of the
-// cell's edges so none is cut. share = how many cells hold one, sigma = the
-// point's angular size (radians).
-vec3 star_layer(vec3 dir, float cells, float share, float sigma, float power, float flicker, uint seed) {
+// Which star_catalogue cell dir is in: face * CELLS^2 + y * CELLS + x; q is dir
+// turned so q.xy / |q.z| is the place on that face (bake_stars.py face_of).
+int star_cell(vec3 dir, out vec3 q) {
 	vec3 a = abs(dir);
-	uint face;
-	vec3 q;
+	int face;
 	if (a.x >= a.y && a.x >= a.z) {
-		face = dir.x > 0.0 ? 0u : 1u;
-		q = vec3(dir.y, dir.z, dir.x);
+		face = 0;
+		q = dir.yzx;
 	} else if (a.y >= a.z) {
-		face = dir.y > 0.0 ? 2u : 3u;
-		q = vec3(dir.x, dir.z, dir.y);
+		face = 2;
+		q = dir.xzy;
 	} else {
-		face = dir.z > 0.0 ? 4u : 5u;
-		q = vec3(dir.x, dir.y, dir.z);
+		face = 4;
+		q = dir;
 	}
-	vec2 g = (q.xy / abs(q.z) * 0.5 + 0.5) * cells;
-	vec2 cell = clamp(floor(g), vec2(0.0), vec2(cells - 1.0));
-	uvec3 id = uvec3(uvec2(cell), face + seed * 8u);
-	vec3 r = hash3(id);
-	if (r.x > share) {
-		return vec3(0.0);
-	}
-	vec3 r2 = hash3(id + uvec3(0u, 0u, 4096u));
-	vec2 at = ((cell + 0.2 + 0.6 * r.yz) / cells * 2.0 - 1.0);
-	vec3 s = normalize(vec3(at, sign(q.z)));
-	vec3 d = normalize(q) - s;
-	// Few bright, many faint; the bright ones look a little bigger.
-	float mag = pow(r2.x, power);
-	float size = sigma * (1.0 + 0.9 * mag);
-	float point = exp(-dot(d, d) / (2.0 * size * size));
-	// Orange through white to blue, mostly near white.
-	float temp = r2.y * 2.0 - 1.0;
-	temp *= abs(temp);
-	vec3 tint = temp < 0.0 ? mix(vec3(1.0), vec3(1.0, 0.62, 0.36), -temp)
-			: mix(vec3(1.0), vec3(0.58, 0.74, 1.0), temp);
-	float wink = 1.0 + flicker * sin(sky_cloud_clock * (0.5 + 0.9 * r2.z) + 40.0 * r.y);
-	return tint * point * (0.06 + mag) * wink;
+	face += q.z > 0.0 ? 0 : 1;
+	ivec2 c = clamp(ivec2((q.xy / abs(q.z) * 0.5 + 0.5) * float(STAR_CELLS)), ivec2(0), ivec2(STAR_CELLS - 1));
+	return (face * STAR_CELLS + c.y) * STAR_CELLS + c.x;
 }
 
-// The night sky of sky_tod 1, in the stars' own frame. low = 1 near the
-// horizon, where the air makes them twinkle most.
-vec3 star_field(vec3 dir, float px_angle, float low) {
-	float sigma = max(px_angle * 0.5, 0.0004);
-	// The band: a great circle, broken up by cloud-like noise with a dark
-	// rift along it, brightest toward one end.
-	const vec3 POLE = vec3(0.52, 0.36, 0.775);
-	const vec3 CORE = vec3(0.83, -0.4, -0.389);
-	float lat = dot(dir, POLE);
-	float core = 0.5 + 0.5 * dot(dir, CORE);
-	float band = exp(-lat * lat / mix(0.018, 0.045, core));
-	float flicker = mix(0.12, 0.45, low);
-	vec3 sum = star_layer(dir, 16.0, 0.22, sigma * 1.15, 5.0, flicker, 1u) * 5.0;
-	sum += star_layer(dir, 56.0, mix(0.16, 0.4, band), sigma, 5.0, flicker, 2u) * 0.9;
-	sum += star_layer(dir, 130.0, mix(0.1, 0.5, band), sigma * 0.85, 2.0, 0.0, 3u) * 0.22;
-	if (band > 0.01 && stars_milky_way > 0.0) {
-		float n = 0.0;
-		float amp = 0.5;
-		vec3 p = dir * 4.0;
-		for (int i = 0; i < 5; i++) {
-			n += amp * sky_noise(p);
-			p = p * 2.1 + vec3(7.3, 1.7, 4.1);
-			amp *= 0.5;
+// A star's colour from its catalogue B-V: blue-white, white, yellow, orange.
+vec3 star_tint(float bv) {
+	vec3 c = mix(vec3(0.66, 0.79, 1.0), vec3(1.0), smoothstep(-0.25, 0.45, bv));
+	return mix(c, vec3(1.0, 0.7, 0.44), smoothstep(0.45, 1.9, bv));
+}
+
+// The night sky of sky_tod 1. dir is in the catalogue's frame (z = the
+// celestial pole); low = 1 near the horizon, where the air makes stars twinkle.
+// px_x, px_y = dir's change over one pixel across and down, same frame.
+vec3 star_field(vec3 dir, vec3 px_x, vec3 px_y, float low) {
+	vec3 sum = vec3(0.0);
+	vec3 q;
+	int cell = star_cell(dir, q);
+	ivec2 list = ivec2(texelFetch(star_catalogue, ivec2(cell % STAR_ROW, cell / STAR_ROW), 0).xy);
+	// Every star is the same sharp point, about a pixel wide; a bright one
+	// gets a faint glow round it, never a bigger disc. Its distance is measured
+	// in screen pixels, so it stays round at the edges of a wide view.
+	float xx = dot(px_x, px_x);
+	float yy = dot(px_y, px_y);
+	float xy = dot(px_x, px_y);
+	float det = max(xx * yy - xy * xy, 1e-20);
+	int axis = cell / (2 * STAR_CELLS * STAR_CELLS);
+	for (int i = list.x; i < list.x + list.y; i++) {
+		vec4 star = texelFetch(star_catalogue, ivec2(i % STAR_ROW, i / STAR_ROW), 0);
+		vec3 at = normalize(vec3(star.xy, sign(q.z)));
+		vec3 d = dir - (axis == 0 ? at.zxy : axis == 1 ? at.xzy : at);
+		float r2 = dot(d, d);
+		vec2 on = vec2(dot(d, px_x), dot(d, px_y));
+		vec2 px = vec2(on.x * yy - on.y * xy, on.y * xx - on.x * xy) / det;
+		float flux = pow(10.0, -0.4 * stars_contrast * (star.z - 2.0));
+		float light = exp(-dot(px, px) / (2.0 * stars_point_size * stars_point_size))
+				* (1.0 - smoothstep(0.6, 1.0, sqrt(r2) / STAR_REACH));
+		if (star.z < STAR_GLOW_MAG) {
+			float r = sqrt(r2) / STAR_GLOW_REACH;
+			float edge = clamp(1.0 - r, 0.0, 1.0);
+			light += stars_glow * edge * edge * exp(-r * 7.0);
 		}
-		float rift = exp(-pow((lat + 0.05 * (n - 0.5)) / 0.045, 2.0)) * smoothstep(0.38, 0.6, n);
-		float glow = band * mix(0.35, 1.0, core * core) * smoothstep(0.2, 0.75, n) * (1.0 - 0.75 * rift);
-		sum += mix(vec3(0.62, 0.74, 1.0), vec3(1.0, 0.86, 0.72), core * core * band) * glow * stars_milky_way;
+		float seed = fract(star.x * 91.7 + star.y * 57.3) * 6.2831853;
+		float wink = sin(sky_cloud_clock * (0.7 + 0.1 * seed) + seed)
+				* sin(sky_cloud_clock * (1.13 - 0.07 * seed) + 3.0 * seed);
+		sum += star_tint(star.w) * flux * light * (1.0 + mix(0.1, 0.6, low) * wink);
+	}
+	if (stars_milky_way > 0.0) {
+		vec3 g = vec3(dot(dir, GALAXY_CENTRE), dot(dir, GALAXY_EAST), dot(dir, GALAXY_POLE));
+		float v = 0.5 - asin(clamp(g.z, -1.0, 1.0)) / radians(90.0);
+		if (v > 0.0 && v < 1.0) {
+			float lod = log2(max(sqrt(max(xx, yy)) * float(textureSize(milky_way_map, 0).x) * 0.15915494, 1.0));
+			sum += textureLod(milky_way_map, vec2(atan(g.y, g.x) * 0.15915494, v), lod).rgb
+					* stars_milky_way * (1.0 - low);
+		}
 	}
 	return sum;
 }
@@ -342,6 +352,13 @@ vec3 rotate_about(vec3 v, vec3 k, float angle) {
 	float c = cos(angle);
 	float s = sin(angle);
 	return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c);
+}
+
+// Turns a world direction into the catalogue's frame: z = the pole, x = the
+// meridian that was due south at angle 0, y = east of it.
+mat3 star_frame(vec3 pole, float angle) {
+	vec3 south = rotate_about(normalize(vec3(0.0, 1.0, 0.0) - pole * pole.y), pole, angle);
+	return transpose(mat3(south, cross(pole, south), pole));
 }
 
 // Moon disc radiance (rgb, before moon_disc_intensity, exposure,
@@ -501,6 +518,8 @@ void sky() {
 		float clear = 1.0 - HALF_RES_COLOR.a;
 		// One pixel's angular size (radians), here in uniform control flow.
 		float px_angle = length(fwidth(dir));
+		vec3 px_x = dFdx(dir);
+		vec3 px_y = dFdy(dir);
 		if (clear > 0.0) {
 			// The grade follows the real sun even while the moon lights the
 			// sky, so the afterglow's warm side stays where the sun set.
@@ -598,10 +617,10 @@ void sky() {
 					fade *= mix(1.0, smoothstep(0.8, 3.0, off), mw);
 					fade *= fade * (1.0 - moon_cover) * smoothstep(0.3, 1.0, min(clear, painted));
 					if (fade > 0.0) {
-						// The field turns by sky_star_angle, so look up the
-						// direction turned back by it.
-						vec3 s = star_field(rotate_about(dir, normalize(sky_star_pole), -sky_star_angle),
-								px_angle, 1.0 - smoothstep(0.1, 0.6, dir.y));
+						vec3 pole = normalize(sky_star_pole);
+						mat3 turn = star_frame(pole, sky_star_angle);
+						vec3 s = star_field(turn * dir, turn * px_x, turn * px_y,
+								1.0 - smoothstep(0.1, 0.6, dir.y));
 						vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
 						color += s * stars_intensity * fade * t * min(clear, painted);
 					}
