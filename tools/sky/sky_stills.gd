@@ -20,6 +20,11 @@ extends SceneTree
 ## --video <frames> [--from <hour>] [--every <n>]: one whole day as that many frames,
 ## <out>_f00000.jpg on (run with --fixed-fps 30). The clouds drift in step
 ## with the day, as if the game had been filmed and sped up.
+## --span <hours> films that much instead of 24, and --cam "hour:yaw:pitch:fov;..."
+## moves the camera between those poses (world yaw in deg, hours counted on past 24).
+## --drift <x> slows the clouds to that share of the day's pace.
+## --moons: eight nights at --tod, the camera on the moon, <out>_moon0.png on.
+## --paint k=v,k=v: the area's painting with those fields changed, this run only.
 
 const SIZE := Vector2i(960, 540)
 const FOV := 75.0
@@ -95,6 +100,8 @@ func _run() -> void:
 		# --no-painting: a clear sky, without the area's painted clouds.
 		if args.has("--no-painting"):
 			driver.painting = null
+		if _arg("--paint") != "":
+			driver.painting = _changed_painting(driver.painting)
 		driver.snap()
 		for i in 10:
 			await process_frame
@@ -179,8 +186,12 @@ func _run() -> void:
 		quit()
 		return
 	var path := ProjectSettings.globalize_path(out) if out.begins_with("res://") else out
+	if args.has("--moons") and driver:
+		await _moons(sv, driver, cam, tod, path)
+		quit()
+		return
 	if _arg("--video") != "" and driver:
-		await _video(sv, driver, int(_arg("--video")), path)
+		await _video(sv, driver, cam, int(_arg("--video")), path)
 		quit()
 		return
 	if timelapse and driver:
@@ -212,26 +223,69 @@ func _run() -> void:
 	quit()
 
 
-func _video(sv: SubViewport, driver: SkyDriver, frames: int, path: String) -> void:
+func _video(sv: SubViewport, driver: SkyDriver, cam: Camera3D, frames: int, path: String) -> void:
 	var clock := root.get_node(^"GameClock")
 	var from := float(_arg("--from")) if _arg("--from") != "" else 5.0
 	var start: float = (floorf(clock.seconds / Celestial.DAY_SECONDS) + from / 24.0) * Celestial.DAY_SECONDS
-	var per_frame: float = Celestial.DAY_SECONDS / frames
+	var span := float(_arg("--span")) if _arg("--span") != "" else 24.0
+	var per_frame: float = Celestial.DAY_SECONDS * span / 24.0 / frames
+	var poses := []
+	for pose in _arg("--cam").split(";", false):
+		poses.append(pose.split_floats(":"))
 	var every := int(_arg("--every")) if _arg("--every") != "" else 1
 	# The sky changes every frame here, so an incremental cubemap would never
 	# finish and the ambient light would lag: redraw it whole each frame.
 	driver.world_environment.environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	driver.cloud_clock_rate *= per_frame * 30.0
+	var drift := float(_arg("--drift")) if _arg("--drift") != "" else 1.0
+	driver.cloud_clock_rate *= per_frame * 30.0 * every * drift
 	driver.pinned_hour = -1.0
 	clock.set_process(false)
 	for f in range(-10, frames, every):
 		clock.seconds = start + maxi(f, 0) * per_frame
+		if not poses.is_empty():
+			_pose(cam, poses, from + maxf(f, 0.0) / frames * span)
 		driver.snap()
 		await process_frame
 		await RenderingServer.frame_post_draw
 		if f >= 0:
 			sv.get_texture().get_image().save_jpg(path.get_basename() + "_f%05d.jpg" % f, 0.95)
 	print("saved ", frames, " frames")
+
+
+## The camera at hour on the --cam path, straight between poses.
+func _pose(cam: Camera3D, poses: Array, hour: float) -> void:
+	var i := 0
+	while i < poses.size() - 2 and hour > poses[i + 1][0]:
+		i += 1
+	var a: PackedFloat64Array = poses[i]
+	var b: PackedFloat64Array = poses[mini(i + 1, poses.size() - 1)]
+	var t := clampf(inverse_lerp(a[0], b[0], hour), 0.0, 1.0) if b[0] > a[0] else 0.0
+	var yaw := deg_to_rad(lerpf(a[1], b[1], t))
+	var pitch := deg_to_rad(lerpf(a[2], b[2], t))
+	cam.fov = lerpf(a[3], b[3], t)
+	cam.basis = Basis.looking_at(Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)))
+
+
+func _moons(sv: SubViewport, driver: SkyDriver, cam: Camera3D, tod: float, path: String) -> void:
+	var clock := root.get_node(^"GameClock")
+	clock.set_process(false)
+	driver.pinned_hour = -1.0
+	for night in 8:
+		clock.seconds = (night + tod / 24.0) * Celestial.DAY_SECONDS
+		driver.snap()
+		cam.basis = Basis.looking_at(Celestial.moon_dir(tod / 24.0, clock.moon_phase()))
+		for i in TIMELAPSE_FRAMES:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		sv.get_texture().get_image().save_png(path.get_basename() + "_moon%d.png" % night)
+
+
+func _changed_painting(painting: SkyPainting) -> SkyPainting:
+	var changed: SkyPainting = painting.duplicate()
+	for kv in _arg("--paint").split(",", false):
+		var v := kv.get_slice("=", 1).split_floats(":")
+		changed.set(kv.get_slice("=", 0), Vector2(v[0], v[1]) if v.size() == 2 else v[0])
+	return changed
 
 
 ## [file suffix, hour] pairs for --timelapse: TIMELAPSE_HOURS, or --hours
