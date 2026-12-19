@@ -32,6 +32,11 @@ func _ready() -> void:
 	rotation.y = _angle(is_open)
 
 
+## A door stands in a wall: surfaces stop at it as they stop at the wall.
+func blocks_surfaces() -> bool:
+	return true
+
+
 ## Swings shut and locks.
 func shut_and_lock() -> void:
 	var lock := Lock.find_on(self)

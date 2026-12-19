@@ -84,6 +84,10 @@ var _detached_grid := SurfaceGrid.new()
 ## Unit -> the surfaces holding it last frame (underfoot or around it).
 var _inside: Dictionary = {}
 
+## ignored_props for the frame it was gathered in (_props_frame).
+var _props: Dictionary = {}
+var _props_frame: int = -1
+
 
 func _ready() -> void:
 	CombatManager.round_started_in.connect(_on_round_started_in)
@@ -271,8 +275,7 @@ func _touch_clouds(element: Surface.Element, ability: Ability, attacker: Unit, t
 	var reach: Dictionary = _cloud_reach(grid, ability, attacker, target)
 	var exclude: Array[RID] = []
 	if space and reach.sight_from != null:
-		for unit in UnitQuery.all_units(get_tree()):
-			exclude.append(unit.get_rid())
+		exclude = _see_past()
 	var done: Dictionary = {}  # Vector3i -> true: cubes already reacted
 	for cell: CloudCell in reach.cells:
 		if done.has(cell.key) or grid.cells.get(cell.key) != cell:
@@ -443,9 +446,7 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit
 	var reached: Dictionary = {}
 	if not space:
 		return reached
-	var exclude: Array[RID] = []
-	for unit in UnitQuery.all_units(get_tree()):
-		exclude.append(unit.get_rid())
+	var exclude: Array[RID] = _see_past()
 	# From the highest the cone reaches, so a floor under any of it is
 	# found from above and a ceiling over it is not mistaken for one.
 	var body: UnitBody = caster.body_shape() if is_instance_valid(caster) else null
@@ -491,24 +492,15 @@ func spawn_burst(surface: Surface, centre: Vector3, radius: float, caster: Node 
 ## The floor cells (SurfaceGrid key -> floor y) a blast round centre
 ## reaches, as spawn_burst lays them. The floor is the nav grid's, as for
 ## spills and cones (_floors_in_column): where units stand, nothing else.
-## Whether the blast reaches it is a ray, its line of effect: a crate or
-## wall between leaves the floor behind it dry. Empty with no physics
-## space or no nav grid.
+## Whether the blast reaches it is a ray, its line of effect: a wall
+## between leaves the floor behind it dry; props are not there to it
+## (ignored_props), so the ground under a barrel burns and a crate casts
+## no dry shadow. Empty with no physics space or no nav grid.
 func _burst_cells(space: PhysicsDirectSpaceState3D, parent: Node, context: WorldContext, centre: Vector3, radius: float) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
-	var exclude: Array[RID] = []
-	for unit in UnitQuery.all_units(get_tree()):
-		exclude.append(unit.get_rid())
-	# A breakable's top is floor to the nav grid, but a blast burns the
-	# ground, not a barrel's lid, which would float once the barrel is
-	# gone. Sight still stops at them, so a crate shadows what's behind.
-	var props: Dictionary = {}  # RID -> true
-	for node in get_tree().get_nodes_in_group(&"breakables"):
-		var body := (node as Breakable).prop() as CollisionObject3D if node is Breakable else null
-		if body:
-			props[body.get_rid()] = true
+	var exclude: Array[RID] = _see_past()
 	# Lifted a little, so a burst on the ground sees the floor round it
 	# rather than grazing it.
 	var eye: Vector3 = centre + Vector3.UP * 0.3
@@ -527,11 +519,6 @@ func _burst_cells(space: PhysicsDirectSpaceState3D, parent: Node, context: World
 				var floor_point := Vector3(column.x, y + 0.05, column.z)
 				if floor_point.distance_to(centre) > radius:
 					continue
-				if not props.is_empty():
-					var down := PhysicsRayQueryParameters3D.create(floor_point + Vector3.UP * 0.2, floor_point + Vector3.DOWN * 0.3, 1, exclude)
-					var under: Dictionary = space.intersect_ray(down)
-					if not under.is_empty() and props.has(under.rid):
-						continue
 				var sight := PhysicsRayQueryParameters3D.create(eye, floor_point, 1, exclude)
 				if space.intersect_ray(sight).is_empty():
 					reached[key] = y
@@ -621,9 +608,7 @@ func _fill_point(key: Vector3i, point_of: Callable) -> Vector3:
 func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Callable, position: Vector3, context: WorldContext, parent: Node, point_of: Callable = Callable(), may_take_solid: bool = false, line_from := Vector3.ZERO, line_to := Vector3.ZERO) -> CloudPatch:
 	var grid: CloudGrid = _clouds_for(context)
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
-	var exclude: Array[RID] = []
-	for unit in UnitQuery.all_units(get_tree()):
-		exclude.append(unit.get_rid())
+	var exclude: Array[RID] = _see_past()
 	var solid := func(key: Vector3i) -> bool:
 		if may_take_solid:
 			return false
@@ -752,9 +737,7 @@ func _spill(surface: Surface, position: Vector3, radius: float, context: WorldCo
 ## grid's floors are whole cells), as UnitMovement places feet.
 func _spill_cells(parent: Node, context: WorldContext, position: Vector3, radius: float) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
-	var exclude: Array[RID] = []
-	for unit in UnitQuery.all_units(get_tree()):
-		exclude.append(unit.get_rid())
+	var exclude: Array[RID] = _see_past()
 	var reached: Dictionary = {}
 	if not _has_nav_grid(context):
 		return reached
@@ -762,9 +745,47 @@ func _spill_cells(parent: Node, context: WorldContext, position: Vector3, radius
 	# onto a deck over the spill), the nearer one is kept.
 	for point: Vector3 in NavigationGrid.spill_cells(get_tree(), position, radius, SPILL_BODY_RADIUS, SPILL_BODY_HEIGHT, parent):
 		var key: Vector2i = SurfaceGrid.key_of(point)
-		if not reached.has(key):
+		if not reached.has(key) and not _on_a_prop(_props_over(point), point.y):
 			reached[key] = _exact_floor(space, point, exclude)
+	_run_under_props(space, reached, position, radius, exclude)
 	return reached
+
+
+## Grows reached (as _spill_cells lays it) under the props it runs up to
+## (ignored_props): the nav grid has no floor under a barrel or crate, so
+## its spill parts round it. A cell under a prop's footprint within radius
+## joins where a reached side neighbour's floor is within a step of the
+## floor under the prop there, a cell at a time.
+func _run_under_props(space: PhysicsDirectSpaceState3D, reached: Dictionary, position: Vector3, radius: float, exclude: Array[RID]) -> void:
+	if space == null or reached.is_empty():
+		return
+	const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var under: Dictionary = {}  # key -> the prop box over it
+	for box: AABB in ignored_props().values():
+		var grown: AABB = box.grow(SurfaceGrid.CELL)
+		var low: Vector2i = SurfaceGrid.key_of(grown.position)
+		var high: Vector2i = SurfaceGrid.key_of(grown.end)
+		for x in range(low.x, high.x + 1):
+			for z in range(low.y, high.y + 1):
+				var key := Vector2i(x, z)
+				var c: Vector3 = SurfaceGrid.centre_of(key, 0.0)
+				if not reached.has(key) and Vector2(c.x - position.x, c.z - position.z).length() <= radius:
+					under[key] = box
+	var grew := true
+	while grew and not under.is_empty():
+		grew = false
+		for key: Vector2i in under.keys():
+			for side: Vector2i in SIDES:
+				if not reached.has(key + side):
+					continue
+				var beside: float = reached[key + side]
+				var box: AABB = under[key]
+				var y: float = _floor_under_props(space, SurfaceGrid.centre_of(key, 0.0), minf(box.end.y, beside + 0.5), beside - 0.5, exclude)
+				if not is_nan(y) and absf(y - beside) <= SurfaceGrid.CELL:
+					reached[key] = y
+					under.erase(key)
+					grew = true
+					break
 
 
 ## Whether context's world has a nav grid, where ground surfaces lie
@@ -792,15 +813,124 @@ func _exact_floor(space: PhysicsDirectSpaceState3D, point: Vector3, exclude: Arr
 
 
 ## The floors in key's column from top down to bottom, highest first: the
-## nav grid's walkable floors made exact (_exact_floor).
+## nav grid's walkable floors made exact (_exact_floor), as if no prop
+## stood there (ignored_props). The grid bakes props in with the level, so
+## over a prop's footprint it has the prop's top for a floor and nothing
+## under it; there the top is dropped and the floor under the prop is
+## found by a ray that passes through props (_floor_under_props).
 func _floors_in_column(space: PhysicsDirectSpaceState3D, parent: Node, context: WorldContext, key: Vector2i, top: float, bottom: float, exclude: Array[RID]) -> Array[float]:
 	var floors: Array[float] = []
 	var column: Vector3 = SurfaceGrid.centre_of(key, top)
 	if not _has_nav_grid(context):
 		return floors
+	var over: Array[AABB] = _props_over(column)
 	for y: float in NavigationGrid.walkable_floors(get_tree(), column, top, bottom, parent):
-		floors.append(_exact_floor(space, Vector3(column.x, y, column.z), exclude))
+		if not _on_a_prop(over, y):
+			floors.append(_exact_floor(space, Vector3(column.x, y, column.z), exclude))
+	if over.is_empty() or space == null:
+		return floors
+	for box: AABB in over:
+		var y: float = _floor_under_props(space, column, minf(top, box.end.y), bottom, exclude)
+		if is_nan(y) or y > top or y < bottom:
+			continue
+		var known := false
+		for f: float in floors:
+			if absf(f - y) < SurfaceGrid.CELL:
+				known = true
+		if not known:
+			floors.append(y)
+	floors.sort()
+	floors.reverse()
 	return floors
+
+
+## The rigid bodies surfaces see past (units, ignored_props), for their
+## rays' exclude lists.
+func _see_past() -> Array[RID]:
+	var out: Array[RID] = []
+	for unit in UnitQuery.all_units(get_tree()):
+		out.append(unit.get_rid())
+	out.append_array(ignored_props().keys())
+	return out
+
+
+## The props ground surfaces and clouds treat as not there (RID -> the
+## world AABB round its shapes): every InteractableProp (interactables,
+## movable_props, a Breakable's prop) but those that
+## stand in a wall (blocks_surfaces: doors), and MovableProp's tumbling
+## bodies. A fire burns, a spill runs and fog drifts under and round a
+## barrel, crate, table or bed, and none casts a dry shadow; what is in
+## them answers on its own (Breakable, _burn_breakables). The nav grid
+## still paths units round them. Gathered once a physics frame.
+func ignored_props() -> Dictionary:
+	var frame: int = Engine.get_physics_frames()
+	if frame == _props_frame:
+		return _props
+	_props_frame = frame
+	_props = {}
+	# A prop is in one or more of these (a scene's own groups can stand in
+	# for the one InteractableProp tags itself with), so all are read.
+	var found: Dictionary = {}
+	for group: StringName in [InteractableHighlight.GROUP, &"movable_props"]:
+		for node in get_tree().get_nodes_in_group(group):
+			found[node] = true
+	for node in get_tree().get_nodes_in_group(&"breakables"):
+		if node is Breakable:
+			found[(node as Breakable).prop()] = true
+	for node: Node in found:
+		var prop := node as InteractableProp
+		if prop and prop.is_inside_tree() and not prop.blocks_surfaces():
+			_add_prop(prop)
+	for node in get_tree().get_nodes_in_group(MovableProp.MOVING_GROUP):
+		if node is CollisionObject3D and node.is_inside_tree():
+			_add_prop(node)
+	return _props
+
+
+func _add_prop(body: CollisionObject3D) -> void:
+	var box := AABB()
+	var any := false
+	for child in body.get_children():
+		var shape := child as CollisionShape3D
+		if shape == null or shape.disabled or shape.shape == null:
+			continue
+		var local: AABB = shape.shape.get_debug_mesh().get_aabb()
+		var world: AABB = shape.global_transform * local
+		box = world if not any else box.merge(world)
+		any = true
+	if any:
+		_props[body.get_rid()] = box
+
+
+## The ignored props whose footprint, grown by a cell (the nav grid rounds
+## a prop out to whole cells), holds column's XZ.
+func _props_over(column: Vector3) -> Array[AABB]:
+	var out: Array[AABB] = []
+	for box: AABB in ignored_props().values():
+		var grown: AABB = box.grow(SurfaceGrid.CELL)
+		if column.x >= grown.position.x and column.x <= grown.end.x and column.z >= grown.position.z and column.z <= grown.end.z:
+			out.append(box)
+	return out
+
+
+## Whether a nav-grid floor at y is a prop's top (or inside one): the grid
+## counts a barrel's lid as floor, but nothing lies on it once the barrel
+## is gone, so surfaces don't.
+func _on_a_prop(over: Array[AABB], y: float) -> bool:
+	for box: AABB in over:
+		if y > box.position.y + SurfaceGrid.CELL * 0.5 and y <= box.end.y + SurfaceGrid.CELL:
+			return true
+	return false
+
+
+## The first upward face below from in column, down to bottom, through
+## props and units (exclude): the floor a prop stands on. NAN if none.
+func _floor_under_props(space: PhysicsDirectSpaceState3D, column: Vector3, from: float, bottom: float, exclude: Array[RID]) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(column.x, from + 0.05, column.z), Vector3(column.x, bottom - 0.05, column.z), 1, exclude)
+	var hit: Dictionary = space.intersect_ray(ray)
+	if hit.is_empty() or hit.normal.y < 0.7:
+		return NAN
+	return hit.position.y
 
 
 ## Lands reached (SurfaceGrid key -> its floor y) on the grid as surface:
@@ -1399,9 +1529,7 @@ func expire_cloud_cells(grid: CloudGrid, patch: CloudPatch, cells: Array[CloudCe
 ## the floor. extra_rounds as for _land.
 func _leave_behind(patch: CloudPatch, cells: Array[CloudCell], parent: Node, extra_rounds: int = 0) -> void:
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
-	var exclude: Array[RID] = []
-	for unit in UnitQuery.all_units(get_tree()):
-		exclude.append(unit.get_rid())
+	var exclude: Array[RID] = _see_past()
 	var lowest: int = cells[0].key.y
 	for cell in cells:
 		lowest = mini(lowest, cell.key.y)

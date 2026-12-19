@@ -37,6 +37,14 @@ func _ready() -> void:
 		SightTags.mark_see_through(self)
 
 
+## Whether ground surfaces and clouds treat it as part of the level:
+## false for a prop (a barrel, a table, a bed), which a fire, a spill or
+## fog lies under and around as if it weren't there, and true for a door,
+## which stands in a wall (JailDoor). See SurfaceManager.ignored_props.
+func blocks_surfaces() -> bool:
+	return false
+
+
 ## Identical in shape to Unit.get_interactions() — deliberately duplicated
 ## rather than shared, see interaction_option.gd's own header for why two
 ## call sites isn't worth abstracting yet.
