@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://systems/surface_system/surface.gd" id="1_surface"]
 [ext_resource type="Script" path="res://systems/surface_system/surface_reaction.gd" id="2_reaction"]
 [ext_resource type="Resource" path="res://data/surfaces/ice.tres" id="3_ground"]
-[ext_resource type="PackedScene" path="res://systems/surface_system/frozen_water_sheet_wall.tscn" id="4_look"]
+[ext_resource type="PackedScene" path="res://systems/surface_system/wave_wall/frozen_wave_wall.tscn" id="4_look"]
 [ext_resource type="Resource" path="res://data/injury_presets/homogeneous.tres" id="5_injury"]
 
 [sub_resource type="Resource" id="Resource_melts"]
@@ -19,7 +19,7 @@ surface_name = "Frozen Wall of Water"
 duration_rounds = 5
 shape = 2
 wall_height = 3.0
-wall_half_thickness = 0.2
+wall_half_thickness = 0.6
 leaves_behind = ExtResource("3_ground")
 lays_ground_under = true
 element = 2

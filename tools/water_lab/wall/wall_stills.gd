@@ -1,20 +1,27 @@
 extends Node
-## LAB ONLY: Wall of Water look (systems/surface_system/water_sheet_wall.gd)
+## LAB ONLY: Wall of Water look (systems/surface_system/wave_wall/wave_wall.gd)
 ## driven straight, without SurfaceManager: rise, standing, one 1.5 m
 ## section freezing, that section breaking (the gap stays), the rest
 ## electrifying, then the collapse. Stills from the game camera
-## (<ms>_game.png) and a close camera (<ms>_close.png), phases.tsv for
+## (<ms>_game.png) and a low hero 3/4 camera like the concept art
+## (<ms>_hero.png), phases.tsv for
 ## make_sheet.py. Use render.sh.
 
 const Lab := preload("res://tools/water_lab/hydrosphere/construct/hydrosphere_lab.gd")
-const WATER := preload("res://systems/surface_system/water_sheet_wall.tscn")
-const ICE := preload("res://systems/surface_system/frozen_water_sheet_wall.tscn")
-const SPARK := preload("res://systems/surface_system/electrified_water_sheet_wall.tscn")
+const WATER := preload("res://systems/surface_system/wave_wall/wave_wall.tscn")
+const ICE := preload("res://systems/surface_system/wave_wall/frozen_wave_wall.tscn")
+const SPARK := preload("res://systems/surface_system/wave_wall/electrified_wave_wall.tscn")
 const FPS := 30
-const FROM := Vector3(2.5, 0.0, -0.5)
-const TO := Vector3(8.5, 0.0, 1.5)
+## A 9 m wall, the spell's length.
+const FROM := Vector3(1.0, 0.0, -0.5)
+const TO := Vector3(9.6, 0.0, 2.2)
+## Where the caster stands: on the camera's side, so the curl faces away
+## from the cameras (the usual cast). Pass --enemy-side to stand the
+## caster beyond the wall instead (the curl comes toward the cameras).
+const CASTER := Vector3(5.0, 0.0, 5.0)
+const CASTER_FAR := Vector3(5.6, 0.0, -3.5)
 const HEIGHT := 3.0
-const HALF_THICK := 0.2
+const HALF_THICK := 0.6
 const SECTION := Vector2(1.5, 3.0)   # metres along the line that freeze
 const PHASES := [
 	["rise", [0.1, 0.25, 0.4, 0.55, 0.75, 1.0]],
@@ -66,7 +73,7 @@ func _ready() -> void:
 			if int(round(s * FPS)) == fr:
 				var tag := "%04d" % int(round(s * 1000))
 				vp.get_texture().get_image().save_png("%s/%s_game.png" % [out, tag])
-				vp2.get_texture().get_image().save_png("%s/%s_close.png" % [out, tag])
+				vp2.get_texture().get_image().save_png("%s/%s_hero.png" % [out, tag])
 	print("WALL STILLS: done")
 	get_tree().quit()
 
@@ -90,16 +97,23 @@ func _setup() -> Array:
 	var game := Camera3D.new()
 	game.fov = 40.0
 	_stage.add_child(game)
-	game.look_at_from_position(Vector3(4.5, 9.0, 9.5), Vector3(5.5, 1.0, 0.5))
+	# the game's high 3/4 CRPG view
+	game.look_at_from_position(Vector3(4.3, 10.5, 11.6), Vector3(5.3, 1.0, 0.85))
 	game.current = true
 	var vp2 := _viewport()
 	add_child(vp2)
 	vp2.world_3d = vp.find_world_3d()
-	var close := Camera3D.new()
-	close.fov = 55.0
-	vp2.add_child(close)
-	close.look_at_from_position(Vector3(3.0, 2.2, 5.0), Vector3(5.8, 1.3, 0.6))
-	close.current = true
+	var hero := Camera3D.new()
+	hero.fov = 48.0
+	vp2.add_child(hero)
+	# the concept art's low hero 3/4: near the ground off the wall's start,
+	# looking along it at mid height
+	hero.look_at_from_position(Vector3(-1.2, 1.1, 7.4), Vector3(5.2, 1.6, 0.8))
+	if OS.get_cmdline_user_args().has("--profile"):
+		# end-on down the line from beyond its far end, side lit: the cross-section
+		hero.fov = 30.0
+		hero.look_at_from_position(TO + (TO - FROM).normalized() * 9.0 + Vector3(0, 1.6, 0), (FROM + TO) * 0.5 + Vector3(0, 1.4, 0))
+	hero.current = true
 	_make_cells()
 	for i in 6:
 		await get_tree().process_frame
@@ -138,6 +152,8 @@ func _visual(scene: PackedScene, cells: Array, formed: bool) -> Node3D:
 
 func _spawn() -> void:
 	_water = _visual(WATER, _cells, false)
+	var far: bool = OS.get_cmdline_user_args().has("--enemy-side")
+	_water.lean_away_from(CASTER_FAR if far else CASTER)
 
 
 func _freeze() -> void:

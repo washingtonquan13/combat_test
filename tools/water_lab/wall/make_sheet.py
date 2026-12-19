@@ -1,7 +1,7 @@
 """LAB ONLY: contact sheets for Wall of Water renders (copied from hydrosphere/construct).
     python -I make_sheet.py <dir>
 Stills dirs: phases.tsv rows "<ms>\t<phase>" -> strip_<phase>.png (game row
-on top, close row below) and sheet.png (all strips stacked).
+on top, hero row below) and sheet.png (all strips stacked).
 Video dirs: moments.tsv rows "<frame>\t<label>" -> f<frame>.png, one row.
 """
 import sys
@@ -55,6 +55,6 @@ else:
         phases.setdefault(ph, []).append(tag)
     strips = []
     for ph, tags in phases.items():
-        cols = [(f"{ph} {int(t) / 1000:.2f} s", [out / f"{t}_game.png", out / f"{t}_close.png"]) for t in tags]
+        cols = [(f"{ph} {int(t) / 1000:.2f} s", [out / f"{t}_game.png", out / f"{t}_hero.png"]) for t in tags]
         strips.append(strip(cols, out / f"strip_{ph}.png"))
         print("strip", ph, strips[-1].size)

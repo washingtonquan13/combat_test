@@ -1,6 +1,6 @@
 extends "res://tools/water_lab/wall/wall_stills.gd"
 ## LAB ONLY: the Wall of Water timeline in real time at 30 fps, game camera
-## over close camera in one frame (f####.png), plus moments.tsv. Staging is
+## over hero camera in one frame (f####.png), plus moments.tsv. Staging is
 ## shared with wall_stills.gd. Use render.sh video <out>.
 
 # [time s, label, callable name]; gaps between events let each phase read.

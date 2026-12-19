@@ -2,8 +2,8 @@
 # LAB ONLY: Wall of Water renders into <out_dir> (reports/wall_of_water/<run>).
 #   tools/water_lab/wall/render.sh stills <out_dir>
 #   tools/water_lab/wall/render.sh video  <out_dir>
-# stills -> <ms>_game.png, <ms>_close.png, strip_<phase>.png, sheet.png
-# video  -> f####.png (game over close), sheet.png, video.mp4
+# stills -> <ms>_game.png, <ms>_hero.png, strip_<phase>.png, sheet.png
+# video  -> f####.png (game over hero), sheet.png, video.mp4
 set -euo pipefail
 MODE="$1"; OUT="$2"; shift 2
 HERE="$(cd "$(dirname "$0")" && pwd)"
