@@ -187,6 +187,7 @@ func _stills(out_dir: String, variants: Array) -> bool:
 	sv.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
 	sv.screen_space_aa = ProjectSettings.get_setting("rendering/anti_aliasing/quality/screen_space_aa", 0)
 	root.add_child(sv)
+	preload("res://tools/render_preview.gd").attach(sv)
 	var we := WorldEnvironment.new()
 	we.environment = load(ENV)
 	sv.add_child(we)

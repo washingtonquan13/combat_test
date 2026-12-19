@@ -22,6 +22,7 @@ func _ready() -> void:
 	var vp := _viewport()
 	vp.own_world_3d = true
 	add_child(vp)
+	preload("res://tools/render_preview.gd").attach(vp)
 	var stage := Node3D.new()
 	vp.add_child(stage)
 	BoltLab.build_world(stage)

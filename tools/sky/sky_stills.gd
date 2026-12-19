@@ -101,9 +101,11 @@ func _run() -> void:
 		mat = we.environment.sky.sky_material
 		cam_pos = _hilltop(scene) if view != "char_up" else _camp_ground(scene)
 		root.add_child(sv)
+		preload("res://tools/render_preview.gd").attach(sv)
 	else:
 		sv.own_world_3d = true
 		root.add_child(sv)
+		preload("res://tools/render_preview.gd").attach(sv)
 		var env: Environment = load("res://world/goblin_quarry/%s.tres"
 				% ("quarry_environment" if day else "dusk_environment")).duplicate()
 		env.volumetric_fog_enabled = false

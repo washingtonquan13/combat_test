@@ -70,6 +70,7 @@ func _setup() -> Array:
 	var vp := _viewport()
 	vp.own_world_3d = true
 	add_child(vp)
+	preload("res://tools/render_preview.gd").attach(vp)
 	_stage = Node3D.new()
 	vp.add_child(_stage)
 	Lab.build_world(_stage)

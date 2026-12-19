@@ -30,6 +30,7 @@ func _ready() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.msaa_3d = Viewport.MSAA_2X
 	add_child(vp)
+	preload("res://tools/render_preview.gd").attach(vp)
 	var stage := Node3D.new()
 	vp.add_child(stage)
 	BoltLab.build_world(stage)

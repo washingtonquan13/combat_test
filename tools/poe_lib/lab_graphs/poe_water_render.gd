@@ -15,6 +15,7 @@ func _initialize() -> void:
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
+	preload("res://tools/render_preview.gd").attach(vp)
 
 	var env := WorldEnvironment.new()
 	var e := Environment.new()

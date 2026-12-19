@@ -42,6 +42,7 @@ func _ready() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_viewport.msaa_3d = Viewport.MSAA_2X
 	add_child(_viewport)
+	preload("res://tools/render_preview.gd").attach(_viewport)
 	var stage := Node3D.new()
 	_viewport.add_child(stage)
 	Lab.build_world(stage)
