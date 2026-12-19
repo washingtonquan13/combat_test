@@ -46,7 +46,7 @@ P = dict(
     auto=1.0, seed=7)
 
 # Where grass belongs: (x, z, radius x, radius z). Plus the cliff tops.
-FIRES = [(0.0, -48.0, 2.6)]  # x, z, reach of the soot
+FIRES = [(0.0, -48.0, 2.6), (66.0, -7.0, 2.8)]  # x, z, reach of the soot
 GRASS_SPOTS = [(-2.0, -6.0, 15.0, 11.0), (50.0, -22.0, 7.0, 7.0), (-16.0, -33.0, 14.0, 4.0),
                (40.0, 24.0, 11.0, 8.0), (84.0, -38.0, 8.0, 14.0)]
 

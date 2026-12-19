@@ -1,0 +1,495 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/ash_color.res" id="1_qf6jx"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/ash_normal.res" id="2_vry8a"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/drag_color.res" id="3_1k812"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/drag_normal.res" id="4_moyn2"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/cracks_color.res" id="5_c16va"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/cracks_normal.res" id="6_lev6m"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/spill_color.res" id="7_itlru"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/spill_normal.res" id="8_toj43"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/ruts_color.res" id="9_dtnqx"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/decals/ruts_normal.res" id="10_farfl"]
+
+[node name="GroundDressing" type="Node3D"]
+
+[node name="Ash1" type="Decal" parent="."]
+transform = Transform3D(0.939306, 0.0299021, 0.341776, -0.0286911, 0.999551, -0.00859909, -0.341879, -0.00172874, 0.939742, 0, -6.0721, -48)
+size = Vector3(3.4, 1.2, 3.2)
+texture_albedo = ExtResource("1_qf6jx")
+texture_normal = ExtResource("2_vry8a")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ash2" type="Decal" parent="."]
+transform = Transform3D(0.258818, -0.0144708, 0.965818, 0.00294055, 0.999895, 0.0141933, -0.965922, -0.00083345, 0.258833, 66, 2.98293, -7)
+size = Vector3(3.6, 1.2, 3.4)
+texture_albedo = ExtResource("1_qf6jx")
+texture_normal = ExtResource("2_vry8a")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ash3" type="Decal" parent="."]
+transform = Transform3D(-0.939659, 0.0162764, 0.341724, 0.00839799, 0.999664, -0.0245217, -0.342008, -0.0201723, -0.93948, 59.6, 3.00927, -1.5)
+size = Vector3(2, 1.2, 1.8)
+texture_albedo = ExtResource("1_qf6jx")
+texture_normal = ExtResource("2_vry8a")
+modulate = Color(1, 1, 1, 0.75)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ash4" type="Decal" parent="."]
+transform = Transform3D(-0.327022, -0.422269, -0.845426, -0.292886, 0.895853, -0.334164, 0.898485, 0.138335, -0.41664, 8.6, -6.10525, -44.2)
+size = Vector3(1.9, 1.2, 2.1)
+texture_albedo = ExtResource("1_qf6jx")
+texture_normal = ExtResource("2_vry8a")
+modulate = Color(1, 1, 1, 0.7)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag5" type="Decal" parent="."]
+transform = Transform3D(0.818954, 0.0272656, 0.573211, -0.0219908, 0.999628, -0.0161301, -0.573438, 0.000604405, 0.819249, 2.6, -6.02209, -43.6)
+size = Vector3(1.5, 1.2, 4.2)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag6" type="Decal" parent="."]
+transform = Transform3D(0.765917, -0.0135767, -0.642796, 0.0182292, 0.999834, 0.000602972, 0.642681, -0.0121795, 0.766037, -5.2, -5.99439, -43.4)
+size = Vector3(1.4, 1.2, 4)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.85)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag7" type="Decal" parent="."]
+transform = Transform3D(0.925566, -0.165832, 0.340335, 0.286045, 0.895213, -0.341719, -0.248005, 0.413634, 0.876014, 9, -5.3662, -53)
+size = Vector3(1.8, 1.2, 5)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag8" type="Decal" parent="."]
+transform = Transform3D(0.173524, -0.0345854, 0.984222, 0.0377385, 0.998883, 0.028447, -0.984106, 0.0322068, 0.174636, -9.5, -5.94323, -50.2)
+size = Vector3(1.6, 1.2, 4.4)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag9" type="Decal" parent="."]
+transform = Transform3D(0.906285, 0.0172906, 0.422312, -0.00703305, 0.999641, -0.025835, -0.422608, 0.0204437, 0.906082, 69, 3.0248, -14.6)
+size = Vector3(1.5, 1.2, 4.2)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag10" type="Decal" parent="."]
+transform = Transform3D(0.341991, -0.0397387, 0.938863, 0.013035, 0.99921, 0.0375449, -0.939613, -0.000601928, 0.342239, 57.2, 3.0383, 3.4)
+size = Vector3(1.5, 1.2, 4)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.85)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Drag11" type="Decal" parent="."]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -13, 3.48, -74.5)
+size = Vector3(1.7, 1.2, 4.8)
+texture_albedo = ExtResource("3_1k812")
+texture_normal = ExtResource("4_moyn2")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Cracks12" type="Decal" parent="."]
+transform = Transform3D(0.956906, -0.211821, 0.198649, 0.236348, 0.965542, -0.10894, -0.168728, 0.151196, 0.973997, 5.4, -5.92749, -54.4)
+size = Vector3(3.6, 1.2, 3.2)
+texture_albedo = ExtResource("5_c16va")
+texture_normal = ExtResource("6_lev6m")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Cracks13" type="Decal" parent="."]
+transform = Transform3D(-0.642673, 0.0388247, 0.765156, 0.0188597, 0.999214, -0.0348603, -0.765908, -0.00797312, -0.642901, -7, -5.95014, -52.6)
+size = Vector3(3, 1.2, 3.4)
+texture_albedo = ExtResource("5_c16va")
+texture_normal = ExtResource("6_lev6m")
+modulate = Color(1, 1, 1, 0.85)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Cracks14" type="Decal" parent="."]
+transform = Transform3D(0.490114, -0.412414, 0.767921, 0.197873, 0.91063, 0.362767, -0.848902, -0.0258466, 0.527918, 10.6, -4.63884, -40.8)
+size = Vector3(3, 1.2, 2.6)
+texture_albedo = ExtResource("5_c16va")
+texture_normal = ExtResource("6_lev6m")
+modulate = Color(1, 1, 1, 0.85)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Cracks15" type="Decal" parent="."]
+transform = Transform3D(-0.939672, -0.00500292, -0.342041, -0.00667927, 0.999971, 0.00372338, 0.342012, 0.00578334, -0.939678, 61.5, 3.01566, -12)
+size = Vector3(3.2, 1.2, 2.8)
+texture_albedo = ExtResource("5_c16va")
+texture_normal = ExtResource("6_lev6m")
+modulate = Color(1, 1, 1, 0.8)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Cracks16" type="Decal" parent="."]
+transform = Transform3D(0.48667, 0.151241, -0.860395, 0.22937, 0.928223, 0.292903, 0.842937, -0.339895, 0.417048, 16.2, -5.49474, -20.4)
+size = Vector3(2.8, 1.2, 3.2)
+texture_albedo = ExtResource("5_c16va")
+texture_normal = ExtResource("6_lev6m")
+modulate = Color(1, 1, 1, 0.9)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Spill17" type="Decal" parent="."]
+transform = Transform3D(0.999981, 0.00619828, 0.000130866, -0.00619966, 0.999758, 0.0211082, 0, -0.0211086, 0.999777, -2.9, -5.98667, -40.4)
+size = Vector3(1.6, 1.2, 1.5)
+texture_albedo = ExtResource("7_itlru")
+texture_normal = ExtResource("8_toj43")
+modulate = Color(1, 1, 1, 0.8)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Spill18" type="Decal" parent="."]
+transform = Transform3D(-0.341982, 0.0213763, 0.939463, -0.0148475, 0.999494, -0.028147, -0.939589, -0.0235745, -0.341492, 5, -6.08656, -42.9)
+size = Vector3(1.4, 1.2, 1.5)
+texture_albedo = ExtResource("7_itlru")
+texture_normal = ExtResource("8_toj43")
+modulate = Color(1, 1, 1, 0.8)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Spill19" type="Decal" parent="."]
+transform = Transform3D(0.766023, -0.0303676, 0.642095, 0.00743364, 0.999235, 0.0383899, -0.64277, -0.0246345, 0.765663, 54.9, 2.95099, 2.9)
+size = Vector3(1.7, 1.2, 1.6)
+texture_albedo = ExtResource("7_itlru")
+texture_normal = ExtResource("8_toj43")
+modulate = Color(1, 1, 1, 0.8)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Spill20" type="Decal" parent="."]
+transform = Transform3D(-0.939371, 0.0209307, -0.342263, 0.0261517, 0.999601, -0.0106462, 0.341903, -0.0189515, -0.939544, 63.4, 2.97635, -4.2)
+size = Vector3(1.3, 1.2, 1.4)
+texture_albedo = ExtResource("7_itlru")
+texture_normal = ExtResource("8_toj43")
+modulate = Color(1, 1, 1, 0.75)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Spill21" type="Decal" parent="."]
+transform = Transform3D(0.34202, 2.19135e-09, 0.939693, -2.80868e-09, 1, -1.30971e-09, -0.939693, -2.19135e-09, 0.34202, 0.9, 0.05, 34.7)
+size = Vector3(1.7, 1.2, 1.6)
+texture_albedo = ExtResource("7_itlru")
+texture_normal = ExtResource("8_toj43")
+modulate = Color(1, 1, 1, 0.85)
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts22" type="Decal" parent="."]
+transform = Transform3D(-0.964707, 0.0126054, 0.263022, 0.0108172, 0.999907, -0.00824584, -0.263102, -0.00510966, -0.964755, 3.31559, -0.057612, 17.1762)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts23" type="Decal" parent="."]
+transform = Transform3D(-0.963958, 0.0876394, 0.251208, 0.0408756, 0.981764, -0.185659, -0.262898, -0.168699, -0.949961, 4.21019, -0.203752, 13.896)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts24" type="Decal" parent="."]
+transform = Transform3D(-0.96381, 0.0495797, 0.261938, -0.0444512, 0.938911, -0.341277, -0.262857, -0.340569, -0.902728, 5.10479, -1.33006, 10.6158)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts25" type="Decal" parent="."]
+transform = Transform3D(-0.964074, 0.0108174, 0.265414, -0.0378147, 0.983406, -0.177436, -0.262929, -0.181098, -0.947666, 5.99938, -2.49286, 7.33559)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts26" type="Decal" parent="."]
+transform = Transform3D(-0.969873, 0.0239041, 0.242435, 0.0235681, 0.999713, -0.00428646, -0.242468, 0.00155643, -0.970158, 9.0178, -2.62661, -4.07119)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts27" type="Decal" parent="."]
+transform = Transform3D(-0.969833, -0.0292902, 0.242006, -0.0252792, 0.999487, 0.0196632, -0.242458, 0.0129523, -0.970075, 9.84242, -2.57558, -7.36968)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts28" type="Decal" parent="."]
+transform = Transform3D(-0.969593, -0.0235436, 0.243587, -0.0336436, 0.998734, -0.0373862, -0.242398, -0.0444445, -0.969158, 10.667, -2.52766, -10.6682)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts29" type="Decal" parent="."]
+transform = Transform3D(-0.963128, 0.183351, 0.196893, 0.120035, 0.947792, -0.295436, -0.240782, -0.260908, -0.934853, 11.4917, -3.00306, -13.9666)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts30" type="Decal" parent="."]
+transform = Transform3D(0.0993338, -0.0457712, 0.994001, 0.0584173, 0.997487, 0.0400939, -0.993338, 0.0540841, 0.101758, 24.3668, -1.48554, -32.4633)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts31" type="Decal" parent="."]
+transform = Transform3D(0.0992217, -0.16746, 0.980873, 0.0752319, 0.984179, 0.160414, -0.992217, 0.0578763, 0.11025, 27.75, -1.29927, -32.125)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts32" type="Decal" parent="."]
+transform = Transform3D(0.0993876, -0.209926, 0.972652, 0.0482994, 0.977358, 0.206007, -0.993876, 0.026504, 0.107277, 31.1331, -0.643848, -31.7867)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts33" type="Decal" parent="."]
+transform = Transform3D(-0.0416305, -0.122242, 0.991627, -0.000105171, 0.992488, 0.122343, -0.999133, 0.00498893, -0.0413307, 43.3107, -0.114921, -31.8879)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts34" type="Decal" parent="."]
+transform = Transform3D(-0.0903043, 0.0184247, 0.995744, -0.0714543, 0.997132, -0.0249306, -0.993348, -0.0734015, -0.0887288, 46.7055, -0.025923, -32.0641)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts35" type="Decal" parent="."]
+transform = Transform3D(-0.996226, -0.0380935, 0.0779866, -0.0441637, 0.996002, -0.0776523, -0.0747168, -0.0808034, -0.993926, 66.1496, 2.56723, -21.9944)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts36" type="Decal" parent="."]
+transform = Transform3D(-0.997076, 0.00423416, 0.0762997, -0.0157303, 0.965708, -0.259153, -0.0747805, -0.259595, -0.962818, 66.4039, 2.10915, -25.3849)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts37" type="Decal" parent="."]
+transform = Transform3D(-0.978885, -0.0135885, -0.203959, 0.0587807, 0.936931, -0.344535, 0.195777, -0.349249, -0.916349, 66.4475, 0.870814, -28.7624)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts38" type="Decal" parent="."]
+transform = Transform3D(-0.98058, -0.0259938, -0.19439, -0.00135007, 0.992049, -0.125846, 0.196116, -0.12314, -0.972818, 65.7807, -0.0893226, -32.0964)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts39" type="Decal" parent="."]
+transform = Transform3D(-0.972331, -0.0069236, 0.233505, -0.0107534, 0.999828, -0.0151322, -0.23336, -0.0172245, -0.972238, 64.7819, -0.0976352, -38.758)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts40" type="Decal" parent="."]
+transform = Transform3D(-0.972034, 0.0336662, 0.232413, 0.0269383, 0.999123, -0.0320623, -0.233288, -0.0249048, -0.972089, 65.5754, -0.214612, -42.0641)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts41" type="Decal" parent="."]
+transform = Transform3D(0.316223, -0.0521496, -0.94725, 0.00527994, 0.998569, -0.0532122, 0.94867, 0.0118255, 0.316046, 7.12829, -6.11936, -49.2094)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
+
+[node name="Ruts42" type="Decal" parent="."]
+transform = Transform3D(0.37139, 0.0178345, -0.928306, 0.00140346, 0.999804, 0.0197696, 0.928476, -0.00864509, 0.371292, 3.92614, -6.06891, -48.0705)
+size = Vector3(2.2, 1.2, 4.4)
+texture_albedo = ExtResource("9_dtnqx")
+texture_normal = ExtResource("10_farfl")
+normal_fade = 0.35
+distance_fade_enabled = true
+distance_fade_begin = 50.0
+distance_fade_length = 15.0
+cull_mask = 1048573
