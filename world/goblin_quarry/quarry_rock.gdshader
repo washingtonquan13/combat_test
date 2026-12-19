@@ -24,13 +24,15 @@ uniform float flat_roughness = -1.0;
 uniform bool arm_occlusion = false;
 
 // The quarry's rock, projected from three sides. stone_mix is how much of the
-// face it takes over from the scan; stone_tint brings it to a pale grey that
-// stands off the grass.
+// face it takes over from the scan; cliff_tint multiplies its linear colour.
+// It is matched to the cliffs as rendered: cliff_rock's tint in
+// tools/quarry/native_ground.gd, less what the painted colour map and macro
+// variation take off. Match it again if either changes.
 uniform sampler2D stone_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float stone_tile = 0.55;
 uniform float stone_mix : hint_range(0.0, 1.0) = 0.75;
-uniform vec3 stone_tint : source_color = vec3(0.96, 0.9, 0.8);
+uniform vec3 cliff_tint = vec3(0.65, 0.86, 1.04);
 uniform float stone_bump : hint_range(0.0, 2.0) = 1.0;
 // The scan's mean brightness, so its light and dark can be read as a share.
 uniform float scan_mean = 0.12;
@@ -48,6 +50,9 @@ uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap, repeat_enabl
 uniform float soil_tile = 0.30;
 uniform float grass_tile = 0.33;
 uniform float dirt_tile = 0.36;
+// As the ground tints them: forest_soil and packed_earth in native_ground.gd.
+uniform vec3 soil_tint = vec3(1.18, 1.36, 1.62);
+uniform vec3 dirt_tint = vec3(0.57, 0.82, 1.22);
 
 // How far each copy's shade may stray, and the valley-wide drift.
 uniform float copy_variation : hint_range(0.0, 1.0) = 0.16;
@@ -131,9 +136,7 @@ void fragment() {
 	float scan_lum = dot(scan, vec3(0.3, 0.55, 0.15));
 	float relief = mix(clamp(scan_lum / scan_mean, 0.45, 1.5), 1.0, capped);
 	float stone_lum = dot(stone, vec3(0.3, 0.55, 0.15));
-	// Half way to grey: the cliff's rock is a warm brown, a loose boulder
-	// weathers paler.
-	vec3 face = mix(stone, vec3(stone_lum), 0.5) * stone_tint * 1.08 * mix(1.0, relief, 0.7);
+	vec3 face = stone * cliff_tint * mix(1.0, relief, 0.7);
 	vec3 albedo = mix(scan, face, max(stone_mix, capped));
 
 	// Each copy its own shade, a little warmer or cooler; the drift on top.
@@ -152,9 +155,9 @@ void fragment() {
 	// Bare rock ground reads as dirt: the stone keeps its own face there.
 	vec3 w = vec3(paint.g, paint.b, paint.a + paint.r) + 0.001;
 	w /= w.x + w.y + w.z;
-	vec3 ground = texture(soil_albedo, wpos.xz * soil_tile).rgb * w.x
+	vec3 ground = texture(soil_albedo, wpos.xz * soil_tile).rgb * soil_tint * w.x
 		+ texture(grass_albedo, wpos.xz * grass_tile).rgb * w.y
-		+ texture(dirt_albedo, wpos.xz * dirt_tile).rgb * w.z;
+		+ texture(dirt_albedo, wpos.xz * dirt_tile).rgb * dirt_tint * w.z;
 
 	// What settles on top. On grass and soil, moss: cushions with a pale
 	// crown and a dark edge. In the pit, the floor's dust, finer and paler.
@@ -171,7 +174,7 @@ void fragment() {
 	float dusted = smoothstep(0.35, 0.85, n.y + (grain - 0.5) * 0.5 + pits * 0.2) * 0.45 * w.z;
 	float crown = smoothstep(settle_slope, settle_slope + 0.6, grow);
 	vec3 moss_col = mix(moss_dark, moss_light, clamp(crown * 0.7 + fine * 0.55 - 0.1, 0.0, 1.0));
-	vec3 dust = texture(dirt_albedo, wpos.xz * dirt_tile * 2.0).rgb * 1.1;
+	vec3 dust = texture(dirt_albedo, wpos.xz * dirt_tile * 2.0).rgb * dirt_tint * 1.1;
 
 	float lift = above + (grain - 0.5) * foot * 0.9;
 	float base = (1.0 - smoothstep(0.0, foot, lift)) * foot_amount;

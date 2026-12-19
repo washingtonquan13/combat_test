@@ -31,13 +31,19 @@ P = dict(
     foot_m=4.5,                       # how far debris reaches from a cliff
     turf=1.0, moss=1.0, dry=1.0, clay=1.0, pale=1.0, seep=1.0,
     damp_dark=0.30, damp_wet=0.07,    # albedo and roughness lost where soaked
-    hollow=0.6,                       # shade baked from the fine relief, as the old shader had
+    hollow=0.35,                      # shade baked from the fine relief, as the old shader had
+    rust=0.7, drips=0.8, soot=1.0,    # stains in the colour map
     puddle=1.0,                       # dark wet patches in the low spots
     strata=1.0,                       # rock layers
-    drift=0.10,                       # slow light and dark across the valley
+    wander=5.0,                       # metres paths and the camp's square stray off their ruled lines
+    pad_break=0.75,                   # how far worn ground away from the paths breaks up
+    drift=0.16,                       # slow light and dark across the valley
+    margin=0.30,                      # how much darker ground is at a wall's foot than out in the open
+    soft_m=1.1,                       # metres one ground takes to become the next
     auto=1.0, seed=7)
 
 # Where grass belongs: (x, z, radius x, radius z). Plus the cliff tops.
+FIRES = [(0.0, -48.0, 2.6)]  # x, z, reach of the soot
 GRASS_SPOTS = [(-2.0, -6.0, 15.0, 11.0), (50.0, -22.0, 7.0, 7.0), (-16.0, -33.0, 14.0, 4.0),
                (40.0, 24.0, 11.0, 8.0), (84.0, -38.0, 8.0, 14.0)]
 
@@ -126,9 +132,24 @@ def main():
     stream, damp = blur(old[..., 1], 0.5), blur(old[..., 2], 1.2)
     worn = np.where((ctl >> 22 & 31) == 3, (ctl >> 14 & 255) / 255.0, 0.0)
     dirt_base = (ctl >> 27) == 3
+    # Paths and the camp's square wander off their ruled lines: the same
+    # shapes, read from a point pushed sideways.
+    ux, uz = wx, wz
+    n6, m6 = noise(rng, 7.0), noise(rng, 7.0)
+    wx, wz = ux + (n6 - 0.5) * P["wander"], uz + (m6 - 0.5) * P["wander"]
     path_d = np.minimum.reduce([line(k[n]) for n in ("ROAD", "FLOOR_PATH", "SADDLE_ROAD", "CAMP_ROAD", "TOWN_PATH")])
     ox, oz = np.abs(wx - k["CAMP_O"][0]) - k["CAMP_HALF"], np.abs(wz - k["CAMP_O"][1]) - k["CAMP_HALF"]
     camp_d = np.hypot(np.maximum(ox, 0), np.maximum(oz, 0)) + np.minimum(np.maximum(ox, oz), 0)
+    half = k["CAMP_HALF"]
+    camp_d = (np.abs(wx - k["CAMP_O"][0]) ** 3 + np.abs(wz - k["CAMP_O"][1]) ** 3) ** (1 / 3) - half * 1.05 + (n9 - 0.5) * 9
+    # The old paint's square, which the rounder one replaces, faded so its outline never shows.
+    yard = ss(15.0, 8.0, np.maximum(ox, oz) + (n4 - 0.5) * 7 + (n9 - 0.5) * 5)
+    push = [np.mgrid[0:h.shape[0], 0:h.shape[1]][i] + (m - 0.5) * P["wander"] / S for i, m in enumerate((m6, n6))]
+    core, worn, dirt_base = (ndi.map_coordinates(blur(a.astype(float), 0.8), push, order=1, mode="nearest") for a in (core, worn, dirt_base))
+    # Outside the pit the old paint only leaves slabs with straight sides; the paths are drawn below.
+    kept = ss(24.0, 20.0, np.hypot(ux - k["CAMP"][0], uz - k["CAMP"][1]))
+    core, worn, dirt_base = core * kept, worn * kept, dirt_base * kept
+    wx, wz = ux, uz
     water_d = np.minimum(line(k["STREAM"]) - k["GULLY_HW"],
                          (near(*k["POND"], *k["POND_R"]) - 1) * min(k["POND_R"]))
     cave_d = np.hypot(wx - k["CAVE_MOUTH"][0], np.maximum(wz - k["CAVE_MOUTH"][1], 0))
@@ -146,8 +167,7 @@ def main():
 
     # Flat ground: dry where water runs off and where the valley lies open,
     # soil where it gathers.
-    lay(DRY, P["dry"] * ss(0.42, 0.92, n9 * 0.55 + n25 * 0.45 + (0.5 - dip) * 0.5 - runoff * 0.25 + (n1 - 0.5) * 0.35))
-    lay(GRAVEL, 0.6 * ss(0.55, 1.0, n4 * 0.6 + n1 * 0.4) * (1 - wet))
+    lay(DRY, P["dry"] * ss(0.15, 1.05, n25 * 0.7 + n9 * 0.3 + (0.5 - dip) * 0.6 - runoff * 0.3 + (n1 - 0.5) * 0.3))
     # Grass, only in its spots.
     spot = np.maximum.reduce([ss(1.3, 0.45, near(*g) + (n4 - 0.5) * 0.6 + (n1 - 0.5) * 0.5) for g in GRASS_SPOTS])
     spot = np.maximum(spot, top * ss(0.45, 0.6, n9 * 0.7 + n2 * 0.3))
@@ -156,9 +176,9 @@ def main():
     foot = P["foot_m"] * (0.35 + 0.9 * n9)
     fallen = ss(0.8, 1.8, above) * (1 - ss(0.6, 0.85, slope)) * ss(0.5, 0.1, h - blur(h, 2.5))
     f = to_cliff + (n1 - 0.5) * 1.2
-    lay(GRAVEL, fallen * ss(1.0, 0.7, f / foot))
-    lay(STONES, fallen * ss(0.72, 0.5, f / foot))
-    lay(SCREE, fallen * ss(0.42, 0.28, f / foot))
+    lay(GRAVEL, fallen * ss(1.5, 0.5, f / foot))
+    lay(STONES, fallen * ss(0.85, 0.4, f / foot))
+    lay(SCREE, fallen * ss(0.5, 0.2, f / foot))
     for (x, z), r, _ in k["SPOIL"]:
         heap = ss(1.15, 0.85, near(x, z, r, r) + (n2 - 0.5) * 0.3)
         lay(SCREE, heap)
@@ -169,30 +189,55 @@ def main():
     lay(CUT, rock * ss(24.0, 20.0, pit_d) * ss(2.6, 1.4, blur(h, 0.5) * 1.0))
     lay(DARK, rock * np.maximum(ss(3.5, 1.0, water_d), cave))
     # Trodden ground.
-    edge = ss(4.0, 1.4, path_d + (n1 - 0.5) * 1.6)
-    trod = np.maximum.reduce([edge * (path_d < 4), ss(0.1, 0.65, core + (n1 - 0.5) * 0.35), worn, dirt_base * 0.8])
+    # How hard a stretch is trodden changes along it, and its width with it.
+    use = 0.35 + 0.65 * ss(0.25, 0.65, n9 * 0.6 + n4 * 0.4)
+    edge = ss(3.8, 0.7, path_d + (n1 - 0.5) * 1.6 + (n4 - 0.5) * 2.2) * (0.55 + 0.45 * use)
+    trod = np.maximum.reduce([edge * ss(4.0, 3.0, path_d), ss(0.1, 0.65, core + (n1 - 0.5) * 0.35), worn, dirt_base * 0.8])
     ring = ss(7.0, 0.5, camp_d + (n4 - 0.5) * 5)
     flat = 1 - ss(0.6, 0.8, slope)
-    lay(GRAVEL, flat * np.maximum(ss(4.6, 2.6, path_d + (n2 - 0.5) * 2.4) * ss(0.35, 0.55, n4), ring * 0.8 * ss(0.4, 0.6, n2)))
+    lay(GRAVEL, flat * 0.7 * ss(5.5, 2.0, path_d + (n2 - 0.5) * 2.4) * ss(0.1, 0.9, n9))
     # A vertex holds two textures. Only soil may meet the worn earth, or a third one
     # takes turns with them along the edge and cuts it into steps.
-    trod = blur(trod, 0.6)
-    lay(SOIL, flat * ss(0.02, 0.2, blur(trod, 1.2)) * (1 - trod) * (1 - wet))
-    lay(EARTH, flat * np.maximum(trod, ring * ss(0.35, 0.6, n4)))
-    lay(CLAY, flat * P["clay"] * np.maximum(trod, ring) * 0.85 * ss(0.66, 1.0, n9 * 0.75 + n4 * 0.25 + (n1 - 0.5) * 0.15) * (1 - wet))
-    lay(GRAVEL, flat * trod * 0.45 * ss(0.7, 1.0, n2 * 0.5 + n1 * 0.5))
-    # The pit floor: chippings and looser dirt over the worn rock.
+    onpath = ss(4.5, 2.5, path_d + (n2 - 0.5) * 1.5)
+    trod = trod * (1 - yard) + yard * np.maximum(trod * ss(1.5, -2.5, camp_d + (n2 - 0.5) * 3), edge * onpath)
+    # The camp is worn where people walk: a lane through it, its middle, and less towards its sides.
+    camp_in = ss(2.0, -2.0, camp_d)
+    lanes = np.maximum(ss(5.0, 1.5, np.abs(wx - k["CAMP_O"][0] + (n9 - 0.5) * 8)), ss(-5.0, -11.0, camp_d + (n4 - 0.5) * 5))
+    trod = trod * (1 - camp_in * (1 - lanes) * ss(0.35, 0.6, n4 * 0.5 + n2 * 0.3 + n1 * 0.2))
+    trod = blur(trod * (onpath + (1 - onpath) * (1 - P["pad_break"] * ss(0.2, 1.0, n9 * 0.75 + n2 * 0.25))), P["soft_m"])
+    lay(SOIL, flat * ss(0.0, 0.5, blur(trod, 1.2)) * (1 - trod) * (1 - wet))
+    lay(EARTH, flat * np.maximum(trod, ring * (0.5 + 0.5 * n9)))
+    # Mud dries and cracks where water stood: the low, level spots of worn ground.
+    level = flat * ss(0.16, 0.06, slope)
+    lay(CLAY, level * P["clay"] * np.maximum(trod, ring) * 0.85 * ss(0.52, 0.8, dip * 0.6 + n9 * 0.4) * (1 - wet))
+    n14 = noise(rng, 14.0)
+    open_yard = np.maximum(ss(1.0, -4.0, camp_d), ss(13.0, 9.0, pit_d))
+    # The pit floor: chippings under the walls, thinning towards the trodden middle.
     floor = flat * ss(22.0, 19.0, pit_d)
-    lay(DRY, 0.8 * floor * ss(0.55, 0.75, n9 * 0.7 + n2 * 0.3))
-    lay(GRAVEL, 0.85 * floor * ss(0.55, 0.8, n4 * 0.6 + n1 * 0.4))
+    reach = to_cliff + (n4 - 0.5) * 4 + (n1 - 0.5) * 1.5
+    lay(GRAVEL, 0.85 * floor * ss(8.0, 1.5, reach))
+    lay(STONES, 0.8 * floor * ss(3.5, 0.5, reach))
+    # Ground nobody walks on, in the camp's corners and under the pit's walls, stays damp and soft.
+    edge_of = np.maximum(ss(-8.0, -2.5, camp_d) * ss(1.0, -2.0, camp_d), ss(6.0, 2.0, reach) * ss(13.0, 9.0, pit_d))
+    soft = blur(flat * open_yard * edge_of * ss(0.35, 0.8, n14 * 0.7 + n4 * 0.3), P["soft_m"]) * ss(1.5, 4.0, path_d)
+    # Small flecks of mud read as stuck-on squares.
+    spots, count = ndi.label(soft > 0.3)
+    size = ndi.sum_labels(np.ones_like(soft), spots, np.arange(count + 1)) * S * S
+    soft = soft * ss(0.0, 0.6, blur(((spots > 0) & (size[spots] > 8.0)).astype(float), 0.5))
+    # Damp soil all round it first, so mud only ever meets soil.
+    lay(SOIL, ss(0.03, 0.3, blur(soft, 1.4)))
+    lay(MUD, 0.8 * ss(0.25, 0.9, soft))
     # Water's edge.
     lay(SOIL, (1 - rock) * 0.75 * ss(3.0, 0.0, np.abs(water_d - 2.5) + (n2 - 0.5) * 2))
-    lay(MUD, flat * ss(0.45, 0.8, wet + (n2 - 0.5) * 0.4) * ss(0.0, 1.0, water_d + (n1 - 0.5)))
-    lay(MUD, flat * 0.9 * ss(0.62, 0.8, runoff + (n4 - 0.5) * 0.3) * (1 - top) * ss(0.6, 0.45, dip))
+    lay(MUD, (1 - rock) * ss(3.2, 0.8, water_d + (n4 - 0.5) * 3.0) * ss(0.0, 0.6, water_d + (n1 - 0.5)))
+    lay(MUD, flat * ss(0.32, 0.62, wet + (n2 - 0.5) * 0.4) * ss(0.0, 1.0, water_d + (n1 - 0.5)))
+    washed = blur(flat * ss(0.5, 0.68, runoff + (n4 - 0.5) * 0.3) * (1 - top) * ss(0.6, 0.45, dip), 0.6) * ss(1.5, 4.0, path_d)
+    lay(SOIL, ss(0.03, 0.3, blur(washed, 1.0)))
+    lay(MUD, 0.8 * ss(0.2, 0.9, washed))
     shore = 1 - ss(0.7, 1.1, slope)  # the gully walls stay rock
     lay(BED, shore * np.maximum(ss(0.02, 0.4, stream), ss(0.8, -0.2, water_d + (n1 - 0.5))))
     lay(STONES, 0.85 * shore * ss(0.5, 0.8, n2) * ss(1.2, 0.2, np.abs(water_d)) * (stream < 0.95))
-    lay(MOSS, 0.75 * P["moss"] * ss(0.5, 0.95, n4 * 0.6 + n1 * 0.4) * np.maximum(ss(4.0, 1.0, water_d), cave)
+    lay(MOSS, 0.75 * P["moss"] * ss(0.4, 0.7, n4 * 0.6 + n1 * 0.4) * np.maximum(ss(4.0, 1.0, water_d), cave)
         * (1 - ss(0.3, 0.7, stream)) * (1 - ss(1.6, 2.4, slope)))
 
     # Two strongest. The lower id is the base, so neighbours with the same
@@ -220,7 +265,7 @@ def main():
     strata = 1 - P["strata"] * ss(0.25, 0.55, slope - 0.5) * (0.22 * tone + 0.30 * seam)
     soak = np.clip(np.maximum(wet, 0.75 * cave), 0, 1)
     # Standing water: the low spots of damp ground.
-    puddle = P["puddle"] * flat * (1 - top) * ss(0.62, 0.74, dip * 0.5 + n4 * 0.35 + n1 * 0.15) * ss(0.25, 0.6, wet) * (1 - ss(0.05, 0.4, stream))
+    puddle = P["puddle"] * flat * (1 - top) * np.maximum(ss(0.52, 0.62, dip * 0.5 + n4 * 0.35 + n1 * 0.15) * ss(0.12, 0.4, wet), 0.8 * soft * ss(0.55, 0.7, n2 * 0.5 + n4 * 0.5)) * (1 - ss(0.05, 0.4, stream))
     shade = (1 - 0.45 * puddle) * (1 - P["damp_dark"] * soak) * (1 - 0.38 * seep) * (1 - 0.22 * ss(0.5, 0.9, hollow) * (1 - rock)) * strata * (1 - P["hollow"] * (1 - sky))
     # Wheel ruts, and the pale crown between them.
     ruts = ss(0.35, 0.1, np.abs(path_d - 0.75 + (n4 - 0.5) * 0.3)) * ss(0.3, 0.7, n4) * trod * flat
@@ -229,8 +274,22 @@ def main():
             ruts = ruts * ss(2.0, 6.0, near(x, z, 1, 1))  # they fade before the path ends
     shade = shade * (1 - 0.16 * ruts) * (1 - 0.14 * (1 - trod) * flat * ss(7, 3, path_d))
     drift = P["drift"] * (n25 * 0.65 + n9 * 0.35)
+    # Open ground is dusty and pale; towards the walls it keeps its damp, and
+    # right against them the sky barely reaches it.
+    margin = P["margin"] * flat * (1 - top) * (1 - 0.6 * trod)
+    shade = shade * (1 - margin * ss(9.0, 1.0, to_cliff + (n9 - 0.5) * 6)) * (1 - margin * ss(1.6, 0.2, to_cliff + (n1 - 0.5) * 0.4) * ss(0.4, 1.5, above))
     warm = (n25 - 0.5) * 0.05
+    # Stains. Rims bleach, and drips run down from them; iron rusts the cut walls; fires leave soot.
+    streak = ndi.gaussian_filter(rng.random(h.shape), 1.2)
+    streak = ss(0.48, 0.62, (streak - streak.min()) / np.ptp(streak))
+    drips = rock * ss(0.3, 2.5, above) * ss(6.0, 2.5, above) * streak * ss(0.4, 0.6, n9)
+    rust = P["rust"] * rock * ss(24.0, 20.0, pit_d) * ss(0.72, 0.86, n4 * 0.6 + n2 * 0.4) * streak * ss(1.4, 2.2, slope)
+    soot = np.zeros(h.shape)
+    for x, z, radius in FIRES:
+        soot = np.maximum(soot, ss(1.0, 0.15, near(x, z, radius, radius) + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.4))
+    shade = shade * (1 - 0.28 * P["drips"] * drips) * (1 - 0.7 * P["soot"] * soot)
     rgb = np.stack([shade * (1 - drift - np.maximum(warm, 0)), shade * (1 - drift), shade * (1 - drift + np.minimum(warm, 0) * 1.5)], -1)
+    rgb = rgb * (1 - rust[..., None] * np.array([0.05, 0.28, 0.45]))
     alpha = 0.5 - P["damp_wet"] * np.clip(soak + 0.5 * seep, 0, 1) - 0.08 * puddle
     col = np.round(np.clip(np.dstack([rgb, alpha]), 0, 1) * 255).astype("u1")
 

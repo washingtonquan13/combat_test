@@ -108,7 +108,7 @@ const DEFAULTS := {
 	"max_delta": 2.0,
 	# Protection.
 	"feather": 2.0, "protect_floors": 1.0, "floor_lo": 0.2, "floor_hi": 0.35,
-	"node_r": 2.5, "body_r": 4.0, "obstacle_margin": 0.4, "dressing_r": 0.8, "keep_out_pad": 1.0,
+	"node_r": 2.5, "body_r": 4.0, "obstacle_margin": 0.4, "dressing_r": 0.8, "obstacles": 1.0, "benches": 1.0, "vine_r": 0.0, "bank_pad": 1.5, "keep_out_pad": 1.0,
 	"path_pad": 0.5,
 	"seed": 7.0,
 }
@@ -470,7 +470,7 @@ func _protect(slope_g: PackedFloat32Array) -> PackedFloat32Array:
 	_line(prot, [cave + Vector2(0, 2), cave + Vector2(0, 12.5)], 3.6 + pad, "cave way in")
 	_disc(prot, cave, 7.0, "cave mouth")
 	# Water: the stream's bed and banks, the pond, the log over it.
-	_line(prot, k.STREAM, float(k.GULLY_HW) + 1.5, "stream")
+	_line(prot, k.STREAM, float(k.GULLY_HW) + float(prm.bank_pad), "stream")
 	var pond: Vector2 = k.POND
 	var pond_r: Vector2 = k.POND_R
 	_stamp(prot, Rect2(pond - pond_r, pond_r * 2.0), func(p: Vector2) -> float: return _ellipse_d(p - pond, pond_r), 1.5)
@@ -491,8 +491,9 @@ func _protect(slope_g: PackedFloat32Array) -> PackedFloat32Array:
 	var bench_th: float = k.BENCH_TH
 	var bench_half: float = k.BENCH_HALF + 0.15
 	var pit := Vector2(0.0, -47.0)
-	_stamp(prot, Rect2(pit - Vector2(26, 26), Vector2(52, 52)), _bench_d.bind(pit, bench_th, bench_half), 0.0)
-	seats.append(["benches", pit + Vector2.from_angle(bench_th) * 16.0, 0.0])
+	if float(prm.benches) > 0.0:
+		_stamp(prot, Rect2(pit - Vector2(26, 26), Vector2(52, 52)), _bench_d.bind(pit, bench_th, bench_half), 0.0)
+		seats.append(["benches", pit + Vector2.from_angle(bench_th) * 16.0, 0.0])
 	# The raid camp's square, palisade and all.
 	var co: Vector2 = k.CAMP_O
 	_stamp(prot, Rect2(co - Vector2(camp_half, camp_half), Vector2(camp_half, camp_half) * 2.0), _square_d.bind(co, camp_half), 3.0)
@@ -574,8 +575,14 @@ func _dressing_points() -> Array:
 	dressing_seen = 0
 	var terrain: Node = (load(OLD_TERRAIN) as PackedScene).instantiate()
 	var margin: float = prm.obstacle_margin
+	# Vines hang on the wall they were grown on: it has to stay put under them.
+	if float(prm.vine_r) > 0.0:
+		for v: Node in terrain.get_node("Vines").get_children():
+			var bb := _global_in(v, terrain) * (v as MeshInstance3D).get_aabb()
+			var mid := bb.get_center()
+			out.append(["vine", Vector2(mid.x, mid.z), maxf(bb.size.x, bb.size.z) * 0.5 + float(prm.vine_r)])
 	for c: Node in terrain.find_children("*", "CollisionShape3D", true, false):
-		if not str(terrain.get_path_to(c)).begins_with("Obstacles"):
+		if float(prm.obstacles) <= 0.0 or not str(terrain.get_path_to(c)).begins_with("Obstacles"):
 			continue
 		var cs := c as CollisionShape3D
 		var g := _global_in(cs, terrain)

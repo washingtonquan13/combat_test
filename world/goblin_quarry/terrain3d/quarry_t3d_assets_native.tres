@@ -27,7 +27,7 @@
 
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_onofj"]
 name = "cliff_rock"
-albedo_color = Color(0.7, 0.76, 0.84, 1)
+albedo_color = Color(1.12187, 1.28021, 1.46704, 1)
 albedo_texture = ExtResource("1_iikva")
 normal_texture = ExtResource("2_8rpdc")
 normal_depth = 1.3
@@ -37,7 +37,7 @@ uv_scale = 0.4
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_pigt3"]
 name = "pale_rock"
 id = 1
-albedo_color = Color(0.95, 0.93, 0.88, 1)
+albedo_color = Color(1.29899, 1.49561, 1.72095, 1)
 albedo_texture = ExtResource("1_iikva")
 normal_texture = ExtResource("2_8rpdc")
 ao_strength = 0.6
@@ -49,7 +49,7 @@ detiling_shift = 0.1
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_6tlu6"]
 name = "dark_rock"
 id = 2
-albedo_color = Color(0.52, 0.54, 0.56, 1)
+albedo_color = Color(0.826657, 0.959347, 1.13311, 1)
 albedo_texture = ExtResource("1_iikva")
 normal_texture = ExtResource("2_8rpdc")
 normal_depth = 1.4
@@ -62,7 +62,7 @@ detiling_shift = 0.1
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_sjl8m"]
 name = "cut_stone"
 id = 3
-albedo_color = Color(0.66, 0.72, 0.8, 1)
+albedo_color = Color(1.21476, 1.39352, 1.61476, 1)
 albedo_texture = ExtResource("1_iikva")
 normal_texture = ExtResource("2_8rpdc")
 normal_depth = 1.2
@@ -74,7 +74,7 @@ detiling_shift = 0.1
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_vkxg4"]
 name = "packed_earth"
 id = 4
-albedo_color = Color(0.55, 0.62, 0.7, 1)
+albedo_color = Color(0.779706, 0.916274, 1.09113, 1)
 albedo_texture = ExtResource("3_ty4ty")
 normal_texture = ExtResource("4_t18i6")
 normal_depth = 0.9
@@ -86,19 +86,19 @@ detiling_shift = 0.15
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_pjmlx"]
 name = "cracked_clay"
 id = 5
-albedo_color = Color(0.62, 0.66, 0.7, 1)
+albedo_color = Color(1.08327, 1.15516, 1.22152, 1)
 albedo_texture = ExtResource("5_ale6d")
 normal_texture = ExtResource("6_avba3")
 normal_depth = 1.2
 ao_strength = 0.6
-uv_scale = 0.666667
+uv_scale = 1.25
 detiling_rotation = 0.15
 detiling_shift = 0.15
 
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_156tj"]
 name = "gravel"
 id = 6
-albedo_color = Color(0.85, 0.81, 0.76, 1)
+albedo_color = Color(1.22152, 1.20109, 1.22152, 1)
 albedo_texture = ExtResource("7_pq6jk")
 normal_texture = ExtResource("8_sw722")
 normal_depth = 1.2
@@ -110,7 +110,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_uid2w"]
 name = "loose_stones"
 id = 7
-albedo_color = Color(0.72, 0.74, 0.76, 1)
+albedo_color = Color(1.00438, 1.08327, 1.18721, 1)
 albedo_texture = ExtResource("9_w0vmb")
 normal_texture = ExtResource("10_38et2")
 normal_depth = 1.3
@@ -122,7 +122,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ks725"]
 name = "scree"
 id = 8
-albedo_color = Color(0.8, 0.78, 0.76, 1)
+albedo_color = Color(1.04274, 1.05101, 1.06326, 1)
 albedo_texture = ExtResource("11_kf3j8")
 normal_texture = ExtResource("12_kjvtn")
 normal_depth = 1.3
@@ -134,7 +134,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_svir1"]
 name = "forest_soil"
 id = 9
-albedo_color = Color(0.62, 0.68, 0.76, 1)
+albedo_color = Color(1.07532, 1.14421, 1.23488, 1)
 albedo_texture = ExtResource("13_7s3p7")
 normal_texture = ExtResource("14_y0cba")
 ao_strength = 0.6
@@ -145,7 +145,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_g2nch"]
 name = "dry_ground"
 id = 10
-albedo_color = Color(0.5, 0.5, 0.5, 1)
+albedo_color = Color(0.854306, 0.896244, 0.991157, 1)
 albedo_texture = ExtResource("15_6agm1")
 normal_texture = ExtResource("16_0w8ih")
 ao_strength = 0.6
@@ -156,7 +156,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_l5rfi"]
 name = "turf"
 id = 11
-albedo_color = Color(0.66, 0.6, 0.8, 1)
+albedo_color = Color(0.954687, 0.935741, 1.16238, 1)
 albedo_texture = ExtResource("17_64hxf")
 normal_texture = ExtResource("18_er8v7")
 ao_strength = 0.6
@@ -167,7 +167,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_fpntv"]
 name = "moss"
 id = 12
-albedo_color = Color(0.39, 0.44, 0.52, 1)
+albedo_color = Color(0.546854, 0.773573, 0.791787, 1)
 albedo_texture = ExtResource("19_164ve")
 normal_texture = ExtResource("20_nbhnx")
 ao_strength = 0.6
@@ -178,7 +178,7 @@ detiling_shift = 0.2
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_ns4jl"]
 name = "mud"
 id = 13
-albedo_color = Color(0.95, 0.92, 0.9, 1)
+albedo_color = Color(0.963976, 0.963976, 0.991157, 1)
 albedo_texture = ExtResource("21_kr1hh")
 normal_texture = ExtResource("22_dsp0a")
 ao_strength = 0.6
@@ -190,7 +190,7 @@ detiling_shift = 0.15
 [sub_resource type="Terrain3DTextureAsset" id="Terrain3DTextureAsset_wwbl0"]
 name = "riverbed"
 id = 14
-albedo_color = Color(0.8, 0.78, 0.74, 1)
+albedo_color = Color(1.01307, 1.04689, 1.08721, 1)
 albedo_texture = ExtResource("23_yyjbb")
 normal_texture = ExtResource("24_h6b8k")
 normal_depth = 1.3

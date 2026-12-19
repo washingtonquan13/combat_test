@@ -1413,9 +1413,7 @@ func _build_cave_mouth(root: Node3D) -> void:
 		mat.set_shader_parameter(layer[0] + "_albedo", load(layer[1] + "_diff_2k.jpg"))
 		mat.set_shader_parameter(layer[0] + "_normal", load(layer[1] + "_nor_gl_2k.jpg"))
 		mat.set_shader_parameter(layer[0] + "_arm", load(layer[1] + "_arm_2k.jpg"))
-	# Lit like the quarry's own rock faces, not the cave's damp walls.
-	mat.set_shader_parameter("rock_tint", Color(0.84, 0.86, 0.88))
-	mat.set_shader_parameter("floor_tint", Color(0.78, 0.8, 0.82))
+	_tint_mouth(mat)
 	mat.set_shader_parameter("floor_tile", 0.22)
 	mat.set_shader_parameter("rock_tile", 0.22)
 	mat.set_shader_parameter("wet_roughness", 1.0)
@@ -1576,6 +1574,13 @@ func _dry_stone(mesh: Mesh, file: String) -> void:
 		rock.set_shader_parameter("scan_mean", SCAN_MEAN.get(file, 0.12))
 		_set_rock_ground(rock)
 		mesh.surface_set_material(s, rock)
+
+
+# The cave mouth's rock as the cliff round it: cliff_tint in
+# quarry_rock.gdshader, which this shader reads as an sRGB colour.
+func _tint_mouth(mat: ShaderMaterial) -> void:
+	for tint in ["rock_tint", "floor_tint"]:
+		mat.set_shader_parameter(tint, Color(0.65, 0.86, 1.04).linear_to_srgb())
 
 
 var _rock_ground: Array[Texture2D] = []

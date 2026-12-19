@@ -49,6 +49,7 @@ const CLIFF_CAM := Vector3(79.64214, 11.93189, 28.51191)
 const CLIFF_AT := Vector3(86.00518, 12.93189, 39.84821)
 
 var _only: Array = []
+var _dress := ""
 
 
 func _initialize() -> void:
@@ -63,6 +64,8 @@ func _run() -> void:
 		for a: String in args.slice(2):
 			if a.begins_with("--views="):
 				_only = Array(a.trim_prefix("--views=").split(","))
+			elif a.begins_with("--dress="):
+				_dress = a.trim_prefix("--dress=")
 			elif a == "--variant":
 				variants.append({"name": "v%d" % variants.size(), "vals": {}})
 			elif variants.is_empty():
@@ -114,6 +117,19 @@ func _shader_default(code: String, k: String) -> Variant:
 		var p := v.trim_prefix("vec2(").trim_suffix(")").split(",")
 		return Vector2(float(p[0]), float(p[1]))
 	return float(v)
+
+
+## terrain.scn and grass.scn from `--dress=<dir>` (reseat_dressing.gd writes
+## them), so the stills show the level and not its bare ground.
+func _add_dressing(sv: SubViewport) -> void:
+	for f in ["terrain.scn", "grass.scn"]:
+		var n: Node = (load(_dress.path_join(f)) as PackedScene).instantiate()
+		for c in ["Ground", "GroundBody", "Obstacles", "Grass"]:
+			if f == "terrain.scn" and n.has_node(c):
+				var gone := n.get_node(c)
+				n.remove_child(gone)
+				gone.free()
+		sv.add_child(n)
 
 
 func _apply(t: Terrain3D, vals: Dictionary) -> bool:
@@ -235,6 +251,14 @@ func _stills(out_dir: String, variants: Array) -> bool:
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_max_distance = 75.0
 	sv.add_child(sun)
+	# The game's day/night rig bakes the sky's tables and sets the light. Without
+	# it the sky lights everything far too bright and flat.
+	var driver := SkyDriver.new()
+	driver.world_environment = we
+	driver.sun = sun
+	driver.profile = load("res://world/sky/profiles/temperate.tres")
+	driver.pinned_hour = preload("res://world/sky/celestial.gd").DAY_HOUR
+	sv.add_child(driver)
 	var cam := Camera3D.new()
 	cam.fov = 75.0
 	cam.far = 400.0
@@ -243,6 +267,8 @@ func _stills(out_dir: String, variants: Array) -> bool:
 	var t: Terrain3D = (load(SCENE) as PackedScene).instantiate()
 	sv.add_child(t)
 	t.set_camera(cam)
+	if _dress != "":
+		_add_dressing(sv)
 	# Each variant starts from the saved material, assets, data and node.
 	var material0 := t.material
 	var mat0: Dictionary = material0._get_shader_parameters().duplicate()
