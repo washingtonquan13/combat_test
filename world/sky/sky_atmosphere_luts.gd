@@ -241,6 +241,13 @@ func _param(name: String) -> Variant:
 
 
 func _process(_delta: float) -> void:
+	refresh()
+
+
+## Gives the sky material its LUTs and bakes the stale ones. Called every
+## frame, and by SkyDriver.snap(): a sky drawn without its LUTs reads them as
+## white, and the ambient light keeps that for about 14 frames.
+func refresh() -> void:
 	if _failed or not _rt_ready:
 		return
 	_resolve()

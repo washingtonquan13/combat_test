@@ -196,6 +196,9 @@ func snap() -> void:
 	_lapsing = false
 	_step_due = true
 	_drive(0.0)
+	# An area is added after the frame's _process calls and drawn in that same
+	# frame, so the LUTs cannot wait for their own _process.
+	_luts.refresh()
 
 
 ## The clock seconds the sky shows (moon phase and stars read the whole

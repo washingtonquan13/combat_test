@@ -26,7 +26,7 @@ It does **not** own the sun: direction, colour and energy come from the scene's 
 
 ## Derived / cached state
 - Atmosphere LUTs (`Texture2DRD`, owned by `SkyAtmosphereLuts`): all rebaked when atmosphere settings change; the sky-view LUT rebaked when the sun's height or `atmo_camera_altitude_m` changes. Each bake bumps `atmo_lut_epoch` (a uniform change, so the cubemap redraws).
-- The radiance cubemap (Godot's) is a cache of this shader. It redraws when any uniform changes (so once per `cloud_time` step), when the DirectionalLight3D changes, and on screen resize. With `Sky.process_mode = INCREMENTAL` the redraw is spread over several frames.
+- The radiance cubemap (Godot's) is a cache of this shader. It redraws when any uniform changes (so once per `cloud_time` step), when the DirectionalLight3D changes, and on screen resize. With `Sky.process_mode = INCREMENTAL` the redraw is spread over several frames. The first drawing is therefore kept for about 14 frames, so the LUTs must be bound and baked before it: `SkyDriver.snap()` (run from `_ready`) calls `SkyAtmosphereLuts.refresh()`. An area is added after the frame's `_process` calls and drawn in that same frame; LUTs left to their own `_process` came too late, read as white, and lit the whole area 3x too bright through the fade-in. Check an arrival frame by frame, as the player sees it, with `tools/sky/arrival_in_game.gd`.
 
 ## Public surface
 - **Calls in:** none. Assign a material to `Environment.sky.sky_material`; change uniforms with `set_shader_parameter`. Any scene using this sky needs a `SkyDriver` (exports `world_environment`, `sun`, `time_step` = 1 s) or the LUTs stay unbound and the clouds frozen.
