@@ -42,6 +42,7 @@
 #include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
@@ -613,6 +614,20 @@ public:
 	float flight_floor_at(SceneTree *tree, Vector3 pos, Object *world_ref = nullptr);
 	float flight_ceiling_at(SceneTree *tree, Vector3 pos, Object *world_ref = nullptr);
 	float flight_lowest_altitude(SceneTree *tree, Object *world_ref = nullptr);
+	// --- Ground surfaces (SurfaceManager) -----------------------------
+	// The floor a liquid poured at origin covers within radius: the floor
+	// a body of clearance and height could stand on, joined to origin a
+	// walker's step at a time (is_valid_cell's own rule), and the floor
+	// such a body covers out to the foot of a wall or slope. So walls,
+	// ledges and slopes too steep to walk stop it where they stop units.
+	// Static geometry only: other units and corpses (occupancy) do not
+	// block it. One point per cell, nearest origin first: the cell's
+	// centre across the ground, its floor (the cell's bottom) for y.
+	// Empty when no walkable cell is near origin.
+	PackedVector3Array spill_cells(SceneTree *tree, Vector3 origin, float radius, float clearance, float height, Object *world_ref = nullptr);
+	// The floors (walkable cells' bottoms) in pos's column from top down to
+	// bottom, highest first. Static geometry only, as spill_cells.
+	PackedFloat32Array walkable_floors(SceneTree *tree, Vector3 pos, float top, float bottom, Object *world_ref = nullptr);
 	// Bytes held by the active world's chunks and search scratch: what a
 	// map's size actually costs, for measuring.
 	int64_t debug_memory_bytes() const;
@@ -886,6 +901,12 @@ private:
 	int64_t cell_index(const Vector3i &cell) const; // global bijection over grid_size; 64-bit, a large map's cell count passes 2^31
 	Vector3i cell_from_index(int64_t idx) const;
 	bool in_bounds(const Vector3i &cell) const;
+	// is_open_cell for a walker at any in-or-out-of-bounds cell, baking its
+	// chunk's support tier on first touch. No occupancy, no clearance.
+	bool is_walk_open(const Vector3i &cell);
+	// The walkable cell a spill at origin starts from: origin's column a
+	// little up and down, then the nearest such column within radius.
+	bool find_spill_start(const Vector3 &origin, float radius, Vector3i &out);
 
 	Vector3i cell_to_chunk_coord(const Vector3i &cell) const;
 	Vector3i cell_to_local(const Vector3i &cell) const;

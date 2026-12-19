@@ -344,14 +344,13 @@ func break_apart() -> void:
 	if p and is_instance_valid(set_off_by):
 		CrimeManager.laid_hands(CrimeManager.BREAK, set_off_by, p)
 	broken.emit()
-	# While the prop is still in the tree: both need its world and ground.
+	# While the prop is still in the tree: the blast needs its world.
 	if _heated and explosion:
 		SystemLog.print("%s explodes!" % display_name)
 		AbilityRunner.play(explosion, self, was.get_center())
 		AbilityRunner.run_at(explosion, self, was.get_center(),
 				set_off_by if is_instance_valid(set_off_by) else null, "The blast")
-	elif spill and p:
-		SurfaceManager.spawn(spill, ground_point(), spill_radius, p)
+	var spill_at: Vector3 = ground_point() if spill and p and not (_heated and explosion) else Vector3.INF
 	if parent:
 		if leaves_debris:
 			_spawn_debris(parent, was)
@@ -361,6 +360,11 @@ func break_apart() -> void:
 		p.get_parent().remove_child(p)
 		NavigationGrid.invalidate_region(root, was)
 		p.queue_free()
+	# After the prop is gone from the nav grid: a spill covers the floor
+	# the grid says is walkable (SurfaceManager._spill), which the prop
+	# stood on. Its parent is still in the world to place it.
+	if spill_at != Vector3.INF and parent and parent.is_inside_tree():
+		SurfaceManager.spawn(spill, spill_at, spill_radius, parent)
 
 
 func _world_root() -> Node:

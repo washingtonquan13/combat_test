@@ -15,8 +15,10 @@ extends Node
 ## world, which is only the one on screen.
 ##
 ## GROUND SURFACES are BG3's grid. A cast spills over the floor cell by
-## cell from where it lands (_spill(): physics rays, so it stops at walls
-## and won't run up a wall or off a ledge), overwrites cells of any other
+## cell from where it lands (_spill()), through the navigation grid's
+## walkable cells, so it covers exactly the floor a unit could walk to from
+## there: walls, ledges and slopes too steep to walk stop it, as they stop
+## units (units themselves don't). It overwrites cells of any other
 ## kind and merges with touching cells of its own kind into one
 ## SurfacePatch, drawn as one film. Cells age one by one; the cells that
 ## run out recede from the film.
@@ -45,11 +47,15 @@ extends Node
 ##    time, BG3's rule), so a surface cast outside combat still runs out.
 ##    Combat ending does NOT clear them — they finish their time.
 
-## How far up or down a spill flows from one cell to the next: a kerb,
-## not a ledge.
-const MAX_STEP: float = 0.45
-## A ray hit flatter than this is floor; steeper is wall.
+## A ray hit flatter than this is floor; steeper is wall. The blast's
+## floor only (_burst_cells); everything else asks the nav grid.
 const FLOOR_NORMAL: float = 0.6
+## The body whose footing a spill covers (NavigationGrid.spill_cells): it
+## floods where a body this wide could stand, and the floor that body
+## covers. Unit.radius's default, with no avoidance margin; one cell tall,
+## so a table or a low beam doesn't keep a puddle out from under it.
+const SPILL_BODY_RADIUS: float = 0.25
+const SPILL_BODY_HEIGHT: float = SurfaceGrid.CELL
 ## How far across the ground a WALL cloud's cubes reach from its line, to
 ## their centres, unless its Surface says otherwise (wall_half_thickness:
 ## Wall of Water's thin sheet). Over half a cube's diagonal (0.71), so a
@@ -96,13 +102,16 @@ func _ready() -> void:
 ##
 ## A ground surface (DISC) spills into the grid and returns its
 ## SurfacePatch; a cloud (SPHERE) fills the cloud grid and returns its
-## CloudPatch.
-func spawn(surface: Surface, position: Vector3, radius: float, caster: Node = null) -> RefCounted:
+## CloudPatch. A disc spreads out from position, or, given front_seconds,
+## with a front reaching radius in that long (see DecalSurface.show_cells):
+## a spell's wave washing the water out (Water Orb, the Hydrosphere's
+## pulse), setting off front_delay seconds from now. A cloud takes none.
+func spawn(surface: Surface, position: Vector3, radius: float, caster: Node = null, front_seconds: float = 0.0, front_delay: float = 0.0) -> RefCounted:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
 	var parent: Node = _parent_for(context, caster)
 	_play_spawn_fx(surface, parent, position)
 	if surface.shape == Surface.Shape.DISC:
-		return _spill(surface, position, radius, context, parent)
+		return _spill(surface, position, radius, context, parent, front_seconds, front_delay)
 	var squash := Vector3(1.0, 1.0 / surface.height_scale, 1.0)
 	var inside := func(point: Vector3) -> bool: return ((point - position) * squash).length() <= radius
 	# The cast point sits on the floor; lift it clear of it.
@@ -182,7 +191,7 @@ func end_maintained(patch: CloudPatch) -> void:
 func spawn_cone(surface: Surface, cone: ConeShape, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
 	var parent: Node = _parent_for(context, caster)
-	var reached: Dictionary = _cone_cells(_space_of(parent), cone, caster as Unit)
+	var reached: Dictionary = _cone_cells(_space_of(parent), cone, caster as Unit, parent, context)
 	if reached.is_empty():
 		return null
 	if front_seconds > 0.0:
@@ -233,13 +242,13 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target, s
 			var volume: ConeShape = cone.shape(attacker, target)
 			position = volume.top
 			radius = volume.reach()
-			reached = _cone_cells(space, volume, attacker)
+			reached = _cone_cells(space, volume, attacker, parent, context)
 		elif area is AerialAreaTargeting:
 			radius = area.radius
 			reached = _burst_cells(space, position, radius)
 		elif area:
 			radius = area.radius
-			reached = _spill_cells(space, position, radius)
+			reached = _spill_cells(parent, context, position, radius)
 		else:
 			# A single-target attack at the ground (Fire Bolt at a patch
 			# of grease): the spot it struck. One cell is enough - a
@@ -430,9 +439,10 @@ func _body_cells(grid: SurfaceGrid, unit: Unit) -> Dictionary:
 
 ## The floor cells (SurfaceGrid key -> floor y) cone washes over, as
 ## spawn_cone lays them, less the cells caster stands on: its own breath
-## starts at its feet but is not laid under them. Empty with no physics
-## space.
-func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit = null) -> Dictionary:
+## starts at its feet but is not laid under them. The floor in each column
+## is the highest walkable one under the cone (_floors_in_column). Empty
+## with no physics space.
+func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit = null, parent: Node = null, context: WorldContext = null) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
@@ -451,18 +461,16 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit
 			var key := Vector2i(x, z)
 			if body and body.ground_touches_rect(Rect2(x * SurfaceGrid.CELL, z * SurfaceGrid.CELL, SurfaceGrid.CELL, SurfaceGrid.CELL)):
 				continue
-			var column: Vector3 = SurfaceGrid.centre_of(key, box.position.y)
-			var down := PhysicsRayQueryParameters3D.create(Vector3(column.x, top, column.z), Vector3(column.x, box.position.y - 0.1, column.z), 1, exclude)
-			var hit: Dictionary = space.intersect_ray(down)
-			if hit.is_empty() or hit.normal.y < FLOOR_NORMAL:
+			var floors: Array[float] = _floors_in_column(space, parent, context, key, top, box.position.y - 0.1, exclude)
+			if floors.is_empty():
 				continue
-			var floor_point: Vector3 = hit.position + Vector3.UP * 0.05
+			var floor_point: Vector3 = SurfaceGrid.centre_of(key, floors[0] + 0.05)
 			if not cone.contains(floor_point):
 				continue
 			var sight := PhysicsRayQueryParameters3D.create(cone.top, floor_point, 1, exclude)
 			if not space.intersect_ray(sight).is_empty():
 				continue
-			reached[key] = hit.position.y
+			reached[key] = floors[0]
 	return reached
 
 
@@ -718,46 +726,75 @@ func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Calla
 
 
 ## Fills the cells within radius of position that a liquid poured there
-## would reach: flooding out from the cell it lands in, one step at a
-## time, each step only onto floor (a ray down finds it) no more than a
-## kerb up or down, and not through a wall (a ray across at shin height).
-## Units don't count as either. With no floor under the cast at all (a
-## bare test scene), it fills the flat disc.
+## would reach: the floor the nav grid says a body could walk to from
+## where it lands, a walker's step at a time, and the floor that body
+## covers (NavigationGrid.spill_cells, SPILL_BODY_RADIUS), so walls,
+## ledges and slopes too steep to walk stop it where they stop units.
+## Units and corpses don't block it. Poured where no one can stand (a
+## steep face), it starts on the nearest walkable floor within radius.
 ##
 ## Lands on the grid: cells of another surface are overwritten, cells of
 ## this one topped up to the longer time, and every patch of this
 ## surface the new cells overlap or touch merges into the biggest.
-func _spill(surface: Surface, position: Vector3, radius: float, context: WorldContext, parent: Node) -> SurfacePatch:
-	return _land(surface, _spill_cells(_space_of(parent), position, radius), context, parent, position, radius)
+func _spill(surface: Surface, position: Vector3, radius: float, context: WorldContext, parent: Node, front_seconds: float = 0.0, front_delay: float = 0.0) -> SurfacePatch:
+	return _land(surface, _spill_cells(parent, context, position, radius), context, parent, position, radius, 0, front_seconds, front_delay)
 
 
 ## The floor cells (SurfaceGrid key -> floor y) a liquid poured at
-## position reaches within radius, as _spill lays them.
-func _spill_cells(space: PhysicsDirectSpaceState3D, position: Vector3, radius: float) -> Dictionary:
+## position reaches within radius, as _spill lays them. The nav grid says
+## which cells; a ray inside each cell only makes its height exact (the
+## grid's floors are whole cells), as UnitMovement places feet.
+func _spill_cells(parent: Node, context: WorldContext, position: Vector3, radius: float) -> Dictionary:
+	var space: PhysicsDirectSpaceState3D = _space_of(parent)
 	var exclude: Array[RID] = []
 	for unit in UnitQuery.all_units(get_tree()):
 		exclude.append(unit.get_rid())
-
-	var start: Vector2i = SurfaceGrid.key_of(position)
-	var start_y: float = _floor_under(space, SurfaceGrid.centre_of(start, position.y), exclude) if space else NAN
-	var flat: bool = is_nan(start_y)
-	var reached: Dictionary = {start: position.y if flat else start_y}
-	var frontier: Array[Vector2i] = [start]
-	while not frontier.is_empty():
-		var key: Vector2i = frontier.pop_front()
-		var from: Vector3 = SurfaceGrid.centre_of(key, reached[key])
-		for step in SurfaceGrid.NEIGHBOURS:
-			var next: Vector2i = key + step
-			if reached.has(next):
-				continue
-			var to: Vector3 = SurfaceGrid.centre_of(next, from.y)
-			if Vector2(to.x - position.x, to.z - position.z).length() > radius:
-				continue
-			var y: float = from.y if flat else _step(space, from, to, exclude)
-			if not is_nan(y):
-				reached[next] = y
-				frontier.append(next)
+	var reached: Dictionary = {}
+	if not _has_nav_grid(context):
+		return reached
+	# Nearest first: where a column is reached at two floors (a ramp up
+	# onto a deck over the spill), the nearer one is kept.
+	for point: Vector3 in NavigationGrid.spill_cells(get_tree(), position, radius, SPILL_BODY_RADIUS, SPILL_BODY_HEIGHT, parent):
+		var key: Vector2i = SurfaceGrid.key_of(point)
+		if not reached.has(key):
+			reached[key] = _exact_floor(space, point, exclude)
 	return reached
+
+
+## Whether context's world has a nav grid, where ground surfaces lie
+## (_spill_cells, _floors_in_column). Every world combat and spells run in
+## has one: a surface asked for in a world without (GameArea.
+## needs_navigation() false) is a bug, warned of, and lays nothing.
+func _has_nav_grid(context: WorldContext) -> bool:
+	if context == null or not is_instance_valid(context.world_root):
+		return true
+	var area := context.world_root as GameArea
+	if area == null or area.needs_navigation():
+		return true
+	push_warning("SurfaceManager: a ground surface in %s, which has no nav grid; nothing laid" % area.name)
+	return false
+
+
+## A nav-grid floor (a walkable cell's bottom, at its centre) made exact:
+## the floor a ray finds within that cell, or the cell's bottom if none.
+func _exact_floor(space: PhysicsDirectSpaceState3D, point: Vector3, exclude: Array[RID]) -> float:
+	if space == null:
+		return point.y
+	var down := PhysicsRayQueryParameters3D.create(point + Vector3.UP * (SurfaceGrid.CELL + 0.05), point + Vector3.DOWN * (SurfaceGrid.CELL + 0.05), 1, exclude)
+	var hit: Dictionary = space.intersect_ray(down)
+	return point.y if hit.is_empty() else hit.position.y
+
+
+## The floors in key's column from top down to bottom, highest first: the
+## nav grid's walkable floors made exact (_exact_floor).
+func _floors_in_column(space: PhysicsDirectSpaceState3D, parent: Node, context: WorldContext, key: Vector2i, top: float, bottom: float, exclude: Array[RID]) -> Array[float]:
+	var floors: Array[float] = []
+	var column: Vector3 = SurfaceGrid.centre_of(key, top)
+	if not _has_nav_grid(context):
+		return floors
+	for y: float in NavigationGrid.walkable_floors(get_tree(), column, top, bottom, parent):
+		floors.append(_exact_floor(space, Vector3(column.x, y, column.z), exclude))
+	return floors
 
 
 ## Lands reached (SurfaceGrid key -> its floor y) on the grid as surface:
@@ -771,14 +808,14 @@ func _spill_cells(space: PhysicsDirectSpaceState3D, position: Vector3, radius: f
 ## (_react): fire spreads through the grease it touches, ice it touches
 ## turns to water, water it touches won't take it. Returns null if
 ## nothing of surface landed (fire poured wholly on water).
-func _land(surface: Surface, reached: Dictionary, context: WorldContext, parent: Node, position: Vector3, radius: float, extra_rounds: int = 0, front_seconds: float = 0.0) -> SurfacePatch:
+func _land(surface: Surface, reached: Dictionary, context: WorldContext, parent: Node, position: Vector3, radius: float, extra_rounds: int = 0, front_seconds: float = 0.0, front_delay: float = 0.0) -> SurfacePatch:
 	var grid: SurfaceGrid = _grid_for(context)
 	for key: Vector2i in reached.keys():
 		var held: SurfaceCell = grid.cell_at(key, reached[key])
 		if held and held.surface.fixed and held.surface != surface:
 			reached.erase(key)  # level water: nothing lands on it
 	var cast: int = reached.size()
-	_land_turned(_react(surface.element, surface, reached, grid), context, parent, position, radius, front_seconds)
+	_land_turned(_react(surface.element, surface, reached, grid), context, parent, position, radius, front_seconds, front_delay)
 	if reached.is_empty():
 		return null
 	if reached.size() > cast:
@@ -844,7 +881,7 @@ func _land(surface: Surface, reached: Dictionary, context: WorldContext, parent:
 		cell.patch = patch
 	patch.cells.append_array(fresh)
 	if patch.visual and patch.visual.has_method("show_cells"):
-		patch.visual.show_cells(patch.cells, fresh, position, radius, front_seconds)
+		patch.visual.show_cells(patch.cells, fresh, position, radius, front_seconds, front_delay)
 
 	for other in robbed:
 		if other.cells.is_empty():
@@ -876,12 +913,12 @@ func lay_fixed(surface: Surface, cells: Dictionary, node: Node) -> SurfacePatch:
 
 ## Lands what a reaction turned the ground into (_react's result: Surface
 ## -> its reached): a ground surface onto those cells (_land), a cloud
-## rising off them (_rise). position, radius and front_seconds as for
-## _land; a cloud only gathers, so it takes none of them.
-func _land_turned(turned: Dictionary, context: WorldContext, parent: Node, position: Vector3, radius: float, front_seconds: float = 0.0) -> void:
+## rising off them (_rise). position, radius, front_seconds and
+## front_delay as for _land; a cloud only gathers, so it takes none.
+func _land_turned(turned: Dictionary, context: WorldContext, parent: Node, position: Vector3, radius: float, front_seconds: float = 0.0, front_delay: float = 0.0) -> void:
 	for result: Surface in turned:
 		if result.shape == Surface.Shape.DISC:
-			_land(result, turned[result], context, parent, position, radius, 0, front_seconds)
+			_land(result, turned[result], context, parent, position, radius, 0, front_seconds, front_delay)
 		else:
 			_rise(result, turned[result], context, parent)
 
@@ -1007,30 +1044,6 @@ func _react(element: Surface.Element, landing: Surface, reached: Dictionary, gri
 	for patch: SurfacePatch in cleared:
 		expire_cells(grid, patch, cleared[patch])
 	return turned
-
-
-## Where the floor is under point (the ray starts half a meter above it,
-## so a ceiling overhead doesn't count), or NAN for none.
-func _floor_under(space: PhysicsDirectSpaceState3D, point: Vector3, exclude: Array[RID]) -> float:
-	var down := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.5, point + Vector3.DOWN * 1.5, 1, exclude)
-	var hit: Dictionary = space.intersect_ray(down)
-	if hit.is_empty() or hit.normal.y < FLOOR_NORMAL:
-		return NAN
-	return hit.position.y
-
-
-## The floor height a spill reaches stepping from one cell centre to the
-## next, or NAN if a wall is in the way, there's no floor, or it's more
-## than a kerb up or down.
-func _step(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID]) -> float:
-	var lift := Vector3.UP * 0.5
-	var across := PhysicsRayQueryParameters3D.create(from + lift, to + lift, 1, exclude)
-	if not space.intersect_ray(across).is_empty():
-		return NAN
-	var y: float = _floor_under(space, to, exclude)
-	if is_nan(y) or absf(y - from.y) > MAX_STEP:
-		return NAN
-	return y
 
 
 func _space_of(node: Node) -> PhysicsDirectSpaceState3D:
@@ -1362,8 +1375,9 @@ func expire_cloud_cells(grid: CloudGrid, patch: CloudPatch, cells: Array[CloudCe
 ## the floor when the floor passes through it — the ground row of a wall,
 ## not the cubes stacked above it, nor a cube hanging in the air.
 ## Lands as one spill, so the film spreads from under the whole run-out
-## stretch at once. With no physics (a bare test scene), the lowest
-## run-out cubes' bottoms are the floor. extra_rounds as for _land.
+## stretch at once. The floor is a walkable one (_floors_in_column). With
+## no physics (a bare test scene), the lowest run-out cubes' bottoms are
+## the floor. extra_rounds as for _land.
 func _leave_behind(patch: CloudPatch, cells: Array[CloudCell], parent: Node, extra_rounds: int = 0) -> void:
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
 	var exclude: Array[RID] = []
@@ -1386,8 +1400,14 @@ func _leave_behind(patch: CloudPatch, cells: Array[CloudCell], parent: Node, ext
 				var key: Vector2i = corner + Vector2i(dx, dz)
 				var floor_y: float = bottom
 				if space:
-					floor_y = _floor_under(space, SurfaceGrid.centre_of(key, bottom + CloudGrid.CELL), exclude)
-					if is_nan(floor_y) or floor_y < bottom - 0.05 or floor_y >= bottom + CloudGrid.CELL:
+					# A cell either side, as the grid's floors are whole cells;
+					# the exact floor must lie in the cube.
+					floor_y = NAN
+					for y: float in _floors_in_column(space, parent, patch.context, key, bottom + CloudGrid.CELL + SurfaceGrid.CELL, bottom - 0.05 - SurfaceGrid.CELL, exclude):
+						if y >= bottom - 0.05 and y < bottom + CloudGrid.CELL:
+							floor_y = y
+							break
+					if is_nan(floor_y):
 						continue
 				reached[key] = floor_y
 	if reached.is_empty():

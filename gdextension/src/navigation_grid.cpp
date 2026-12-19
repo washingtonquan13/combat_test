@@ -319,6 +319,8 @@ void NavigationGrid::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("flight_floor_at", "tree", "pos", "world_ref"), &NavigationGrid::flight_floor_at, DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("flight_ceiling_at", "tree", "pos", "world_ref"), &NavigationGrid::flight_ceiling_at, DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("flight_lowest_altitude", "tree", "world_ref"), &NavigationGrid::flight_lowest_altitude, DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("spill_cells", "tree", "origin", "radius", "clearance", "height", "world_ref"), &NavigationGrid::spill_cells, DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("walkable_floors", "tree", "pos", "top", "bottom", "world_ref"), &NavigationGrid::walkable_floors, DEFVAL(Variant()));
 	ClassDB::bind_method(D_METHOD("debug_memory_bytes"), &NavigationGrid::debug_memory_bytes);
 	ClassDB::bind_method(D_METHOD("debug_structure_stats", "since_search"), &NavigationGrid::debug_structure_stats, DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("debug_expansions"), &NavigationGrid::debug_expansions);
@@ -360,6 +362,211 @@ float NavigationGrid::ground_height_at(SceneTree *tree, Vector3 pos, Object *wor
 	activate_for(world_ref);
 	ensure_baked(tree);
 	return ground_top_below(pos);
+}
+
+// --- Ground surfaces ----------------------------------------------------------
+// SurfaceManager's spills and floor finds ask the grid which floor is there,
+// so a film covers exactly the ground a unit can walk (surfaces.md, SURF-7).
+// The SurfaceGrid's 0.25 m squares are these cells' columns: the lattice
+// origin snaps to whole chunks (scan_bounds), so a cell's centre lies in
+// exactly one square. Both queries put back whichever world was active, so
+// a spill never changes which world an unscoped call lands on (MOVE-12).
+
+bool NavigationGrid::is_walk_open(const Vector3i &cell) {
+	if (!in_bounds(cell)) {
+		return false;
+	}
+	const Vector3i chunk_coord = cell_to_chunk_coord(cell);
+	const std::unique_ptr<NavChunk> &slot = chunks[chunk_coord_index(chunk_coord)];
+	NavChunk &chunk = (slot && slot->rasterized && slot->support_baked) ? *slot : ensure_chunk_support(chunk_coord);
+	return is_open_cell(chunk, local_index(cell_to_local(cell)), false);
+}
+
+bool NavigationGrid::find_spill_start(const Vector3 &origin, float radius, Vector3i &out) {
+	// Up to 2 cells up (origin a hair under the floor), 6 down (poured from
+	// a little above it).
+	static const int column_steps[] = { 0, 1, -1, -2, 2, -3, -4, -5, -6 };
+	const Vector3i centre = world_to_cell(origin);
+	auto in_column = [&](const Vector3i &col, Vector3i &hit) -> bool {
+		for (int dy : column_steps) {
+			const Vector3i c(col.x, col.y + dy, col.z);
+			if (is_walk_open(c)) {
+				hit = c;
+				return true;
+			}
+		}
+		return false;
+	};
+	if (in_column(centre, out)) {
+		return true;
+	}
+	// Poured on something no one can stand on (a steep face, a post's top):
+	// it starts on the nearest walkable floor within its radius.
+	const int reach = std::max(1, (int)std::ceil(radius / CELL_SIZE));
+	for (int ring = 1; ring <= reach; ring++) {
+		float best = 1e30f;
+		Vector3i found;
+		bool any = false;
+		for (int dx = -ring; dx <= ring; dx++) {
+			for (int dz = -ring; dz <= ring; dz++) {
+				if (std::abs(dx) != ring && std::abs(dz) != ring) {
+					continue;
+				}
+				const Vector3i col(centre.x + dx, centre.y, centre.z + dz);
+				const Vector3 at = cell_center(col);
+				const float d = Vector2(at.x - origin.x, at.z - origin.z).length();
+				if (d > radius || d >= best) {
+					continue;
+				}
+				Vector3i hit;
+				if (in_column(col, hit)) {
+					best = d;
+					found = hit;
+					any = true;
+				}
+			}
+		}
+		if (any) {
+			out = found;
+			return true;
+		}
+	}
+	return false;
+}
+
+PackedVector3Array NavigationGrid::spill_cells(SceneTree *tree, Vector3 origin, float radius, float clearance, float height, Object *world_ref) {
+	const uint64_t was_active = active_world_id;
+	activate_for(world_ref);
+	ensure_baked(tree);
+	PackedVector3Array out;
+	Vector3i start;
+	if (find_spill_start(origin, radius, start)) {
+		// A walker's steps on the ground: four sides, level or one cell up
+		// or down. No diagonals, so a film can't leak through the corner
+		// where two walls meet.
+		static const Vector3i steps[] = {
+			Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1),
+			Vector3i(1, 1, 0), Vector3i(-1, 1, 0), Vector3i(0, 1, 1), Vector3i(0, 1, -1),
+			Vector3i(1, -1, 0), Vector3i(-1, -1, 0), Vector3i(0, -1, 1), Vector3i(0, -1, -1),
+		};
+		auto within = [&](const Vector3i &cell) -> bool {
+			const Vector3 c = cell_center(cell);
+			return Vector2(c.x - origin.x, c.z - origin.z).length() <= radius;
+		};
+		// 1. The open floor joined to the start within radius.
+		std::unordered_set<int64_t> floor;
+		std::vector<Vector3i> floor_order;
+		floor.insert(cell_index(start));
+		floor_order.push_back(start);
+		for (size_t head = 0; head < floor_order.size(); head++) {
+			for (const Vector3i &step : steps) {
+				const Vector3i next = floor_order[head] + step;
+				if (!in_bounds(next) || floor.count(cell_index(next)) || !within(next) || !is_walk_open(next)) {
+					continue;
+				}
+				floor.insert(cell_index(next));
+				floor_order.push_back(next);
+			}
+		}
+		// 2. Where a small body can stand on it, the same rule A* keeps a
+		// walker to (is_valid_cell: clear of walls by clearance up through
+		// height), less other units: a face too steep to walk is a stack
+		// of risers no body fits against, so no stance climbs it. Joined
+		// to the stance nearest the start, a step at a time.
+		const std::vector<Vector3i> &offsets = disc_offsets(clearance);
+		const bool saved_occupied = any_occupied;
+		any_occupied = false;
+		auto stance = [&](const Vector3i &cell) -> bool {
+			return is_valid_cell(cell, offsets, clearance, height, false, nullptr);
+		};
+		std::unordered_set<int64_t> stood;
+		std::vector<Vector3i> stances;
+		for (const Vector3i &cell : floor_order) {
+			if (stance(cell)) {
+				stances.push_back(cell);
+				stood.insert(cell_index(cell));
+				break;
+			}
+		}
+		for (size_t head = 0; head < stances.size(); head++) {
+			for (const Vector3i &step : steps) {
+				const Vector3i next = stances[head] + step;
+				const int64_t idx = cell_index(next);
+				if (!in_bounds(next) || stood.count(idx) || !floor.count(idx) || !stance(next)) {
+					continue;
+				}
+				stood.insert(idx);
+				stances.push_back(next);
+			}
+		}
+		any_occupied = saved_occupied;
+		if (stances.empty()) {
+			// Nowhere a body fits (a closet): the floor around the start.
+			stances.push_back(start);
+		}
+		// 3. The floor those bodies cover: the open floor within clearance
+		// (and the half cell a stance is rounded to) of a stance, out
+		// along the floor, so it reaches the foot of a wall or a slope
+		// but not up it.
+		const float reach = clearance + CELL_SIZE * 0.5f + 0.001f;
+		std::unordered_map<int64_t, Vector3> covered_from;
+		std::vector<Vector3i> covered;
+		for (const Vector3i &cell : stances) {
+			covered_from[cell_index(cell)] = cell_center(cell);
+			covered.push_back(cell);
+		}
+		for (size_t head = 0; head < covered.size(); head++) {
+			const Vector3 from = covered_from[cell_index(covered[head])];
+			for (const Vector3i &step : steps) {
+				const Vector3i next = covered[head] + step;
+				const int64_t idx = cell_index(next);
+				if (!in_bounds(next) || covered_from.count(idx) || !floor.count(idx)) {
+					continue;
+				}
+				const Vector3 n = cell_center(next);
+				if (Vector2(n.x - from.x, n.z - from.z).length() > reach) {
+					continue;
+				}
+				covered_from[idx] = from;
+				covered.push_back(next);
+			}
+		}
+		// Nearest the origin first.
+		std::sort(covered.begin(), covered.end(), [&](const Vector3i &a, const Vector3i &b) {
+			return cell_center(a).distance_squared_to(origin) < cell_center(b).distance_squared_to(origin);
+		});
+		for (const Vector3i &cell : covered) {
+			const Vector3 c = cell_center(cell);
+			out.push_back(Vector3(c.x, c.y - CELL_SIZE * 0.5f, c.z));
+		}
+	}
+	if (was_active != 0) {
+		activate_world(was_active);
+	}
+	return out;
+}
+
+PackedFloat32Array NavigationGrid::walkable_floors(SceneTree *tree, Vector3 pos, float top, float bottom, Object *world_ref) {
+	const uint64_t was_active = active_world_id;
+	activate_for(world_ref);
+	ensure_baked(tree);
+	PackedFloat32Array out;
+	const Vector3i high = world_to_cell(Vector3(pos.x, top, pos.z));
+	const int low_y = (int)std::floor((bottom - bounds_origin.y) / CELL_SIZE);
+	for (int y = high.y; y >= low_y; y--) {
+		const Vector3i cell(high.x, y, high.z);
+		const float floor_y = bounds_origin.y + (float)y * CELL_SIZE;
+		if (floor_y > top || floor_y < bottom) {
+			continue;
+		}
+		if (is_walk_open(cell)) {
+			out.push_back(floor_y);
+		}
+	}
+	if (was_active != 0) {
+		activate_world(was_active);
+	}
+	return out;
 }
 
 // The lowest feet height a flier may take at pos's XZ: FLIGHT_MIN_ALTITUDE

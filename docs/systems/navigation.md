@@ -46,6 +46,7 @@ It does NOT move units (unit_movement.gd), own terrain costs (SurfaceManager sup
   - `is_valid_cell` (1030-1096), `nearest_valid_point` (1101-1123), `is_clear_of_units` (984-1027).
   - `register_world` / `unregister_world` (62-105). Called by world_context.gd:59 and 99.
   - `invalidate` (255-257) and `ensure_baked` (247-253).
+  - `spill_cells(tree, origin, radius, clearance, height, world_ref)` and `walkable_floors(tree, pos, top, bottom, world_ref)` (2026-12-18): where ground surfaces lie. `spill_cells` floods the open walking floor from origin within radius (four sides, a cell up or down), keeps the cells where a body of that clearance and height could stand (`is_valid_cell` with occupancy off) joined a step at a time, and adds the floor such a body covers out to the foot of a wall or slope; `walkable_floors` lists a column's open walking floors, highest first. Static geometry only, no occupancy; both restore the previously active world. Called by surface_manager.gd `_spill_cells`, `_floors_in_column` (surfaces.md, SURF-7).
   - `RoutePlanner.plan(path, budget, cost_sampler)` (route_planner.gd:38-79). Called by `ladder.gd:352`, unit_movement.gd:400-405 (`_plan_waypoints`) and fly_to_close_gap_behavior.gd:79; the indicator now calls `Unit.preview_route` (movement_indicator.gd:160). (Callers corrected by review 11-15.)
   - `FormationPlanner.command_group_move` (formation_planner.gd:31-46). Used by party and selection commands.
   - `PathAvoidance.gather_obstacles` (path_avoidance.gd:34-50). Used by GroundPointTargeting.
