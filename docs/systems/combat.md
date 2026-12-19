@@ -185,6 +185,7 @@ A `Breakable` is a child Node3D of a prop, such as a crate or a barrel. It makes
 ## Tests
 - tests/interaction/test_props_break.gd (Breakable: HP from weight, attack lands, blast catches, DR, break leaves debris, a crate saves its loot and damage)
 - tests/interaction/test_oil_barrel.gd (cold break spills grease; ignite burns a unit and a crate, leaves fire, sets off the next barrel a beat later)
+- tests/interaction/test_the_hydrosphere_answers_elements.gd (summon + upkeep; frost/lightning/water on it set off waves that hit allies and freeze, charge, put out the ground; water does it no harm; breaking or ending the upkeep dismisses it)
 - tests/combat/test_encounters.gd (multi-encounter, world scoping; also :224 detection join)
 - tests/combat/test_downed.gd
 - tests/combat/test_commanding.gd

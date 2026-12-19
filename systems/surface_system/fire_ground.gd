@@ -336,7 +336,7 @@ func _now() -> float:
 	return _clock
 
 
-func show_cells(cells: Array[SurfaceCell], fresh: Array[SurfaceCell], from: Vector3, reach: float, front_seconds: float = 0.0) -> void:
+func show_cells(cells: Array[SurfaceCell], fresh: Array[SurfaceCell], from: Vector3, reach: float, front_seconds: float = 0.0, front_delay: float = 0.0) -> void:
 	var now: float = _now()
 	var is_fresh: Dictionary[Vector2i, bool] = {}
 	var taken: Dictionary[Node, Array] = {}
@@ -354,7 +354,7 @@ func show_cells(cells: Array[SurfaceCell], fresh: Array[SurfaceCell], from: Vect
 	var was_live: Dictionary[Vector2i, bool] = {}
 	for key in _live:
 		was_live[key] = true
-	super(cells, fresh, from, reach, front_seconds)
+	super(cells, fresh, from, reach, front_seconds, front_delay)
 	for cell in fresh:
 		# Several starts: some ground catches well ahead of the round front.
 		var start: float = smoothstep(0.25, 0.75, _field_noise(Vector2(cell.key) * SurfaceGrid.CELL / 0.8 + Vector2(51.3, 7.7)))

@@ -26,9 +26,15 @@ extends Node3D
 ##   .. hit_time()         SLAM   accelerating drop, stretching vertically
 ##   hit .. +CRATER        orb flattens on the ground, then hides
 ##   hit ..                DELUGE plume, heavy spray, big torn crown, a low
-##                                ring wave rushing out to WAVE_RADIUS, mist
-##   hit + wave time       splash up the nearest wall the wave reaches
-##   hit + 0.12 ..         AFTER  big wet area (wet stone), dries out
+##                                ring wave rushing out to ability_radius,
+##                                mist
+##   hit + wave time       splash up the nearest wall the wave reaches,
+##                         which stays wet a while, then dries
+##
+## The wet ground is not drawn here: the ability's SpawnSurfaceEffect lays
+## real Water (data/surfaces/water.tres) over its radius on the hit, with
+## a front_seconds matched to the ring wave, so the puddle spreads behind
+## the wave and is the one frost freezes and lightning charges.
 
 const WaterFx := preload("res://scenes/vfx/water_orb/water_fx.gd")
 const BALL_SHADER := preload("res://scenes/vfx/water_orb/water_ball.gdshader")
@@ -46,7 +52,7 @@ const CRATER_TIME := 0.34    # orb flattens into a dished pool, then sinks away
 const CROWN_TIME := 1.15
 const WAVE_TIME := 1.0
 const WAVE_GROW := 0.15      # time constant of the ring wave's spread
-const WAVE_RADIUS := 3.6
+## The wall's wet patch: grows, holds, dries.
 const WET_GROW := 0.9
 const WET_HOLD := 3.0
 const WET_DRY := 3.0
@@ -83,8 +89,11 @@ var _crown: MeshInstance3D
 var _crown_mat: ShaderMaterial
 var _wave: MeshInstance3D
 var _wave_mat: ShaderMaterial
-var _wet_ground: Decal
 var _wet_wall: Decal
+## How far the ring wave rushes out: the ability's AreaTargeting radius,
+## which its Water surface covers too (SpawnParticleStep sets it; the lab
+## passes it to cast()). One number, so the wave and the puddle agree.
+var ability_radius := 3.0
 
 
 ## Seconds from cast to the orb touching the ground: the moment the
@@ -97,9 +106,10 @@ static func hit_time() -> float:
 ## wall_point / wall_normal: base of a wall near the target that the wave
 ## should splash up (lab: the pillar face). Leave ZERO for open ground.
 static func cast(parent: Node, target: Vector3,
-		wall_point := Vector3.ZERO, wall_normal := Vector3.ZERO) -> Node3D:
+		wall_point := Vector3.ZERO, wall_normal := Vector3.ZERO, radius := 3.0) -> Node3D:
 	var o: Node3D = load("res://scenes/vfx/water_orb/water_orb.gd").new()
 	o._started = true
+	o.ability_radius = radius
 	parent.add_child(o)
 	o._setup(target, wall_point, wall_normal)
 	return o
@@ -136,7 +146,7 @@ func _find_wall(target: Vector3) -> Array:
 	var best_d := INF
 	for i in WALL_PROBES:
 		var a := TAU * float(i) / float(WALL_PROBES)
-		var to := from + Vector3(cos(a), 0.0, sin(a)) * WAVE_RADIUS * 0.95
+		var to := from + Vector3(cos(a), 0.0, sin(a)) * ability_radius * 0.95
 		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
@@ -158,7 +168,7 @@ func _find_wall(target: Vector3) -> Array:
 ## slab whose top is the target's ground height (as the lab's ground).
 func _add_ground_collider(target: Vector3) -> void:
 	var c := GPUParticlesCollisionBox3D.new()
-	c.size = Vector3(WAVE_RADIUS * 4.0, 2.0, WAVE_RADIUS * 4.0)
+	c.size = Vector3(ability_radius * 4.0, 2.0, ability_radius * 4.0)
 	add_child(c)
 	c.global_position = target + Vector3.DOWN * 1.0
 
@@ -185,7 +195,7 @@ func _setup(target: Vector3, wall_point: Vector3, wall_normal: Vector3) -> void:
 		_wall_n = wall_normal.normalized()
 		# when the ring wave's front reaches the wall
 		var d := Vector2(wall_point.x - target.x, wall_point.z - target.z).length()
-		var k := clampf(d / (WAVE_RADIUS * 0.95), 0.0, 0.95)
+		var k := clampf(d / (ability_radius * 0.95), 0.0, 0.95)
 		_wall_t = -WAVE_GROW * log(1.0 - k)
 	_build()
 	_update(0.0)
@@ -465,26 +475,14 @@ func _build() -> void:
 	_crown_mat = _sheet_mat(seed, 4.2, 2.7, 1.1, 0.14, 1.0, 0.03, 19.0, 0.74)
 	_crown = _sheet_node(_crown_mat)
 	_crown_mat.set_shader_parameter("lobe_amp", 1.15)
-	_wave_mat = _sheet_mat(seed + 5.0, WAVE_RADIUS / 0.45, 0.8, 0.55, 0.08, 0.15, WAVE_GROW, 44.0, 0.68)
+	_wave_mat = _sheet_mat(seed + 5.0, ability_radius / 0.45, 0.8, 0.55, 0.08, 0.15, WAVE_GROW, 44.0, 0.68)
 	_wave_mat.set_shader_parameter("lobe_amp", 0.8)
 	_wave = _sheet_node(_wave_mat)
 	_crown_mat.set_shader_parameter("tear", 1.0)
 	_wave_mat.set_shader_parameter("tear", 0.7)
 
-	# AFTER: big wet area (+ a patch up the wall the wave hit)
-	_wet_ground = Decal.new()
-	_wet_ground.texture_albedo = WaterFx._wet_ground_tex[0]
-	_wet_ground.texture_orm = WaterFx._wet_ground_tex[1]
-	_wet_ground.texture_normal = WaterFx._wet_ground_tex[3]
-	_wet_ground.size = Vector3(7.0, 1.0, 7.0)
-	_wet_ground.albedo_mix = 0.45
-	_wet_ground.normal_fade = 0.3
-	_wet_ground.visible = false
-	# wets the ground, not the units standing on it (as Grease)
-	_wet_ground.cull_mask &= ~(1 << (Unit.RENDER_LAYER - 1))
-	add_child(_wet_ground)
-	_wet_ground.global_position = _target
-	_wet_ground.rotation.y = randf() * TAU
+	# AFTER: a wet patch up the wall the wave hit (the ground's water is
+	# the real surface, see the header)
 	_wet_wall = Decal.new()
 	_wet_wall.texture_albedo = WaterFx._wet_wall_tex[0]
 	_wet_wall.texture_orm = WaterFx._wet_wall_tex[1]
@@ -581,8 +579,16 @@ func _sheet_node(mat: ShaderMaterial) -> MeshInstance3D:
 func _process(delta: float) -> void:
 	_t += delta
 	_update(_t)
-	if _t > _hit_t + WET_GROW + WET_HOLD + WET_DRY + 0.2:
+	if _t > _hit_t + _linger():
 		queue_free()
+
+
+## Seconds after the hit until nothing of this is left to show: the
+## crown, wave and mist, or the wall's wet patch drying.
+func _linger() -> float:
+	if _wall_n != Vector3.ZERO:
+		return _wall_t + 0.05 + WET_GROW + WET_HOLD + WET_DRY + 0.2
+	return maxf(CROWN_TIME, WAVE_TIME) + 1.5
 
 
 func _update(t: float) -> void:
@@ -659,7 +665,6 @@ func _update(t: float) -> void:
 			_wall_spray.restart()
 		_update_sheet(_crown, _crown_mat, age, CROWN_TIME)
 		_update_sheet(_wave, _wave_mat, age, WAVE_TIME)
-		_update_wet_ground(age - 0.12)
 		if _wall_n != Vector3.ZERO:
 			_update_wet_wall(age - _wall_t - 0.05)
 
@@ -689,18 +694,6 @@ func _update_sheet(node: MeshInstance3D, mat: ShaderMaterial, age: float, life: 
 		mat.set_shader_parameter("prog", p)
 		mat.set_shader_parameter("age", age)
 		mat.set_shader_parameter("fade", 1.0 - smoothstep(0.65, 1.0, p))
-
-
-func _update_wet_ground(tw: float) -> void:
-	_wet_ground.visible = tw > 0.0
-	if not _wet_ground.visible:
-		return
-	# grows with the wave front, then holds and dries
-	var g := 1.0 - exp(-tw / (WAVE_GROW * 1.2))
-	var full := Vector3(WAVE_RADIUS * 2.3, 1.0, WAVE_RADIUS * 2.3)
-	_wet_ground.size = Vector3(full.x * (0.2 + 0.8 * g), full.y, full.z * (0.2 + 0.8 * g))
-	var dry := clampf((tw - WET_GROW - WET_HOLD) / WET_DRY, 0.0, 1.0)
-	_wet_ground.modulate = Color(1, 1, 1, 1.0 - dry)
 
 
 func _update_wet_wall(tw: float) -> void:

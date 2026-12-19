@@ -1,29 +1,44 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://systems/surface_system/decal_surface.gd" id="1_script"]
-[ext_resource type="Shader" path="res://systems/surface_system/liquid_film.gdshader" id="2_shader"]
+[ext_resource type="Shader" path="res://systems/surface_system/water_film.gdshader" id="2_shader"]
+[ext_resource type="Shader" path="res://systems/surface_system/water_sheen.gdshader" id="3_sheen"]
+
+[sub_resource type="ShaderMaterial" id="sheen"]
+shader = ExtResource("3_sheen")
+shader_parameter/water_roughness = 0.3
+shader_parameter/opacity_face = 0.045
+shader_parameter/opacity_edge = 0.45
+shader_parameter/sky_gain = 1.4
+shader_parameter/crest_opacity = 1.5
+shader_parameter/roughness_sheen = 0.45
+shader_parameter/mirror_tint = Color(0.72, 0.84, 0.84, 1)
 
 [sub_resource type="ShaderMaterial" id="film"]
 shader = ExtResource("2_shader")
-shader_parameter/thick_color = Color(0.02, 0.035, 0.05, 1)
-shader_parameter/thin_color = Color(0.06, 0.08, 0.1, 1)
-shader_parameter/alpha_max = 0.55
-shader_parameter/lumpiness = 0.1
-shader_parameter/droplets = 0.5
-shader_parameter/bumpiness = 0.05
-shader_parameter/ripple_scale = 2.0
-shader_parameter/ripple_strength = 0.6
-shader_parameter/ripple_drift = 0.8
-shader_parameter/wet_rim = 0.45
-shader_parameter/wet_color = Color(0.03, 0.03, 0.035, 1)
+shader_parameter/water_color = Color(0.02, 0.03, 0.032, 1)
+shader_parameter/water_roughness = 0.3
+shader_parameter/wet_roughness = 0.7
+shader_parameter/water_metallic = 0.0
+shader_parameter/drips = 0.3
+shader_parameter/drip_strength = 2.0
+shader_parameter/bumpiness = 1.0
+shader_parameter/ripple_scale = 1.2
+shader_parameter/ripple_strength = 0.3
+shader_parameter/ripple_drift = 0.6
 
 [node name="Water" type="Decal"]
 size = Vector3(2.6, 2.4, 2.6)
+albedo_mix = 1.0
 normal_fade = 0.6
 cull_mask = 1048573
 script = ExtResource("1_script")
 film = SubResource("film")
-loop_frames = 10
-loop_fps = 8.0
+orm_pass = true
+normal_on_floor = false
+sheen = SubResource("sheen")
+loop_frames = 20
+loop_fps = 10.0
 ripples_move = true
-roughness = 0.03
+distance_field = true
+roughness = 0.3

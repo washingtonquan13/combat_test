@@ -31,6 +31,11 @@ const REACH_Y: float = 1.2
 @export var film: ShaderMaterial
 ## Also draw the film's emission pass, into texture_emission.
 @export var glows: bool = false
+## Also draw the film's ORM pass (film_pass 3: r occlusion, g roughness,
+## b metallic) into texture_orm, so gloss can vary over the film (Water:
+## mirror-smooth water, a duller wet band round it). Off, the whole film
+## is one `roughness`.
+@export var orm_pass: bool = false
 ## Pixels drawn per meter of film, and the most along either side.
 @export var pixels_per_meter: float = 64.0
 @export var max_resolution: int = 1024
@@ -44,12 +49,38 @@ const REACH_Y: float = 1.2
 @export var ripples_move: bool = false
 ## Low: the film is glossy, so it catches the scene's lights.
 @export var roughness: float = 0.12
+## Off: the normal pictures aren't put on the floor (the floor keeps its
+## own normals, so a film on a slope isn't lit as if flat); they still
+## loop, for `sheen` to ripple with.
+@export var normal_on_floor: bool = true
+## A sheet draped over the cells with this material (Water:
+## water_sheen.gdshader, the sky mirrored on the water). It is handed the
+## decal's box, ORM picture (needs `orm_pass`) and current normal
+## picture, and rebuilt whenever the cells change. Null: none.
+@export var sheen: ShaderMaterial
+## How far above the cells' floors the sheet lies.
+@export var sheen_lift: float = 0.02
+## Also hand the film `edge_sdf`, a texel per mask cell holding meters
+## from the cells' outline (Euclidean, + inside, - outside), and
+## `patch_radius_m`, the most meters in. With it a film draws an outline
+## that is round at any size (water_film: the outline is that distance
+## pushed by noise scaled to the patch) instead of the cells' staircase
+## or a 4-neighbour depth's straight 45-degree runs.
+@export var distance_field: bool = false
 
+var _sheen: MeshInstance3D
+## The normal picture showing now, for the sheen.
+var _normal_now: Texture2D
+## The film_pass each viewport/canvas/material/texture draws, in order.
+var _passes: Array[int] = []
 var _materials: Array[ShaderMaterial] = []
 var _viewports: Array[SubViewport] = []
 var _canvases: Array[ColorRect] = []
 var _textures: Array[ImageTexture] = []
 var _mask: ImageTexture
+## distance_field's texture, redrawn when the cells change.
+var _sdf: ImageTexture
+var _sdf_stale: bool = true
 var _copy_pending: bool = false
 ## Per loop picture, its texture for each pass that moves, by pass.
 var _loop: Array[Dictionary] = []
@@ -71,10 +102,19 @@ var _box_cells: Array[SurfaceCell] = []
 var _box_pending: bool = false
 ## The cell set changed since _cells_shown() last saw it.
 var _cells_dirty: bool = false
+## The films' shared clock (_now): one frame's delta counted once,
+## whichever film processes first.
+static var _film_clock: float = 0.0
+static var _film_clock_frame: int = -1
 
 
 func _ready() -> void:
-	for film_pass in ([0, 1, 2] if glows else [0, 1]):
+	_passes.assign([0, 1])
+	if glows:
+		_passes.append(2)
+	if orm_pass:
+		_passes.append(3)
+	for film_pass in _passes:
 		var viewport := SubViewport.new()
 		viewport.size = Vector2i(4, 4)
 		viewport.disable_3d = true
@@ -97,6 +137,16 @@ func _ready() -> void:
 	var orm := Image.create(4, 4, false, Image.FORMAT_RGB8)
 	orm.fill(Color(1.0, roughness, 0.0))
 	texture_orm = ImageTexture.create_from_image(orm)
+	if sheen:
+		_sheen = MeshInstance3D.new()
+		# Placed in world space: the decal's box moves as the cells change.
+		_sheen.top_level = true
+		# On the units' layer, which decals leave out: this film and any
+		# other would otherwise paint over the sheet.
+		_sheen.layers = 1 << (Unit.RENDER_LAYER - 1)
+		_sheen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sheen.material_override = sheen.duplicate()
+		add_child(_sheen)
 
 
 ## The patch is now `cells`. Those in `fresh` spread out from `from`,
@@ -104,13 +154,15 @@ func _ready() -> void:
 ## as they are, and any not shown yet appear at once. With front_seconds,
 ## they arrive instead with a front shot out from `from` (in 3D) that
 ## reaches `reach` in front_seconds, fast then slowing - Fire Breath's
-## gust, so its ground catches as the fire washes over it.
-func show_cells(cells: Array[SurfaceCell], fresh: Array[SurfaceCell], from: Vector3, reach: float, front_seconds: float = 0.0) -> void:
+## gust, so its ground catches as the fire washes over it - setting off
+## front_delay seconds from now (the Hydrosphere's pulse, which bursts a
+## moment after the hit that casts it).
+func show_cells(cells: Array[SurfaceCell], fresh: Array[SurfaceCell], from: Vector3, reach: float, front_seconds: float = 0.0, front_delay: float = 0.0) -> void:
 	var now: float = _now()
 	for cell in fresh:
 		if front_seconds > 0.0:
 			var u: float = clampf(cell.centre().distance_to(from) / maxf(reach, SurfaceGrid.CELL), 0.0, 1.0)
-			_arrive[cell.key] = now + front_seconds * (1.0 - sqrt(1.0 - u))
+			_arrive[cell.key] = now + front_delay + front_seconds * (1.0 - sqrt(1.0 - u))
 			_dying.erase(cell.key)
 			continue
 		var d: float = Vector2(cell.centre().x - from.x, cell.centre().z - from.z).length()
@@ -178,16 +230,24 @@ func _changed() -> void:
 	_shown = true
 	_dirty = true
 	_cells_dirty = true
+	_sdf_stale = true
 	# The loop pictured the old cells.
 	_loop.clear()
 	_loop_drawing = -1
 
 
+## Game time, not the wall clock: films spread and recede in step with
+## the spells' VFX (which run on _process delta) through slow frames,
+## time scale and pause.
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return _film_clock
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var tick: int = Engine.get_process_frames()
+	if tick != _film_clock_frame:
+		_film_clock_frame = tick
+		_film_clock += delta
 	if not _shown:
 		return
 	var now: float = _now()
@@ -208,7 +268,11 @@ func _process(_delta: float) -> void:
 	if loop_frames > 0 and _loop.size() == loop_frames:
 		var frame: Dictionary = _loop[int(now * loop_fps) % loop_frames]
 		if frame.has(1):
-			texture_normal = frame[1]
+			_normal_now = frame[1]
+			if normal_on_floor:
+				texture_normal = frame[1]
+			if _sheen:
+				_sheen.material_override.set_shader_parameter("ripple_map", frame[1])
 		if frame.has(2):
 			texture_emission = frame[2]
 
@@ -240,6 +304,9 @@ func _draw_mask(now: float) -> void:
 		_viewports[i].size = pixels
 		_canvases[i].size = Vector2(pixels)
 		_viewports[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+	if distance_field and (_sdf_stale or not _sdf or _sdf.get_size() != Vector2(dims)):
+		_sdf_stale = false
+		_draw_distances(origin, dims)
 	for material in _materials:
 		material.set_shader_parameter("cell_mask", _mask)
 		material.set_shader_parameter("mask_cells", Vector2(dims))
@@ -298,6 +365,96 @@ func _depths() -> Dictionary[Vector2i, float]:
 	return depth
 
 
+## distance_field: meters from the live cells' outline at each mask
+## texel's centre, + inside and - outside, into `edge_sdf`, and the most
+## meters in into `patch_radius_m`. Two Euclidean distance transforms
+## (to the nearest outside cell, to the nearest inside one), each half a
+## cell short of the centre-to-centre distance, since the outline runs
+## along the cells' sides.
+func _draw_distances(origin: Vector2i, dims: Vector2i) -> void:
+	var inside := PackedByteArray()
+	inside.resize(dims.x * dims.y)
+	for key in _live:
+		var at: Vector2i = key - origin
+		inside[at.y * dims.x + at.x] = 1
+	var to_out: PackedFloat32Array = _nearest(inside, dims, 0)
+	var to_in: PackedFloat32Array = _nearest(inside, dims, 1)
+	var image := Image.create(dims.x, dims.y, false, Image.FORMAT_RF)
+	var most: float = 0.0
+	for y in dims.y:
+		for x in dims.x:
+			var i: int = y * dims.x + x
+			var d: float
+			if inside[i] == 1:
+				d = (to_out[i] - 0.5) * SurfaceGrid.CELL
+				most = maxf(most, d)
+			else:
+				d = -(to_in[i] - 0.5) * SurfaceGrid.CELL
+			image.set_pixel(x, y, Color(d, 0.0, 0.0))
+	if _sdf and _sdf.get_size() == Vector2(dims):
+		_sdf.update(image)
+	else:
+		_sdf = ImageTexture.create_from_image(image)
+	for material in _materials:
+		material.set_shader_parameter("edge_sdf", _sdf)
+		material.set_shader_parameter("patch_radius_m", most)
+
+
+## Per texel, the distance in cells to the nearest texel whose `inside`
+## is `site` (an 8SSEDT sweep: each texel takes the best offset of the
+## neighbours already swept, forward then back). With no such texel the
+## edge of the mask counts as one, a pad away.
+func _nearest(inside: PackedByteArray, dims: Vector2i, site: int) -> PackedFloat32Array:
+	var far := Vector2i(1 << 12, 1 << 12)
+	var near: Array[Vector2i] = []
+	near.resize(dims.x * dims.y)
+	for i in near.size():
+		near[i] = Vector2i.ZERO if inside[i] == site else far
+	var forward: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1)]
+	var back: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]
+	for y in dims.y:
+		for x in dims.x:
+			_relax(near, dims, x, y, forward)
+		for x in range(dims.x - 1, -1, -1):
+			_relax(near, dims, x, y, [Vector2i(1, 0)])
+	for y in range(dims.y - 1, -1, -1):
+		for x in range(dims.x - 1, -1, -1):
+			_relax(near, dims, x, y, back)
+		for x in dims.x:
+			_relax(near, dims, x, y, [Vector2i(-1, 0)])
+	var out := PackedFloat32Array()
+	out.resize(near.size())
+	for i in near.size():
+		var o: Vector2i = near[i]
+		if o == far:
+			var y: int = i / dims.x
+			var x: int = i % dims.x
+			out[i] = float(mini(mini(x, dims.x - 1 - x), mini(y, dims.y - 1 - y)) + 1)
+		else:
+			out[i] = Vector2(o).length()
+	return out
+
+
+func _relax(near: Array[Vector2i], dims: Vector2i, x: int, y: int, steps: Array[Vector2i]) -> void:
+	var i: int = y * dims.x + x
+	var best: Vector2i = near[i]
+	var best_d: int = best.length_squared()
+	for step in steps:
+		var nx: int = x + step.x
+		var ny: int = y + step.y
+		if nx < 0 or ny < 0 or nx >= dims.x or ny >= dims.y:
+			continue
+		var o: Vector2i = near[ny * dims.x + nx]
+		if o.x >= 1 << 12:
+			continue
+		var c: Vector2i = o + step
+		var d: int = c.length_squared()
+		if d < best_d:
+			best = c
+			best_d = d
+	near[i] = best
+
+
 func _exit_tree() -> void:
 	RenderingServer.frame_post_draw.disconnect(_copy_drawn)
 
@@ -315,8 +472,8 @@ func _moving_passes() -> Array[int]:
 func _draw_loop(frame: int) -> void:
 	_loop_drawing = frame
 	for film_pass in _moving_passes():
-		_materials[film_pass].set_shader_parameter("loop_phase", float(frame) / loop_frames)
-		_viewports[film_pass].render_target_update_mode = SubViewport.UPDATE_ONCE
+		_materials[_passes.find(film_pass)].set_shader_parameter("loop_phase", float(frame) / loop_frames)
+		_viewports[_passes.find(film_pass)].render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 ## After the frame that redrew the viewports, their pictures into the
@@ -325,7 +482,7 @@ func _copy_drawn() -> void:
 	if _loop_drawing >= 0 and not _copy_pending:
 		var frame: Dictionary = {}
 		for film_pass in _moving_passes():
-			var image: Image = _viewports[film_pass].get_texture().get_image()
+			var image: Image = _viewports[_passes.find(film_pass)].get_texture().get_image()
 			image.convert(Image.FORMAT_RGBA8)
 			frame[film_pass] = ImageTexture.create_from_image(image)
 		_loop.append(frame)
@@ -350,12 +507,78 @@ func _copy_drawn() -> void:
 	size = _box_size
 	if _box_pending:
 		_box_pending = false
+		if _sheen:
+			_drape_sheen(_box_cells)
 		_cells_shown(_box_cells)
+	_feed_sheen()
 	drawn.emit()
 
 
 func _show_textures() -> void:
 	texture_albedo = _textures[0]
-	texture_normal = _textures[1]
+	_normal_now = _textures[1]
+	texture_normal = _textures[1] if normal_on_floor else null
 	if glows:
-		texture_emission = _textures[2]
+		texture_emission = _textures[_passes.find(2)]
+	if orm_pass:
+		texture_orm = _textures[_passes.find(3)]
+
+
+## Hands the sheen the decal's box and pictures.
+func _feed_sheen() -> void:
+	if not _sheen:
+		return
+	var material := _sheen.material_override as ShaderMaterial
+	material.set_shader_parameter("box_corner", Vector2(_box_centre.x - _box_size.x * 0.5, _box_centre.z - _box_size.z * 0.5))
+	material.set_shader_parameter("box_size", Vector2(_box_size.x, _box_size.z))
+	material.set_shader_parameter("orm_map", texture_orm)
+	material.set_shader_parameter("ripple_map", _normal_now)
+	material.set_shader_parameter("wet_roughness", film.get_shader_parameter("wet_roughness"))
+	material.set_shader_parameter("water_roughness", film.get_shader_parameter("water_roughness"))
+
+
+## The sheen's mesh: a vertex at each cell's centre, on its floor, and
+## out over a PAD-cell ring (for the outline to wander into) at the
+## average floor of the cells near it; quads between them. No physics:
+## the cells already know their floors, and between centres the sheet
+## runs straight, which a puddle's few meters of ground allow.
+func _drape_sheen(cells: Array[SurfaceCell]) -> void:
+	var floor_of: Dictionary[Vector2i, float] = {}
+	for cell in cells:
+		floor_of[cell.key] = cell.y
+	var heights: Dictionary[Vector2i, float] = {}
+	for cell in cells:
+		for dx in range(-PAD, PAD + 1):
+			for dz in range(-PAD, PAD + 1):
+				var key: Vector2i = cell.key + Vector2i(dx, dz)
+				if heights.has(key):
+					continue
+				if floor_of.has(key):
+					heights[key] = floor_of[key]
+					continue
+				var total: float = 0.0
+				var count: int = 0
+				for ax in range(-PAD, PAD + 1):
+					for az in range(-PAD, PAD + 1):
+						var near: Vector2i = key + Vector2i(ax, az)
+						if floor_of.has(near):
+							total += floor_of[near]
+							count += 1
+				heights[key] = total / count
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]
+	for key in heights:
+		if not (heights.has(key + Vector2i(1, 0)) and heights.has(key + Vector2i(0, 1)) and heights.has(key + Vector2i(1, 1))):
+			continue
+		for step in corners:
+			var at: Vector2i = key + step
+			var point: Vector3 = SurfaceGrid.centre_of(at, heights[at] + sheen_lift)
+			var hx: float = heights.get(at + Vector2i(1, 0), heights[at]) - heights.get(at - Vector2i(1, 0), heights[at])
+			var hz: float = heights.get(at + Vector2i(0, 1), heights[at]) - heights.get(at - Vector2i(0, 1), heights[at])
+			st.set_normal(Vector3(-hx, SurfaceGrid.CELL * 2.0, -hz).normalized())
+			st.set_uv(Vector2(point.x, point.z))
+			st.add_vertex(point)
+	st.index()
+	st.generate_tangents()
+	_sheen.mesh = st.commit()

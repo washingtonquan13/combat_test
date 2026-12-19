@@ -18,12 +18,17 @@ extends AbilityEffect
 ## indicator showed the player before they committed to the cast.
 
 @export var surface: Surface
-## For a cone or an aerial blast: seconds a front takes to spread the
-## surface out to the cone's end or the blast's radius, fast then slowing,
-## instead of it spreading in at once. Fire Breath and Explosive Fireball
-## match their fire's front_seconds (fire_breath.tscn, fireball_blast.gd),
-## so the ground catches as the fire reaches it. 0 for the usual spread.
+## Seconds a front takes to spread the surface out to the cone's end or
+## the area's radius, fast then slowing, instead of it spreading in at
+## once. Fire Breath and Explosive Fireball match their fire's
+## front_seconds (fire_breath.tscn, fireball_blast.gd), so the ground
+## catches as the fire reaches it; Water Orb and the Hydrosphere's water
+## pulse match their ring wave (water_orb.gd, hydrosphere.gd WaterPulse),
+## so the water lands behind it. 0 for the usual spread. Not for a cloud.
 @export var front_seconds: float = 0.0
+## Seconds after the cast that front sets off, for a disc: the
+## Hydrosphere's pulse bursts a moment after the hit that casts it.
+@export var front_delay: float = 0.0
 ## How far a disc or a burst reaches, when that is not the ability's own
 ## radius (an oil barrel burns a smaller patch than its blast hurts).
 ## 0 takes the ability's.
@@ -51,7 +56,7 @@ func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dict
 		if SurfaceManager.spawn_burst(surface, target, _reach(targeting), attacker, front_seconds) == null:
 			return {}
 		return {"spawned_surface": surface.surface_name}
-	SurfaceManager.spawn(surface, target, _reach(targeting), attacker)
+	SurfaceManager.spawn(surface, target, _reach(targeting), attacker, front_seconds, front_delay)
 	return {"spawned_surface": surface.surface_name}
 
 
@@ -65,7 +70,7 @@ func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
 		if SurfaceManager.spawn_burst(surface, point, _reach(targeting), source, front_seconds) == null:
 			return {}
 	else:
-		SurfaceManager.spawn(surface, point, _reach(targeting), source)
+		SurfaceManager.spawn(surface, point, _reach(targeting), source, front_seconds, front_delay)
 	return {"spawned_surface": surface.surface_name}
 
 

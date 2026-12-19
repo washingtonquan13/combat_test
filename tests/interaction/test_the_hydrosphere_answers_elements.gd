@@ -49,6 +49,8 @@ func run() -> void:
 	check("water does it no harm", is_instance_valid(prop) and prop.hp == sphere_hp, "%d -> %d" % [sphere_hp, prop.hp])
 	var burning: Surface = SurfaceManager.surface_at(at + Vector3(0, 0, -4.5), context)
 	check("the water pulse puts fire out", burning == null or not burning.resource_path.ends_with("fire.tres"), burning.resource_path if burning else "none")
+	var washed: Surface = SurfaceManager.surface_at(at + Vector3(3.5, 0, -1), context)
+	check("and lays real water where it washes", washed == water, washed.resource_path if washed else "none")
 	for i in 90:
 		await get_tree().physics_frame
 	check("and shoves who stands round it", ally.global_position.distance_to(at) > stood.distance_to(at) + 0.5,

@@ -37,7 +37,7 @@ affects_allies = true
 [sub_resource type="Resource" id="Resource_spawn"]
 script = ExtResource("6_spawn")
 surface = ExtResource("7_water")
-front_seconds = 0.0
+front_seconds = 0.45
 radius = 0.0
 
 [sub_resource type="Resource" id="Resource_shove"]

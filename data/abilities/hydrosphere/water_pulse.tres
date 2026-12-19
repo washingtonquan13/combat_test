@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Ability" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="Ability" load_steps=12 format=3]
 
 [ext_resource type="Script" uid="uid://bpidhds13g0p8" path="res://systems/ability_system/ability.gd" id="1_ability"]
 [ext_resource type="Script" uid="uid://cckohifllkhwq" path="res://systems/ability_system/ability_effect.gd" id="2_effect"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" uid="uid://bxkhckhwjfgdu" path="res://systems/ability_system/shove_props_effect.gd" id="5_shove"]
 [ext_resource type="Script" uid="uid://b31m1uvps4rb" path="res://systems/ability_system/area_apply_status_effect.gd" id="9_status"]
 [ext_resource type="Resource" path="res://data/statuses/wet.tres" id="10_wet"]
+[ext_resource type="Script" uid="uid://5apipwrij8ef" path="res://systems/ability_system/spawn_surface_effect.gd" id="11_spawn"]
+[ext_resource type="Resource" uid="uid://c1bqphlx1h076" path="res://data/surfaces/water.tres" id="12_water"]
 
 [sub_resource type="Resource" id="Resource_knock"]
 script = ExtResource("4_knock")
@@ -28,10 +30,17 @@ status = ExtResource("10_wet")
 affects_hostiles = true
 affects_allies = true
 
+[sub_resource type="Resource" id="Resource_water"]
+script = ExtResource("11_spawn")
+surface = ExtResource("12_water")
+front_seconds = 0.85
+front_delay = 0.3
+radius = 0.0
+
 [resource]
 script = ExtResource("1_ability")
 ability_name = "Hydrosphere Water Pulse"
 category = 1
 targeting = SubResource("Resource_area")
-effects = Array[ExtResource("2_effect")]([SubResource("Resource_knock"), SubResource("Resource_shove"), SubResource("Resource_status")])
+effects = Array[ExtResource("2_effect")]([SubResource("Resource_knock"), SubResource("Resource_shove"), SubResource("Resource_status"), SubResource("Resource_water")])
 element = 3

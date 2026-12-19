@@ -93,6 +93,10 @@ func play(context: Node, from: Vector3, to: Vector3, ability: Ability = null, ca
 			var radius_factor: float = target_radius / max(authored_radius, 0.001)
 			var height_factor: float = 1.0 + (radius_factor - 1.0) * height_scale_factor
 			instance.scale = Vector3(radius_factor, height_factor, radius_factor)
+		# A visual that sizes its own parts to the area (Water Orb's ring
+		# wave) reads the radius here rather than keeping its own.
+		if ability and ability.targeting is AreaTargeting and "ability_radius" in instance:
+			instance.set("ability_radius", (ability.targeting as AreaTargeting).radius)
 
 	# Deliberately NOT awaited — this is what lets play() return right
 	# away instead of blocking the sequence. Cleanup happens on its own

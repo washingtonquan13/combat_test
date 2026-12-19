@@ -4,7 +4,8 @@ extends Node3D
 ## Original effect; tuned in tools/water_lab/hydrosphere/construct (the lab).
 ## A globe of water gathers over a ground point and hovers there, churning,
 ## until dismissed. Every time it is hit by an elemental ability it flinches
-## and answers with a wave out to WAVE_R metres:
+## and answers with a wave out to the wave ability's radius (WAVE_R if
+## none is given):
 ##   hit_frost(dir)      cold rime on the skin, then a FROST WAVE: bright icy
 ##                       shock line + hoarfrost over the ground, a cold shock
 ##                       band at globe height, rolling cold mist, glitter
@@ -13,9 +14,18 @@ extends Node3D
 ##                       ground and a spherical electric shell
 ##   hit_water(dir)      the globe gulps the water in (swells ~10%), contracts
 ##                       and fires a WATER PULSE: a low surging ring wave with
-##                       spray off its crest, a refracting shell, wet ground
+##                       spray off its crest, a refracting shell
 ## `dir` is the world direction from the globe toward where the hit came
 ## from (ZERO = random side). Hits may overlap; the globe never pops.
+##
+## No ground water is drawn here. The puddle under the globe, the bigger
+## one its collapse splashes out (PUDDLE_R, PUDDLE_R * SPLASH_GROW) and
+## the water the pulse leaves are the real Water surface, laid by
+## HydrosphereConstruct and the water_pulse ability through
+## SurfaceManager, so frost freezes them and lightning charges them.
+## `splashed` tells the construct when the collapse lands. Only the
+## rings the drips throw up in that puddle are drawn here
+## (hc_drip_rings.gdshader), fading once the collapse stops the drips.
 ##
 ##   var h := Hydrosphere.summon(parent, ground_pos)
 ##   h.hit_frost(dir); h.hit_lightning(dir); h.hit_water(dir); h.dismiss()
@@ -33,7 +43,7 @@ const DROP_SHADER := preload("res://scenes/vfx/hydrosphere/hc_drop.gdshader")
 const SHEET_SHADER := preload("res://scenes/vfx/hydrosphere/hc_sheet.gdshader")
 const CONVERGE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_converge.gdshader")
 const GROUND_SHADER := preload("res://scenes/vfx/hydrosphere/hc_ground.gdshader")
-const PUDDLE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_puddle.gdshader")
+const DRIP_RINGS_SHADER := preload("res://scenes/vfx/hydrosphere/hc_drip_rings.gdshader")
 const SPRITE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_sprite.gdshader")
 const SHELL_SPARK_SHADER := preload("res://scenes/vfx/hydrosphere/hc_shell_spark.gdshader")
 const SHELL_WATER_SHADER := preload("res://scenes/vfx/hydrosphere/hc_shell_water.gdshader")
@@ -48,7 +58,13 @@ const RADIUS := 1.1
 const HOVER := 1.45          # globe centre above the ground
 const SUMMON_TIME := 0.8
 const WAVE_R := 5.0
-const PUDDLE_R := 1.25
+const PUDDLE_R := 1.25       # the real puddle under the globe (HydrosphereConstruct)
+## The layer ground-hugging VFX quads (caustic, wave discs, surge band)
+## sit on: Unit.RENDER_LAYER, which surface decals leave out. On the
+## floor's layers a surface's decal paints the quad too, and an additive
+## quad painted with white ice adds a bright square over it.
+const DECAL_FREE_LAYERS := 1 << (Unit.RENDER_LAYER - 1)
+const SPLASH_GROW := 2.3     # the collapse splashes it out this much wider
 const BOB := 0.06
 const DISMISS_SAG := 0.45    # loses cohesion: lifts a little and droops into a drop
 const DISMISS_LIFT := 0.7    # rise before it lets go, so the fall has height to read
@@ -76,8 +92,9 @@ var _light: OmniLight3D
 var _converge: GPUParticles3D
 var _rise: GPUParticles3D
 var _drips: GPUParticles3D
-var _puddle: MeshInstance3D
-var _puddle_mat: ShaderMaterial
+## The drips' rings in the real puddle under the globe.
+var _rings: MeshInstance3D
+var _rings_mat: ShaderMaterial
 var _caustic: MeshInstance3D
 var _caustic_mat: ShaderMaterial
 var _crawl: Node3D
@@ -110,18 +127,23 @@ static func summon(parent: Node, ground_pos: Vector3) -> Node3D:
 	return h
 
 
-func hit_frost(from_dir := Vector3.ZERO) -> void:
+## The collapse's water hits the ground (the splash).
+signal splashed
+
+
+func hit_frost(from_dir := Vector3.ZERO, reach := WAVE_R) -> void:
 	if _dismiss_t >= 0.0:
 		return
 	var d := _hit_dir(from_dir)
 	_flinch(d, 0.22, 1.0)
 	_ice_t = _t
 	var w := FrostWave.new()
+	w.reach = reach
 	add_child(w)
 	w.setup(self, d)
 
 
-func hit_lightning(from_dir := Vector3.ZERO) -> void:
+func hit_lightning(from_dir := Vector3.ZERO, reach := WAVE_R) -> void:
 	if _dismiss_t >= 0.0:
 		return
 	var d := _hit_dir(from_dir)
@@ -131,17 +153,19 @@ func hit_lightning(from_dir := Vector3.ZERO) -> void:
 	_inner_next = _t
 	_crawl_strength = 1.0
 	var w := SparkWave.new()
+	w.reach = reach
 	add_child(w)
 	w.setup(self, d)
 
 
-func hit_water(from_dir := Vector3.ZERO) -> void:
+func hit_water(from_dir := Vector3.ZERO, reach := WAVE_R) -> void:
 	if _dismiss_t >= 0.0:
 		return
 	var d := _hit_dir(from_dir)
 	_flinch(d, -0.3, 0.6)   # negative: the hit side is sucked in (a gulp)
 	_gulps.append(_t)
 	var w := WaterPulse.new()
+	w.reach = reach
 	add_child(w)
 	w.setup(self, d)
 
@@ -291,21 +315,23 @@ func _build() -> void:
 	_drips = emitter(self, pm, _drop_mesh, 10, 0.75, false, 0.0)
 	_drips.randomness = 0.9
 
-	# wet patch + ripples underneath
-	_puddle = MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(8, 8)
-	_puddle.mesh = plane
-	_puddle_mat = ShaderMaterial.new()
-	_puddle_mat.shader = PUDDLE_SHADER
-	_puddle_mat.set_shader_parameter("seed", _seed)
-	_puddle_mat.set_shader_parameter("center", _ground)
-	_puddle_mat.set_shader_parameter("drip_r", RADIUS * 0.6)
-	_puddle.material_override = _puddle_mat
-	_puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_puddle.sorting_offset = -2.0
-	add_child(_puddle)
-	_puddle.global_position = _ground + Vector3.UP * 0.006
+	# rings where the drips land in the puddle (the puddle is the real
+	# Water surface; these sit just over its sheen, on the layer its
+	# decal leaves out)
+	_rings = MeshInstance3D.new()
+	var rp := PlaneMesh.new()
+	rp.size = Vector2(3.2, 3.2)
+	_rings.mesh = rp
+	_rings_mat = ShaderMaterial.new()
+	_rings_mat.shader = DRIP_RINGS_SHADER
+	_rings_mat.set_shader_parameter("seed", _seed)
+	_rings_mat.set_shader_parameter("center", _ground)
+	_rings_mat.set_shader_parameter("drip_r", RADIUS * 0.6)
+	_rings.material_override = _rings_mat
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rings.layers = DECAL_FREE_LAYERS
+	add_child(_rings)
+	_rings.global_position = _ground + Vector3.UP * 0.028
 
 	# caustic light the globe throws on the ground (additive, over the puddle)
 	_caustic = MeshInstance3D.new()
@@ -319,6 +345,7 @@ func _build() -> void:
 	_caustic.material_override = _caustic_mat
 	_caustic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_caustic.sorting_offset = -1.0
+	_caustic.layers = DECAL_FREE_LAYERS
 	add_child(_caustic)
 	_caustic.global_position = _ground + Vector3.UP * 0.014
 
@@ -448,7 +475,7 @@ func _update(delta: float) -> void:
 				_globe_mat.set_shader_parameter("time", t)
 				_drips.emitting = false
 				_update_caustic(t, 0.0)
-				_update_puddle(t)
+				_update_rings(t, maxf(1.0 - ca / 1.5, 0.0))
 				_update_reactions(t, delta, 0.0)
 				if ca > DISMISS_LINGER:
 					queue_free()
@@ -488,8 +515,18 @@ func _update(delta: float) -> void:
 	if _dismiss_t >= 0.0:
 		cs *= 1.0 - smoothstep(0.0, DISMISS_SAG + 0.25, t - _dismiss_t)
 	_update_caustic(t, cs)
-	_update_puddle(t)
+	_update_rings(t, 1.0)
 	_update_reactions(t, delta, grow)
+
+
+## The drip rings: in as the puddle spreads under the summoned globe,
+## `rain` fading them after the collapse stops the drips.
+func _update_rings(t: float, rain: float) -> void:
+	var cover := smoothstep(0.4, 1.0, t)
+	_rings.visible = rain > 0.001 and cover > 0.001
+	_rings_mat.set_shader_parameter("cover", cover)
+	_rings_mat.set_shader_parameter("rain", rain)
+	_rings_mat.set_shader_parameter("time", t)
 
 
 func _update_caustic(t: float, strength: float) -> void:
@@ -533,25 +570,6 @@ func flash_light(energy: float, col: Color) -> void:
 	_flash_e = maxf(_flash_e, energy)
 
 
-func _update_puddle(t: float) -> void:
-	var cover := smoothstep(0.1, 0.9, t)
-	var r := PUDDLE_R
-	var pool := 0.0
-	var rain := 1.0
-	if _dismiss_t >= 0.0 and _splashed:
-		var ts := t - _dismiss_t - 0.7
-		var g := 1.0 - exp(-maxf(ts, 0.0) / 0.25)
-		r = lerpf(PUDDLE_R, PUDDLE_R * 2.3, g)
-		pool = 1.0 - smoothstep(0.5, 3.5, ts)
-		rain = maxf(1.0 - ts / 1.5, 0.0)
-		cover = 1.0 - smoothstep(DISMISS_LINGER - 2.0, DISMISS_LINGER, ts)
-	_puddle_mat.set_shader_parameter("radius", r)
-	_puddle_mat.set_shader_parameter("cover", cover)
-	_puddle_mat.set_shader_parameter("pool", pool)
-	_puddle_mat.set_shader_parameter("rain", rain)
-	_puddle_mat.set_shader_parameter("time", t)
-
-
 static func _gulp_scale(tw: float) -> float:
 	if tw < 0.26:
 		var u := tw / 0.26
@@ -580,6 +598,7 @@ func _globe_arcs(grow: float) -> Array[Arcs.Arc]:
 
 
 func _splash() -> void:
+	splashed.emit()
 	var p := _ground
 	var b := Basis()
 	# crown
@@ -815,20 +834,21 @@ static func alpha_ramp(offsets: Array, alphas: Array) -> GradientTexture1D:
 	return gt
 
 
-static func ground_disc(parent: Node, mode: int, centre: Vector3, y: float, sd: float) -> ShaderMaterial:
+static func ground_disc(parent: Node, mode: int, centre: Vector3, y: float, sd: float, reach := WAVE_R) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = GROUND_SHADER
 	m.set_shader_parameter("mode", mode)
 	m.set_shader_parameter("center", centre)
-	m.set_shader_parameter("max_r", WAVE_R)
+	m.set_shader_parameter("max_r", reach)
 	m.set_shader_parameter("seed", sd)
 	var n := MeshInstance3D.new()
 	var pl := PlaneMesh.new()
-	pl.size = Vector2(WAVE_R * 2.3, WAVE_R * 2.3)
+	pl.size = Vector2(reach * 2.3, reach * 2.3)
 	n.mesh = pl
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.sorting_offset = -1.0 if y < 0.1 else 0.0
+	n.layers = DECAL_FREE_LAYERS
 	parent.add_child(n)
 	n.global_position = centre + Vector3.UP * y
 	return m
@@ -927,6 +947,7 @@ static func band_node(parent: Node, shader: Shader, pos: Vector3, sd: float) -> 
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.extra_cull_margin = 6.0
+	n.layers = DECAL_FREE_LAYERS
 	parent.add_child(n)
 	n.global_position = pos
 	return m
@@ -998,13 +1019,14 @@ class FrostWave extends Node3D:
 	var fogs: Array[ShaderMaterial] = []
 	var centre: Vector3
 	var hy := 0.0
+	var reach := H.WAVE_R      # the wave ability's radius
 
 	func setup(h: Node3D, _dir: Vector3) -> void:
 		host = h
 		centre = h.ground_point()
 		hy = h.globe_centre().y - centre.y
 		var sd := randf() * 50.0
-		gmat = H.ground_disc(self, 0, centre, 0.012, sd)
+		gmat = H.ground_disc(self, 0, centre, 0.012, sd, reach)
 		gmat.set_shader_parameter("inner", 0.0)
 		# two nested rolling fog bands, so the front has depth
 		for k in 2:
@@ -1025,7 +1047,7 @@ class FrostWave extends Node3D:
 			started = true
 			_burst()
 		var u := maxf(t, 0.0) / TRAVEL
-		var fr := H.WAVE_R * H.front_ease(u, 2.4)
+		var fr := reach * H.front_ease(u, 2.4)
 		gmat.set_shader_parameter("front", fr)
 		gmat.set_shader_parameter("age", age)
 		gmat.set_shader_parameter("shock", (1.0 - smoothstep(0.55, 1.15, u)) * (1.0 if t >= 0.0 else 0.0))
@@ -1045,7 +1067,7 @@ class FrostWave extends Node3D:
 	func _burst() -> void:
 		host.flash_light(0.8, Color(0.6, 0.85, 1.0))
 		# cold mist rolling out along the ground, braked near the wave's end
-		var e := H.puff_emitter(self, H._cold_puff_mesh, 110, 1.8, H.RADIUS * 1.1, 11.0, 16.0, 0.15, 0.45, 1.0, H.WAVE_R * 0.9)
+		var e := H.puff_emitter(self, H._cold_puff_mesh, 110, 1.8, H.RADIUS * 1.1, 11.0, 16.0, 0.15, 0.45, 1.0, reach * 0.9)
 		e.global_position = centre + Vector3.UP * 0.12
 		e.restart()
 		# a faint broken mist shell shed off the globe
@@ -1053,7 +1075,7 @@ class FrostWave extends Node3D:
 		e.global_position = centre + Vector3.UP * hy
 		e.restart()
 		# glitter riding the front
-		e = H.puff_emitter(self, H._glitter_mesh, 140, 1.3, H.RADIUS * 1.3, 13.0, 17.0, 0.8, 0.04, 0.09, H.WAVE_R)
+		e = H.puff_emitter(self, H._glitter_mesh, 140, 1.3, H.RADIUS * 1.3, 13.0, 17.0, 0.8, 0.04, 0.09, reach)
 		var pm: ParticleProcessMaterial = e.process_material
 		pm.emission_ring_height = 0.5
 		pm.color_ramp = H.alpha_ramp([0.0, 0.05, 0.6, 1.0], [0.0, 1.0, 0.7, 0.0])
@@ -1083,6 +1105,7 @@ class SparkWave extends Node3D:
 	var flash: MeshInstance3D
 	var glow_mat: ShaderMaterial
 	var next_roll := 0.0
+	var reach := H.WAVE_R      # the wave ability's radius
 
 	func setup(h: Node3D, _dir: Vector3) -> void:
 		host = h
@@ -1115,7 +1138,7 @@ class SparkWave extends Node3D:
 		flash = H.sprite_node(self, 2, Color(0.6, 0.72, 1.0))
 		flash.visible = false
 		flash.global_position = gc
-		glow_mat = H.ground_disc(self, 3, centre, 0.015, randf() * 30.0)
+		glow_mat = H.ground_disc(self, 3, centre, 0.015, randf() * 30.0, reach)
 		_tick()
 
 	func _process(delta: float) -> void:
@@ -1123,7 +1146,7 @@ class SparkWave extends Node3D:
 		_tick()
 
 	func _front(t: float) -> float:
-		return H.RADIUS * 0.7 + (H.WAVE_R - H.RADIUS * 0.7) * H.front_ease(t / TRAVEL, 1.8)
+		return H.RADIUS * 0.7 + (reach - H.RADIUS * 0.7) * H.front_ease(t / TRAVEL, 1.8)
 
 	func _tick() -> void:
 		var t := age - DELAY
@@ -1226,12 +1249,14 @@ class SparkWave extends Node3D:
 
 
 ## WATER PULSE: the gulped water fired back out as a low surging ring wave
-## with spray off its crest, a refracting shell at globe height, wet ground.
+## with spray off its crest, a refracting shell at globe height. The water
+## it leaves is the real surface (water_pulse.tres's SpawnSurfaceEffect,
+## front_delay DELAY and front_seconds TRAVEL), spreading behind the wave.
 class WaterPulse extends Node3D:
 	const H := preload("res://scenes/vfx/hydrosphere/hydrosphere.gd")
 	const DELAY := 0.3          # the gulp; fires as the globe contracts
 	const GROW := 0.2           # inner crown spread time
-	const TRAVEL := 0.85        # surge wall reaches WAVE_R
+	const TRAVEL := 0.85        # surge wall reaches reach
 	const SHELL_T := 0.5
 	const MELT_AT := 1.4
 	const MELT := 1.2
@@ -1240,7 +1265,7 @@ class WaterPulse extends Node3D:
 	var started := false
 	var centre: Vector3
 	var gc: Vector3
-	var wet: ShaderMaterial
+	var reach := H.WAVE_R      # the wave ability's radius
 	var surge: ShaderMaterial
 	var crest_e: GPUParticles3D
 	var crest_pm: ParticleProcessMaterial
@@ -1251,7 +1276,6 @@ class WaterPulse extends Node3D:
 		host = h
 		centre = h.ground_point()
 		gc = h.globe_centre()
-		wet = H.ground_disc(self, 1, centre, 0.009, randf() * 40.0)
 		surge = H.band_node(self, H.SURGE_SHADER, centre + Vector3.UP * 0.005, randf() * 40.0)
 		surge.set_shader_parameter("strength", 0.0)
 		shell = MeshInstance3D.new()
@@ -1280,7 +1304,7 @@ class WaterPulse extends Node3D:
 			shell.global_position = gc
 			_burst()
 		var u := maxf(t, 0.0) / TRAVEL
-		var fr := (H.RADIUS * 0.8 + (H.WAVE_R - H.RADIUS * 0.8) * H.front_ease(u, 1.7)) if t >= 0.0 else 0.0
+		var fr := (H.RADIUS * 0.8 + (reach - H.RADIUS * 0.8) * H.front_ease(u, 1.7)) if t >= 0.0 else 0.0
 		# the wall rises fast, rides out, then flattens as it spends itself
 		var ws := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.55, 1.05, u)) if t >= 0.0 else 0.0
 		surge.set_shader_parameter("front", fr)
@@ -1291,11 +1315,6 @@ class WaterPulse extends Node3D:
 			crest_pm.emission_ring_radius = maxf(fr - 0.1, 0.5)
 			crest_pm.emission_ring_inner_radius = maxf(fr - 0.3, 0.3)
 			crest_e.emitting = ws > 0.25
-		wet.set_shader_parameter("front", fr)
-		wet.set_shader_parameter("age", age)
-		wet.set_shader_parameter("shock", (1.0 - smoothstep(0.3, 0.9, t)) * (1.0 if t >= 0.0 else 0.0))
-		wet.set_shader_parameter("cover", (1.0 if t >= 0.0 else 0.0))
-		wet.set_shader_parameter("melt", clampf((age - MELT_AT) / MELT, 0.0, 1.0))
 		var ss := t / SHELL_T
 		shell.visible = ss >= 0.0 and ss < 1.0
 		if shell.visible:
@@ -1406,7 +1425,7 @@ class WaterPulse extends Node3D:
 		e.global_transform = Transform3D(b, gc)
 		e.restart()
 		# fine spray mist off the crest
-		e = H.puff_emitter(self, H._puff_mesh, 30, 1.2, 1.2, 12.0, 16.0, 1.0, 0.8, 1.6, H.WAVE_R * 0.9)
+		e = H.puff_emitter(self, H._puff_mesh, 30, 1.2, 1.2, 12.0, 16.0, 1.0, 0.8, 1.6, reach * 0.9)
 		e.global_position = centre + Vector3.UP * 0.35
 		e.restart()
 		host.flash_light(0.4, Color(0.6, 0.85, 1.0))
