@@ -31,6 +31,7 @@ extends Node
 const Cel := preload("res://world/sky/celestial.gd")
 const Mood := preload("res://world/sky/sky_mood.gd")
 const Profile := preload("res://world/sky/sky_time_profile.gd")
+const Painting := preload("res://world/sky/sky_painting.gd")
 ## Every SkyDriver joins this group (the debug Time tab finds the focused one).
 const GROUP := &"sky_rig"
 
@@ -54,6 +55,12 @@ const GROUP := &"sky_rig"
 ## The climate. Null: no day/night, the scene's light and Environment are
 ## left as authored and the sky runs `sky_tod` 0.
 @export var profile: Profile
+## The area's painted sky. Null: the profile's 3D clouds alone. Needs a
+## profile.
+@export var painting: Painting:
+	set(value):
+		painting = value
+		_step_due = true
 ## Area pin: the hour (0-24) this area always shows, or -1 for the live
 ## clock. A script pin (pin()) wins over it.
 @export var pinned_hour := -1.0:
@@ -350,6 +357,8 @@ func _drive(delta: float) -> void:
 		_set_if_changed(sun, &"light_energy", maxf(sun_e + moon_e, light_energy_floor))
 		_set_if_changed(sun, &"light_volumetric_fog_energy", _mood.light_volumetric_fog_energy)
 
+		_cast_cloud_shadows()
+
 	if _drives_globals():
 		RenderingServer.global_shader_parameter_set(&"sky_sun_dir", sun_dir)
 		RenderingServer.global_shader_parameter_set(&"sky_moon_dir", moon_dir)
@@ -367,7 +376,11 @@ func _drive(delta: float) -> void:
 	_since_step = 0.0
 	_step_shown = _shown
 	for field: StringName in Mood.MATERIAL_FIELDS:
-		_set_param_if_changed(mat, field, _mood.get(field))
+		var value: Variant = _mood.get(field)
+		if field == &"cloud_coverage" and painting:
+			value *= painting.volumetric_cover
+		_set_param_if_changed(mat, field, value)
+	_write_painting(mat)
 	_set_param_if_changed(mat, &"sky_tod_sun_min_deg", sky_sun_min_deg)
 	_set_param_if_changed(mat, &"sky_tod_moon_min_deg", moon_light_min_elevation_deg)
 	var mw := 1.0 - smoothstep(sky_moon_below_deg - sky_moon_blend_deg,
@@ -422,6 +435,39 @@ static func _at_least(dir: Vector3, min_deg: float) -> Vector3:
 static func _set_if_changed(obj: Object, field: StringName, value: Variant) -> void:
 	if obj.get(field) != value:
 		obj.set(field, value)
+
+
+func _write_painting(mat: ShaderMaterial) -> void:
+	if painting == null:
+		_set_param_if_changed(mat, &"paint_amount", 0.0)
+		return
+	for field: StringName in Painting.MATERIAL_FIELDS:
+		_set_param_if_changed(mat, field, painting.get(field))
+
+
+## Lays the painting's shadow map over the light, where the clouds stand
+## between it and the ground: a point looks up along the light to the cloud
+## plane, turned with the low layer.
+func _cast_cloud_shadows() -> void:
+	if not RenderingServer.has_method(&"light_directional_set_projector_transform"):
+		return
+	var map: Texture2D = painting.shadow_map if painting else null
+	_set_if_changed(sun, &"light_projector", map)
+	if map == null:
+		return
+	var to_light := sun.global_basis.z
+	var kx := to_light.x / maxf(to_light.y, 0.05)
+	var kz := to_light.z / maxf(to_light.y, 0.05)
+	var h := painting.shadow_height
+	var turn := deg_to_rad(painting.paint_turn_deg_h.y * _clock / 3600.0)
+	var c := cos(turn)
+	var s := sin(turn)
+	var u := Vector3(c, s * kz - c * kx, -s)
+	var v := Vector3(s, -s * kx - c * kz, c)
+	var to_uv := Basis(u, v, Vector3.ZERO).transposed() * (0.5 / painting.shadow_half_size)
+	var at := Vector3(h * (c * kx - s * kz), h * (s * kx + c * kz), 0.0) * (0.5 / painting.shadow_half_size)
+	RenderingServer.call(&"light_directional_set_projector_transform", sun.get_base(),
+			Transform3D(to_uv, at + Vector3(0.5, 0.5, 0.0)))
 
 
 static func _set_param_if_changed(mat: ShaderMaterial, param: StringName, value: Variant) -> void:

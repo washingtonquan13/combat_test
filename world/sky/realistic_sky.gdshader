@@ -38,6 +38,7 @@ render_mode use_half_res_pass;
 
 #include "res://world/sky/sky_atmosphere.gdshaderinc"
 #include "res://world/sky/sky_clouds.gdshaderinc"
+#include "res://world/sky/sky_paint.gdshaderinc"
 
 // -----------------------------------------------------------------------------
 // EXPOSURE
@@ -99,6 +100,11 @@ uniform float limb_darkening : hint_range(0.0, 1.0, 0.01) = 0.6;
 // outside it; hidden by clouds like the disk. 0 = off. 1+ washes ~10 deg.
 uniform float sun_aureole_strength : hint_range(0.0, 50.0, 0.01) = 0.3;
 uniform float sun_aureole_width_deg : hint_range(0.1, 20.0, 0.05) = 1.5;
+// How far the disc's rim melts into the glare, in disc radii (0 = a crisp rim).
+uniform float sun_edge_softness : hint_range(0.0, 1.0, 0.01) = 0.0;
+// Wide glare over the aureole, same units; cloud in front takes it down.
+uniform float sun_glare_strength : hint_range(0.0, 10.0, 0.001) = 0.0;
+uniform float sun_glare_width_deg : hint_range(0.5, 60.0, 0.1) = 9.0;
 
 // -----------------------------------------------------------------------------
 // STARS (visible pass only, only while the sun is below the horizon)
@@ -110,6 +116,8 @@ uniform float stars_intensity : hint_range(0.0, 10.0, 0.01) = 0.0;
 uniform float stars_density : hint_range(20.0, 800.0, 1.0) = 220.0;
 // sky_tod 1 only: stars fade out as the sky behind them brightens, gone at
 // this luminance (linear, before exposure). Replaces the sun-height gate.
+// The Milky Way's brightness, times stars_intensity (sky_tod 1).
+uniform float stars_milky_way : hint_range(0.0, 1.0, 0.001) = 0.1;
 uniform float stars_fade_luminance : hint_range(0.001, 5.0, 0.001) = 0.3;
 // sky_tod 1 only: the axis the star field turns about (Celestial.DEFAULT_POLE).
 uniform vec3 sky_star_pole = vec3(0.3281443898, 0.7306294003, -0.5987503127);
@@ -164,14 +172,19 @@ global uniform float sky_star_angle;
 group_uniforms moon;
 // GameClock.moon_phase(): 0 = new, 0.25 = first quarter, 0.5 = full.
 uniform float sky_moon_phase : hint_range(0.0, 1.0, 0.001) = 0.5;
-// Angular diameter in degrees (real 0.52; game-sized like the sun's 2.0).
-uniform float moon_angular_diameter_deg : hint_range(0.1, 6.0, 0.01) = 2.0;
+// Angular diameter in degrees (real 0.52; game-sized, so its face reads).
+uniform float moon_angular_diameter_deg : hint_range(0.1, 6.0, 0.01) = 3.6;
 // Radiance of the full moon's lit face, in light-energy units (times
 // sky_exposure, like the sun). 0 = no moon.
-uniform float moon_disc_intensity : hint_range(0.0, 50.0, 0.01) = 0.3;
+uniform float moon_disc_intensity : hint_range(0.0, 50.0, 0.01) = 0.09;
+// Contrast of the dark seas (power on the albedo map about its mean).
+uniform float moon_contrast : hint_range(0.5, 4.0, 0.01) = 2.6;
+// How much of the night sky's own glow the disc hides, so the seas stay dark
+// (a real moon hides none: the air's light lies in front of it).
+uniform float moon_sky_mask : hint_range(0.0, 1.0, 0.01) = 0.55;
 uniform vec3 moon_color = vec3(1.0, 0.96, 0.9);
 // Faint blue floor on the unlit part (earthshine), fraction of the lit face.
-uniform float moon_earthshine : hint_range(0.0, 0.2, 0.001) = 0.008;
+uniform float moon_earthshine : hint_range(0.0, 0.2, 0.001) = 0.0;
 // Albedo: NASA SVS CGI Moon Kit LROC colour map (equirectangular, 0 deg
 // longitude at the centre; public domain), its near side facing the viewer.
 uniform sampler2D moon_albedo_map : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -185,7 +198,7 @@ uniform int moon_cloud_steps : hint_range(0, 48) = 16;
 // Aureole: forward scatter by haze around the moon, like the sun's, as a
 // fraction of the lit face's radiance; fades with the lit share and the
 // clouds in front.
-uniform float moon_aureole_strength : hint_range(0.0, 1.0, 0.001) = 0.02;
+uniform float moon_aureole_strength : hint_range(0.0, 1.0, 0.001) = 0.035;
 uniform float moon_aureole_width_deg : hint_range(0.1, 20.0, 0.1) = 2.5;
 // The clouds' moonlight is sky_tod_moon_cloud_scale away from the moon and
 // rises to 1 inside this forward-scatter cone (exp falloff, degrees).
@@ -217,12 +230,14 @@ vec3 hash3(uvec3 v) {
 float sun_disk(vec3 dir, vec3 sun_dir, float light_size) {
 	float radius = max(radians(sun_angular_diameter_deg), light_size) * 0.5;
 	float angle = 2.0 * asin(clamp(length(dir - sun_dir) * 0.5, 0.0, 1.0));
-	if (angle > radius * 1.05) {
+	float inner = 0.95 - sun_edge_softness;
+	float outer = 1.05 + 0.5 * sun_edge_softness;
+	if (angle > radius * outer) {
 		return 0.0;
 	}
 	float r = clamp(angle / radius, 0.0, 1.0);
 	float limb = 1.0 - limb_darkening * (1.0 - sqrt(1.0 - r * r));
-	return limb * (1.0 - smoothstep(0.95, 1.05, angle / radius));
+	return limb * (1.0 - smoothstep(inner, outer, angle / radius));
 }
 
 float stars(vec3 dir) {
@@ -236,6 +251,98 @@ float stars(vec3 dir) {
 	float d = length(dir - star_dir) * stars_density;
 	float brightness = pow(rnd.y, 8.0) * 4.0 + 0.05;
 	return brightness * exp(-d * d * 30.0);
+}
+
+float sky_noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	uvec3 u = uvec3(ivec3(i) + ivec3(4096));
+	float a = mix(hash3(u).x, hash3(u + uvec3(1u, 0u, 0u)).x, f.x);
+	float b = mix(hash3(u + uvec3(0u, 1u, 0u)).x, hash3(u + uvec3(1u, 1u, 0u)).x, f.x);
+	float c = mix(hash3(u + uvec3(0u, 0u, 1u)).x, hash3(u + uvec3(1u, 0u, 1u)).x, f.x);
+	float d = mix(hash3(u + uvec3(0u, 1u, 1u)).x, hash3(u + uvec3(1u, 1u, 1u)).x, f.x);
+	return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+}
+
+// One star at most per cell of a grid on the cube's faces, kept clear of the
+// cell's edges so none is cut. share = how many cells hold one, sigma = the
+// point's angular size (radians).
+vec3 star_layer(vec3 dir, float cells, float share, float sigma, float power, float flicker, uint seed) {
+	vec3 a = abs(dir);
+	uint face;
+	vec3 q;
+	if (a.x >= a.y && a.x >= a.z) {
+		face = dir.x > 0.0 ? 0u : 1u;
+		q = vec3(dir.y, dir.z, dir.x);
+	} else if (a.y >= a.z) {
+		face = dir.y > 0.0 ? 2u : 3u;
+		q = vec3(dir.x, dir.z, dir.y);
+	} else {
+		face = dir.z > 0.0 ? 4u : 5u;
+		q = vec3(dir.x, dir.y, dir.z);
+	}
+	vec2 g = (q.xy / abs(q.z) * 0.5 + 0.5) * cells;
+	vec2 cell = clamp(floor(g), vec2(0.0), vec2(cells - 1.0));
+	uvec3 id = uvec3(uvec2(cell), face + seed * 8u);
+	vec3 r = hash3(id);
+	if (r.x > share) {
+		return vec3(0.0);
+	}
+	vec3 r2 = hash3(id + uvec3(0u, 0u, 4096u));
+	vec2 at = ((cell + 0.2 + 0.6 * r.yz) / cells * 2.0 - 1.0);
+	vec3 s = normalize(vec3(at, sign(q.z)));
+	vec3 d = normalize(q) - s;
+	// Few bright, many faint; the bright ones look a little bigger.
+	float mag = pow(r2.x, power);
+	float size = sigma * (1.0 + 0.9 * mag);
+	float point = exp(-dot(d, d) / (2.0 * size * size));
+	// Orange through white to blue, mostly near white.
+	float temp = r2.y * 2.0 - 1.0;
+	temp *= abs(temp);
+	vec3 tint = temp < 0.0 ? mix(vec3(1.0), vec3(1.0, 0.62, 0.36), -temp)
+			: mix(vec3(1.0), vec3(0.58, 0.74, 1.0), temp);
+	float wink = 1.0 + flicker * sin(sky_cloud_clock * (0.5 + 0.9 * r2.z) + 40.0 * r.y);
+	return tint * point * (0.06 + mag) * wink;
+}
+
+// The night sky of sky_tod 1, in the stars' own frame. low = 1 near the
+// horizon, where the air makes them twinkle most.
+vec3 star_field(vec3 dir, float px_angle, float low) {
+	float sigma = max(px_angle * 0.5, 0.0004);
+	// The band: a great circle, broken up by cloud-like noise with a dark
+	// rift along it, brightest toward one end.
+	const vec3 POLE = vec3(0.52, 0.36, 0.775);
+	const vec3 CORE = vec3(0.83, -0.4, -0.389);
+	float lat = dot(dir, POLE);
+	float core = 0.5 + 0.5 * dot(dir, CORE);
+	float band = exp(-lat * lat / mix(0.018, 0.045, core));
+	float flicker = mix(0.12, 0.45, low);
+	vec3 sum = star_layer(dir, 16.0, 0.22, sigma * 1.15, 5.0, flicker, 1u) * 5.0;
+	sum += star_layer(dir, 56.0, mix(0.16, 0.4, band), sigma, 5.0, flicker, 2u) * 0.9;
+	sum += star_layer(dir, 130.0, mix(0.1, 0.5, band), sigma * 0.85, 2.0, 0.0, 3u) * 0.22;
+	if (band > 0.01 && stars_milky_way > 0.0) {
+		float n = 0.0;
+		float amp = 0.5;
+		vec3 p = dir * 4.0;
+		for (int i = 0; i < 5; i++) {
+			n += amp * sky_noise(p);
+			p = p * 2.1 + vec3(7.3, 1.7, 4.1);
+			amp *= 0.5;
+		}
+		float rift = exp(-pow((lat + 0.05 * (n - 0.5)) / 0.045, 2.0)) * smoothstep(0.38, 0.6, n);
+		float glow = band * mix(0.35, 1.0, core * core) * smoothstep(0.2, 0.75, n) * (1.0 - 0.75 * rift);
+		sum += mix(vec3(0.62, 0.74, 1.0), vec3(1.0, 0.86, 0.72), core * core * band) * glow * stars_milky_way;
+	}
+	return sum;
+}
+
+// A body's light spread by the cloud in front of it: nothing in clear sky,
+// widest and strongest through thin cloud, gone behind thick.
+float cloud_glow(float through, float angle, float radius) {
+	float off = max(angle - radius, 0.0);
+	return sqrt(through) * (1.0 - through)
+			* (0.7 * exp(-off / radians(1.6)) + 0.3 * exp(-off / radians(6.0)));
 }
 
 // v rotated by angle (radians, right-hand) about the unit axis k (Rodrigues).
@@ -288,8 +395,11 @@ vec4 moon_disc(vec3 dir, vec3 m, vec3 sun_dir, float px_angle) {
 	vec2 uv = vec2(0.5 + lon * 0.15915494, 0.5 - lat * 0.31830989);
 	float texels = px_angle / sin(radius) * float(textureSize(moon_albedo_map, 0).x) * 0.15915494;
 	vec3 albedo = textureLod(moon_albedo_map, uv, log2(max(texels, 1.0))).rgb * moon_albedo_scale;
+	albedo = 0.82 * pow(albedo / 0.82, vec3(moon_contrast));
 	float cover = 1.0 - smoothstep(0.95, 1.05, angle / radius);
-	return vec4(mix(earthshine, face, lit) * albedo * cover, cover);
+	// The unlit side covers nothing: it takes the sky's own colour, as the
+	// air in front of it glows like the air beside it.
+	return vec4(mix(earthshine, face, lit) * albedo * cover, cover * lit);
 }
 
 vec3 grade_hue(vec3 c) {
@@ -385,6 +495,22 @@ void sky() {
 			bg = mix(bg, atmo_sky(dir, moon_dir) * moon_irr, mw);
 			c = vec4(mix(c.rgb, cm.rgb, mw), cm.a);
 		}
+		// Painted layers: behind the 3D clouds, in front of the sun and stars.
+		if (paint_amount > 0.0) {
+			float lod = AT_CUBEMAP_PASS ? 3.0 : 0.5;
+			vec4 p = vec4(0.0, 0.0, 0.0, 1.0);
+			if (mw < 1.0) {
+				p = paint_clouds(dir, sun_dir, sun_irr, clock, lod);
+			}
+			if (mw > 0.0) {
+				vec4 pm = paint_clouds(dir, moon_dir, moon_irr * moon_cloud, clock, lod);
+				p = vec4(mix(p.rgb, pm.rgb, mw), pm.a);
+			}
+			bg = paint_air(bg, dir) * p.a + p.rgb;
+			c.rgb += bg * c.a;
+			c.a *= p.a;
+			bg = vec3(0.0);
+		}
 		COLOR = bg * c.a + c.rgb;
 		ALPHA = 1.0 - c.a;
 	} else if (AT_CUBEMAP_PASS) {
@@ -407,10 +533,16 @@ void sky() {
 				}
 				color += sky_grade_delta(base, dir, grade_sun, amount) * clear;
 			}
+			// Painted cloud in front of this pixel, at full resolution.
+			float painted = paint_transmittance(dir, sky_cloud_clock);
+			float sun_clear = min(clear, painted);
 			float disk = draw_sun ? sun_disk(dir, sun_dir, light_size) : 0.0;
 			if (disk > 0.0) {
 				vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-				color += min(disk * sun_disk_intensity * sun_irr * t * clear * (1.0 - mw), vec3(60000.0));
+				// Cloud takes the disc down faster than the sky round it, so
+				// it goes from a glare to a pale coin to nothing.
+				color += min(disk * sun_disk_intensity * sun_irr * t * sun_clear
+						* mix(1.0, painted * painted, paint_amount) * (1.0 - mw), vec3(60000.0));
 			}
 			if (sun_aureole_strength > 0.0 && draw_sun) {
 				float radius = max(radians(sun_angular_diameter_deg), light_size) * 0.5;
@@ -418,7 +550,16 @@ void sky() {
 				float halo = exp(-max(angle - radius, 0.0) / radians(sun_aureole_width_deg));
 				if (halo > 1e-4) {
 					vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-					color += sun_aureole_strength * halo * sun_irr * t * clear * (1.0 - mw);
+					color += sun_aureole_strength * halo * sun_irr * t * sun_clear * (1.0 - mw);
+				}
+				if (sun_glare_strength > 0.0) {
+					float glare = exp(-max(angle - radius, 0.0) / radians(sun_glare_width_deg));
+					color += sun_glare_strength * glare * sun_irr * sun_clear * (1.0 - mw)
+							* atmo_sun_transmittance(atmo_camera_altitude_m, sun_dir);
+				}
+				if (painted < 1.0 && angle < 0.6) {
+					color += paint_glow * cloud_glow(painted, angle, radius) * sun_irr
+							* atmo_sun_transmittance(atmo_camera_altitude_m, sun_dir) * (1.0 - mw);
 				}
 			}
 			if (sky_tod == 0) {
@@ -448,7 +589,8 @@ void sky() {
 							? clouds_transmittance(vec3(0.0, atmo_camera_altitude_m, 0.0), dir,
 									sky_cloud_clock, moon_cloud_steps)
 							: -1.0;
-					moon_t = moon_t < 0.0 ? clear : moon_t;
+					moon_t = moon_t < 0.0 ? clear : moon_t * painted;
+					color *= 1.0 - moon_sky_mask * moon.a * moon_t * painted * painted * mw;
 					color += moon.rgb * moon_disc_intensity * sky_exposure * t * moon_t;
 					moon_cover = moon.a;
 				}
@@ -465,20 +607,29 @@ void sky() {
 						color += moon_aureole_strength * halo * lit * moon_color
 								* moon_disc_intensity * sky_exposure * t * clear * mw;
 					}
+					if (painted < 1.0 && angle < 0.6) {
+						float lit = 0.5 - 0.5 * cos(6.2831853 * sky_moon_phase);
+						color += paint_moon_glow * cloud_glow(painted, angle, radius) * lit * moon_color
+								* (1.0 - 0.25 * moon_cover * painted * painted)
+								* moon_disc_intensity * sky_exposure * mw
+								* atmo_sun_transmittance(atmo_camera_altitude_m, m);
+					}
 				}
 				if (stars_intensity > 0.0 && dir.y > 0.0) {
 					// Stars also go out fast behind thin cloud: a night cloud
 					// is too dark to hide a point light by its own glow.
 					float fade = clamp(1.0 - sky_lum / stars_fade_luminance, 0.0, 1.0);
-					fade *= fade * (1.0 - moon_cover) * smoothstep(0.3, 1.0, clear);
+					// None close to the moon, whose glare would drown them.
+					float off = length(dir - m) / radians(moon_angular_diameter_deg);
+					fade *= mix(1.0, smoothstep(0.8, 3.0, off), mw);
+					fade *= fade * (1.0 - moon_cover) * smoothstep(0.3, 1.0, min(clear, painted));
 					if (fade > 0.0) {
 						// The field turns by sky_star_angle, so look up the
 						// direction turned back by it.
-						float s = stars(rotate_about(dir, normalize(sky_star_pole), -sky_star_angle));
-						if (s > 0.0) {
-							vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
-							color += s * stars_intensity * fade * t * clear;
-						}
+						vec3 s = star_field(rotate_about(dir, normalize(sky_star_pole), -sky_star_angle),
+								px_angle, 1.0 - smoothstep(0.1, 0.6, dir.y));
+						vec3 t = atmo_sun_transmittance(atmo_camera_altitude_m, dir);
+						color += s * stars_intensity * fade * t * min(clear, painted);
 					}
 				}
 			}

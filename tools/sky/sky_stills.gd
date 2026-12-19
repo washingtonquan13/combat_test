@@ -89,6 +89,9 @@ func _run() -> void:
 		# own hour first.
 		driver = scene.get_node("SkyDriver") as SkyDriver
 		driver.pinned_hour = tod
+		# --no-painting: the profile's 3D clouds, without the area's painted sky.
+		if args.has("--no-painting"):
+			driver.painting = null
 		driver.snap()
 		for i in 10:
 			await process_frame
@@ -232,7 +235,14 @@ func _apply(kv: String, mat: ShaderMaterial) -> void:
 	var pair := kv.split("=")
 	var k := pair[0]
 	var sun := root.find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D
-	if k == "sun_elev":
+	if k == "paint_map":  # a tools/sky/paint_sky.py PNG, read from disk
+		var img := Image.load_from_file(ProjectSettings.globalize_path(pair[1]))
+		img.generate_mipmaps()
+		mat.set_shader_parameter(k, ImageTexture.create_from_image(img))
+	elif k in ["paint_depth", "paint_turn_deg_h"]:
+		var xy := pair[1].split(":")
+		mat.set_shader_parameter(k, Vector2(float(xy[0]), float(xy[1])))
+	elif k == "sun_elev":
 		var e := deg_to_rad(float(pair[1]))
 		var y := deg_to_rad(DUSK_YAW)
 		sun.basis = Basis.looking_at(-Vector3(sin(y) * cos(e), sin(e), cos(y) * cos(e)))
