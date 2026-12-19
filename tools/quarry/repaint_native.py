@@ -30,6 +30,8 @@ XS, ZS = range(-1, 2), range(-2, 2)   # region locations
 P = dict(
     rock0=0.62, rock1=0.90,           # slope where ground turns to rock
     foot_m=4.5,                       # how far debris reaches from a cliff
+    rock_min=3.0,                     # square metres a steep spot needs before it's painted as rock
+    chips=0.85,                       # gravel over the open ground and along the crown of a path
     turf=1.0, moss=1.0, dry=1.0, clay=1.0, pale=1.0, seep=1.0,
     damp_dark=0.30, damp_wet=0.07,    # albedo and roughness lost where soaked
     hollow=0.35,                      # shade baked from the fine relief, as the old shader had
@@ -124,6 +126,11 @@ def main():
     gz, gx = np.gradient(blur(h, 0.2), S)
     slope = np.hypot(gx, gz)
     rock = ss(P["rock0"], P["rock1"], slope + (n2 - 0.5) * 0.22)
+    # A bump of a few texels gets too little of the rock texture to read as rock.
+    lumps, count = ndi.label(rock > 0.35)
+    area = ndi.sum_labels(np.ones_like(rock), lumps, np.arange(count + 1)) * S * S
+    area[0] = 0
+    rock = rock * ss(0.0, 0.6, blur((area[lumps] > P["rock_min"]).astype(float), 0.5))
     cliff = blur((slope > 1.0).astype(float), 0.4) > 0.5
     rim = h > blur(h, 9.0) + 0.8                      # stands over what's round it
     top = ss(8.0, 10.0, blur(h, 3.0))                 # the land outside the valley
@@ -175,7 +182,9 @@ def main():
 
     # Flat ground: dry where water runs off and where the valley lies open,
     # soil where it gathers.
-    lay(DRY, P["dry"] * ss(0.15, 1.05, n25 * 0.7 + n9 * 0.3 + (0.5 - dip) * 0.6 - runoff * 0.3 + (n1 - 0.5) * 0.3))
+    lay(DRY, P["dry"] * ss(0.35, 1.05, n25 * 0.45 + n9 * 0.3 + n2 * 0.25 + (0.5 - dip) * 0.6 - runoff * 0.3 + (n1 - 0.5) * 0.45))
+    # The dry texture is smooth, so its widest stretches carry chippings.
+    lay(GRAVEL, P["chips"] * (1 - ss(0.6, 0.8, slope)) * ss(0.2, 0.6, w[DRY]) * ss(0.42, 0.62, n4 * 0.5 + n2 * 0.3 + n1 * 0.2))
     # Grass, only in its spots.
     spot = np.maximum.reduce([ss(1.3, 0.45, near(*g) + (n4 - 0.5) * 0.6 + (n1 - 0.5) * 0.5) for g in GRASS_SPOTS])
     spot = np.maximum(spot, top * ss(0.45, 0.6, n9 * 0.7 + n2 * 0.3))
@@ -219,6 +228,8 @@ def main():
     lay(SOIL, flat * ss(0.0, 0.5, blur(trod, 1.2)) * (1 - trod) * (1 - wet))
     ring = ring * (1 - blur(idle, P["soft_m"]))
     lay(EARTH, flat * np.maximum(trod, ring * (0.5 + 0.5 * n9)))
+    # Grit gathers on the crown of a path, between the wheels, well inside its edges.
+    lay(GRAVEL, 0.8 * P["chips"] * flat * ss(1.5, 0.7, path_d + (n1 - 0.5) * 1.2) * ss(0.55, 0.8, trod) * ss(0.32, 0.55, n4 * 0.5 + n1 * 0.5))
     # Chippings lie where feet don't keep the camp swept.
     lay(GRAVEL, 0.8 * flat * blur(idle * ss(0.45, 0.7, n9 * 0.6 + n2 * 0.4), 0.3))
     # Mud dries and cracks where water stood: the low, level spots of worn ground.

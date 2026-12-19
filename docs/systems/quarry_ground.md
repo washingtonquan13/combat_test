@@ -11,12 +11,12 @@ The addon is our own build of Terrain3D 1.1.0 against godot-cpp 4.4: 1.1 officia
 | `sculpt_terrain3d.gd` | Heights, on steep ground only | Re-runnable: it always sculpts from `terrain3d/sculpt_base/` |
 | `paint_terrain3d.gd` | **Retired.** It painted masks for the old override, so running it now would break the native paint | Don't run it |
 | `native_ground.gd` | `--pack [slot ...]` writes `terrain3d/textures_native/*.res` (albedo + height, normal + roughness, occlusion baked into the normal). `--assets` writes the native assets and material, which hold every tint, tile size and material setting | Re-runnable. `--assets` has to run windowed: Terrain3D only takes material settings while it draws |
-| `repaint_native.gd` + `.py` | The whole paint: which texture lies where, and the tint and roughness. The `.gd` moves the maps in and out of the region files, the `.py` holds the rules | Re-runnable: it always starts from `paint_base/`. `--export=<dir>`, then `python tools/quarry/repaint_native.py <dir>`, then `--write=<dir> --out=<dir>` for a preview or `--write=<dir> --real` for the game. `--restore` puts `paint_base/` back |
+| `repaint_native.gd` + `.py` | The whole paint: which texture lies where, and the tint and roughness. The `.gd` moves the maps in and out of the region files, the `.py` holds the rules | Re-runnable: it always starts from `paint_base/`. `--export=<dir>`, then `python tools/quarry/repaint_native.py <dir>`, then `--write=<dir> --out=<dir>` for a preview or `--write=<dir> --real` for the game. `--restore` puts `paint_base/` back. Hand work in the region files is kept (see "Painting by hand") |
 | `reshape_native.py` | The land's shape: benches, cut faces, rounded rims, level paths. Reads and writes the same work folder as `repaint_native.py`, and needs the mask picture from `sculpt_terrain3d.gd -- --dry ... --masks <png>`. The game uses `ease=2.5` | Re-runnable: `repaint_native.gd` exports the heights from `height_base/`. Run it before the paint, which reads the new heights |
 | `reseat_dressing.gd` | `terrain.scn`: every rock, bush, tree and collider moves up or down with the ground under it, the ivy is grown again, and the cave mouth gets the cliffs' colour | `--real` after every reshape, windowed. It remembers the heights it last seated on in `height_seat/`, so a second run moves nothing twice |
 | `scatter_native.py` + `.gd` | Loose stone, rubble at cliff feet, half-buried slabs, twigs and bark, on Terrain3D's instancer. The `.py` picks the places from the work folder's heights and paint, the `.gd` puts them in the region files. The nine pieces are `terrain3d/litter/*.tscn`, written by `native_ground.gd --assets` (`LITTER`) | After **every** repaint: a repaint rewrites the region files, which drops the instances. Headless is fine |
-| `decal_textures.py` + `ground_decals.gd` | Ground marks. The `.py` draws the five marks (`decal_textures.py <dir>`), the `.gd` packs them into `world/goblin_quarry/decals/` and writes `ground_dressing.tscn` (`--from=<dir>`, windowed). |
-| `regen_grass.gd` | Also the two maps rocks read to blend into the ground (`meshes/ground_height.res`, `meshes/ground_paint.res`). Grass tufts and meadow plants. They grow only where the region files are painted with the `turf` slot, so moving grass means repainting (`GRASS_SPOTS` in `repaint_native.py`) | After every repaint, windowed |
+| `decal_textures.py` + `ground_decals.gd` | Ground marks. The `.py` draws the five marks (`decal_textures.py <dir>`), the `.gd` packs them into `world/goblin_quarry/decals/` and writes `ground_dressing.tscn` | `--from=<dir>`, windowed, after every reshape |
+| `regen_grass.gd` | Grass tufts and meadow plants, and the two maps rocks read to blend into the ground (`meshes/ground_height.res`, `meshes/ground_paint.res`). Grass grows only where the region files are painted with the `turf` slot, so moving grass means repainting (`GRASS_SPOTS` in `repaint_native.py`) | After every repaint, windowed |
 | `pack_cc0_textures.gd` | Packs `assets/level/quarry/textures/cc0/<id>/` into Terrain3D's layout. `--assign` writes `quarry_t3d_assets_cc0.tres` | Re-runnable |
 | `ground_look_ab.gd` | Nothing in `--stills` mode (an in-memory A/B with GPU ms). `--set` writes the material. A variant can swap `assets=`, `material=` and `data=<dir>`, and set `node.<p>=`, `mat.<p>=` and `tex.<slot or all>.<p>=` | Re-runnable |
 
@@ -135,10 +135,22 @@ Today the bake's dressing is MultiMeshInstance3D batches in `terrain.scn` (Clutt
    - Grass (`grass.scn`) stays out: it has its own per-blade shader and trample.
    - The windowed-only MultiMesh read (headless transforms are zero) applies to the import as well.
 
+## Painting by hand
+Open `quarry_terrain3d.tscn`, select the terrain node and use Terrain3D's own brushes. Save the scene: the paint goes into the region files.
+- **Paint / Spray:** which texture lies where. Paint sets the base texture, Spray blends a second one over it. A spot holds two textures, so a third at an edge gives steps.
+- **Angle and scale** (in Paint's settings): turns or resizes the texture. "Dynamic" angle follows the stroke, which suits paths and rock beds.
+- **Color / Wetness:** a tint, which can only darken, and gloss. Wetness alone doesn't darken, so use both for damp ground.
+- **Slope and texture filters** keep a stroke on flat ground, on cliffs, or on one texture.
+
+**Hand work survives a repaint.** `repaint_native.gd` keeps what it last wrote in `terrain3d/paint_last/`. On the next `--write`, any point of colour, texture or height that differs from that is yours, and is laid over the new paint. It prints how many points it kept.
+- `--write=<w> --fresh` drops all hand work. `--seed` makes `paint_last/` again from the ground as it stands, which also makes the hand work so far look like the tool's own, so the next repaint would lose it.
+- Three things aren't kept: litter placed with the Instancer brush (the scatter step clears it), ground marks moved by hand (a rerun of `ground_decals.gd` writes its tables again), and grass, which grows only where turf is painted.
+- After sculpting by hand, rerun steps 6 to 8 of the run order.
+
 ## Current state (2026-12-19)
 - **Shader:** Terrain3D 1.1's own, with nothing added to it. `quarry_terrain3d.tscn` uses `quarry_t3d_material_native.tres` and `quarry_t3d_assets_native.tres` (15 textures, `textures_native/`).
 - **Shape:** reworked by `reshape_native.py`. The layout (routes, raid camp, ladder, cave) is the old one; the cliffs, pit benches and rims are new. The heights run from -7.40 to 22.12 m. Worn paths are sunk a little (`small=1.0`), and soil is banked round the big trees' roots (`roots`, `ELDERS`), because their undersides are open. The land before it is in `height_base/`.
-- **Paint:** `repaint_native.py`. Only two textures ever meet at a visible edge, because a vertex holds two: a third gives jigsaw steps.
+- **Paint:** `repaint_native.py`. Gravel lies along the crown of paths and over the smooth dry ground (`chips`), and a steep bump under 3 square metres stays soil (`rock_min`), because rock texture smears on it. Only two textures ever meet at a visible edge, because a vertex holds two: a third gives jigsaw steps.
 - **Rocks match the cliffs.** `cliff_tint` in `quarry_rock.gdshader` is measured against the rendered cliff, not copied from `cliff_rock`'s tint, which the colour map and macro variation darken by about half. The cave mouth gets the same colour from `_tint_mouth()` in the bake. Change the cliff's tint and both need matching again.
 - **Litter:** about 79,000 pieces, mostly chips and stones. They have no collision and don't block movement. Loose stone is darker than the cliffs (`dim` in `LITTER`), or it glares in the shade. They sit on the default visibility layer, like the old clutter.
 - **Grass** grows only where turf is painted.
