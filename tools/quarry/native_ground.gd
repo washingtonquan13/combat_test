@@ -27,23 +27,26 @@ const SIZE := 2048
 
 # tile: metres one repeat covers. files: the slot whose textures this one
 # shares. The order is the texture id the control map names (repaint_native.gd).
+# disp: how far the texture's height pushes the drawn ground: up or down by
+# disp * tile * 4 cm. Kept near 5 cm where units walk, more on cliffs. Only
+# the drawing moves; collision and navigation don't.
 # tint: what the texture's linear colour is multiplied by, texture mean to wanted mean.
 const SLOTS := [
-	{"name": "cliff_rock", "src": TEX + "rock_face_03", "tile": 5.0, "depth": 1.3, "ao": 0.8, "detile": 0.0, "tint": Color(1.30, 1.76, 2.41)},
-	{"name": "pale_rock", "files": "cliff_rock", "tile": 4.0, "rough": 0.1, "depth": 1.0, "detile": 0.1, "tint": Color(1.82, 2.52, 3.49)},
-	{"name": "dark_rock", "files": "cliff_rock", "tile": 3.5, "depth": 1.4, "detile": 0.1, "rough": 0.15, "tint": Color(0.65, 0.91, 1.33)},
-	{"name": "cut_stone", "files": "cliff_rock", "tile": 3.0, "depth": 1.2, "detile": 0.1, "tint": Color(1.56, 2.14, 3.01)},
-	{"name": "packed_earth", "src": TEX + "dirt_floor", "tile": 3.0, "depth": 0.9, "detile": 0.15, "tint": Color(0.57, 0.82, 1.22)},
-	{"name": "cracked_clay", "src": CC0 + "mud_cracked_dry_riverbed_002", "tile": 1.6, "depth": 1.2, "detile": 0.15, "tint": Color(1.20, 1.39, 1.58)},
-	{"name": "gravel", "src": CC0 + "rock_ground_02", "tile": 2.5, "depth": 1.2, "ao": 0.8, "detile": 0.2, "tint": Color(1.58, 1.52, 1.58)},
-	{"name": "loose_stones", "src": CC0 + "rocky_trail", "tile": 3.0, "depth": 1.3, "ao": 0.8, "detile": 0.2, "tint": Color(1.01, 1.20, 1.48)},
-	{"name": "scree", "src": CC0 + "rocks_ground_01", "tile": 3.5, "depth": 1.3, "ao": 0.9, "detile": 0.2, "tint": Color(1.10, 1.12, 1.15)},
-	{"name": "forest_soil", "src": CC0 + "forest_ground_04", "tile": 3.0, "detile": 0.2, "tint": Color(1.18, 1.36, 1.62)},
-	{"name": "dry_ground", "src": CC0 + "Ground054", "tile": 2.2, "depth": 0.45, "detile": 0.2, "tint": Color(0.70, 0.78, 0.98)},
-	{"name": "turf", "src": CC0 + "Grass004", "tile": 2.5, "detile": 0.2, "tint": Color(0.90, 0.86, 1.41)},
-	{"name": "moss", "src": CC0 + "forest_leaves_02", "tile": 3.0, "detile": 0.2, "tint": Color(0.26, 0.56, 0.59)},
-	{"name": "mud", "src": CC0 + "brown_mud_03", "tile": 3.0, "detile": 0.15, "rough": 0.1, "tint": Color(0.92, 0.92, 0.98)},
-	{"name": "riverbed", "src": CC0 + "river_small_rocks", "tile": 2.5, "depth": 1.3, "ao": 0.8, "detile": 0.2, "rough": 0.25, "tint": Color(1.03, 1.11, 1.21)},
+	{"name": "cliff_rock", "src": TEX + "rock_face_03", "tile": 5.0, "depth": 1.3, "ao": 0.8, "detile": 0.0, "disp": 1.0, "tint": Color(1.30, 1.76, 2.41)},
+	{"name": "pale_rock", "files": "cliff_rock", "tile": 4.0, "rough": 0.1, "depth": 1.0, "detile": 0.1, "disp": 0.6, "tint": Color(1.82, 2.52, 3.49)},
+	{"name": "dark_rock", "files": "cliff_rock", "tile": 3.5, "depth": 1.4, "detile": 0.1, "rough": 0.15, "disp": 1.0, "tint": Color(0.65, 0.91, 1.33)},
+	{"name": "cut_stone", "files": "cliff_rock", "tile": 3.0, "depth": 1.2, "detile": 0.1, "disp": 0.5, "tint": Color(1.56, 2.14, 3.01)},
+	{"name": "packed_earth", "src": TEX + "dirt_floor", "tile": 3.0, "depth": 0.9, "detile": 0.15, "disp": 0.3, "tint": Color(0.57, 0.82, 1.22)},
+	{"name": "cracked_clay", "src": CC0 + "mud_cracked_dry_riverbed_002", "tile": 1.6, "depth": 1.2, "detile": 0.15, "disp": 0.7, "tint": Color(1.20, 1.39, 1.58)},
+	{"name": "gravel", "src": CC0 + "rock_ground_02", "tile": 2.5, "depth": 1.2, "ao": 0.8, "detile": 0.2, "disp": 0.5, "tint": Color(1.58, 1.52, 1.58)},
+	{"name": "loose_stones", "src": CC0 + "rocky_trail", "tile": 3.0, "depth": 1.3, "ao": 0.8, "detile": 0.2, "disp": 0.45, "tint": Color(1.01, 1.20, 1.48)},
+	{"name": "scree", "src": CC0 + "rocks_ground_01", "tile": 3.5, "depth": 1.3, "ao": 0.9, "detile": 0.2, "disp": 0.5, "tint": Color(1.10, 1.12, 1.15)},
+	{"name": "forest_soil", "src": CC0 + "forest_ground_04", "tile": 3.0, "detile": 0.2, "disp": 0.4, "tint": Color(1.18, 1.36, 1.62)},
+	{"name": "dry_ground", "src": CC0 + "Ground054", "tile": 2.2, "depth": 0.45, "detile": 0.2, "disp": 0.35, "tint": Color(0.70, 0.78, 0.98)},
+	{"name": "turf", "src": CC0 + "Grass004", "tile": 2.5, "detile": 0.2, "disp": 0.4, "tint": Color(0.90, 0.86, 1.41)},
+	{"name": "moss", "src": CC0 + "forest_leaves_02", "tile": 3.0, "detile": 0.2, "disp": 0.4, "tint": Color(0.26, 0.56, 0.59)},
+	{"name": "mud", "src": CC0 + "brown_mud_03", "tile": 3.0, "detile": 0.15, "rough": 0.1, "disp": 0.3, "tint": Color(0.92, 0.92, 0.98)},
+	{"name": "riverbed", "src": CC0 + "river_small_rocks", "tile": 2.5, "depth": 1.3, "ao": 0.8, "detile": 0.2, "rough": 0.25, "disp": 0.8, "tint": Color(1.03, 1.11, 1.21)},
 ]
 
 # Loose pieces for Terrain3D's instancer (scatter_native.gd). The order is the
@@ -197,6 +200,7 @@ func _write_assets() -> bool:
 		ta.normal_depth = s.get("depth", 1.0)
 		ta.ao_strength = s.get("ao", 0.6)
 		ta.roughness = s.get("rough", 0.0)
+		ta.displacement_scale = s.get("disp", 0.0)
 		ta.detiling_rotation = s.get("detile", 0.0)
 		ta.detiling_shift = s.get("detile", 0.0)
 		assets.set_texture_asset(i, ta)

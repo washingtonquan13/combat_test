@@ -143,4 +143,6 @@ Today the bake's dressing is MultiMeshInstance3D batches in `terrain.scn` (Clutt
 - **Grass** grows only where turf is painted.
 - **Cost:** the ground alone at 25 m, 1080p: 11.8 ms with the litter, 10.9 ms without (the old shader 8.7 ms). Reported, not a limit.
 - **Checks:** `--check` fails only on collider against drawn ground: 0.0179 m at most, limit 0.01 m (0.0121 m before the reshape). The routes suite has the same 3 failures as before this work. `raid_camp_gate` and `ladder_climb` pass.
-- **Not built yet:** displacement (turning it on changes nothing on screen, cause not found), decals.
+- **Displacement:** on in `quarry_terrain3d.tscn` (`tessellation_level=4`, `displacement_scale=1`), with each texture's strength in `disp` in `native_ground.gd`. A texture moves the drawn ground up or down by at most disp x tile x 4 cm: about 20 cm on cliffs, 3-7 cm where units walk. Only the drawing moves; collision and navigation don't. It shows close up, mostly on rock edges, and not at 25 m. It adds about 2.1 ms to the ground (10.8 to 12.9 ms in the same run).
+- **Changing a texture setting from a script:** set `free_editor_textures = false` before the terrain enters the tree. Otherwise Terrain3D empties `assets.texture_list` after loading, and the change does nothing.
+- **Not built yet:** blend meshes with edges that melt into the ground (rubble aprons, path shoulders), decals.
