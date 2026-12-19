@@ -264,7 +264,7 @@ func _ground(scene: Node, at: Vector3) -> Vector3:
 	var t := scene.find_child("*Terrain3D*", true, false)
 	var h := at.y
 	if t != null and t.get("data") != null:
-		var th: float = t.data.get_height(Vector3(at.x, 0, at.z))
+		var th: float = t.data.get_surface_height(Vector3(at.x, 0, at.z))
 		if not is_nan(th):
 			h = th
 	return Vector3(at.x, h, at.z)
@@ -298,7 +298,7 @@ func _camp_ground(scene: Node) -> Vector3:
 	var t := scene.find_child("*Terrain3D*", true, false)
 	var h := 0.0
 	if t != null and t.get("data") != null:
-		h = t.data.get_height(Vector3(CAMP_XZ.x, 0, CAMP_XZ.y))
+		h = t.data.get_surface_height(Vector3(CAMP_XZ.x, 0, CAMP_XZ.y))
 	return Vector3(CAMP_XZ.x, h + 1.6, CAMP_XZ.y)
 
 
@@ -309,7 +309,7 @@ func _hilltop(scene: Node) -> Vector3:
 		var best := Vector3(0, -INF, 0)
 		for x in range(40, 120, 4):
 			for z in range(-10, 60, 4):
-				var h: float = t.data.get_height(Vector3(x, 0, z))
+				var h: float = t.data.get_surface_height(Vector3(x, 0, z))
 				if not is_nan(h) and h > best.y:
 					best = Vector3(x, h, z)
 		return best + Vector3(0, 1.7, 0)

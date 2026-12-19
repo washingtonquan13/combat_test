@@ -172,7 +172,7 @@ func _assign(spec: String, out: String, uv: Dictionary) -> bool:
 	var control_scale := 0.5
 	var assets := Terrain3DAssets.new()
 	for i in live.get_texture_count():
-		var src := live.get_texture(i)
+		var src := live.get_texture_asset(i)
 		var ta := Terrain3DTextureAsset.new()
 		ta.name = src.name
 		ta.id = i
@@ -199,7 +199,7 @@ func _assign(spec: String, out: String, uv: Dictionary) -> bool:
 		var slot_name: String = SLOTS.find_key(i) if SLOTS.find_key(i) != null else ""
 		if uv.has(slot_name):
 			ta.uv_scale = float(uv[slot_name]) / control_scale
-		assets.set_texture(i, ta)
+		assets.set_texture_asset(i, ta)
 	if ResourceSaver.save(assets, out) != OK:
 		push_error("can't save %s" % out)
 		return false

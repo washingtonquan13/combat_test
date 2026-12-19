@@ -1,6 +1,8 @@
 # Quarry ground (Terrain3D)
 
-The goblin quarry's ground is a Terrain3D 1.0.2 node, `world/goblin_quarry/terrain3d/quarry_terrain3d.tscn`, with a 0.25 m vertex spacing and 12 regions of 256 vertices each. The region files (`terrain3d*.res`) are the source of truth for heights and paint. The owner is `quarry_terrain3d.gd`: it supplies the camera and builds the `GroundBody` collider from the regions at load. The look comes from `quarry_t3d_ground.gdshader`, a shader override that reproduces the old bake's blend.
+The goblin quarry's ground is a Terrain3D 1.1.0 node, `world/goblin_quarry/terrain3d/quarry_terrain3d.tscn`, with a 0.25 m vertex spacing and 12 regions of 256 vertices each. The region files (`terrain3d*.res`) are the source of truth for heights and paint. The owner is `quarry_terrain3d.gd`: it supplies the camera and builds the `GroundBody` collider from the regions at load. The look comes from `quarry_t3d_ground.gdshader`, a shader override that reproduces the old bake's blend.
+
+The addon is our own build of Terrain3D 1.1.0 against godot-cpp 4.4: 1.1 officially needs Godot 4.5, but the only call missing in 4.4 is `instance_teleport`, replaced by `instance_reset_physics_interpolation` (the same thing for the clipmap). `terrain.gdextension` therefore says `compatibility_minimum` 4.4. The C# wrappers are left out.
 
 ## Tools (all in `tools/quarry/`)
 | Tool | What it changes | How to re-run |

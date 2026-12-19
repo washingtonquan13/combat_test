@@ -217,7 +217,7 @@ func _stills(out_dir: String, variants: Array) -> bool:
 	var views := []
 	for v: Array in VIEWS:
 		var p: Vector2 = v[1]
-		var focus := Vector3(p.x, t.data.get_height(Vector3(p.x, 0.0, p.y)) + 1.0, p.y)
+		var focus := Vector3(p.x, t.data.get_surface_height(Vector3(p.x, 0.0, p.y)) + 1.0, p.y)
 		var pitch := deg_to_rad(v[3])
 		views.append([v[0], focus + Vector3(0.0, sin(pitch), cos(pitch)) * float(v[2]), focus])
 	views.append(["rock", ROCK_CAM, ROCK_AT])

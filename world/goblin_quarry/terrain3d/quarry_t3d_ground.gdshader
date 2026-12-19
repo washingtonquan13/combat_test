@@ -68,8 +68,9 @@ render_mode blend_mix,depth_draw_opaque,cull_back,diffuse_burley,specular_schlic
 #define BED 4
 
 // Private uniforms (set by Terrain3D)
-uniform vec3 _camera_pos = vec3(0.f);
+uniform vec3 _target_pos = vec3(0.f);
 uniform float _mesh_size = 48.f;
+uniform float _subdiv = 1.f;
 uniform uint _background_mode = 1u; // NONE = 0, FLAT = 1, NOISE = 2
 uniform uint _mouse_layer = 0x80000000u; // Layer 32
 uniform float _vertex_spacing = 1.0;
@@ -239,14 +240,16 @@ vec3 get_index_uv(const vec2 uv2) {
 
 void vertex() {
 	v_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_vertex_xz_dist = length(v_vertex.xz - _camera_pos.xz);
+	v_vertex_xz_dist = length(v_vertex.xz - _target_pos.xz);
 	float scale = MODEL_MATRIX[0][0];
-	float vertex_lerp = smoothstep(0.55, 0.95, (v_vertex_xz_dist / scale - _mesh_size - 4.0) / (_mesh_size - 2.0));
+	float inv_scale = 1.0 / scale;
+	float max_xz = max(abs(v_vertex.x - _target_pos.x), abs(v_vertex.z - _target_pos.z));
+	float vertex_lerp = smoothstep(0.0, 1.0, (max_xz * inv_scale - _mesh_size - 4.0) / (_mesh_size - 4.0));
 	vec2 v_fract = fract(VERTEX.xz * 0.5) * 2.0;
-	vec2 shift = (scale < _vertex_spacing + 1e-6) ?
+	vec2 shift = (scale < _vertex_spacing / _subdiv + 1e-6) ?
 		mix(v_fract, vec2(v_fract.x, -v_fract.y),
-			round(fract(round(mod(v_vertex.z * _vertex_density, 4.0)) *
-			round(mod(v_vertex.x * _vertex_density, 4.0)) * 0.25))
+			round(fract(round(mod(v_vertex.z * inv_scale, 4.0)) *
+			round(mod(v_vertex.x * inv_scale, 4.0)) * 0.25))
 			) :
 		v_fract * round((fract(v_vertex.xz * 0.25 / scale) - 0.5) * 4.0);
 	vec2 start_pos = v_vertex.xz * _vertex_density;

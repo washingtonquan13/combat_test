@@ -241,8 +241,8 @@ func _paint(base: Dictionary, write: bool) -> bool:
 
 func _slope_at(p: Vector2) -> float:
 	var e := s
-	var hx := t3d.data.get_height(Vector3(p.x + e, 0, p.y)) - t3d.data.get_height(Vector3(p.x - e, 0, p.y))
-	var hz := t3d.data.get_height(Vector3(p.x, 0, p.y + e)) - t3d.data.get_height(Vector3(p.x, 0, p.y - e))
+	var hx := t3d.data.get_surface_height(Vector3(p.x + e, 0, p.y)) - t3d.data.get_surface_height(Vector3(p.x - e, 0, p.y))
+	var hz := t3d.data.get_surface_height(Vector3(p.x, 0, p.y + e)) - t3d.data.get_surface_height(Vector3(p.x, 0, p.y - e))
 	return Vector2(hx, hz).length() / (2.0 * e)
 
 

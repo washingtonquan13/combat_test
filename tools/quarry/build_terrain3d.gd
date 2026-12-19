@@ -227,8 +227,8 @@ func _build() -> bool:
 	var mat := Terrain3DMaterial.new()
 	# Outside the regions nothing is drawn, as the old ground ended at its grid.
 	mat.world_background = Terrain3DMaterial.NONE
-	mat.auto_shader = false
-	mat.dual_scaling = false
+	mat.auto_shader_enabled = false
+	mat.dual_scaling_enabled = false
 
 	var t := Terrain3D.new()
 	t.vertex_spacing = SPACING
@@ -312,7 +312,7 @@ func _verify_import() -> bool:
 	var nan := 0
 	for iz in nz:
 		for ix in nx:
-			var v := data.get_height(Vector3(x0 + ix * cell, 0.0, z0 + iz * cell))
+			var v := data.get_surface_height(Vector3(x0 + ix * cell, 0.0, z0 + iz * cell))
 			if is_nan(v):
 				nan += 1
 			else:
@@ -478,7 +478,7 @@ func _build_assets() -> Terrain3DAssets:
 			push_error("%s: textures aren't all 2048" % l.name)
 			return null
 		# ARM-height: R ambient occlusion, G roughness, B height.
-		var alb := Terrain3DUtil.pack_image(diff, armh, false, false, false, 2)
+		var alb := Terrain3DUtil.pack_image(diff, armh, null, false, false, false, 2)
 		_check_pack(alb, armh, 2, l.name + " albedo+height")
 		var nrm := _pack_normal(nor, armh)
 		var alb_path := TEX_DIR + "%s_albedo_height.res" % l.name
@@ -495,7 +495,7 @@ func _build_assets() -> Terrain3DAssets:
 		ta.normal_depth = NORMAL_DEPTH
 		ta.detiling_rotation = 0.0
 		ta.detiling_shift = 0.0
-		assets.set_texture(i, ta)
+		assets.set_texture_asset(i, ta)
 	if ResourceSaver.save(assets, ASSETS) != OK:
 		push_error("can't save %s" % ASSETS)
 		return null
@@ -811,7 +811,7 @@ func _stills(out_dir: String) -> bool:
 	sv.add_child(t)
 	t.set_camera(cam)
 
-	var focus := Vector3(SPOT.x, t.data.get_height(Vector3(SPOT.x, 0.0, SPOT.y)) + 1.0, SPOT.y)
+	var focus := Vector3(SPOT.x, t.data.get_surface_height(Vector3(SPOT.x, 0.0, SPOT.y)) + 1.0, SPOT.y)
 	var views := []
 	for shot in SHOTS:
 		var pitch := deg_to_rad(shot[2])
