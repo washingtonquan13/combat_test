@@ -1,0 +1,43 @@
+# Demonoid parts — plan
+
+## What a part is
+A part is a separate layer on top of a base human. The base mesh is never changed. A part is a recipe script
+(`parts/harpy_legs.py`) that writes `reports/body_lab/parts/{body}_{part}.npz`, holding: the ring (a closed loop of base
+vertex numbers per side where it joins the body), the base vertices it drops, its new vertices, its quads (numbers below
+`base_n` are base vertices, the rest are its own), cage weights over named bones, new bones and moved bone heads, UVs in
+tile 10, and a claw flag per face. `parts/assemble.py` `get(body, parts)` lays parts on the base and returns a rig shaped
+like `rig/build.py`'s. With no parts it returns today's body, unchanged.
+
+## Skeleton rule
+All 52 humanoid bones keep their names, so Godot retargeting and every animation still work. A part may move a bone's
+head (harpy: Foot starts at the raised bird heel and runs to the toe pad; Toes starts amid the three front toe roots) and
+keeps the human bind directions. New bones are appended after the 72, with the Left/Right prefix: In1–3, Mid1–4, Out1–4,
+Back1–3 per leg, the last of each being the claw. Front toes hang from Toes, the back toe from Foot.
+
+## Seam weight rule
+Kept base vertices keep their weights exactly, and none may weigh on a bone the part moved (asserted). New skin in the
+first 12 cm below the ring takes weights from the closest point of the full base surface, the dropped skin included,
+then eases into the cage weights. A few smoothing rounds on new skin only, then the usual trim to 4 weights. Correction
+shapes carry over through the kept map; new vertices get none.
+
+## Skin plan (later)
+- A creature-amount mask painted in 3D, starting mid-thigh, well away from the ring, so the change of skin never lines up
+  with the mesh seam.
+- Variant sheets per creature (harpy grey, harpy dark, ...), picked like skin tones.
+- Part UVs live in tile 10 and up (the body uses 0–4, 7, 8).
+- Claws are their own glossy surface (the claw flag), not painted skin.
+- An SSS sheet for the part, so thin toe webbing and shins scatter like the body does.
+
+## Lab "Parts" pickers
+A Parts section in the body lab: one picker per slot (legs: human / harpy; later arms, wings, tails, heads), a variant
+picker for the skin sheet, and the creature-amount slider for the fade.
+
+## Steps
+1. Part file + assembler; no parts = exact body; harpy matches the approved shape. (done)
+2. Bend test in the rig's own poses: seam, knee, hip and shoulder numbers; grey pictures. (done)
+3. Godot: export a variant GLB of the assembled harpy and see it walk.
+4. Lab picker: switch parts live in the body lab.
+5. Colour fade only: the creature-amount mask and variant colour, no relief yet.
+6. Scale relief and claws: scale normals/height, glossy claw surface, SSS sheet.
+
+The male version comes only after the user approves the female harpy.
