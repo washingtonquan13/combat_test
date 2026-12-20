@@ -81,7 +81,7 @@ for b in rig.bones:
         B[b] = B[p]
         rest[b] = (B[p].T @ (H[b] - H[p]), np.eye(3))
 
-# ---- what gets drawn: bare skin, and the test clothes as their own surface
+# ---- what gets drawn: skin, eyes and lid edges, and the test clothes, each as its own surface
 shapes = [(n, D) for f in rig.fix for n, D in zip(f[3], f[4])]
 A = fixes.smoother(rig)[0]
 where = dress.cut(rig)
@@ -103,17 +103,41 @@ LW = dress.loosen(rig, rig.W, A)           # the cloth follows the bones more ev
 CW = LW[a] * (1 - t) + LW[b_] * t
 CV = dress.shell(rig, rig.V, A, where)
 CN = tnormals(CV, ctri)
-surf = []
-sa, sb, st, stri = dress.skin_cut(rig)
-on = lambda X: X[sa] * (1 - st) + X[sb] * st
-skinM, clothM = [], []
+# skin: one surface per painted sheet, points split where the sheet has a seam; the under-eye easing from lids.py goes on top of the base
+SKIN = os.path.join(HERE, '..', '..', '..', 'reports', 'body_lab', 'skin')
+uv, lids = np.load(SKIN + '/uv.npy').astype(float), np.load(f'{SKIN}/{body}_lids.npz')
+VF = rig.V + lids['fill']; NF = fixes.normals(VF, rig.Q)
+tile = np.floor(uv.mean(1)[:, 0]).astype(int); uv[:, :, 0] -= tile[:, None]
+hidden = (dress.cover(rig)[rig.Q] > .004).all(1)
+moves = [(D, fixes.normals(rig.V + D, rig.Q) - N0) for _, D in shapes]
+surf = []                                  # name, points, normals, weights, triangles, moves, sheet position, tint
+for k, name in ((0, 'head'), (1, 'torso'), (2, 'arms'), (3, 'legs'), (7, 'mouth')):
+    f = (tile == k) & ~hidden
+    key = np.concatenate([rig.Q[f].reshape(-1, 1), np.round(uv[f].reshape(-1, 2) * 2 ** 20)], 1).astype(np.int64)
+    u, q = np.unique(key, axis=0, return_inverse=True); i = u[:, 0]
+    surf.append((name, VF[i], NF[i], rig.W[i], tri(q.reshape(-1, 4)), [(D[i], N[i]) for D, N in moves], u[:, 1:] / 2 ** 20 * [1, -1] + [0, 1], None))
+# eyes: the clear-cover mesh from lids.py drawn as the eye itself. Its sheet position is the direction on the ball (middle = straight
+# ahead, edge = 90 degrees), its normal points out from the ball's middle, its tint is the soft shadow of the lids
+for side, sg in (('left', 1), ('right', -1)):
+    ball = rig.V[np.unique(rig.Q[(tile == 4) & (rig.V[rig.Q][:, :, 0].mean(1) * sg > 0)])]
+    mid = (ball.min(0) + ball.max(0)) / 2; mid[1] = ball[:, 1].max() - np.ptp(ball[:, 0]) / 2
+    for part, name in (('cover', 'eye_' + side), ('rim', 'lid_' + side)):
+        P, F = lids[f'{side}_{part}'], tri(lids[f'{side}_{part}_f'])
+        F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+        out = P - mid; out /= np.linalg.norm(out, axis=1, keepdims=True)
+        flip = (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * out[F[:, 0]]).sum(1) < 0
+        if part == 'cover': F[flip] = F[flip][:, ::-1]
+        elif flip.mean() > .5: F = F[:, ::-1]
+        at = np.arccos(np.clip(-out[:, 1], -1, 1)) / np.pi; away = np.hypot(out[:, 0], out[:, 2]) + 1e-9
+        W = np.zeros((len(P), len(rig.bones))); W[:, rig.bones.index('Head')] = 1
+        surf.append((name, P, out if part == 'cover' else tnormals(P, F), W, F, [(0 * P, 0 * P)] * len(shapes),
+                     np.stack([.5 + at * out[:, 0] / away, .5 - at * out[:, 2] / away], 1), lids[f'{side}_{part}_c'][:, :3]))
+clothM = []
 for n, D in shapes:
-    skinM.append((on(D), on(fixes.normals(rig.V + D, rig.Q) - N0)))
     LD = dress.loosen(rig, D, A)
     d = LD[a] * (1 - t) + LD[b_] * t
     clothM.append((d, tnormals(CV + d, ctri) - CN))
-surf.append((on(rig.V), on(N0), on(rig.W), stri, skinM, [.55, .55, .55, 1]))
-surf.append((CV, CN, CW, ctri, clothM, [.05, .07, .11, 1]))
+surf.append(('cloth', CV, CN, CW, ctri, clothM, CV[:, [0, 2]], None))
 
 blob, views, acc = bytearray(), [], []
 def put(x, kind, comp, target=None, mm=False):
@@ -127,13 +151,18 @@ def put(x, kind, comp, target=None, mm=False):
     return len(acc) - 1
 f32 = lambda x: (x @ C.T).astype(np.float32)
 prims, mats = [], []
-for V, N, W, F, M, col in surf:
+for name, V, N, W, F, M, at_uv, tint in surf:
     j, w = top4(W)
     at = {'POSITION': put(f32(V), 'VEC3', 5126, 34962, True), 'NORMAL': put(f32(N), 'VEC3', 5126, 34962),
           'JOINTS_0': put(j, 'VEC4', 5123, 34962), 'WEIGHTS_0': put(w, 'VEC4', 5126, 34962)}
+    if at_uv is not None: at['TEXCOORD_0'] = put(at_uv.astype(np.float32), 'VEC2', 5126, 34962)
+    if name.startswith('eye'):              # the sideways direction along the ball, so the eye shader knows which way the eye faces
+        across = np.eye(3)[0] - N * N[:, :1]; across /= np.linalg.norm(across, axis=1, keepdims=True) + 1e-9
+        at['TANGENT'] = put(np.concatenate([f32(across), np.ones((len(across), 1), np.float32)], 1), 'VEC4', 5126, 34962)
+    if tint is not None: at['COLOR_0'] = put(tint.astype(np.float32), 'VEC3', 5126, 34962)
     tg = [{'POSITION': put(f32(d), 'VEC3', 5126, 34962, True), 'NORMAL': put(f32(n), 'VEC3', 5126, 34962)} for d, n in M]
     prims.append({'attributes': at, 'indices': put(F.astype(np.uint32).ravel(), 'SCALAR', 5125, 34963), 'material': len(mats), 'targets': tg})
-    mats.append({'doubleSided': len(mats) == 1, 'pbrMetallicRoughness': {'baseColorFactor': col, 'metallicFactor': 0, 'roughnessFactor': .62}})
+    mats.append({'name': name, 'doubleSided': name == 'cloth', 'pbrMetallicRoughness': {'baseColorFactor': [.05, .07, .11, 1] if name == 'cloth' else [.6, .37, .29, 1], 'metallicFactor': 0, 'roughnessFactor': .62}})
 ibm = []
 for b in rig.bones:
     M = np.eye(4); M[:3, :3] = B[b].T; M[:3, 3] = -B[b].T @ H[b]
@@ -172,6 +201,6 @@ for p in ('squat', 'strike'):
     chk[p] = {'bones': {b: [L((C @ Gs[b][0] @ C.T).T.ravel()), L(C @ Gs[b][1])] for b in rig.bones},
               'shapes': {n: float(v) for f in rig.fix for n, v in zip(f[3], fixes.amounts(f, P.get(f[0], np.eye(3)), rig.axis(f[0])))}}
 json.dump({'hips': float(H['Hips'][1]), 'width': float(fixes.WIDTH), 'helpers': helpers, 'fixes': fx, 'check': chk}, open(f'{OUT}/{body}.json', 'w'))
-print(body, len(rig.bones), 'bones', [len(s[0]) for s in surf], 'points', len(shapes), 'shapes', round(os.path.getsize(f'{OUT}/{body}.glb') / 1e6, 1), 'MB, lowest', round(low, 4))
+print(body, len(rig.bones), 'bones', {s[0]: len(s[1]) for s in surf}, 'points', len(shapes), 'shapes', round(os.path.getsize(f'{OUT}/{body}.glb') / 1e6, 1), 'MB, lowest', round(low, 4))
 for b in ('LeftHand', 'LeftUpperArm', 'LeftIndexProximal', 'LeftThumbMetacarpal', 'LeftUpperLeg'):
     print(b, 'turn from T', round(np.degrees(np.arccos(np.clip((np.trace(B[b] @ tpose(b).T) - 1) / 2, -1, 1)))), np.round(B[b][:, 1], 2))

@@ -1,8 +1,10 @@
 extends Node
 ## Both body-lab bodies playing the game's own clips, filmed to files. Not part of the game.
 ##   godot --position 1960,40 res://tools/body_lab/godot/body_stage.tscn -- --out=DIR [--clips=idle,run] [--check]
+##   ... -- --stills=DIR [--only=male] [--views=face,eye] [--eye=brown]   painted skin and real eyes, one picture per view
 
 const Helpers := preload("res://tools/body_lab/godot/body_helpers.gd")
+const Look := preload("res://tools/body_lab/godot/body_look.gd")
 const DATA := "res://reports/body_lab/godot/"
 const SETS := ["locomotion", "weapon", "unarmed"]
 const FPS := 30
@@ -18,6 +20,10 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		opt[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	_stage()
+	if opt.has("stills"):
+		await _stills(opt)
+		get_tree().quit()
+		return
 	for b: String in ["male", "female"]:
 		_bodies.append(_body(b))
 	if opt.has("check"):
@@ -68,7 +74,8 @@ func _stage() -> void:
 func _body(body: String) -> Dictionary:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	var err := doc.append_from_file(ProjectSettings.globalize_path(DATA + body + ".glb"), state)
+	const MAKE_TANGENTS := 8
+	var err := doc.append_from_file(ProjectSettings.globalize_path(DATA + body + ".glb"), state, MAKE_TANGENTS)
 	assert(err == OK)
 	var root := doc.generate_scene(state)
 	_view.add_child(root)
@@ -197,3 +204,75 @@ func _feet(clip: String) -> void:
 		for i in 4:
 			line += " %s %+.1f cm" % [bones[i], low[i] * 100.0]
 		print(line)
+
+
+## Close and far pictures of each body standing in the first frame of the idle clip.
+func _stills(opt: Dictionary) -> void:
+	_view.size = Vector2i(1100, 1100)
+	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	_soft_light()
+	DirAccess.make_dir_recursive_absolute(opt.stills)
+	for body: String in opt.get("only", "male,female").split(","):
+		var b := _body(body)
+		Look.dress(b.mesh, body, "light", opt.get("eye", "hazel" if body == "male" else "brown"))
+		b.player.play("idle")
+		b.player.seek(0.0, true)
+		var skeleton: Skeleton3D = b.skeleton
+		var hips: Vector3 = skeleton.get_bone_pose_position(skeleton.find_bone("Hips"))
+		b.root.position = Vector3(-hips.x, 0, -hips.z)
+		await get_tree().process_frame
+		var head_bone := skeleton.find_bone("Head")
+		var head: Transform3D = b.root.transform * skeleton.get_bone_global_pose(head_bone) * skeleton.get_bone_global_rest(head_bone).affine_inverse()
+		var eye := Look.eye_middle(b.mesh)
+		var level := Vector3(0, eye.y, eye.z)
+		var palm: Vector3 = b.root.transform * skeleton.get_bone_global_pose(skeleton.find_bone("LeftMiddleProximal")).origin
+		var top: float = eye.y + 0.13
+		# where to look, from which side, how tall the picture is in metres
+		var views := {
+			full = [Vector3(0, top * 0.5, 0), Vector3(0.35, 0.05, 1), top * 1.1],
+			back = [Vector3(0, top * 0.5, 0), Vector3(-0.35, 0.05, -1), top * 1.1],
+			bust = [head * (level - Vector3(0, 0.12, 0.05)), head.basis * Vector3(0.45, 0.05, 1), 0.62],
+			face = [head * (level - Vector3(0, 0.03, 0.04)), head.basis * Vector3(0, 0.03, 1), 0.32],
+			face34 = [head * (level - Vector3(0, 0.03, 0.05)), head.basis * Vector3(0.7, 0.05, 1), 0.32],
+			eye = [head * eye, head.basis * Vector3(0.1, 0.03, 1), 0.055],
+			eyeside = [head * eye, head.basis * Vector3(0.9, 0.25, 1), 0.045],
+			hand = [palm, Vector3(1, 0.1, 0.5), 0.26],
+		}
+		for v: String in opt.get("views", "full,back,bust,face,face34,eye,eyeside,hand").split(","):
+			var aim: Vector3 = views[v][0]
+			_camera.fov = 22
+			_camera.near = 0.02
+			_camera.position = aim + (views[v][1] as Vector3).normalized() * (views[v][2] * 0.5 / tan(deg_to_rad(11.0)))
+			_camera.look_at(aim)
+			for i in 6:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			_view.get_texture().get_image().save_png("%s/%s_%s.png" % [opt.stills, body, v])
+		print("[stills] ", body)
+		b.root.free()
+
+
+## A pale sky to light the skin softly and give the eyes something to reflect, with one warm main light.
+func _soft_light() -> void:
+	var env: Environment = (_view.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+	var paint := ProceduralSkyMaterial.new()
+	paint.sky_top_color = Color(0.5, 0.6, 0.75)
+	paint.sky_horizon_color = Color(0.75, 0.77, 0.8)
+	paint.ground_bottom_color = Color(0.16, 0.15, 0.14)
+	paint.ground_horizon_color = Color(0.4, 0.39, 0.38)
+	env.sky = Sky.new()
+	env.sky.sky_material = paint
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_energy = 0.4
+	env.tonemap_exposure = 0.85
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.15
+	for sun: DirectionalLight3D in _view.find_children("*", "DirectionalLight3D", true, false):
+		sun.light_angular_distance = 3.0
+		sun.directional_shadow_max_distance = 6.0
+		if sun.shadow_enabled:
+			sun.light_color = Color(1.0, 0.95, 0.88)
+			sun.shadow_bias = 0.02
+			sun.shadow_normal_bias = 0.4

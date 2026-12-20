@@ -1,4 +1,5 @@
-"""eyes.py BODY SIZE [COLOUR] -- paints the eyeball sheet (both eyes share it): white with fine veins, iris, pupil. Worked out on the ball itself."""
+"""eyes.py BODY SIZE [COLOUR] -- paints the eyeball sheet (both eyes share it): white with fine veins, iris, pupil. Worked out on the ball itself.
+eyes.py parts SIZE -- the two pictures the Godot eye shader uses instead: the white alone, and one iris disc per colour. No pupil: the shader draws it."""
 import os, sys
 import numpy as np
 from PIL import Image
@@ -8,6 +9,44 @@ from build import get
 from paint import sheet, noise, step, unit, OUT
 IRIS = {'brown': ((.085, .032, .012), (.23, .10, .035)), 'hazel': ((.10, .065, .022), (.26, .15, .05)), 'blue': ((.06, .13, .20), (.22, .33, .40)), 'green': ((.06, .10, .05), (.24, .26, .12))}
 SIZE, PUPIL = 5.9, 1.9                                           # radii in millimetres
+
+
+def whites(P, r, ring):
+    # the white: warm, pinker toward the back and corners, with branching red threads
+    side = step(r, 7, 17)
+    white = np.array([.70, .655, .60]) * (1 - np.outer(side, [.10, .28, .30]))
+    wob = P + np.stack([noise(P, .006, 700 + k, 3) for k in range(3)], 1) * .0011
+    q = np.stack([ring[:, 0] * .010, ring[:, 1] * .010, r * .0006], 1) + (wob - P)      # long threads running in from the edges
+    vein = sum(g * np.exp(-(noise(q, s, sd) / w) ** 2) * step(noise(P, .006, sd + 1), b, b + 1) for s, sd, w, g, b in ((.0022, 710, .035, .5, -.2), (.0013, 720, .05, .3, -.1)))
+    white *= 1 - np.outer(vein * step(r, 7, 13), [.10, .48, .46])
+    return white
+
+
+def irises(ring, t, colour):
+    # the iris: fibres run from the pupil outward, with a paler ragged collar and a dark outer band
+    f = lambda across, along, sd: noise(np.stack([ring[:, 0], ring[:, 1], t * along], 1) / across, 1., sd, 2)
+    fibre = .5 + .30 * f(.035, .05, 730) + .22 * f(.09, .10, 735)
+    collar = np.exp(-((t - .30 - .05 * f(.12, .01, 740)) / .10) ** 2)
+    dark, lite = [np.array(x) for x in IRIS[colour]]
+    mixv = np.clip(fibre * (.75 + .35 * (1 - t)) + .28 * collar - .25 * step(t, .72, 1), 0, 1.3)
+    iris = dark + (lite - dark) * mixv[:, None]
+    iris *= (1 - .55 * step(t, .80, 1.0) - .35 * (1 - step(t, .0, .12)))[:, None]
+    return iris
+
+
+def save(A, name):
+    A = np.where(A <= .0031308, A * 12.92, 1.055 * np.maximum(A, 1e-9) ** (1 / 2.4) - .055)
+    Image.fromarray((np.clip(A, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/{name}.png')
+
+
+def parts(S):
+    """White: straight-ahead in the middle, 90 degrees at the edge. Iris: pupil edge at a quarter of the way out, outer rim at 1."""
+    y, x = np.mgrid[:S, :S]; x, y = (x.ravel() + .5) / S * 2 - 1, 1 - (y.ravel() + .5) / S * 2
+    far = np.maximum(np.hypot(x, y), 1e-6); ring = np.stack([x, y], 1) / far[:, None]
+    a = np.minimum(far, 1.15) * np.pi / 2; R = .0125
+    P = R * np.stack([ring[:, 0] * np.sin(a), -np.cos(a), ring[:, 1] * np.sin(a)], 1)
+    save(whites(P, R * 1000 * a, ring).reshape(S, S, 3), 'eye_white')
+    for c in IRIS: save(irises(ring, np.clip((far - .25) / .75, 0, 1.2), c).reshape(S, S, 3), 'eye_iris_' + c)
 
 
 def paint(body, S, colour):
@@ -23,30 +62,17 @@ def paint(body, S, colour):
     D = unit(P - mid)
     r = R * 1000 * np.arccos(np.clip(-D[:, 1], -1, 1))           # millimetres from the middle of the pupil, along the ball
     a = np.arctan2(D[:, 2], D[:, 0]); ring = np.stack([np.cos(a), np.sin(a)], 1)
-    # the white: warm, pinker toward the back and corners, with branching red threads
-    side = step(r, 7, 17)
-    white = np.array([.70, .655, .60]) * (1 - np.outer(side, [.10, .28, .30]))
-    wob = P + np.stack([noise(P, .006, 700 + k, 3) for k in range(3)], 1) * .0011
-    q = np.stack([ring[:, 0] * .010, ring[:, 1] * .010, r * .0006], 1) + (wob - P)      # long threads running in from the edges
-    vein = sum(g * np.exp(-(noise(q, s, sd) / w) ** 2) * step(noise(P, .006, sd + 1), b, b + 1) for s, sd, w, g, b in ((.0022, 710, .035, .5, -.2), (.0013, 720, .05, .3, -.1)))
-    white *= 1 - np.outer(vein * step(r, 7, 13), [.10, .48, .46])
-    # the iris: fibres run from the pupil outward, with a paler ragged collar and a dark outer band
-    t = np.clip((r - PUPIL) / (SIZE - PUPIL), 0, 1)
-    f = lambda across, along, sd: noise(np.stack([ring[:, 0], ring[:, 1], t * along], 1) / across, 1., sd, 2)
-    fibre = .5 + .30 * f(.035, .05, 730) + .22 * f(.09, .10, 735)
-    collar = np.exp(-((t - .30 - .05 * f(.12, .01, 740)) / .10) ** 2)
-    dark, lite = [np.array(x) for x in IRIS[colour]]
-    mixv = np.clip(fibre * (.75 + .35 * (1 - t)) + .28 * collar - .25 * step(t, .72, 1), 0, 1.3)
-    iris = dark + (lite - dark) * mixv[:, None]
-    iris *= (1 - .55 * step(t, .80, 1.0) - .35 * (1 - step(t, .0, .12)))[:, None]
+    white = whites(P, r, ring)
+    iris = irises(ring, np.clip((r - PUPIL) / (SIZE - PUPIL), 0, 1), colour)
+    f = lambda across, along, sd: noise(np.stack([ring[:, 0], ring[:, 1], 0 * r], 1) / across, 1., sd, 2)
     edge = step(r + .05 * f(.2, .01, 745), SIZE - .30, SIZE + .25)
     col = iris * (1 - edge)[:, None] + white * edge[:, None]
     col *= (1 - .985 * (1 - step(r + .025 * f(.15, .01, 750), PUPIL - .12, PUPIL + .12)))[:, None]
     near = distance_transform_edt(~on, return_distances=False, return_indices=True)
     A = np.zeros((S, S, 3)); A[on] = col; A = A[near[0], near[1]]
-    A = np.where(A <= .0031308, A * 12.92, 1.055 * np.maximum(A, 1e-9) ** (1 / 2.4) - .055)
-    Image.fromarray((np.clip(A, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/{body}_4_colour_{colour}.png')
+    save(A, f'{body}_4_colour_{colour}')
     print('ball radius mm', round(R * 1000, 2), 'middle', mid.round(4), 'front', ball[:, 1].min().round(4))
 
 
-paint(sys.argv[1], int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else 'brown')
+if sys.argv[1] == 'parts': parts(int(sys.argv[2]))
+else: paint(sys.argv[1], int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else 'brown')
