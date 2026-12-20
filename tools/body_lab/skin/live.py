@@ -6,6 +6,8 @@ from mathutils import Vector, Matrix
 OUT = r'C:\Godot Projects\combat_test\reports\body_lab\skin'
 body, tone = globals().get('BODY', 'male'), globals().get('TONE', 'light')
 z = np.load(f'{OUT}/{body}_mesh.npz')
+lids = np.load(f'{OUT}/{body}_lids.npz')                        # lid edges, clear covers and the under-eye fill: separate layers from lids.py
+skinV = z['V'] + lids['fill']
 sc = bpy.data.scenes.get('Skin') or bpy.data.scenes.new('Skin')
 bpy.context.window.scene = sc
 
@@ -74,28 +76,54 @@ uv = z['UV'].copy(); uv[:, :, 0] -= T[:, None]
 m = (T == 2) & (z['V'][z['Q']].mean(1)[:, 0] > 0)
 tiles = np.unique(T)
 tag = '' if body == 'male' else ' ' + body
-ob, hand_only, cl = mesh('Skin body' + tag, z['V'], z['Q'], uv), mesh('Skin hand' + tag, z['V'], z['Q'][m], uv[m]), mesh('Skin clothes' + tag, z['D'], z['DT'])
-if len(ob.data.polygons) == len(T):                              # body without its eyes; the eyes are their own objects
-    bpy.data.objects.remove(ob)
-    me = bpy.data.meshes.get('Skin body' + tag); bpy.data.meshes.remove(me)
+def drop(name):
+    o = bpy.data.objects.get(name)
+    if o: me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+
+
+def tris(F):
+    F = np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]) if F.shape[1] == 4 else F
+    return F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+
+
+def outward(V, F, mid):                                          # make every face look away from the eyeball
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); flip = (n * (V[F].mean(1) - mid)).sum(1) < 0
+    F = F.copy(); F[flip] = F[flip][:, ::-1]
+    return F
+
+
+def colours(o, name, c):
+    if name in o.data.attributes: o.data.attributes.remove(o.data.attributes[name])
+    c = np.concatenate([np.asarray(c, float)[:, :3], np.ones((len(c), 1))], 1)
+    o.data.attributes.new(name, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', c.ravel())
+
+
+def wet():
+    m = bpy.data.materials.get(f'lid_{body}') or bpy.data.materials.new(f'lid_{body}')
+    m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new
+    o, b, a = N('ShaderNodeOutputMaterial'), N('ShaderNodeBsdfPrincipled'), N('ShaderNodeAttribute'); a.attribute_name = 'tint'
+    nt.links.new(a.outputs['Color'], b.inputs['Base Color']); nt.links.new(b.outputs[0], o.inputs[0])
+    b.inputs['Roughness'].default_value = .34; b.inputs['Subsurface Weight'].default_value = 1
+    b.inputs['Subsurface Radius'].default_value = (1, .35, .2); b.inputs['Subsurface Scale'].default_value = .0008
+    return m
+
+
 B = (T != 4) & (T != 8)
-ob = mesh('Skin body' + tag, z['V'], z['Q'][B], uv[B])
+drop('Skin body' + tag)
+ob, hand_only, cl = mesh('Skin body' + tag, skinV, z['Q'][B], uv[B]), mesh('Skin hand' + tag, z['V'], z['Q'][m], uv[m]), mesh('Skin clothes' + tag, z['D'], z['DT'])
 eyes = []
-for nm, t in (('eye', 4), ('eye cover', 8)):
-    for sd, sg in (('left', 1), ('right', -1)):
-        f = (T == t) & (z['V'][z['Q']].mean(1)[:, 0] * sg > 0)
-        ids, q = np.unique(z['Q'][f], return_inverse=True); mid = (z['V'][ids].min(0) + z['V'][ids].max(0)) / 2
-        e = mesh(f'Skin {nm} {sd}{tag}', z['V'][ids] - mid, q.reshape(-1, 4), uv[f]); e.location = mid
-        e.data.materials.clear(); e.data.materials.append(eye(t == 8)); e.parent = ob; eyes.append(e)
-        if t == 8 and 'shade' not in e.data.attributes:
-            Q = q.reshape(-1, 4); ed = np.sort(np.stack([Q, np.roll(Q, -1, 1)], 2).reshape(-1, 2), 1)
-            k, n = np.unique(ed, axis=0, return_counts=True); R = z['V'][ids][k[n == 1]]
-            R = np.concatenate([R[:, 0] * (1 - w) + R[:, 1] * w for w in (0, .25, .5, .75)]); P = z['V'][ids]
-            gap = R[None] - P[:, None]; far = np.linalg.norm(gap, axis=2); near = far.argmin(1); far = far.min(1)
-            above = np.clip(np.take_along_axis(gap[:, :, 2], near[:, None], 1)[:, 0] / np.maximum(far, 1e-5), 0, 1)
-            dark = np.exp(-(far / (.0014 + .0022 * above)) ** 1.3) * (.50 + .25 * above)
-            c = e.data.attributes.new('shade', 'FLOAT_COLOR', 'POINT')
-            c.data.foreach_set('color', np.concatenate([1 - dark[:, None] * [.85, 1., 1.], np.ones((len(P), 1))], 1).ravel())
+for sd, sg in (('left', 1), ('right', -1)):
+    f = (T == 4) & (z['V'][z['Q']].mean(1)[:, 0] * sg > 0)
+    ids, q = np.unique(z['Q'][f], return_inverse=True); mid = (z['V'][ids].min(0) + z['V'][ids].max(0)) / 2
+    e = mesh(f'Skin eye {sd}{tag}', z['V'][ids] - mid, q.reshape(-1, 4), uv[f])
+    parts = [(e, eye(False))]
+    for nm, k, mat, at in (('eye cover', 'cover', eye(True), 'shade'), ('eye lid edge', 'rim', wet(), 'tint')):
+        drop(f'Skin {nm} {sd}{tag}')
+        V = lids[f'{sd}_{k}']; F = lids[f'{sd}_{k}_f']
+        F = outward(V, tris(F), mid) if k == 'cover' else F
+        o = mesh(f'Skin {nm} {sd}{tag}', V - mid, F); colours(o, at, lids[f'{sd}_{k}_c']); parts.append((o, mat))
+    for o, mat in parts:
+        o.location = mid; o.data.materials.clear(); o.data.materials.append(mat); o.parent = ob; eyes.append(o)
 for o in sc.objects:
     if o.type == 'MESH' and o not in (ob, hand_only, cl, *eyes): o.hide_set(True); o.hide_render = True
 if not ob.data.materials:
@@ -141,7 +169,7 @@ BODY_VIEWS.update({'knee': (Vector((.13 * tall / 1.8, 0, tall * .305)), Vector((
 ey = z['V'][z['Q'][T == 8]].reshape(-1, 3); ey = Vector(ey[ey[:, 0] > 0].mean(0))                   # middle of the left eye
 hd = Vector((0, -.04, tall * .925))
 BODY_VIEWS.update({'face': (hd, Vector((0, -1, .03)), .32), 'face34': (hd, Vector((.7, -1, .05)), .32), 'side': (hd, Vector((1, -.02, .02)), .32),
-                   'eye': (ey, Vector((.1, -1, .03)), .055), 'mouth': (Vector((0, ey.y, ey.z - .066 * tall / 1.8)), Vector((.15, -1, .05)), .10)})
+                   'eye': (ey, Vector((.1, -1, .03)), .055), 'eyeside': (ey, Vector((.9, -1, .25)), .045), 'mouth': (Vector((0, ey.y, ey.z - .066 * tall / 1.8)), Vector((.15, -1, .05)), .10)})
 VIEWS.update(BODY_VIEWS)
 
 
@@ -156,7 +184,7 @@ def view(v):
     for l, pos, e, s in ((key, d * .6 - x * .9 + y * .8, 1.0, .35), (rim, d * -.2 + x * 1.1 + y * .3, .55, .3)):
         r = size * 3.2
         l.location = c + pos.normalized() * r; l.rotation_quaternion = (l.location - c).to_track_quat('Z', 'Y')
-        l.data.size = s * r; l.data.energy = 11 * e * r * r
+        l.data.shape = 'DISK'; l.data.size = s * r; l.data.energy = 11 * e * r * r
     sc.render.resolution_x = sc.render.resolution_y = 1000
     for a in bpy.context.window.screen.areas:
         if a.type == 'VIEW_3D':

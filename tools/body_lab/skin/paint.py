@@ -42,6 +42,20 @@ def cells(P, gap, seed, squash=None):
     return ((d[:, 1] - d[:, 0]) / gap).astype(np.float32), i[:, 0], (d[:, 0] / gap).astype(np.float32)
 
 
+def strands(P, gap, size, seed, keep=.7):
+    """Short hairs lying downwards from scattered roots -> 0..1 per pixel. Roots are uneven and some are missing, as on a shaved chin."""
+    rng = np.random.default_rng(seed)
+    k = np.unique(np.floor(P / gap + rng.random(3)).astype(np.int32), axis=0, return_index=True)[1]
+    k = k[rng.random(len(k)) < keep]; n = len(k)
+    R = P[k] + rng.normal(size=(n, 3)) * gap * .42
+    way = np.array([0, 0, -1.]) + rng.normal(size=(n, 3)) * .38; way *= size * rng.uniform(.35, 1.3, n)[:, None]; dark = rng.uniform(.45, 1, n)
+    _, i = cKDTree(R + way / 2).query(P, 4, workers=2); out = np.zeros(len(P), np.float32)
+    for j in i.T:
+        d = P - R[j]; t = np.clip((d * way[j]).sum(1) / (way[j] ** 2).sum(1), 0, 1)
+        out = np.maximum(out, np.exp(-(np.linalg.norm(d - way[j] * t[:, None], axis=1) / .00010) ** 2) * dark[j] * (1 - .5 * t))
+    return out.astype(np.float32)
+
+
 def sheet(rig, uv, tile, S):
     """Which quad and where in it, for every pixel of one sheet."""
     tri = np.full((S, S), -1, np.int32)
@@ -310,14 +324,16 @@ def paint(body, tile, S, tone):
     palm, elbow, tip = np.maximum(palm, sole), np.maximum(elbow, .8 * leg['knee']), np.maximum(tip, .55 * leg['toes'])
 
     # ---- relief, in millimetres
-    skin = P + np.stack([noise(P, .004, 5 + k) for k in range(3)], 1) * .00035
+    skin = P + np.stack([noise(P, .004, 5 + k) for k in range(3)], 1) * .0005
     e1, id1, _ = cells(P, .00125, 1, skin)                       # the fine diamond pattern
     e2, _, d2 = cells(P, .0032, 2, skin)                         # broader lines crossing it
     coarse = np.clip(1 + .5 * knuckle + .6 * elbow - .25 * inner, 0, 2)
     fine = .5 + .5 * noise(P, .03, 9, 2) * .5
     relief = -.030 * np.exp(-(e1 / .13) ** 2) - .022 * np.exp(-(e2 / .07) ** 2)
     relief += .012 * (np.random.default_rng(3).random(id1.max() + 1).astype(np.float32)[id1] - .5)
-    relief *= 1.6 * coarse * (.75 + .5 * fine) * (1 - palm) * (.7 + .3 * hand)
+    uneven = (.30 + .70 * step(noise(P, .0024, 11, 2), -.7, .9)) * (.6 + .4 * step(noise(P, .035, 12, 2), -.6, .6))      # real skin lines fade in and out
+    relief *= 1.5 * coarse * (.75 + .5 * fine) * (1 - palm) * (.7 + .3 * hand) * uneven
+    if face: relief *= .62 - .34 * np.clip(face['nose'] + face['lid'], 0, 1)
     pore_e, _, pd = cells(P, .0042, 4)                           # hair follicles: sparse small pits
     pit = np.exp(-(pd / .055) ** 2) * (1 - palm) * (1 - .5 * inner)
     relief -= .065 * pit
@@ -327,10 +343,12 @@ def paint(body, tile, S, tone):
         _, _, d3 = cells(P, .0019, 640)                          # open pores, biggest on the nose and the cheeks beside it
         wide = np.clip(1.1 * face['nose'] + .8 * face['cheek'] + .35 * face['brow'] + .4 * face['chin'], 0, 1) * (1 - face['lip'])
         pores = np.exp(-(d3 / .16) ** 2) * wide * step(noise(P, .006, 641), -1.2, .8)
-        relief = relief * (1 - .75 * face['lip']) * (1 - .5 * face['rim']) - .055 * pores - .10 * face['lipline'] + .05 * noise(P, .0022, 642, 2) * face['lip']
-        _, _, d4 = cells(P, .0011, 645)                          # shaved beard: a dot of hair under each follicle
-        hairs = np.exp(-(d4 / .17) ** 2) * face['beard'] * step(noise(P, .009, 646, 2), -1.4, .6)
-        relief += .035 * hairs
+        flat = np.abs(noise(P * np.array([.16, .16, 1], np.float32), .0011, 660, 2))       # fine lines that run along the lids
+        creased = np.exp(-(flat / .17) ** 2) * np.clip(face['under'] + .6 * face['lid'], 0, 1) * step(noise(P, .006, 661), -.8, .6)
+        relief = relief * (1 - .75 * face['lip']) * (1 - .5 * face['rim']) - .075 * pores - .030 * creased - .10 * face['lipline'] + .05 * noise(P, .0022, 642, 2) * face['lip']
+        hairs = np.zeros(len(P), np.float32); chin = face['beard'] > .01      # shaved beard: short hairs pointing down
+        if chin.any(): hairs[chin] = strands(P[chin], .00095, .0008, 645) * np.clip(face['beard'][chin] * 1.5 * step(noise(P[chin], .011, 646, 2), -1.5, .5), 0, 1)
+        relief += .030 * hairs
     # palm skin: fine ridges that flow across it and ring the fingertips, plus a web of faint extra lines
     flow = .5 * noise(P, .055, 170) * .03 + P @ np.array([.55, .6, .58], np.float32)
     ridge = .6 * np.cos(2 * np.pi * flow / .00052) * (1 - pad) + 1.2 * np.cos(2 * np.pi * loop / .00052) * pad
@@ -382,10 +400,12 @@ def paint(body, tile, S, tone):
     spot[hit] = dark[i[hit]] * (1 - step(d[hit] / size[i[hit]], .45, 1.25))
     brown += spot * (.6 + .5 * TONES[tone])
     blood = .50 + .075 * noise(P, .022, 80, 3) + .06 * noise(P, .0045, 84, 2)
+    if not face:                                                 # limbs and trunk are never one flat colour
+        blood += .15 * noise(P, .085, 86, 2) + .06 * noise(P, .012, 87, 2); brown += TONES[tone] * .16 * noise(P, .10, 88, 2)
     blood += .30 * knuckle + .22 * elbow + .10 * palm + .20 * tip + .06 * hand - .06 * inner
     pale = step(noise(P, .010, 88, 2), .3, 1.6) * palm           # pale mottling of a palm
     blood -= .26 * pale
-    blood += .22 * press - .14 * sole * (1 - press) + .10 * heel * (1 - sole)
+    blood += .36 * press - .05 * sole * (1 - press) + .10 * heel * (1 - sole)
     brown += (.10 + .10 * TONES[tone]) * press * (.8 + .4 * noise(P, .012, 580, 2))     # thick skin yellows where it carries weight
     blood += .07 * web + .06 * valley * palm + .15 * palm * np.clip(noise(P, .026, 188, 2), -1, 1)
     blood += .08 * np.clip(wrinkle, 0, 1) * palm + .10 * pit
@@ -396,18 +416,18 @@ def paint(body, tile, S, tone):
         brown += (.05 + .10 * TONES[tone]) * face['lid'] + (.06 + .10 * TONES[tone]) * face['under'] + .05 * pores
         blood += .10 * pores + face['lip'] * (.47 + .10 * noise(P, .004, 651, 2) + .10 * np.clip(face['lipline'], 0, 1)) + .7 * face['inside']
         brown += face['lip'] * (.16 - .30 * TONES[tone])
-        grey = .16 * face['beard'] * (1 + .25 * noise(P, .012, 652, 2)) + .50 * hairs
+        grey = .27 * step(face['beard'], 0, .9) * (1 + .25 * noise(P, .012, 652, 2)) + .48 * hairs
     # light lost per unit of each pigment, red / green / blue
     col = np.array([.80, .64, .495]) * np.exp(-np.outer(brown, [.42, .80, 1.25]) - np.outer(np.maximum(blood, .05), [.06, .58, .46]))
     if face:
-        col *= 1 - np.outer(np.clip(grey, 0, .8), [1., .86, .74])
-        col *= 1 - np.outer(.16 * face['under'], [1., .75, .45])
+        col *= 1 - np.outer(np.clip(grey, 0, .8), [1., .80, .62])
+        col *= 1 - np.outer(.09 * face['under'], [1., .75, .45])
     blue = (vein * .5 + soft * .5) * (.32 if body == 'male' else .20) / (1 + TONES[tone])
     col *= 1 - np.outer(blue, [1., .45, .25])
     col *= (1 - .10 * np.clip(wrinkle, 0, 1) * (1 - palm) - .06 * np.exp(-(e1 / .12) ** 2) * (1 - palm))[:, None]
 
     col *= 1 - np.outer(np.clip(.27 * np.clip(wrinkle, 0, 1.2) * (.75 + .5 * noise(P, .006, 431, 2)) + .12 * valley + .22 * web, 0, .5) * palm, [.46, .72, .74])   # light does not reach the bottom of a crease
-    shine = .59 - .02 * hand + .05 * noise(P, .02, 90, 2) + .05 * noise(P, .0016, 92) + .05 * np.exp(-(e1 / .16) ** 2) * (1 - palm) + .06 * pit + .03 * palm - .02 * tip + .07 * elbow + .05 * np.clip(wrinkle, 0, 1)
+    shine = (.60 if face else .64) - .02 * hand + .05 * noise(P, .02, 90, 2) + .05 * noise(P, .0016, 92) + .05 * np.exp(-(e1 / .16) ** 2) * (1 - palm) + .06 * pit + .03 * palm - .02 * tip + .07 * elbow + .05 * np.clip(wrinkle, 0, 1)
 
     if face:
         shine += -.10 * face['oily'] - .17 * face['lip'] - .16 * face['rim'] + .04 * hairs + .05 * pores
