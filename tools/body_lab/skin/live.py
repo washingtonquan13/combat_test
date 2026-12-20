@@ -50,16 +50,59 @@ def skin(tile):
     return m
 
 
+def eye(clear):
+    m = bpy.data.materials.get(f'eye_{body}_{clear}') or bpy.data.materials.new(f'eye_{body}_{clear}')
+    m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
+    o = N('ShaderNodeOutputMaterial')
+    if clear:                                                    # the wet, clear cover: only its reflections show
+        t, g, x, f = N('ShaderNodeBsdfTransparent'), N('ShaderNodeBsdfGlossy'), N('ShaderNodeMixShader'), N('ShaderNodeFresnel')
+        g.inputs['Roughness'].default_value = .06; f.inputs['IOR'].default_value = 1.38
+        d = N('ShaderNodeAttribute'); d.attribute_name = 'shade'; L(d.outputs['Color'], t.inputs['Color'])      # soft shadow of the lids, strongest under the upper one
+        L(f.outputs[0], x.inputs[0]); L(t.outputs[0], x.inputs[1]); L(g.outputs[0], x.inputs[2]); L(x.outputs[0], o.inputs[0])
+        m.surface_render_method = 'BLENDED'
+        return m
+    b = N('ShaderNodeBsdfPrincipled'); L(b.outputs[0], o.inputs[0]); t = N('ShaderNodeTexImage')
+    t.image = picture(body + '_4_colour_' + globals().get('EYES', {'male': 'hazel', 'female': 'brown'}[body]), False); t.interpolation = 'Cubic'
+    L(t.outputs[0], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = .08; b.inputs['Subsurface Weight'].default_value = .25
+    b.inputs['Subsurface Radius'].default_value = (1, .4, .25); b.inputs['Subsurface Scale'].default_value = .001
+    return m
+
+
 T = np.floor(z['UV'].mean(1)[:, 0]).astype(int)
 uv = z['UV'].copy(); uv[:, :, 0] -= T[:, None]
 m = (T == 2) & (z['V'][z['Q']].mean(1)[:, 0] > 0)
 tiles = np.unique(T)
-ob, hand_only, cl = mesh('Skin body', z['V'], z['Q'], uv), mesh('Skin hand', z['V'], z['Q'][m], uv[m]), mesh('Skin clothes', z['D'], z['DT'])
+tag = '' if body == 'male' else ' ' + body
+ob, hand_only, cl = mesh('Skin body' + tag, z['V'], z['Q'], uv), mesh('Skin hand' + tag, z['V'], z['Q'][m], uv[m]), mesh('Skin clothes' + tag, z['D'], z['DT'])
+if len(ob.data.polygons) == len(T):                              # body without its eyes; the eyes are their own objects
+    bpy.data.objects.remove(ob)
+    me = bpy.data.meshes.get('Skin body' + tag); bpy.data.meshes.remove(me)
+B = (T != 4) & (T != 8)
+ob = mesh('Skin body' + tag, z['V'], z['Q'][B], uv[B])
+eyes = []
+for nm, t in (('eye', 4), ('eye cover', 8)):
+    for sd, sg in (('left', 1), ('right', -1)):
+        f = (T == t) & (z['V'][z['Q']].mean(1)[:, 0] * sg > 0)
+        ids, q = np.unique(z['Q'][f], return_inverse=True); mid = (z['V'][ids].min(0) + z['V'][ids].max(0)) / 2
+        e = mesh(f'Skin {nm} {sd}{tag}', z['V'][ids] - mid, q.reshape(-1, 4), uv[f]); e.location = mid
+        e.data.materials.clear(); e.data.materials.append(eye(t == 8)); e.parent = ob; eyes.append(e)
+        if t == 8 and 'shade' not in e.data.attributes:
+            Q = q.reshape(-1, 4); ed = np.sort(np.stack([Q, np.roll(Q, -1, 1)], 2).reshape(-1, 2), 1)
+            k, n = np.unique(ed, axis=0, return_counts=True); R = z['V'][ids][k[n == 1]]
+            R = np.concatenate([R[:, 0] * (1 - w) + R[:, 1] * w for w in (0, .25, .5, .75)]); P = z['V'][ids]
+            gap = R[None] - P[:, None]; far = np.linalg.norm(gap, axis=2); near = far.argmin(1); far = far.min(1)
+            above = np.clip(np.take_along_axis(gap[:, :, 2], near[:, None], 1)[:, 0] / np.maximum(far, 1e-5), 0, 1)
+            dark = np.exp(-(far / (.0014 + .0022 * above)) ** 1.3) * (.50 + .25 * above)
+            c = e.data.attributes.new('shade', 'FLOAT_COLOR', 'POINT')
+            c.data.foreach_set('color', np.concatenate([1 - dark[:, None] * [.85, 1., 1.], np.ones((len(P), 1))], 1).ravel())
+for o in sc.objects:
+    if o.type == 'MESH' and o not in (ob, hand_only, cl, *eyes): o.hide_set(True); o.hide_render = True
 if not ob.data.materials:
     for t in tiles: ob.data.materials.append(None)
-    ob.data.polygons.foreach_set('material_index', np.searchsorted(tiles, T))
+    ob.data.polygons.foreach_set('material_index', np.searchsorted(tiles, T[B]))
     hand_only.data.materials.append(None)
-    cm = bpy.data.materials.new('Skin cloth'); cm.use_nodes = True
+    cm = bpy.data.materials.get('Skin cloth') or bpy.data.materials.new('Skin cloth'); cm.use_nodes = True
     b = next(n for n in cm.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = (.03, .04, .06, 1); b.inputs['Roughness'].default_value = .8
     cl.data.materials.append(cm)
 for i, t in enumerate(tiles): ob.data.materials[i] = skin(t)
@@ -87,14 +130,27 @@ VIEWS = {'back': (hand + along * .02, -pn, .23), 'palm': (hand + along * .02, pn
          'crease': (hand - along * .02, pn, .11), 'wristfold': (wrist, pn, .08), 'pads': (hand + along * .075, pn, .07),
          'arm': ((wrist + elbow) / 2, -pn + Vector((0, -.4, 0)), .34), 'inner': ((wrist + elbow) / 2, pn + Vector((0, -.5, 0)), .34),
          'nails': (hand + along * .075, -pn, .07), 'shoulder': (sh + Vector((.03, 0, -.05)), Vector((.75, -.75, .15)), .36)}
+tall = float(z['V'][:, 2].max())
+BODY_VIEWS = {'full': (Vector((0, 0, tall * .5)), Vector((.35, -1, .05)), tall * 1.12), 'fullback': (Vector((0, 0, tall * .5)), Vector((-.35, 1, .05)), tall * 1.12),
+              'torso': (Vector((0, 0, tall * .74)), Vector((.4, -1, .05)), .62), 'torsoback': (Vector((0, 0, tall * .76)), Vector((-.3, 1, .05)), .62),
+              'knees': (Vector((0, 0, tall * .27)), Vector((.4, -1, .05)), .5), 'calves': (Vector((0, 0, tall * .2)), Vector((-.4, 1, .05)), .6),
+              'feet': (Vector((0, -.08, .04)), Vector((.4, -1, .9)), .45)}
+BODY_VIEWS.update({'knee': (Vector((.13 * tall / 1.8, 0, tall * .305)), Vector((.35, -1, .1)), .24), 'kneeback': (Vector((.13 * tall / 1.8, 0, tall * .305)), Vector((-.2, 1, .1)), .24),
+                   'foot': (Vector((.205 * tall / 1.8, -.04, .04)), Vector((.6, -1, .8)), .3), 'toes': (Vector((.222 * tall / 1.8, -.125, .02)), Vector((.1, -.8, 1)), .13),
+                   'sole': (Vector((.205 * tall / 1.8, -.02, 0)), Vector((.02, -.25, -1)), .34)})
+ey = z['V'][z['Q'][T == 8]].reshape(-1, 3); ey = Vector(ey[ey[:, 0] > 0].mean(0))                   # middle of the left eye
+hd = Vector((0, -.04, tall * .925))
+BODY_VIEWS.update({'face': (hd, Vector((0, -1, .03)), .32), 'face34': (hd, Vector((.7, -1, .05)), .32), 'side': (hd, Vector((1, -.02, .02)), .32),
+                   'eye': (ey, Vector((.1, -1, .03)), .055), 'mouth': (Vector((0, ey.y, ey.z - .066 * tall / 1.8)), Vector((.15, -1, .05)), .10)})
+VIEWS.update(BODY_VIEWS)
 
 
 def view(v):
     """Aim the camera and lights, and show the user's viewport through the same camera."""
     c, d, size = VIEWS[v]
-    solo = v != 'shoulder'
-    for o, hide in ((cl, solo), (ob, solo), (hand_only, not solo)): o.hide_render = hide; o.hide_set(hide)
-    d = d.normalized(); up = Vector((0, 0, 1)) if v in ('arm', 'inner', 'shoulder') else along
+    solo = v != 'shoulder' and v not in BODY_VIEWS
+    for o, hide in ((cl, solo), (ob, solo), (hand_only, not solo), *[(e, solo) for e in eyes]): o.hide_render = hide; o.hide_set(hide)
+    d = d.normalized(); up = Vector((0, 0, 1)) if v in ('arm', 'inner', 'shoulder') or v in BODY_VIEWS else along
     x = up.cross(d).normalized(); y = d.cross(x)
     cam.rotation_quaternion = Matrix((x, y, d)).transposed().to_quaternion(); cam.location = c + d * size * 85 / 36
     for l, pos, e, s in ((key, d * .6 - x * .9 + y * .8, 1.0, .35), (rim, d * -.2 + x * 1.1 + y * .3, .55, .3)):
@@ -110,3 +166,15 @@ def view(v):
 
 view(globals().get('VIEW', 'palm'))
 print('ready', [o.name for o in sc.objects])
+
+
+def shoot(names, folder, size=900):
+    """Save views exactly as the live viewport shows them."""
+    win = bpy.context.window; area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    region = next(r for r in area.regions if r.type == 'WINDOW'); area.spaces[0].overlay.show_overlays = False
+    r = win.scene.render; old = r.filepath, r.resolution_x, r.resolution_y, r.resolution_percentage
+    for v in names:
+        view(v); r.resolution_x = r.resolution_y = size; r.resolution_percentage = 100
+        bpy.context.view_layer.update(); r.filepath = folder + '/' + globals().get('BODY', 'male') + '_' + v + '.png'
+        with bpy.context.temp_override(window=win, area=area, region=region): bpy.ops.render.opengl(write_still=True, view_context=True)
+    r.filepath, r.resolution_x, r.resolution_y, r.resolution_percentage = old

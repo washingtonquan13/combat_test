@@ -69,10 +69,11 @@ def sheet(rig, uv, tile, S):
     # small separate pieces of the sheet are the nails
     key = np.unique(np.round(uv[faces].reshape(-1, 2), 5), axis=0, return_inverse=True)[1].reshape(-1, 4)
     n, lab = connected_components(coo_matrix((np.ones(key.size), (np.repeat(np.arange(len(key)), 4), key.ravel() + len(key))), shape=(len(key) + key.max() + 1,) * 2), directed=False)
-    nail = np.zeros(len(key), bool)
+    nail = np.zeros(len(key), np.int32)                          # 0 = skin, otherwise which nail
     for l in np.unique(lab[:len(key)]):
         mem = lab[:len(key)] == l
-        nail[mem] = np.ptp(rig.V[rig.Q[faces[mem]]].reshape(-1, 3), 0).max() < .03
+        if np.ptp(rig.V[rig.Q[faces[mem]]].reshape(-1, 3), 0).max() < .03:
+            nail[mem] = nail.max() + 1
     return tri, ba, np.array(C), np.repeat(nail, 2)
 
 
@@ -158,6 +159,118 @@ def hands(rig, at, P, N):
     return back, np.minimum(wrinkle, 1.6), knuckle, tip, along, loop, pad, valley
 
 
+def legs(rig, P, N, nail):
+    """Soles, toes, heels, kneecaps and the folds of the knee, ankle and toes. The body stands on z = 0, facing -y."""
+    z = np.zeros(len(P), np.float32)
+    g = {k: z.copy() for k in ('sole', 'knee', 'toes', 'heel', 'press', 'top', 'fold', 'dip')}
+    if P[:, 2].min() > .05:
+        return g
+    foot = 1 - step(P[:, 2], .075, .115)
+    wob = noise(P, .012, 500, 2)
+    g['sole'] = foot * step(-N[:, 2] + .12 * wob, -.05, .45) * (1 - step(P[:, 2] + .003 * wob, .012, .026))
+    for side, sg in (('Left', 1), ('Right', -1)):
+        mine = P[:, 0] * sg > 0
+        H = lambda b: rig.H[side + b]
+        fwd = unit((H('Toes') - H('Foot')) * (1, 1, 0))
+        q = (P - H('Toes')) @ fwd                                # metres in front of the ball of the foot
+        g['toes'][mine] = (foot * step(q, .012, .05))[mine]
+        heel = foot * (1 - step(np.linalg.norm(P - H('Foot') * (1, 1, 0) + fwd * .035, axis=1), .025, .060))
+        g['heel'][mine] = heel[mine]
+        ball = np.exp(-((q - .000) / .026) ** 2)
+        g['press'][mine] = (g['sole'] * np.clip(heel + ball + .8 * step(q, .030, .045), 0, 1))[mine]
+        g['top'][mine] = (foot * step(N[:, 2], .1, .6) * (1 - step(q, .0, .03)))[mine]
+        # kneecap: loose skin, creased across in short broken lines; behind it two faint folds
+        k = H('LowerLeg')
+        h = P[:, 2] - k[2]
+        front, side_ = step(-N[:, 1], .25, .8), np.abs(P[:, 0] - k[0])
+        cap = np.exp(-((h - .012) / .038) ** 2) * front * (1 - step(side_, .025, .055))
+        g['knee'][mine] = cap[mine]
+        m = np.where(mine & (np.abs(h) < .11))[0]
+        F = P[m] * np.array([.30, 1, 1], np.float32)
+        for size, seed, wd, a in ((.0072, 510, .060, .55), (.0105, 520, .045, .6)):
+            f = noise(F, size, seed, 2)
+            g['fold'][m] += a * cap[m] * np.exp(-(f / wd) ** 2) * step(noise(P[m], .012, seed + 5), -.6, .7)
+        hm = h[m] + .0022 * noise(P[m], .03, 530, 2) - .25 * side_[m] ** 2 / .05
+        for c, a in ((.004, .24), (-.013, .15)):
+            b = a * step(N[m, 1], .5, .9) * (1 - step(side_[m], .020, .040))
+            g['fold'][m] += b * np.exp(-((hm - c) / .0009) ** 2) * step(noise(P[m], .016, 535), -.9, .5)
+            g['dip'][m] = np.maximum(g['dip'][m], .6 * b * np.exp(-((hm - c) / .004) ** 2))
+        # front of the ankle
+        m = np.where(mine & (P[:, 2] < .16))[0]
+        s = (P[m] - H('Foot')) @ unit(np.array([0, -.6, -.8])) + .0016 * noise(P[m], .025, 540, 2)
+        for c, a in ((-.004, .30), (.006, .22)):
+            g['fold'][m] += a * np.exp(-((s - c) / .0006) ** 2) * step(-N[m, 1], .3, .8) * step(noise(P[m], .02, 545), -.8, .4)
+        # two sets of folds across each toe, behind its nail
+        for j in np.unique(nail[mine & (nail > 0)]):
+            c = P[mine & (nail == j)].mean(0)
+            big = np.ptp(P[nail == j], 0).max() > .016
+            near = np.where(mine & (nail == 0) & (np.linalg.norm(P - c, axis=1) < (.036 if big else .026)))[0]
+            s = -(P[near] - c) @ fwd + .0007 * noise(P[near], .006, 550 + j, 2)
+            across = np.abs((P[near] - c) @ np.cross(fwd, (0, 0, 1)))
+            w = step(N[near, 2], .0, .6) * (1 - step(across, .006 if not big else .009, .009 if not big else .015))
+            for at_ in ((.019,) if big else (.0115, .0205)):
+                for c0, a, wd in ((-.0030, .5, .00035), (-.0012, .9, .0005), (.0007, .8, .00045), (.0026, .5, .00035)):
+                    g['fold'][near] += .8 * a * w * np.exp(-((s - at_ - c0) / wd) ** 2) * step(noise(P[near], .004, 560 + j), -.9, .4)
+    # under the foot: folds across the arch, and the bend where the toes begin
+    long = np.abs(noise(P * np.array([.35, 1, 1], np.float32), .012, 570, 2))
+    g['fold'] += .5 * g['sole'] * np.exp(-(long / .05) ** 2) * step(noise(P, .02, 575), -.2, .8)
+    return g
+
+
+def head(rig, uv, at, P, N, male):
+    """Lips, lids, cheeks, nose, ears, beard area, neck folds. Landmarks come from the sheet, which is laid out alike on both bodies."""
+    g = {k: np.zeros(len(P), np.float32) for k in ('lip', 'rim', 'lid', 'under', 'nose', 'cheek', 'ear', 'chin', 'brow', 'beard', 'oily', 'fold', 'lipline', 'face', 'inside')}
+    T = np.floor(uv.mean(1)[:, 0]).astype(int)
+    F = rig.Q[T == 0]
+    flat = np.zeros((len(rig.V), 2)); flat[F.ravel()] = uv[T == 0].reshape(-1, 2) * (1, -1) + (0, 1)
+    own = np.unique(F)
+    spot = lambda x, y: rig.V[own[np.argmin(np.linalg.norm(flat[own] - (x, y), axis=1))]]
+    def border(faces):
+        e = np.sort(np.stack([faces, np.roll(faces, -1, 1)], 2).reshape(-1, 2), 1)
+        k, n = np.unique(e, axis=0, return_counts=True)
+        return k[n == 1]
+    # lips: count rings of quads outward from the mouth opening; the tight band of rings is the lip edge
+    b = np.unique(border(F)); b = b[(np.abs(flat[b, 0] - .5) < .14) & (np.abs(flat[b, 1] - .635) < .08)]
+    ring = np.full(len(rig.V), 20.); ring[b] = 0
+    for k in range(1, 20):
+        n = np.unique(F[(ring[F] == k - 1).any(1)]); ring[n[ring[n] == 20]] = k
+    r = at(ring)
+    g['lip'] = 1 - step(r + .45 * noise(P, .0018, 600, 2), 7.4, 12.4)
+    g['inside'] = 1 - step(r, .5, 3.5)
+    X = P * np.array([1, .30, .30], np.float32)                  # fine creases that run across the lip, top to bottom
+    g['lipline'] = g['lip'] * (np.exp(-(noise(X, .0021, 605, 2) / .16) ** 2) * step(noise(P, .006, 606), -1., .6) + .5 * np.exp(-(noise(X, .0011, 607) / .2) ** 2))
+    # lids: distance from the rim of the clear cover that fills each eye opening
+    rimE = border(rig.Q[T == 8])
+    R = np.concatenate([rig.V[rimE[:, 0]] * (1 - t) + rig.V[rimE[:, 1]] * t for t in np.linspace(0, 1, 5)])
+    d, i = cKDTree(R).query(P, 1, workers=4)
+    mid = np.stack([R[R[:, 0] * sg > 0].mean(0) for sg in (1, -1)])
+    up = P[:, 2] - np.where(P[:, 0] > 0, mid[0, 2], mid[1, 2])
+    g['rim'] = np.exp(-(d / .0016) ** 2)
+    g['lid'] = np.exp(-(d / .0075) ** 2)
+    g['under'] = np.exp(-((d - .006) / .006) ** 2) * step(-up, .002, .009)
+    ball = lambda c, size: np.exp(-(np.linalg.norm(P - c, axis=1) / size) ** 2)
+    tipn, mouth = spot(.5, .475), spot(.5, .64)
+    g['nose'] = np.clip(ball(tipn, .016) + .8 * sum(ball(spot(x, .505), .009) for x in (.45, .55)), 0, 1)
+    g['cheek'] = np.clip(sum(ball(spot(x, .50), .024) for x in (.335, .665)), 0, 1)
+    g['chin'] = ball(spot(.5, .755), .016)
+    g['brow'] = ball(spot(.5, .20), .045)
+    g['oily'] = np.clip(1.1 * g['nose'] + .8 * g['brow'] + .6 * ball(spot(.5, .40), .014) + .5 * g['chin'] + .5 * g['cheek'], 0, 1)
+    ear = np.abs(np.abs(flat[:, 0] - .5) - .36)
+    g['ear'] = at((1 - step(ear, .035, .055)) * step(flat[:, 1], .32, .36) * (1 - step(flat[:, 1], .52, .56)) * (flat[:, 0] > 0))
+    h, deep = P[:, 2] - mouth[2], P[:, 1] - mouth[1]
+    g['face'] = step(-N[:, 1], -.3, .4) * step(h, -.06, -.03)
+    if male:                                                     # cheek line climbs from beside the mouth to the sideburn; fades out under the jaw
+        wob = .004 * noise(P, .018, 620, 2)
+        top = .019 + .62 * np.maximum(deep - .030, 0)
+        g['beard'] = step(top - h + wob, .0, .016) * step(h + wob, -.085, -.050) * (1 - step(deep, .075, .100)) * (1 - g['lip']) * (1 - g['ear'])
+        g['beard'] *= 1 - .8 * g['nose']
+    # two soft rings round the neck
+    s = h - .28 * deep + .0025 * noise(P, .035, 630, 2)
+    for c0, a in ((-.075, .34), (-.094, .26)):
+        g['fold'] += a * np.exp(-((s - c0) / .0007) ** 2) * step(noise(P, .022, 635), -.8, .5) * step(-N[:, 1], -.1, .5)
+    return g
+
+
 def paint(body, tile, S, tone):
     rig = get(body)
     uv = np.load(OUT + '/uv.npy').astype(float)
@@ -169,6 +282,9 @@ def paint(body, tile, S, tone):
     P, N = at(V), unit(at(fixes.normals(rig.V, rig.Q)))
     print(f'[paint] {on.sum() / 1e6:.1f}M pixels', flush=True)
     back, wrinkle, knuckle, tip, along, loop, pad, valley = hands(rig, at, P, N)
+    nailid = isnail[tri[on]]
+    leg = legs(rig, P, N, nailid)
+    wrinkle, valley = wrinkle + leg['fold'], np.maximum(valley, leg['dip'])
     armed = np.zeros(len(rig.V))
     for i, b in enumerate(rig.bones):
         if any(k in b for k in ('UpperArm', 'LowerArm', 'Hand', 'Thumb', 'Index', 'Middle', 'Ring', 'Little')):
@@ -187,6 +303,12 @@ def paint(body, tile, S, tone):
         elbow = np.maximum(elbow, (1 - step(d, .025, .065)) * step(N @ np.array([0, 1., 0]), .2, .8))
         shoulder = np.maximum(shoulder, 1 - step(np.linalg.norm(P - rig.H[side + 'UpperArm'], axis=1), .05, .16))
 
+    face = head(rig, uv, at, P, N, body == 'male') if tile == 0 else None
+    if face:
+        wrinkle = wrinkle + face['fold']
+    sole, heel, press = leg['sole'], leg['heel'], leg['press']
+    palm, elbow, tip = np.maximum(palm, sole), np.maximum(elbow, .8 * leg['knee']), np.maximum(tip, .55 * leg['toes'])
+
     # ---- relief, in millimetres
     skin = P + np.stack([noise(P, .004, 5 + k) for k in range(3)], 1) * .00035
     e1, id1, _ = cells(P, .00125, 1, skin)                       # the fine diamond pattern
@@ -201,6 +323,14 @@ def paint(body, tile, S, tone):
     relief -= .065 * pit
     relief -= .30 * wrinkle * (1 - .45 * palm)
     relief += .05 * noise(P, .010, 21, 2) * (1 - palm)           # soft unevenness
+    if face:
+        _, _, d3 = cells(P, .0019, 640)                          # open pores, biggest on the nose and the cheeks beside it
+        wide = np.clip(1.1 * face['nose'] + .8 * face['cheek'] + .35 * face['brow'] + .4 * face['chin'], 0, 1) * (1 - face['lip'])
+        pores = np.exp(-(d3 / .16) ** 2) * wide * step(noise(P, .006, 641), -1.2, .8)
+        relief = relief * (1 - .75 * face['lip']) * (1 - .5 * face['rim']) - .055 * pores - .10 * face['lipline'] + .05 * noise(P, .0022, 642, 2) * face['lip']
+        _, _, d4 = cells(P, .0011, 645)                          # shaved beard: a dot of hair under each follicle
+        hairs = np.exp(-(d4 / .17) ** 2) * face['beard'] * step(noise(P, .009, 646, 2), -1.4, .6)
+        relief += .035 * hairs
     # palm skin: fine ridges that flow across it and ring the fingertips, plus a web of faint extra lines
     flow = .5 * noise(P, .055, 170) * .03 + P @ np.array([.55, .6, .58], np.float32)
     ridge = .6 * np.cos(2 * np.pi * flow / .00052) * (1 - pad) + 1.2 * np.cos(2 * np.pi * loop / .00052) * pad
@@ -217,7 +347,7 @@ def paint(body, tile, S, tone):
         a_ = unit(rig.H[side + 'IndexProximal'] - rig.H[side + 'LittleProximal']).astype(np.float32)
         w = .9 * lines(.0075, 4., f_, 190, .050) + .7 * lines(.0070, 3.5, unit(a_ + .5 * f_), 200, .050) + .5 * lines(.0036, 2.5, unit(a_ - .6 * f_), 210, .075)
         web[m] = np.minimum(w, 1.2)[m]
-    web *= palm * (1 - .75 * tip)
+    web *= palm * (1 - .75 * tip) * (1 - .35 * sole)
     relief -= .34 * valley * (1 - .6 * palm)
     relief -= .09 * web
     relief += .07 * noise(P, .0075, 187, 2) * palm               # soft padding between the lines
@@ -229,7 +359,7 @@ def paint(body, tile, S, tone):
         Q[m] -= ((P[m] @ ax) * .66)[:, None] * ax
     Q += np.stack([noise(P, .028, 40 + k, 2) for k in range(3)], 1) * .0045
     ev, _, _ = cells(P, .021, 6, Q)
-    where = step(noise(P, .05, 50, 2), -.5, .6) * np.maximum(hand * step(back, .25, .8) * (1 - tip) * (1 - knuckle), .75 * inner * step(along, -.22, -.05))
+    where = step(noise(P, .05, 50, 2), -.5, .6) * np.maximum(hand * step(back, .25, .8) * (1 - tip) * (1 - knuckle), .75 * inner * step(along, -.22, -.05) + .9 * leg['top'])
     vein = np.exp(-(ev / .085) ** 2) * where
     soft = np.exp(-(ev / .16) ** 2) * where
     relief += (.30 if body == 'male' else .10) * soft
@@ -240,7 +370,7 @@ def paint(body, tile, S, tone):
     brown += TONES[tone] * (.10 * knuckle + .12 * elbow)
     rng = np.random.default_rng(12)
     fk = rng.choice(len(P), int(on.sum() * (MM[tile] * 4096 / S) ** 2 / 19), False)                         # freckles and a few moles, denser where the sun lands
-    keep = rng.random(len(fk)) < np.clip(.15 + .55 * shoulder[fk] + .35 * step(back[fk], .1, .8) - 3 * palm[fk] - .5 * inner[fk], 0, 1) * step(noise(P[fk], .06, 66), -1, 1)
+    keep = rng.random(len(fk)) < np.clip(.15 + .55 * shoulder[fk] + .35 * step(back[fk], .1, .8) + (.35 * face['face'][fk] if face else 0) - (3 * face['lip'][fk] if face else 0) - 3 * palm[fk] - .5 * inner[fk], 0, 1) * step(noise(P[fk], .06, 66), -1, 1)
     fk = fk[keep]
     size, dark = rng.lognormal(np.log(.00062), .35, len(fk)), rng.uniform(.06, .30, len(fk))
     mole = rng.random(len(fk)) < .006
@@ -255,10 +385,23 @@ def paint(body, tile, S, tone):
     blood += .30 * knuckle + .22 * elbow + .10 * palm + .20 * tip + .06 * hand - .06 * inner
     pale = step(noise(P, .010, 88, 2), .3, 1.6) * palm           # pale mottling of a palm
     blood -= .26 * pale
+    blood += .22 * press - .14 * sole * (1 - press) + .10 * heel * (1 - sole)
+    brown += (.10 + .10 * TONES[tone]) * press * (.8 + .4 * noise(P, .012, 580, 2))     # thick skin yellows where it carries weight
     blood += .07 * web + .06 * valley * palm + .15 * palm * np.clip(noise(P, .026, 188, 2), -1, 1)
     blood += .08 * np.clip(wrinkle, 0, 1) * palm + .10 * pit
+    if face:
+        patch = 1 + .30 * noise(P, .009, 650, 3)
+        blood += patch * (.34 * face['nose'] + .30 * face['cheek'] + .34 * face['ear'] + .16 * face['chin'] + .12 * face['lid'] + .04 * face['under']) + .34 * face['rim']
+        blood -= .07 * face['brow']
+        brown += (.05 + .10 * TONES[tone]) * face['lid'] + (.06 + .10 * TONES[tone]) * face['under'] + .05 * pores
+        blood += .10 * pores + face['lip'] * (.47 + .10 * noise(P, .004, 651, 2) + .10 * np.clip(face['lipline'], 0, 1)) + .7 * face['inside']
+        brown += face['lip'] * (.16 - .30 * TONES[tone])
+        grey = .16 * face['beard'] * (1 + .25 * noise(P, .012, 652, 2)) + .50 * hairs
     # light lost per unit of each pigment, red / green / blue
     col = np.array([.80, .64, .495]) * np.exp(-np.outer(brown, [.42, .80, 1.25]) - np.outer(np.maximum(blood, .05), [.06, .58, .46]))
+    if face:
+        col *= 1 - np.outer(np.clip(grey, 0, .8), [1., .86, .74])
+        col *= 1 - np.outer(.16 * face['under'], [1., .75, .45])
     blue = (vein * .5 + soft * .5) * (.32 if body == 'male' else .20) / (1 + TONES[tone])
     col *= 1 - np.outer(blue, [1., .45, .25])
     col *= (1 - .10 * np.clip(wrinkle, 0, 1) * (1 - palm) - .06 * np.exp(-(e1 / .12) ** 2) * (1 - palm))[:, None]
@@ -266,11 +409,20 @@ def paint(body, tile, S, tone):
     col *= 1 - np.outer(np.clip(.27 * np.clip(wrinkle, 0, 1.2) * (.75 + .5 * noise(P, .006, 431, 2)) + .12 * valley + .22 * web, 0, .5) * palm, [.46, .72, .74])   # light does not reach the bottom of a crease
     shine = .59 - .02 * hand + .05 * noise(P, .02, 90, 2) + .05 * noise(P, .0016, 92) + .05 * np.exp(-(e1 / .16) ** 2) * (1 - palm) + .06 * pit + .03 * palm - .02 * tip + .07 * elbow + .05 * np.clip(wrinkle, 0, 1)
 
-    nail = isnail[tri[on]]
+    if face:
+        shine += -.10 * face['oily'] - .17 * face['lip'] - .16 * face['rim'] + .04 * hairs + .05 * pores
+    nail = nailid > 0
     print('[paint] nail share', round(float(nail.mean()), 4))
     if nail.any():                                               # smooth plate, pale half-moon at the root, whiter free edge
         near = np.full(nail.sum(), 9., np.float32); pos = np.zeros(nail.sum(), np.float32); Pn = P[nail]
-        for side in ('Left', 'Right'):
+        if tile == 3:                                            # toes have no bones: each nail lies along its foot
+            for j in np.unique(nailid[nail]):
+                m = nailid[nail] == j
+                side = 'Left' if Pn[m, 0].mean() > 0 else 'Right'
+                q = Pn[m] @ unit((rig.H[side + 'Toes'] - rig.H[side + 'Foot']) * (1, 1, 0))
+                lo, hi = np.percentile(q, [1, 99])
+                pos[m] = (q - lo) / (hi - lo)
+        for side in () if tile == 3 else ('Left', 'Right'):
             for finger in ('Thumb', 'Index', 'Middle', 'Ring', 'Little'):
                 b = [x for x in rig.bones if x.startswith(side + finger) and x not in rig.drive][-1]
                 ax, d = unit(rig.axis(b)), np.linalg.norm(Pn - rig.H[b] - unit(rig.axis(b)) * .014, axis=1)
@@ -279,7 +431,7 @@ def paint(body, tile, S, tone):
                 lo, hi = np.percentile(q[d[m] < .016], [1, 99]) if (d[m] < .016).any() else (0, 1)
                 near[m], pos[m] = d[m], (q - lo) / (hi - lo)
         root, edge = 1 - step(pos, .06, .25), step(pos, .91, .97)
-        base = col[~nail & (tip > .5)].mean(0)
+        base = col[~nail & (tip > (.3 if tile == 3 else .5))].mean(0)
         c = base * np.array([1.04, .98, 1.0]) * (1 + .03 * noise(Pn, .004, 160))[:, None]
         c = c + (np.array([.80, .66, .58]) - c) * (.20 * root + .42 * edge)[:, None]
         col[nail], relief[nail], shine[nail] = c, .004 * noise(Pn, .0015, 161), .24
