@@ -212,6 +212,8 @@ func _stills(opt: Dictionary) -> void:
 	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_soft_light(opt)
 	Look.bumps = opt.get("off", "") != "bumps"
+	Look.creases = float(opt.get("crease", "0.9"))
+	Look.bleed = float(opt.get("bleed", "0.18"))
 	DirAccess.make_dir_recursive_absolute(opt.stills)
 	for body: String in opt.get("only", "male,female").split(","):
 		var b := _body(body)
@@ -258,12 +260,13 @@ func _stills(opt: Dictionary) -> void:
 func _soft_light(opt: Dictionary) -> void:
 	var env: Environment = (_view.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
 	var paint := ProceduralSkyMaterial.new()
-	paint.sky_top_color = Color(0.5, 0.6, 0.75)
-	paint.sky_horizon_color = Color(0.75, 0.77, 0.8)
+	paint.sky_top_color = Color(0.60, 0.63, 0.68)
+	paint.sky_horizon_color = Color(0.76, 0.765, 0.77)
 	paint.ground_bottom_color = Color(0.16, 0.15, 0.14)
 	paint.ground_horizon_color = paint.sky_horizon_color   # no hard horizon line reflected across the eyes
 	paint.sky_curve = 0.6
 	paint.ground_curve = 0.6
+	paint.energy_multiplier = float(opt.get("sky", "0.5"))   # dims reflections too; the fill setting alone leaves shaded skin shining
 	env.sky = Sky.new()
 	env.sky.sky_material = paint
 	RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_HIGH)
@@ -271,7 +274,7 @@ func _soft_light(opt: Dictionary) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.ambient_light_energy = 0.4
+	env.ambient_light_energy = float(opt.get("fill", "0.5"))
 	env.tonemap_exposure = 0.85
 	var off: String = opt.get("off", "")                        # switch one effect off, to find where a flaw comes from
 	if off == "ao":
@@ -285,7 +288,10 @@ func _soft_light(opt: Dictionary) -> void:
 		sun.light_angular_distance = float(opt.get("sunsize", "0"))
 		sun.directional_shadow_max_distance = 6.0
 		if sun.shadow_enabled:
+			sun.rotation_degrees.y = float(opt.get("key", "66"))     # main light from the side: shows the shape of a face
 			sun.light_color = Color(1.0, 0.95, 0.88)
 			sun.shadow_blur = 3.0   # the size-based soft shadow (light_angular_distance) speckles shaded skin, so blur it plainly
 			sun.shadow_bias = float(opt.get("bias", "0.04"))
 			sun.shadow_normal_bias = float(opt.get("nbias", "1.2"))
+		else:
+			sun.light_specular = 0.15   # the second light has no shadow, so its shine would streak the shaded side of the nose

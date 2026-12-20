@@ -9,6 +9,8 @@ const SHEETS := {head = 0, torso = 1, arms = 2, legs = 3}
 const BALL_MM := {male = 12.92, female = 12.09}
 
 
+static var creases := 0.9       ## how much the crease shadow also blocks direct light and reflections; below 0 switches the sheet off
+static var bleed := 0.18        ## how far light spreads under the skin; too much melts the features
 static var bumps := true      ## off only to find where a flaw comes from
 
 
@@ -79,7 +81,11 @@ static func _skin(body: String, sheet: int, tone: String) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.subsurf_scatter_enabled = true
 	m.subsurf_scatter_skin_mode = true
-	m.subsurf_scatter_strength = 0.6
+	m.subsurf_scatter_strength = bleed
+	if sheet == 0 and creases >= 0.0:                                  # the sky must not shine into nostrils, lid folds and the lip line
+		m.ao_enabled = true
+		m.ao_texture = _sheet("%s_0_shade" % body, 1024)
+		m.ao_light_affect = creases
 	return m
 
 

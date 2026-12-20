@@ -38,6 +38,8 @@ for k, name in enumerate(('male', 'female')):
         d[m['idx']] = m['delta']
         layer(str(key), d, float(w))
     layer('SMOOTHING', z['smoothing'], 1)
+    face = np.load(f'{OUT}/{name}_face.npz', allow_pickle=False)
+    layer('FACE', face['face'], 1)
     s = float(z['scale'])
     ob.scale = (s, s, s)
     ob.location = (k * 1.6, 0, -float(z['floor']) * s)
@@ -50,7 +52,7 @@ for k, name in enumerate(('male', 'female')):
         got = orig + sum(b.value * (coords(b.data) - orig) for b in keys[1:])
         if want is None:
             got = got[z['keep']] * s + np.array((0, 0, -float(z['floor']) * s))
-            want = np.load(f'{OUT}/{name}.npz', allow_pickle=False)['V']
+            want = np.load(f'{OUT}/{name}.npz', allow_pickle=False)['V'] + face['move']
         print(f'[blend] {name} {label}: largest difference {abs(got - want).max() * 1000:.4f} mm')
         for b, v in zip(keys, kept):
             b.value = v

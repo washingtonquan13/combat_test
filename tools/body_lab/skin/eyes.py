@@ -2,13 +2,33 @@
 eyes.py parts SIZE -- the two pictures the Godot eye shader uses instead: the white alone, and one iris disc per colour. No pupil: the shader draws it."""
 import os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import distance_transform_edt
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'rig'))
 from build import get
 from paint import sheet, noise, step, unit, OUT
 IRIS = {'brown': ((.085, .032, .012), (.23, .10, .035)), 'hazel': ((.10, .065, .022), (.26, .15, .05)), 'blue': ((.06, .13, .20), (.22, .33, .40)), 'green': ((.06, .10, .05), (.24, .26, .12))}
 SIZE, PUPIL = 5.9, 1.9                                           # radii in millimetres
+
+
+def threads(S, seed=4):
+    """0..1 picture of fine branching blood vessels: each wanders in from the back of the ball, thins out and forks; densest toward the two corners."""
+    rng = np.random.default_rng(seed); Z = 2 * S; im = Image.new('L', (Z, Z)); d = ImageDraw.Draw(im)
+    def grow(p, way, wide, left):
+        bend = 0.
+        while left > 0:
+            far = np.hypot(*p)
+            if far < .36: return
+            bend = .8 * bend + rng.normal(0, .07); home = np.arctan2(-p[1], -p[0])
+            way += bend + .16 * np.sin(home - way); n = p + .012 * np.array([np.cos(way), np.sin(way)])
+            a, b = [tuple((q * [1, -1] + 1) * S) for q in (p, n)]
+            d.line([a, b], fill=int(255 * min(1, .35 + wide * .22)), width=max(1, round(wide * S / 512)))
+            if rng.random() < .075: grow(n, way + rng.choice([-1, 1]) * rng.uniform(.4, .9), wide * .65, left * rng.uniform(.4, .8))
+            p, wide, left = n, wide * .982, left - .012
+    for k in range(64):
+        t = rng.choice([0, np.pi]) + rng.normal(0, .55) if k < 46 else rng.uniform(0, 2 * np.pi)
+        grow(.88 * np.array([np.cos(t), np.sin(t)]), t + np.pi + rng.normal(0, .4), rng.uniform(.9, 2.4), rng.uniform(.30, .75))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(S / 700)).resize((S, S), Image.LANCZOS), float).ravel() / 255
 
 
 def whites(P, r, ring):
@@ -45,7 +65,8 @@ def parts(S):
     far = np.maximum(np.hypot(x, y), 1e-6); ring = np.stack([x, y], 1) / far[:, None]
     a = np.minimum(far, 1.15) * np.pi / 2; R = .0125
     P = R * np.stack([ring[:, 0] * np.sin(a), -np.cos(a), ring[:, 1] * np.sin(a)], 1)
-    save(whites(P, R * 1000 * a, ring).reshape(S, S, 3), 'eye_white')
+    side = step(far, .42, 1.); white = np.array([.70, .655, .60]) * (1 - np.outer(side, [.10, .26, .28]))
+    save((white * (1 - np.outer(threads(S), [.16, .62, .60]))).reshape(S, S, 3), 'eye_white')
     for c in IRIS: save(irises(ring, np.clip((far - .25) / .75, 0, 1.2), c).reshape(S, S, 3), 'eye_iris_' + c)
 
 

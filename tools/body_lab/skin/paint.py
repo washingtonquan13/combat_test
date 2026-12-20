@@ -285,9 +285,9 @@ def head(rig, uv, at, P, N, male):
     return g
 
 
-def open_sky(body, rig, uv, reach=.03, rays=40):
+def open_sky(body, rig, uv, reach=.03, rays=40, tag=''):
     """0..1 per point: how much light reaches it past the skin around it (0 deep in a nostril). Slow, so only for the head; kept on disk."""
-    path = f'{OUT}/{body}_open.npy'
+    path = f'{OUT}/{body}_open{tag}.npy'
     if os.path.exists(path): return np.load(path)
     T = np.floor(uv.mean(1)[:, 0]).astype(int)
     own, Q = np.unique(rig.Q[T == 0]), rig.Q[(T == 0) | (T == 7)]
@@ -296,6 +296,8 @@ def open_sky(body, rig, uv, reach=.03, rays=40):
     D = np.random.default_rng(5).normal(size=(rays, 3)); D = (D / np.linalg.norm(D, axis=1, keepdims=True)).astype(np.float32)
     for i in own:
         f = F[tree.query_ball_point(V[i], reach)]; f = f[(f != i).all(1)]
+        f = f[((V[f] - V[i]) @ N[i] > 1e-5).any(1)]                  # only what rises above the skin here can block
+        if not len(f): continue
         d = unit(N[i] * 1.01 + D).astype(np.float32); o = V[i] + N[i] * .0003
         a = V[f[:, 0]]; e1, e2, s = V[f[:, 1]] - a, V[f[:, 2]] - a, o - a
         h = np.cross(d[:, None], e2[None]); det = (h * e1).sum(2); det = np.where(np.abs(det) < 1e-14, 1e-14, det)
@@ -433,11 +435,11 @@ def paint(body, tile, S, tone):
     blood += .08 * np.clip(wrinkle, 0, 1) * palm + .10 * pit
     if face:
         patch = 1 + .30 * noise(P, .009, 650, 3)
-        blood += patch * (.50 * face['nose'] + .46 * face['cheek'] + .50 * face['ear'] + .16 * face['chin'] + .12 * face['lid'] + .04 * face['under']) + .34 * face['rim']
+        blood += patch * (.36 * face['nose'] + .30 * face['cheek'] + .50 * face['ear'] + .16 * face['chin'] + .12 * face['lid'] + .04 * face['under']) + .34 * face['rim']
         blood -= .07 * face['brow']
         brown += (.05 + .10 * TONES[tone]) * face['lid'] + (.06 + .10 * TONES[tone]) * face['under'] + .05 * pores
-        blood += .10 * pores + face['lip'] * (.82 + .10 * noise(P, .004, 651, 2) + .10 * np.clip(face['lipline'], 0, 1)) + .7 * face['inside']
-        brown += face['lip'] * (.24 - .30 * TONES[tone])
+        blood += .10 * pores + face['lip'] * (.68 + .10 * noise(P, .004, 651, 2) + .10 * np.clip(face['lipline'], 0, 1)) + .7 * face['inside']
+        brown += face['lip'] * (.10 - .16 * TONES[tone])
         grey = .21 * step(face['beard'], 0, .9) * (1 + .25 * noise(P, .012, 652, 2)) + .48 * hairs
     # light lost per unit of each pigment, red / green / blue
     col = np.array([.80, .64, .495]) * np.exp(-np.outer(brown, [.42, .80, 1.25]) - np.outer(np.maximum(blood, .05), [.06, .58, .46]))

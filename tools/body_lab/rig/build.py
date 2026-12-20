@@ -24,7 +24,10 @@ def saved(r, body, fixes):
 
 
 def get(body):
-    r = Rig(f'{HUMANS}/{body}_rig.npz', np.load(f'{HUMANS}/{body}.npz', allow_pickle=False))
+    base = dict(np.load(f'{HUMANS}/{body}.npz', allow_pickle=False)); face = f'{HUMANS}/{body}_face.npz'
+    if os.path.exists(face) and not os.environ.get('NO_FACE'):   # the face layer (base/face.py) sits on top; the base file stays as it is
+        base['V'] = base['V'] + np.load(face, allow_pickle=False)['move']
+    r = Rig(f'{HUMANS}/{body}_rig.npz', base)
     if not os.environ.get('RIG_PLAIN'):  # RIG_PLAIN=1 shows the source weights alone, for comparison
         r.move_pivots()
         near = lambda b, a, z: 1 - smooth01(np.linalg.norm(r.V - r.H[b], axis=1), a, z)

@@ -24,6 +24,6 @@ void fragment() {
 	float out_from_middle = abs(UV.x - 0.5) * (max(pixels, 0.0) + 1.0);
 	ALPHA = clamp(pixels * 0.5 + 0.5 - out_from_middle, 0.0, 1.0);
 	ALBEDO = mix(colour, light_colour, shade * shade * 0.8);
-	ROUGHNESS = 0.5;
-	SPECULAR = 0.25;
+	ROUGHNESS = 0.7;
+	SPECULAR = 0.08;
 }
