@@ -68,12 +68,12 @@ void fragment() {
 	vec2 round_way = d.xy / max(length(d.xy), 1e-5);
 	vec3 white = texture(white_picture, 0.5 + angle * round_way * vec2(1.0, -1.0)).rgb;
 	white *= mix(0.62, 1.0, smoothstep(0.2, 0.75, d.z));
-	white *= mix(vec3(1.0), vec3(1.0, 0.80, 0.75), smoothstep(0.35, 0.85, abs(d.x)));	// redder toward both corners
+	white *= mix(vec3(1.0), vec3(1.0, 0.72, 0.66), smoothstep(0.25, 0.85, abs(d.x)));	// redder toward both corners
 
 	float in_iris = 1.0 - smoothstep(iris_size * 0.94, iris_size * 1.07, off_axis);
 	ALBEDO = mix(white, iris, in_iris) * tint;
 	NORMAL = normalize(transpose(to_eye) * n);
-	ROUGHNESS = mix(0.16, 0.09, on_dome);
+	ROUGHNESS = mix(0.2, 0.15, on_dome);
 	SPECULAR = 0.5;
 	AO = dot(tint, vec3(0.3333));
 	AO_LIGHT_AFFECT = 0.5;

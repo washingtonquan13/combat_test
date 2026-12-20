@@ -276,7 +276,7 @@ def head(rig, uv, at, P, N, male):
     if male:                                                     # cheek line climbs from beside the mouth to the sideburn; fades out under the jaw
         wob = .004 * noise(P, .018, 620, 2)
         top = .019 + .62 * np.maximum(deep - .030, 0)
-        g['beard'] = step(top - h + wob, .0, .016) * step(h + wob, -.085, -.050) * (1 - step(deep, .075, .100)) * (1 - g['lip']) * (1 - g['ear'])
+        g['beard'] = step(top - h + 2.2 * wob, -.004, .034) * step(h + wob, -.085, -.050) * (1 - step(deep, .075, .100)) * (1 - g['lip']) * (1 - g['ear'])
         g['beard'] *= 1 - .8 * g['nose']
     # two soft rings round the neck
     s = h - .28 * deep + .0025 * noise(P, .035, 630, 2)
@@ -438,14 +438,20 @@ def paint(body, tile, S, tone):
         brown += (.05 + .10 * TONES[tone]) * face['lid'] + (.06 + .10 * TONES[tone]) * face['under'] + .05 * pores
         blood += .10 * pores + face['lip'] * (.82 + .10 * noise(P, .004, 651, 2) + .10 * np.clip(face['lipline'], 0, 1)) + .7 * face['inside']
         brown += face['lip'] * (.24 - .30 * TONES[tone])
-        grey = .27 * step(face['beard'], 0, .9) * (1 + .25 * noise(P, .012, 652, 2)) + .48 * hairs
+        grey = .21 * step(face['beard'], 0, .9) * (1 + .25 * noise(P, .012, 652, 2)) + .48 * hairs
     # light lost per unit of each pigment, red / green / blue
     col = np.array([.80, .64, .495]) * np.exp(-np.outer(brown, [.42, .80, 1.25]) - np.outer(np.maximum(blood, .05), [.06, .58, .46]))
+    col *= 1 - np.outer(np.clip(spot - .4, 0, .9), [.62, .42, .20])            # moles are dark brown, not orange
     if face:
         col *= 1 - np.outer(np.clip(grey, 0, .8), [1., .80, .62])
         col *= 1 - np.outer(.09 * face['under'], [1., .75, .45])
-        deep = 1 - step(at(open_sky(body, rig, uv)), .05, .62)          # little light gets into nostrils and the folds of the ear
+        deep = 1 - step(at(open_sky(body, rig, uv)), .22, .86)          # little light gets into nostrils and the folds of the ear
+        # the nostrils of this mesh are shallow cups whose back wall still sees the light, so the whole cup is named here by its place on the sheet
+        row, colm = np.nonzero(on); su, sv = (colm + .5) / S, 1 - (row + .5) / S
+        cup = np.hypot((np.abs(su - .5) - .0355) / .0125, (sv - .4835) / .0105)
+        deep = np.maximum(deep, 1 - step(cup, .55, 1.15))
         col *= 1 - np.outer(deep, [.72, .86, .88])
+        col *= 1 - .86 * (1 - step(cup, .60, 1.0))[:, None]         # and darker again, since light bleeding through the skin lifts it
     blue = (vein * .5 + soft * .5) * (.32 if body == 'male' else .20) / (1 + TONES[tone])
     col *= 1 - np.outer(blue, [1., .45, .25])
     col *= (1 - .10 * np.clip(wrinkle, 0, 1) * (1 - palm) - (.015 if face else .06) * np.exp(-(e1 / .12) ** 2) * (1 - palm))[:, None]
