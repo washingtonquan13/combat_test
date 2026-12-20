@@ -1,4 +1,4 @@
-"""make_glb.py male|female -- the finished rig as a .glb for Godot, plus the numbers its helper-bone script needs (.json).
+"""make_glb.py male|female [fine] -- the finished rig as a .glb for Godot, plus the numbers its helper-bone script needs (.json).
 Skeleton rest = Godot's humanoid T-pose turned to our own bone lengths; the mesh stays in the A-pose it was made in, and each
 bone's bind matrix takes care of the difference.  Axes: ours are Z up facing -Y, Godot's are Y up facing +Z."""
 import json, os, struct, sys
@@ -110,12 +110,32 @@ VF = rig.V + lids['fill']; NF = fixes.normals(VF, rig.Q)
 tile = np.floor(uv.mean(1)[:, 0]).astype(int); uv[:, :, 0] -= tile[:, None]
 hidden = (dress.cover(rig)[rig.Q] > .004).all(1)
 moves = [(D, fixes.normals(rig.V + D, rig.Q) - N0) for _, D in shapes]
+if 'fine' in sys.argv:                     # close-up version: every quad split in four, new points lifted onto the curve so outlines are round
+    Q = rig.Q; e = np.sort(np.stack([Q, np.roll(Q, -1, 1)], 2).reshape(-1, 2), 1)
+    E, inv, used = np.unique(e, axis=0, return_inverse=True, return_counts=True); inv = inv.reshape(-1, 4) + len(VF)
+    def up(X): return np.concatenate([X, X[E].mean(1), X[Q].mean(1)])
+    def lift(ids, share):                  # half the gap to the neighbours' tangent planes is exact on a circle
+        mid = VF[ids].mean(1)
+        return (((VF[ids] - mid[:, None]) * NF[ids]).sum(2, keepdims=True) * NF[ids]).mean(1) * share[:, None]
+    bend = (NF[E[:, 0]] * NF[E[:, 1]]).sum(1)
+    VF2 = up(VF)
+    VF2[len(VF):len(VF) + len(E)] += lift(E, .5 * (used == 2) * np.clip(bend / .5, 0, 1))
+    VF2[len(VF) + len(E):] += lift(Q, np.full(len(Q), .5))
+    mid = len(VF) + len(E) + np.arange(len(Q)); before = np.roll(inv, 1, 1)
+    Q2 = np.stack([Q, inv, np.repeat(mid[:, None], 4, 1), before], 2).reshape(-1, 4)
+    c = uv.mean(1, keepdims=True).repeat(4, 1); h = (uv + np.roll(uv, -1, 1)) / 2
+    uv = np.stack([uv, h, c, np.roll(h, 1, 1)], 2).reshape(-1, 4, 2)
+    tile4, hidden = np.repeat(tile, 4), np.repeat(hidden, 4)
+    n = up(NF); NF = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12); VF = VF2
+    skin_W, moves = up(rig.W), [(up(D), up(N)) for D, N in moves]
+else:
+    Q2, tile4, skin_W = rig.Q, tile, rig.W
 surf = []                                  # name, points, normals, weights, triangles, moves, sheet position, tint
 for k, name in ((0, 'head'), (1, 'torso'), (2, 'arms'), (3, 'legs'), (7, 'mouth')):
-    f = (tile == k) & ~hidden
-    key = np.concatenate([rig.Q[f].reshape(-1, 1), np.round(uv[f].reshape(-1, 2) * 2 ** 20)], 1).astype(np.int64)
+    f = (tile4 == k) & ~hidden
+    key = np.concatenate([Q2[f].reshape(-1, 1), np.round(uv[f].reshape(-1, 2) * 2 ** 20)], 1).astype(np.int64)
     u, q = np.unique(key, axis=0, return_inverse=True); i = u[:, 0]
-    surf.append((name, VF[i], NF[i], rig.W[i], tri(q.reshape(-1, 4)), [(D[i], N[i]) for D, N in moves], u[:, 1:] / 2 ** 20 * [1, -1] + [0, 1], None))
+    surf.append((name, VF[i], NF[i], skin_W[i], tri(q.reshape(-1, 4)), [(D[i], N[i]) for D, N in moves], u[:, 1:] / 2 ** 20 * [1, -1] + [0, 1], None))
 # eyes: the clear-cover mesh from lids.py drawn as the eye itself. Its sheet position is the direction on the ball (middle = straight
 # ahead, edge = 90 degrees), its normal points out from the ball's middle, its tint is the soft shadow of the lids
 for side, sg in (('left', 1), ('right', -1)):

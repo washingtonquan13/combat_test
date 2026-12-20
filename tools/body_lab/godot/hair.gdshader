@@ -1,0 +1,29 @@
+shader_type spatial;
+// Eyebrow and eyelash strands. Each ribbon turns to face the camera. A strand thinner than a pixel is drawn one pixel wide and faded instead, so it never flickers.
+render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+
+uniform vec3 colour : source_color = vec3(0.10, 0.06, 0.04);
+uniform vec3 light_colour : source_color = vec3(0.22, 0.14, 0.09);   // the palest strands
+uniform float strength : hint_range(0.0, 1.5) = 1.0;                  // thickness of every strand
+
+varying float pixels;   // true thickness in pixels
+varying float shade;
+
+void vertex() {
+	vec3 middle = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 along = normalize(MODELVIEW_NORMAL_MATRIX * TANGENT);
+	float pixel = -2.0 * middle.z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+	pixels = UV2.x * 0.001 * strength / pixel;
+	shade = UV2.y;
+	vec3 side = cross(along, normalize(-middle));
+	side = length(side) > 0.001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
+	POSITION = PROJECTION_MATRIX * vec4(middle + side * (UV.x - 0.5) * (pixels + 1.0) * pixel, 1.0);
+}
+
+void fragment() {
+	float out_from_middle = abs(UV.x - 0.5) * (max(pixels, 0.0) + 1.0);
+	ALPHA = clamp(pixels * 0.5 + 0.5 - out_from_middle, 0.0, 1.0);
+	ALBEDO = mix(colour, light_colour, shade * shade * 0.8);
+	ROUGHNESS = 0.5;
+	SPECULAR = 0.25;
+}

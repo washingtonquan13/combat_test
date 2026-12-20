@@ -210,11 +210,13 @@ func _feet(clip: String) -> void:
 func _stills(opt: Dictionary) -> void:
 	_view.size = Vector2i(1100, 1100)
 	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	_soft_light()
+	_soft_light(opt)
+	Look.bumps = opt.get("off", "") != "bumps"
 	DirAccess.make_dir_recursive_absolute(opt.stills)
 	for body: String in opt.get("only", "male,female").split(","):
 		var b := _body(body)
 		Look.dress(b.mesh, body, "light", opt.get("eye", "hazel" if body == "male" else "brown"))
+		Look.add_hair(b.skeleton, body, Color(0.17, 0.10, 0.062) if body == "male" else Color(0.15, 0.085, 0.055))
 		b.player.play("idle")
 		b.player.seek(0.0, true)
 		var skeleton: Skeleton3D = b.skeleton
@@ -253,26 +255,37 @@ func _stills(opt: Dictionary) -> void:
 
 
 ## A pale sky to light the skin softly and give the eyes something to reflect, with one warm main light.
-func _soft_light() -> void:
+func _soft_light(opt: Dictionary) -> void:
 	var env: Environment = (_view.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
 	var paint := ProceduralSkyMaterial.new()
 	paint.sky_top_color = Color(0.5, 0.6, 0.75)
 	paint.sky_horizon_color = Color(0.75, 0.77, 0.8)
 	paint.ground_bottom_color = Color(0.16, 0.15, 0.14)
-	paint.ground_horizon_color = Color(0.4, 0.39, 0.38)
+	paint.ground_horizon_color = paint.sky_horizon_color   # no hard horizon line reflected across the eyes
+	paint.sky_curve = 0.6
+	paint.ground_curve = 0.6
 	env.sky = Sky.new()
 	env.sky.sky_material = paint
+	RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_HIGH)
+	RenderingServer.directional_shadow_atlas_set_size(8192, false)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_energy = 0.4
 	env.tonemap_exposure = 0.85
+	var off: String = opt.get("off", "")                        # switch one effect off, to find where a flaw comes from
+	if off == "ao":
+		env.ssao_enabled = false
+	if off == "sss":
+		RenderingServer.sub_surface_scattering_set_quality(RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.15
 	for sun: DirectionalLight3D in _view.find_children("*", "DirectionalLight3D", true, false):
-		sun.light_angular_distance = 3.0
+		sun.light_angular_distance = float(opt.get("sunsize", "0"))
 		sun.directional_shadow_max_distance = 6.0
 		if sun.shadow_enabled:
 			sun.light_color = Color(1.0, 0.95, 0.88)
-			sun.shadow_bias = 0.02
-			sun.shadow_normal_bias = 0.4
+			sun.shadow_blur = 3.0   # the size-based soft shadow (light_angular_distance) speckles shaded skin, so blur it plainly
+			sun.shadow_bias = float(opt.get("bias", "0.04"))
+			sun.shadow_normal_bias = float(opt.get("nbias", "1.2"))
