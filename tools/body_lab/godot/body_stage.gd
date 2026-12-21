@@ -24,8 +24,12 @@ func _ready() -> void:
 		await _stills(opt)
 		get_tree().quit()
 		return
-	for b: String in ["male", "female"]:
-		_bodies.append(_body(b))
+	for b: String in opt.get("bodies", "male,female").split(","):   # e.g. --bodies=female_harpy
+		var one := _body(b)
+		if opt.has("dress"):
+			var kind := b.get_slice("_", 0)
+			Look.dress(one.mesh, kind, "light", "hazel" if kind == "male" else "brown")
+		_bodies.append(one)
 	if opt.has("check"):
 		for b in _bodies:
 			_check(b)
@@ -217,8 +221,9 @@ func _stills(opt: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(opt.stills)
 	for body: String in opt.get("only", "male,female").split(","):
 		var b := _body(body)
-		Look.dress(b.mesh, body, "light", opt.get("eye", "hazel" if body == "male" else "brown"))
-		Look.add_hair(b.skeleton, body, Color(0.17, 0.10, 0.062) if body == "male" else Color(0.15, 0.085, 0.055))
+		var kind := body.get_slice("_", 0)            # female_harpy dresses and wears the brows of the female
+		Look.dress(b.mesh, kind, "light", opt.get("eye", "hazel" if kind == "male" else "brown"))
+		Look.add_hair(b.skeleton, kind, Color(0.17, 0.10, 0.062) if kind == "male" else Color(0.15, 0.085, 0.055))
 		b.player.play("idle")
 		b.player.seek(0.0, true)
 		var skeleton: Skeleton3D = b.skeleton

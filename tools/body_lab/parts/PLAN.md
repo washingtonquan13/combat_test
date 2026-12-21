@@ -55,7 +55,12 @@ picker for the skin sheet, and the creature-amount slider for the fade.
 1. Part file + assembler; no parts = exact body; harpy matches the approved shape. (done)
 2. Bend test in the rig's own poses: seam, knee, hip and shoulder numbers; grey pictures. (done)
 3. Concept-B parts (arms, thighs, wings) and procedural sheets; Blender preview. (done)
-4. Godot: export a variant GLB of the assembled harpy and see it walk.
+4. Godot: export a variant GLB of the assembled harpy and see it walk. DONE 12-20: `godot/make_glb.py female harpy` writes
+   `female_harpy.glb` (162 bones; wing and feather bones rest as made, turned with their parent; shorts cut at 1.09 m and the
+   top's back panel dropped, as in live_harpy.py; tiles 10-13 as surfaces harpy_legs/feather/talon/wing). `body_look.dress`
+   sees the harpy_feather surface and uses her parts/sheets (feather = alpha scissor, both sides).
+   `body_stage --bodies=female_harpy --dress=1` films her dressed; `--stills --only=female_harpy` for stills.
+   Not exported yet: the scalp hair (Blender curves), so she is bald in Godot.
 5. Lab picker: switch parts live in the body lab.
 6. Colour fade only: the creature-amount mask and variant colour, no relief yet.
 7. Scale relief and claws: scale normals/height, glossy claw surface, SSS sheet.

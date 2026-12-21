@@ -2,6 +2,8 @@ extends RefCounted
 ## Puts the painted skin, the eyes and the lid edges on a body-lab body. The exported file names each surface after the sheet it uses.
 
 const SKIN := "res://reports/body_lab/skin/"
+const PARTS := "res://reports/body_lab/parts/sheets/"
+const HARPY := {harpy_legs = 10, harpy_talon = 12, harpy_wing = 13}
 const EYE := preload("res://tools/body_lab/godot/eye.gdshader")
 const HAIR := preload("res://tools/body_lab/godot/hair.gdshader")
 const SHADE := preload("res://tools/body_lab/godot/hair_shade.gdshader")
@@ -15,9 +17,18 @@ static var bumps := true      ## off only to find where a flaw comes from
 
 
 static func dress(mesh: MeshInstance3D, body: String, tone: String, eye_colour: String) -> void:
+	var harpy := false                  # a harpy file: torso, arms and legs take her own repainted sheets
+	for i in mesh.mesh.get_surface_count():
+		harpy = harpy or mesh.mesh.surface_get_material(i).resource_name == "harpy_feather"
 	for i in mesh.mesh.get_surface_count():
 		var part: String = mesh.mesh.surface_get_material(i).resource_name
-		if SHEETS.has(part):
+		if harpy and part in ["torso", "arms", "legs"]:
+			mesh.set_surface_override_material(i, _part("%s_%d_harpy" % [body, SHEETS[part]], 2048, 0.18))
+		elif HARPY.has(part):
+			mesh.set_surface_override_material(i, _part("harpy_%d" % HARPY[part], 2048, 0.1 if part == "harpy_wing" else 0.0))
+		elif part == "harpy_feather":
+			mesh.set_surface_override_material(i, _feather())
+		elif SHEETS.has(part):
 			mesh.set_surface_override_material(i, _skin(body, SHEETS[part], tone))
 		elif part.begins_with("eye_"):
 			mesh.set_surface_override_material(i, _eye(body, eye_colour))
@@ -63,8 +74,8 @@ static func eye_middle(mesh: MeshInstance3D) -> Vector3:
 	return Vector3.ZERO
 
 
-static func _sheet(file: String, largest: int, normal := false) -> ImageTexture:
-	var image := Image.load_from_file(ProjectSettings.globalize_path(SKIN + file + ".png"))
+static func _sheet(file: String, largest: int, normal := false, folder := SKIN) -> ImageTexture:
+	var image := Image.load_from_file(ProjectSettings.globalize_path(folder + file + ".png"))
 	if image.get_width() > largest:
 		image.resize(largest, largest, Image.INTERPOLATE_TRILINEAR)
 	image.generate_mipmaps(normal)
@@ -86,6 +97,35 @@ static func _skin(body: String, sheet: int, tone: String) -> StandardMaterial3D:
 		m.ao_enabled = true
 		m.ao_texture = _sheet("%s_0_shade" % body, 1024)
 		m.ao_light_affect = creases
+	return m
+
+
+## A harpy sheet set (colour, rough, normal) from parts/paint_parts.py; bleed 0 = no light under the surface (scales, claws).
+static func _part(sheet: String, size: int, scatter: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _sheet(sheet + "_colour", size, false, PARTS)
+	m.roughness_texture = _sheet(sheet + "_rough", size, false, PARTS)
+	m.normal_enabled = bumps
+	m.normal_texture = _sheet(sheet + "_normal", size, true, PARTS)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if scatter > 0.0:
+		m.subsurf_scatter_enabled = true
+		m.subsurf_scatter_skin_mode = true
+		m.subsurf_scatter_strength = scatter
+	return m
+
+
+## The feather cards: one atlas with the cut-out in its alpha, seen from both sides.
+static func _feather() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _sheet("harpy_11_feather", 4096, false, PARTS)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.7
+	m.metallic_specular = 0.25
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
 

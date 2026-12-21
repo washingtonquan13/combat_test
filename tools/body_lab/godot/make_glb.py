@@ -1,6 +1,8 @@
-"""make_glb.py male|female [fine] -- the finished rig as a .glb for Godot, plus the numbers its helper-bone script needs (.json).
+"""make_glb.py male|female [fine] [harpy] -- the finished rig as a .glb for Godot, plus the numbers its helper-bone script needs (.json).
 Skeleton rest = Godot's humanoid T-pose turned to our own bone lengths; the mesh stays in the A-pose it was made in, and each
-bone's bind matrix takes care of the difference.  Axes: ours are Z up facing -Y, Godot's are Y up facing +Z."""
+bone's bind matrix takes care of the difference.  "harpy": the female with the harpy parts grafted on (parts/assemble.py), written as
+female_harpy.glb; her extra wing and feather bones have no T-pose of their own, so they rest where they were made, turned as their parent is.
+Axes: ours are Z up facing -Y, Godot's are Y up facing +Z."""
 import json, os, struct, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -10,11 +12,19 @@ from build import get
 from skin import unit
 OUT = os.path.join(HERE, '..', '..', '..', 'reports', 'body_lab', 'godot')
 body = sys.argv[1]
+NAME = body + ('_harpy' if 'harpy' in sys.argv else '')
 rig = get(body)
+plain = rig                                # the cloth is always worked out on the plain body
+HARPY = 'harpy' in sys.argv
+if HARPY:
+    sys.path.insert(0, os.path.join(HERE, '..', 'parts'))
+    import assemble
+    from paint_parts import PARTSET
+    rig = assemble.get(body, PARTSET)
 C = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)          # ours -> Godot's
 prof = json.load(open(OUT + '/profile.json'))
 H = {b: C @ rig.H[b] for b in rig.bones}
-core = [b for b in rig.bones if b not in rig.drive]
+core = [b for b in rig.bones if b not in rig.drive and b in prof]
 kids = {b: [k for k in core if rig.parent[k] == b] for b in core}
 
 
@@ -76,15 +86,15 @@ for b in core:
     else:
         rest[b] = (H[b], tpose(b))
 for b in rig.bones:
-    if b in rig.drive:
+    if b in rig.drive or b not in prof:
         p = rig.parent[b]
         B[b] = B[p]
         rest[b] = (B[p].T @ (H[b] - H[p]), np.eye(3))
 
 # ---- what gets drawn: skin, eyes and lid edges, and the test clothes, each as its own surface
 shapes = [(n, D) for f in rig.fix for n, D in zip(f[3], f[4])]
-A = fixes.smoother(rig)[0]
-where = dress.cut(rig)
+A = fixes.smoother(plain)[0]
+where = dress.cut(plain)
 a, b_, t, ctri = where
 def top4(W):
     o = np.argsort(-W, 1)[:, :4]
@@ -99,16 +109,29 @@ def tnormals(V, F):
         np.add.at(N, F[:, k], n)
     return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
 N0 = fixes.normals(rig.V, rig.Q)
-LW = dress.loosen(rig, rig.W, A)           # the cloth follows the bones more evenly than the skin does
-CW = LW[a] * (1 - t) + LW[b_] * t
-CV = dress.shell(rig, rig.V, A, where)
+LW = dress.loosen(plain, plain.W, A)         # the cloth follows the bones more evenly than the skin does
+CW = np.zeros((len(a), len(rig.bones))); CW[:, :len(plain.bones)] = LW[a] * (1 - t) + LW[b_] * t
+CV = dress.shell(plain, plain.V, A, where)
 CN = tnormals(CV, ctri)
+BRIEFS_Z = 1.09                            # harpy: the shorts cut off above their waistband (the feather coat covers the hips), and the
+if HARPY:                                  # top's back panel taken out so the wing roots show -- as parts/live_harpy.py shows her
+    tn = np.cross(CV[ctri[:, 1]] - CV[ctri[:, 0]], CV[ctri[:, 2]] - CV[ctri[:, 0]])
+    tn /= np.linalg.norm(tn, axis=1, keepdims=True) + 1e-12
+    ctri = ctri[~((CV[ctri][:, :, 2].max(1) < BRIEFS_Z) | ((CV[ctri][:, :, 2].mean(1) > 1.0) & (tn[:, 1] > .2)))]
 # skin: one surface per painted sheet, points split where the sheet has a seam; the under-eye easing from lids.py goes on top of the base
 SKIN = os.path.join(HERE, '..', '..', '..', 'reports', 'body_lab', 'skin')
 uv, lids = np.load(SKIN + '/uv.npy').astype(float), np.load(f'{SKIN}/{body}_lids.npz')
-VF = rig.V + lids['fill']; NF = fixes.normals(VF, rig.Q)
+fill, cover = lids['fill'], dress.cover(plain)
+if HARPY:                                  # her own quads: the kept base quads with their skin UVs, then the parts on tiles 10-13
+    keepq = np.isin(np.arange(len(plain.V)), rig.keep)[plain.Q].all(1)
+    uv = np.concatenate([uv[keepq], rig.part_uv])
+    pad = lambda x: np.concatenate([x[rig.keep], np.zeros((len(rig.V) - rig.n_keep,) + x.shape[1:])])
+    fill, cover = pad(fill), pad(cover)
+    bare = (rig.V[:, 2] < BRIEFS_Z + .01) | (N0[:, 1] > .2)    # no cloth left over the hips, nor over the back
+    cover = np.where(bare, 0, cover)
+VF = rig.V + fill; NF = fixes.normals(VF, rig.Q)
 tile = np.floor(uv.mean(1)[:, 0]).astype(int); uv[:, :, 0] -= tile[:, None]
-hidden = (dress.cover(rig)[rig.Q] > .004).all(1)
+hidden = (cover[rig.Q] > .004).all(1)
 moves = [(D, fixes.normals(rig.V + D, rig.Q) - N0) for _, D in shapes]
 if 'fine' in sys.argv:                     # close-up version: every quad split in four, new points lifted onto the curve so outlines are round
     Q = rig.Q; e = np.sort(np.stack([Q, np.roll(Q, -1, 1)], 2).reshape(-1, 2), 1)
@@ -131,7 +154,10 @@ if 'fine' in sys.argv:                     # close-up version: every quad split 
 else:
     Q2, tile4, skin_W = rig.Q, tile, rig.W
 surf = []                                  # name, points, normals, weights, triangles, moves, sheet position, tint
-for k, name in ((0, 'head'), (1, 'torso'), (2, 'arms'), (3, 'legs'), (7, 'mouth')):
+SHEETS = ((0, 'head'), (1, 'torso'), (2, 'arms'), (3, 'legs'), (7, 'mouth'))
+if HARPY:
+    SHEETS += ((10, 'harpy_legs'), (11, 'harpy_feather'), (12, 'harpy_talon'), (13, 'harpy_wing'))
+for k, name in SHEETS:
     f = (tile4 == k) & ~hidden
     key = np.concatenate([Q2[f].reshape(-1, 1), np.round(uv[f].reshape(-1, 2) * 2 ** 20)], 1).astype(np.int64)
     u, q = np.unique(key, axis=0, return_inverse=True); i = u[:, 0]
@@ -154,7 +180,9 @@ for side, sg in (('left', 1), ('right', -1)):
                      np.stack([.5 + at * out[:, 0] / away, .5 - at * out[:, 2] / away], 1), lids[f'{side}_{part}_c'][:, :3]))
 clothM = []
 for n, D in shapes:
-    LD = dress.loosen(rig, D, A)
+    if HARPY:                              # her shapes back onto the plain body's points, where the cloth was worked out
+        Db = np.zeros_like(plain.V); Db[rig.keep] = D[:rig.n_keep]; D = Db
+    LD = dress.loosen(plain, D, A)
     d = LD[a] * (1 - t) + LD[b_] * t
     clothM.append((d, tnormals(CV + d, ctri) - CN))
 surf.append(('cloth', CV, CN, CW, ctri, clothM, CV[:, [0, 2]], None))
@@ -182,7 +210,7 @@ for name, V, N, W, F, M, at_uv, tint in surf:
     if tint is not None: at['COLOR_0'] = put(tint.astype(np.float32), 'VEC3', 5126, 34962)
     tg = [{'POSITION': put(f32(d), 'VEC3', 5126, 34962, True), 'NORMAL': put(f32(n), 'VEC3', 5126, 34962)} for d, n in M]
     prims.append({'attributes': at, 'indices': put(F.astype(np.uint32).ravel(), 'SCALAR', 5125, 34963), 'material': len(mats), 'targets': tg})
-    mats.append({'name': name, 'doubleSided': name == 'cloth', 'pbrMetallicRoughness': {'baseColorFactor': [.05, .07, .11, 1] if name == 'cloth' else [.6, .37, .29, 1], 'metallicFactor': 0, 'roughnessFactor': .62}})
+    mats.append({'name': name, 'doubleSided': name in ('cloth', 'harpy_feather'), 'pbrMetallicRoughness': {'baseColorFactor': [.05, .07, .11, 1] if name == 'cloth' else [.6, .37, .29, 1], 'metallicFactor': 0, 'roughnessFactor': .62}})
 ibm = []
 for b in rig.bones:
     M = np.eye(4); M[:3, :3] = B[b].T; M[:3, 3] = -B[b].T @ H[b]
@@ -199,7 +227,7 @@ g = {'asset': {'version': '2.0', 'generator': 'body_lab'}, 'scene': 0, 'scenes':
      'skins': [{'joints': list(range(len(rig.bones))), 'inverseBindMatrices': ibm}], 'materials': mats,
      'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}
 js = json.dumps(g).encode(); js += b' ' * (-len(js) % 4); blob += b'\0' * (-len(blob) % 4)
-with open(f'{OUT}/{body}.glb', 'wb') as f:
+with open(f'{OUT}/{NAME}.glb', 'wb') as f:
     f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(blob)))
     f.write(struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x004E4942) + blob)
 
@@ -220,7 +248,7 @@ for p in ('squat', 'strike'):
     P = poses.make(rig, p); Gs = rig.solve(P)
     chk[p] = {'bones': {b: [L((C @ Gs[b][0] @ C.T).T.ravel()), L(C @ Gs[b][1])] for b in rig.bones},
               'shapes': {n: float(v) for f in rig.fix for n, v in zip(f[3], fixes.amounts(f, P.get(f[0], np.eye(3)), rig.axis(f[0])))}}
-json.dump({'hips': float(H['Hips'][1]), 'width': float(fixes.WIDTH), 'helpers': helpers, 'fixes': fx, 'check': chk}, open(f'{OUT}/{body}.json', 'w'))
-print(body, len(rig.bones), 'bones', {s[0]: len(s[1]) for s in surf}, 'points', len(shapes), 'shapes', round(os.path.getsize(f'{OUT}/{body}.glb') / 1e6, 1), 'MB, lowest', round(low, 4))
+json.dump({'hips': float(H['Hips'][1]), 'width': float(fixes.WIDTH), 'helpers': helpers, 'fixes': fx, 'check': chk}, open(f'{OUT}/{NAME}.json', 'w'))
+print(body, len(rig.bones), 'bones', {s[0]: len(s[1]) for s in surf}, 'points', len(shapes), 'shapes', round(os.path.getsize(f'{OUT}/{NAME}.glb') / 1e6, 1), 'MB, lowest', round(low, 4))
 for b in ('LeftHand', 'LeftUpperArm', 'LeftIndexProximal', 'LeftThumbMetacarpal', 'LeftUpperLeg'):
     print(b, 'turn from T', round(np.degrees(np.arccos(np.clip((np.trace(B[b] @ tpose(b).T) - 1) / 2, -1, 1)))), np.round(B[b][:, 1], 2))
