@@ -136,9 +136,14 @@ def feathers(S=4096):
             t = 1 - (yy + .5) / H                                        # 0 root .. 1 tip
             u = (xx + .5) / W * 2 - 1                                    # -1 left edge .. 1 right edge (shaft at 0)
             long_ = W / H                                                 # card width / length in texels
-            if kind == 'flight':
-                wl = .95 * np.sqrt(np.clip(t / .08, 0, 1)) * np.clip((1 - t) / .18, 0, 1) ** .6
-                wr = .62 * np.sqrt(np.clip(t / .08, 0, 1)) * np.clip((1 - t) / .25, 0, 1) ** .7
+            prim = kind == 'flight' and x0 >= .25                        # flight cells 2-3: primaries, 0-1: secondaries
+            if prim:                                                     # narrow leading vane, broad trailing vane,
+                notch = 1 - .45 * step(t, .55, .68)                      # both cut in (emarginated) toward a slotted tip
+                wl = .95 * np.sqrt(np.clip(t / .06, 0, 1)) * np.clip((1 - t) / .30, 0, 1) ** .5 * (1 - .4 * step(t, .6, .75))
+                wr = .55 * np.sqrt(np.clip(t / .06, 0, 1)) * np.clip((1 - t) / .35, 0, 1) ** .6 * notch
+            elif kind == 'flight':                                       # broad, nearly even, rounded square tip
+                wl = .97 * np.sqrt(np.clip(t / .05, 0, 1)) * np.clip((1 - t) / .10, 0, 1) ** .35
+                wr = .80 * np.sqrt(np.clip(t / .05, 0, 1)) * np.clip((1 - t) / .12, 0, 1) ** .4
             else:
                 wl = wr = .95 * np.clip(t / .12, 0, 1) ** .6 * np.clip((1 - t) / .3, 0, 1) ** .55
             half = np.where(u < 0, wl, wr)
@@ -160,10 +165,19 @@ def feathers(S=4096):
             bars = .5 + .5 * np.sin(t * (9 if kind == 'flight' else 4) * np.pi + rng.uniform(0, 6) + .6 * a)
             col = BROWN * tone * (1 - (.28 if kind != 'body' else .2) * bars[..., None]) * (1 - (.07 if kind == 'flight' else .15) * line[..., None])
             col = col * (1 - .35 * step(t, .7, 1)[..., None])            # darker tips
-            col = col + (lin((190, 170, 150)) - col) * ((1 - step(t, 0, .3 if kind == 'body' else .08))[..., None] * .7)   # pale down
+            if kind == 'flight':                                         # flight feathers are the darkest brown
+                col = col * .62
+            elif kind == 'covert':                                       # coverts: a paler fringe at the tip and sides
+                col = col * (1 + .45 * (step(a, .55, .9) * step(t, .35, .7) + step(t, .78, .95) * .6))[..., None]
+            # shade toward the root: the part of each feather that lies under the next one is in its shadow
+            col = col * (.45 + .55 * step(t, .0, .45 if kind == 'flight' else .6))[..., None]
+            if kind == 'flight':                                         # eagle bands: broad dark bars, pale between
+                band = step(np.sin(t * (7 if prim else 5) * np.pi + rng.uniform(0, 6)), -.2, .5)
+                col = col * (1 - .35 * band[..., None] * step(t, .15, .3)[..., None])
+            col = col + (BROWN * .8 - col) * ((1 - step(t, 0, .3 if kind == 'body' else .08))[..., None] * .5)   # pale down
             col = col * (1 - .3 * step(a, .55, 1)[..., None] * (kind == 'flight'))
             shaft = np.exp(-(a / (.035 / max(long_ * 8, .4))) ** 2) * (t < .97)
-            col = col + ((lin((205, 185, 150)) if kind != 'flight' else BROWN * 1.25) * (1 - .5 * t[..., None]) - col) * shaft[..., None] * (.4 if kind == 'flight' else 1)
+            col = col + ((lin((205, 185, 150)) if kind != 'flight' else BROWN * 1.25) * (1 - .5 * t[..., None]) - col) * shaft[..., None] * (.4 if kind == 'flight' else .3)
             alpha = np.maximum(alpha, shaft * (t > .02))
             img[r0:r0 + H, c0:c0 + W, :3] = srgb(col)
             img[r0:r0 + H, c0:c0 + W, 3] = alpha

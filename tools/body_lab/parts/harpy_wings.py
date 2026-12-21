@@ -16,7 +16,7 @@ import cards
 from cards import unit, feather, KINDS, Builder
 SIDES = ((1, 'Left'), (-1, 'Right'))
 LIMB_TILE = 13
-CHAIN = np.array([(.065, .130, 1.32), (.150, .200, 1.58), (.235, .265, 1.76), (.380, .330, 1.40)])   # root, elbow, wrist peak, tip
+CHAIN = np.array([(.065, .130, 1.32), (.200, .225, 1.84), (.250, .270, 1.98), (.400, .330, 1.52)])   # root, elbow, wrist peak, tip
 
 
 def along(t):
@@ -37,6 +37,42 @@ def back_y(z):
     return np.interp(z, (.2, .5, .8, .95, 1.1, 1.3, 1.5), (.20, .19, .23, .25, .22, .21, .20))
 
 
+
+NT, NS, NP = 5, 9, 10
+
+
+def _aim(a, b, amount=1.):
+    """The shortest turn taking direction a to b, `amount` of the way."""
+    a, b = unit(np.asarray(a, float)), unit(np.asarray(b, float))
+    c = np.cross(a, b); sn = np.linalg.norm(c)
+    if sn < 1e-9:
+        return np.eye(3)
+    k = c / sn
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    ang = np.arctan2(sn, a @ b) * amount
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+
+def spread_pose(r, amount=1.):
+    """The open wing, for the assembled rig r: arm straight out to the side, secondaries hanging down behind it,
+    primaries fanning from straight down (innermost) to 15 degrees under the horizon (outermost).  Returns the pose
+    dict r.solve takes (bone -> turn relative to its parent, in rest world axes).  `amount` 0..1 opens part way."""
+    P = {}
+    for s, S in SIDES:
+        g = {}
+        for k, aim_to in enumerate(((.80, .25, .55), (.97, .15, .18), (.98, .10, -.05))):
+            b = f'{S}Wing{k + 1}'
+            g[b] = _aim(r.T[b] - r.H[b], np.array(aim_to) * (s, 1, 1), amount)
+            P[b] = (g[f'{S}Wing{k}'].T if k else np.eye(3)) @ g[b]
+        for code, n, parent in (('T', NT, 'Wing1'), ('S', NS, 'Wing2'), ('P', NP, 'Wing3')):
+            for i in range(n):
+                b = f'{S}Wing{code}{i}'
+                f = i / (n - 1)
+                a = np.radians({'T': -5, 'S': 2 + 12 * f, 'P': 18 + 44 * f ** 1.2}[code])
+                to = np.array((np.sin(a) * s, .3 if code != 'P' else .15, -np.cos(a)))
+                P[b] = g[f'{S}{parent}'].T @ _aim(r.T[b] - r.H[b], to, amount)
+    return P
+
 def make(body='female'):
     assert body == 'female'
     base = build.get(body)
@@ -52,19 +88,6 @@ def make(body='female'):
         def W(w):
             row = np.zeros(len(B.bones)); row[cols] = w
             return row
-
-        def card(t, tip, width, kind, layer, n_back=(0, 1, 0), lift=.04, curl=.05):
-            p, w = along(t)
-            p = p * m + np.array((0, .022 * layer, 0))
-            tip = np.array(tip) * m
-            tip[1] = max(tip[1], back_y(tip[2]) + .022 * layer + .09 * max(t - 1, 0))
-            d = tip - p
-            L = np.linalg.norm(d)
-            nb = np.array(n_back, float) + np.array((.45 * s, 0, 0))     # wing plane turned ~25 deg outward
-            n = unit(nb - (nb @ unit(d)) * unit(d))
-            cell = KINDS[kind][rng.integers(len(KINDS[kind]))]
-            V, Q, UV = feather(p, d / L, n, L, width, cell, rows=8 if kind == 'flight' else 5, lift=lift, curl=curl, cup=.06)
-            B.piece(V, Q, UV, W(w))
 
         # the wing limb: a fleshy tube along the chain that starts inside the back and swells out of the shoulder blade,
         # thick at the root and tapering to the tip, so the feathers grow from a limb and not from the air
@@ -104,26 +127,83 @@ def make(body='female'):
         B.piece(np.array(LV), np.array(LQ), np.array(LUV), np.array([np.pad(w, (0, nb_ - len(w))) for w in LW]))
         cols = [B.col(nm) for nm in names]
 
-        # layer 0: secondaries along root->peak, broad, overlapping, tips stepping down toward the back of the thighs
-        for i, t in enumerate(np.linspace(.3, 1.95, 10)):
-            p, _ = along(t)
-            x = p[0] + .02 + .05 * (t / 2)
-            card(t, (x, 0, .70 + .10 * (1 - t / 2)), .13, 'flight', 0)
-        # layer 1: primaries along peak->tip, a clean stepped fan out to the outer edge and down to the calves
-        for i, t in enumerate(np.linspace(2.0, 2.95, 8)):
-            p, _ = along(t)
-            f = (t - 2) / .95
-            card(t, (p[0] + .03 + .06 * f, 0, .36 + .24 * f), .12, 'flight', 1 + f)
-        # layers 2-5: coverts, four rows, each shorter and higher, standing off the wing for a thick rounded leading edge
-        for row, (n, L0, wd) in enumerate(((14, .36, .11), (13, .25, .10), (12, .16, .09), (11, .09, .08))):
-            for t in np.linspace(.2 + .08 * row, 2.9 - .15 * row, n):
-                p, _ = along(t)
-                drop = L0 * rng.uniform(.95, 1.05)
-                card(t, (p[0] + .02, 0, p[2] - drop), wd, 'covert', 2.5 + 1.2 * row, lift=.12 + .05 * row, curl=.1)
-        # scapulars: short body feathers over the wing roots on the shoulder blades
-        for t in np.linspace(0, .8, 8):
-            p, _ = along(t)
-            card(t, (p[0] - .03 + rng.normal() * .01, 0, p[2] - .13), .06, 'body', 8, lift=.12)
+        # ---- feathers, laid out like a real wing so it can open: every flight feather has its own bone at its root
+        # (tertials on Wing1, secondaries on Wing2, primaries on Wing3), so opening turns each feather about its own
+        # root and the feathers fan instead of stretching.  Coverts sit on top in rows; each covert's root rides the
+        # limb and its tip rides the flight feather under it.  Folded (the rest pose) is concept B.
+        nwp = unit(np.array((.45 * s, 1, 0)))
+        flights = []                                   # (t, bone column) of every flight feather, for the coverts
+
+        def put(p, tip, n, width, cell, rows, lift, curl, cup, Wv, flip):
+            d = tip - p
+            L = np.linalg.norm(d)
+            V, Q, UV = feather(p, d / L, n, L, width, cell, rows=rows, lift=lift, curl=curl, cup=cup)
+            side = unit(np.cross(n, d / L))
+            if (side[0] * s > 0) != flip:              # the narrow (leading) vane faces out along the wing
+                x0, cw = cell[0], cell[2]
+                UV = UV.copy(); UV[..., 0] = 2 * (cards.FEATHER_TILE + x0) + cw - UV[..., 0]
+            B.piece(V, Q, UV, Wv)
+
+        def stack_tip(tip, layer, t):
+            tip = np.array(tip, float) * m
+            tip[1] = max(tip[1], back_y(tip[2]) + .022 * layer + .03 * max(t - 1, 0))
+            return tip
+
+        def flight(code, k, t, tip, width, cellk, layer):
+            p, w = along(t); p = p * m
+            tip = stack_tip(tip, layer, t)
+            d = tip - p
+            n = unit(nwp - (nwp @ unit(d)) * unit(d))
+            p = p - n * rad(t) * .25                   # rooted on the underside of the limb, the coverts hide the roots
+            nm = f'{S}Wing{code}{k}'
+            parent = names[0 if code == 'T' else 1 if code == 'S' else 2]
+            B.add.append((nm, parent, p.copy(), tip.copy()))
+            c = B.col(nm)
+            row = np.zeros(len(B.bones)); row[c] = 1
+            put(p, tip, n, width, KINDS['flight'][cellk + rng.integers(2)], 9, .03, .07, .16, row, False)
+            flights.append((t, c))
+
+        for k, t in enumerate(np.linspace(2.02, 2.95, NP)):          # primaries: hand, tips stepping down to the calf
+            f = k / (NP - 1); p, _ = along(t)
+            flight('P', k, t, (p[0] + .02 + .06 * f, 0, .72 - .26 * f ** .8), .22 - .03 * f, 2, 1 + .3 * f)
+        for k, t in enumerate(np.linspace(1.02, 1.95, NS)):          # secondaries: forearm, tips at the hips
+            f = k / (NS - 1); p, _ = along(t)
+            flight('S', k, t, (p[0] + .02 + .03 * f, 0, .88 - .05 * f), .18, 0, 2 + .1 * f)
+        for k, t in enumerate(np.linspace(.40, .95, NT)):            # tertials: inner arm, over the secondaries' roots
+            f = k / (NT - 1); p, _ = along(t)
+            flight('T', k, t, (p[0] + .005, 0, 1.0 - .03 * f), .16, 0, 3 + .1 * f)
+        ft = np.array([a for a, _ in flights]); fc = [c for _, c in flights]
+
+        def covert(t, L, width, kind, layer, up, lift, follow=True):
+            p, w = along(t); p = p * m
+            tip = stack_tip((p[0] / m[0] + .01, 0, p[2] - L), layer, t)
+            d = tip - p
+            n = unit(nwp - (nwp @ unit(d)) * unit(d))
+            p = p + n * rad(t) * up
+            rows = 5
+            root = np.zeros(len(B.bones)); root[cols] = w
+            if follow:                                 # root on the limb, tip on the flight feather below
+                tip_row = np.zeros(len(B.bones)); tip_row[fc[int(np.argmin(np.abs(ft - t)))]] = 1
+                k = np.clip(np.repeat(np.arange(rows + 1) / rows, 3) / .6, 0, 1)[:, None]
+                Wv = root * (1 - k) + tip_row * k
+            else:
+                Wv = root
+            put(p, tip, n, width, KINDS[kind][rng.integers(len(KINDS[kind]))], rows, lift, .1, .1, Wv, False)
+
+        for t in np.linspace(.35, 1.95, 15):                          # greater coverts over tertials + secondaries
+            covert(t, .30 * rng.uniform(.95, 1.05), .11, 'covert', 4, .2, .08)
+        for t in np.linspace(2.0, 2.9, 9):                            # primary coverts over the hand
+            covert(t, .24 * rng.uniform(.95, 1.05), .09, 'covert', 4, .2, .08)
+        for t in np.linspace(.3, 2.75, 17):                           # median coverts
+            covert(t, .16 * rng.uniform(.9, 1.1), .085, 'covert', 5, .45, .12)
+        for t in np.linspace(.2, 2.8, 23):                            # lesser coverts, small and soft
+            covert(t, .09 * rng.uniform(.85, 1.15), .06, 'body', 6, .65, .16)
+        for t in np.linspace(.1, 2.9, 27):                            # marginal coverts along the leading edge
+            covert(t, .05 * rng.uniform(.8, 1.2), .04, 'body', 7, .85, .2)
+        for t in (2.0, 2.06, 2.12):                                   # alula: the thumb feathers at the wrist
+            covert(t, .14, .045, 'covert', 7.5, .7, .05)
+        for t in np.linspace(0, .8, 8):                               # scapulars over the wing roots
+            covert(t, .13, .06, 'body', 8, .9, .12)
     # short body feathers spilling from the wing roots onto the shoulder blades and down beside the spine, thinning out
     Nq = cards.quad_normals(base.V, base.Q)
     Cq = base.V[base.Q].mean(1)

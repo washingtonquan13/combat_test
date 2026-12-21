@@ -6,7 +6,7 @@ import bpy, numpy as np
 from math import radians
 PARTS = r'C:\Godot Projects\combat_test\reports\body_lab\parts'
 SHEETS = PARTS + r'\sheets'
-z = np.load(PARTS + r'\female_harpy_mesh.npz')
+z = np.load(PARTS + '\\' + globals().get('MESH', 'female_harpy_mesh') + '.npz')   # MESH: e.g. 'female_harpy_mesh_spread'
 skin_sc = bpy.data.scenes['Skin']
 sc = bpy.data.scenes.get('Harpy') or bpy.data.scenes.new('Harpy')
 bpy.context.window.scene = sc
@@ -139,7 +139,7 @@ if not cam:
     cam = bpy.data.objects.new('Harpy camera', bpy.data.cameras.new('Harpy camera')); sc.collection.objects.link(cam)
 cam.data.lens = 85
 view = globals().get('VIEW', 'front')
-d = 6.2
+d = globals().get('DIST', 6.2)
 pos = {'front': ((0, -d, .95), (90, 0, 0)), 'side': ((d, 0, .95), (90, 0, 90)), 'back': ((0, d, .95), (90, 0, 180)),
        'three': ((d * .6, -d * .8, 1.0), (88, 0, 36.87))}[view]
 cam.location = pos[0]; cam.rotation_euler = [radians(a) for a in pos[1]]
