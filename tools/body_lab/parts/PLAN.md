@@ -34,7 +34,7 @@ Target: `reports/body_lab/parts/concepts/harpy_concept_b.webp`. Parts, applied i
 - `harpy_legs` — the raptor leg (above). UVs by `cards.box_uv` in tile 10 at 4096 (one chart per face group).
 - `harpy_arms` — curved talon cones on the last finger bones (tile 12, claw flag) and forearm body-feather cards.
 - `harpy_thighs` — body-feather cards from the hip to the knee.
-- `harpy_wings` — Wing1–3 bones per side under UpperChest; secondaries, primaries, coverts, scapulars as cards.
+- `harpy_wings` — Wing1–3 bones per side under UpperChest; a skinned wing limb (tile 13: back skin fading into small feathers) that starts inside the back and swells out of the shoulder blade, blended from UpperChest to Wing1; secondaries, primaries, coverts, scapulars as cards on the limb; a short body-feather fringe at each root.
 A part may have no ring: it drops nothing and keeps its own weights (`assemble.py`). Feather cards come from
 `cards.py`: every card samples one cell of the shared feather atlas, tile 11 (flight, covert and body cells).
 

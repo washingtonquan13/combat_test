@@ -101,6 +101,28 @@ def talons(r, S=1024):
     save_sheet('harpy_12', on, P, col, np.full(len(P), .2, np.float32), np.zeros(len(P), np.float32), S)
 
 
+def wing_limb(r, S=2048):
+    """Tile 13, the wing limbs: the back's own skin where they leave the shoulder blades, then small brown feathers."""
+    from harpy_wings import CHAIN
+    m = r.part_quads
+    uv = np.zeros((len(r.Q), 4, 2)); uv[m] = r.part_uv
+    keep = np.where(m)[0]
+    keep = keep[np.floor(uv[keep].mean(1)[:, 0]).astype(int) == 13]
+    tri, on, at = texels(r.V, r.Q[keep], uv[keep], 13, S)
+    P = at(r.V)
+    sk = np.asarray(Image.open(f'{REPORTS}/skin/female_1_colour_light.png').convert('RGB'))[::8, ::8].reshape(-1, 3)
+    sk = sk[sk.sum(1) > 60]
+    skin = lin(np.median(sk, 0))
+    root = CHAIN[0] * np.stack([np.sign(P[:, 0]), np.ones(len(P)), np.ones(len(P))], 1)
+    dist = np.linalg.norm(P - root, axis=1)
+    fe = step(dist + .008 * noise(P, .02, 41), .03, .10)
+    r1, g1, t1 = scales(P, .007, 42, P * (1, 1, 1.8), .3)
+    tone = (1 + .15 * t1[:, None]) * (1 - .35 * g1[:, None]) * (1 + .08 * noise(P, .02, 43)[:, None])
+    col = skin * (1 - fe[:, None]) + BROWN * .8 * tone * fe[:, None]
+    rough = .5 + .2 * fe
+    save_sheet('harpy_13', on, P, col, rough, r1 * fe, S)
+
+
 def feathers(S=4096):
     """The feather sheet, painted flat: each cell is one feather, root at the bottom of the cell (v=0), tip at the top."""
     from cards import KINDS
@@ -200,10 +222,11 @@ def base_sheets(S=4096):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    what = sys.argv[1:] or ['legs', 'talons', 'feathers', 'base']
-    if {'legs', 'talons'} & set(what):
+    what = sys.argv[1:] or ['legs', 'talons', 'wing', 'feathers', 'base']
+    if {'legs', 'talons', 'wing'} & set(what):
         r = assemble.get('female', PARTSET)
     if 'legs' in what: legs(r, 4096)
     if 'talons' in what: talons(r)
+    if 'wing' in what: wing_limb(r)
     if 'feathers' in what: feathers()
     if 'base' in what: base_sheets()

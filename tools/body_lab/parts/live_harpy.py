@@ -59,7 +59,8 @@ tiles = list(np.unique(Tk))
 mats = {0: bpy.data.materials['skin_female_0'], 1: bpy.data.materials['skin_female_1'], 7: bpy.data.materials['skin_female_7'],
         2: material('harpy_skin_2', 'female_2_harpy', sss=1), 3: material('harpy_skin_3', 'female_3_harpy', sss=1),
         10: material('harpy_legs_10', 'harpy_10', spec=.5), 11: material('harpy_feather_11', 'harpy_11', alpha=True),
-        12: material('harpy_talon_12', 'harpy_12', spec=.6)}
+        12: material('harpy_talon_12', 'harpy_12', spec=.6),
+        13: material('harpy_wing_13', 'harpy_13', sss=.5)}
 for t in tiles: me.materials.append(mats[t])
 me.polygons.foreach_set('material_index', np.searchsorted(tiles, Tk))
 me.update()
@@ -80,7 +81,10 @@ if BRIEFS:
         br = src.copy(); br.name = 'Harpy briefs'
         import bmesh as _bm
         b = _bm.new(); b.from_mesh(br)
-        _bm.ops.delete(b, geom=[f for f in b.faces if max(v.co.z for v in f.verts) < BRIEFS_Z], context='FACES')
+        # briefs: drop the shorts' legs; open back: drop the top's back panel so the wing roots show
+        cut = [f for f in b.faces if max(v.co.z for v in f.verts) < BRIEFS_Z or
+               (f.calc_center_median().z > 1.0 and f.normal.y > .2)]
+        _bm.ops.delete(b, geom=cut, context='FACES')
         b.to_mesh(br); b.free(); cl.data = br
 elif cl.data is not src:
     cl.data = src
