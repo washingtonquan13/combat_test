@@ -204,14 +204,15 @@ def feathers(S=4096):
     print('[paint_parts] feather sheet')
 
 
-def base_sheets(S=4096):
+def base_sheets(S=4096, tiles=(1, 2, 3)):
+    from harpy_thighs import waist_edge
     """Harpy versions of the female arm and leg sheets: the human paint, recoloured where concept B is not human."""
     base = build.get('female')
     uv = np.load(f'{REPORTS}/skin/uv.npy').astype(float)
     hand_b = [i for i, b in enumerate(base.bones) if any(k in b for k in ('Hand', 'Thumb', 'Index', 'Middle', 'Ring', 'Little'))]
     fore_b = [i for i, b in enumerate(base.bones) if 'LowerArm' in b]
     thigh_b = [i for i, b in enumerate(base.bones) if 'UpperLeg' in b or 'LowerLeg' in b]
-    for tile in (2, 3):
+    for tile in tiles:
         tri, on, at = texels(base.V, base.Q, uv, tile, S)
         P = at(base.V)
         src = lambda n: np.asarray(Image.open(f'{REPORTS}/skin/female_{tile}_{n}.png').convert('RGB'))
@@ -289,8 +290,12 @@ def base_sheets(S=4096):
             col = col * (1 - .1 * pl[:, None] * hand[:, None]) * (1 - .7 * edge[:, None] * hand[:, None])
             rough = rough - .12 * pl * hand
             col = col * (1 - .35 * (hand * (1 - step(tt + .02 * noise(P, .008, 26), 1.0, 1.12)))[:, None])   # scales darken into the feathers at the wrist
+        elif tile == 1:
+            # no bottoms: the hips, seat and crotch under the feather coat are brown down, ragged at the waist
+            down = step(waist_edge(P) - .01 - P[:, 2] + .015 * noise(P, .02, 33), 0, .03) * step(.24 - np.abs(P[:, 0]), 0, .03)
+            col = col * (1 - down[:, None]) + BROWN * .6 * (1 + .1 * noise(P, .01, 34)[:, None]) * down[:, None]
         else:
-            thigh = at(base.W[:, thigh_b].sum(1)) * step(.82 - P[:, 2] + .02 * noise(P, .02, 31), 0, .03)
+            thigh = at(base.W[:, thigh_b].sum(1)) * step(1.075 - P[:, 2] + .02 * noise(P, .02, 31), 0, .03)
             col = col * (1 - thigh[:, None]) + BROWN * .7 * (1 + .1 * noise(P, .01, 32)[:, None]) * thigh[:, None]
         # keep the human normal map, add the scale relief on top
         save_sheet(f'female_{tile}_harpy', on, P, col, rough, relief, S)
@@ -300,7 +305,7 @@ def base_sheets(S=4096):
             n0 /= np.linalg.norm(n0, axis=2, keepdims=True) + 1e-6
             Image.fromarray((np.clip(n0 * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/female_2_harpy_normal.png', compress_level=1)
         else:
-            Image.fromarray(src('normal')).save(f'{OUT}/female_3_harpy_normal.png', compress_level=1)
+            Image.fromarray(src('normal')).save(f'{OUT}/female_{tile}_harpy_normal.png', compress_level=1)
         del tri, on, P, col, rough, relief
 
 
@@ -313,4 +318,6 @@ if __name__ == '__main__':
     if 'talons' in what: talons(r)
     if 'wing' in what: wing_limb(r)
     if 'feathers' in what: feathers()
-    if 'base' in what: base_sheets()
+    if "base" in what: base_sheets()
+    for w in what:
+        if w.startswith("base:"): base_sheets(tiles=tuple(int(t) for t in w[5:].split(",")))

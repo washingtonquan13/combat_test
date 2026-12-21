@@ -56,7 +56,7 @@ me.polygons.foreach_set('use_smooth', [True] * len(Q))
 me.uv_layers.new(name='uv').data.foreach_set('uv', uv.reshape(-1))
 ob = bpy.data.objects.new('Harpy body', me); sc.collection.objects.link(ob)
 tiles = list(np.unique(Tk))
-mats = {0: bpy.data.materials['skin_female_0'], 1: bpy.data.materials['skin_female_1'], 7: bpy.data.materials['skin_female_7'],
+mats = {0: bpy.data.materials['skin_female_0'], 1: material('harpy_skin_1', 'female_1_harpy', sss=1), 7: bpy.data.materials['skin_female_7'],
         2: material('harpy_skin_2', 'female_2_harpy', sss=1), 3: material('harpy_skin_3', 'female_3_harpy', sss=1),
         10: material('harpy_legs_10', 'harpy_10', spec=.5), 11: material('harpy_feather_11', 'harpy_11', alpha=True),
         12: material('harpy_talon_12', 'harpy_12', spec=.6),
@@ -73,15 +73,15 @@ cl = bpy.data.objects.get('Harpy clothes')                      # its own object
 if not cl:
     cl = bpy.data.objects.new('Harpy clothes', bpy.data.objects['Skin clothes female'].data); sc.collection.objects.link(cl)
 cl.hide_render = False; cl.hide_set(False)
-BRIEFS_Z = globals().get('BRIEFS_Z', .80)
-BRIEFS = globals().get('BRIEFS', False)                          # cut the shorts' legs off (own mesh copy) so the thigh feathers show
+BRIEFS_Z = globals().get('BRIEFS_Z', 1.09)                     # 1.09: above the shorts' waistband, so the bottoms go and the feather coat shows
+BRIEFS = globals().get('BRIEFS', False)                          # cut the shorts off below BRIEFS_Z (own mesh copy) so the feathers show
 src = bpy.data.objects['Skin clothes female'].data
 if BRIEFS:
     if cl.data is src or cl.data.name != 'Harpy briefs':
         br = src.copy(); br.name = 'Harpy briefs'
         import bmesh as _bm
         b = _bm.new(); b.from_mesh(br)
-        # briefs: drop the shorts' legs; open back: drop the top's back panel so the wing roots show
+        # drop the shorts below BRIEFS_Z; open back: drop the top's back panel so the wing roots show
         cut = [f for f in b.faces if max(v.co.z for v in f.verts) < BRIEFS_Z or
                (f.calc_center_median().z > 1.0 and f.normal.y > .2)]
         _bm.ops.delete(b, geom=cut, context='FACES')
