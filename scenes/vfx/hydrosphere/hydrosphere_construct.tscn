@@ -10,7 +10,7 @@
 [ext_resource type="Resource" path="res://data/abilities/hydrosphere/water_pulse.tres" id="8_water"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_globe"]
-radius = 1.1
+radius = 0.8
 
 [node name="Hydrosphere" type="StaticBody3D"]
 script = ExtResource("1_construct")
@@ -21,7 +21,7 @@ interactions = Array[ExtResource("2_option")]([ExtResource("3_examine")])
 see_through = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
 shape = SubResource("SphereShape3D_globe")
 
 [node name="Breakable" type="Node3D" parent="."]

@@ -65,7 +65,8 @@ uniform float water_metallic : hint_range(0.0, 1.0) = 0.0;
 // Drip rings: share of the drip_cell_m squares holding a drip, which
 // lands twice round the loop, its ring growing to drip_radius_m as it
 // fades (the old puddle's 0.45 m, 5 cm wide).
-uniform float drips : hint_range(0.0, 1.0) = 0.25;
+// 0 by default: rings with nothing dripping read as phantom splashes (12-20).
+uniform float drips : hint_range(0.0, 1.0) = 0.0;
 uniform float drip_cell_m = 1.1;
 uniform float drip_radius_m = 0.45;
 uniform float drip_strength = 1.0;

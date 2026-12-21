@@ -178,7 +178,7 @@ A `Breakable` is a child Node3D of a prop, such as a crate or a barrel. It makes
   - `absorbs` (elements): a hit of that element does it no harm (`take_damage` is skipped while it lands). The Hydrosphere absorbs WATER.
   - `element_hit(element, by)` is emitted after the hit, if the prop is still standing. Only a unit's cast emits it: what `AbilityRunner.run_at` does (a blast, a wave) does not, so two props cannot set each other off forever.
   - `leaves_debris` (default true): false for things that leave no rubble (the Hydrosphere's water collapses instead).
-- **Summoned objects (2026-12-18):** `SummonObjectEffect` (abilities.md) places a prop scene with a Breakable as a cast's result: anyone can target and break it, it has no turn and no commands. First one: the Hydrosphere (`scenes/vfx/hydrosphere/hydrosphere_construct.tscn`, `HydrosphereConstruct`): 15 HP, DR 0, Diffuse (B380), a 1.1 m sphere hovering 1.45 m up. Not saved.
+- **Summoned objects (2026-12-18):** `SummonObjectEffect` (abilities.md) places a prop scene with a Breakable as a cast's result: anyone can target and break it, it has no turn and no commands. First one: the Hydrosphere (`scenes/vfx/hydrosphere/hydrosphere_construct.tscn`, `HydrosphereConstruct`): 15 HP, DR 0, Diffuse (B380), a 0.8 m sphere hovering 1.75 m up. Not saved.
 - **Signals out:** `damaged(amount)`, `broken` and `element_hit(element, by)`.
 - **Found by:** the "breakables" group, or `Breakable.of(node)`.
 

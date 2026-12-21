@@ -50,12 +50,11 @@ const SHELL_WATER_SHADER := preload("res://scenes/vfx/hydrosphere/hc_shell_water
 const ARC_INNER_SHADER := preload("res://scenes/vfx/hydrosphere/hc_arc_inner.gdshader")
 const FOGWALL_SHADER := preload("res://scenes/vfx/hydrosphere/hc_fogwall.gdshader")
 const SURGE_SHADER := preload("res://scenes/vfx/hydrosphere/hc_surge.gdshader")
-const CAUSTIC_SHADER := preload("res://scenes/vfx/hydrosphere/hc_caustic.gdshader")
 const ARC_GLOW := Color(0.62, 0.48, 1.0)
 const ARC_CORE := Color(0.95, 0.92, 1.0)
 
-const RADIUS := 1.1
-const HOVER := 1.45          # globe centre above the ground
+const RADIUS := 0.8
+const HOVER := 1.75          # globe centre above the ground (bottom ~0.95 m up)
 const SUMMON_TIME := 0.8
 const WAVE_R := 5.0
 const PUDDLE_R := 1.25       # the real puddle under the globe (HydrosphereConstruct)
@@ -95,8 +94,6 @@ var _drips: GPUParticles3D
 ## The drips' rings in the real puddle under the globe.
 var _rings: MeshInstance3D
 var _rings_mat: ShaderMaterial
-var _caustic: MeshInstance3D
-var _caustic_mat: ShaderMaterial
 var _crawl: Node3D
 var _crawl_strength := 0.0
 var _hits: Array = []            # [Vector4(dir*amp, age)] for the shader
@@ -228,7 +225,7 @@ func _build() -> void:
 	_globe_mat.set_shader_parameter("seed", _seed)
 	_globe_mat.set_shader_parameter("perfectness", perfectness)
 	_globe.material_override = _globe_mat
-	# clear water: no solid shadow; the caustic network is what lands below it
+	# clear water: no solid shadow; the puddle under it is what sells the ground
 	_globe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_globe.extra_cull_margin = 1.0
 	add_child(_globe)
@@ -333,22 +330,6 @@ func _build() -> void:
 	_rings.layers = DECAL_FREE_LAYERS
 	add_child(_rings)
 	_rings.global_position = _ground + Vector3.UP * 0.028
-
-	# caustic light the globe throws on the ground (additive, over the puddle)
-	_caustic = MeshInstance3D.new()
-	var cp := PlaneMesh.new()
-	cp.size = Vector2(6.0, 6.0)
-	_caustic.mesh = cp
-	_caustic_mat = ShaderMaterial.new()
-	_caustic_mat.shader = CAUSTIC_SHADER
-	_caustic_mat.set_shader_parameter("seed", _seed)
-	_caustic_mat.set_shader_parameter("strength", 0.0)
-	_caustic.material_override = _caustic_mat
-	_caustic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_caustic.sorting_offset = -1.0
-	_caustic.layers = DECAL_FREE_LAYERS
-	add_child(_caustic)
-	_caustic.global_position = _ground + Vector3.UP * 0.014
 
 	# charge skittering over the wet patch after a lightning hit
 	_crawl = Crawl.new()
@@ -475,7 +456,6 @@ func _update(delta: float) -> void:
 				_globe_mat.set_shader_parameter("wobble", 0.12)
 				_globe_mat.set_shader_parameter("time", t)
 				_drips.emitting = false
-				_update_caustic(t, 0.0)
 				_update_rings(t, maxf(1.0 - ca / 1.5, 0.0))
 				_update_reactions(t, delta, 0.0)
 				if ca > DISMISS_LINGER:
@@ -512,10 +492,6 @@ func _update(delta: float) -> void:
 	_drips.global_position = _globe_pos + Vector3.DOWN * RADIUS * grow * 0.85
 	if _dismiss_t >= 0.0:
 		_drips.amount_ratio = 1.0
-	var cs := smoothstep(0.45, 1.0, grow) * (1.0 + 0.4 * gulp_glow)
-	if _dismiss_t >= 0.0:
-		cs *= 1.0 - smoothstep(0.0, DISMISS_SAG + 0.25, t - _dismiss_t)
-	_update_caustic(t, cs)
 	_update_rings(t, 1.0)
 	_update_reactions(t, delta, grow)
 
@@ -528,13 +504,6 @@ func _update_rings(t: float, rain: float) -> void:
 	_rings_mat.set_shader_parameter("cover", cover)
 	_rings_mat.set_shader_parameter("rain", rain)
 	_rings_mat.set_shader_parameter("time", t)
-
-
-func _update_caustic(t: float, strength: float) -> void:
-	_caustic.visible = strength > 0.001
-	_caustic.global_position = Vector3(_globe_pos.x, _ground.y + 0.014, _globe_pos.z)
-	_caustic_mat.set_shader_parameter("strength", strength)
-	_caustic_mat.set_shader_parameter("time", t)
 
 
 func _update_reactions(t: float, delta: float, grow: float) -> void:
