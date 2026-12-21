@@ -2,8 +2,8 @@
 feathers from elbow to wrist.  Nothing of the base is cut: the part lies on the skin (no ring, see assemble.py).
   talons     curved, side-flattened cones from inside each fingertip, bending toward the palm; rigid on the Distal bone
   feathers   cards rooted on the forearm skin, pointing toward the hand; each card takes the skin's weights at its root
-UVs: talons are packed into tile 12 (box_uv), feathers point into the feather sheet (tile 11).  The scaly hand itself
-is the skin's own sheet (the harpy variant of tile 2, paint_parts.py), not geometry."""
+UVs: talons are packed into tile 12 (box_uv), feathers point into the feather sheet (tile 11).  The hand's shape is
+harpy_hands.py (the talons sit on it); its scales are the skin's own sheet (the harpy variant of tile 2, paint_parts.py)."""
 import _quiet
 import sys
 import numpy as np
@@ -43,17 +43,19 @@ def make(body='female'):
     base = build.get(body)
     palm = np.load(f'{REPORTS}/skin/female_mesh.npz')['palm']
     B = Builder(base)
+    import harpy_hands                                       # the talons sit on the reshaped raptor hand
+    HV, HH, HT = harpy_hands.shaped(base)
     rng = np.random.default_rng(3)
     tal_V, tal_Q = [], []
     for s, S in SIDES:
         pc = palm * (s, 1, 1)
         for f in FINGERS:
             b = f'{S}{f}Distal'
-            ax = unit(base.T[b] - base.H[b])
+            ax = unit(HT[b] - HH[b])
             on = base.W[:, base.bones.index(b)] > .6
-            P = base.V[on]
-            tip = P[((P - base.H[b]) @ ax).argmax()]
-            across = P - base.H[b] - np.outer((P - base.H[b]) @ ax, ax)
+            P = HV[on]
+            tip = P[((P - HH[b]) @ ax).argmax()]
+            across = P - HH[b] - np.outer((P - HH[b]) @ ax, ax)
             thick = np.linalg.norm(across, axis=1).max()
             curl = pc - tip
             curl = unit(curl - (curl @ ax) * ax)
@@ -85,11 +87,15 @@ def make(body='female'):
         cell = KINDS['body']
         for i in range(len(P)):
             k = np.clip((tp[i] - .45) / .5, 0, 1) ** 1.3          # taper toward the wrist: fewer, shorter, flatter feathers
-            if rng.random() < .8 * k:
+            edge = np.clip((tp[i] - .80) / .10, 0, 1)              # the last row: a full cuff that lies over the wrist,
+            if rng.random() < .8 * k * (1 - edge):                 # so the feathers cover where skin turns to scales
                 continue
-            d = unit(ax + rng.normal(size=3) * .18)
+            d = unit(ax + rng.normal(size=3) * .18 * (1 - .6 * edge))
             length = (.08 - .05 * k) * rng.uniform(.85, 1.15)
             lift = .30 * (1 - .7 * k) + rng.uniform(-.05, .05)
+            if edge > 0:
+                length = max(length, ((1 - tp[i]) * L + .035) * rng.uniform(.9, 1.7))   # tips 3-5 cm onto the back of the hand
+                lift = .12 + rng.uniform(0, .05)     # rides over the hand instead of sinking into it
             V, Q, UV = feather(P[i] - N[i] * .002, d, N[i], length, length * .55, cell[rng.integers(len(cell))], lift=lift)
             B.piece(V, Q, UV, W[i])
     out = f'{PARTS}/{body}_harpy_arms.npz'

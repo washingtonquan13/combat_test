@@ -16,7 +16,7 @@ from paint import noise, cells, step, unit, sheet
 os.environ.pop('RIG_PLAIN', None)            # paint.py paints on the plain rig; the parts need the full one (same vertices)
 import build, assemble
 OUT = f'{PARTS}/sheets'
-PARTSET = ['harpy_legs', 'harpy_arms', 'harpy_thighs', 'harpy_wings']
+PARTSET = ['harpy_legs', 'harpy_hands', 'harpy_arms', 'harpy_thighs', 'harpy_wings']
 lin = lambda c: (np.asarray(c, np.float32) / 255) ** 2.2
 srgb = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
 BROWN, DARKBROWN, TAN, SCUTE, CLAW = lin((112, 72, 42)), lin((58, 36, 22)), lin((168, 112, 62)), lin((92, 80, 68)), lin((16, 14, 14))
@@ -31,27 +31,33 @@ def texels(V, Q, uv, tile, S):
     on = tri >= 0
     c, (u, v) = C[tri[on]], ba[on].T
     at = lambda A: (A[c[:, 0]].T * (1 - u - v) + A[c[:, 1]].T * u + A[c[:, 2]].T * v).T.astype(np.float32)
+    at.C, at.ba = c, ba[on]                                                # corners and weights, to sample a subset
     return tri, on, at
 
 
 def save_sheet(name, on, P, col, rough, relief, S):
-    near = distance_transform_edt(~on, return_distances=False, return_indices=True)
+    """Lean on memory: every full-size buffer is float32 and freed as soon as it is used."""
+    near = distance_transform_edt(~on, return_distances=False, return_indices=True).astype(np.int16)
+    sv = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/{name}_{n}.png', compress_level=1)
 
     def full(x):
         A = np.zeros((S, S) + x.shape[1:], np.float32); A[on] = x
         return A[near[0], near[1]]
+    c = full(col); sv(srgb(c), 'colour'); del c
+    sv(full(rough), 'rough')
     h = full(relief)
     X = np.zeros((S, S, 3), np.float32); X[on] = P
-    dx, dy = np.roll(X, -1, 1) - X, np.roll(X, -1, 0) - X
-    sx, sy = np.linalg.norm(dx, axis=2), np.linalg.norm(dy, axis=2)
+    dx = np.roll(X, -1, 1); dx -= X; sx = np.linalg.norm(dx, axis=2); del dx
+    dy = np.roll(X, -1, 0); dy -= X; sy = np.linalg.norm(dy, axis=2); del dy, X
     ok = on & np.roll(on, -1, 1) & np.roll(on, -1, 0) & (sx < .004) & (sy < .004)
     mid = np.median(sx[ok])
-    sx, sy = [np.where(ok, np.maximum(s, mid * .25), mid) * 1000 for s in (sx, sy)]
-    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2 / sx
-    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2 / sy
-    nm = unit(np.stack([-gx, gy, np.ones_like(gx)], 2))
-    sv = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/{name}_{n}.png', compress_level=1)
-    sv(srgb(full(col)), 'colour'); sv(full(rough), 'rough'); sv(nm * .5 + .5, 'normal')
+    sx, sy = [np.where(ok, np.maximum(s_, mid * .25), mid).astype(np.float32) * 1000 for s_ in (sx, sy)]
+    del ok
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2 / sx; del sx
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2 / sy; del sy, h
+    nm = np.stack([-gx, gy, np.ones_like(gx)], 2); del gx, gy
+    nm /= np.linalg.norm(nm, axis=2, keepdims=True)
+    sv(nm * .5 + .5, 'normal')
     print(f'[paint_parts] {name}: {on.sum() / 1e6:.1f}M texels')
 
 
@@ -73,7 +79,7 @@ def legs(r, S):
     claw = np.repeat(r.part_claw, 2)[tri[on]]
     z = P[:, 2]
     shank = step(z + .035 * noise(P, .015, 4), .07, .17)                    # shank above the toes, foot below
-    knee = step(z + .05 * noise(P, .025, 9), .38, .50)                    # under the thigh feathers: brown skin, ragged edge
+    knee = step(z + .03 * noise(P, .025, 9), .45, .50)                    # under the thigh feathers: brown skin, ragged edge
     r1, g1, t1 = scales(P, .012, 1, P * (1, 1, 2.4), .5)               # big transverse scutes
     r2, g2, t2 = scales(P, .0035, 2, None, .18)                          # small net scales on the feet
     col = (SCUTE * (1 + .5 * t1[:, None]) * (1 - .7 * g1[:, None])) * shank[:, None] + \
@@ -98,8 +104,16 @@ def talons(r, S=1024):
     keep = keep[T == 12]
     tri, on, at = texels(r.V, r.Q[keep], uv[keep], 12, S)
     P = at(r.V)
+    # grey horn at the root, black at the tip: the root is where the claw meets the finger
+    import harpy_hands as hh
+    base = build.get('female')
+    _, H, T = hh.shaped(base)
+    roots = np.array([T[f'{S_}{f}Distal'] for _, S_ in hh.SIDES for f in hh.FINGERS])
+    d = np.min(np.linalg.norm(P[:, None] - roots[None], axis=2), 1)
+    root = 1 - step(d, .002, .012)
     col = np.repeat(CLAW[None], len(P), 0) * (1.3 + .4 * noise(P, .003, 9)[:, None])
-    save_sheet('harpy_12', on, P, col, np.full(len(P), .2, np.float32), np.zeros(len(P), np.float32), S)
+    col = col * (1 - root[:, None]) + lin((88, 78, 66)) * (1 + .25 * noise(P, .002, 10)[:, None]) * root[:, None]
+    save_sheet('harpy_12', on, P, col, .2 + .35 * root, np.zeros(len(P), np.float32), S)
 
 
 def wing_limb(r, S=2048):
@@ -205,7 +219,6 @@ def base_sheets(S=4096):
         rough = src('rough')[on][:, 0].astype(np.float32) / 255
         relief = np.zeros(len(P), np.float32)
         if tile == 2:
-            hand = step(at(base.W[:, hand_b].sum(1)), .3, .7)
             fore = at(base.W[:, fore_b].sum(1))
             # brown from about a tenth of the way down the forearm, as the feathers start
             tt = np.zeros(len(P), np.float32)
@@ -213,13 +226,69 @@ def base_sheets(S=4096):
                 side = P[:, 0] * s > 0
                 ax = base.H[f'{nm_}Hand'] - base.H[f'{nm_}LowerArm']
                 tt[side] = ((P[side] - base.H[f'{nm_}LowerArm']) @ ax) / (ax @ ax)
-            brown = step(fore, .4, .7) * step(tt + .03 * noise(P, .01, 3), .04, .12) * (1 - hand)
+            # scales start just past the wrist joint, under the tips of the last row of forearm feathers
+            hand = step(at(base.W[:, hand_b].sum(1)), .05, .2) * step(tt + .012 * noise(P, .006, 24), .995, 1.03)
+            brown = step(fore + at(base.W[:, hand_b].sum(1)), .4, .7) * step(tt + .03 * noise(P, .01, 3), .04, .12) * (1 - hand)
             r2, g2, t2 = scales(P, .0028, 21, None, .14)
             sc = TAN * (1 + .3 * t2[:, None]) * (1 - .45 * g2[:, None]) * (1 + .1 * noise(P, .02, 22)[:, None])
             col = col * (1 - hand[:, None]) + sc * hand[:, None]
             col = col * (1 - brown[:, None]) + BROWN * .7 * (1 + .1 * noise(P, .01, 23)[:, None]) * brown[:, None]
             relief = r2 * hand
             rough = rough * (1 - hand) + (.5 + .15 * g2) * hand
+            # scutes: overlapping transverse plates along the back of each finger and up the back of the hand
+            import harpy_hands as hh
+            palm = np.load(f'{REPORTS}/skin/female_mesh.npz')['palm']
+            plate = np.zeros(len(P), np.float32)
+            edge = np.zeros(len(P), np.float32)
+            Cc, BA = at.C, at.ba
+            def wfin(w, ix):
+                c, (u, v) = Cc[ix], BA[ix].T
+                return w[c[:, 0]] * (1 - u - v) + w[c[:, 1]] * u + w[c[:, 2]] * v
+            for s_, S_ in ((1, 'Left'), (-1, 'Right')):
+                ix = np.where((P[:, 0] * s_ > 0) & (hand > 0))[0]       # only this hand's texels
+                Ph = P[ix]
+                pc = palm * (s_, 1, 1)
+                for f in hh.FINGERS:
+                    names = hh.chain(S_, f)[(1 if f == 'Thumb' else 0):]
+                    wv = base.W[:, [base.bones.index(b) for b in names]].sum(1).astype(np.float32)
+                    root = base.H[names[0]]
+                    ax = hh.unit(base.T[names[-1]] - root)
+                    up = hh.dorsal_of(base, S_, f, pc)
+                    sel = wv > .7
+                    q = (Ph - root).astype(np.float32)
+                    along = q @ ax
+                    rad = q - np.outer(along, ax)
+                    vq = base.V[sel] - root
+                    cen = np.median(vq - np.outer(vq @ ax, ax), 0) if sel.any() else np.zeros(3)
+                    back = step(hh.unit(rad - cen) @ up, -.1, .45)
+                    wf = wfin(wv, ix)
+                    saw = (along / .0052 + .25 * noise(Ph, .006, 61)) % 1
+                    m = step(wf, .4, .8) * back
+                    plate[ix] = np.maximum(plate[ix], m * (.10 + .30 * saw ** 1.6))
+                    edge[ix] = np.maximum(edge[ix], m * step(saw, .86, .98))
+                # back of the hand: bigger plates running down to the knuckles
+                hv = base.W[:, base.bones.index(f'{S_}Hand')].astype(np.float32)
+                hb = wfin(hv, ix)
+                ax = hh.unit(base.T[f'{S_}Hand'] - base.H[f'{S_}Hand'])
+                up = hh.dorsal_of(base, S_, 'Middle', pc)
+                q = (Ph - base.H[f'{S_}Hand']).astype(np.float32)
+                along = q @ ax
+                sel = hv > .9
+                vq = base.V[sel] - base.H[f'{S_}Hand']
+                cen = np.median(vq - np.outer(vq @ ax, ax), 0)
+                back = step(hh.unit(q - np.outer(along, ax) - cen) @ up, .1, .5)
+                saw = (along / .0075 + .3 * noise(Ph, .01, 62)) % 1
+                m = step(hb, .6, .95) * back * step(along, .01, .03)
+                plate[ix] = np.maximum(plate[ix], m * (.10 + .30 * saw ** 1.6))
+                edge[ix] = np.maximum(edge[ix], m * step(saw, .86, .98))
+            pl = step(plate, .05, .12)
+            # on the plates the pebble pattern gives way to smooth plates with dark overlapping edges
+            plain = TAN * .92 * (1 + .25 * t2[:, None]) * (1 + .1 * noise(P, .02, 22)[:, None])
+            col = col * (1 - (pl * hand)[:, None]) + plain * (pl * hand)[:, None]
+            relief = relief * (1 - pl) + 1.6 * plate * hand
+            col = col * (1 - .1 * pl[:, None] * hand[:, None]) * (1 - .7 * edge[:, None] * hand[:, None])
+            rough = rough - .12 * pl * hand
+            col = col * (1 - .35 * (hand * (1 - step(tt + .02 * noise(P, .008, 26), 1.0, 1.12)))[:, None])   # scales darken into the feathers at the wrist
         else:
             thigh = at(base.W[:, thigh_b].sum(1)) * step(.82 - P[:, 2] + .02 * noise(P, .02, 31), 0, .03)
             col = col * (1 - thigh[:, None]) + BROWN * .7 * (1 + .1 * noise(P, .01, 32)[:, None]) * thigh[:, None]

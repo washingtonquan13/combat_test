@@ -32,8 +32,10 @@ shapes carry over through the kept map; new vertices get none.
 Target: `reports/body_lab/parts/concepts/harpy_concept_b.webp`. Parts, applied in this order (`PARTSET` in
 `paint_parts.py`):
 - `harpy_legs` — the raptor leg (above). UVs by `cards.box_uv` in tile 10 at 4096 (one chart per face group).
-- `harpy_arms` — curved talon cones on the last finger bones (tile 12, claw flag) and forearm body-feather cards.
-- `harpy_thighs` — body-feather cards from the hip to the knee.
+- `harpy_hands` — reshapes her own hand into a raptor talon-hand (longer, thinner, knobbly fingers fanned out, splayed thumb, a cuff at each claw root); Tripo hand was a shape reference only. Runs before `harpy_arms`, which builds on `harpy_hands.shaped`.
+- `harpy_arms` — curved talon cones on the last finger bones (tile 12, claw flag, grey-horn root to black tip) and forearm body-feather cards. The last row is a full, flat cuff whose tips reach 3-5 cm onto the back of the hand, so feathers cover the skin-to-scale seam.
+- `harpy_thighs` — body-feather cards from the hip to the knee. The last row hangs past `SEAM` with staggered tips, over the knee's skin-to-scute seam.
+- Tile 2 paint: transverse scute plates along the finger tops and back of the hand; scales start at the wrist joint and darken into the feathers.
 - `harpy_wings` — Wing1–3 bones per side under UpperChest; a skinned wing limb (tile 13: back skin fading into small feathers) that starts inside the back and swells out of the shoulder blade, blended from UpperChest to Wing1; flight feathers with one bone each (tertials on Wing1, secondaries on Wing2, primaries on Wing3), coverts whose tips follow the nearest flight bone, scapulars, and a short body-feather fringe at each root. Rest pose is folded; `harpy_wings.spread_pose(r, amount)` opens the wing for flight (`export_harpy.py spread[:amount]` writes the posed mesh). Coverts lie close over the flight feathers so the fold reads as one closed mass. Still open from review: feather paint lacks definition.
 A part may have no ring: it drops nothing and keeps its own weights (`assemble.py`). Feather cards come from
 `cards.py`: every card samples one cell of the shared feather atlas, tile 11 (flight, covert and body cells).
