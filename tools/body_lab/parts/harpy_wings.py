@@ -176,7 +176,7 @@ def make(body='female'):
 
         def covert(t, L, width, kind, layer, up, lift, follow=True):
             p, w = along(t); p = p * m
-            tip = stack_tip((p[0] / m[0] + .01, 0, p[2] - L), layer, t)
+            tip = stack_tip((p[0] / m[0] + .01, 0, p[2] - L), 2 + .3 * layer, t)   # coverts lie close over the flight feathers
             d = tip - p
             n = unit(nwp - (nwp @ unit(d)) * unit(d))
             p = p + n * rad(t) * up
@@ -188,7 +188,7 @@ def make(body='female'):
                 Wv = root * (1 - k) + tip_row * k
             else:
                 Wv = root
-            put(p, tip, n, width, KINDS[kind][rng.integers(len(KINDS[kind]))], rows, lift, .1, .1, Wv, False)
+            put(p, tip, n, width, KINDS[kind][rng.integers(len(KINDS[kind]))], rows, lift * .4, .1, .1, Wv, False)
 
         for t in np.linspace(.35, 1.95, 15):                          # greater coverts over tertials + secondaries
             covert(t, .30 * rng.uniform(.95, 1.05), .11, 'covert', 4, .2, .08)
