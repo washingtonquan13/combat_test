@@ -73,7 +73,7 @@ def legs(r, S):
     claw = np.repeat(r.part_claw, 2)[tri[on]]
     z = P[:, 2]
     shank = step(z + .035 * noise(P, .015, 4), .07, .17)                    # shank above the toes, foot below
-    knee = step(z, .44, .52)                                              # under the thigh feathers: brown skin
+    knee = step(z + .05 * noise(P, .025, 9), .38, .50)                    # under the thigh feathers: brown skin, ragged edge
     r1, g1, t1 = scales(P, .012, 1, P * (1, 1, 2.4), .5)               # big transverse scutes
     r2, g2, t2 = scales(P, .0035, 2, None, .18)                          # small net scales on the feet
     col = (SCUTE * (1 + .5 * t1[:, None]) * (1 - .7 * g1[:, None])) * shank[:, None] + \
@@ -81,6 +81,7 @@ def legs(r, S):
     col = col * (1 + .12 * noise(P, .03, 5)[:, None])
     col = col * (1 - knee[:, None]) + BROWN * .8 * knee[:, None]
     relief = r1 * shank + r2 * (1 - shank)
+    relief = relief * (1 - knee)                                          # scutes fade out under the feathers
     rough = .55 - .15 * shank + .1 * g1 * shank
     # claws: black, glossy, a little grey toward the root
     tipwards = noise(P, .004, 7) * .1

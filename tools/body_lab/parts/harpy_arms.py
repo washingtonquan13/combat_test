@@ -84,9 +84,12 @@ def make(body='female'):
         W = surface_W(base, P)
         cell = KINDS['body']
         for i in range(len(P)):
+            k = np.clip((tp[i] - .45) / .5, 0, 1) ** 1.3          # taper toward the wrist: fewer, shorter, flatter feathers
+            if rng.random() < .8 * k:
+                continue
             d = unit(ax + rng.normal(size=3) * .18)
-            length = (.055 + .045 * tp[i]) * rng.uniform(.85, 1.15)
-            lift = .30 + .45 * tp[i] ** 2 + rng.uniform(-.08, .08)          # the cuff at the wrist flares out
+            length = (.08 - .05 * k) * rng.uniform(.85, 1.15)
+            lift = .30 * (1 - .7 * k) + rng.uniform(-.05, .05)
             V, Q, UV = feather(P[i] - N[i] * .002, d, N[i], length, length * .55, cell[rng.integers(len(cell))], lift=lift)
             B.piece(V, Q, UV, W[i])
     out = f'{PARTS}/{body}_harpy_arms.npz'

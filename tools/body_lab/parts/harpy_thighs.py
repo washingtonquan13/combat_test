@@ -1,5 +1,5 @@
-"""harpy_thighs.py [female] -- the 'harpy_thighs' part (concept B): shaggy brown feathers from under the skirt to the knee,
-the lowest row ruffled out over the top of the bird shin.  Ringless: cards on the kept thigh skin, each with the skin's
+"""harpy_thighs.py [female] -- the 'harpy_thighs' part (concept B): shaggy brown feathers from under the skirt, tapering toward the knee
+(fewer, shorter, flatter feathers) so they thin out into the scaly shin.  Ringless: cards on the kept thigh skin, each with the skin's
 weights at its root (see cards.py).  Needs the harpy_legs part file (roots only on skin that part keeps)."""
 import _quiet
 import sys
@@ -29,9 +29,12 @@ def make(body='female'):
         inner = np.clip(-N[:, 0] * s, 0, 1)                    # inside of the thigh: lie flatter, so the legs can close
         cell = KINDS['body']
         for i in range(len(P)):
+            k = np.clip((h[i] - .5) / .5, 0, 1) ** 1.3            # taper toward the knee: fewer, shorter, flatter feathers
+            if rng.random() < .8 * k:
+                continue
             d = unit(np.array((0, 0, -1.)) + rng.normal(size=3) * .22)
-            length = (.075 + .05 * h[i]) * rng.uniform(.85, 1.2)
-            lift = (.28 + .5 * h[i] ** 3) * (1 - .6 * inner[i]) + rng.uniform(-.06, .06)
+            length = (.10 - .06 * k) * rng.uniform(.85, 1.2)
+            lift = .28 * (1 - .7 * k) * (1 - .6 * inner[i]) + rng.uniform(-.04, .04)
             V, Q, UV = feather(P[i] - N[i] * .002, d, N[i], length, length * .6, cell[rng.integers(len(cell))], lift=lift)
             B.piece(V, Q, UV, W[i])
     out = f'{PARTS}/{body}_harpy_thighs.npz'
