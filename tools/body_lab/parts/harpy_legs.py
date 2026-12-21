@@ -7,13 +7,14 @@ turns its output into a part file, reports/body_lab/parts/{body}_harpy_legs.npz:
   Q                        new quads: a number below base_n is a BASE vertex, base_n + k is new vertex k
   W, W_bones               cage weights of the new vertices, over full bone names
   add_*                    new bones (name, parent, head, tail);  move_*  humanoid bones whose head/tail the part moves
-  uv                       per quad corner, in UDIM tile 10 (u in [10, 11)) -- a plain placeholder projection for now
+  uv                       per quad corner, in UDIM tile 10 (u in [10, 11)) -- faces grouped by facing, flattened and packed (cards.box_uv)
   claw                     per new quad: True where it is claw, not skin
 The female coordinates are hard-coded in the cage (make_leg_b.py); female only for now."""
 import _quiet
 import os, runpy, sys
 import numpy as np
 from _quiet import LAB, REPORTS, PARTS
+from cards import box_uv
 TILE = 10
 SIDES = ((1, 'Left'), (-1, 'Right'))
 TOES = ('In', 'Mid', 'Out', 'Back', 'Spur')      # make_leg_b.py's SEG: In 3, Mid 4, Out 3, Back 2, Spur 1, each + a claw bone
@@ -81,18 +82,8 @@ def make(body='female'):
             past = ((new_V - last) @ d > q * .64) & (W[:, col] > .999)
             lip[j[past]] = True
     is_claw = lip[QN].all(1)
-    # placeholder UVs: cylinder round each leg, left leg in the left half of tile 10, right leg in the right half
-    uv = np.zeros(QN.shape + (2,))
-    for k, (s, S) in enumerate(SIDES):
-        side = (P[QN[:, 0], 0] * s) > 0
-        p = P[QN[side]]
-        c = np.array((.19 * s, .03))
-        a = (np.arctan2(p[..., 1] - c[1], (p[..., 0] - c[0]) * s) / (2 * np.pi)) % 1
-        wrap = a.max(1) - a.min(1) > .5
-        a[wrap] = np.where(a[wrap] < .5, a[wrap] + 1, a[wrap])
-        v = np.clip((p[..., 2] - 0) / .42, 0, 1)
-        uv[side, :, 0] = TILE + k * .5 + a / 1.05 * .5
-        uv[side, :, 1] = v
+    # UVs: faces grouped by facing and packed into tile 10 (cards.box_uv); paint_parts.py paints them from 3D
+    uv, _ = box_uv(P, QN, TILE, S=4096)
     out = f'{PARTS}/{body}_harpy_legs.npz'
     np.savez(out, base_n=base_n, ring_Left=rings['Left'], ring_Right=rings['Right'], drop=drop, V=new_V, Q=QN,
              W=W, W_bones=W_bones, uv=uv.astype(np.float32), claw=is_claw,

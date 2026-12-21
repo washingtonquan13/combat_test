@@ -1,0 +1,209 @@
+"""paint_parts.py [female] [S] -- procedural sheets for the harpy, painted from the 3D surface like skin/paint.py.
+  harpy_10_*        legs: dark grey-black scutes on the shank, tan net of small scales on the feet, black glossy claws
+  harpy_11_feather  the feather sheet (RGBA, alpha cut-out): flight feathers, coverts and shaggy body feathers (cards.KINDS)
+  harpy_12_*        hand talons: black, glossy, a little lighter at the root
+  female_2_*_harpy  the arm sheet: brown under the forearm feathers, tan scales on the hands
+  female_3_*_harpy  the leg sheet: brown under the thigh feathers
+Each surface sheet gets colour, rough and normal (from relief, as paint.py makes it).  Output: reports/body_lab/parts/sheets."""
+import _quiet
+import os, sys
+import numpy as np
+from PIL import Image
+from scipy.ndimage import distance_transform_edt, gaussian_filter
+from _quiet import REPORTS, PARTS, LAB
+sys.path.insert(0, os.path.join(LAB, 'skin'))
+from paint import noise, cells, step, unit, sheet
+os.environ.pop('RIG_PLAIN', None)            # paint.py paints on the plain rig; the parts need the full one (same vertices)
+import build, assemble
+OUT = f'{PARTS}/sheets'
+PARTSET = ['harpy_legs', 'harpy_arms', 'harpy_thighs', 'harpy_wings']
+lin = lambda c: (np.asarray(c, np.float32) / 255) ** 2.2
+srgb = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
+BROWN, DARKBROWN, TAN, SCUTE, CLAW = lin((112, 72, 42)), lin((58, 36, 22)), lin((176, 140, 96)), lin((52, 50, 50)), lin((16, 14, 14))
+
+
+class Fake:
+    def __init__(s, V, Q): s.V, s.Q = V, Q
+
+
+def texels(V, Q, uv, tile, S):
+    tri, ba, C, _ = sheet(Fake(V, Q), uv, tile, S)
+    on = tri >= 0
+    c, (u, v) = C[tri[on]], ba[on].T
+    at = lambda A: (A[c[:, 0]].T * (1 - u - v) + A[c[:, 1]].T * u + A[c[:, 2]].T * v).T.astype(np.float32)
+    return tri, on, at
+
+
+def save_sheet(name, on, P, col, rough, relief, S):
+    near = distance_transform_edt(~on, return_distances=False, return_indices=True)
+
+    def full(x):
+        A = np.zeros((S, S) + x.shape[1:], np.float32); A[on] = x
+        return A[near[0], near[1]]
+    h = full(relief)
+    X = np.zeros((S, S, 3), np.float32); X[on] = P
+    dx, dy = np.roll(X, -1, 1) - X, np.roll(X, -1, 0) - X
+    sx, sy = np.linalg.norm(dx, axis=2), np.linalg.norm(dy, axis=2)
+    ok = on & np.roll(on, -1, 1) & np.roll(on, -1, 0) & (sx < .004) & (sy < .004)
+    mid = np.median(sx[ok])
+    sx, sy = [np.where(ok, np.maximum(s, mid * .25), mid) * 1000 for s in (sx, sy)]
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2 / sx
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2 / sy
+    nm = unit(np.stack([-gx, gy, np.ones_like(gx)], 2))
+    sv = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/{name}_{n}.png', compress_level=1)
+    sv(srgb(full(col)), 'colour'); sv(full(rough), 'rough'); sv(nm * .5 + .5, 'normal')
+    print(f'[paint_parts] {name}: {on.sum() / 1e6:.1f}M texels')
+
+
+def scales(P, gap, seed, squash=None, depth=.25):
+    """Raised scales: per texel the relief (mm) and a darkening in the grooves, plus a per-scale tint."""
+    edge, cid, _ = cells(P, gap, seed, squash)
+    groove = 1 - step(edge, 0, .12)
+    tint = (np.random.default_rng(seed).random(cid.max() + 1).astype(np.float32) - .5)[cid]
+    dome = np.sqrt(np.clip(edge, 0, .5) / .5)
+    return depth * dome - .05 * groove, groove, tint
+
+
+def legs(r, S):
+    m = r.part_quads
+    uv = np.zeros((len(r.Q), 4, 2)); uv[m] = r.part_uv
+    keep = np.where(m)[0]
+    tri, on, at = texels(r.V, r.Q[keep], uv[keep], 10, S)
+    P = at(r.V)
+    claw = np.repeat(r.part_claw, 2)[tri[on]]
+    z = P[:, 2]
+    shank = step(z + .02 * noise(P, .02, 4), .10, .15)                    # shank above the toes, foot below
+    knee = step(z, .44, .52)                                              # under the thigh feathers: brown skin
+    r1, g1, t1 = scales(P, .011, 1, P * (1, 1, 2.4), .35)               # big transverse scutes
+    r2, g2, t2 = scales(P, .0035, 2, None, .18)                          # small net scales on the feet
+    col = (SCUTE * (1 + .5 * t1[:, None]) * (1 - .55 * g1[:, None])) * shank[:, None] + \
+          (TAN * (1 + .35 * t2[:, None]) * (1 - .5 * g2[:, None])) * (1 - shank[:, None])
+    col = col * (1 + .12 * noise(P, .03, 5)[:, None])
+    col = col * (1 - knee[:, None]) + BROWN * .8 * knee[:, None]
+    relief = r1 * shank + r2 * (1 - shank)
+    rough = .55 - .15 * shank + .1 * g1 * shank
+    # claws: black, glossy, a little grey toward the root
+    tipwards = noise(P, .004, 7) * .1
+    col[claw] = CLAW * (1.6 + tipwards[claw, None])
+    rough[claw], relief[claw] = .22, 0
+    save_sheet('harpy_10', on, P, col, rough, relief, S)
+
+
+def talons(r, S=1024):
+    m = r.part_quads
+    uv = np.zeros((len(r.Q), 4, 2)); uv[m] = r.part_uv
+    keep = np.where(m)[0]
+    T = np.floor(uv[keep].mean(1)[:, 0]).astype(int)
+    keep = keep[T == 12]
+    tri, on, at = texels(r.V, r.Q[keep], uv[keep], 12, S)
+    P = at(r.V)
+    col = np.repeat(CLAW[None], len(P), 0) * (1.3 + .4 * noise(P, .003, 9)[:, None])
+    save_sheet('harpy_12', on, P, col, np.full(len(P), .2, np.float32), np.zeros(len(P), np.float32), S)
+
+
+def feathers(S=4096):
+    """The feather sheet, painted flat: each cell is one feather, root at the bottom of the cell (v=0), tip at the top."""
+    from cards import KINDS
+    img = np.zeros((S, S, 4), np.float32)
+    rng = np.random.default_rng(11)
+    for kind, cellist in KINDS.items():
+        for x0, y0, cw, ch in cellist:
+            W, H = int(cw * S), int(ch * S)
+            c0, r0 = int(x0 * S), int((1 - y0 - ch) * S)
+            yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+            t = 1 - (yy + .5) / H                                        # 0 root .. 1 tip
+            u = (xx + .5) / W * 2 - 1                                    # -1 left edge .. 1 right edge (shaft at 0)
+            long_ = W / H                                                 # card width / length in texels
+            if kind == 'flight':
+                wl = .95 * np.sqrt(np.clip(t / .08, 0, 1)) * np.clip((1 - t) / .18, 0, 1) ** .6
+                wr = .62 * np.sqrt(np.clip(t / .08, 0, 1)) * np.clip((1 - t) / .25, 0, 1) ** .7
+            else:
+                wl = wr = .95 * np.clip(t / .12, 0, 1) ** .6 * np.clip((1 - t) / .3, 0, 1) ** .55
+            half = np.where(u < 0, wl, wr)
+            a = np.abs(u)
+            # barbs: lines slanting toward the tip; ragged edge and a few splits
+            seed = rng.integers(1 << 30)
+            ph = (t * H / (6 if kind == 'flight' else 4) - a * W / 14)
+            nz = np.random.default_rng(seed).normal(size=4096)
+            barb = np.floor(ph).astype(int) % 4096
+            rag = (.03 + (.15 if kind == 'body' else .02)) * nz[barb] ** 2
+            split = (np.abs(nz[(barb * 7) % 4096]) > (2.2 if kind == 'body' else 2.7)) & (a > .45)
+            fluff = (t < (.3 if kind == 'body' else .07))            # downy base: soft and broken
+            alpha = (a < half * (1 - rag)) & ~split
+            alpha &= ~(fluff & (np.random.default_rng(seed + 1).random(alpha.shape) < .45 * (1 - t / (.45 if kind == 'body' else .1))) & (a > .15))
+            alpha = gaussian_filter(alpha.astype(np.float32), .6)
+            line = .5 + .5 * np.cos(2 * np.pi * ph)
+            # colour: warm brown with darker bars, darker tip, pale down at the root, light shaft
+            tone = rng.uniform(.75, 1.15)
+            bars = .5 + .5 * np.sin(t * (9 if kind == 'flight' else 4) * np.pi + rng.uniform(0, 6) + .6 * a)
+            col = BROWN * tone * (1 - .28 * bars[..., None] * (kind != 'body')) * (1 - .18 * line[..., None])
+            col = col * (1 - .35 * step(t, .7, 1)[..., None])            # darker tips
+            col = col + (lin((190, 170, 150)) - col) * ((1 - step(t, 0, .3 if kind == 'body' else .08))[..., None] * .7)   # pale down
+            col = col * (1 - .3 * step(a, .55, 1)[..., None] * (kind == 'flight'))
+            shaft = np.exp(-(a / (.035 / max(long_ * 8, .4))) ** 2) * (t < .97)
+            col = col + (lin((205, 185, 150)) * (1 - .5 * t[..., None]) - col) * shaft[..., None]
+            alpha = np.maximum(alpha, shaft * (t > .02))
+            img[r0:r0 + H, c0:c0 + W, :3] = srgb(col)
+            img[r0:r0 + H, c0:c0 + W, 3] = alpha
+    # colour runs past the cut edge so filtering never darkens it
+    on = img[..., 3] > .5
+    near = distance_transform_edt(~on, return_distances=False, return_indices=True)
+    img[..., :3] = img[near[0], near[1], :3]
+    Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(f'{OUT}/harpy_11_feather.png', compress_level=1)
+    print('[paint_parts] feather sheet')
+
+
+def base_sheets(S=4096):
+    """Harpy versions of the female arm and leg sheets: the human paint, recoloured where concept B is not human."""
+    base = build.get('female')
+    uv = np.load(f'{REPORTS}/skin/uv.npy').astype(float)
+    hand_b = [i for i, b in enumerate(base.bones) if any(k in b for k in ('Hand', 'Thumb', 'Index', 'Middle', 'Ring', 'Little'))]
+    fore_b = [i for i, b in enumerate(base.bones) if 'LowerArm' in b]
+    thigh_b = [i for i, b in enumerate(base.bones) if 'UpperLeg' in b or 'LowerLeg' in b]
+    for tile in (2, 3):
+        tri, on, at = texels(base.V, base.Q, uv, tile, S)
+        P = at(base.V)
+        src = lambda n: np.asarray(Image.open(f'{REPORTS}/skin/female_{tile}_{n}.png').convert('RGB'))
+        col = (src('colour_light')[on].astype(np.float32) / 255) ** 2.2
+        rough = src('rough')[on][:, 0].astype(np.float32) / 255
+        relief = np.zeros(len(P), np.float32)
+        if tile == 2:
+            hand = step(at(base.W[:, hand_b].sum(1)), .3, .7)
+            fore = at(base.W[:, fore_b].sum(1))
+            # brown from about a tenth of the way down the forearm, as the feathers start
+            tt = np.zeros(len(P), np.float32)
+            for s, nm_ in ((1, 'Left'), (-1, 'Right')):
+                side = P[:, 0] * s > 0
+                ax = base.H[f'{nm_}Hand'] - base.H[f'{nm_}LowerArm']
+                tt[side] = ((P[side] - base.H[f'{nm_}LowerArm']) @ ax) / (ax @ ax)
+            brown = step(fore, .4, .7) * step(tt + .03 * noise(P, .01, 3), .04, .12) * (1 - hand)
+            r2, g2, t2 = scales(P, .0028, 21, None, .14)
+            sc = TAN * (1 + .3 * t2[:, None]) * (1 - .45 * g2[:, None]) * (1 + .1 * noise(P, .02, 22)[:, None])
+            col = col * (1 - hand[:, None]) + sc * hand[:, None]
+            col = col * (1 - brown[:, None]) + BROWN * .7 * (1 + .1 * noise(P, .01, 23)[:, None]) * brown[:, None]
+            relief = r2 * hand
+            rough = rough * (1 - hand) + (.5 + .15 * g2) * hand
+        else:
+            thigh = at(base.W[:, thigh_b].sum(1)) * step(.82 - P[:, 2] + .02 * noise(P, .02, 31), 0, .03)
+            col = col * (1 - thigh[:, None]) + BROWN * .7 * (1 + .1 * noise(P, .01, 32)[:, None]) * thigh[:, None]
+        # keep the human normal map, add the scale relief on top
+        save_sheet(f'female_{tile}_harpy', on, P, col, rough, relief, S)
+        if tile == 2:
+            n0 = src('normal').astype(np.float32) / 127.5 - 1
+            n0[..., :2] += np.asarray(Image.open(f'{OUT}/female_2_harpy_normal.png'))[..., :2].astype(np.float32) / 127.5 - 1
+            n0 /= np.linalg.norm(n0, axis=2, keepdims=True) + 1e-6
+            Image.fromarray((np.clip(n0 * .5 + .5, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/female_2_harpy_normal.png', compress_level=1)
+        else:
+            Image.fromarray(src('normal')).save(f'{OUT}/female_3_harpy_normal.png', compress_level=1)
+        del tri, on, P, col, rough, relief
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    what = sys.argv[1:] or ['legs', 'talons', 'feathers', 'base']
+    if {'legs', 'talons'} & set(what):
+        r = assemble.get('female', PARTSET)
+    if 'legs' in what: legs(r, 4096)
+    if 'talons' in what: talons(r)
+    if 'feathers' in what: feathers()
+    if 'base' in what: base_sheets()

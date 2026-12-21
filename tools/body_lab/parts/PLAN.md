@@ -28,6 +28,23 @@ shapes carry over through the kept map; new vertices get none.
 - Claws are their own glossy surface (the claw flag), not painted skin.
 - An SSS sheet for the part, so thin toe webbing and shins scatter like the body does.
 
+## Concept-B harpy (all four parts, first textured pass)
+Target: `reports/body_lab/parts/concepts/harpy_concept_b.webp`. Parts, applied in this order (`PARTSET` in
+`paint_parts.py`):
+- `harpy_legs` — the raptor leg (above). UVs by `cards.box_uv` in tile 10 at 4096 (one chart per face group).
+- `harpy_arms` — curved talon cones on the last finger bones (tile 12, claw flag) and forearm body-feather cards.
+- `harpy_thighs` — body-feather cards from the hip to the knee.
+- `harpy_wings` — Wing1–3 bones per side under UpperChest; secondaries, primaries, coverts, scapulars as cards.
+A part may have no ring: it drops nothing and keeps its own weights (`assemble.py`). Feather cards come from
+`cards.py`: every card samples one cell of the shared feather atlas, tile 11 (flight, covert and body cells).
+
+Textures are all procedural (`paint_parts.py legs talons feathers base`): the leg sheet (scutes, net scales, claws),
+the talon sheet, the feather atlas (colour + alpha), and harpy copies of the base female's tiles 2 and 3 (tan scaly hands,
+brown under the forearm and thigh feathers). The base sheets are only read, never written.
+`export_harpy.py` writes `female_harpy_mesh.npz` (vertices, quads, UDIM UVs, claw flag). `live_harpy.py` builds the
+'Harpy' scene in the live Blender from it, linking the Skin scene's eyes and lights without changing them; its cloth copy
+and the skin tuck under the cloth are display-only.
+
 ## Lab "Parts" pickers
 A Parts section in the body lab: one picker per slot (legs: human / harpy; later arms, wings, tails, heads), a variant
 picker for the skin sheet, and the creature-amount slider for the fade.
@@ -35,9 +52,10 @@ picker for the skin sheet, and the creature-amount slider for the fade.
 ## Steps
 1. Part file + assembler; no parts = exact body; harpy matches the approved shape. (done)
 2. Bend test in the rig's own poses: seam, knee, hip and shoulder numbers; grey pictures. (done)
-3. Godot: export a variant GLB of the assembled harpy and see it walk.
-4. Lab picker: switch parts live in the body lab.
-5. Colour fade only: the creature-amount mask and variant colour, no relief yet.
-6. Scale relief and claws: scale normals/height, glossy claw surface, SSS sheet.
+3. Concept-B parts (arms, thighs, wings) and procedural sheets; Blender preview. (done)
+4. Godot: export a variant GLB of the assembled harpy and see it walk.
+5. Lab picker: switch parts live in the body lab.
+6. Colour fade only: the creature-amount mask and variant colour, no relief yet.
+7. Scale relief and claws: scale normals/height, glossy claw surface, SSS sheet.
 
 The male version comes only after the user approves the female harpy.

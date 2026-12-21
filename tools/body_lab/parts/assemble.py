@@ -1,5 +1,6 @@
 """assemble.py -- get(body, parts=[]) -> a rig shaped like rig/build.py's, with demonoid parts laid on the untouched base.
-A part file (see harpy_legs.py) removes some base vertices, adds its own skin, bones and cage weights.  Here:
+A part file (see harpy_legs.py) removes some base vertices, adds its own skin, bones and cage weights.  A part with no
+ring (harpy_arms.py, harpy_wings.py: claws, feather cards, wings) drops nothing and lies on the skin with its own weights.  Here:
   * kept base vertices keep their position, weights and correction shapes exactly (asserted);
   * the 52 humanoid bones keep their names; a part may move a bone's head (Foot, Toes) and append its own bones;
   * new skin within SEAM metres below the ring takes the base's weights from the closest point of the FULL base surface
@@ -65,17 +66,18 @@ def get(body, parts=(), verbose=True):
     zs = [np.load(f'{PARTS}/{body}_{p}.npz', allow_pickle=False) for p in parts]
     for z in zs:
         assert int(z['base_n']) == n0, 'part was made for a different base'
-        drop[z['drop']] = True
+        if 'drop' in z.files:
+            drop[z['drop']] = True
     keep = np.nonzero(~drop)[0]
     num = np.full(n0, -1)
     num[keep] = np.arange(len(keep))
     Vs, Qs, Ws, UV, CLAW, rings, moved = [base.V[keep]], [num[base.Q[(~drop)[base.Q].all(1)]]], [], [], [], [], set()
     off = len(keep)
     for p, z in zip(parts, zs):
-        for name, parent, h, t in zip(z['add_name'], z['add_parent'], z['add_head'], z['add_tail']):
+        for name, parent, h, t in (zip(z['add_name'], z['add_parent'], z['add_head'], z['add_tail']) if 'add_name' in z.files else ()):
             assert str(name) not in r.H
             r.bones.append(str(name)); r.parent[str(name)] = str(parent); r.H[str(name)], r.T[str(name)] = h, t
-        for name, h, t in zip(z['move_name'], z['move_head'], z['move_tail']):
+        for name, h, t in (zip(z['move_name'], z['move_head'], z['move_tail']) if 'move_name' in z.files else ()):
             name = str(name)
             d = base.T[name] - base.H[name]
             r.H[name] = h
@@ -88,7 +90,7 @@ def get(body, parts=(), verbose=True):
         Vs.append(z['V'])
         Ws.append((off, z['W'], [str(b) for b in z['W_bones']]))
         UV.append(z['uv']); CLAW.append(z['claw'])
-        for S in ('Left', 'Right'):
+        for S in ('Left', 'Right') if 'ring_Left' in z.files else ():      # a part laid ON the skin (claws, feathers) has no ring
             rings.append((num[z['ring_' + S]], off, nv))
         off += nv
     r.V, r.Q = np.concatenate(Vs), np.concatenate(Qs)
@@ -105,6 +107,9 @@ def get(body, parts=(), verbose=True):
         P = r.V[o:o + n]
         cage = np.zeros((n, nb))
         cage[:, cols] = Wc
+        if not any(ro == o for _, ro, _ in rings):           # no ring: the part's own weights, as given
+            W[o:o + n] = cage
+            continue
         ringz = np.mean([r.V[rg, 2].mean() for rg, ro, _ in rings if ro == o])
         depth = ringz - P[:, 2]
         t = 1 - smooth01(depth, 0, SEAM)                     # 1 at the ring, 0 from SEAM below it
