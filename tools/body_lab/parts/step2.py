@@ -11,7 +11,7 @@ from raster import render
 from skin import rot, unit
 OUT = f'{PARTS}/harpy_step2'
 os.makedirs(OUT, exist_ok=True)
-TOES = (('In', 2, 1), ('Mid', 3, 0), ('Out', 3, -1), ('Back', 2, 0))
+TOES = (('In', 3, 1), ('Mid', 4, 0), ('Out', 3, -1), ('Back', 2, 0))
 
 
 def table(r, name):

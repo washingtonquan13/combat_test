@@ -1,5 +1,5 @@
 """harpy_legs.py [female] -- the recipe for the 'harpy_legs' part: bird shins, feet and talons below the knee.
-The shape itself is the user-approved builder, harpy/make_leg.py, run unchanged (it only reads the base body); this recipe
+The shape itself is the concept-B builder, harpy/make_leg_b.py, run unchanged (it only reads the base body); this recipe
 turns its output into a part file, reports/body_lab/parts/{body}_harpy_legs.npz:
   ring_Left / ring_Right   closed loop of base vertex numbers where the part joins the body, one per side
   drop                     base vertex numbers the part removes
@@ -9,14 +9,14 @@ turns its output into a part file, reports/body_lab/parts/{body}_harpy_legs.npz:
   add_*                    new bones (name, parent, head, tail);  move_*  humanoid bones whose head/tail the part moves
   uv                       per quad corner, in UDIM tile 10 (u in [10, 11)) -- a plain placeholder projection for now
   claw                     per new quad: True where it is claw, not skin
-The female coordinates are hard-coded in the cage (make_leg.py); female only for now."""
+The female coordinates are hard-coded in the cage (make_leg_b.py); female only for now."""
 import _quiet
 import os, runpy, sys
 import numpy as np
 from _quiet import LAB, REPORTS, PARTS
 TILE = 10
 SIDES = ((1, 'Left'), (-1, 'Right'))
-TOES = ('In', 'Mid', 'Out', 'Back')
+TOES = ('In', 'Mid', 'Out', 'Back', 'Spur')      # make_leg_b.py's SEG: In 3, Mid 4, Out 3, Back 2, Spur 1, each + a claw bone
 
 
 def make(body='female'):
@@ -24,9 +24,9 @@ def make(body='female'):
     src = f'{REPORTS}/humans/{body}.npz'
     tmp = f'{PARTS}/{body}_harpy_legs_src.npz'
     argv = sys.argv
-    sys.argv = ['make_leg.py', src, tmp]
+    sys.argv = ['make_leg_b.py', src, tmp]
     try:
-        g = runpy.run_path(os.path.join(LAB, 'harpy', 'make_leg.py'), run_name='__main__')
+        g = runpy.run_path(os.path.join(LAB, 'harpy', 'make_leg_b.py'), run_name='__main__')
     finally:
         sys.argv = argv
     H = np.load(src)['V']
@@ -64,7 +64,7 @@ def make(body='female'):
             d = c[-1] - c[-2]
             pts = [*c, c[-1] + d / np.linalg.norm(d) * claw[t]]
             for i in range(len(pts) - 1):
-                parent = (S + ('Foot' if t == 'Back' else 'Toes')) if i == 0 else f'{S}{t}{i}'
+                parent = (S + ('Foot' if t in ('Back', 'Spur') else 'Toes')) if i == 0 else f'{S}{t}{i}'
                 add.append((f'{S}{t}{i + 1}', parent, pts[i] * m, pts[i + 1] * m))
     # claw faces: every corner owned by a claw bone and past the skin lip round it
     P = np.r_[H, new_V]
@@ -75,7 +75,7 @@ def make(body='female'):
         for t in TOES:
             last, d = chain[t][-1] * m, chain[t][-1] - chain[t][-2]
             d = d / np.linalg.norm(d) * m
-            q = {'In': .0142, 'Mid': .0140, 'Out': .0134, 'Back': .0160}[t]   # make_leg.py's last joint half widths
+            q = g['LAST_Q'][t]                                  # the builder's last joint half width
             j = base_n + np.arange(len(new_V))
             col = W_bones.index(f'{S}{t}{len(chain[t])}')
             past = ((new_V - last) @ d > q * .64) & (W[:, col] > .999)

@@ -16,7 +16,7 @@ r = assemble.get('female', ['harpy_legs'])
 nk = r.n_keep
 print('kept vertices moved', abs(r.V[:nk] - plain.V[r.keep]).max(), '| kept weights changed', abs(r.W[:nk, :len(plain.bones)] - plain.W[r.keep]).max(),
       '| kept weight on new bones', r.W[:nk, len(plain.bones):].max())
-h = np.load(f'{REPORTS}/harpy_leg/harpy.npz')
+h = np.load(f'{REPORTS}/harpy_leg_b/harpy.npz')
 assert (h['human'] == r.keep).all()
 dv = abs(r.V - h['V']).max(1)
 print('vs harpy.npz: same vertex count', len(r.V) == len(h['V']), '| same quads', (r.Q == h['Q']).all())
