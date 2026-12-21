@@ -72,6 +72,18 @@ cl = bpy.data.objects.get('Harpy clothes')                      # its own object
 if not cl:
     cl = bpy.data.objects.new('Harpy clothes', bpy.data.objects['Skin clothes female'].data); sc.collection.objects.link(cl)
 cl.hide_render = False; cl.hide_set(False)
+BRIEFS_Z = globals().get('BRIEFS_Z', .80)
+BRIEFS = globals().get('BRIEFS', False)                          # cut the shorts' legs off (own mesh copy) so the thigh feathers show
+src = bpy.data.objects['Skin clothes female'].data
+if BRIEFS:
+    if cl.data is src or cl.data.name != 'Harpy briefs':
+        br = src.copy(); br.name = 'Harpy briefs'
+        import bmesh as _bm
+        b = _bm.new(); b.from_mesh(br)
+        _bm.ops.delete(b, geom=[f for f in b.faces if max(v.co.z for v in f.verts) < BRIEFS_Z], context='FACES')
+        b.to_mesh(br); b.free(); cl.data = br
+elif cl.data is not src:
+    cl.data = src
 if 'out' not in cl.modifiers:                                    # skin at the crotch pokes through by a hair: push this copy out 3 mm
     m = cl.modifiers.new('out', 'DISPLACE'); m.strength = .003; m.mid_level = 0
 # skin that pokes out through the cloth is tucked 4 mm under it, in this display mesh only
@@ -88,6 +100,36 @@ for i in np.nonzero(under)[0]:
         v.co = loc - nrm * .004; tucked += 1
 me.update()
 print('[live_harpy] tucked', tucked, 'skin vertices under the cloth')
+# thigh feather cards rooted under the shorts poke through in patches: in this display mesh only, drop every card
+# (a connected piece on the feather tile, below the waist) that has any vertex inside the cloth
+fq = np.nonzero(Tk == 11)[0]
+lab = np.arange(len(z['V']))                                     # union-find over the card quads (no scipy in Blender)
+def root(a):
+    while lab[a] != a:
+        lab[a] = lab[lab[a]]; a = lab[a]
+    return a
+for f in fq:
+    r0 = root(Q[f, 0])
+    for k in (1, 2, 3):
+        lab[root(Q[f, k])] = r0
+for i in np.unique(Q[fq].ravel()): lab[i] = root(i)
+hem = min(v.co.z for v in cl.data.vertices)
+inside = set()
+verts = np.unique(Q[fq].ravel())
+first = {}
+for i in verts: first.setdefault(lab[i], i)                    # a card's vertices are numbered from its root row
+for c, i in first.items():
+    co = me.vertices[int(i) + 1].co                              # the root of the shaft
+    if co.z > 1.0: continue
+    loc, nrm, _, dist = tree.find_nearest(co, .05)
+    if loc is not None and co.z > hem + .01:                    # the shorts wrap the whole leg above the hem
+        inside.add(c)
+drop = [int(f) for f in fq if lab[Q[f, 0]] in inside]
+import bmesh
+bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+bmesh.ops.delete(bm, geom=[bm.faces[f] for f in drop], context='FACES_ONLY')
+bm.to_mesh(me); bm.free(); me.update()
+print('[live_harpy] hid', len(inside), 'thigh cards under the cloth')
 cam = bpy.data.objects.get('Harpy camera')
 if not cam:
     cam = bpy.data.objects.new('Harpy camera', bpy.data.cameras.new('Harpy camera')); sc.collection.objects.link(cam)

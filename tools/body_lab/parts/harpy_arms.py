@@ -58,8 +58,8 @@ def make(body='female'):
             curl = pc - tip
             curl = unit(curl - (curl @ ax) * ax)
             root = tip - ax * thick * 1.1 - curl * thick * .15
-            V, Q = talon(root, unit(ax - curl * .25), curl, thick * (.62 if f != 'Little' else .58),
-                         .030 if f in ('Index', 'Middle') else .026 if f != 'Little' else .022)
+            V, Q = talon(root, unit(ax - curl * .25), curl, thick * (.8 if f != 'Little' else .74),
+                         .046 if f in ('Index', 'Middle') else .040 if f != 'Little' else .033)
             w = np.zeros(len(base.bones)); w[base.bones.index(b)] = 1
             o = sum(len(v) for v in tal_V)
             tal_V.append(V); tal_Q.append(Q + o)

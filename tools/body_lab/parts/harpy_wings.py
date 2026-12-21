@@ -14,7 +14,7 @@ from _quiet import PARTS
 import build
 from cards import unit, feather, KINDS, Builder
 SIDES = ((1, 'Left'), (-1, 'Right'))
-CHAIN = np.array([(.065, .150, 1.30), (.150, .195, 1.50), (.235, .215, 1.63), (.385, .240, 1.31)])   # root, elbow, wrist peak, tip
+CHAIN = np.array([(.065, .130, 1.32), (.150, .200, 1.58), (.235, .265, 1.76), (.380, .330, 1.40)])   # root, elbow, wrist peak, tip
 
 
 def along(t):
@@ -53,36 +53,37 @@ def make(body='female'):
 
         def card(t, tip, width, kind, layer, n_back=(0, 1, 0), lift=.04, curl=.05):
             p, w = along(t)
-            p = p * m + np.array((0, .012 * layer, 0))
+            p = p * m + np.array((0, .022 * layer, 0))
             tip = np.array(tip) * m
-            tip[1] = max(tip[1], back_y(tip[2]) + .012 * layer)
+            tip[1] = max(tip[1], back_y(tip[2]) + .022 * layer + .09 * max(t - 1, 0))
             d = tip - p
             L = np.linalg.norm(d)
-            n = unit(np.array(n_back, float) - (np.array(n_back) @ unit(d)) * unit(d))
+            nb = np.array(n_back, float) + np.array((.45 * s, 0, 0))     # wing plane turned ~25 deg outward
+            n = unit(nb - (nb @ unit(d)) * unit(d))
             cell = KINDS[kind][rng.integers(len(KINDS[kind]))]
             V, Q, UV = feather(p, d / L, n, L, width, cell, rows=8 if kind == 'flight' else 5, lift=lift, curl=curl, cup=.06)
             B.piece(V, Q, UV, W(w))
 
-        # layer 0: secondaries along root->peak (t 0.15..2), tips hanging to the back of the thighs
-        for i, t in enumerate(np.linspace(.25, 1.95, 15)):
+        # layer 0: secondaries along root->peak, broad, overlapping, tips stepping down toward the back of the thighs
+        for i, t in enumerate(np.linspace(.3, 1.95, 10)):
             p, _ = along(t)
             x = p[0] + .02 + .05 * (t / 2)
-            card(t, (x + rng.normal() * .008, 0, .72 + .12 * (1 - t / 2) + rng.normal() * .015), .075, 'flight', 0)
-        # layer 1: primaries along the peak->tip, fanning out to the outer edge and down to the calves
-        for i, t in enumerate(np.linspace(2.0, 2.95, 11)):
+            card(t, (x, 0, .70 + .10 * (1 - t / 2)), .13, 'flight', 0)
+        # layer 1: primaries along peak->tip, a clean stepped fan out to the outer edge and down to the calves
+        for i, t in enumerate(np.linspace(2.0, 2.95, 8)):
             p, _ = along(t)
             f = (t - 2) / .95
-            card(t, (p[0] + .03 + .06 * f + rng.normal() * .006, 0, .36 + .22 * f + rng.normal() * .015), .07, 'flight', 1 + f)
-        # layers 2-4: coverts, three rows, each shorter and higher, over the upper wing
-        for row, (n, L0) in enumerate(((20, .34), (18, .22), (16, .13))):
-            for t in np.linspace(.2 + .1 * row, 2.85 - .2 * row, n):
+            card(t, (p[0] + .03 + .06 * f, 0, .36 + .24 * f), .12, 'flight', 1 + f)
+        # layers 2-5: coverts, four rows, each shorter and higher, standing off the wing for a thick rounded leading edge
+        for row, (n, L0, wd) in enumerate(((14, .36, .11), (13, .25, .10), (12, .16, .09), (11, .09, .08))):
+            for t in np.linspace(.2 + .08 * row, 2.9 - .15 * row, n):
                 p, _ = along(t)
-                drop = L0 * rng.uniform(.9, 1.1)
-                card(t, (p[0] + .02 + rng.normal() * .006, 0, p[2] - drop), .06 - .01 * row, 'covert', 2.5 + row, lift=.08)
+                drop = L0 * rng.uniform(.95, 1.05)
+                card(t, (p[0] + .02, 0, p[2] - drop), wd, 'covert', 2.5 + 1.2 * row, lift=.12 + .05 * row, curl=.1)
         # scapulars: short body feathers over the wing roots on the shoulder blades
-        for t in np.linspace(0, .7, 7):
+        for t in np.linspace(0, .8, 8):
             p, _ = along(t)
-            card(t, (p[0] - .03 + rng.normal() * .01, 0, p[2] - .12), .045, 'body', 5.5, lift=.1)
+            card(t, (p[0] - .03 + rng.normal() * .01, 0, p[2] - .13), .06, 'body', 8, lift=.12)
     out = f'{PARTS}/{body}_harpy_wings.npz'
     B.write(out)
     return out

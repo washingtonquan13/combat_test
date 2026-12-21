@@ -19,7 +19,7 @@ OUT = f'{PARTS}/sheets'
 PARTSET = ['harpy_legs', 'harpy_arms', 'harpy_thighs', 'harpy_wings']
 lin = lambda c: (np.asarray(c, np.float32) / 255) ** 2.2
 srgb = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
-BROWN, DARKBROWN, TAN, SCUTE, CLAW = lin((112, 72, 42)), lin((58, 36, 22)), lin((176, 140, 96)), lin((52, 50, 50)), lin((16, 14, 14))
+BROWN, DARKBROWN, TAN, SCUTE, CLAW = lin((112, 72, 42)), lin((58, 36, 22)), lin((168, 112, 62)), lin((92, 80, 68)), lin((16, 14, 14))
 
 
 class Fake:
@@ -72,12 +72,12 @@ def legs(r, S):
     P = at(r.V)
     claw = np.repeat(r.part_claw, 2)[tri[on]]
     z = P[:, 2]
-    shank = step(z + .02 * noise(P, .02, 4), .10, .15)                    # shank above the toes, foot below
+    shank = step(z + .035 * noise(P, .015, 4), .07, .17)                    # shank above the toes, foot below
     knee = step(z, .44, .52)                                              # under the thigh feathers: brown skin
-    r1, g1, t1 = scales(P, .011, 1, P * (1, 1, 2.4), .35)               # big transverse scutes
+    r1, g1, t1 = scales(P, .012, 1, P * (1, 1, 2.4), .5)               # big transverse scutes
     r2, g2, t2 = scales(P, .0035, 2, None, .18)                          # small net scales on the feet
-    col = (SCUTE * (1 + .5 * t1[:, None]) * (1 - .55 * g1[:, None])) * shank[:, None] + \
-          (TAN * (1 + .35 * t2[:, None]) * (1 - .5 * g2[:, None])) * (1 - shank[:, None])
+    col = (SCUTE * (1 + .5 * t1[:, None]) * (1 - .7 * g1[:, None])) * shank[:, None] + \
+          (TAN * .8 * (1 + .35 * t2[:, None]) * (1 - .5 * g2[:, None])) * (1 - shank[:, None])
     col = col * (1 + .12 * noise(P, .03, 5)[:, None])
     col = col * (1 - knee[:, None]) + BROWN * .8 * knee[:, None]
     relief = r1 * shank + r2 * (1 - shank)
@@ -134,14 +134,14 @@ def feathers(S=4096):
             alpha = gaussian_filter(alpha.astype(np.float32), .6)
             line = .5 + .5 * np.cos(2 * np.pi * ph)
             # colour: warm brown with darker bars, darker tip, pale down at the root, light shaft
-            tone = rng.uniform(.75, 1.15)
+            tone = rng.uniform(.75, 1.15) if kind != 'body' else rng.choice((.5, .65, .8, 1.0)) * rng.uniform(.9, 1.1)
             bars = .5 + .5 * np.sin(t * (9 if kind == 'flight' else 4) * np.pi + rng.uniform(0, 6) + .6 * a)
-            col = BROWN * tone * (1 - .28 * bars[..., None] * (kind != 'body')) * (1 - .18 * line[..., None])
+            col = BROWN * tone * (1 - (.28 if kind != 'body' else .2) * bars[..., None]) * (1 - (.07 if kind == 'flight' else .15) * line[..., None])
             col = col * (1 - .35 * step(t, .7, 1)[..., None])            # darker tips
             col = col + (lin((190, 170, 150)) - col) * ((1 - step(t, 0, .3 if kind == 'body' else .08))[..., None] * .7)   # pale down
             col = col * (1 - .3 * step(a, .55, 1)[..., None] * (kind == 'flight'))
             shaft = np.exp(-(a / (.035 / max(long_ * 8, .4))) ** 2) * (t < .97)
-            col = col + (lin((205, 185, 150)) * (1 - .5 * t[..., None]) - col) * shaft[..., None]
+            col = col + ((lin((205, 185, 150)) if kind != 'flight' else BROWN * 1.25) * (1 - .5 * t[..., None]) - col) * shaft[..., None] * (.4 if kind == 'flight' else 1)
             alpha = np.maximum(alpha, shaft * (t > .02))
             img[r0:r0 + H, c0:c0 + W, :3] = srgb(col)
             img[r0:r0 + H, c0:c0 + W, 3] = alpha
