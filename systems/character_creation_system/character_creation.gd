@@ -103,6 +103,10 @@ const QUICK_CREATE_NAME: String = "Debug Hero"
 ## before confirming, because their scripts are written against the quarry.
 var start_area: StringName = &"shelter_b7"
 
+## The debug START IN picker's choices: area id -> label. Picking one sets
+## start_area, so BEGIN ADVENTURE / QUICK CREATE land the new game there.
+const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin_quarry": "START: QUARRY"}
+
 @onready var _tabs: TabContainer = %Tabs
 @onready var _name_edit: LineEdit = %NameEdit
 @onready var _portrait_grid: GridContainer = %PortraitGrid
@@ -112,6 +116,7 @@ var start_area: StringName = &"shelter_b7"
 @onready var _derived_summary: Label = %DerivedSummary
 @onready var _checklist: Label = %Checklist
 @onready var _debug_tools: Control = %DebugTools
+@onready var _start_area_picker: OptionButton = %StartAreaPicker
 @onready var _attributes_header: Label = %AttributesHeader
 @onready var _attributes_list: VBoxContainer = %AttributesList
 @onready var _skills_header: Label = %SkillsHeader
@@ -177,6 +182,11 @@ func _ready() -> void:
 	# Debug builds only (editor runs and debug exports): a release build
 	# must not be able to skip character creation.
 	_debug_tools.visible = OS.is_debug_build()
+	for area_id in DEBUG_START_AREAS:
+		_start_area_picker.add_item(DEBUG_START_AREAS[area_id])
+		_start_area_picker.set_item_metadata(_start_area_picker.item_count - 1, area_id)
+	_start_area_picker.item_selected.connect(func(index: int) -> void:
+		start_area = _start_area_picker.get_item_metadata(index))
 
 	_build_portrait_grid()
 

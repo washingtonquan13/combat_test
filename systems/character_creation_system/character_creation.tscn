@@ -388,6 +388,12 @@ theme_override_constants/separation = 8
 layout_mode = 2
 text = "DEBUG"
 
+[node name="StartAreaPicker" type="OptionButton" parent="Margin/Root/ButtonRow/DebugTools/DebugBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+tooltip_text = "Where the new game begins. Pick Old Quarry to skip the shelter."
+
 [node name="AutoFillButton" type="Button" parent="Margin/Root/ButtonRow/DebugTools/DebugBox"]
 custom_minimum_size = Vector2(110, 32)
 layout_mode = 2

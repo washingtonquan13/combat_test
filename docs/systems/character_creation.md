@@ -44,6 +44,7 @@ Point-buy screen for the player character: attributes and skills bought from cos
   4. `PartyManager.pending_leader = record` (:687);
   5. `WorldManager.travel_area(start_area)` (:693, shelter_b7 by default); StartingParty consumes it (starting_party.gd:52-54).
 - **Shortcuts**: auto-fill (:463-481) and debug quick create (:97-98, :499-504).
+- **Debug start-area picker** (2026-12-20): `%StartAreaPicker`, an OptionButton in the DEBUG box (debug builds only), sets `start_area` from `DEBUG_START_AREAS` (shelter or the quarry), so BEGIN ADVENTURE or QUICK CREATE lands a new game straight in the quarry. Untouched, it leaves `start_area` alone, so the demos that set it still work.
 - **Save / load**: nothing saved here; a load before StartingParty consumes pending_leader leaves it dangling until next new_game.
 - **Combat / dialogue / cutscene**: not reachable (blocks_input_below, closes_on_cancel=false, MainRoot.tscn:414-418).
 
