@@ -3,7 +3,8 @@ extends Node
 ## writes stills or the frames of a spoken line. Runs at a fixed 30 frames a second.
 ## godot --fixed-fps 30 --position 1960,40 res://tools/body_lab/godot/head_stage.tscn -- --head=DIR --out=DIR [--stills] [--film] [--look]
 ## --look: neutral views. --hold=a,b+c: a still of each named shape (or sum), --close=mouth|eye|eye_r|eye_side frames it (a,b: one still per view). --key=-5,72 moves the main light.
-## A hair.glb in the folder is worn as hair cards (surface NAME with NAME_colour.png and NAME_normal.png); --look then adds views all round.
+## A hair.glb in the folder is worn as hair cards (surface NAME with NAME_colour.png and NAME_normal.png;
+## "sheets..." = loose layered hair, "scalp" = the painted layer under it, any other name = braids); --look then adds views all round.
 ## The skin is HumanShaders. The eye is brobpy's (paid, so ignored by git); without it our own eye.gdshader stands in.
 
 const EYE := preload("res://tools/body_lab/godot/eye.gdshader")
@@ -13,6 +14,8 @@ const HAIR := preload("res://tools/body_lab/godot/hair.gdshader")
 const HAIR_SHADE := preload("res://tools/body_lab/godot/hair_shade.gdshader")
 const HAIR_CARDS := preload("res://tools/body_lab/godot/hair_cards.gdshader")
 const HAIR_CAP := preload("res://tools/body_lab/godot/hair_cap.gdshader")
+const HAIR_SHEETS := preload("res://tools/body_lab/godot/hair_sheets.gdshader")
+const HAIR_SHEETS_EDGE := preload("res://tools/body_lab/godot/hair_sheets_edge.gdshader")
 ## Pore repeats per picture. The pictures cover different areas of skin, so equal repeats would make pores jump in size at the neck.
 const PORES := {"0": 25.0, "1": 54.0, "2": 42.0}
 const BRAID_RADIUS := 0.0059
@@ -103,9 +106,14 @@ func _load_hair() -> void:
 		for i in mesh.mesh.get_surface_count():
 			var part := mesh.mesh.surface_get_material(i).resource_name
 			var m := ShaderMaterial.new()
-			m.shader = HAIR_CARDS
+			m.shader = HAIR_CAP if part == "scalp" else HAIR_SHEETS if part.begins_with("sheets") else HAIR_CARDS
 			m.set_shader_parameter("colour_picture", _sheet(_dir + "/%s_colour.png" % part))
-			m.set_shader_parameter("normal_picture", _sheet(_dir + "/%s_normal.png" % part))
+			if part != "scalp":
+				m.set_shader_parameter("normal_picture", _sheet(_dir + "/%s_normal.png" % part))
+			if m.shader == HAIR_SHEETS:
+				var edge: ShaderMaterial = m.duplicate()
+				edge.shader = HAIR_SHEETS_EDGE
+				m.next_pass = edge
 			mesh.set_surface_override_material(i, m)
 
 

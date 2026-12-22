@@ -13,6 +13,6 @@ void vertex() {
 void fragment() {
 	vec4 baked = texture(colour_picture, UV);
 	ALBEDO = baked.rgb;
-	ALPHA = baked.a;
+	ALPHA = baked.a * COLOR.a;
 	ROUGHNESS = 1.0;
 }
