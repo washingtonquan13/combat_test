@@ -187,4 +187,4 @@ Every surface belongs to a world.
 - tests/world/test_world_scoping.gd:190-222 checks surface world scoping.
 
 **Gaps:** no test covers two fights in one world sharing a clock, or saving.
-- Lighting: the combat areas share `world/combat_environment.tres` (ACES tonemap, glow above HDR 1.0), so fire emission blooms.
+- Lighting: the combat areas share `world/combat_environment.tres` (AgX tonemap, glow above HDR 1.0), so fire emission blooms.

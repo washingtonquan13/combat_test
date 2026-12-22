@@ -10,5 +10,6 @@ stretch = true
 
 [node name="SubViewport" type="SubViewport" parent="."]
 own_world_3d = true
+msaa_3d = 2
 physics_object_picking = true
 audio_listener_enable_3d = true

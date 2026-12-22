@@ -26,6 +26,11 @@ It is NOT responsible for:
 | Removed authored nodes and stored node state | area_state.gd:35 (FlagManager keys with the `areastate/` prefix) | yes, through the `flags` section |
 | Area catalog | area_database.gd:50 (ResourceCatalog over res://data/areas/) | static data |
 
+## Edge smoothing and colour curve
+- Every area world draws in `world_view.tscn`'s SubViewport, so that is where edge smoothing is set (`msaa_3d = 2`, 4X). The project setting `anti_aliasing/quality/msaa_3d` only reaches the root window, which draws no 3D.
+- Cost of 4X at 1920x1080 on the dev PC (2026-12-22, GPU ms of the world view): shelter 1.2 to 1.5, camp 1.45 to 1.8, city view 3.9 to 4.9, goblin quarry 11.2 to 14.0.
+- Tone mapping is AgX in `world/combat_environment.tres` (shared by the shelter, camp, inn, cathedral, battle and test areas) and in the quarry's own environments. The spider cave and `tile_overworld` carry their own environments and are still Filmic.
+
 ## Derived / cached state
 - `current_area()` / `current_world()` / `context()` are derived from `_focused` (world_manager.gd:920-936). Callers that want "the area this node is in" should use `area_of()` (:1061-1065). The two differ whenever a fight runs in an unfocused resident (see issue W3).
 - `ResidentWorld.is_earned()` (resident_world.gd:58-80) is derived on demand from four things: pinned, a running encounter, a group whose `current_area_id` matches, and a contained member. It decides when a world is retired (world_manager.gd:504-535).

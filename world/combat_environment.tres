@@ -3,7 +3,7 @@
 [resource]
 background_mode = 1
 background_color = Color(0.09, 0.1, 0.13, 1)
-tonemap_mode = 2
+tonemap_mode = 4
 tonemap_white = 6.0
 glow_enabled = true
 glow_levels/2 = 0.6
