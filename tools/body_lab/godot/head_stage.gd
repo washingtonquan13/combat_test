@@ -56,6 +56,8 @@ func _ready() -> void:
 		await _look()
 	if opt.has("stills"):
 		await _stills()
+	if opt.has("voice"):
+		await _voice_film()
 	if opt.has("hold"):
 		await _holds(opt["hold"].split(","))
 	if opt.has("swing"):
@@ -421,6 +423,30 @@ func _stills() -> void:
 	await _shot("v_blink")
 	_hold({})
 	_face.set_process(true)
+
+
+## Says a recorded line (--voice=LINE.tres, baked without its sound: the film
+## runs on frames, not on the speakers), with the face changing as it goes.
+func _voice_film() -> void:
+	seed(4)
+	var line: VoicedLine = load(_opt["voice"])
+	_face.blinks = true
+	_face.blink_every_min = 1.6
+	_face.blink_every_max = 3.0
+	_face.express(&"surprised", 1.0, 0.0)
+	var last := int(line.length() * 30.0) + 45
+	for i in last:
+		var t := i / 30.0
+		match i:
+			15: _face.talk("", line)
+			30: _face.express(&"smile", 0.8, 0.5)
+			125: _face.express(&"wary", 0.9, 0.5)
+			_ when i == last - 45: _face.express(&"smile", 1.0, 0.5)
+		_head.rotation_degrees = Vector3(1.2 * sin(t * 1.7), 5.0 * sin(t * 0.6), 1.0 * sin(t * 1.1))
+		_frame(14.0)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_view.get_texture().get_image().save_jpg("%s/f_%03d.jpg" % [_out, i], 0.97)
 
 
 func _film() -> void:

@@ -27,6 +27,9 @@ extends BeatNode
 	set(value):
 		text = value
 		_changed()
+## The recording of this line, if there is one: the speaker's face plays it
+## and its lips follow it (see VoicedLine).
+@export var voice: VoicedLine
 ## Hold the timeline until the player advances.
 @export var wait_for_advance: bool = true
 ## With wait_for_advance: advance by itself after this long (0 = never).
@@ -53,7 +56,7 @@ func _fire(owner_stage: CinematicStage) -> void:
 	# A body with a face mouths the line it is saying.
 	var face: FaceDriver = FaceDriver.of(owner_stage.actor(role)) if role != &"" else null
 	if face:
-		face.talk(said)
+		face.talk(said, voice)
 	if wait_for_advance:
 		owner_stage.wait_for_advance()
 		owner_stage.run(self)
