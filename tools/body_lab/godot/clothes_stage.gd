@@ -40,7 +40,7 @@ void fragment() {
 const COLOURS := {"shirt": Color(0.62, 0.58, 0.50), "trousers": Color(0.17, 0.20, 0.25), "gloves": Color(0.23, 0.13, 0.08),
 		"jacket": Color(0.25, 0.10, 0.09), "skirt": Color(0.13, 0.20, 0.16), "boots": Color(0.16, 0.10, 0.06), "form": Color(0.30, 0.30, 0.31)}
 
-const BOOT_UNDERSIDE := 0.007   # how far a boot reaches below the bare foot
+const BOOT_UNDERSIDE := 0.0   # how far a boot reaches below the bare foot
 
 
 func _load_head() -> bool:
