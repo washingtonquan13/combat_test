@@ -3,6 +3,7 @@ extends Node
 ## writes stills or the frames of a spoken line. Runs at a fixed 30 frames a second.
 ## godot --fixed-fps 30 --position 1960,40 res://tools/body_lab/godot/head_stage.tscn -- --head=DIR --out=DIR [--stills] [--film] [--look]
 ## --look: neutral views. --hold=a,b+c: a still of each named shape (or sum), --close=mouth|eye frames it. --key=-5,72 moves the main light.
+## A hair.glb in the folder is worn as hair cards (surface NAME with NAME_colour.png and NAME_normal.png); --look then adds views all round.
 ## The skin is HumanShaders. The eye is brobpy's (paid, so ignored by git); without it our own eye.gdshader stands in.
 
 const EYE := preload("res://tools/body_lab/godot/eye.gdshader")
@@ -10,6 +11,8 @@ const MOUTH := preload("res://tools/body_lab/godot/mouth.gdshader")
 const LID_RIM := preload("res://tools/body_lab/godot/lid_rim.gdshader")
 const HAIR := preload("res://tools/body_lab/godot/hair.gdshader")
 const HAIR_SHADE := preload("res://tools/body_lab/godot/hair_shade.gdshader")
+const HAIR_CARDS := preload("res://tools/body_lab/godot/hair_cards.gdshader")
+const HAIR_CAP := preload("res://tools/body_lab/godot/hair_cap.gdshader")
 const HAIR_COLOUR := Color(0.055, 0.036, 0.028)
 const SKIN := preload("res://addons/human_shaders/skin_shader.gdshader")
 const MICRO := preload("res://addons/human_shaders/Resources/MicroDetail/skin_micro_nrm_ao.png")
@@ -62,8 +65,11 @@ func _load_head() -> bool:
 		return false
 	_head = doc.generate_scene(state)
 	_view.add_child(_head)
+	_load_hair()
 	var round_eyes := ResourceLoader.exists(ROUND_EYE)
 	for mesh: MeshInstance3D in _head.find_children("*", "MeshInstance3D", true, false):
+		if mesh.has_meta("hair"):
+			continue
 		print("shapes ", mesh.mesh.get_blend_shape_count(), " surfaces ", mesh.mesh.get_surface_count())
 		for i in mesh.mesh.get_surface_count():
 			var part := mesh.mesh.surface_get_material(i).resource_name
@@ -73,6 +79,27 @@ func _load_head() -> bool:
 			elif round_eyes and part.begins_with("eye_R"):
 				_round_eye(Vector3(-0.0339, 0.0437, 0.0636), 0.01285, 0.37, "Right", _lid_shade(mesh.mesh.surface_get_arrays(i)))
 	return true
+
+
+func _load_hair() -> void:
+	if not FileAccess.file_exists(_dir + "/hair.glb"):
+		return
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(_dir + "/hair.glb", state, 8) != OK:
+		push_error("Unreadable hair in " + _dir)
+		return
+	var hair := doc.generate_scene(state)
+	_head.add_child(hair)
+	for mesh: MeshInstance3D in hair.find_children("*", "MeshInstance3D", true, false):
+		mesh.set_meta("hair", true)
+		for i in mesh.mesh.get_surface_count():
+			var part := mesh.mesh.surface_get_material(i).resource_name
+			var m := ShaderMaterial.new()
+			m.shader = HAIR_CARDS
+			m.set_shader_parameter("colour_picture", _sheet(_dir + "/%s_colour.png" % part))
+			m.set_shader_parameter("normal_picture", _sheet(_dir + "/%s_normal.png" % part))
+			mesh.set_surface_override_material(i, m)
 
 
 func _material(part: String, round_eyes: bool) -> Material:
@@ -91,13 +118,17 @@ func _material(part: String, round_eyes: bool) -> Material:
 		e.set_shader_parameter("caustics", 1.0)
 		return e
 	var m := ShaderMaterial.new()
+	if part == "hair_cap":
+		m.shader = HAIR_CAP
+		m.set_shader_parameter("colour_picture", _sheet(_dir + "/hair_cap.png"))
+		return m
 	m.shader = LID_RIM
 	if part == "mouth":
 		m.shader = MOUTH
 		m.set_shader_parameter("color_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_color.png")))
 		m.set_shader_parameter("roughness_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_rough.png")))
 		m.set_shader_parameter("height_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_height.exr")))
-	if part in ["brows", "lashes", "brow_shade"]:
+	if part in ["brows", "lashes", "brow_shade", "baby_hair"]:
 		var lash := part == "lashes"
 		m.shader = HAIR_SHADE if part == "brow_shade" else HAIR
 		m.set_shader_parameter("colour", HAIR_COLOUR.darkened(0.8) if lash else HAIR_COLOUR)
@@ -276,6 +307,11 @@ func _holds(names: PackedStringArray) -> void:
 
 
 func _look() -> void:
+	if FileAccess.file_exists(_dir + "/hair.glb"):
+		for turn: float in [0.0, 40.0, 90.0, 180.0, -90.0]:
+			_frame(turn, 0.36, Vector3(0, 0.02, -0.01))
+			await _wait(4)
+			await _shot("hair_%d" % turn)
 	for view: Array in [["front", 0.0, 0.275, Vector3(0, 0.03, 0)], ["side", 35.0, 0.275, Vector3(0, 0.03, 0)],
 			["cheek", 20.0, 0.12, Vector3(0.02, 0.02, 0.06)], ["eye", 0.0, 0.045, Vector3(0.034, 0.044, 0.07)],
 			["eye_side", 35.0, 0.045, Vector3(0.034, 0.044, 0.07)]]:
