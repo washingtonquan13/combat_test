@@ -1,6 +1,7 @@
 // Loose hair as layered sheets, each a picture of strands. tint is the hair's colour; COLOR.r only makes a sheet lighter or darker
 // (0.5 = as it is), because vertex colours hold 8 bits and a colour this dark would come out red or green.
 // NORMAL: out of the hair as a whole (not of the sheet). TANGENT: from root to tip. COLOR.a: how deep the sheet lies, 1 = on top.
+// UV2, when its x is 1: y runs root to tip. Needed when many sheets share one picture; otherwise UV.y is taken to run that way.
 // Two shines, as on real hair: a narrow pale one, and a wide one in the hair's colour a little nearer the tips.
 
 uniform sampler2D colour_picture : repeat_disable, filter_linear_mipmap_anisotropic; // r shade, g strand number, a cover
@@ -18,8 +19,10 @@ varying vec3 strand;
 varying float strand_number;
 varying float open;
 varying float lustre;
+varying float down; // 0 at the root, 1 at the tip
 
 void vertex() {
+	down = mix(UV.y, UV2.y, step(0.5, UV2.x));
 	along = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz;
 }
 
@@ -30,7 +33,7 @@ void fragment() {
 	vec3 s = normalize(along - n * dot(along, n));
 	vec3 across = cross(n, s);
 	open = mix(0.35, 1.0, COLOR.a);
-	float shiny = open * mix(0.15, 1.0, smoothstep(0.0, 0.22, UV.y)); // hair packed at the parting shades itself
+	float shiny = open * mix(0.15, 1.0, smoothstep(0.0, 0.22, down)); // hair packed at the parting shades itself
 	strand_number = hair.g;
 	strand = normalize(s + across * bent.x * 0.25 + n * (hair.g - 0.5) * 0.34);
 	ALBEDO = tint * COLOR.r * 2.0 * mix(1.0, hair.r * 2.0, strand_contrast) * open;
@@ -47,8 +50,7 @@ void fragment() {
 #else
 	ALPHA = hair.a;
 	ALPHA_SCISSOR_THRESHOLD = cut;
-	ALPHA_ANTIALIASING_EDGE = 0.3;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(colour_picture, 0));
+	// No smoothing here: the soft edge pass carries on from exactly this line, and a second fade would leave bright specks between them.
 #endif
 }
 
