@@ -2,7 +2,7 @@ extends Node
 ## Films one talking head: loads a head .glb and its skin sheets from a folder, gives it the game's own FaceDriver, and
 ## writes stills or the frames of a spoken line. Runs at a fixed 30 frames a second.
 ## godot --fixed-fps 30 --position 1960,40 res://tools/body_lab/godot/head_stage.tscn -- --head=DIR --out=DIR [--stills] [--film] [--look]
-## --look: neutral views. --hold=a,b+c: a still of each named shape (or sum), --close=mouth|eye frames it. --key=-5,72 moves the main light.
+## --look: neutral views. --hold=a,b+c: a still of each named shape (or sum), --close=mouth|eye|eye_r|eye_side frames it (a,b: one still per view). --key=-5,72 moves the main light.
 ## A hair.glb in the folder is worn as hair cards (surface NAME with NAME_colour.png and NAME_normal.png); --look then adds views all round.
 ## The skin is HumanShaders. The eye is brobpy's (paid, so ignored by git); without it our own eye.gdshader stands in.
 
@@ -316,8 +316,8 @@ func _sun(turn: Vector3, colour: Color, energy: float, shadow: bool) -> void:
 	sun.shadow_enabled = shadow
 	sun.directional_shadow_max_distance = 4.0
 	sun.shadow_blur = 3.0
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_bias = 0.015
+	sun.shadow_normal_bias = 0.4
 	if not shadow:
 		sun.light_specular = 0.3
 	_view.add_child(sun)
@@ -350,16 +350,23 @@ func _hold(shapes: Dictionary) -> void:
 
 func _holds(names: PackedStringArray) -> void:
 	_face.set_process(false)
-	match _opt.get("close", ""):
-		"mouth": _frame(20.0, 0.11, Vector3(0, -0.035, 0.07))
-		"eye": _frame(20.0, 0.055, Vector3(0.034, 0.044, 0.07))
+	var views := {
+		"mouth": [20.0, 0.11, Vector3(0, -0.035, 0.07)],
+		"eye": [20.0, 0.055, Vector3(0.034, 0.044, 0.07)],
+		"eye_r": [-20.0, 0.055, Vector3(-0.034, 0.044, 0.07)],
+		"eye_side": [75.0, 0.055, Vector3(0.034, 0.044, 0.065)],
+	}
+	var closes: PackedStringArray = str(_opt.get("close", "")).split(",")
 	for name in names:
 		var shapes := {}
 		for part in name.split("+"):
 			shapes[part.get_slice(":", 0)] = float(part.get_slice(":", 1)) if ":" in part else 1.0
 		_hold(shapes)
-		await _wait(3)
-		await _shot("h_" + name.replace(":", "_"))
+		for close in closes:
+			if views.has(close):
+				_frame.callv(views[close])
+			await _wait(3)
+			await _shot("h_" + name.replace(":", "_") + ("_" + close if closes.size() > 1 else ""))
 	_face.set_process(true)
 
 
