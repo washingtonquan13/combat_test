@@ -8,6 +8,8 @@ uniform sampler2D white_picture : source_color, filter_linear_mipmap_anisotropic
 uniform sampler2D iris_picture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 gaze = vec2(0.0);                       // degrees the eye is turned: to the body's left, up
 uniform float pupil : hint_range(0.15, 0.7) = 0.34;  // pupil size as a share of the iris
+uniform vec2 pupil_shape = vec2(1.0);                // stretches the pupil sideways and upright: 1, 1 round; 0.25, 2.2 a cat's slit; 2.0, 0.5 a goat's bar
+uniform float caustics : hint_range(0.0, 1.0) = 0.0; // light bent by the dome and gathered on the far side of the iris: 0 off, 1 as traced
 uniform float ball = 12.92;                          // eyeball radius
 uniform float iris_size = 5.9;                       // iris radius
 uniform float dome = 7.8;                            // radius of the clear dome over the iris
@@ -16,6 +18,9 @@ uniform float iris_strength = 0.7;                   // how vivid the colour is
 uniform float iris_light = 0.8;                     // the dome gathers light onto the iris
 
 varying vec3 tint;
+varying mat3 eye_space;	// view to eye
+varying vec2 landed;	// where the view lands on the iris, in iris radii
+varying float iris_share;
 
 void vertex() {
 	tint = COLOR.rgb;
@@ -56,7 +61,8 @@ void fragment() {
 	vec3 ray = refract(-normalize(to_eye * VIEW), n, 1.0 / 1.336);
 	vec2 hit = (p + ray * max((edge - 0.2 - p.z) / min(ray.z, -0.15), 0.0)).xy / iris_size;
 	float rho = length(hit);
-	float from_pupil = (rho - pupil) / (1.0 - pupil);
+	float hole = min(pupil * rho / max(length(hit / pupil_shape), 1e-4), 0.92);	// the pupil's edge in this direction
+	float from_pupil = (rho - hole) / (1.0 - hole);
 	vec2 at = rho > 1e-4 ? hit / rho * clamp(0.25 + 0.75 * from_pupil, 0.0, 0.99) : vec2(0.0);
 	vec3 iris = texture(iris_picture, 0.5 + 0.5 * at * vec2(1.0, -1.0)).rgb * iris_light;
 	iris = mix(vec3(dot(iris, vec3(0.3, 0.6, 0.1))), iris, iris_strength);
@@ -78,4 +84,63 @@ void fragment() {
 	AO = dot(tint, vec3(0.3333));
 	AO_LIGHT_AFFECT = 0.5;
 	SSS_STRENGTH = 0.25 * (1.0 - in_iris);
+	eye_space = to_eye;
+	landed = hit;
+	iris_share = in_iris;
+}
+
+float schlick(float u) {
+	float m = clamp(1.0 - u, 0.0, 1.0);
+	return m * m * m * m * m;
+}
+
+// Where light from direction l that enters the dome above point s lands on the iris (iris radii).
+vec2 lands(vec2 s, vec3 l, float flat_z, float middle) {
+	vec3 p = vec3(s * iris_size, 0.0);
+	p.z = middle + sqrt(max(dome * dome - dot(p.xy, p.xy), 0.0));
+	vec3 ray = refract(-l, vec3(p.xy, p.z - middle) / dome, 1.0 / 1.336);
+	return (p.xy + ray.xy * (flat_z - p.z) / min(ray.z, -0.15)) / iris_size;
+}
+
+// How strongly a light lights this point of the iris: walks back to where its ray entered the dome, then compares the
+// size of a small patch there with the size it lands as. Squeezed patches are the bright caustic.
+float gathered(vec2 at, vec3 l) {
+	float edge = sqrt(ball * ball - iris_size * iris_size);
+	float middle = edge - sqrt(dome * dome - iris_size * iris_size);
+	vec2 s = at;
+	for (int i = 0; i < 5; i++) {
+		s += 0.8 * (at - lands(s, l, edge - 0.2, middle));
+		s *= min(1.0, 1.15 / max(length(s), 1e-4));
+	}
+	vec2 here = lands(s, l, edge - 0.2, middle);
+	vec2 dx = (lands(s + vec2(0.02, 0.0), l, edge - 0.2, middle) - here) / 0.02;
+	vec2 dy = (lands(s + vec2(0.0, 0.02), l, edge - 0.2, middle) - here) / 0.02;
+	float squeeze = 1.0 / max(abs(dx.x * dy.y - dx.y * dy.x), 0.25);
+	vec3 n = vec3(s * iris_size, 0.0) / dome;
+	n.z = sqrt(max(1.0 - dot(n.xy, n.xy), 0.05));
+	float into = max(dot(n, l), 0.0);
+	float open = 1.0 - smoothstep(0.88, 1.1, length(s));
+	return into / n.z * (1.0 - schlick(into)) * squeeze * open;
+}
+
+// The engine's own Burley and GGX, written out because a light() replaces them, plus the caustic.
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float nv = max(dot(NORMAL, VIEW), 1e-4);
+	vec3 h = normalize(VIEW + LIGHT);
+	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float bend = 2.0 * lh * lh * ROUGHNESS - 0.5;
+	float lit = nl * (1.0 + bend * schlick(nv)) * (1.0 + bend * schlick(nl));
+	if (caustics * iris_share > 0.0) {
+		lit = mix(lit, gathered(landed, normalize(eye_space * LIGHT)), caustics * iris_share);
+	}
+	DIFFUSE_LIGHT += lit / PI * LIGHT_COLOR * ATTENUATION;
+
+	float a = ROUGHNESS * ROUGHNESS;
+	float k = 1.0 + (a * a - 1.0) * nh * nh;
+	float spread = a * a / (PI * k * k);
+	float hidden = 0.5 / mix(2.0 * nl * nv, nl + nv, a);
+	float shine = 0.04 + (1.0 - 0.04) * schlick(lh);	// SPECULAR stays 0.5
+	SPECULAR_LIGHT += nl * spread * hidden * shine * LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT;
 }

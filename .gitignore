@@ -61,3 +61,6 @@ gdextension/src/*.obj
 /*.mp3
 /*.mp3.import
 /--headless
+
+# Paid eye shader (brobpy, no redistribution) and our combined eye built from it. Never commit; keep your own backup.
+/addons/brobpy/

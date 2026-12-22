@@ -51,3 +51,13 @@ come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn,
 BSD 3-Clause (`assets/sky/stars/LICENSE.txt`), built on the XHIP / Hipparcos
 catalogue (Anderson & Francis 2012, VizieR V/137D). The faintest stars and the
 Milky Way picture are our own.
+
+## Skin and eye shaders
+
+- `addons/human_shaders/`: [HumanShaders](https://github.com/matmadness/HumanShaders)
+  by MatMADNESS, MIT (`addons/human_shaders/LICENSE`; its README also names CC BY 4.0),
+  built on RustyRoboticsBV's GodotStandardLightShader. Trimmed to what we use; the skin
+  shader's detail fade distance is changed.
+- Eyes: [Advanced Eye Shader for Godot](https://brobpy.itch.io/eye) by brobpy, a paid
+  pack. Its files and our shader built from it are not in this repository, because its
+  licence does not allow redistribution (`addons/brobpy/` is ignored).
