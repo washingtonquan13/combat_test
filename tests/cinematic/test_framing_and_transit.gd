@@ -203,6 +203,10 @@ func _the_rules_that_outlived_the_rig(a: Unit, b: Unit, bystander: Unit) -> void
 	check("a #close line from the same speaker cuts in",
 		_camera.is_framing(),
 		"the writer's #close tag left the camera where it was")
+	var lens: Camera3D = _camera.get_node("Camera") as Camera3D
+	check("a close-up does not draw what stands between the lens and the face",
+		lens.near > 0.9 and lens.near < 1.3,
+		"drawing starts %.2f m out" % lens.near)
 
 	_camera.release()
 	_conversation.record("npc", "Four.", {"tags": PackedStringArray(["close"])})
@@ -219,6 +223,9 @@ func _the_rules_that_outlived_the_rig(a: Unit, b: Unit, bystander: Unit) -> void
 	check("and a change of speaker does cut",
 		_camera.is_framing(),
 		"the reverse shot never happened")
+	check("which draws the shoulder in front of the lens again",
+		is_equal_approx(lens.near, CinematicCamera.NEAREST),
+		"drawing starts %.2f m out" % lens.near)
 
 
 ## DialogueCameraRig's formula, reproduced verbatim as the reference.

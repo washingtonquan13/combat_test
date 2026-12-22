@@ -37,6 +37,10 @@ extends Node3D
 ## moves and a heavy one jolts. The displacement rides on top of every
 ## framing, so a cut during a shake keeps shaking.
 
+## Metres from the lens where drawing starts, unless the framing asks for
+## more (CameraFraming.clear_before).
+const NEAREST := 0.05
+
 ## Displacement at trauma 1: metres sideways and up, degrees of yaw and
 ## pitch, degrees of roll.
 const SHAKE_OFFSET := 0.05
@@ -218,6 +222,7 @@ func _apply() -> void:
 	if not eye.is_equal_approx(target):
 		_camera.look_at(target, CameraFraming.up_for(eye, target))
 	_camera.fov = showing.fov_degrees
+	_camera.near = maxf(NEAREST, showing.clear_before)
 	_focus(showing.focus_blur, eye.distance_to(target))
 	_base = _camera.global_transform
 	if _trauma > 0.0:

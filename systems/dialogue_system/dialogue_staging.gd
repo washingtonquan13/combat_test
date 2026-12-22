@@ -88,10 +88,11 @@ const SPOKEN_MIN_SECONDS: float = 1.0
 const SPOKEN_MAX_SECONDS: float = 5.0
 const SPOKEN_TAIL_SECONDS: float = 0.3
 
-## ONE LENS for every shot of a conversation; only the distance changes.
-## A lens change between cuts changes the shape of the face and how much
-## the background is compressed, which reads as a different camera.
+## The lens over the shoulder (vertical degrees; about 62 mm on full frame).
 const LENS_FOV: float = 22.0
+## The lens of a close shot: 85 mm, the portrait length. Seen from farther
+## back, a nose and chin stand out less from the rest of the face.
+const CLOSE_FOV: float = 16.07
 ## OVER THE SHOULDER: the camera stands behind the listener, off to one
 ## side, and looks at the speaker — who sits on the far third of the frame
 ## with the listener's shoulder in the near corner.
@@ -100,21 +101,28 @@ const SHOULDER_AZIMUTH: float = 28.0
 const SHOULDER_ELEVATION: float = 6.0
 ## CLOSE: the speaker alone, from the same side, off-centre with the empty
 ## part of the frame in front of their face.
-const CLOSE_DISTANCE: float = 1.3
+## CLOSE_FOV, CLOSE_DISTANCE and CLOSE_PAN go together: the face keeps its
+## size and place in the frame when tan(fov / 2) times the distance, and the
+## pan over the fov, stay the same.
+const CLOSE_DISTANCE: float = 1.79
+## From there the camera is level with the listener, whose arm would fill a
+## corner of the frame. This much of the way to the speaker is not drawn:
+## past the listener, short of a hand the speaker holds out.
+const CLOSE_CLEAR: float = 0.62
 const CLOSE_AZIMUTH: float = 14.0
 const CLOSE_ELEVATION: float = 1.0
 ## How far each shot turns off its aim (degrees, no sign: _lead gives it
 ## one), which puts the face that far off centre. The sign always puts the
 ## empty side of the frame toward the listener, where the speaker looks.
 const SHOULDER_PAN: float = 6.0
-const CLOSE_PAN: float = 5.0
+const CLOSE_PAN: float = 3.6
 ## Aims below the head so the face sits in the upper half of the frame,
 ## clear of the line and the choices under it.
 const AIM_DROP: float = 0.04
 ## The head height every distance above is measured for. A shot is scaled
 ## by how high its subject's head is against this (within SIZE_RANGE), so a
 ## pixie's close shot fills the frame with her face the way a person's does,
-## instead of finding a tiny head 1.3 m away. Measured on the body, not
+## instead of finding a tiny head far away. Measured on the body, not
 ## Unit.height, which is the clearance navigation keeps and reads 2.0 for
 ## most people and 0.6 for a dragon whose head is well above that.
 const PERSON_HEAD: float = 1.65
@@ -285,6 +293,8 @@ func _shot(kind: Shot) -> CameraFraming:
 	else:
 		shot.subject_role = &"speaker"
 		shot.distance = CLOSE_DISTANCE * _size_of(_speaker)
+		shot.fov_degrees = CLOSE_FOV
+		shot.clear_before = shot.distance * CLOSE_CLEAR
 		shot.elevation_degrees = CLOSE_ELEVATION
 		_keep_side(shot, 0.0, CLOSE_AZIMUTH)
 		_lead(shot, CLOSE_PAN)

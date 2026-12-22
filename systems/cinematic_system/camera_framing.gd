@@ -64,6 +64,10 @@ extends Resource
 ## shoulder needs it: their head is a hand's width from the lens, and sharp
 ## it is a wall across the corner of the frame.
 @export var focus_blur: float = 0.0
+## Nothing nearer the camera than this many metres is drawn; 0 draws
+## everything. For a long lens that has to stand behind whoever its subject
+## is talking to, and must not film the back of them.
+@export var clear_before: float = 0.0
 
 
 ## True when `other` orbits the same person, and can therefore be reached
@@ -204,4 +208,5 @@ func blended_toward(to: CameraFraming, t: float) -> CameraFraming:
 	mid.look_offset = look_offset.lerp(to.look_offset, t)
 	mid.pan_degrees = lerpf(pan_degrees, to.pan_degrees, t)
 	mid.focus_blur = lerpf(focus_blur, to.focus_blur, t)
+	mid.clear_before = lerpf(clear_before, to.clear_before, t)
 	return mid
