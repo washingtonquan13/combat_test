@@ -87,7 +87,7 @@ func _look() -> void:
 			["bust_back", 180.0, 0.62, Vector3(0, 1.46, 0)],
 			["hand", 30.0, 0.34, Vector3(0.52, 0.95, 0.03)], ["hand_side", 90.0, 0.34, Vector3(0.52, 0.95, 0.03)],
 			["palm", -35.0, 0.34, Vector3(0.52, 0.95, 0.03)],
-			["legs", 20.0, 0.85, Vector3(0, 0.38, 0)], ["feet", 25.0, 0.62, Vector3(0, 0.10, 0.05)]]:
+			["legs", 20.0, 0.85, Vector3(0, 0.38, 0)], ["feet", 30.0, 1.05, Vector3(0, 0.12, 0.05)]]:
 		if not only.is_empty() and view[0] not in only:
 			continue
 		for sun: DirectionalLight3D in _view.find_children("*", "DirectionalLight3D", true, false):
