@@ -117,16 +117,20 @@ func _load_hair() -> void:
 			mesh.set_surface_override_material(i, m)
 
 
-## Every braid is a chain of bones hanging from its first joint, which stays with the head.
+## Every braid, or part of loose hair, is a chain of bones hanging from its first joint, which stays with the head.
+## hair_swing.json beside the hair may set stiffness, drag, tip_softness and a radius for each chain; without it, the braids' own.
 ## Worked out on the physics tick, so the swing is the same at any frame rate.
 func _swing(bones: Skeleton3D) -> void:
 	bones.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
 	var springs := SpringBoneSimulator3D.new()
-	springs.name = "BraidSwing"
+	springs.name = "HairSwing"
 	bones.add_child(springs)
+	var own := {}
+	if FileAccess.file_exists(_dir + "/hair_swing.json"):
+		own = JSON.parse_string(FileAccess.get_file_as_string(_dir + "/hair_swing.json"))
 	var softer := Curve.new() # holds its shape near the scalp, loose at the tip
 	softer.add_point(Vector2(0.0, 1.0))
-	softer.add_point(Vector2(1.0, 0.8))
+	softer.add_point(Vector2(1.0, own.get("tip_softness", 0.8)))
 	var chains := []
 	for bone in bones.get_bone_count():
 		if bones.get_bone_name(bone).ends_with("_0"):
@@ -138,10 +142,10 @@ func _swing(bones: Skeleton3D) -> void:
 			tip = bones.get_bone_children(tip)[0]
 		springs.set_root_bone(i, chains[i])
 		springs.set_end_bone(i, tip)
-		springs.set_radius(i, BRAID_RADIUS)
-		springs.set_stiffness(i, 0.7)
+		springs.set_radius(i, own["radius"][i] if own.has("radius") else BRAID_RADIUS)
+		springs.set_stiffness(i, own.get("stiffness", 0.7))
 		springs.set_stiffness_damping_curve(i, softer)
-		springs.set_drag(i, 0.38)
+		springs.set_drag(i, own.get("drag", 0.38))
 		springs.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
 	if FileAccess.file_exists(_dir + "/hair_balls.json"):
 		for ball: Array in JSON.parse_string(FileAccess.get_file_as_string(_dir + "/hair_balls.json")):
@@ -149,7 +153,7 @@ func _swing(bones: Skeleton3D) -> void:
 			solid.position = Vector3(ball[0], ball[1], ball[2])
 			solid.radius = ball[3]
 			springs.add_child(solid)
-	print("braid chains ", chains.size(), " solids ", springs.get_child_count())
+	print("hair chains ", chains.size(), " solids ", springs.get_child_count())
 
 
 func _material(part: String, round_eyes: bool) -> Material:
@@ -442,7 +446,7 @@ func _film() -> void:
 		_view.get_texture().get_image().save_jpg("%s/f_%03d.jpg" % [_out, i], 0.97)
 
 
-## Quick turns, a nod and a tilt, to judge the braids by.
+## Quick turns, a nod and a tilt, to judge the hair by.
 func _swing_film() -> void:
 	seed(4)
 	_face.blinks = true
