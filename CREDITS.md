@@ -61,3 +61,6 @@ Milky Way picture are our own.
 - Eyes: [Advanced Eye Shader for Godot](https://brobpy.itch.io/eye) by brobpy, a paid
   pack. Its files and our shader built from it are not in this repository, because its
   licence does not allow redistribution (`addons/brobpy/` is ignored).
+- Teeth, gums and tongue: `tools/body_lab/godot/mouth.gdshader` translates the Blender mouth
+  material of [CharMorph Vitruvian](https://github.com/Upliner/CharMorph-Vitruvian) by Sean Buckley
+  and Olaf Delgado-Friedrichs, CC0. Its three pictures are not in this repository.

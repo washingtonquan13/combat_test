@@ -7,6 +7,7 @@ extends Node
 
 const EYE := preload("res://tools/body_lab/godot/eye.gdshader")
 const MOUTH := preload("res://tools/body_lab/godot/mouth.gdshader")
+const LID_RIM := preload("res://tools/body_lab/godot/lid_rim.gdshader")
 const SKIN := preload("res://addons/human_shaders/skin_shader.gdshader")
 const MICRO := preload("res://addons/human_shaders/Resources/MicroDetail/skin_micro_nrm_ao.png")
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
@@ -87,7 +88,12 @@ func _material(part: String, round_eyes: bool) -> Material:
 		e.set_shader_parameter("caustics", 1.0)
 		return e
 	var m := ShaderMaterial.new()
-	m.shader = MOUTH
+	m.shader = LID_RIM
+	if part == "mouth":
+		m.shader = MOUTH
+		m.set_shader_parameter("color_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_color.png")))
+		m.set_shader_parameter("roughness_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_rough.png")))
+		m.set_shader_parameter("height_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_height.exr")))
 	return m
 
 
