@@ -102,6 +102,9 @@ func _material(part: String, round_eyes: bool) -> Material:
 		m.shader = HAIR_SHADE if part == "brow_shade" else HAIR
 		m.set_shader_parameter("colour", HAIR_COLOUR.darkened(0.8) if lash else HAIR_COLOUR)
 		m.set_shader_parameter("light_colour", HAIR_COLOUR.lightened(0.05 if lash else 0.12))
+		if part == "brows":
+			m.set_shader_parameter("fade", 0.6)
+			m.set_shader_parameter("cover", 0.92)
 	return m
 
 

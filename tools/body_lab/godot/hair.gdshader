@@ -5,6 +5,8 @@ render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 colour : source_color = vec3(0.10, 0.06, 0.04);
 uniform vec3 light_colour : source_color = vec3(0.22, 0.14, 0.09);   // the palest strands
 uniform float strength : hint_range(0.0, 1.5) = 1.0;                  // thickness of every strand
+uniform float fade : hint_range(0.0, 1.0) = 0.0;                      // how far roots and tips melt into the skin
+uniform float cover : hint_range(0.0, 1.0) = 1.0;                     // how solid a hair is at most
 
 varying float pixels;   // true thickness in pixels
 varying float shade;
@@ -23,6 +25,7 @@ void vertex() {
 void fragment() {
 	float out_from_middle = abs(UV.x - 0.5) * (max(pixels, 0.0) + 1.0);
 	ALPHA = clamp(pixels * 0.5 + 0.5 - out_from_middle, 0.0, 1.0);
+	ALPHA *= cover * mix(1.0, smoothstep(-0.05, 0.25, UV.y) * (1.0 - smoothstep(0.4, 1.0, UV.y)), fade);
 	ALBEDO = mix(colour, light_colour, shade * shade * 0.8);
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.08;
