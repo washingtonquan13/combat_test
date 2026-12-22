@@ -12,6 +12,7 @@ uniform float shine : hint_range(0.0, 2.0) = 0.10;
 uniform float colour_shine : hint_range(0.0, 4.0) = 1.0;
 uniform float shine_width : hint_range(4.0, 400.0) = 160.0;
 uniform float colour_shine_width : hint_range(2.0, 200.0) = 22.0;
+uniform float tip_dark : hint_range(0.0, 1.0) = 0.0; // darkens the ends and dulls their shine, which otherwise turn grey against a bright rim light
 uniform float cut : hint_range(0.0, 1.0) = 0.35;
 
 varying vec3 along;
@@ -34,9 +35,11 @@ void fragment() {
 	vec3 across = cross(n, s);
 	open = mix(0.35, 1.0, COLOR.a);
 	float shiny = open * mix(0.15, 1.0, smoothstep(0.0, 0.22, down)); // hair packed at the parting shades itself
+	float ends = 1.0 - tip_dark * smoothstep(0.35, 1.0, down);
+	shiny *= ends;
 	strand_number = hair.g;
 	strand = normalize(s + across * bent.x * 0.25 + n * (hair.g - 0.5) * 0.34);
-	ALBEDO = tint * COLOR.r * 2.0 * mix(1.0, hair.r * 2.0, strand_contrast) * open;
+	ALBEDO = tint * COLOR.r * 2.0 * mix(1.0, hair.r * 2.0, strand_contrast) * open * ends;
 	NORMAL = normalize(n + across * bent.x * 0.6);
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.18 * shiny;
