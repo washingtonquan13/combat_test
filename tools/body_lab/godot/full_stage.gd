@@ -60,7 +60,7 @@ func _body_material(part: String) -> ShaderMaterial:
 	m.set_shader_parameter("texture_normal", _sheet(_dir + "/bnorm%s.png" % n))
 	m.set_shader_parameter("texture_roughness", _sheet(_dir + "/brough%s.png" % n))
 	m.set_shader_parameter("micro_detail_scale", BODY_PORES[n])
-	return m
+	return _layered(m, n)
 
 
 func _build_stage() -> void:

@@ -5,8 +5,10 @@ extends Node
 ## --look: neutral views. --hold=a,b+c: a still of each named shape (or sum), --close=mouth|eye|eye_r|eye_side frames it (a,b: one still per view). --key=-5,72 moves the main light.
 ## A hair.glb in the folder is worn as hair cards (surface NAME with NAME_colour.png and NAME_normal.png;
 ## "sheets..." = loose layered hair, "scalp" = the painted layer under it, any other name = braids); --look then adds views all round.
+## --makeup=LOOK.json and --tattoos=DIR lay makeup and ink on the skin (see skin_layers/skin_layers.gd); without them nothing changes.
 ## The skin is HumanShaders. The eye is brobpy's (paid, so ignored by git); without it our own eye.gdshader stands in.
 
+const SkinLayers := preload("res://tools/body_lab/godot/skin_layers/skin_layers.gd")
 const EYE := preload("res://tools/body_lab/godot/eye.gdshader")
 const MOUTH := preload("res://tools/body_lab/godot/mouth.gdshader")
 const LID_RIM := preload("res://tools/body_lab/godot/lid_rim.gdshader")
@@ -160,7 +162,7 @@ func _swing(bones: Skeleton3D) -> void:
 
 func _material(part: String, round_eyes: bool) -> Material:
 	if part.begins_with("skin_"):
-		return _skin(part.get_slice("_", 1))
+		return _layered(_skin(part.get_slice("_", 1)), part.get_slice("_", 1))
 	if part.begins_with("eye_"):
 		var e := ShaderMaterial.new()
 		if round_eyes:
@@ -194,6 +196,11 @@ func _material(part: String, round_eyes: bool) -> Material:
 			m.set_shader_parameter("fade", 0.6)
 			m.set_shader_parameter("cover", 0.92)
 	return m
+
+
+func _layered(skin: ShaderMaterial, n: String) -> ShaderMaterial:
+	SkinLayers.add(skin, n, _opt.get("makeup", ""), _opt.get("tattoos", ""))
+	return skin
 
 
 func _skin(n: String) -> ShaderMaterial:
