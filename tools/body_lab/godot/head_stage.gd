@@ -80,9 +80,9 @@ func _load_head() -> bool:
 			var part := mesh.mesh.surface_get_material(i).resource_name
 			mesh.set_surface_override_material(i, _material(part, round_eyes))
 			if round_eyes and part.begins_with("eye_L"):
-				_round_eye(Vector3(0.0338, 0.0438, 0.0632), 0.01312, 0.0, "Left", _lid_shade(mesh.mesh.surface_get_arrays(i)))
+				_round_eye(mesh.mesh.surface_get_arrays(i), 0.0, "Left")
 			elif round_eyes and part.begins_with("eye_R"):
-				_round_eye(Vector3(-0.0339, 0.0437, 0.0636), 0.01285, 0.37, "Right", _lid_shade(mesh.mesh.surface_get_arrays(i)))
+				_round_eye(mesh.mesh.surface_get_arrays(i), 0.37, "Right")
 	return true
 
 
@@ -206,7 +206,14 @@ func _skin(n: String) -> ShaderMaterial:
 
 
 ## A plain ball for brobpy's shader, which moulds the cornea and iris at the ball's top pole; the pole is turned to the front.
-func _round_eye(at: Vector3, radius: float, turn: float, side: String, shade: Texture2D) -> void:
+## Each head has its own eyeballs: the drawn ball takes its size and place from the shell in the head file.
+func _round_eye(shell: Array, turn: float, side: String) -> void:
+	var box := AABB((shell[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0], Vector3.ZERO)
+	for point in shell[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		box = box.expand(point)
+	var radius := maxf(box.size.x, box.size.y) / 2.0
+	var at := Vector3(box.get_center().x, box.get_center().y, box.end.z - radius)
+	print("eye ", side, " at ", at, " radius ", radius)
 	var ball := SphereMesh.new()
 	ball.radius = radius
 	ball.height = radius * 2.0
@@ -215,7 +222,7 @@ func _round_eye(at: Vector3, radius: float, turn: float, side: String, shade: Te
 	var eye := MeshInstance3D.new()
 	eye.mesh = ball
 	var m: ShaderMaterial = load(ROUND_EYE).duplicate()
-	m.set_shader_parameter("lid_shade", shade)
+	m.set_shader_parameter("lid_shade", _lid_shade(shell))
 	# A head may bring its own eye settings, such as a darker iris.
 	var own := FileAccess.get_file_as_string(_dir + "/eye.json") if FileAccess.file_exists(_dir + "/eye.json") else "{}"
 	var settings: Dictionary = JSON.parse_string(own)
