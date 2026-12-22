@@ -83,6 +83,8 @@ var _mouth_elapsed: float = 0.0
 var _saying: String = ""
 var _blink_in: float = 0.0
 var _blink_elapsed: float = -1.0
+## How far shut the blink now holds the lids, 0 to 1.
+var _lid: float = 0.0
 ## Turns the jaw bone for a rig whose shapes carry a jaw turn; null for one
 ## whose shapes open the mouth themselves.
 var _jaw: FaceJaw = null
@@ -173,10 +175,10 @@ func _process(delta: float) -> void:
 	if viseme != "":
 		target[viseme] = maxf(target.get(viseme, 0.0), mouth_strength)
 
-	var lid: float = _blink_now(delta)
-	if lid > 0.0:
+	_lid = _blink_now(delta)
+	if _lid > 0.0:
 		for shape in ["eyeBlinkLeft", "eyeBlinkRight"]:
-			target[shape] = maxf(target.get(shape, 0.0), lid)
+			target[shape] = maxf(target.get(shape, 0.0), _lid)
 
 	var step: float = clampf(follow_rate * delta, 0.0, 1.0)
 	for shape in target.keys() + _current.keys():
@@ -199,8 +201,26 @@ func _apply(shape: String, weight: float) -> void:
 	for mesh in _shape_index:
 		if not is_instance_valid(mesh):
 			continue
-		for index: int in _shape_index[mesh].get(shape, []):
-			(mesh as MeshInstance3D).set_blend_shape_value(index, weight)
+		_set_shape(mesh, shape, weight)
+
+
+## A lid rolls over the eyeball, but a blend shape moves in a straight line,
+## which cuts through it. A rig with an eyeHalfLeft/Right shape is taken to
+## half shut first and from there to shut; any other goes straight.
+func _set_shape(mesh: MeshInstance3D, shape: String, weight: float) -> void:
+	var shapes: Dictionary = _shape_index[mesh]
+	if shape.begins_with("eye"):
+		var half: String = "eyeHalf" + ("Left" if shape.ends_with("Left") else "Right")
+		if shapes.has(half):
+			if shape.begins_with("eyeBlink"):
+				for index: int in shapes[half]:
+					mesh.set_blend_shape_value(index, 1.0 - absf(2.0 * weight - 1.0))
+				weight = maxf(2.0 * weight - 1.0, 0.0)
+			elif shape.begins_with("eyeSquint") or shape.begins_with("eyeWide"):
+				# These are measured from the open eye; a shut lid has no room for them.
+				weight *= 1.0 - _lid
+	for index: int in shapes.get(shape, []):
+		mesh.set_blend_shape_value(index, weight)
 
 
 ## How far open the shapes now showing hold the jaw: each of the rig's
