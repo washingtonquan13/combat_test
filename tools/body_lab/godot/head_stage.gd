@@ -14,7 +14,7 @@ const HAIR_SHADE := preload("res://tools/body_lab/godot/hair_shade.gdshader")
 const HAIR_CARDS := preload("res://tools/body_lab/godot/hair_cards.gdshader")
 const HAIR_CAP := preload("res://tools/body_lab/godot/hair_cap.gdshader")
 ## Pore repeats per picture. The pictures cover different areas of skin, so equal repeats would make pores jump in size at the neck.
-const PORES := {"0": 25.0, "1": 56.0, "2": 48.0}
+const PORES := {"0": 25.0, "1": 54.0, "2": 42.0}
 const BRAID_RADIUS := 0.0059
 const HAIR_COLOUR := Color(0.055, 0.036, 0.028)
 const SKIN := preload("res://addons/human_shaders/skin_shader.gdshader")
@@ -189,12 +189,13 @@ func _skin(n: String) -> ShaderMaterial:
 	white.fill(Color.WHITE)
 	var plain := ImageTexture.create_from_image(white)
 	var rough: Texture2D = plain
-	if n == "0":
-		var own: String = _dir + "/rough0.png"
+	var own: String = _dir + "/rough%s.png" % n
+	var has_sheet := n == "0" or FileAccess.file_exists(own)
+	if has_sheet:
 		rough = _sheet(own if FileAccess.file_exists(own) else ProjectSettings.globalize_path(PICTURES + "female_0_rough.png"))
 	var set_to := {
 		"texture_albedo": _sheet(_dir + "/skin%s.png" % n), "texture_normal": _sheet(_dir + "/norm%s.png" % n),
-		"texture_roughness": rough, "roughness": 1.0 if n == "0" else 0.616, "specular": 0.5,
+		"texture_roughness": rough, "roughness": 1.0 if has_sheet else 0.616, "specular": 0.5,
 		"texture_metallic": plain, "ambient_occlusion_texture": plain, "texture_translucency": plain,
 		"use_micro_detail": true, "micro_detail_scale": float(PORES[n]), "texture_micro_detail": MICRO,
 		"use_noise": false, "subsurface_scattering_strength": 0.12, "tinted_shadow_penumbra": true,
