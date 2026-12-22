@@ -8,6 +8,9 @@ extends Node
 const EYE := preload("res://tools/body_lab/godot/eye.gdshader")
 const MOUTH := preload("res://tools/body_lab/godot/mouth.gdshader")
 const LID_RIM := preload("res://tools/body_lab/godot/lid_rim.gdshader")
+const HAIR := preload("res://tools/body_lab/godot/hair.gdshader")
+const HAIR_SHADE := preload("res://tools/body_lab/godot/hair_shade.gdshader")
+const HAIR_COLOUR := Color(0.055, 0.036, 0.028)
 const SKIN := preload("res://addons/human_shaders/skin_shader.gdshader")
 const MICRO := preload("res://addons/human_shaders/Resources/MicroDetail/skin_micro_nrm_ao.png")
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
@@ -94,6 +97,11 @@ func _material(part: String, round_eyes: bool) -> Material:
 		m.set_shader_parameter("color_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_color.png")))
 		m.set_shader_parameter("roughness_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_rough.png")))
 		m.set_shader_parameter("height_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_height.exr")))
+	if part in ["brows", "lashes", "brow_shade"]:
+		var lash := part == "lashes"
+		m.shader = HAIR_SHADE if part == "brow_shade" else HAIR
+		m.set_shader_parameter("colour", HAIR_COLOUR.darkened(0.8) if lash else HAIR_COLOUR)
+		m.set_shader_parameter("light_colour", HAIR_COLOUR.lightened(0.05 if lash else 0.12))
 	return m
 
 
