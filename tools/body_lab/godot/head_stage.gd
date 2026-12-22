@@ -118,7 +118,7 @@ func _swing(bones: Skeleton3D) -> void:
 	bones.add_child(springs)
 	var softer := Curve.new() # holds its shape near the scalp, loose at the tip
 	softer.add_point(Vector2(0.0, 1.0))
-	softer.add_point(Vector2(1.0, 0.7))
+	softer.add_point(Vector2(1.0, 0.8))
 	var chains := []
 	for bone in bones.get_bone_count():
 		if bones.get_bone_name(bone).ends_with("_0"):
@@ -131,9 +131,9 @@ func _swing(bones: Skeleton3D) -> void:
 		springs.set_root_bone(i, chains[i])
 		springs.set_end_bone(i, tip)
 		springs.set_radius(i, BRAID_RADIUS)
-		springs.set_stiffness(i, 0.32)
+		springs.set_stiffness(i, 0.7)
 		springs.set_stiffness_damping_curve(i, softer)
-		springs.set_drag(i, 0.2)
+		springs.set_drag(i, 0.38)
 		springs.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
 	if FileAccess.file_exists(_dir + "/hair_balls.json"):
 		for ball: Array in JSON.parse_string(FileAccess.get_file_as_string(_dir + "/hair_balls.json")):
