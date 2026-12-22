@@ -13,6 +13,9 @@ const HAIR := preload("res://tools/body_lab/godot/hair.gdshader")
 const HAIR_SHADE := preload("res://tools/body_lab/godot/hair_shade.gdshader")
 const HAIR_CARDS := preload("res://tools/body_lab/godot/hair_cards.gdshader")
 const HAIR_CAP := preload("res://tools/body_lab/godot/hair_cap.gdshader")
+## Pore repeats per picture. The pictures cover different areas of skin, so equal repeats would make pores jump in size at the neck.
+const PORES := {"0": 25.0, "1": 56.0, "2": 48.0}
+const BRAID_RADIUS := 0.0059
 const HAIR_COLOUR := Color(0.055, 0.036, 0.028)
 const SKIN := preload("res://addons/human_shaders/skin_shader.gdshader")
 const MICRO := preload("res://addons/human_shaders/Resources/MicroDetail/skin_micro_nrm_ao.png")
@@ -52,6 +55,8 @@ func _ready() -> void:
 		await _stills()
 	if opt.has("hold"):
 		await _holds(opt["hold"].split(","))
+	if opt.has("swing"):
+		await _swing_film()
 	if opt.has("film"):
 		await _film()
 	get_tree().quit()
@@ -91,6 +96,8 @@ func _load_hair() -> void:
 		return
 	var hair := doc.generate_scene(state)
 	_head.add_child(hair)
+	for bones: Skeleton3D in hair.find_children("*", "Skeleton3D", true, false):
+		_swing(bones)
 	for mesh: MeshInstance3D in hair.find_children("*", "MeshInstance3D", true, false):
 		mesh.set_meta("hair", true)
 		for i in mesh.mesh.get_surface_count():
@@ -100,6 +107,41 @@ func _load_hair() -> void:
 			m.set_shader_parameter("colour_picture", _sheet(_dir + "/%s_colour.png" % part))
 			m.set_shader_parameter("normal_picture", _sheet(_dir + "/%s_normal.png" % part))
 			mesh.set_surface_override_material(i, m)
+
+
+## Every braid is a chain of bones hanging from its first joint, which stays with the head.
+## Worked out on the physics tick, so the swing is the same at any frame rate.
+func _swing(bones: Skeleton3D) -> void:
+	bones.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	var springs := SpringBoneSimulator3D.new()
+	springs.name = "BraidSwing"
+	bones.add_child(springs)
+	var softer := Curve.new() # holds its shape near the scalp, loose at the tip
+	softer.add_point(Vector2(0.0, 1.0))
+	softer.add_point(Vector2(1.0, 0.7))
+	var chains := []
+	for bone in bones.get_bone_count():
+		if bones.get_bone_name(bone).ends_with("_0"):
+			chains.append(bone)
+	springs.setting_count = chains.size()
+	for i in chains.size():
+		var tip: int = chains[i]
+		while not bones.get_bone_children(tip).is_empty():
+			tip = bones.get_bone_children(tip)[0]
+		springs.set_root_bone(i, chains[i])
+		springs.set_end_bone(i, tip)
+		springs.set_radius(i, BRAID_RADIUS)
+		springs.set_stiffness(i, 0.32)
+		springs.set_stiffness_damping_curve(i, softer)
+		springs.set_drag(i, 0.2)
+		springs.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
+	if FileAccess.file_exists(_dir + "/hair_balls.json"):
+		for ball: Array in JSON.parse_string(FileAccess.get_file_as_string(_dir + "/hair_balls.json")):
+			var solid := SpringBoneCollisionSphere3D.new()
+			solid.position = Vector3(ball[0], ball[1], ball[2])
+			solid.radius = ball[3]
+			springs.add_child(solid)
+	print("braid chains ", chains.size(), " solids ", springs.get_child_count())
 
 
 func _material(part: String, round_eyes: bool) -> Material:
@@ -129,6 +171,7 @@ func _material(part: String, round_eyes: bool) -> Material:
 		m.set_shader_parameter("roughness_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_rough.png")))
 		m.set_shader_parameter("height_picture", _sheet(ProjectSettings.globalize_path(PICTURES + "mouth_height.exr")))
 	if part in ["brows", "lashes", "brow_shade", "baby_hair"]:
+		m.render_priority = 1 # over the scalp-hair layer, which is see-through too
 		var lash := part == "lashes"
 		m.shader = HAIR_SHADE if part == "brow_shade" else HAIR
 		m.set_shader_parameter("colour", HAIR_COLOUR.darkened(0.8) if lash else HAIR_COLOUR)
@@ -147,12 +190,13 @@ func _skin(n: String) -> ShaderMaterial:
 	var plain := ImageTexture.create_from_image(white)
 	var rough: Texture2D = plain
 	if n == "0":
-		rough = _sheet(ProjectSettings.globalize_path(PICTURES + "female_0_rough.png"))
+		var own: String = _dir + "/rough0.png"
+		rough = _sheet(own if FileAccess.file_exists(own) else ProjectSettings.globalize_path(PICTURES + "female_0_rough.png"))
 	var set_to := {
 		"texture_albedo": _sheet(_dir + "/skin%s.png" % n), "texture_normal": _sheet(_dir + "/norm%s.png" % n),
-		"texture_roughness": rough, "roughness": 1.0 if n == "0" else 0.5, "specular": 0.5,
+		"texture_roughness": rough, "roughness": 1.0 if n == "0" else 0.616, "specular": 0.5,
 		"texture_metallic": plain, "ambient_occlusion_texture": plain, "texture_translucency": plain,
-		"use_micro_detail": true, "micro_detail_scale": 25.0, "texture_micro_detail": MICRO,
+		"use_micro_detail": true, "micro_detail_scale": float(PORES[n]), "texture_micro_detail": MICRO,
 		"use_noise": false, "subsurface_scattering_strength": 0.12, "tinted_shadow_penumbra": true,
 	}
 	for key: String in set_to:
@@ -368,3 +412,26 @@ func _film() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_view.get_texture().get_image().save_jpg("%s/f_%03d.jpg" % [_out, i], 0.97)
+
+
+## Quick turns, a nod and a tilt, to judge the braids by.
+func _swing_film() -> void:
+	seed(4)
+	_face.blinks = true
+	var tick := [0]
+	var pose := func() -> void:
+		var t: float = tick[0] / float(Engine.physics_ticks_per_second)
+		tick[0] += 1
+		var turn := 0.0
+		for step: Array in [[0.8, 0.45, 38.0], [2.2, 0.55, -76.0], [3.8, 0.45, 38.0]]:
+			turn += step[2] * smoothstep(0.0, 1.0, (t - step[0]) / step[1])
+		var nod := 14.0 * sin(TAU * 1.1 * (t - 5.2)) * smoothstep(5.2, 5.5, t) * (1.0 - smoothstep(6.6, 7.0, t))
+		var tilt := 16.0 * (smoothstep(7.4, 8.0, t) - smoothstep(9.2, 9.8, t))
+		_head.rotation_degrees = Vector3(nod, turn, tilt)
+	get_tree().physics_frame.connect(pose)
+	for i in 330:
+		_frame(float(_opt.get("angle", "14")), 0.42)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_view.get_texture().get_image().save_jpg("%s/f_%03d.jpg" % [_out, i], 0.95)
+	get_tree().physics_frame.disconnect(pose)

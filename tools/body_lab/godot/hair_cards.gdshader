@@ -9,7 +9,7 @@ uniform sampler2D normal_picture : hint_normal, repeat_disable, filter_linear_mi
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float roughness_amount : hint_range(0.0, 1.0) = 0.48;
 uniform float specular_amount : hint_range(0.0, 1.0) = 0.3;
-uniform float dissolve : hint_range(0.01, 0.3) = 0.08;
+uniform float dissolve : hint_range(0.01, 0.3) = 0.03;
 uniform float shadow_inset = 0.003; // metres; keeps a braid from shading itself through a different strip
 
 varying vec3 facing;
