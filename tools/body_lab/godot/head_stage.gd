@@ -216,6 +216,11 @@ func _round_eye(at: Vector3, radius: float, turn: float, side: String, shade: Te
 	eye.mesh = ball
 	var m: ShaderMaterial = load(ROUND_EYE).duplicate()
 	m.set_shader_parameter("lid_shade", shade)
+	# A head may bring its own eye settings, such as a darker iris.
+	var own := FileAccess.get_file_as_string(_dir + "/eye.json") if FileAccess.file_exists(_dir + "/eye.json") else "{}"
+	var settings: Dictionary = JSON.parse_string(own)
+	for setting: String in settings:
+		m.set_shader_parameter(setting, settings[setting])
 	eye.material_override = m
 	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	eye.position = at
