@@ -1,158 +1,484 @@
 {
- "about": "Which section of the hits score fits where: per piece, the chord of every two bars of each section, and per kind of hit the beat of those two bars it may land on and the hit that fits what is left of the chord.",
+ "about": "Which section of the hits score fits where: per level of the piece, the chord of every two bars of each section, and per kind of hit the beat of those two bars it may land on and the hit that fits what is left of the chord. first: what sounds at once while a hit waits for its beat. light: a small blow, on any beat.",
  "score": "quarry-hits",
  "cell": 12,
+ "first": {
+  "strike": "crack",
+  "wound": "thud"
+ },
+ "light": {
+  "strike": "jab",
+  "wound": "knock"
+ },
  "pieces": {
-  "quarry-even": {
-   "hits": {
-    "strike": {
-     "0": "strike4_12",
-     "4": "strike4_8"
+  "quarry-fight": {
+   "0": {
+    "hits": {
+     "strike": {
+      "0": "strike4_12",
+      "4": "strike4_8",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound4_12",
+      "4": "wound4_8",
+      "8": "wound4_4"
+     }
     },
-    "wound": {
-     "0": "wound4_12",
-     "4": "wound4_8",
-     "8": "wound4_4"
+    "chords": {
+     "wake": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "answer": [
+      "f",
+      "dm",
+      "gm",
+      "a"
+     ],
+     "step": [
+      "gm",
+      "bb",
+      "c",
+      "a"
+     ],
+     "full": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "breath": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "gather": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ]
     }
    },
-   "chords": {
-    "wake": [
-     "dm",
-     "dm",
-     "dm",
-     "a"
-    ],
-    "tune": [
-     "dm",
-     "f",
-     "bb",
-     "a"
-    ],
-    "answer": [
-     "f",
-     "dm",
-     "gm",
-     "a"
-    ],
-    "step": [
-     "gm",
-     "bb",
-     "c",
-     "a"
-    ],
-    "full": [
-     "dm",
-     "f",
-     "bb",
-     "a"
-    ],
-    "breath": [
-     "dm",
-     "dm",
-     "dm",
-     "a"
-    ]
-   }
-  },
-  "quarry-losing": {
-   "hits": {
-    "strike": {
-     "0": "strike_12",
-     "6": "strike4_6"
+   "1": {
+    "hits": {
+     "strike": {
+      "0": "strike4_12",
+      "4": "strike4_8",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound4_12",
+      "4": "wound4_8",
+      "8": "wound4_4"
+     }
     },
-    "wound": {
-     "0": "wound_12",
-     "6": "wound4_6"
+    "chords": {
+     "wake": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "answer": [
+      "f",
+      "dm",
+      "gm",
+      "a"
+     ],
+     "step": [
+      "gm",
+      "bb",
+      "c",
+      "a"
+     ],
+     "full": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "breath": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "gather": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ]
     }
    },
-   "chords": {
-    "drag": [
-     "dm",
-     "cm",
-     "bb7",
-     "a"
-    ],
-    "sigh": [
-     "dm",
-     "cm",
-     "bb7",
-     "a"
-    ],
-    "lunge": [
-     "dm",
-     "cm",
-     "bb7",
-     "a"
-    ],
-    "sink": [
-     "dm",
-     "cm",
-     "bb7",
-     "a"
-    ],
-    "drown": [
-     "dm",
-     "cm",
-     "bb7",
-     "a"
-    ],
-    "edge": [
-     "a",
-     "bb7",
-     "bdim",
-     "a"
-    ]
-   }
-  },
-  "quarry-winning": {
-   "hits": {
-    "strike": {
-     "0": "strike4_12",
-     "4": "strike4_8"
+   "2": {
+    "hits": {
+     "strike": {
+      "0": "strike4_12",
+      "4": "strike4_8",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound4_12",
+      "4": "wound4_8",
+      "8": "wound4_4"
+     }
     },
-    "wound": {
-     "0": "wound4_12",
-     "4": "wound4_8",
-     "8": "wound4_4"
+    "chords": {
+     "wake": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "answer": [
+      "f",
+      "dm",
+      "gm",
+      "a"
+     ],
+     "step": [
+      "gm",
+      "bb",
+      "c",
+      "a"
+     ],
+     "full": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "breath": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "gather": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ]
     }
    },
-   "chords": {
-    "climb": [
-     "dm",
-     "f",
-     "g",
-     "a"
-    ],
-    "hero": [
-     "dm",
-     "f",
-     "g",
-     "a"
-    ],
-    "answer": [
-     "bb",
-     "f",
-     "c",
-     "a"
-    ],
-    "banner": [
-     "dm",
-     "f",
-     "g",
-     "a"
-    ],
-    "stride": [
-     "bb",
-     "f",
-     "c",
-     "a"
-    ],
-    "crown": [
-     "f",
-     "bb",
-     "c",
-     "d"
-    ]
+   "3": {
+    "hits": {
+     "strike": {
+      "0": "strike4_12",
+      "4": "strike4_8",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound4_12",
+      "4": "wound4_8",
+      "8": "wound4_4"
+     }
+    },
+    "chords": {
+     "wake": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "answer": [
+      "f",
+      "dm",
+      "gm",
+      "a"
+     ],
+     "step": [
+      "gm",
+      "bb",
+      "c",
+      "a"
+     ],
+     "full": [
+      "dm",
+      "f",
+      "bb",
+      "a"
+     ],
+     "breath": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ],
+     "gather": [
+      "dm",
+      "dm",
+      "dm",
+      "a"
+     ]
+    }
+   },
+   "4": {
+    "hits": {
+     "strike": {
+      "0": "strike_12",
+      "3": "strike_9",
+      "6": "strike4_6",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound_12",
+      "3": "wound_9",
+      "6": "wound4_6",
+      "8": "wound4_4"
+     }
+    },
+    "chords": {
+     "wake": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "answer": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "step": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "full": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "breath": [
+      "a",
+      "bb7",
+      "bdim",
+      "a"
+     ],
+     "gather": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ]
+    }
+   },
+   "5": {
+    "hits": {
+     "strike": {
+      "0": "strike_12",
+      "3": "strike_9",
+      "6": "strike4_6",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound_12",
+      "3": "wound_9",
+      "6": "wound4_6",
+      "8": "wound4_4"
+     }
+    },
+    "chords": {
+     "wake": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "answer": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "step": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "full": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ],
+     "breath": [
+      "a",
+      "bb7",
+      "bdim",
+      "a"
+     ],
+     "gather": [
+      "dm",
+      "cm",
+      "bb7",
+      "a"
+     ]
+    }
+   },
+   "6": {
+    "hits": {
+     "strike": {
+      "0": "strike4_12",
+      "4": "strike4_8",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound4_12",
+      "4": "wound4_8",
+      "8": "wound4_4"
+     }
+    },
+    "chords": {
+     "wake": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ],
+     "answer": [
+      "bb",
+      "f",
+      "c",
+      "a"
+     ],
+     "step": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ],
+     "full": [
+      "bb",
+      "f",
+      "c",
+      "a"
+     ],
+     "breath": [
+      "f",
+      "bb",
+      "c",
+      "d"
+     ],
+     "gather": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ]
+    }
+   },
+   "7": {
+    "hits": {
+     "strike": {
+      "0": "strike4_12",
+      "4": "strike4_8",
+      "8": "strike4_4"
+     },
+     "wound": {
+      "0": "wound4_12",
+      "4": "wound4_8",
+      "8": "wound4_4"
+     }
+    },
+    "chords": {
+     "wake": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ],
+     "tune": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ],
+     "answer": [
+      "bb",
+      "f",
+      "c",
+      "a"
+     ],
+     "step": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ],
+     "full": [
+      "bb",
+      "f",
+      "c",
+      "a"
+     ],
+     "breath": [
+      "f",
+      "bb",
+      "c",
+      "d"
+     ],
+     "gather": [
+      "dm",
+      "f",
+      "g",
+      "a"
+     ]
+    }
    }
   }
  }

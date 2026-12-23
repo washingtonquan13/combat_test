@@ -78,18 +78,25 @@ const RELEASE_REACH := 1.25
 const APPROACH_REACH := 2.0
 const CALM_AFTER := 8.0
 
-## A fight whose music has moods (`turns` in the transitions table, named
-## after the fight's own area) opens on the even piece and turns to
-## "<area>.losing" or "<area>.winning" by fight_balance(). Turning in takes
-## more than staying in, and no turn comes within MOOD_DWELL seconds of the
-## last, so a fight hanging on the line does not swing back and forth.
-const LOSING := "losing"
-const WINNING := "winning"
-const MOOD_ENTER := 0.3
-const MOOD_LEAVE := 0.15
-const MOOD_DWELL := 16.0
-## The least time between two big blows the music marks.
+## A fight whose music has moods (`moods` in the transitions table) opens on
+## the even one and follows fight_balance() through them, note by note: see
+## MOODS. A mood is entered at its line and left MOOD_SLACK nearer to even, so
+## a fight hanging on a line does not flicker. A blow turns the music the
+## moment it lands; anything slower (healing, a foe walking in) waits until
+## MOOD_DWELL seconds after the last turn.
+const EVEN := "even"
+## From lost to won, and the balance each two of them meet at.
+const MOODS: Array[String] = ["losing", "sinking", EVEN, "rising", "winning"]
+const MOOD_LINES: Array[float] = [-0.35, -0.12, 0.12, 0.35]
+const MOOD_SLACK := 0.06
+const MOOD_DWELL := 3.0
+## The least time between two big blows the music marks as big; one sooner is
+## marked as a small one.
 const HIT_GAP := 3.0
+## A small blow is marked when it takes at least this share of full HP, and
+## not within this many seconds of the last mark.
+const LIGHT_BLOW := 0.1
+const LIGHT_GAP := 0.6
 
 var _poll_elapsed := 0.0
 ## When a hostile was last in range, in ticks_msec.
@@ -116,11 +123,12 @@ var _fight_music: Dictionary[int, String] = {}
 ## HP, whether it is a foe}. The dead leave the turn order and still count.
 var _roster: Dictionary[int, Dictionary] = {}
 var _roster_fight := 0
-## Game time in seconds, and when on it the fight's music last turned and
-## last marked a blow.
+## Game time in seconds, and when on it the fight's music last turned, last
+## marked a big blow, and last marked any.
 var _clock := 0.0
-var _turned_at := 0.0
+var _turned_at := -MOOD_DWELL
 var _marked_at := -HIT_GAP
+var _struck_at := -HIT_GAP
 
 
 func _ready() -> void:
@@ -195,30 +203,41 @@ func threat_level() -> int:
 
 
 ## Turns the fight's music to how the fight is going, where it has moods.
-func _follow_fight() -> void:
-	if _loading or Music.is_busy() or not Music.table or wanted_moment() != COMBAT \
-			or WorldManager.current_area() == null or _scene_music() != "":
+## `struck`: a blow has just landed, and the music does not wait.
+func _follow_fight(struck: bool = false) -> void:
+	if not _loading and WorldManager.current_area() != null and wanted_moment() == COMBAT:
+		_enrol_watched()
+	if not _fight_music_is_on() or Music.mood() == "":
 		return
-	_enrol_watched()
-	var even := music_for(WorldManager.current_area().id, COMBAT)
-	var moods: Array = Music.table.turns(even)
-	if moods.is_empty() or (Music.area != even and not moods.has(Music.area)):
+	if not struck and _clock - _turned_at < MOOD_DWELL:
 		return
-	if _clock - _turned_at < MOOD_DWELL:
-		return
-	var mood := mood_of(fight_balance(), Music.area.trim_prefix(even).trim_prefix("."))
-	var music := even if mood == "" else "%s.%s" % [even, mood]
-	if music != Music.area and await Music.go_to(music):
+	var mood := mood_of(fight_balance(), Music.mood())
+	if mood != Music.mood() and Music.set_mood(mood) >= 0.0:
 		_turned_at = _clock
 
 
-## The mood for a fight at `balance`, coming from `mood` ("" is even).
+## Whether what is heard is the watched fight's own music.
+func _fight_music_is_on() -> bool:
+	var area := WorldManager.current_area()
+	return not _loading and Music.table != null and area != null and _scene_music() == "" \
+		and wanted_moment() == COMBAT and Music.area == music_for(area.id, COMBAT)
+
+
+## The mood for a fight at `balance`, coming from `mood`.
 static func mood_of(balance: float, mood: String) -> String:
-	if balance <= -(MOOD_LEAVE if mood == LOSING else MOOD_ENTER):
-		return LOSING
-	if balance >= (MOOD_LEAVE if mood == WINNING else MOOD_ENTER):
-		return WINNING
-	return ""
+	var was := maxi(MOODS.find(mood), 0) if mood != "" else MOODS.find(EVEN)
+	var even := MOODS.find(EVEN)
+	var now := 0
+	for i in MOOD_LINES.size():
+		# The line is nearer even for a mood already on its far side.
+		var line := MOOD_LINES[i]
+		if i < even and was <= i:
+			line += MOOD_SLACK
+		elif i >= even and was > i:
+			line -= MOOD_SLACK
+		if balance > line or (i >= even and is_equal_approx(balance, line)):
+			now = i + 1
+	return MOODS[now]
 
 
 ## How the watched fight stands, from -1 (lost) to 1 (won): the share of its
@@ -262,19 +281,29 @@ func _enrol_watched() -> void:
 			"foe": FactionRelations.is_hostile(unit.faction, Unit.PLAYER_FACTION)}
 		if not unit.took_damage.is_connected(_on_took_damage):
 			unit.took_damage.connect(_on_took_damage)
+			unit.healed.connect(_on_healed)
 			unit.downed_changed.connect(_on_downed_changed)
 			unit.died.connect(_on_died)
 
 
-## A blow worth marking: a critical, one for more than half of full HP, or
-## one that kills.
+## A big blow is a critical, one for more than half of full HP, or one that
+## kills. The mood goes first, so the blow is marked in the music it brings.
 func _on_took_damage(unit: Unit, amount: int) -> void:
-	if unit.last_hit_critical or amount * 2 > unit.get_stat(StatIds.HP) \
+	_follow_fight(true)
+	var full: float = maxf(unit.get_stat(StatIds.HP), 1.0)
+	if unit.last_hit_critical or amount * 2 > full \
 			or (unit.get_pool(StatIds.HP) <= 0 and not unit.uses_downed_rule()):
 		_mark_blow(unit)
+	elif amount >= full * LIGHT_BLOW:
+		_mark_blow(unit, true)
+
+
+func _on_healed(_unit: Unit, _amount: int) -> void:
+	_follow_fight()
 
 
 func _on_downed_changed(unit: Unit) -> void:
+	_follow_fight(true)
 	if unit.is_downed():
 		_mark_blow(unit)
 
@@ -282,17 +311,22 @@ func _on_downed_changed(unit: Unit) -> void:
 ## Only one of the party's: a foe's death is the blow that killed it, and a
 ## summon running out is nobody's.
 func _on_died(unit: Unit) -> void:
+	_follow_fight(true)
 	if unit.uses_downed_rule():
 		_mark_blow(unit)
 
 
-func _mark_blow(unit: Unit) -> void:
+func _mark_blow(unit: Unit, light: bool = false) -> void:
 	var fight := CombatManager.watched_fight()
-	if fight == null or not fight.turn_order.has(unit) or not _roster.has(unit.get_instance_id()) \
-			or _clock - _marked_at < HIT_GAP or wanted_moment() != COMBAT:
+	if fight == null or not fight.turn_order.has(unit) \
+			or not _roster.has(unit.get_instance_id()) or not _fight_music_is_on():
 		return
-	if Music.hit("strike" if _roster[unit.get_instance_id()]["foe"] else "wound") >= 0.0:
+	var kind := "strike" if _roster[unit.get_instance_id()]["foe"] else "wound"
+	if not light and _clock - _marked_at >= HIT_GAP and Music.hit(kind) >= 0.0:
 		_marked_at = _clock
+		_struck_at = _clock
+	elif _clock - _struck_at >= LIGHT_GAP and Music.hit(kind, true) >= 0.0:
+		_struck_at = _clock
 
 
 ## Holds the area's combat ensemble while a fight is plausibly about to
@@ -380,7 +414,6 @@ func _on_load_finished() -> void:
 ## run in worlds the player is not looking at (see WorldManager residency),
 ## and wanted_moment() already leaves those out.
 func _on_combat_started(turn_order: Array[Unit]) -> void:
-	_turned_at = _clock
 	_enrol_watched()
 	_reconcile(_is_on_screen(turn_order))
 
@@ -536,10 +569,6 @@ func _go(music: String, urgent: bool = false, preload_next: String = "") -> void
 		if not _reported_missing.has(music):
 			_reported_missing[music] = true
 			push_warning("MusicManager: no music called '%s' in the transitions table" % music)
-		return
-	# Already in one of this fight's moods: how the fight is going picks
-	# between them (_follow_fight), not a reason to look again.
-	if Music.is_playing() and Music.table.turns(music).has(Music.area):
 		return
 	# Intensity belongs to the piece it was raised in: a fight's music starts
 	# at its own 0, and so does the exploration music the fight ends back in.

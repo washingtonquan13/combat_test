@@ -73,6 +73,10 @@ enum Hold { SCORES, ENSEMBLE }
 # How far past the scheduling lead a hit is placed, in seconds.
 const HIT_MARGIN := 0.03
 
+# How many hits are kept ready to play: a big one can take two, and a blow can
+# follow it before those are made again.
+const HITS_READY := 4
+
 const BUSES: Array[StringName] = [&"MusicA", &"MusicB"]
 
 # Quiet enough to be inaudible, loud enough that the fade back up is not a
@@ -140,11 +144,10 @@ var _prepared_area := ""           # the area _prepared was compiled for
 var _prepared_ensemble: SfzEnsemble    # and the manifest it was compiled against
 var _last_read := {}
 # What the foreground ensemble can also play (SfzTransitions.beside()), ready:
-# path -> {"player": SfzScorePlayer, "score": SfzScore}. One used is made again.
+# path -> {"players": Array[SfzScorePlayer], "score": SfzScore}. One used is
+# made again.
 var _beside := {}
-var _ringing: Array[SfzScorePlayer] = []   # turned from, and hits: freed when done
-var _turned_from: SfzScorePlayer   # the piece the last turn left
-var _turn_at := -INF               # when it hands over, on the foreground clock
+var _ringing: Array[SfzScorePlayer] = []   # hits on their way out: freed when done
 var _hit_spans: Array[Vector2] = []    # the hits placed, from and to, on that clock
 var _reading: Thread             # _read()'s thread while it runs, joined on free
 
@@ -230,24 +233,55 @@ func set_intensity(level: int, at: String = "bar") -> float:
 	return soonest
 
 
+# Turns the piece playing to `mood`, one of the area's `moods` in the table,
+# and returns how many seconds from now the change is heard: on the piece's
+# next beat, in the middle of whatever phrase it is in. Where the mood has a
+# way into it, that is what lands on the beat, and the mood itself on the next
+# bar. -1 when the area has no such mood; 0 when it is in it already.
+func set_mood(name: String) -> float:
+	var to := table.mood(area, name) if table != null else {}
+	if to.is_empty() or not is_playing():
+		return -1.0
+	var from := table.mood(area, mood())
+	if to["level"] == _intensity:
+		return 0.0
+	if not to.has("into") or from.get("tune") == to.get("tune"):
+		return set_intensity(int(to["level"]), "beat")
+	var wait := set_intensity(int(to["into"]), "beat")
+	set_intensity(int(to["level"]), "bar")
+	return wait
+
+
+# The mood the piece is in, or on its way to; "" when the area has none.
+func mood() -> String:
+	return table.mood_at(area, _intensity) if table != null else ""
+
+
 # Lands a hit - "strike", "wound", whatever the area's hits map calls them -
-# over the piece playing, on the next beat that piece has room for one on and
-# in the chord sounding there. Returns how many seconds from now it lands, or
-# -1 when it does not: no hits here, the hit still being made ready, or
-# another still sounding where it would fall.
-func hit(kind: String) -> float:
+# over the piece playing, in the chord sounding there. It is heard on the next
+# beat: a hit whose place in the bar is further off sends something ahead of it
+# (`first` in the map). A `light` one is a single stroke on that beat. Returns
+# how many seconds from now it is heard, or -1 when it is not: no hits here,
+# the hits still being made ready, or another sounding where it would fall.
+func hit(kind: String, light: bool = false) -> float:
 	if not is_playing() or table == null or table.hits(area).is_empty():
 		return -1.0
 	var clock := _conductors[_front]
-	var earliest := clock.now() + clock.lead() + HIT_MARGIN
-	var landing := {}
-	if _turned_from != null and earliest < _turn_at:
-		landing = _landing(_turned_from, kind, earliest)
-		if not landing.is_empty() and landing["at"] > _turn_at - 0.01:
-			landing = {}
+	var player := _players[_front]
+	var map := table.hits(area)
+	var earliest := maxf(clock.now() + clock.lead() + HIT_MARGIN, player.downbeat())
+	if light:
+		var stroke := _stroke(player, map["light"].get(kind, ""), earliest)
+		return stroke["at"] - clock.now() if _play_hit(stroke) else -1.0
+	var landing := _landing(player, kind, earliest)
 	if landing.is_empty():
-		landing = _landing(_players[_front], kind, maxf(earliest, _players[_front].downbeat()))
-	return landing["at"] - clock.now() if _play_hit(landing) else -1.0
+		return -1.0
+	var ahead := _stroke(player, map["first"].get(kind, ""), earliest)
+	if not _play_hit(landing):
+		return -1.0
+	if not ahead.is_empty() and ahead["at"] < landing["at"] - 0.01 and _play_hit(ahead):
+		return ahead["at"] - clock.now()
+	return landing["at"] - clock.now()
 
 
 # The area's music, made ready in the background: to `hold` (Hold; -1 for
@@ -340,8 +374,6 @@ func go_to(new_area: String, urgent: bool = false, from: float = -1.0) -> bool:
 	if new_area == area and is_playing():
 		return true
 	var rule := table.rule(area if is_playing() else "", new_area, urgent)
-	if is_playing() and table.turns(area).has(new_area):
-		return _turn_to(new_area, rule)
 	if from < 0.0:
 		from = float(positions.get(new_area, 0.0)) if rule["pick_up"] else 0.0
 	return await go_to_piece(new_area, table.ensemble_path(new_area),
@@ -436,7 +468,7 @@ func go_to_piece(new_area: String, ensemble_path: String, score_path: String,
 			await player.prepare(scores[path], ensemble)
 		_merge_articulations(articulations, player.articulations())
 		_merge_played(played, player.played())
-		also[path] = {"player": player, "score": scores[path]}
+		also[path] = {"players": [player] as Array[SfzScorePlayer], "score": scores[path]}
 	for path: String in prepared:
 		if prepared[path] != incoming and prepared[path] != sting_player and not also.has(path):
 			prepared[path].queue_free()
@@ -503,11 +535,12 @@ func go_to_piece(new_area: String, ensemble_path: String, score_path: String,
 	_stings[back] = sting_player
 	_free_beside(_beside)
 	_beside = also
-	_turned_from = null
-	_turn_at = -INF
 	_hit_spans.clear()
 	area = new_area
 	_front = back
+	for path: String in _beside:
+		for i in HITS_READY - 1:
+			_make_beside(path, _beside[path]["score"])
 	area_changed.emit(new_area)
 
 	var fade_in: float = rule["fade_in"]
@@ -680,56 +713,11 @@ func _queued() -> bool:
 	return _busy or _waiting != 0
 
 
-# Hands over to another piece on the ensemble playing. The director is free
-# again at once: until the exit the old piece plays on and the new one waits
-# its downbeat, and a go_to() meanwhile leaves them both. One turn at a time:
-# false, and nothing done, before the last has landed or while the piece is
-# still being made ready again.
-func _turn_to(new_area: String, rule: Dictionary) -> bool:
-	var clock := _conductors[_front]
-	var path := table.score_path(new_area)
-	if clock.now() < _turn_at or not _beside.has(path):
-		return false
-	var incoming: SfzScorePlayer = _beside[path]["player"]
-	var score: SfzScore = _beside[path]["score"]
-	var from := _section_at(score, rule["enter"])
-	if from < 0.0:
-		push_error("MusicDirector: '%s' has no section '%s' to enter at" % [new_area, rule["enter"]])
-		return false
-	var leaving := _players[_front]
-	var plan := SfzTransitions.leave(leaving, rule, leaving.position())
-	incoming.set_intensity(_intensity)
-	# Its own trim would reach the piece still playing, on the same bus: the
-	# pieces of one ensemble that turn to each other are trimmed alike.
-	if not incoming.play_at(score, leaving.origin() + float(plan["start"]), from, false):
-		return false
-	_beside.erase(path)
-	positions[area] = float(plan["exit"])
-	_last = {"rule": rule, "how": plan["how"], "exit": plan["exit"], "start": plan["start"],
-		"outro": plan["outro"], "offset": 0.0, "drift": 0.0, "turn": true,
-		"outgoing_origin": leaving.origin(), "incoming_origin": incoming.downbeat()}
-	_ring_out(leaving)
-	_turned_from = leaving
-	_turn_at = incoming.downbeat()
-	_players[_front] = incoming
-	var left := table.score_path(area)
-	area = new_area
-	_make_beside(left, leaving.score)
-	if rule["hit"] != "":
-		_play_hit(_landing(incoming, rule["hit"], _turn_at))
-	area_changed.emit(new_area)
-	return true
-
-
 # Where a hit can land over `player` at or after `t` on its clock:
 # {at, section, seconds}, the section of the hits score that fits there; {}
 # when the piece has no room for that kind.
 func _landing(player: SfzScorePlayer, kind: String, t: float) -> Dictionary:
 	var map := table.hits(area)
-	var piece: Dictionary = map["pieces"].get(player.score.id, {})
-	var slots: Dictionary = piece.get("hits", {}).get(kind, {})
-	if slots.is_empty():
-		return {}
 	var cell := int(map["cell"])
 	var at := t - player.origin()
 	for i in cell + 1:
@@ -738,8 +726,10 @@ func _landing(player: SfzScorePlayer, kind: String, t: float) -> Dictionary:
 			return {}
 		at += spot["wait"]
 		if spot["wait"] == 0.0:
+			var piece := _hits_at(player, at)
+			var slots: Dictionary = piece.get("hits", {}).get(kind, {})
 			var slot := str(int(spot["beat"]) % cell)
-			var chords: Array = piece["chords"].get(spot["section"], [])
+			var chords: Array = piece.get("chords", {}).get(spot["section"], [])
 			var chord := int(spot["beat"]) / cell
 			if slots.has(slot) and chord < chords.size():
 				return {"at": player.origin() + at,
@@ -747,6 +737,30 @@ func _landing(player: SfzScorePlayer, kind: String, t: float) -> Dictionary:
 					"seconds": (cell - int(slot)) * float(spot["step"])}
 			at += spot["step"]
 	return {}
+
+
+# The single stroke `name` on the first beat at or after `t`, as _landing().
+func _stroke(player: SfzScorePlayer, name: String, t: float) -> Dictionary:
+	var at := t - player.origin()
+	var spot := _spot(player.score, at)
+	if name == "" or spot.is_empty():
+		return {}
+	at += spot["wait"]
+	spot = _spot(player.score, at)
+	if spot.is_empty():
+		return {}
+	var chords: Array = _hits_at(player, at).get("chords", {}).get(spot["section"], [])
+	var chord := int(spot["beat"]) / int(table.hits(area)["cell"])
+	if chord >= chords.size():
+		return {}
+	return {"at": player.origin() + at, "section": "%s_%s" % [name, chords[chord]],
+		"seconds": spot["step"]}
+
+
+# The hits and chords of the piece at the level it plays at `at`.
+func _hits_at(player: SfzScorePlayer, at: float) -> Dictionary:
+	var levels: Dictionary = table.hits(area)["pieces"].get(player.score.id, {})
+	return levels.get(str(player.intensity_at(at)), {})
 
 
 # The beat of `score` at piece time `at`, passes of the loop folded onto the
@@ -782,7 +796,7 @@ func _play_hit(landing: Dictionary) -> bool:
 	if landing.is_empty():
 		return false
 	var path := SfzSettings.score_path(table.hits(area)["score"])
-	if not _beside.has(path):
+	if not _beside.has(path) or _beside[path]["players"].is_empty():
 		return false
 	var clock := _conductors[_front]
 	var span := Vector2(landing["at"], landing["at"] + landing["seconds"])
@@ -790,7 +804,7 @@ func _play_hit(landing: Dictionary) -> bool:
 	for other in _hit_spans:
 		if span.x < other.y - 0.01 and other.x < span.y - 0.01:
 			return false
-	var player: SfzScorePlayer = _beside[path]["player"]
+	var player: SfzScorePlayer = _beside[path]["players"][0]
 	var score: SfzScore = _beside[path]["score"]
 	var from := _section_at(score, landing["section"])
 	if from < 0.0:
@@ -800,7 +814,7 @@ func _play_hit(landing: Dictionary) -> bool:
 		return false
 	# Its own section and no further.
 	player.leave_loop("section", false, from + 0.1)
-	_beside.erase(path)
+	_beside[path]["players"].erase(player)
 	_hit_spans.append(span)
 	_ring_out(player)
 	_make_beside(path, score)
@@ -821,15 +835,16 @@ func _make_beside(path: String, score: SfzScore) -> void:
 	var ensemble := _conductors[_front].ensemble
 	var player := _player(_front)
 	await player.prepare(score, ensemble)
-	if ensemble == null or _conductors[_front].ensemble != ensemble or _beside.has(path):
+	if ensemble == null or _conductors[_front].ensemble != ensemble or not _beside.has(path):
 		player.queue_free()
 		return
-	_beside[path] = {"player": player, "score": score}
+	_beside[path]["players"].append(player)
 
 
 func _free_beside(players: Dictionary) -> void:
 	for path: String in players:
-		players[path]["player"].queue_free()
+		for player: SfzScorePlayer in players[path]["players"]:
+			player.queue_free()
 
 
 func _free_prepared() -> void:

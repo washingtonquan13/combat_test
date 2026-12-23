@@ -2,14 +2,16 @@
 // The big hits of the quarry fight, one section each: what it is (a strike landed,
 // a wound taken; the "4" ones count in fours), how many eighths are left of the chord
 // it lands on, and that chord. Never played through: music/quarry-hits.json says
-// which section fits which piece where, and the director plays that one over it.
+// which section fits where in quarry-fight, and the director plays that one over it.
+// crack and thud go before a strike or a wound that has to wait for its beat; jab and
+// knock are the small blows.
 title: Quarry Hits
 ensemble: quarryfight
 parts: s_horns:brass s_bones:brass s_drum:strings s_timp:strings s_men:choir s_women:choir s_bass:bass s_low:bass s_high:strings
 tempo: 396
 meter: 6/8
 key: d minor
-order: strike4_12_a strike4_8_a wound4_12_a wound4_8_a wound4_4_a strike4_12_bb strike4_8_bb wound4_12_bb wound4_8_bb wound4_4_bb strike4_12_c strike4_8_c wound4_12_c wound4_8_c wound4_4_c strike4_12_dm strike4_8_dm wound4_12_dm wound4_8_dm wound4_4_dm strike4_12_f strike4_8_f wound4_12_f wound4_8_f wound4_4_f strike4_12_gm strike4_8_gm wound4_12_gm wound4_8_gm wound4_4_gm strike_12_a strike4_6_a wound_12_a wound4_6_a strike_12_bb7 strike4_6_bb7 wound_12_bb7 wound4_6_bb7 strike_12_bdim strike4_6_bdim wound_12_bdim wound4_6_bdim strike_12_cm strike4_6_cm wound_12_cm wound4_6_cm strike_12_dm strike4_6_dm wound_12_dm wound4_6_dm strike4_12_d strike4_8_d wound4_12_d wound4_8_d wound4_4_d strike4_12_g strike4_8_g wound4_12_g wound4_8_g wound4_4_g
+order: strike4_12_a strike4_8_a strike4_4_a wound4_12_a wound4_8_a wound4_4_a strike_12_a strike_9_a strike4_6_a wound_12_a wound_9_a wound4_6_a crack_a thud_a jab_a knock_a strike4_12_bb strike4_8_bb strike4_4_bb wound4_12_bb wound4_8_bb wound4_4_bb strike_12_bb strike_9_bb strike4_6_bb wound_12_bb wound_9_bb wound4_6_bb crack_bb thud_bb jab_bb knock_bb strike4_12_bb7 strike4_8_bb7 strike4_4_bb7 wound4_12_bb7 wound4_8_bb7 wound4_4_bb7 strike_12_bb7 strike_9_bb7 strike4_6_bb7 wound_12_bb7 wound_9_bb7 wound4_6_bb7 crack_bb7 thud_bb7 jab_bb7 knock_bb7 strike4_12_bdim strike4_8_bdim strike4_4_bdim wound4_12_bdim wound4_8_bdim wound4_4_bdim strike_12_bdim strike_9_bdim strike4_6_bdim wound_12_bdim wound_9_bdim wound4_6_bdim crack_bdim thud_bdim jab_bdim knock_bdim strike4_12_c strike4_8_c strike4_4_c wound4_12_c wound4_8_c wound4_4_c strike_12_c strike_9_c strike4_6_c wound_12_c wound_9_c wound4_6_c crack_c thud_c jab_c knock_c strike4_12_cm strike4_8_cm strike4_4_cm wound4_12_cm wound4_8_cm wound4_4_cm strike_12_cm strike_9_cm strike4_6_cm wound_12_cm wound_9_cm wound4_6_cm crack_cm thud_cm jab_cm knock_cm strike4_12_d strike4_8_d strike4_4_d wound4_12_d wound4_8_d wound4_4_d strike_12_d strike_9_d strike4_6_d wound_12_d wound_9_d wound4_6_d crack_d thud_d jab_d knock_d strike4_12_dm strike4_8_dm strike4_4_dm wound4_12_dm wound4_8_dm wound4_4_dm strike_12_dm strike_9_dm strike4_6_dm wound_12_dm wound_9_dm wound4_6_dm crack_dm thud_dm jab_dm knock_dm strike4_12_f strike4_8_f strike4_4_f wound4_12_f wound4_8_f wound4_4_f strike_12_f strike_9_f strike4_6_f wound_12_f wound_9_f wound4_6_f crack_f thud_f jab_f knock_f strike4_12_g strike4_8_g strike4_4_g wound4_12_g wound4_8_g wound4_4_g strike_12_g strike_9_g strike4_6_g wound_12_g wound_9_g wound4_6_g crack_g thud_g jab_g knock_g strike4_12_gm strike4_8_gm strike4_4_gm wound4_12_gm wound4_8_gm wound4_4_gm strike_12_gm strike_9_gm strike4_6_gm wound_12_gm wound_9_gm wound4_6_gm crack_gm thud_gm jab_gm knock_gm
 
 section strike4_12_a bars:2
   s_horns dyn:fff shape:none
@@ -50,6 +52,26 @@ section strike4_8_a bars:2
     | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
   s_timp dyn:ff..mf feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
+
+section strike4_4_a bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c#4 e4 c#5]:2! [a3 c#4 e4 c#5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [a2 e3]:2! [a2 e3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c#6]:1! r:1 [a5 c#6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [a2 e3 c#4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [a4 c#5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 r:8 |
 
 section wound4_12_a bars:2
   s_bones dyn:fff shape:none
@@ -93,6 +115,150 @@ section wound4_4_a bars:2
   s_timp dyn:fff..mp feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 r:8 |
 
+section strike_12_a bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c#4 e4 c#5]:1! [a3 c#4 e4 c#5]:1! [a3 c#4 e4 c#5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [a2 e3]:1! [a2 e3]:1! [a2 e3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c#6]:1! [a5 c#6]:1! [a5 c#6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [a2 e3 c#4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [a4 c#5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section strike_9_a bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c#4 e4 c#5]:1! [a3 c#4 e4 c#5]:1! [a3 c#4 e4 c#5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [a2 e3]:1! [a2 e3]:1! [a2 e3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c#6]:1! [a5 c#6]:1! [a5 c#6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [a2 e3 c#4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [a4 c#5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section strike4_6_a bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c#4 e4 c#5]:2! [a3 c#4 e4 c#5]:2! [a3 c#4 e4 c#5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [a2 e3]:2! [a2 e3]:2! [a2 e3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c#6]:1! r:1 [a5 c#6]:1! r:1 [a5 c#6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [a2 e3 c#4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [a4 c#5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
+
+section wound_12_a bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4]:3!~ [a3 c#4 e4]:9 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:3!~ [a2 e3]:9 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:3!~ [a2 e3 c#4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
+
+section wound_9_a bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4]:3!~ [a3 c#4 e4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:3!~ [a2 e3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:3!~ [a2 e3 c#4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section wound4_6_a bars:2
+  s_bones dyn:fff shape:none
+    | [a2 f3]:2!~ [a2 e3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [a3 c#4 e4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [a1 a2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
+
+section crack_a bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c#6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | a1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | a2:1! a2:1 a2:1! r:3 |
+
+section thud_a bars:1
+  s_low dyn:fff shape:none
+    | [a1 a2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | a1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | a2:1! a2:1 a2:1 r:3 |
+
+section jab_a bars:1
+  s_high dyn:f feel:tight shape:none
+    | [a5 c#6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [a3 c#4 e4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_a bars:1
+  s_bones dyn:f shape:none
+    | [a2 e3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | a1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | a2:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
 section strike4_12_bb bars:2
   s_horns dyn:fff shape:none
     | [bb3 d4 f4 d5]:2! [bb3 d4 f4 d5]:2! [bb3 d4 f4 d5]:6! r:2 |
@@ -132,6 +298,26 @@ section strike4_8_bb bars:2
     | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
   s_timp dyn:ff..mf feel:tight shape:none
     | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_bb bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4 d5]:2! [bb3 d4 f4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:2! [bb2 f3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
 
 section wound4_12_bb bars:2
   s_bones dyn:fff shape:none
@@ -175,6 +361,642 @@ section wound4_4_bb bars:2
   s_timp dyn:fff..mp feel:tight shape:none
     | d3:1! d3:1 d3:1 d3:1 r:8 |
 
+section strike_12_bb bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4 d5]:1! [bb3 d4 f4 d5]:1! [bb3 d4 f4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:1! [bb2 f3]:1! [bb2 f3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! [bb5 d6]:1! [bb5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_bb bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4 d5]:1! [bb3 d4 f4 d5]:1! [bb3 d4 f4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:1! [bb2 f3]:1! [bb2 f3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! [bb5 d6]:1! [bb5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_bb bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4 d5]:2! [bb3 d4 f4 d5]:2! [bb3 d4 f4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:2! [bb2 f3]:2! [bb2 f3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_bb bars:2
+  s_horns dyn:fff shape:none
+    | [b3 eb4 f#4]:3!~ [bb3 d4 f4]:9 |
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:3!~ [bb2 f3]:9 |
+  s_men dyn:fff shape:none
+    | [b2 f#3 eb4]:3!~ [bb2 f3 d4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_bb bars:2
+  s_horns dyn:fff shape:none
+    | [b3 eb4 f#4]:3!~ [bb3 d4 f4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:3!~ [bb2 f3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [b2 f#3 eb4]:3!~ [bb2 f3 d4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_bb bars:2
+  s_bones dyn:fff shape:none
+    | [bb2 f#3]:2!~ [bb2 f3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [bb3 d4 f4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_bb bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | bb1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | d3:1! d3:1 d3:1! r:3 |
+
+section thud_bb bars:1
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | bb1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | d3:1! d3:1 d3:1 r:3 |
+
+section jab_bb bars:1
+  s_high dyn:f feel:tight shape:none
+    | [bb5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [bb3 d4 f4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_bb bars:1
+  s_bones dyn:f shape:none
+    | [bb2 f3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | bb1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | d3:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section strike4_12_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:6! r:2 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:2! [bb2 f3]:2! [bb2 f3]:6! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 [ab5 d6]:1! r:7 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [ab4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:2 |
+
+section strike4_8_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:4! r:4 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:2! [bb2 f3]:2! [bb2 f3]:4! r:4 |
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 [ab5 d6]:1! r:3 r:4 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:8 r:4 |
+  s_women dyn:ff shape:none
+    | [ab4 d5]:8 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:2! [bb2 f3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [ab4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section wound4_12_bb7 bars:2
+  s_bones dyn:fff shape:none
+    | [bb2 f#3]:2!~ [bb2 f3]:10 |
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:7 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound4_8_bb7 bars:2
+  s_bones dyn:fff shape:none
+    | [bb2 f#3]:2!~ [bb2 f3]:6 r:4 |
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4]:4! r:4 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:3 r:4 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section wound4_4_bb7 bars:2
+  s_bones dyn:fff shape:none
+    | [bb2 f#3]:2!~ [bb2 f3]:2 r:8 |
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 r:8 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section strike_12_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4 d5]:1! [ab3 d4 f4 d5]:1! [ab3 d4 f4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:1! [bb2 f3]:1! [bb2 f3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! [ab5 d6]:1! [ab5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [ab4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4 d5]:1! [ab3 d4 f4 d5]:1! [ab3 d4 f4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:1! [bb2 f3]:1! [bb2 f3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! [ab5 d6]:1! [ab5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [ab4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [bb2 f3]:2! [bb2 f3]:2! [bb2 f3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [bb2 f3 d4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [ab4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [a3 eb4 f#4]:3!~ [ab3 d4 f4]:9 |
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:3!~ [bb2 f3]:9 |
+  s_men dyn:fff shape:none
+    | [b2 f#3 eb4]:3!~ [bb2 f3 d4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_bb7 bars:2
+  s_horns dyn:fff shape:none
+    | [a3 eb4 f#4]:3!~ [ab3 d4 f4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:3!~ [bb2 f3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [b2 f#3 eb4]:3!~ [bb2 f3 d4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_bb7 bars:2
+  s_bones dyn:fff shape:none
+    | [bb2 f#3]:2!~ [bb2 f3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [ab3 d4 f4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_bb7 bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [ab5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | bb1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | d3:1! d3:1 d3:1! r:3 |
+
+section thud_bb7 bars:1
+  s_low dyn:fff shape:none
+    | [bb1 bb2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | bb1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | d3:1! d3:1 d3:1 r:3 |
+
+section jab_bb7 bars:1
+  s_high dyn:f feel:tight shape:none
+    | [ab5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [ab3 d4 f4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_bb7 bars:1
+  s_bones dyn:f shape:none
+    | [bb2 f3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | bb1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | d3:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section strike4_12_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:6! r:2 |
+  s_bones dyn:fff shape:none
+    | [b2 f3]:2! [b2 f3]:2! [b2 f3]:6! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 [b5 d6]:1! r:7 |
+  s_men dyn:fff shape:none
+    | [b2 f3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:2 |
+
+section strike4_8_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:4! r:4 |
+  s_bones dyn:fff shape:none
+    | [b2 f3]:2! [b2 f3]:2! [b2 f3]:4! r:4 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 [b5 d6]:1! r:3 r:4 |
+  s_men dyn:fff shape:none
+    | [b2 f3 d4]:8 r:4 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:8 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [b2 f3]:2! [b2 f3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [b2 f3 d4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section wound4_12_bdim bars:2
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:2!~ [b2 f3]:10 |
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:7 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound4_8_bdim bars:2
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:2!~ [b2 f3]:6 r:4 |
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4]:4! r:4 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:3 r:4 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section wound4_4_bdim bars:2
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:2!~ [b2 f3]:2 r:8 |
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 r:8 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section strike_12_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4 d5]:1! [b3 d4 f4 d5]:1! [b3 d4 f4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [b2 f3]:1! [b2 f3]:1! [b2 f3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! [b5 d6]:1! [b5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [b2 f3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4 d5]:1! [b3 d4 f4 d5]:1! [b3 d4 f4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [b2 f3]:1! [b2 f3]:1! [b2 f3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! [b5 d6]:1! [b5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [b2 f3 d4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [b2 f3]:2! [b2 f3]:2! [b2 f3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 [b5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [b2 f3 d4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [c4 eb4 f#4]:3!~ [b3 d4 f4]:9 |
+  s_bones dyn:fff shape:none
+    | [c3 f#3]:3!~ [b2 f3]:9 |
+  s_men dyn:fff shape:none
+    | [c3 f#3 eb4]:3!~ [b2 f3 d4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_bdim bars:2
+  s_horns dyn:fff shape:none
+    | [c4 eb4 f#4]:3!~ [b3 d4 f4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [c3 f#3]:3!~ [b2 f3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c3 f#3 eb4]:3!~ [b2 f3 d4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_bdim bars:2
+  s_bones dyn:fff shape:none
+    | [b2 f#3]:2!~ [b2 f3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [b3 d4 f4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [b1 b2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_bdim bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | b2:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | a2:1! a2:1 a2:1! r:3 |
+
+section thud_bdim bars:1
+  s_low dyn:fff shape:none
+    | [b2 b3]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | b2:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | a2:1! a2:1 a2:1 r:3 |
+
+section jab_bdim bars:1
+  s_high dyn:f feel:tight shape:none
+    | [b5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [b3 d4 f4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_bdim bars:1
+  s_bones dyn:f shape:none
+    | [b2 f3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | b2:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | a2:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
 section strike4_12_c bars:2
   s_horns dyn:fff shape:none
     | [c4 e4 g4 e5]:2! [c4 e4 g4 e5]:2! [c4 e4 g4 e5]:6! r:2 |
@@ -214,6 +1036,26 @@ section strike4_8_c bars:2
     | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
   s_timp dyn:ff..mf feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
+
+section strike4_4_c bars:2
+  s_horns dyn:fff shape:none
+    | [c4 e4 g4 e5]:2! [c4 e4 g4 e5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [c3 g3]:2! [c3 g3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [c6 e6]:1! r:1 [c6 e6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [c3 g3 e4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [c5 e5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [c2 c3]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 r:8 |
 
 section wound4_12_c bars:2
   s_bones dyn:fff shape:none
@@ -257,461 +1099,251 @@ section wound4_4_c bars:2
   s_timp dyn:fff..mp feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 r:8 |
 
-section strike4_12_dm bars:2
+section strike_12_c bars:2
   s_horns dyn:fff shape:none
-    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:6! r:2 |
+    | [c4 e4 g4 e5]:1! [c4 e4 g4 e5]:1! [c4 e4 g4 e5]:8! r:2 |
   s_bones dyn:fff shape:none
-    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:6! r:2 |
+    | [c3 g3]:1! [c3 g3]:1! [c3 g3]:8! r:2 |
   s_high dyn:fff feel:tight shape:none
-    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:7 |
+    | [c6 e6]:1! [c6 e6]:1! [c6 e6]:1! r:9 |
   s_men dyn:fff shape:none
-    | [d3 a3 d4]:11 r:1 |
+    | [c3 g3 e4]:11 r:1 |
   s_women dyn:ff shape:none
-    | [a4 d5]:11 r:1 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:10 r:2 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:2 |
-
-section strike4_8_dm bars:2
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:4! r:4 |
-  s_bones dyn:fff shape:none
-    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:4! r:4 |
-  s_high dyn:fff feel:tight shape:none
-    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:3 r:4 |
-  s_men dyn:fff shape:none
-    | [d3 a3 d4]:8 r:4 |
-  s_women dyn:ff shape:none
-    | [a4 d5]:8 r:4 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:8 r:4 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
-
-section wound4_12_dm bars:2
-  s_bones dyn:fff shape:none
-    | [d3 bb3]:2!~ [d3 a3]:10 |
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4]:4! r:8 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:7 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:11 r:1 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:7 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
-
-section wound4_8_dm bars:2
-  s_bones dyn:fff shape:none
-    | [d3 bb3]:2!~ [d3 a3]:6 r:4 |
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4]:4! r:4 r:4 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:3 r:4 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:8 r:4 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:3 r:4 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
-
-section wound4_4_dm bars:2
-  s_bones dyn:fff shape:none
-    | [d3 bb3]:2!~ [d3 a3]:2 r:8 |
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4]:4! r:8 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 r:8 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:4 r:8 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 r:8 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 r:8 |
-
-section strike4_12_f bars:2
-  s_horns dyn:fff shape:none
-    | [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:6! r:2 |
-  s_bones dyn:fff shape:none
-    | [f2 c3]:2! [f2 c3]:2! [f2 c3]:6! r:2 |
-  s_high dyn:fff feel:tight shape:none
-    | [a5 c6]:1! r:1 [a5 c6]:1! r:1 [a5 c6]:1! r:7 |
-  s_men dyn:fff shape:none
-    | [c3 a3 c4]:11 r:1 |
-  s_women dyn:ff shape:none
-    | [a4 c5]:11 r:1 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
-  s_low dyn:fff shape:none
-    | [f1 f2]:10 r:2 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:2 |
-
-section strike4_8_f bars:2
-  s_horns dyn:fff shape:none
-    | [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:4! r:4 |
-  s_bones dyn:fff shape:none
-    | [f2 c3]:2! [f2 c3]:2! [f2 c3]:4! r:4 |
-  s_high dyn:fff feel:tight shape:none
-    | [a5 c6]:1! r:1 [a5 c6]:1! r:1 [a5 c6]:1! r:3 r:4 |
-  s_men dyn:fff shape:none
-    | [c3 a3 c4]:8 r:4 |
-  s_women dyn:ff shape:none
-    | [a4 c5]:8 r:4 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
-  s_low dyn:fff shape:none
-    | [f1 f2]:8 r:4 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
-
-section wound4_12_f bars:2
-  s_bones dyn:fff shape:none
-    | [f2 c#3]:2!~ [f2 c3]:10 |
-  s_horns dyn:fff shape:none
-    | [a3 c4 f4]:4! r:8 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:7 |
-  s_low dyn:fff shape:none
-    | [f1 f2]:11 r:1 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:7 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
-
-section wound4_8_f bars:2
-  s_bones dyn:fff shape:none
-    | [f2 c#3]:2!~ [f2 c3]:6 r:4 |
-  s_horns dyn:fff shape:none
-    | [a3 c4 f4]:4! r:4 r:4 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:3 r:4 |
-  s_low dyn:fff shape:none
-    | [f1 f2]:8 r:4 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:3 r:4 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
-
-section wound4_4_f bars:2
-  s_bones dyn:fff shape:none
-    | [f2 c#3]:2!~ [f2 c3]:2 r:8 |
-  s_horns dyn:fff shape:none
-    | [a3 c4 f4]:4! r:8 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 r:8 |
-  s_low dyn:fff shape:none
-    | [f1 f2]:4 r:8 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 r:8 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | a2:1! a2:1 a2:1 a2:1 r:8 |
-
-section strike4_12_gm bars:2
-  s_horns dyn:fff shape:none
-    | [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:6! r:2 |
-  s_bones dyn:fff shape:none
-    | [g2 d3]:2! [g2 d3]:2! [g2 d3]:6! r:2 |
-  s_high dyn:fff feel:tight shape:none
-    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 [bb5 d6]:1! r:7 |
-  s_men dyn:fff shape:none
-    | [bb2 g3 d4]:11 r:1 |
-  s_women dyn:ff shape:none
-    | [bb4 d5]:11 r:1 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
-  s_low dyn:fff shape:none
-    | [g1 g2]:10 r:2 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:2 |
-
-section strike4_8_gm bars:2
-  s_horns dyn:fff shape:none
-    | [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:4! r:4 |
-  s_bones dyn:fff shape:none
-    | [g2 d3]:2! [g2 d3]:2! [g2 d3]:4! r:4 |
-  s_high dyn:fff feel:tight shape:none
-    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 [bb5 d6]:1! r:3 r:4 |
-  s_men dyn:fff shape:none
-    | [bb2 g3 d4]:8 r:4 |
-  s_women dyn:ff shape:none
-    | [bb4 d5]:8 r:4 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
-  s_low dyn:fff shape:none
-    | [g1 g2]:8 r:4 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
-
-section wound4_12_gm bars:2
-  s_bones dyn:fff shape:none
-    | [g2 eb3]:2!~ [g2 d3]:10 |
-  s_horns dyn:fff shape:none
-    | [bb3 d4 g4]:4! r:8 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:7 |
-  s_low dyn:fff shape:none
-    | [g1 g2]:11 r:1 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:7 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
-
-section wound4_8_gm bars:2
-  s_bones dyn:fff shape:none
-    | [g2 eb3]:2!~ [g2 d3]:6 r:4 |
-  s_horns dyn:fff shape:none
-    | [bb3 d4 g4]:4! r:4 r:4 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:3 r:4 |
-  s_low dyn:fff shape:none
-    | [g1 g2]:8 r:4 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:3 r:4 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
-
-section wound4_4_gm bars:2
-  s_bones dyn:fff shape:none
-    | [g2 eb3]:2!~ [g2 d3]:2 r:8 |
-  s_horns dyn:fff shape:none
-    | [bb3 d4 g4]:4! r:8 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 r:8 |
-  s_low dyn:fff shape:none
-    | [g1 g2]:4 r:8 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 r:8 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 r:8 |
-
-section strike_12_a bars:2
-  s_horns dyn:fff shape:none
-    | [a3 c#4 e4 c#5]:1! [a3 c#4 e4 c#5]:1! [a3 c#4 e4 c#5]:8! r:2 |
-  s_bones dyn:fff shape:none
-    | [a2 e3]:1! [a2 e3]:1! [a2 e3]:8! r:2 |
-  s_high dyn:fff feel:tight shape:none
-    | [a5 c#6]:1! [a5 c#6]:1! [a5 c#6]:1! r:9 |
-  s_men dyn:fff shape:none
-    | [a2 e3 c#4]:11 r:1 |
-  s_women dyn:ff shape:none
-    | [a4 c#5]:11 r:1 |
+    | [c5 e5]:11 r:1 |
   s_bass dyn:fff feel:tight shape:none
     | d2:1! d2:1! d2:1! r:9 |
   s_low dyn:fff shape:none
-    | [a1 a2]:10 r:2 |
+    | [c2 c3]:10 r:2 |
   s_drum dyn:fff feel:tight shape:none
     | c2:1! c2:1! c2:1! r:9 |
   s_timp dyn:ff..mf feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
 
-section strike4_6_a bars:2
+section strike_9_c bars:2
   s_horns dyn:fff shape:none
-    | [a3 c#4 e4 c#5]:2! [a3 c#4 e4 c#5]:2! [a3 c#4 e4 c#5]:2! r:6 |
+    | [c4 e4 g4 e5]:1! [c4 e4 g4 e5]:1! [c4 e4 g4 e5]:7! r:3 |
   s_bones dyn:fff shape:none
-    | [a2 e3]:2! [a2 e3]:2! [a2 e3]:2! r:6 |
+    | [c3 g3]:1! [c3 g3]:1! [c3 g3]:7! r:3 |
   s_high dyn:fff feel:tight shape:none
-    | [a5 c#6]:1! r:1 [a5 c#6]:1! r:1 [a5 c#6]:1! r:1 r:6 |
+    | [c6 e6]:1! [c6 e6]:1! [c6 e6]:1! r:6 r:3 |
   s_men dyn:fff shape:none
-    | [a2 e3 c#4]:6 r:6 |
+    | [c3 g3 e4]:9 r:3 |
   s_women dyn:ff shape:none
-    | [a4 c#5]:6 r:6 |
+    | [c5 e5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [c2 c3]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section strike4_6_c bars:2
+  s_horns dyn:fff shape:none
+    | [c4 e4 g4 e5]:2! [c4 e4 g4 e5]:2! [c4 e4 g4 e5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [c3 g3]:2! [c3 g3]:2! [c3 g3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [c6 e6]:1! r:1 [c6 e6]:1! r:1 [c6 e6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [c3 g3 e4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [c5 e5]:6 r:6 |
   s_bass dyn:fff feel:tight shape:none
     | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
   s_low dyn:fff shape:none
-    | [a1 a2]:6 r:6 |
+    | [c2 c3]:6 r:6 |
   s_drum dyn:fff feel:tight shape:none
     | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
   s_timp dyn:ff..mf feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
 
-section wound_12_a bars:2
+section wound_12_c bars:2
   s_horns dyn:fff shape:none
-    | [bb3 d4 f4]:3!~ [a3 c#4 e4]:9 |
+    | [c#4 f4 ab4]:3!~ [c4 e4 g4]:9 |
   s_bones dyn:fff shape:none
-    | [bb2 f3]:3!~ [a2 e3]:9 |
+    | [c#3 ab3]:3!~ [c3 g3]:9 |
   s_men dyn:fff shape:none
-    | [bb2 f3 d4]:3!~ [a2 e3 c#4]:9 |
+    | [c#3 ab3 f4]:3!~ [c3 g3 e4]:9 |
   s_bass dyn:fff feel:tight shape:none
     | d2:1! r:2 d2:1! r:8 |
   s_low dyn:fff shape:none
-    | [a1 a2]:11 r:1 |
+    | [c2 c3]:11 r:1 |
   s_drum dyn:fff feel:tight shape:none
     | c2:1! r:2 c2:1! r:8 |
   s_timp dyn:fff..mp feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
 
-section wound4_6_a bars:2
-  s_bones dyn:fff shape:none
-    | [a2 f3]:2!~ [a2 e3]:4 r:6 |
+section wound_9_c bars:2
   s_horns dyn:fff shape:none
-    | [a3 c#4 e4]:4! r:2 r:6 |
+    | [c#4 f4 ab4]:3!~ [c4 e4 g4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [c#3 ab3]:3!~ [c3 g3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c#3 ab3 f4]:3!~ [c3 g3 e4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [c2 c3]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section wound4_6_c bars:2
+  s_bones dyn:fff shape:none
+    | [c3 ab3]:2!~ [c3 g3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [c4 e4 g4]:4! r:2 r:6 |
   s_bass dyn:fff feel:tight shape:none
     | d2:1! r:3 d2:1! r:1 r:6 |
   s_low dyn:fff shape:none
-    | [a1 a2]:6 r:6 |
+    | [c2 c3]:6 r:6 |
   s_drum dyn:fff feel:tight shape:none
     | c2:1! r:3 c2:1! r:1 r:6 |
   s_timp dyn:fff..mp feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
 
-section strike_12_bb7 bars:2
-  s_horns dyn:fff shape:none
-    | [ab3 d4 f4 d5]:1! [ab3 d4 f4 d5]:1! [ab3 d4 f4 d5]:8! r:2 |
-  s_bones dyn:fff shape:none
-    | [bb2 f3]:1! [bb2 f3]:1! [bb2 f3]:8! r:2 |
+section crack_c bars:1
   s_high dyn:fff feel:tight shape:none
-    | [ab5 d6]:1! [ab5 d6]:1! [ab5 d6]:1! r:9 |
-  s_men dyn:fff shape:none
-    | [bb2 f3 d4]:11 r:1 |
-  s_women dyn:ff shape:none
-    | [ab4 d5]:11 r:1 |
+    | [c6 e6]:1! r:5 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! d2:1! d2:1! r:9 |
-  s_low dyn:fff shape:none
-    | [bb1 bb2]:10 r:2 |
+    | c2:1! r:5 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! c2:1! c2:1! r:9 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | a2:1! a2:1 a2:1! r:3 |
 
-section strike4_6_bb7 bars:2
+section thud_c bars:1
+  s_low dyn:fff shape:none
+    | [c2 c3]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | a2:1! a2:1 a2:1 r:3 |
+
+section jab_c bars:1
+  s_high dyn:f feel:tight shape:none
+    | [c6 e6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [c4 e4 g4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_c bars:1
+  s_bones dyn:f shape:none
+    | [c3 g3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | a2:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section strike4_12_cm bars:2
   s_horns dyn:fff shape:none
-    | [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! [ab3 d4 f4 d5]:2! r:6 |
+    | [c4 eb4 g4 c5]:2! [c4 eb4 g4 c5]:2! [c4 eb4 g4 c5]:6! r:2 |
   s_bones dyn:fff shape:none
-    | [bb2 f3]:2! [bb2 f3]:2! [bb2 f3]:2! r:6 |
+    | [c3 g3]:2! [c3 g3]:2! [c3 g3]:6! r:2 |
   s_high dyn:fff feel:tight shape:none
-    | [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 [ab5 d6]:1! r:1 r:6 |
+    | [g5 c6]:1! r:1 [g5 c6]:1! r:1 [g5 c6]:1! r:7 |
   s_men dyn:fff shape:none
-    | [bb2 f3 d4]:6 r:6 |
+    | [c3 g3 eb4]:11 r:1 |
   s_women dyn:ff shape:none
-    | [ab4 d5]:6 r:6 |
+    | [g4 c5]:11 r:1 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
   s_low dyn:fff shape:none
-    | [bb1 bb2]:6 r:6 |
+    | [c2 c3]:10 r:2 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
   s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:2 |
 
-section wound_12_bb7 bars:2
+section strike4_8_cm bars:2
   s_horns dyn:fff shape:none
-    | [a3 eb4 f#4]:3!~ [ab3 d4 f4]:9 |
+    | [c4 eb4 g4 c5]:2! [c4 eb4 g4 c5]:2! [c4 eb4 g4 c5]:4! r:4 |
   s_bones dyn:fff shape:none
-    | [b2 f#3]:3!~ [bb2 f3]:9 |
-  s_men dyn:fff shape:none
-    | [b2 f#3 eb4]:3!~ [bb2 f3 d4]:9 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:2 d2:1! r:8 |
-  s_low dyn:fff shape:none
-    | [bb1 bb2]:11 r:1 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:2 c2:1! r:8 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
-
-section wound4_6_bb7 bars:2
-  s_bones dyn:fff shape:none
-    | [bb2 f#3]:2!~ [bb2 f3]:4 r:6 |
-  s_horns dyn:fff shape:none
-    | [ab3 d4 f4]:4! r:2 r:6 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:1 r:6 |
-  s_low dyn:fff shape:none
-    | [bb1 bb2]:6 r:6 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:1 r:6 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
-
-section strike_12_bdim bars:2
-  s_horns dyn:fff shape:none
-    | [b3 d4 f4 d5]:1! [b3 d4 f4 d5]:1! [b3 d4 f4 d5]:8! r:2 |
-  s_bones dyn:fff shape:none
-    | [b2 f3]:1! [b2 f3]:1! [b2 f3]:8! r:2 |
+    | [c3 g3]:2! [c3 g3]:2! [c3 g3]:4! r:4 |
   s_high dyn:fff feel:tight shape:none
-    | [b5 d6]:1! [b5 d6]:1! [b5 d6]:1! r:9 |
+    | [g5 c6]:1! r:1 [g5 c6]:1! r:1 [g5 c6]:1! r:3 r:4 |
   s_men dyn:fff shape:none
-    | [b2 f3 d4]:11 r:1 |
+    | [c3 g3 eb4]:8 r:4 |
   s_women dyn:ff shape:none
-    | [b4 d5]:11 r:1 |
+    | [g4 c5]:8 r:4 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! d2:1! d2:1! r:9 |
+    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
   s_low dyn:fff shape:none
-    | [b1 b2]:10 r:2 |
+    | [c2 c3]:8 r:4 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! c2:1! c2:1! r:9 |
+    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
   s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
 
-section strike4_6_bdim bars:2
+section strike4_4_cm bars:2
   s_horns dyn:fff shape:none
-    | [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! [b3 d4 f4 d5]:2! r:6 |
+    | [c4 eb4 g4 c5]:2! [c4 eb4 g4 c5]:2! r:8 |
   s_bones dyn:fff shape:none
-    | [b2 f3]:2! [b2 f3]:2! [b2 f3]:2! r:6 |
+    | [c3 g3]:2! [c3 g3]:2! r:8 |
   s_high dyn:fff feel:tight shape:none
-    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 [b5 d6]:1! r:1 r:6 |
+    | [g5 c6]:1! r:1 [g5 c6]:1! r:1 r:8 |
   s_men dyn:fff shape:none
-    | [b2 f3 d4]:6 r:6 |
+    | [c3 g3 eb4]:4 r:8 |
   s_women dyn:ff shape:none
-    | [b4 d5]:6 r:6 |
+    | [g4 c5]:4 r:8 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+    | d2:1! r:1 d2:1! r:1 r:8 |
   s_low dyn:fff shape:none
-    | [b1 b2]:6 r:6 |
+    | [c2 c3]:4 r:8 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+    | c2:1! r:1 c2:1! r:1 r:8 |
   s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+    | a2:1! a2:1 a2:1 a2:1 r:8 |
 
-section wound_12_bdim bars:2
-  s_horns dyn:fff shape:none
-    | [c4 eb4 f#4]:3!~ [b3 d4 f4]:9 |
+section wound4_12_cm bars:2
   s_bones dyn:fff shape:none
-    | [c3 f#3]:3!~ [b2 f3]:9 |
-  s_men dyn:fff shape:none
-    | [c3 f#3 eb4]:3!~ [b2 f3 d4]:9 |
+    | [c3 ab3]:2!~ [c3 g3]:10 |
+  s_horns dyn:fff shape:none
+    | [c4 eb4 g4]:4! r:8 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:2 d2:1! r:8 |
+    | d2:1! r:3 d2:1! r:7 |
   s_low dyn:fff shape:none
-    | [b1 b2]:11 r:1 |
+    | [c2 c3]:11 r:1 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:2 c2:1! r:8 |
+    | c2:1! r:3 c2:1! r:7 |
   s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
 
-section wound4_6_bdim bars:2
+section wound4_8_cm bars:2
   s_bones dyn:fff shape:none
-    | [b2 f#3]:2!~ [b2 f3]:4 r:6 |
+    | [c3 ab3]:2!~ [c3 g3]:6 r:4 |
   s_horns dyn:fff shape:none
-    | [b3 d4 f4]:4! r:2 r:6 |
+    | [c4 eb4 g4]:4! r:4 r:4 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:1 r:6 |
+    | d2:1! r:3 d2:1! r:3 r:4 |
   s_low dyn:fff shape:none
-    | [b1 b2]:6 r:6 |
+    | [c2 c3]:8 r:4 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:1 r:6 |
+    | c2:1! r:3 c2:1! r:3 r:4 |
   s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
+
+section wound4_4_cm bars:2
+  s_bones dyn:fff shape:none
+    | [c3 ab3]:2!~ [c3 g3]:2 r:8 |
+  s_horns dyn:fff shape:none
+    | [c4 eb4 g4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 r:8 |
+  s_low dyn:fff shape:none
+    | [c2 c3]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 r:8 |
 
 section strike_12_cm bars:2
   s_horns dyn:fff shape:none
@@ -730,6 +1362,26 @@ section strike_12_cm bars:2
     | [c2 c3]:10 r:2 |
   s_drum dyn:fff feel:tight shape:none
     | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section strike_9_cm bars:2
+  s_horns dyn:fff shape:none
+    | [c4 eb4 g4 c5]:1! [c4 eb4 g4 c5]:1! [c4 eb4 g4 c5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [c3 g3]:1! [c3 g3]:1! [c3 g3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [g5 c6]:1! [g5 c6]:1! [g5 c6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c3 g3 eb4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [g4 c5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [c2 c3]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
   s_timp dyn:ff..mf feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
 
@@ -769,6 +1421,22 @@ section wound_12_cm bars:2
   s_timp dyn:fff..mp feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
 
+section wound_9_cm bars:2
+  s_horns dyn:fff shape:none
+    | [c#4 e4 ab4]:3!~ [c4 eb4 g4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [c#3 ab3]:3!~ [c3 g3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c#3 ab3 e4]:3!~ [c3 g3 eb4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [c2 c3]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
 section wound4_6_cm bars:2
   s_bones dyn:fff shape:none
     | [c3 ab3]:2!~ [c3 g3]:4 r:6 |
@@ -783,75 +1451,43 @@ section wound4_6_cm bars:2
   s_timp dyn:fff..mp feel:tight shape:none
     | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
 
-section strike_12_dm bars:2
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4 d5]:1! [a3 d4 f4 d5]:1! [a3 d4 f4 d5]:8! r:2 |
-  s_bones dyn:fff shape:none
-    | [d3 a3]:1! [d3 a3]:1! [d3 a3]:8! r:2 |
+section crack_cm bars:1
   s_high dyn:fff feel:tight shape:none
-    | [a5 d6]:1! [a5 d6]:1! [a5 d6]:1! r:9 |
-  s_men dyn:fff shape:none
-    | [d3 a3 d4]:11 r:1 |
-  s_women dyn:ff shape:none
-    | [a4 d5]:11 r:1 |
+    | [g5 c6]:1! r:5 |
   s_bass dyn:fff feel:tight shape:none
-    | d2:1! d2:1! d2:1! r:9 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:10 r:2 |
+    | c2:1! r:5 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! c2:1! c2:1! r:9 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | a2:1! a2:1 a2:1! r:3 |
 
-section strike4_6_dm bars:2
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! r:6 |
-  s_bones dyn:fff shape:none
-    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:2! r:6 |
-  s_high dyn:fff feel:tight shape:none
-    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:1 r:6 |
-  s_men dyn:fff shape:none
-    | [d3 a3 d4]:6 r:6 |
-  s_women dyn:ff shape:none
-    | [a4 d5]:6 r:6 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+section thud_cm bars:1
   s_low dyn:fff shape:none
-    | [d1 d2]:6 r:6 |
+    | [c2 c3]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
   s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
-  s_timp dyn:ff..mf feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | a2:1! a2:1 a2:1 r:3 |
 
-section wound_12_dm bars:2
-  s_horns dyn:fff shape:none
-    | [bb3 eb4 f#4]:3!~ [a3 d4 f4]:9 |
-  s_bones dyn:fff shape:none
-    | [eb3 bb3]:3!~ [d3 a3]:9 |
-  s_men dyn:fff shape:none
-    | [eb3 bb3 eb4]:3!~ [d3 a3 d4]:9 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:2 d2:1! r:8 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:11 r:1 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:2 c2:1! r:8 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+section jab_cm bars:1
+  s_high dyn:f feel:tight shape:none
+    | [g5 c6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [c4 eb4 g4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
 
-section wound4_6_dm bars:2
-  s_bones dyn:fff shape:none
-    | [d3 bb3]:2!~ [d3 a3]:4 r:6 |
-  s_horns dyn:fff shape:none
-    | [a3 d4 f4]:4! r:2 r:6 |
-  s_bass dyn:fff feel:tight shape:none
-    | d2:1! r:3 d2:1! r:1 r:6 |
-  s_low dyn:fff shape:none
-    | [d1 d2]:6 r:6 |
-  s_drum dyn:fff feel:tight shape:none
-    | c2:1! r:3 c2:1! r:1 r:6 |
-  s_timp dyn:fff..mp feel:tight shape:none
-    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+section knock_cm bars:1
+  s_bones dyn:f shape:none
+    | [c3 g3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | a2:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
 
 section strike4_12_d bars:2
   s_horns dyn:fff shape:none
@@ -892,6 +1528,26 @@ section strike4_8_d bars:2
     | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
   s_timp dyn:ff..mf feel:tight shape:none
     | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_d bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f#4 d5]:2! [a3 d4 f#4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:2! [d3 a3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [d3 a3 f#4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
 
 section wound4_12_d bars:2
   s_bones dyn:fff shape:none
@@ -935,6 +1591,642 @@ section wound4_4_d bars:2
   s_timp dyn:fff..mp feel:tight shape:none
     | d3:1! d3:1 d3:1 d3:1 r:8 |
 
+section strike_12_d bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f#4 d5]:1! [a3 d4 f#4 d5]:1! [a3 d4 f#4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:1! [d3 a3]:1! [d3 a3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! [a5 d6]:1! [a5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [d3 a3 f#4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_d bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f#4 d5]:1! [a3 d4 f#4 d5]:1! [a3 d4 f#4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:1! [d3 a3]:1! [d3 a3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! [a5 d6]:1! [a5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [d3 a3 f#4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_d bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f#4 d5]:2! [a3 d4 f#4 d5]:2! [a3 d4 f#4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [d3 a3 f#4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_d bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 eb4 g4]:3!~ [a3 d4 f#4]:9 |
+  s_bones dyn:fff shape:none
+    | [eb3 bb3]:3!~ [d3 a3]:9 |
+  s_men dyn:fff shape:none
+    | [eb3 bb3 g4]:3!~ [d3 a3 f#4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_d bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 eb4 g4]:3!~ [a3 d4 f#4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [eb3 bb3]:3!~ [d3 a3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [eb3 bb3 g4]:3!~ [d3 a3 f#4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_d bars:2
+  s_bones dyn:fff shape:none
+    | [d3 bb3]:2!~ [d3 a3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [a3 d4 f#4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_d bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | d1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | d3:1! d3:1 d3:1! r:3 |
+
+section thud_d bars:1
+  s_low dyn:fff shape:none
+    | [d1 d2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | d3:1! d3:1 d3:1 r:3 |
+
+section jab_d bars:1
+  s_high dyn:f feel:tight shape:none
+    | [a5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [a3 d4 f#4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_d bars:1
+  s_bones dyn:f shape:none
+    | [d3 a3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | d1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | d3:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section strike4_12_dm bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:6! r:2 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:6! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:7 |
+  s_men dyn:fff shape:none
+    | [d3 a3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:2 |
+
+section strike4_8_dm bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:4! r:4 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:4! r:4 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:3 r:4 |
+  s_men dyn:fff shape:none
+    | [d3 a3 d4]:8 r:4 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:8 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_dm bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:2! [d3 a3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [d3 a3 d4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section wound4_12_dm bars:2
+  s_bones dyn:fff shape:none
+    | [d3 bb3]:2!~ [d3 a3]:10 |
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:7 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound4_8_dm bars:2
+  s_bones dyn:fff shape:none
+    | [d3 bb3]:2!~ [d3 a3]:6 r:4 |
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4]:4! r:4 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:3 r:4 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section wound4_4_dm bars:2
+  s_bones dyn:fff shape:none
+    | [d3 bb3]:2!~ [d3 a3]:2 r:8 |
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 r:8 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section strike_12_dm bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4 d5]:1! [a3 d4 f4 d5]:1! [a3 d4 f4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:1! [d3 a3]:1! [d3 a3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! [a5 d6]:1! [a5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [d3 a3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_dm bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4 d5]:1! [a3 d4 f4 d5]:1! [a3 d4 f4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:1! [d3 a3]:1! [d3 a3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! [a5 d6]:1! [a5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [d3 a3 d4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_dm bars:2
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! [a3 d4 f4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [d3 a3]:2! [d3 a3]:2! [d3 a3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:1 [a5 d6]:1! r:1 [a5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [d3 a3 d4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [a4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_dm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 eb4 f#4]:3!~ [a3 d4 f4]:9 |
+  s_bones dyn:fff shape:none
+    | [eb3 bb3]:3!~ [d3 a3]:9 |
+  s_men dyn:fff shape:none
+    | [eb3 bb3 eb4]:3!~ [d3 a3 d4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_dm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 eb4 f#4]:3!~ [a3 d4 f4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [eb3 bb3]:3!~ [d3 a3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [eb3 bb3 eb4]:3!~ [d3 a3 d4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_dm bars:2
+  s_bones dyn:fff shape:none
+    | [d3 bb3]:2!~ [d3 a3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [a3 d4 f4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [d1 d2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_dm bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [a5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | d1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | d3:1! d3:1 d3:1! r:3 |
+
+section thud_dm bars:1
+  s_low dyn:fff shape:none
+    | [d1 d2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | d3:1! d3:1 d3:1 r:3 |
+
+section jab_dm bars:1
+  s_high dyn:f feel:tight shape:none
+    | [a5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [a3 d4 f4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_dm bars:1
+  s_bones dyn:f shape:none
+    | [d3 a3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | d1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | d3:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section strike4_12_f bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:6! r:2 |
+  s_bones dyn:fff shape:none
+    | [f2 c3]:2! [f2 c3]:2! [f2 c3]:6! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! r:1 [a5 c6]:1! r:1 [a5 c6]:1! r:7 |
+  s_men dyn:fff shape:none
+    | [c3 a3 c4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [a4 c5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:2 |
+
+section strike4_8_f bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:4! r:4 |
+  s_bones dyn:fff shape:none
+    | [f2 c3]:2! [f2 c3]:2! [f2 c3]:4! r:4 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! r:1 [a5 c6]:1! r:1 [a5 c6]:1! r:3 r:4 |
+  s_men dyn:fff shape:none
+    | [c3 a3 c4]:8 r:4 |
+  s_women dyn:ff shape:none
+    | [a4 c5]:8 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
+
+section strike4_4_f bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [f2 c3]:2! [f2 c3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! r:1 [a5 c6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [c3 a3 c4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [a4 c5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 r:8 |
+
+section wound4_12_f bars:2
+  s_bones dyn:fff shape:none
+    | [f2 c#3]:2!~ [f2 c3]:10 |
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:7 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
+
+section wound4_8_f bars:2
+  s_bones dyn:fff shape:none
+    | [f2 c#3]:2!~ [f2 c3]:6 r:4 |
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4]:4! r:4 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:3 r:4 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:4 |
+
+section wound4_4_f bars:2
+  s_bones dyn:fff shape:none
+    | [f2 c#3]:2!~ [f2 c3]:2 r:8 |
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 r:8 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 r:8 |
+
+section strike_12_f bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4 c5]:1! [a3 c4 f4 c5]:1! [a3 c4 f4 c5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [f2 c3]:1! [f2 c3]:1! [f2 c3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! [a5 c6]:1! [a5 c6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [c3 a3 c4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [a4 c5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section strike_9_f bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4 c5]:1! [a3 c4 f4 c5]:1! [a3 c4 f4 c5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [f2 c3]:1! [f2 c3]:1! [f2 c3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! [a5 c6]:1! [a5 c6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c3 a3 c4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [a4 c5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section strike4_6_f bars:2
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! [a3 c4 f4 c5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [f2 c3]:2! [f2 c3]:2! [f2 c3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! r:1 [a5 c6]:1! r:1 [a5 c6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [c3 a3 c4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [a4 c5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
+
+section wound_12_f bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 c#4 f#4]:3!~ [a3 c4 f4]:9 |
+  s_bones dyn:fff shape:none
+    | [f#2 c#3]:3!~ [f2 c3]:9 |
+  s_men dyn:fff shape:none
+    | [c#3 bb3 c#4]:3!~ [c3 a3 c4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:1 |
+
+section wound_9_f bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 c#4 f#4]:3!~ [a3 c4 f4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [f#2 c#3]:3!~ [f2 c3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c#3 bb3 c#4]:3!~ [c3 a3 c4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 a2:1 r:3 |
+
+section wound4_6_f bars:2
+  s_bones dyn:fff shape:none
+    | [f2 c#3]:2!~ [f2 c3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [a3 c4 f4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [f1 f2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | a2:1! a2:1 a2:1 a2:1 a2:1 a2:1 r:6 |
+
+section crack_f bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [a5 c6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | f1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | a2:1! a2:1 a2:1! r:3 |
+
+section thud_f bars:1
+  s_low dyn:fff shape:none
+    | [f1 f2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | f1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | a2:1! a2:1 a2:1 r:3 |
+
+section jab_f bars:1
+  s_high dyn:f feel:tight shape:none
+    | [a5 c6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [a3 c4 f4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_f bars:1
+  s_bones dyn:f shape:none
+    | [f2 c3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | f1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | a2:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
 section strike4_12_g bars:2
   s_horns dyn:fff shape:none
     | [b3 d4 g4 d5]:2! [b3 d4 g4 d5]:2! [b3 d4 g4 d5]:6! r:2 |
@@ -974,6 +2266,26 @@ section strike4_8_g bars:2
     | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
   s_timp dyn:ff..mf feel:tight shape:none
     | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_g bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 g4 d5]:2! [b3 d4 g4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:2! [g2 d3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [b2 g3 d4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
 
 section wound4_12_g bars:2
   s_bones dyn:fff shape:none
@@ -1016,3 +2328,393 @@ section wound4_4_g bars:2
     | c2:1! r:3 r:8 |
   s_timp dyn:fff..mp feel:tight shape:none
     | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section strike_12_g bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 g4 d5]:1! [b3 d4 g4 d5]:1! [b3 d4 g4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:1! [g2 d3]:1! [g2 d3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! [b5 d6]:1! [b5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [b2 g3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_g bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 g4 d5]:1! [b3 d4 g4 d5]:1! [b3 d4 g4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:1! [g2 d3]:1! [g2 d3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! [b5 d6]:1! [b5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [b2 g3 d4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_g bars:2
+  s_horns dyn:fff shape:none
+    | [b3 d4 g4 d5]:2! [b3 d4 g4 d5]:2! [b3 d4 g4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:2! [g2 d3]:2! [g2 d3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:1 [b5 d6]:1! r:1 [b5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [b2 g3 d4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [b4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_g bars:2
+  s_horns dyn:fff shape:none
+    | [c4 eb4 ab4]:3!~ [b3 d4 g4]:9 |
+  s_bones dyn:fff shape:none
+    | [ab2 eb3]:3!~ [g2 d3]:9 |
+  s_men dyn:fff shape:none
+    | [c3 ab3 eb4]:3!~ [b2 g3 d4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_g bars:2
+  s_horns dyn:fff shape:none
+    | [c4 eb4 ab4]:3!~ [b3 d4 g4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [ab2 eb3]:3!~ [g2 d3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [c3 ab3 eb4]:3!~ [b2 g3 d4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_g bars:2
+  s_bones dyn:fff shape:none
+    | [g2 eb3]:2!~ [g2 d3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [b3 d4 g4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_g bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [b5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | g1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | d3:1! d3:1 d3:1! r:3 |
+
+section thud_g bars:1
+  s_low dyn:fff shape:none
+    | [g1 g2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | g1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | d3:1! d3:1 d3:1 r:3 |
+
+section jab_g bars:1
+  s_high dyn:f feel:tight shape:none
+    | [b5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [b3 d4 g4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_g bars:1
+  s_bones dyn:f shape:none
+    | [g2 d3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | g1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | d3:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section strike4_12_gm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:6! r:2 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:2! [g2 d3]:2! [g2 d3]:6! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 [bb5 d6]:1! r:7 |
+  s_men dyn:fff shape:none
+    | [bb2 g3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:7 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:2 |
+
+section strike4_8_gm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:4! r:4 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:2! [g2 d3]:2! [g2 d3]:4! r:4 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 [bb5 d6]:1! r:3 r:4 |
+  s_men dyn:fff shape:none
+    | [bb2 g3 d4]:8 r:4 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:8 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:3 r:4 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section strike4_4_gm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! r:8 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:2! [g2 d3]:2! r:8 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 r:8 |
+  s_men dyn:fff shape:none
+    | [bb2 g3 d4]:4 r:8 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:4 r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 r:8 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 r:8 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section wound4_12_gm bars:2
+  s_bones dyn:fff shape:none
+    | [g2 eb3]:2!~ [g2 d3]:10 |
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:7 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:7 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound4_8_gm bars:2
+  s_bones dyn:fff shape:none
+    | [g2 eb3]:2!~ [g2 d3]:6 r:4 |
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4]:4! r:4 r:4 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:3 r:4 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:8 r:4 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:3 r:4 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:4 |
+
+section wound4_4_gm bars:2
+  s_bones dyn:fff shape:none
+    | [g2 eb3]:2!~ [g2 d3]:2 r:8 |
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4]:4! r:8 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 r:8 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:4 r:8 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 r:8 |
+
+section strike_12_gm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4 d5]:1! [bb3 d4 g4 d5]:1! [bb3 d4 g4 d5]:8! r:2 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:1! [g2 d3]:1! [g2 d3]:8! r:2 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! [bb5 d6]:1! [bb5 d6]:1! r:9 |
+  s_men dyn:fff shape:none
+    | [bb2 g3 d4]:11 r:1 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:11 r:1 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:9 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:10 r:2 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:9 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike_9_gm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4 d5]:1! [bb3 d4 g4 d5]:1! [bb3 d4 g4 d5]:7! r:3 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:1! [g2 d3]:1! [g2 d3]:7! r:3 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! [bb5 d6]:1! [bb5 d6]:1! r:6 r:3 |
+  s_men dyn:fff shape:none
+    | [bb2 g3 d4]:9 r:3 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:9 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! d2:1! d2:1! r:6 r:3 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! c2:1! c2:1! r:6 r:3 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section strike4_6_gm bars:2
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! [bb3 d4 g4 d5]:2! r:6 |
+  s_bones dyn:fff shape:none
+    | [g2 d3]:2! [g2 d3]:2! [g2 d3]:2! r:6 |
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 [bb5 d6]:1! r:1 r:6 |
+  s_men dyn:fff shape:none
+    | [bb2 g3 d4]:6 r:6 |
+  s_women dyn:ff shape:none
+    | [bb4 d5]:6 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:1 d2:1! r:1 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:1 c2:1! r:1 c2:1! r:1 r:6 |
+  s_timp dyn:ff..mf feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section wound_12_gm bars:2
+  s_horns dyn:fff shape:none
+    | [b3 eb4 ab4]:3!~ [bb3 d4 g4]:9 |
+  s_bones dyn:fff shape:none
+    | [ab2 eb3]:3!~ [g2 d3]:9 |
+  s_men dyn:fff shape:none
+    | [b2 ab3 eb4]:3!~ [bb2 g3 d4]:9 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:8 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:11 r:1 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:8 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:1 |
+
+section wound_9_gm bars:2
+  s_horns dyn:fff shape:none
+    | [b3 eb4 ab4]:3!~ [bb3 d4 g4]:6 r:3 |
+  s_bones dyn:fff shape:none
+    | [ab2 eb3]:3!~ [g2 d3]:6 r:3 |
+  s_men dyn:fff shape:none
+    | [b2 ab3 eb4]:3!~ [bb2 g3 d4]:6 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:2 d2:1! r:5 r:3 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:9 r:3 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:2 c2:1! r:5 r:3 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 d3:1 r:3 |
+
+section wound4_6_gm bars:2
+  s_bones dyn:fff shape:none
+    | [g2 eb3]:2!~ [g2 d3]:4 r:6 |
+  s_horns dyn:fff shape:none
+    | [bb3 d4 g4]:4! r:2 r:6 |
+  s_bass dyn:fff feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 r:6 |
+  s_low dyn:fff shape:none
+    | [g1 g2]:6 r:6 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 r:6 |
+  s_timp dyn:fff..mp feel:tight shape:none
+    | d3:1! d3:1 d3:1 d3:1 d3:1 d3:1 r:6 |
+
+section crack_gm bars:1
+  s_high dyn:fff feel:tight shape:none
+    | [bb5 d6]:1! r:5 |
+  s_bass dyn:fff feel:tight shape:none
+    | g1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:ff feel:tight shape:none
+    | d3:1! d3:1 d3:1! r:3 |
+
+section thud_gm bars:1
+  s_low dyn:fff shape:none
+    | [g1 g2]:3 r:3 |
+  s_bass dyn:fff feel:tight shape:none
+    | g1:1! r:5 |
+  s_drum dyn:fff feel:tight shape:none
+    | c2:1! r:5 |
+  s_timp dyn:fff feel:tight shape:none
+    | d3:1! d3:1 d3:1 r:3 |
+
+section jab_gm bars:1
+  s_high dyn:f feel:tight shape:none
+    | [bb5 d6]:1! r:5 |
+  s_horns dyn:f shape:none
+    | [bb3 d4 g4]:2! r:4 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |
+
+section knock_gm bars:1
+  s_bones dyn:f shape:none
+    | [g2 d3]:2! r:4 |
+  s_bass dyn:f feel:tight shape:none
+    | g1:1! r:5 |
+  s_timp dyn:f feel:tight shape:none
+    | d3:1! r:5 |
+  s_drum dyn:f feel:tight shape:none
+    | c2:1! r:5 |

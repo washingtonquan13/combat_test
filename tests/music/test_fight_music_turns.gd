@@ -1,12 +1,10 @@
 extends AiTestCase
-## A fight's music that turns with the fight (transitions.json `turns` and
-## `hits`, played by SfzMusicDirector): the quarry's three pieces hand over on
-## one loaded ensemble, on a section, and a hit lands only where the piece
-## has room for it, in the chord sounding there.
+## A fight's music that turns with the fight (transitions.json `moods` and
+## `hits`, played by SfzMusicDirector): the quarry's one piece goes from any
+## mood to any other on the next beat, and a hit is heard as soon, in the
+## chord sounding there.
 
-const EVEN := "goblin_quarry.combat"
-const LOSING := EVEN + ".losing"
-const WINNING := EVEN + ".winning"
+const FIGHT := "goblin_quarry.combat"
 const EPS := 0.005
 
 
@@ -15,32 +13,40 @@ func run() -> void:
 	_a_landing_waits_for_room()
 	_moods_hold_on_past_where_they_began()
 	_the_balance_counts_the_fallen()
-	await _the_pieces_turn_on_one_ensemble()
+	await _the_piece_turns_on_the_next_beat()
 
 
 func _every_hit_the_map_names_is_written() -> void:
-	var map: Dictionary = Music.table.hits(EVEN)
+	var map: Dictionary = Music.table.hits(FIGHT)
 	var written: Dictionary = _score(map["score"]).sections
+	var score := _score("quarry-fight")
 	var missing: Array[String] = []
-	for piece: String in map["pieces"]:
-		var score := _score(piece)
-		var entry: Dictionary = map["pieces"][piece]
-		for section: String in entry["chords"]:
-			var beats: int = score.sections[section].bars * score.beats_per_bar
-			if beats != entry["chords"][section].size() * int(map["cell"]):
-				missing.append("%s/%s chords" % [piece, section])
-			for kind: String in entry["hits"]:
-				for slot: String in entry["hits"][kind]:
-					for chord: String in entry["chords"][section]:
-						var name := "%s_%s" % [entry["hits"][kind][slot], chord]
-						if not written.has(name):
-							missing.append(name)
+	var levels: Dictionary = map["pieces"]["quarry-fight"]
+	for mood: Dictionary in Music.table.moods(FIGHT).values():
+		for level: int in [mood["level"], mood["into"]]:
+			if not levels.has(str(level)):
+				missing.append("level %d" % level)
+	for level: String in levels:
+		var entry: Dictionary = levels[level]
+		for section: String in score.order:
+			if section == "end":
+				continue
+			var chords: Array = entry["chords"].get(section, [])
+			if chords.size() * int(map["cell"]) != score.sections[section].bars * score.beats_per_bar:
+				missing.append("%s/%s chords" % [level, section])
+			var names: Array = map["first"].values() + map["light"].values()
+			for slots: Dictionary in entry["hits"].values():
+				names.append_array(slots.values())
+			for name: String in names:
+				for chord: String in chords:
+					if not written.has("%s_%s" % [name, chord]):
+						missing.append("%s_%s" % [name, chord])
 	check("every hit the map can ask for is written", missing.is_empty(), str(missing))
 
 
 ## The loop's second pass reads as the first.
 func _a_landing_waits_for_room() -> void:
-	var score := _score("quarry-even")
+	var score := _score("quarry-fight")
 	var beat := 60.0 / 396.0
 	var at := SfzMusicDirector._section_at(score, "tune") + 14.5 * beat
 	for pass_offset: float in [0.0, score.loop_length()]:
@@ -53,11 +59,13 @@ func _a_landing_waits_for_room() -> void:
 
 
 func _moods_hold_on_past_where_they_began() -> void:
-	check("level is even", MusicManager.mood_of(0.0, "") == "")
-	check("a little behind stays even", MusicManager.mood_of(-0.2, "") == "")
-	check("well behind is losing", MusicManager.mood_of(-0.4, "") == "losing")
-	check("and stays losing a little behind", MusicManager.mood_of(-0.2, "losing") == "losing")
-	check("well ahead is winning", MusicManager.mood_of(0.4, "losing") == "winning")
+	for ask: Array in [[0.0, "even", "even"], [-0.1, "even", "even"], [-0.2, "even", "sinking"],
+			[-0.08, "sinking", "sinking"], [-0.03, "sinking", "even"], [-0.33, "sinking", "sinking"],
+			[-0.45, "even", "losing"], [-0.31, "losing", "losing"], [-0.2, "losing", "sinking"],
+			[0.1, "even", "even"], [0.2, "even", "rising"], [0.08, "rising", "rising"],
+			[0.45, "losing", "winning"], [0.31, "winning", "winning"], [0.0, "winning", "even"]]:
+		var got := MusicManager.mood_of(ask[0], ask[1])
+		check("from %s at %.2f is %s" % [ask[1], ask[0], ask[2]], got == ask[2], got)
 
 
 func _the_balance_counts_the_fallen() -> void:
@@ -69,7 +77,7 @@ func _the_balance_counts_the_fallen() -> void:
 		str(MusicManager.fight_balance()))
 	player.set_pool(StatIds.HP, 5)
 	check("a party at a quarter of its HP is losing",
-		MusicManager.mood_of(MusicManager.fight_balance(), "") == "losing",
+		MusicManager.mood_of(MusicManager.fight_balance(), "even") == "losing",
 		str(MusicManager.fight_balance()))
 	player.set_pool(StatIds.HP, 20)
 	first.take_damage(999)
@@ -79,35 +87,41 @@ func _the_balance_counts_the_fallen() -> void:
 	free_spawned()
 
 
-func _the_pieces_turn_on_one_ensemble() -> void:
-	var ok: bool = await Music.go_to(EVEN)
-	check("the fight's music starts", ok and Music.is_playing())
+func _the_piece_turns_on_the_next_beat() -> void:
+	var ok: bool = await Music.go_to(FIGHT)
+	check("the fight's music starts, even", ok and Music.is_playing() and Music.mood() == "even")
 	if not ok:
 		return
 	var clock := Music.conductor()
-	var even := Music.foreground()
+	var player := Music.foreground()
+	await _until(func() -> bool: return Music._beside.values()[0]["players"].size() == Music.HITS_READY)
+	var soon := clock.lead() + 0.35
+	var bar := 6.0 * 60.0 / 396.0
+	for mood: String in ["losing", "winning", "even", "sinking", "losing", "rising"]:
+		var before := player.intensity_at(clock.now() - player.origin())
+		var wait := Music.set_mood(mood)
+		check("%s is heard at once" % mood, wait > 0.0 and wait < soon, "%.2f s" % wait)
+		var at := clock.now() + wait - player.origin()
+		check("on a beat", SfzMusicDirector._spot(player.score, at)["wait"] < EPS)
+		check("and not before", player.intensity_at(at - 0.1) == before)
+		var level: int = Music.table.mood(FIGHT, mood)["level"]
+		check("its melody in by the next bar", player.intensity_at(at + bar) == level
+			and Music.mood() == mood, "%d" % player.intensity_at(at + bar))
+		await get_tree().create_timer(1.3).timeout
+	check("asking for the same again does nothing", Music.set_mood("rising") == 0.0)
+	check("no such mood", Music.set_mood("bored") < 0.0)
+
 	var wait: float = Music.hit("strike")
-	check("a strike lands within a bar and a half", wait > 0.0 and wait < 1.6, "%.2f s" % wait)
-	var spot := SfzMusicDirector._spot(even.score, clock.now() + wait - even.origin())
-	check("on the first or second beat of four",
-		spot["wait"] < 0.02 and spot["beat"] % 12 in [0, 4], str(spot))
+	check("a strike is heard at once", wait > 0.0 and wait < soon, "%.2f s" % wait)
 	check("and a second does not land on top of it", Music.hit("wound") < 0.0)
-
-	check("the music turns", await Music.go_to(LOSING))
-	var losing := Music.foreground()
-	check("on the same ensemble", Music.conductor() == clock and Music.area == LOSING)
-	spot = SfzMusicDirector._spot(even.score, losing.downbeat() - even.origin())
-	check("at the end of a section", spot["wait"] < EPS and spot["beat"] == 0, str(spot))
-	check("and enters at its sighs",
-		absf(losing.started_from() - SfzMusicDirector._section_at(losing.score, "sigh")) < EPS)
-	check("one turn at a time", not await Music.go_to(WINNING))
-	await _until(func() -> bool: return clock.now() > losing.downbeat() + 3.0)
-	check("the piece left has stopped", not is_instance_valid(even) or not even.is_playing())
-	check("nothing was refused or late", clock._warned.is_empty(), str(clock._warned))
-
-	check("and turns again", await Music.go_to(WINNING))
-	check("and can be left mid-turn", await Music.go_to("goblin_quarry.negotiation"))
-	check("the fight's players went with it", Music._ringing.is_empty() and Music._beside.is_empty())
+	await get_tree().create_timer(2.6).timeout
+	wait = Music.hit("wound", true)
+	check("so is a small blow", wait > 0.0 and wait < soon, "%.2f s" % wait)
+	# A note or two can wait on the disk; none may be asked for too late.
+	check("nothing was refused or asked for late", clock._clamped.is_empty()
+		and not clock._warned.has("!dropped"), str(clock._clamped))
+	check("the fight can be left", await Music.go_to("goblin_quarry.negotiation"))
+	check("its hits went with it", Music._ringing.is_empty() and Music._beside.is_empty())
 	await Music.silence(0.0)
 
 

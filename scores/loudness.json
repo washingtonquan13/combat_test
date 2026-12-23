@@ -123,6 +123,12 @@
 			"lufs": -16.5,
 			"true_peak": -3.3
 		},
+		"quarry-fight": {
+			"ensemble": "quarryfight",
+			"gain_db": -11.0,
+			"lufs": -16.5,
+			"true_peak": -3.3
+		},
 		"quarry-ground": {
 			"ensemble": "quarry",
 			"level": "background",
