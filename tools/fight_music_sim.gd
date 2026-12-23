@@ -86,11 +86,11 @@ func _run() -> void:
 		unit.downed_changed.connect(func(u: Unit) -> void:
 			_follow(true)
 			if u.is_downed():
-				_blow(u, true, "%s goes down" % u.display_name))
+				_blow(u, true, "%s goes down" % u.display_name, true))
 		unit.died.connect(func(u: Unit) -> void:
 			_follow(true)
 			if u.uses_downed_rule():
-				_blow(u, true, "%s dies" % u.display_name))
+				_blow(u, true, "%s dies" % u.display_name, true))
 	var told := 0
 	print("SIM fight starts, wall %.1f s" % (Time.get_ticks_msec() / 1000.0))
 	while _time - _began < LONGEST and CombatManager.watched_fight() != null:
@@ -102,7 +102,8 @@ func _run() -> void:
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Engine.max_fps])
 	var length := _time - _began
 	var file := FileAccess.open(_opt["out"], FileAccess.WRITE)
-	file.store_string(JSON.stringify({"seconds": length, "finished": CombatManager.watched_fight() == null, "events": _events}, " "))
+	file.store_string(JSON.stringify({"seconds": length, "hit_gap": MusicManager.HIT_GAP, "fall_gap": MusicManager.FALL_GAP,
+		"light_gap": MusicManager.LIGHT_GAP, "finished": CombatManager.watched_fight() == null, "events": _events}, " "))
 	file.close()
 	print("SIM DONE seed %s: %.1f s, finished %s, %d events, last mood %s" % [_opt["seed"], length,
 		CombatManager.watched_fight() == null, _events.size(), _mood])
@@ -129,17 +130,17 @@ func _on_damage(unit: Unit, amount: int) -> void:
 
 
 func _follow(struck: bool) -> void:
-	if CombatManager.watched_fight() == null or not struck and _time - _turned < MusicManager.MOOD_DWELL:
+	if CombatManager.watched_fight() == null:
 		return
-	var now := MusicManager.mood_of(MusicManager.fight_balance(), _mood)
+	var now := MusicManager.mood_now(_mood, _time - _turned, struck)
 	if now != _mood:
 		_mood = now
 		_turned = _time
 		_events.append({"at": _time - _began, "mood": now, "balance": MusicManager.fight_balance()})
 
 
-func _blow(unit: Unit, big: bool, says: String) -> void:
-	_events.append({"at": _time - _began, "blow": "wound" if unit in _party else "strike", "big": big, "says": says})
+func _blow(unit: Unit, big: bool, says: String, fell: bool = false) -> void:
+	_events.append({"at": _time - _began, "blow": "wound" if unit in _party else "strike", "big": big, "fell": fell, "says": says})
 
 
 func _spawn(definition: UnitDefinition, at: Vector3) -> Unit:

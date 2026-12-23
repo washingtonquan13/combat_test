@@ -81,22 +81,33 @@ const CALM_AFTER := 8.0
 ## A fight whose music has moods (`moods` in the transitions table) opens on
 ## the even one and follows fight_balance() through them, note by note: see
 ## MOODS. A mood is entered at its line and left MOOD_SLACK nearer to even, so
-## a fight hanging on a line does not flicker. A blow turns the music the
-## moment it lands; anything slower (healing, a foe walking in) waits until
-## MOOD_DWELL seconds after the last turn.
+## a fight hanging on a line does not flicker. A blow that darkens it does so
+## the moment it lands. Good news waits its turn: a blow brightens the music
+## no sooner than BRIGHTER_DWELL after it last turned, and it is looked at
+## again when that is up. Anything slower than a blow (healing, a foe walking
+## in) waits MOOD_DWELL.
 const EVEN := "even"
 ## From lost to won, and the balance each two of them meet at.
 const MOODS: Array[String] = ["losing", "sinking", EVEN, "rising", "winning"]
 const MOOD_LINES: Array[float] = [-0.35, -0.12, 0.12, 0.35]
 const MOOD_SLACK := 0.06
 const MOOD_DWELL := 3.0
+const BRIGHTER_DWELL := 8.0
+## How far the party's own trouble pulls the balance down, over what its lost
+## HP already does: this much if all of them were down. Without it dead foes
+## outweighed a party being killed. One at IN_TROUBLE of full HP or less counts
+## half of one down, and the leader counts for two.
+const TROUBLE_PULL := 0.55
+const IN_TROUBLE := 1.0 / 3.0
 ## The least time between two big blows the music marks as big; one sooner is
-## marked as a small one.
-const HIT_GAP := 3.0
+## marked as a small one. One of the party going down or dying is always big,
+## unless the blow that did it has only just been marked (FALL_GAP).
+const HIT_GAP := 6.0
+const FALL_GAP := 1.5
 ## A small blow is marked when it takes at least this share of full HP, and
 ## not within this many seconds of the last mark.
 const LIGHT_BLOW := 0.1
-const LIGHT_GAP := 0.6
+const LIGHT_GAP := 1.5
 
 var _poll_elapsed := 0.0
 ## When a hostile was last in range, in ticks_msec.
@@ -126,7 +137,7 @@ var _roster_fight := 0
 ## Game time in seconds, and when on it the fight's music last turned, last
 ## marked a big blow, and last marked any.
 var _clock := 0.0
-var _turned_at := -MOOD_DWELL
+var _turned_at := -BRIGHTER_DWELL
 var _marked_at := -HIT_GAP
 var _struck_at := -HIT_GAP
 
@@ -209,11 +220,19 @@ func _follow_fight(struck: bool = false) -> void:
 		_enrol_watched()
 	if not _fight_music_is_on() or Music.mood() == "":
 		return
-	if not struck and _clock - _turned_at < MOOD_DWELL:
-		return
-	var mood := mood_of(fight_balance(), Music.mood())
+	var mood := mood_now(Music.mood(), _clock - _turned_at, struck)
 	if mood != Music.mood() and Music.set_mood(mood) >= 0.0:
 		_turned_at = _clock
+
+
+## The mood the watched fight should be in, coming from `mood`, which it has
+## been in for `held` seconds.
+func mood_now(mood: String, held: float, struck: bool) -> String:
+	var next := mood_of(fight_balance(), mood)
+	var brighter := MOODS.find(next) > MOODS.find(mood)
+	if held < (BRIGHTER_DWELL if brighter else (0.0 if struck else MOOD_DWELL)):
+		return mood
+	return next
 
 
 ## Whether what is heard is the watched fight's own music.
@@ -243,13 +262,15 @@ static func mood_of(balance: float, mood: String) -> String:
 ## How the watched fight stands, from -1 (lost) to 1 (won): the share of its
 ## HP the party's side has left, less the share the foes have. Someone down
 ## or dead has none, and so does a foe that left; a friend that left is not
-## counted.
+## counted. The party's trouble comes off that: see TROUBLE_PULL.
 func fight_balance() -> float:
 	var fight := CombatManager.watched_fight()
 	if fight == null:
 		return 0.0
 	var left := {true: 0.0, false: 0.0}
 	var full := {true: 0.0, false: 0.0}
+	var trouble := 0.0
+	var party := 0.0
 	for entry in _roster.values():
 		var unit: Unit = entry["unit"] if is_instance_valid(entry["unit"]) else null
 		var foe: bool = entry["foe"]
@@ -257,15 +278,25 @@ func fight_balance() -> float:
 		if not here and not foe and unit != null and not unit.has_died:
 			continue
 		full[foe] += entry["full"]
+		var hp := 0.0
 		if here and not unit.is_downed():
-			left[foe] += clampf(unit.get_pool(StatIds.HP), 0.0, entry["full"])
+			hp = clampf(unit.get_pool(StatIds.HP), 0.0, entry["full"])
+		left[foe] += hp
+		if not foe:
+			var counts: float = entry["counts"]
+			party += counts
+			if hp <= 0.0:
+				trouble += counts
+			elif hp <= entry["full"] * IN_TROUBLE:
+				trouble += counts * 0.5
 	if full[true] <= 0.0 or full[false] <= 0.0:
 		return 0.0
-	return left[false] / full[false] - left[true] / full[true]
+	return maxf(left[false] / full[false] - left[true] / full[true] - TROUBLE_PULL * trouble / party, -1.0)
 
 
 ## Enters whoever is in the watched fight on the roster, and listens for the
-## blows they take.
+## blows they take. Who leads is settled as they enter: a dead leader is
+## replaced, and still counts as one.
 func _enrol_watched() -> void:
 	var fight := CombatManager.watched_fight()
 	if fight == null:
@@ -278,7 +309,8 @@ func _enrol_watched() -> void:
 			continue
 		_roster[unit.get_instance_id()] = {"unit": unit,
 			"full": maxf(unit.get_stat(StatIds.HP), 1.0),
-			"foe": FactionRelations.is_hostile(unit.faction, Unit.PLAYER_FACTION)}
+			"foe": FactionRelations.is_hostile(unit.faction, Unit.PLAYER_FACTION),
+			"counts": 2.0 if unit == PartyManager.leader else 1.0}
 		if not unit.took_damage.is_connected(_on_took_damage):
 			unit.took_damage.connect(_on_took_damage)
 			unit.healed.connect(_on_healed)
@@ -305,7 +337,7 @@ func _on_healed(_unit: Unit, _amount: int) -> void:
 func _on_downed_changed(unit: Unit) -> void:
 	_follow_fight(true)
 	if unit.is_downed():
-		_mark_blow(unit)
+		_mark_blow(unit, false, FALL_GAP)
 
 
 ## Only one of the party's: a foe's death is the blow that killed it, and a
@@ -313,16 +345,16 @@ func _on_downed_changed(unit: Unit) -> void:
 func _on_died(unit: Unit) -> void:
 	_follow_fight(true)
 	if unit.uses_downed_rule():
-		_mark_blow(unit)
+		_mark_blow(unit, false, FALL_GAP)
 
 
-func _mark_blow(unit: Unit, light: bool = false) -> void:
+func _mark_blow(unit: Unit, light: bool = false, gap: float = HIT_GAP) -> void:
 	var fight := CombatManager.watched_fight()
 	if fight == null or not fight.turn_order.has(unit) \
 			or not _roster.has(unit.get_instance_id()) or not _fight_music_is_on():
 		return
 	var kind := "strike" if _roster[unit.get_instance_id()]["foe"] else "wound"
-	if not light and _clock - _marked_at >= HIT_GAP and Music.hit(kind) >= 0.0:
+	if not light and _clock - _marked_at >= gap and Music.hit(kind) >= 0.0:
 		_marked_at = _clock
 		_struck_at = _clock
 	elif _clock - _struck_at >= LIGHT_GAP and Music.hit(kind, true) >= 0.0:

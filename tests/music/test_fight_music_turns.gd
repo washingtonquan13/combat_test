@@ -13,6 +13,7 @@ func run() -> void:
 	_a_landing_waits_for_room()
 	_moods_hold_on_past_where_they_began()
 	_the_balance_counts_the_fallen()
+	_the_partys_trouble_comes_first()
 	await _the_piece_turns_on_the_next_beat()
 
 
@@ -83,6 +84,29 @@ func _the_balance_counts_the_fallen() -> void:
 	first.take_damage(999)
 	check("a foe killed counts for the party",
 		absf(MusicManager.fight_balance() - 0.5) < 0.01, str(MusicManager.fight_balance()))
+	CombatManager.end_combat(&"player", fight)
+	free_spawned()
+
+
+## Dead foes do not drown out a party being killed, bad news is heard at once,
+## and good news waits.
+func _the_partys_trouble_comes_first() -> void:
+	var party: Array[Unit] = [spawn_unit(&"player", 10, 12, 20, [melee()], Vector3.ZERO),
+		spawn_unit(&"player", 10, 12, 20, [melee()], Vector3(2.0, 0.0, 0.0)),
+		spawn_unit(&"player", 10, 12, 20, [melee()], Vector3(4.0, 0.0, 0.0))]
+	var foes: Array[Unit] = [spawn_unit(&"enemy", 10, 12, 20, [melee()], Vector3(0.0, 0.0, 6.0)),
+		spawn_unit(&"enemy", 10, 12, 20, [melee()], Vector3(2.0, 0.0, 6.0))]
+	var fight: Encounter = CombatManager.start_combat(party + foes)
+	MusicManager._enrol_watched()
+	foes[0].set_pool(StatIds.HP, 0)
+	check("half the foes gone is winning, once the music has held long enough",
+		MusicManager.mood_now("even", 4.0, true) == "even"
+		and MusicManager.mood_now("even", MusicManager.BRIGHTER_DWELL, false) == "winning",
+		str(MusicManager.fight_balance()))
+	party[0].set_pool(StatIds.HP, 0)
+	party[1].set_pool(StatIds.HP, 5)
+	check("two of the three nearly gone is losing all the same, and at once",
+		MusicManager.mood_now("winning", 0.0, true) == "losing", str(MusicManager.fight_balance()))
 	CombatManager.end_combat(&"player", fight)
 	free_spawned()
 
