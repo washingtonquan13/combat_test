@@ -1,17 +1,27 @@
 class_name CharacterPreset
 extends Resource
-## Who a Character Creator human is: which base body, which hairstyle, and
-## the tints that make one base many people (UnitDefinition.look). The unit
-## system owns it (docs/systems/unit.md).
+## Who a human is (UnitDefinition.look): one body, or one drawn from
+## several. The unit system owns it (docs/systems/unit.md).
 ##
 ## Everything is named by PATH, not by reference, so a definition with a
-## preset still loads when the CC files are not there (they are not in git
-## yet): make_body() then returns null and the unit wears its model_scene,
-## the old body, as before.
+## preset loads without its bodies, and still loads when their files are
+## not there: make_body() then returns null and the unit wears its
+## model_scene.
 
-## A CharacterModel scene over a CC base with a CCLook node
-## (scenes/character_models/cc_male_model.tscn, cc_female_model.tscn).
+## A CharacterModel scene (scenes/character_models/vitruvian_*_model.tscn).
+## With any_of set, only what the editor previews.
 @export_file("*.tscn") var body_scene: String = ""
+## For a crowd: the people this one may turn out to be. Who is drawn
+## depends on the unit alone (Unit.look_seed), so it is the same person
+## after every load.
+@export var any_of: Array[CharacterPreset] = []
+## The body's own portrait. A unit drawn from any_of shows it, so that face
+## and portrait agree; otherwise the definition's portrait stands.
+@export_file("*.res", "*.png", "*.jpg") var portrait: String = ""
+## Changing this deals everybody a new body. This deal was picked because it
+## stands no twins together in the quarry's camp and bandit band.
+const DRAW := "323:"
+@export_group("Character Creator bodies")
 ## A CC hairstyle's FBX, its JSON beside it under the same name. Empty is
 ## bald.
 @export_file("*.fbx") var hair_scene: String = ""
@@ -44,10 +54,20 @@ func hair_json() -> String:
 	return hair_scene.get_basename() + ".json"
 
 
+## The preset `who` wears: this one, or one of any_of.
+func chosen_for(who: String) -> CharacterPreset:
+	if any_of.is_empty():
+		return self
+	return any_of[(DRAW + who).md5_text().left(8).hex_to_int() % any_of.size()]
+
+
 ## The body, dressed by this preset, or null when its files are missing.
-func make_body() -> CharacterModel:
+## `who` picks among any_of.
+func make_body(who: String = "") -> CharacterModel:
+	if not any_of.is_empty():
+		return chosen_for(who).make_body()
 	if not is_available():
-		push_warning("CharacterPreset '%s': its CC files are missing; wearing the definition's model_scene." % resource_path)
+		push_warning("CharacterPreset '%s': its files are missing; wearing the definition's model_scene." % resource_path)
 		return null
 	var model := (load(body_scene) as PackedScene).instantiate() as CharacterModel
 	if model == null:

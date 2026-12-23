@@ -234,7 +234,7 @@ func _ground_ray(from: Vector3, to: Vector3) -> Dictionary:
 
 func _process_modification() -> void:
 	var skeleton: Skeleton3D = get_skeleton()
-	if skeleton == null:
+	if skeleton == null or not skeleton.is_inside_tree():
 		return
 	_lower_hips(skeleton)
 	for i in 2:

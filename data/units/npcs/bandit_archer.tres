@@ -9,6 +9,7 @@
 [ext_resource type="Script" uid="uid://1cuiym8es4oi" path="res://systems/inventory_system/item_definition.gd" id="7_itemdef"]
 [ext_resource type="Resource" uid="uid://gmr1ju7bc3d6" path="res://data/items/longbow.tres" id="8_bow"]
 [ext_resource type="Resource" uid="uid://c41bul2lsch8o" path="res://data/ai_archetypes/support.tres" id="9_arch"]
+[ext_resource type="Resource" path="res://data/characters/anyone.tres" id="20_look"]
 
 [resource]
 script = ExtResource("1_def")
@@ -19,6 +20,7 @@ faction = &"enemy"
 portrait_texture = ExtResource("4_portrait")
 unit_scene = ExtResource("2_scene")
 model_scene = ExtResource("3_model")
+look = ExtResource("20_look")
 abilities = Array[ExtResource("5_ability")]([ExtResource("6_attack_ranged")])
 equipment = Dictionary[int, ExtResource("7_itemdef")]({
 14: ExtResource("8_bow")

@@ -1,0 +1,75 @@
+// Yuna Seo, B4 Stores. The person on the other side of the ration counter.
+
+== hub
+npc: The counter's closed. I'm not at the counter. I'm a person in a corridor.  #wary  #line:e0851b
+* I only wanted to say hello.  #line:07f6bb
+    -> hello
+* Why was my tea struck off?  #line:3baf8d
+    -> tea
+
+
+== hello
+npc: Oh. Sorry. It's usually about lentils.  #surprised  #line:ea6a26
+-> menu
+
+
+== tea
+npc: Week 48. Everybody's was. It wasn't you.  #frown  #line:c46db3
+npc: The sheet came down with the line already through it.  #close  #neutral  #line:31b89c
+-> menu
+
+
+== menu
+npc: So. Hello.  #smile  #line:95acab
+* What's it like on the counter?  #line:01783c
+    -> counter
+* Is the food running out?  #line:b9d3d6
+    -> food
+* Couldn't you spare some fish for Ines's cat?  #line:e46097
+    -> cat
+* I'll let you be off duty.  #line:41b708
+    -> bye
+
+
+== counter
+npc: I say no in a friendly voice for six hours. Then I come home and say it to the mirror, to wind down.  #smile  #line:f98677
+-> menu
+
+
+== food
+npc: No.  #neutral  #line:6c32b0
+npc: That's the voice, by the way. You just heard it.  #close  #line:b13166
+* So it is.  #line:24ea2a
+    -> running_out
+* Good to know.  #line:81d6bb
+    -> menu
+
+
+== running_out
+npc: B9 grows enough. I add it up every night, it's enough.  #wary  #line:6481e4
+npc: Then a crate goes up in the lift instead of down. Up. Signed for, all correct, and nobody eats on Floor 1 like that.  #close  #line:e48541
+npc: I just write the numbers.  #frown  #line:13499e
+-> menu
+
+
+== cat
+npc: A cat is not livestock. I had to type that. I've got it by heart.  #frown  #line:5d9cd6
+* You could put it down as spoiled.  #line:a6955d
+    -> spoiled
+* Rules are rules.  #line:2c5131
+    -> rules
+
+
+== spoiled
+npc: I could. One tin, dented.  #wary  #line:494bea
+npc: They do get dented. I'm very clumsy on Thursdays.  #smile  #close  #line:b13812
+-> menu
+
+
+== rules
+npc: They are. It's just that he waits at the counter.  #frown  #line:7663e8
+-> menu
+
+
+== bye
+npc: Thank you. Really.  #smile  #line:41632e

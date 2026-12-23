@@ -1,0 +1,17 @@
+extends Resource
+## What one body-lab person brings to vitruvian_body.gd: the numbers for the helper bones and correction shapes, and the
+## look of their eyes. Written by tools/body_lab/godot/bake_person.gd; never changed while the game runs.
+
+## How far a limb may point from a correction shape's own direction before the shape fades, in radians.
+@export var width := 1.0
+## Helper bones, as make_glb.py writes them: bone, parent, source, swing, half, twist, axis, head, push.
+@export var helpers: Array[Dictionary] = []
+## Correction shapes by limb: source, axis, dirs, inverse, shapes.
+@export var fixes: Array[Dictionary] = []
+## Settings laid over the paid eye material, where that is installed.
+@export var eye_settings := {}
+## Shading of the lids on each eyeball, Left and Right.
+@export var lid_shade := {}
+## The eyeball that the HumanShaders eye is drawn on where the paid one is not installed, Left and Right.
+@export var plain_eyes := {}
+@export var plain_eye_material: Material

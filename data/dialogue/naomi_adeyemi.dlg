@@ -1,0 +1,55 @@
+// Naomi Adeyemi, B7-02. Changes the water filters and keeps the old ones.
+
+== hub
+npc: If this is about the pressure, it'll be back at nine.  #neutral  #line:620428
+-> menu
+
+
+== menu
+npc: What did you want?  #neutral  #line:5ff2da
+* You change the filters?  #line:13a35f
+    -> filters
+* Tomas says they're going brown.  #line:f8b20e
+    -> brown
+* Should I be drinking it?  #line:b963ec
+    -> drinking
+* Just saying hello.  #line:9e65fc
+    -> hello
+
+
+== filters
+npc: Forty-one of them, every floor from here down. Somebody has to, and I've got small hands.  #smile  #line:397acc
+npc: You can tell the floors apart by what comes out. B9 smells of soil. B4 smells of nothing, which worries me more.  #wary  #line:78f94f
+-> menu
+
+
+== brown
+npc: Tomas says a lot on the stairs.  #frown  #line:e93616
+npc: It's rust. That's what I put on the sheet.  #line:2a9ca4
+* [passive Insight] That's what you put on the sheet.  #line:4e5b66
+    -> sheet
+* Rust from where?  #line:100be5
+    -> rust
+
+
+== rust
+npc: From pipes. We have several.  #smile  #line:c936a0
+-> menu
+
+
+== sheet
+npc: You listen. That's unusual, before breakfast.  #surprised  #line:19fb73
+npc: Rust sticks to a magnet. This doesn't.  #close  #wary  #line:47e708
+npc: I've kept one from each week, in jars, with the dates on. So that when somebody finally asks, I'm not just a woman with a feeling.  #close  #neutral  #line:f4b27c
+-> menu
+
+
+== drinking
+npc: I drink it. I boil it, and then I drink it.  #neutral  #line:1defb9
+npc: Do that. Tell people it's for the tea.  #close  #line:aa503a
+-> menu
+
+
+== hello
+npc: Hello, then.  #smile  #line:7c1ecf
+npc: That was nice. People mostly come to me about pressure.  #line:4210b2

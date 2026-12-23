@@ -148,6 +148,8 @@ var _pick: Area3D = null
 ## definition, and the Wearables it had on (resource paths).
 var _unit_scene: String = ""
 var _definition: String = ""
+## Unit.look_seed(): which of a crowd's bodies it had.
+var _look_seed: String = ""
 var _wearing: Array = []
 ## A record restore() handed over, built into a body once in the tree.
 var _pending: Dictionary = {}
@@ -419,6 +421,7 @@ func _add_stash() -> StashComponent:
 func _remember_source(unit: Unit) -> void:
 	_unit_scene = unit.scene_file_path
 	_definition = unit.definition.resource_path if unit.definition else ""
+	_look_seed = unit.look_seed()
 	body_weight_lb = unit.body_weight_lb()
 	size_modifier = floori(unit.get_stat(StatIds.SM))
 	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
@@ -476,6 +479,7 @@ static func make_visual(entry: Dictionary) -> Node3D:
 	var maker := Corpse.new()
 	maker._unit_scene = String(entry.get("scene", ""))
 	maker._definition = String(entry.get("definition", ""))
+	maker._look_seed = String(entry.get("look_seed", ""))
 	maker._wearing = (entry.get("wearing", []) as Array).duplicate()
 	var body: CharacterModel = maker._make_body()
 	if body == null:
@@ -516,6 +520,7 @@ func _record(world: Node) -> Dictionary:
 		"at": lying,
 		"scene": _unit_scene,
 		"definition": _definition,
+		"look_seed": _look_seed,
 		"wearing": _wearing.duplicate(),
 		"weight": body_weight_lb,
 		"sm": size_modifier,
@@ -554,6 +559,7 @@ func _rebuild(entry: Dictionary) -> void:
 	display_name = String(entry.get("name", ""))
 	_unit_scene = String(entry.get("scene", ""))
 	_definition = String(entry.get("definition", ""))
+	_look_seed = String(entry.get("look_seed", ""))
 	_wearing = (entry.get("wearing", []) as Array).duplicate()
 	body_weight_lb = float(entry.get("weight", 0.0))
 	size_modifier = int(entry.get("sm", 0))
@@ -588,7 +594,7 @@ func _make_body() -> CharacterModel:
 	var definition: UnitDefinition = null
 	if _definition != "" and ResourceLoader.exists(_definition):
 		definition = load(_definition) as UnitDefinition
-	var body: CharacterModel = definition.look.make_body() if definition and definition.look else null
+	var body: CharacterModel = definition.look.make_body(_look_seed) if definition and definition.look else null
 	if body == null and definition and definition.model_scene:
 		var made: Node = definition.model_scene.instantiate()
 		body = made as CharacterModel

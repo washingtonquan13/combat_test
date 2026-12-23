@@ -13,7 +13,9 @@ shader_type spatial;
 // anything else (floor, wall faces, low props) blends floor cells. The kind
 // comes from the surface, not the cell: a wall's cells reach past its face,
 // so the floor at its foot stands in a wall cell. A plain linear filter
-// would bleed a wall lit from one side onto the dark floor behind it.
+// would bleed a wall lit from one side onto the dark floor behind it. A high
+// surface facing up with no wall near it is no wall top but somebody's
+// shoulders or head, and blends floor cells.
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, ambient_light_disabled;
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
@@ -42,6 +44,23 @@ uniform float band_height = 0.0;
 // Above this over the floor, a surface facing up is a wall top.
 const float WALL_TOP_HEIGHT = 1.2;
 
+// The same over floor cells alone; unseen where there are none.
+vec2 sample_floor(ivec2 base, vec2 f, ivec2 size) {
+	vec2 sum = vec2(0.0);
+	float weight = 0.0;
+	for (int i = 0; i < 4; i++) {
+		ivec2 o = ivec2(i & 1, i >> 1);
+		ivec2 c = clamp(base + o, ivec2(0), size - 1);
+		if (texelFetch(occluders, c, 0).r > 0.5) {
+			continue;
+		}
+		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+		sum += w * texelFetch(state, c, 0).rg;
+		weight += w;
+	}
+	return weight > 0.0 ? sum / weight : vec2(0.0);
+}
+
 // Lit in .x, seen in .y, bilinear over the four nearest cells of
 // `own_kind` (1 = wall, 0 = floor).
 vec2 sample_same_kind(vec2 uv, float own_kind) {
@@ -60,6 +79,11 @@ vec2 sample_same_kind(vec2 uv, float own_kind) {
 		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
 		sum += w * texelFetch(state, c, 0).rg;
 		weight += w;
+	}
+	if (weight <= 0.0 && own_kind > 0.5) {
+		// Faces up, high over the floor, and no wall is near: a person's
+		// shoulders or head, or something tall. It stands on the floor there.
+		return sample_floor(base, f, size);
 	}
 	if (weight <= 0.0) {
 		// No cell of its kind near: deep inside solid. Unseen.

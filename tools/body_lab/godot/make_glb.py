@@ -64,7 +64,7 @@ for b in core:
     t = tpose(b)
     S = b[:4] if b.startswith('Left') else b[:5]
     n = b[len(S):]
-    if n in ('UpperArm', 'LowerArm', 'UpperLeg', 'LowerLeg'):
+    if n in ('Shoulder', 'UpperArm', 'LowerArm', 'UpperLeg', 'LowerLeg'):
         B[b] = swing(t[:, 1], aim(b)) @ t
     elif n == 'Hand':                    # both the way it points and the way the palm faces
         def basis(f, across):

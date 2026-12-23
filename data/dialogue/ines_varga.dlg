@@ -1,0 +1,86 @@
+// Ines Varga, B7-05. Late shift in the laundry, owner of a cat who lives in the vents.
+
+== hub
+npc: Oh, good, you're up. You haven't got a cat in there, have you?  #wary  #line:d39922
+npc: Grey, fat, no manners. Answers to Biscuit.  #smile  #line:5c91b4
+-> menu
+
+
+== menu
+npc: What is it?  #neutral  #line:e075f2
+* How did he get into the vents?  #line:aac017
+    -> vents
+* I heard him walking over my bed.  #line:882f55
+    -> ceiling
+* [flag shelter/b7_05_pc] About your computer. I got into it.  #line:4a29cb
+    -> computer
+* How's the late shift?  #line:5b5854
+    -> shift
+* I'll shut him in and knock if I see him.  #line:78dd24
+    -> thanks
+
+
+== vents
+npc: The grille behind my machine. It's held on with two screws and one of them is a hairpin.  #line:89b5b0
+npc: I wrote to B4 for a new screw. They sent me a form.  #frown  #line:1fb962
+npc: He always comes back for supper. I just don't like him learning the way down to the plant rooms.  #close  #wary  #line:d81d3c
+-> menu
+
+
+== ceiling
+npc: That was you banging on the pipe? I thought it was the pipe.  #surprised  #line:f3e39b
+npc: Sorry. He likes your end. It's warmer, and you talk in your sleep.  #smile  #line:30e68f
+* What do I say?  #line:c46576
+    -> sleep
+* He can stay up there. I've got used to him.  #line:28cc8c
+    -> kept
+
+
+== sleep
+npc: I'm not telling you that in a corridor.  #smile  #line:e0251d
+npc: Nothing bad. You ask somebody to leave the light on.  #close  #neutral  #line:8ff773
+-> menu
+
+
+== kept
+npc: Don't tell him that. He'll want his own card.  #smile  #line:0c9950
+-> menu
+
+
+== computer
+npc: You what?  #angry  #close  #line:7e1648
+* I guessed the password. You told me he comes when you say his name.  #line:b56e27
+    -> guessed
+* [check Persuasion] I was worried about you. I'd rather say so than have you find out.  #line:1fe881
+    success -> forgiven
+    failure -> not_forgiven
+
+
+== guessed
+npc: ...I did tell you that. In writing.  #frown  #line:c363e6
+npc: Then you've read about the drill. Keep that one to yourself. I mean it.  #close  #wary  #line:3c37ef
+-> menu
+
+
+== forgiven
+npc: That's a strange way to worry about someone.  #wary  #line:fcc78d
+npc: But nobody else has asked. So. Fine.  #neutral  #line:9cce79
+npc: They had their rifles loaded, on the door. I fold their uniforms. I know what's in the pockets now.  #close  #wary  #line:07d152
+-> menu
+
+
+== not_forgiven
+npc: Worried. Right.  #angry  #line:095d1d
+npc: I'm changing it. And don't bother trying what he had for breakfast.  #frown  #line:d5cf38
+-> menu
+
+
+== shift
+npc: Hot, loud, and everybody's socks are the same grey.  #line:997403
+npc: You learn who's sleeping badly. The sheets come down twice a week instead of once.  #close  #line:a264cf
+npc: Half of B7, lately.  #wary  #line:73232c
+-> menu
+
+
+== thanks
+npc: Say his name first. He gets offended.  #smile  #line:b5262f

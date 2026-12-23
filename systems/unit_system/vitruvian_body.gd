@@ -1,0 +1,205 @@
+extends SkeletonModifier3D
+## Everything a body-lab person does that a plain skinned mesh does not. Sits under the body's skeleton, one per body, and
+## reads its numbers from a shared resource (vitruvian_person.gd).
+##
+## Joints: turns the helper bones (twist, half bend, elbow and knee points) and mixes the correction shapes of skin and
+## clothes, after the animation and every other modifier have posed the 52 humanoid bones. Clips never need to know that
+## these exist. Same maths as tools/body_lab/godot/body_helpers.gd.
+## Clothes: wear() puts a garment on or takes it off. A garment is a mesh tagged with its slot; skin and cloth that garments
+## hide are meshes of their own, tagged with the outfits they show under, so nothing hidden is drawn and no gap is left.
+## Eyes: brobpy's paid eye where it is installed (it is not in git), otherwise the HumanShaders eye.
+
+const Person := preload("res://systems/unit_system/vitruvian_person.gd")
+const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
+## Turn of the iris and whites pictures, so that the two eyes are not copies.
+const EYE_TURN := {"Left": 0.0, "Right": 0.37}
+## Smallest change of a correction shape worth sending to the renderer.
+const STEP := 0.002
+
+@export var person: Person
+@export var eye_left: MeshInstance3D
+@export var eye_right: MeshInstance3D
+## The hair's own springs, if the hair moves.
+@export var hair_swing: SpringBoneSimulator3D
+## The bit each garment slot has in an outfit's number, from reports/body_lab/clothes/seams.json.
+@export var slots: Dictionary = {}
+
+## The outfit's number: the bits of the slots that are worn.
+var worn := 0
+
+var _helpers: Array[Dictionary] = []
+var _fixes: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	_read_joints()
+	_put_in_eye(eye_left, "Left")
+	_put_in_eye(eye_right, "Right")
+	if hair_swing:
+		# The springs add their gravity once a tick, so it is metres a second for one tick.
+		for i in hair_swing.setting_count:
+			hair_swing.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
+			# Measured against the body, so hair swings with steps and nods. Measured against the world, the springs' drag,
+			# far stronger than air, blows it straight back at a walk. "From a bone" with no bone named is the skeleton itself,
+			# and unlike naming the node it asks for no place in the world, which a body still being copied does not have.
+			hair_swing.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+	for slot: String in slots:
+		worn |= int(slots[slot])
+	get_skeleton().child_entered_tree.connect(_stay_last)
+	_stay_last(null)
+
+
+## A unit held out of the world (the quarry's raiders) is still posed once more after it leaves, and the springs then ask
+## for a place in a world they are not in, once per joint and collider.
+func _enter_tree() -> void:
+	if hair_swing:
+		hair_swing.active = true
+
+
+func _exit_tree() -> void:
+	if hair_swing:
+		hair_swing.active = false
+
+
+## Puts the garment in a slot on, or takes it off.
+func wear(slot: StringName, on: bool) -> void:
+	if not slots.has(String(slot)):
+		push_error("No garment slot " + slot)
+		return
+	var bit := int(slots[String(slot)])
+	worn = worn | bit if on else worn & ~bit
+	for child in get_skeleton().get_children():
+		var part := child as MeshInstance3D
+		if not part:
+			continue
+		if part.has_meta(&"slot") and part.get_meta(&"slot") == String(slot):
+			part.visible = on
+		elif part.has_meta(&"shows"):
+			part.visible = bool(int(part.get_meta(&"shows")) >> worn & 1)
+
+
+## Modifiers run in the order of the skeleton's children, and the unit adds its own (gaze, foot lock, flinch) later.
+func _stay_last(new: Node) -> void:
+	if new is SkeletonModifier3D or not new:
+		get_skeleton().move_child.call_deferred(self, -1)
+
+
+func _read_joints() -> void:
+	var skeleton := get_skeleton()
+	var meshes: Array[MeshInstance3D] = []
+	var skin: Skin
+	for child in skeleton.get_children():
+		var part := child as MeshInstance3D
+		if part and part.mesh is ArrayMesh and part.skin:
+			meshes.append(part)
+			skin = skin if skin else part.skin
+	var bind := {}
+	for i in skin.get_bind_count():
+		var bone_name := skin.get_bind_name(i)
+		var bone := skeleton.find_bone(bone_name) if bone_name else skin.get_bind_bone(i)
+		bind[bone] = skin.get_bind_pose(i)
+	_helpers.clear()
+	_fixes.clear()
+	for h in person.helpers:
+		var bone := skeleton.find_bone(h.bone)
+		var source := skeleton.find_bone(h.source)
+		var parent := skeleton.find_bone(h.parent)
+		var above := skeleton.get_bone_parent(source)
+		_helpers.append({bone = bone, parent = parent, source = source, above = above,
+				over = skeleton.get_bone_parent(bone),
+				unbind = (bind[bone] as Transform3D).affine_inverse(), parent_bind = bind[parent],
+				source_bind = bind[source], above_bind = bind[above],
+				half = h.half, swing = h.swing, twist = h.twist, axis = h.axis, head = h.head, push = h.push})
+	for f in person.fixes:
+		var source := skeleton.find_bone(f.source)
+		var above := skeleton.get_bone_parent(source)
+		var worn: Array = [] # for each shape, the meshes that have it, as [mesh, index]
+		for shape: String in f.shapes:
+			var on: Array = []
+			for part in meshes:
+				var at := part.find_blend_shape_by_name(shape)
+				if at >= 0:
+					on.append([part, at])
+			worn.append(on)
+		var last := PackedFloat64Array()
+		last.resize(worn.size())
+		last.fill(-1.0)
+		_fixes.append({source = source, above = above, source_bind = bind[source], above_bind = bind[above],
+				axis = f.axis, dirs = f.dirs, inverse = f.inverse, worn = worn, last = last})
+
+
+func _process_modification() -> void:
+	var skeleton := get_skeleton()
+	for h in _helpers:
+		# Turns are measured from the pose the body was made in, seen from the parent.
+		var parent: Transform3D = skeleton.get_bone_global_pose(h.parent) * (h.parent_bind as Transform3D)
+		var turn := _turn(skeleton, h)
+		var twist := _twist(turn, h.axis)
+		var r: Basis
+		var push := Vector3.ZERO
+		if h.half:
+			var q := (turn * Basis(h.axis, -twist)).orthonormalized().get_rotation_quaternion()
+			if q.w < 0.0:
+				q = -q
+			r = Basis(Quaternion.IDENTITY.slerp(q, 0.5))
+			push = h.push * sin(minf(q.get_angle(), deg_to_rad(150.0)) / 2.0)
+		elif h.swing:
+			r = turn * Basis(h.axis, -twist * (1.0 - h.twist))
+		else:
+			r = Basis(h.axis, twist * h.twist)
+		var head: Vector3 = h.head
+		var moved := parent * Transform3D(r, head + r * (push - head))
+		skeleton.set_bone_pose(h.bone, skeleton.get_bone_global_pose(h.over).affine_inverse() * moved * (h.unbind as Transform3D))
+	for f in _fixes:
+		var amounts := _shape_amounts(f, _turn(skeleton, f) * (f.axis as Vector3))
+		var last: PackedFloat64Array = f.last
+		for i in amounts.size():
+			if absf(amounts[i] - last[i]) < STEP:
+				continue
+			last[i] = amounts[i]
+			for on: Array in f.worn[i]:
+				(on[0] as MeshInstance3D).set_blend_shape_value(on[1], amounts[i])
+		f.last = last
+
+
+## How much of each correction shape, by how near the limb points to the direction that shape was made for. All zero in
+## the rest pose.
+func _shape_amounts(f: Dictionary, direction: Vector3) -> PackedFloat64Array:
+	var near := PackedFloat64Array()
+	for d: Vector3 in f.dirs:
+		near.append(exp(-pow(direction.angle_to(d) / person.width, 2.0)))
+	var out := PackedFloat64Array()
+	for i in range(1, near.size()):
+		var sum := 0.0
+		for k in near.size():
+			sum += near[k] * f.inverse[k][i]
+		out.append(clampf(sum, 0.0, 1.1))
+	return out
+
+
+func _turn(skeleton: Skeleton3D, d: Dictionary) -> Basis:
+	var above := (skeleton.get_bone_global_pose(d.above) * (d.above_bind as Transform3D)).basis.orthonormalized()
+	var own := (skeleton.get_bone_global_pose(d.source) * (d.source_bind as Transform3D)).basis.orthonormalized()
+	return above.transposed() * own
+
+
+## The part of a turn that goes round `axis`.
+static func _twist(turn: Basis, axis: Vector3) -> float:
+	var q := turn.orthonormalized().get_rotation_quaternion()
+	return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axis), q.w), -PI, PI)
+
+
+func _put_in_eye(eye: MeshInstance3D, side: String) -> void:
+	if not ResourceLoader.exists(ROUND_EYE):
+		eye.mesh = person.plain_eyes[side]
+		eye.transform = Transform3D.IDENTITY # this one is already in its place on the head
+		eye.material_override = person.plain_eye_material
+		return
+	var m: ShaderMaterial = load(ROUND_EYE).duplicate()
+	m.set_shader_parameter("lid_shade", person.lid_shade[side])
+	for setting: String in person.eye_settings:
+		m.set_shader_parameter(setting, person.eye_settings[setting])
+	eye.material_override = m
+	eye.set_instance_shader_parameter("iris_angular_offset", EYE_TURN[side])
+	eye.set_instance_shader_parameter("sclera_angular_offset", EYE_TURN[side])
+	eye.set_instance_shader_parameter("whites_mirror", 1.0 if side == "Left" else -1.0)

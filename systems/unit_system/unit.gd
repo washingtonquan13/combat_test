@@ -683,9 +683,13 @@ func _enter_tree() -> void:
 	if _model_adopted:
 		return
 	_model_adopted = true
-	var worn: CharacterModel = definition.look.make_body() if definition and definition.look else null
+	var worn: CharacterModel = definition.look.make_body(look_seed()) if definition and definition.look else null
 	if worn:
 		_wear_model(worn)
+		if not definition.look.any_of.is_empty():
+			var drawn := definition.look.chosen_for(look_seed())
+			if ResourceLoader.exists(drawn.portrait):
+				portrait_texture = load(drawn.portrait)
 	elif definition and definition.model_scene:
 		_swap_model(definition.model_scene)
 	# Bound either way. unit.tscn's own body is a CharacterModel too now,
@@ -693,6 +697,12 @@ func _enter_tree() -> void:
 	# NodePath and a swapped case wired in code — which is what let the
 	# two drift apart in the first place.
 	_bind_model()
+
+
+## What decides which body of a crowd's look (CharacterPreset.any_of) this
+## unit wears. Its saved name, so a load brings the same person back.
+func look_seed() -> String:
+	return String(persistent_id if persistent_id != &"" else name)
 
 
 ## The outgoing body takes its own parts with it.

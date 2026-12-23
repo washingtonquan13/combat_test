@@ -1,0 +1,63 @@
+// Tomas Reiner, B6 Maintenance. The player's partner on the pump room next week.
+
+== hub
+npc: There you are. Pump room, next week, you and me. Have you got gloves?  #smile  #line:e84de5
+* I thought you had gloves.  #line:f797bf
+    -> gloves
+* I'll find a pair.  #line:a1624b
+    -> gloves_find
+
+
+== gloves
+npc: I've got eleven gloves. All left hands.  #frown  #line:81e114
+npc: Somewhere in this shelter there's a person with eleven right ones, and they haven't said a word.  #wary  #line:be684e
+-> menu
+
+
+== gloves_find
+npc: Find two. Find a right one and I'll put your name on the pump.  #smile  #line:3a8621
+-> menu
+
+
+== menu
+npc: Anything else?  #neutral  #line:ff2adc
+* What's actually wrong with the water?  #line:b474d8
+    -> water
+* My vent rattles.  #line:b4d24b
+    -> vent
+* What's it like in the pump room?  #line:19666a
+    -> pump
+* See you down there.  #line:d66e3c
+
+
+== water
+npc: Officially, filters. We change them, the pressure drops, everybody shouts at me on the stairs.  #line:da9b5e
+npc: Unofficially, they used to last a month. This lot went brown in nine days.  #close  #wary  #line:b12bcb
+npc: Ask Adeyemi. She does the changing. I only carry them.  #neutral  #line:e087dd
+-> menu
+
+
+== vent
+npc: When the lift goes past? That's a loose bracket.  #line:eec36c
+* It rattles when the lift isn't moving.  #line:f3e844
+    -> vent_still
+* So you can fix it.  #line:55f88a
+    -> vent_fix
+
+
+== vent_still
+npc: That's a cat.  #smile  #line:48af85
+npc: I hope that's a cat.  #close  #wary  #line:bcacf3
+-> menu
+
+
+== vent_fix
+npc: I can write it down. Fixing it is another form.  #smile  #line:bd3391
+-> menu
+
+
+== pump
+npc: Loud, so nobody can ask you anything. Warm. I ate my lunch in there for a year.  #smile  #line:384dc4
+npc: Last month it stopped for about a minute, on its own, and I could hear water running somewhere under the floor.  #close  #neutral  #line:1aa7cc
+npc: There's nothing under that floor. I've seen the drawings.  #wary  #line:a6c803
+-> menu

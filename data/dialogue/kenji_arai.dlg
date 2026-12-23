@@ -1,0 +1,63 @@
+// Kenji Arai, door guard on Floor 1. Lives on B7, off duty, waiting for the lift.
+
+== hub
+npc: Lift's slow. I've been here long enough to see it think about it.  #neutral  #line:4a0b3e
+-> menu
+
+
+== menu
+npc: You need something?  #neutral  #line:2b7de9
+* You're a guard on Floor 1?  #line:ab8a77
+    -> guard
+* Is it true the air is fine up there?  #line:8b741f
+    -> air
+* [flag shelter/b7_05_pc] I heard you had live rounds for the drill.  #line:33cc92
+    -> rounds
+* You could take the stairs.  #line:467c29
+    -> stairs
+
+
+== guard
+npc: Outer door. Eight hours of looking at a door.  #line:937f18
+npc: It's a good door. I've no complaints about the door.  #smile  #line:12e420
+-> menu
+
+
+== air
+npc: Who's saying that?  #wary  #line:2786b9
+* Somebody on Floor 1.  #line:c9ba35
+    -> air_said
+* Forget I asked.  #line:1d0922
+    -> menu
+
+
+== air_said
+npc: Then somebody on Floor 1 has a big mouth.  #frown  #line:3392f4
+npc: I don't read the gauge. I just see who reads it, and how long they stand there after.  #close  #wary  #line:41545a
+npc: It used to be a glance.  #line:7e6427
+-> menu
+
+
+== rounds
+npc: Keep your voice down.  #angry  #close  #line:80f940
+* [contest Persuasion vs Insight] I'm not after trouble. I live here too.  #line:6f033a
+    success -> rounds_told
+    failure -> rounds_shut
+* All right. I never said it.  #line:e290b6
+    -> menu
+
+
+== rounds_told
+npc: They handed them out before the bell. Not after. Before.  #close  #wary  #line:470b5e
+npc: Then somebody knocked. From outside. Three times, evenly, like a neighbour.  #close  #line:c681fa
+npc: And the sergeant said it was a drill.  #frown  #line:6c78bd
+-> menu
+
+
+== rounds_shut
+npc: It was a drill. Drills look like that.  #angry  #line:7b7aab
+-> menu
+
+
+== stairs
+npc: I stand up all day. This is me sitting down.  #smile  #line:5ddd88

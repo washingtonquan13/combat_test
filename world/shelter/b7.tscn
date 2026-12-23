@@ -11,6 +11,15 @@
 [ext_resource type="PackedScene" path="res://world/shelter/shelter_stairwell.tscn" id="16_well"]
 [ext_resource type="Script" path="res://systems/sight_system/sight_mask.gd" id="17_sight"]
 [ext_resource type="Script" path="res://world/shelter/wake_up_mark.gd" id="18_wake"]
+[ext_resource type="PackedScene" path="res://systems/unit_system/unit.tscn" id="r_unit"]
+[ext_resource type="Resource" path="res://data/units/npcs/ines_varga.tres" id="r_ines_varga"]
+[ext_resource type="Resource" path="res://data/units/npcs/kenji_arai.tres" id="r_kenji_arai"]
+[ext_resource type="Resource" path="res://data/units/npcs/tomas_reiner.tres" id="r_tomas_reiner"]
+[ext_resource type="Resource" path="res://data/units/npcs/naomi_adeyemi.tres" id="r_naomi_adeyemi"]
+[ext_resource type="Resource" path="res://data/units/npcs/yuna_seo.tres" id="r_yuna_seo"]
+[ext_resource type="Script" path="res://systems/routine_system/post_routine.gd" id="r_post_routine"]
+[ext_resource type="Script" path="res://systems/routine_system/wander_routine.gd" id="r_wander_routine"]
+[ext_resource type="Script" path="res://systems/routine_system/banter_group.gd" id="r_banter_group"]
 
 [node name="ShelterB7" instance=ExtResource("1_base")]
 
@@ -171,3 +180,70 @@ mode = 3
 center = Vector2(0, -1.15)
 size = Vector2(51, 34.9)
 persistent_id = &"sight"
+
+[node name="Residents" type="Node3D" parent="."]
+
+[node name="InesVarga" parent="Residents" instance=ExtResource("r_unit")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 0.5, 4.6)
+definition = ExtResource("r_ines_varga")
+persistent_id = &"shelter_b7_ines_varga"
+
+[node name="KenjiArai" parent="Residents" instance=ExtResource("r_unit")]
+transform = Transform3D(0.5, 0, 0.866, 0, 1, 0, -0.866, 0, 0.5, -6.2, 0.5, -15.6)
+definition = ExtResource("r_kenji_arai")
+persistent_id = &"shelter_b7_kenji_arai"
+
+[node name="TomasReiner" parent="Residents" instance=ExtResource("r_unit")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.6, 0.5, -1.2)
+definition = ExtResource("r_tomas_reiner")
+persistent_id = &"shelter_b7_tomas_reiner"
+
+[node name="NaomiAdeyemi" parent="Residents" instance=ExtResource("r_unit")]
+transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, -12, 0.5, -1.5)
+definition = ExtResource("r_naomi_adeyemi")
+persistent_id = &"shelter_b7_naomi_adeyemi"
+
+[node name="YunaSeo" parent="Residents" instance=ExtResource("r_unit")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11.1, 0.5, -1.2)
+definition = ExtResource("r_yuna_seo")
+persistent_id = &"shelter_b7_yuna_seo"
+
+[node name="Routines" type="Node3D" parent="."]
+
+[node name="InesVarga" type="Node3D" parent="Routines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 0.5, 4.6)
+script = ExtResource("r_wander_routine")
+radius = 2.2
+idle_clips = PackedStringArray("", "UAL2_Standard/Idle_FoldArms")
+unit_path = NodePath("../../Residents/InesVarga")
+
+[node name="KenjiArai" type="Node3D" parent="Routines"]
+transform = Transform3D(0.5, 0, 0.866, 0, 1, 0, -0.866, 0, 0.5, -6.2, 0.5, -15.6)
+script = ExtResource("r_post_routine")
+clip = "UAL2_Standard/Idle_FoldArms"
+unit_path = NodePath("../../Residents/KenjiArai")
+
+[node name="TomasReiner" type="Node3D" parent="Routines"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.6, 0.5, -1.2)
+script = ExtResource("r_post_routine")
+unit_path = NodePath("../../Residents/TomasReiner")
+
+[node name="NaomiAdeyemi" type="Node3D" parent="Routines"]
+transform = Transform3D(-0.866, 0, 0.5, 0, 1, 0, -0.5, 0, -0.866, -12, 0.5, -1.5)
+script = ExtResource("r_wander_routine")
+radius = 2.2
+idle_clips = PackedStringArray("", "UAL2_Standard/Idle_FoldArms")
+unit_path = NodePath("../../Residents/NaomiAdeyemi")
+
+[node name="YunaSeo" type="Node3D" parent="Routines"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11.1, 0.5, -1.2)
+script = ExtResource("r_post_routine")
+unit_path = NodePath("../../Residents/YunaSeo")
+
+[node name="StoresBanter" type="Node3D" parent="Routines"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.35, 0.5, -1.2)
+script = ExtResource("r_banter_group")
+speakers = Array[NodePath]([NodePath("../../Residents/TomasReiner"), NodePath("../../Residents/YunaSeo")])
+lines = PackedStringArray("1: Is it lentils again?", "2: It's soup.", "1: Is it lentil soup?", "2: It's lentils that have given up.")
+radius = 8.0
+cooldown = 150.0

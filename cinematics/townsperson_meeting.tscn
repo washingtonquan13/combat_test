@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://bhvqtc2px2dlk" path="res://systems/cinematic_system/cutscene.gd" id="1_qeohj"]
 [ext_resource type="Script" uid="uid://cg1fdc66h4jrw" path="res://systems/cinematic_system/cutscene_role.gd" id="2_jwi2s"]
-[ext_resource type="PackedScene" path="res://scenes/character_models/cc_male_model.tscn" id="3_1moec"]
+[ext_resource type="PackedScene" path="res://scenes/character_models/vitruvian_m1_model.tscn" id="3_1moec"]
 [ext_resource type="Resource" path="res://data/units/npcs/townsperson.tres" id="8_qc712"]
-[ext_resource type="PackedScene" path="res://scenes/character_models/cc_female_model.tscn" id="9_adgub"]
+[ext_resource type="PackedScene" path="res://scenes/character_models/vitruvian_w4_model.tscn" id="9_adgub"]
 
 [sub_resource type="Animation" id="Animation_8gfae"]
 length = 5.2
