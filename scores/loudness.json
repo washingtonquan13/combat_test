@@ -117,6 +117,13 @@
 				}
 			}
 		},
+		"quarry-ground": {
+			"ensemble": "quarry",
+			"level": "background",
+			"gain_db": -10.5,
+			"lufs": -22.0,
+			"true_peak": -4.1
+		},
 		"quarry-wastes": {
 			"ensemble": "wastes",
 			"level": "background",

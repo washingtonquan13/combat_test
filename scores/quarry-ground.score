@@ -1,0 +1,113 @@
+// Quarry Ground - exploration for the goblin quarry, to replace Quarry Wastes
+// (whose pipes, glass and synth voices the user called silly). Orchestra only.
+// A ground bass: eight bars stepping down C Bb Ab G F Eb Db, and G to turn it
+// round. Over it a walking 3-3-2 ostinato, and one tune that grows out of the
+// ostinato's own G-Ab. D flat is kept from Quarry Wastes as the odd colour.
+title: Quarry Ground
+ensemble: quarry
+parts: cellos:strings violas:strings solocello:lead theme:strings theme2:strings horns:brass trombones:brass men:choir women:choir basses:bass drum:strings timp:strings
+tempo: 84
+meter: 4/4
+key: c minor
+order: intro [walk solo answer hollow full] out
+level: background
+
+section intro bars:4
+  cellos dyn:mp feel:tight shape:none
+    | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:2.75 | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:2.75 | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:1.25 | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 |
+  men dyn:pp..p shape:none
+    | r:4 r:4 [c3 g3]:8 |
+  basses dyn:mp..mf shape:none
+    | c2:16 |
+  drum dyn:mp feel:tight shape:none
+    | c2:0.5! r:3.5 | r:4 | c2:0.5! r:3.5 | r:4 |
+
+section walk bars:8
+  cellos dyn:mp..mf feel:tight shape:none
+    | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 | bb2:0.25! r:0.25 g3:0.25 r:0.25 d3:0.25 r:0.25 bb2:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 d3:0.25 r:0.25 | ab2:0.25! r:0.25 eb3:0.25 r:0.25 c3:0.25 r:0.25 ab2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 c3:0.25 r:0.25 | g2:0.25! r:0.25 eb3:0.25 r:0.25 bb2:0.25 r:0.25 g2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 bb2:0.25 r:0.25 | f2:0.25! r:0.25 c3:0.25 r:0.25 ab2:0.25 r:0.25 f2:0.25! r:0.25 c3:0.25 r:0.25 db3:0.25 r:0.25 c3:0.25! r:0.25 ab2:0.25 r:0.25 | eb2:0.25! r:0.25 c3:0.25 r:0.25 g2:0.25 r:0.25 eb2:0.25! r:0.25 c3:0.25 r:0.25 d3:0.25 r:0.25 c3:0.25! r:0.25 g2:0.25 r:0.25 | db3:0.25! r:0.25 ab3:0.25 r:0.25 f3:0.25 r:0.25 db3:0.25! r:0.25 ab3:0.25 r:0.25 bb3:0.25 r:0.25 ab3:0.25! r:0.25 f3:0.25 r:0.25 | g2:0.25! r:0.25 d3:0.25 r:0.25 b2:0.25 r:0.25 g2:0.25! r:0.25 b2:0.25 r:0.25 d3:0.25 r:0.25 f3:0.25! r:0.25 ab3:0.25 r:0.25 |
+  men dyn:mp shape:none
+    | [c3 g3 eb4]:4 | [bb2 g3 d4]:4 | [c3 ab3 eb4]:4 | [bb2 g3 eb4]:4 | [c3 ab3 f4]:4 | [c3 g3 eb4]:4 | [db3 ab3 f4]:4 | [d3 g3 b3]:4 |
+  basses dyn:mf shape:none
+    | c2:4 | bb1:4 | ab1:4 | g1:4 | f1:4 | eb2:4 | db2:4 | g1:4 |
+  drum dyn:mf feel:tight shape:none
+    | c2:0.5! r:3.5 | r:4 | r:4 | r:4 | c2:0.5! r:3.5 | r:4 | r:4 | r:4 |
+
+section solo bars:8
+  cellos dyn:mp feel:tight shape:none
+    | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 | bb2:0.25! r:0.25 g3:0.25 r:0.25 d3:0.25 r:0.25 bb2:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 d3:0.25 r:0.25 | ab2:0.25! r:0.25 eb3:0.25 r:0.25 c3:0.25 r:0.25 ab2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 c3:0.25 r:0.25 | g2:0.25! r:0.25 eb3:0.25 r:0.25 bb2:0.25 r:0.25 g2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 bb2:0.25 r:0.25 | f2:0.25! r:0.25 c3:0.25 r:0.25 ab2:0.25 r:0.25 f2:0.25! r:0.25 c3:0.25 r:0.25 db3:0.25 r:0.25 c3:0.25! r:0.25 ab2:0.25 r:0.25 | eb2:0.25! r:0.25 c3:0.25 r:0.25 g2:0.25 r:0.25 eb2:0.25! r:0.25 c3:0.25 r:0.25 d3:0.25 r:0.25 c3:0.25! r:0.25 g2:0.25 r:0.25 | db3:0.25! r:0.25 ab3:0.25 r:0.25 f3:0.25 r:0.25 db3:0.25! r:0.25 ab3:0.25 r:0.25 bb3:0.25 r:0.25 ab3:0.25! r:0.25 f3:0.25 r:0.25 | g2:0.25! r:0.25 d3:0.25 r:0.25 b2:0.25 r:0.25 g2:0.25! r:0.25 b2:0.25 r:0.25 d3:0.25 r:0.25 f3:0.25! r:0.25 ab3:0.25 r:0.25 |
+  solocello dyn:f vib:warm shape:none
+    | g3:3~ ab3:1~ | g3:2~ d4:2!~ | c4:3~ bb3:0.5~ ab3:0.5~ | bb3:4~ | ab3:1.5~ bb3:0.5~ c4:2~ | eb4:3!~ d4:1~ | db4:2~ ab3:2~ | b3:4 |
+  men dyn:mp shape:none
+    | [c3 g3 eb4]:4 | [bb2 g3 d4]:4 | [c3 ab3 eb4]:4 | [bb2 g3 eb4]:4 | [c3 ab3 f4]:4 | [c3 g3 eb4]:4 | [db3 ab3 f4]:4 | [d3 g3 b3]:4 |
+  basses dyn:mf shape:none
+    | c2:4 | bb1:4 | ab1:4 | g1:4 | f1:4 | eb2:4 | db2:4 | g1:4 |
+  drum dyn:mf feel:tight shape:none
+    | c2:0.5! r:3.5 | r:4 | c2:0.5! r:3.5 | r:4 | c2:0.5! r:3.5 | r:4 | c2:0.5! r:3.5 | r:4 |
+  timp dyn:mp..mf feel:tight shape:none
+    | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:2 g2:0.5 g2:0.5 g2:0.5 g2:0.5 |
+
+section answer bars:8
+  cellos dyn:mf feel:tight shape:none
+    | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 | bb2:0.25! r:0.25 g3:0.25 r:0.25 d3:0.25 r:0.25 bb2:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 d3:0.25 r:0.25 | ab2:0.25! r:0.25 eb3:0.25 r:0.25 c3:0.25 r:0.25 ab2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 c3:0.25 r:0.25 | g2:0.25! r:0.25 eb3:0.25 r:0.25 bb2:0.25 r:0.25 g2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 bb2:0.25 r:0.25 | f2:0.25! r:0.25 c3:0.25 r:0.25 ab2:0.25 r:0.25 f2:0.25! r:0.25 c3:0.25 r:0.25 db3:0.25 r:0.25 c3:0.25! r:0.25 ab2:0.25 r:0.25 | eb2:0.25! r:0.25 c3:0.25 r:0.25 g2:0.25 r:0.25 eb2:0.25! r:0.25 c3:0.25 r:0.25 d3:0.25 r:0.25 c3:0.25! r:0.25 g2:0.25 r:0.25 | db3:0.25! r:0.25 ab3:0.25 r:0.25 f3:0.25 r:0.25 db3:0.25! r:0.25 ab3:0.25 r:0.25 bb3:0.25 r:0.25 ab3:0.25! r:0.25 f3:0.25 r:0.25 | g2:0.25! r:0.25 d3:0.25 r:0.25 b2:0.25 r:0.25 g2:0.25! r:0.25 b2:0.25 r:0.25 d3:0.25 r:0.25 f3:0.25! r:0.25 ab3:0.25 r:0.25 |
+  violas dyn:mp..mf feel:tight shape:none
+    | c4:0.25! r:0.25 g4:0.25 r:0.25 eb4:0.25 r:0.25 c4:0.25! r:0.25 g4:0.25 r:0.25 ab4:0.25 r:0.25 g4:0.25! r:0.25 eb4:0.25 r:0.25 | bb3:0.25! r:0.25 g4:0.25 r:0.25 d4:0.25 r:0.25 bb3:0.25! r:0.25 g4:0.25 r:0.25 ab4:0.25 r:0.25 g4:0.25! r:0.25 d4:0.25 r:0.25 | ab3:0.25! r:0.25 eb4:0.25 r:0.25 c4:0.25 r:0.25 ab3:0.25! r:0.25 eb4:0.25 r:0.25 f4:0.25 r:0.25 eb4:0.25! r:0.25 c4:0.25 r:0.25 | g3:0.25! r:0.25 eb4:0.25 r:0.25 bb3:0.25 r:0.25 g3:0.25! r:0.25 eb4:0.25 r:0.25 f4:0.25 r:0.25 eb4:0.25! r:0.25 bb3:0.25 r:0.25 | f3:0.25! r:0.25 c4:0.25 r:0.25 ab3:0.25 r:0.25 f3:0.25! r:0.25 c4:0.25 r:0.25 db4:0.25 r:0.25 c4:0.25! r:0.25 ab3:0.25 r:0.25 | eb3:0.25! r:0.25 c4:0.25 r:0.25 g3:0.25 r:0.25 eb3:0.25! r:0.25 c4:0.25 r:0.25 d4:0.25 r:0.25 c4:0.25! r:0.25 g3:0.25 r:0.25 | db4:0.25! r:0.25 ab4:0.25 r:0.25 f4:0.25 r:0.25 db4:0.25! r:0.25 ab4:0.25 r:0.25 bb4:0.25 r:0.25 ab4:0.25! r:0.25 f4:0.25 r:0.25 | g3:0.25! r:0.25 d4:0.25 r:0.25 b3:0.25 r:0.25 g3:0.25! r:0.25 b3:0.25 r:0.25 d4:0.25 r:0.25 f4:0.25! r:0.25 ab4:0.25 r:0.25 |
+  solocello dyn:mf vib:warm shape:none
+    | g3:3~ ab3:1~ | g3:2~ d4:2!~ | c4:3~ bb3:0.5~ ab3:0.5~ | bb3:4~ | ab3:1.5~ bb3:0.5~ c4:2~ | eb4:3!~ d4:1~ | db4:2~ ab3:2~ | b3:1~ d4:1~ g4:2! |
+  theme dyn:mf..f vib:warm shape:none
+    | g4:3~ ab4:1~ | g4:2~ d5:2!~ | c5:3~ bb4:0.5~ ab4:0.5~ | bb4:4~ | ab4:1.5~ bb4:0.5~ c5:2~ | eb5:3!~ d5:1~ | db5:2~ ab4:2~ | b4:1~ d5:1~ g5:2! |
+  horns dyn:mp..mf shape:none
+    | eb4:4~ | d4:4~ | eb4:3~ c4:1~ | g3:2~ bb3:2~ | c4:2~ f4:2~ | g4:4~ | f4:4~ | d4:2~ f4:2 |
+  men dyn:mp..mf shape:none
+    | [c3 g3 eb4]:4 | [bb2 g3 d4]:4 | [c3 ab3 eb4]:4 | [bb2 g3 eb4]:4 | [c3 ab3 f4]:4 | [c3 g3 eb4]:4 | [db3 ab3 f4]:4 | [d3 g3 b3]:4 |
+  basses dyn:mf shape:none
+    | [c2 c3]:4 | [bb1 bb2]:4 | [ab1 ab2]:4 | [g1 g2]:4 | [f1 f2]:4 | [eb2 eb3]:4 | [db2 db3]:4 | [g1 g2]:4 |
+  drum dyn:mf feel:tight shape:none
+    | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 | c2:0.5! r:1 c2:0.5 r:2 |
+  timp dyn:mf feel:tight shape:none
+    | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | r:2 g2:0.5 g2:0.5 g2:0.5 g2:0.5 |
+
+section hollow bars:8
+  cellos dyn:p..mf feel:tight shape:none
+    | r:4 | r:4 | r:4 | r:4 | r:4 | r:4 | db3:0.25! r:0.25 ab3:0.25 r:0.25 f3:0.25 r:0.25 db3:0.25! r:0.25 ab3:0.25 r:0.25 bb3:0.25 r:1.25 | g2:0.25! r:0.25 d3:0.25 r:0.25 b2:0.25 r:0.25 g2:0.25! r:0.25 b2:0.25 r:0.25 d3:0.25 r:0.25 f3:0.25! r:0.25 ab3:0.25 r:0.25 |
+  horns dyn:f shape:none
+    | g3:3~ ab3:1~ | g3:2~ d4:2!~ | c4:3~ bb3:0.5~ ab3:0.5~ | bb3:4~ | ab3:1.5~ bb3:0.5~ c4:2~ | eb4:3!~ d4:1~ | db4:2~ ab3:2~ | b3:4 |
+  men dyn:mp..mf shape:none
+    | [c3 g3 eb4]:4 | [bb2 g3 d4]:4 | [c3 ab3 eb4]:4 | [bb2 g3 eb4]:4 | [c3 ab3 f4]:4 | [c3 g3 eb4]:4 | [db3 ab3 f4]:4 | [d3 g3 b3]:4 |
+  basses dyn:mf shape:none
+    | [c2 c3]:4 | [bb1 bb2]:4 | [ab1 ab2]:4 | [g1 g2]:4 | [f1 f2]:4 | [eb2 eb3]:4 | [db2 db3]:4 | [g1 g2]:4 |
+  drum dyn:mp feel:tight shape:none
+    | c2:0.5! r:3.5 | r:4 | r:4 | r:4 | c2:0.5 r:3.5 | r:4 | r:4 | r:4 |
+
+section full bars:8
+  cellos dyn:f feel:tight shape:none
+    | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 | bb2:0.25! r:0.25 g3:0.25 r:0.25 d3:0.25 r:0.25 bb2:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 d3:0.25 r:0.25 | ab2:0.25! r:0.25 eb3:0.25 r:0.25 c3:0.25 r:0.25 ab2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 c3:0.25 r:0.25 | g2:0.25! r:0.25 eb3:0.25 r:0.25 bb2:0.25 r:0.25 g2:0.25! r:0.25 eb3:0.25 r:0.25 f3:0.25 r:0.25 eb3:0.25! r:0.25 bb2:0.25 r:0.25 | f2:0.25! r:0.25 c3:0.25 r:0.25 ab2:0.25 r:0.25 f2:0.25! r:0.25 c3:0.25 r:0.25 db3:0.25 r:0.25 c3:0.25! r:0.25 ab2:0.25 r:0.25 | eb2:0.25! r:0.25 c3:0.25 r:0.25 g2:0.25 r:0.25 eb2:0.25! r:0.25 c3:0.25 r:0.25 d3:0.25 r:0.25 c3:0.25! r:0.25 g2:0.25 r:0.25 | db3:0.25! r:0.25 ab3:0.25 r:0.25 f3:0.25 r:0.25 db3:0.25! r:0.25 ab3:0.25 r:0.25 bb3:0.25 r:0.25 ab3:0.25! r:0.25 f3:0.25 r:0.25 | g2:0.25! r:0.25 d3:0.25 r:0.25 b2:0.25 r:0.25 g2:0.25! r:0.25 b2:0.25 r:0.25 d3:0.25 r:0.25 f3:0.25! r:0.25 ab3:0.25 r:0.25 |
+  violas dyn:f feel:tight shape:none
+    | c4:0.25! r:0.25 g4:0.25 r:0.25 eb4:0.25 r:0.25 c4:0.25! r:0.25 g4:0.25 r:0.25 ab4:0.25 r:0.25 g4:0.25! r:0.25 eb4:0.25 r:0.25 | bb3:0.25! r:0.25 g4:0.25 r:0.25 d4:0.25 r:0.25 bb3:0.25! r:0.25 g4:0.25 r:0.25 ab4:0.25 r:0.25 g4:0.25! r:0.25 d4:0.25 r:0.25 | ab3:0.25! r:0.25 eb4:0.25 r:0.25 c4:0.25 r:0.25 ab3:0.25! r:0.25 eb4:0.25 r:0.25 f4:0.25 r:0.25 eb4:0.25! r:0.25 c4:0.25 r:0.25 | g3:0.25! r:0.25 eb4:0.25 r:0.25 bb3:0.25 r:0.25 g3:0.25! r:0.25 eb4:0.25 r:0.25 f4:0.25 r:0.25 eb4:0.25! r:0.25 bb3:0.25 r:0.25 | f3:0.25! r:0.25 c4:0.25 r:0.25 ab3:0.25 r:0.25 f3:0.25! r:0.25 c4:0.25 r:0.25 db4:0.25 r:0.25 c4:0.25! r:0.25 ab3:0.25 r:0.25 | eb3:0.25! r:0.25 c4:0.25 r:0.25 g3:0.25 r:0.25 eb3:0.25! r:0.25 c4:0.25 r:0.25 d4:0.25 r:0.25 c4:0.25! r:0.25 g3:0.25 r:0.25 | db4:0.25! r:0.25 ab4:0.25 r:0.25 f4:0.25 r:0.25 db4:0.25! r:0.25 ab4:0.25 r:0.25 bb4:0.25 r:0.25 ab4:0.25! r:0.25 f4:0.25 r:0.25 | g3:0.25! r:0.25 d4:0.25 r:0.25 b3:0.25 r:0.25 g3:0.25! r:0.25 b3:0.25 r:0.25 d4:0.25 r:0.25 f4:0.25! r:0.25 ab4:0.25 r:0.25 |
+  theme dyn:f vib:warm shape:none
+    | g4:3~ ab4:1~ | g4:2~ d5:2!~ | c5:3~ bb4:0.5~ ab4:0.5~ | bb4:4~ | ab4:1.5~ bb4:0.5~ c5:2~ | eb5:3!~ d5:1~ | db5:2~ ab4:2~ | b4:1~ d5:1~ g5:2! |
+  theme2 dyn:f vib:warm shape:none
+    | g3:3~ ab3:1~ | g3:2~ d4:2!~ | c4:3~ bb3:0.5~ ab3:0.5~ | bb3:4~ | ab3:1.5~ bb3:0.5~ c4:2~ | eb4:3!~ d4:1~ | db4:2~ ab3:2~ | b3:1~ d4:1~ g4:2! |
+  horns dyn:mf..f shape:none
+    | eb4:4~ | d4:4~ | eb4:3~ c4:1~ | g3:2~ bb3:2~ | c4:2~ f4:2~ | g4:4~ | f4:4~ | d4:2~ f4:2 |
+  trombones dyn:mf..f shape:none
+    | [c3 g3]:1.5! [c3 g3]:1.5! [c3 g3]:1! | [bb2 g3]:1.5! [bb2 g3]:1.5! [bb2 g3]:1! | [ab2 eb3]:1.5! [ab2 eb3]:1.5! [ab2 eb3]:1! | [g2 eb3]:1.5! [g2 eb3]:1.5! [g2 eb3]:1! | [f2 c3]:1.5! [f2 c3]:1.5! [f2 c3]:1! | [eb3 g3]:1.5! [eb3 g3]:1.5! [eb3 g3]:1! | [db3 ab3]:1.5! [db3 ab3]:1.5! [db3 ab3]:1! | [g2 d3]:1.5! [g2 d3]:1.5! [g2 d3]:1! |
+  men dyn:mf..f shape:none
+    | [c3 g3 eb4]:4 | [bb2 g3 d4]:4 | [c3 ab3 eb4]:4 | [bb2 g3 eb4]:4 | [c3 ab3 f4]:4 | [c3 g3 eb4]:4 | [db3 ab3 f4]:4 | [d3 g3 b3]:4 |
+  women dyn:mf shape:none
+    | [g4 c5]:4 | [g4 bb4]:4 | [ab4 c5]:4 | [g4 bb4]:4 | [ab4 c5]:4 | [g4 c5]:4 | [ab4 db5]:4 | [g4 b4]:4 |
+  basses dyn:f shape:none
+    | [c2 c3]:4 | [bb1 bb2]:4 | [ab1 ab2]:4 | [g1 g2]:4 | [f1 f2]:4 | [eb2 eb3]:4 | [db2 db3]:4 | [g1 g2]:4 |
+  drum dyn:f feel:tight shape:none
+    | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 | c2:0.5! r:1 c2:0.5 r:1 c2:0.5 r:0.5 |
+  timp dyn:f feel:tight shape:none
+    | c3:0.5! r:3.5 | r:4 | r:4 | g2:0.5! r:3.5 | r:4 | r:4 | r:4 | g2:0.5! r:1.5 g2:0.5 g2:0.5 g2:0.5 g2:0.5 |
+
+section out bars:4
+  cellos dyn:mf..mp feel:tight shape:none
+    | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:0.25 g3:0.25! r:0.25 eb3:0.25 r:0.25 | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:0.25 c3:0.25! r:0.25 g3:0.25 r:0.25 ab3:0.25 r:1.25 | c3:0.25! r:0.25 g3:0.25 r:0.25 eb3:0.25 r:2.75 |
+  men dyn:mp..pp shape:none
+    | [c3 g3 eb4]:12 r:4 |
+  basses dyn:mf..p shape:none
+    | c2:16 |
+  drum dyn:mp feel:tight shape:none
+    | c2:0.5! r:3.5 | r:4 | c2:0.5! r:3.5 | r:4 |

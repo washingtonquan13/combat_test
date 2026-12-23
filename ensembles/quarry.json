@@ -1,0 +1,207 @@
+{
+  "format": 2,
+  "id": "quarry",
+  "name": "Quarry",
+  "description": "A dark small orchestra for the quarry: spiccato cellos and violas, a solo cello, legato violins, horns, trombones, choir, basses, one bass drum and timpani. Nothing struck, rubbed or synthetic.",
+  "buses": {
+    "guitar": {
+      "space": "hall",
+      "wet": 0.28,
+      "predelay": 18.0
+    },
+    "lead": {
+      "space": "hall",
+      "wet": 0.38,
+      "predelay": 26.0
+    },
+    "pad": {
+      "space": "hall",
+      "wet": 0.48,
+      "predelay": 34.0
+    },
+    "bass": {
+      "space": "hall",
+      "wet": 0.12,
+      "predelay": 10.0
+    },
+    "perc": {
+      "space": "hall",
+      "wet": 0.35,
+      "predelay": 16.0
+    }
+  },
+  "parts": {
+    "cellos": {
+      "family": "strings",
+      "bus": "guitar",
+      "layers": [
+        {
+          "instrument": "crimson/cellos-tight",
+          "name": "cellos-tight"
+        }
+      ],
+      "voices": 32,
+      "gain_source": "guessed",
+      "gain_db": 8
+    },
+    "violas": {
+      "family": "strings",
+      "bus": "guitar",
+      "layers": [
+        {
+          "instrument": "crimson/violas-tight",
+          "name": "violas-tight"
+        }
+      ],
+      "voices": 32,
+      "gain_source": "guessed",
+      "gain_db": 4.0
+    },
+    "solocello": {
+      "family": "strings",
+      "bus": "lead",
+      "layers": [
+        {
+          "instrument": "vpo/cello-solo",
+          "name": "cello-solo"
+        }
+      ],
+      "voices": 12,
+      "gain_source": "guessed",
+      "gain_db": -3.0
+    },
+    "theme": {
+      "family": "strings",
+      "bus": "lead",
+      "layers": [
+        {
+          "instrument": "crimson/violins-legato",
+          "name": "violins-legato"
+        }
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": 5.0,
+      "range": [
+        55,
+        88
+      ]
+    },
+    "theme2": {
+      "family": "strings",
+      "bus": "lead",
+      "layers": [
+        {
+          "instrument": "crimson/violins-legato",
+          "name": "violins-legato"
+        }
+      ],
+      "voices": 16,
+      "gain_source": "guessed",
+      "gain_db": 4.0,
+      "range": [
+        55,
+        88
+      ]
+    },
+    "horns": {
+      "family": "brass",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "crimson/horn-sus",
+          "name": "horn-sus"
+        }
+      ],
+      "voices": 24,
+      "gain_source": "guessed",
+      "gain_db": -4
+    },
+    "trombones": {
+      "family": "brass",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "crimson/trombone-sus",
+          "name": "trombone-sus"
+        }
+      ],
+      "voices": 24,
+      "gain_source": "guessed",
+      "gain_db": 2
+    },
+    "men": {
+      "family": "choir",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "vpo/choir-male",
+          "name": "choir-male"
+        }
+      ],
+      "voices": 24,
+      "gain_source": "guessed",
+      "gain_db": -5
+    },
+    "women": {
+      "family": "choir",
+      "bus": "pad",
+      "layers": [
+        {
+          "instrument": "vpo/choir-female",
+          "name": "choir-female"
+        }
+      ],
+      "voices": 24,
+      "gain_source": "guessed",
+      "gain_db": -4.0
+    },
+    "basses": {
+      "family": "bass",
+      "bus": "bass",
+      "layers": [
+        {
+          "instrument": "crimson/contrabass-sus",
+          "name": "contrabass-sus"
+        }
+      ],
+      "voices": 8,
+      "gain_source": "guessed",
+      "gain_db": 7.0,
+      "range": [
+        24,
+        60
+      ]
+    },
+    "drum": {
+      "family": "perc",
+      "bus": "perc",
+      "layers": [
+        {
+          "instrument": "crimson/bass-drum",
+          "name": "bass drum"
+        }
+      ],
+      "voices": 12,
+      "gain_source": "guessed",
+      "gain_db": -1.0
+    },
+    "timp": {
+      "family": "perc",
+      "bus": "perc",
+      "layers": [
+        {
+          "instrument": "vsco2/timpani",
+          "name": "timpani"
+        }
+      ],
+      "voices": 8,
+      "gain_source": "guessed",
+      "gain_db": 9.0,
+      "range": [
+        36,
+        60
+      ]
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "library": "crimson",
+  "instruments": {
+    "bass-drum": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/bass-drum.sfz"
+        }
+      ],
+      "range": [
+        36,
+        36
+      ],
+      "drums": {
+        "bd": 36
+      }
+    },
+    "cellos-tight": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/celloensspic-tight.sfz"
+        }
+      ]
+    },
+    "contrabass-sus": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/contrabass-sus.sfz"
+        }
+      ],
+      "range": [
+        24,
+        60
+      ],
+      "controls": {
+        "dynamics": 11
+      }
+    },
+    "horn-sus": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/horn-sus.sfz"
+        }
+      ],
+      "controls": {
+        "dynamics": 11
+      }
+    },
+    "trombone-sus": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/trombone-sus.sfz"
+        }
+      ],
+      "controls": {
+        "dynamics": 11
+      }
+    },
+    "violas-tight": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/violaensspic-tight.sfz"
+        }
+      ]
+    },
+    "violins-legato": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/violins-legato.sfz"
+        }
+      ],
+      "range": [
+        55,
+        88
+      ],
+      "controls": {
+        "dynamics": 11,
+        "vibrato_depth": 20
+      }
+    }
+  }
+}
