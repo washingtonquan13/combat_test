@@ -132,13 +132,6 @@ func _the_piece_turns_on_the_next_beat() -> void:
 		await get_tree().create_timer(1.3).timeout
 	check("asking for the same again does nothing", Music.set_mood("rising") == 0.0)
 	check("no such mood", Music.set_mood("bored") < 0.0)
-	Music.set_mood("losing")
-	Music.set_mood("winning", "chord")
-	check("a mood can wait for the harmony to change", Music.mood() == "winning")
-	await _until(func() -> bool: return Music._mood_wanted == "")
-	var lands: float = player._levels[-1][0]
-	check("and comes in with it", Music._mood_wanted == "" and int(SfzMusicDirector._spot(player.score, lands + 0.01)["beat"]) % 12 in [0, 1]
-		and SfzMusicDirector._spot(player.score, lands)["wait"] < EPS, str(SfzMusicDirector._spot(player.score, lands)))
 	check("nothing is too small to weigh", Music.hit("strike", 0.05) < 0.0)
 
 	var wait: float = Music.hit("strike")

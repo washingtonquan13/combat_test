@@ -82,8 +82,8 @@ const CALM_AFTER := 8.0
 ## the even one and follows fight_balance() through them, note by note: see
 ## MOODS. A mood is entered at its line and left MOOD_SLACK nearer to even, so
 ## a fight hanging on a line does not flicker. That is all that holds it: a
-## turn changes notes in one piece, so nothing has to finish first. A darker
-## mood is heard on the next note, a brighter one where the chord next changes.
+## turn changes notes in one piece, so nothing has to finish first. A new
+## mood, better or worse, is heard on the next note.
 const EVEN := "even"
 ## From lost to won, and the balance each two of them meet at.
 const MOODS: Array[String] = ["losing", "sinking", EVEN, "rising", "winning"]
@@ -211,7 +211,7 @@ func _follow_fight() -> void:
 	var was := Music.mood()
 	var mood := mood_of(fight_balance(), was)
 	if mood != was:
-		Music.set_mood(mood, "chord" if MOODS.find(mood) > MOODS.find(was) else "beat")
+		Music.set_mood(mood)
 
 
 ## Whether what is heard is the watched fight's own music.

@@ -73,10 +73,6 @@ enum Hold { SCORES, ENSEMBLE }
 # How far past the scheduling lead a hit is placed, in seconds.
 const HIT_MARGIN := 0.03
 
-# And how far past it a bar has to be for a mood to come in on it: more than
-# SfzScorePlayer.set_intensity() needs, less than a bar.
-const CHORD_MARGIN := 0.25
-
 # How many hits are kept ready to play: a big one can take two, and a blow can
 # follow it before those are made again.
 const HITS_READY := 4
@@ -154,7 +150,6 @@ var _beside := {}
 var _ringing: Array[SfzScorePlayer] = []   # hits on their way out: freed when done
 var _hit_spans: Array[Vector2] = []    # the hits placed, from and to, on that clock
 var _accent := {}                      # the last big one: {span, weight, player}
-var _mood_wanted := ""                 # a mood waiting for the chord to change
 var _reading: Thread             # _read()'s thread while it runs, joined on free
 
 
@@ -250,19 +245,10 @@ func set_intensity(level: int, at: String = "bar") -> float:
 # next beat, in the middle of whatever phrase it is in. Where the mood has a
 # way into it, that is what lands on the beat, and the mood itself on the next
 # bar. -1 when the area has no such mood; 0 when it is in it already.
-#
-# `at` "chord" has the mood come in where the harmony next changes (`cell` in
-# the area's hits map), its way in filling the bar before. mood() is the new
-# one at once, and a mood asked for meanwhile takes its place.
-func set_mood(name: String, at: String = "beat") -> float:
+func set_mood(name: String) -> float:
 	var to := table.mood(area, name) if table != null else {}
 	if to.is_empty() or not is_playing():
 		return -1.0
-	if at == "chord" and not table.hits(area).is_empty() and name != mood():
-		_mood_wanted = name
-		_take_wanted_mood()
-		return 0.0 if _mood_wanted == "" else _to_chord()
-	_mood_wanted = ""
 	var from := table.mood(area, mood())
 	if to["level"] == _players[_front].intensity:
 		return 0.0
@@ -277,42 +263,7 @@ func set_mood(name: String, at: String = "beat") -> float:
 func mood() -> String:
 	if table == null or not is_playing():
 		return ""
-	return _mood_wanted if _mood_wanted != "" else table.mood_at(area, _players[_front].intensity)
-
-
-func _process(_delta: float) -> void:
-	_take_wanted_mood()
-
-
-# Turns to the mood waiting for a chord once the next bar is where it changes.
-func _take_wanted_mood() -> void:
-	if _mood_wanted == "":
-		return
-	if not is_playing() or table.mood(area, _mood_wanted).is_empty():
-		_mood_wanted = ""
-		return
-	var player := _players[_front]
-	var t := _conductors[_front].now() + _conductors[_front].lead() - player.origin()
-	var bar := player.next_boundary("bar", t)
-	if is_inf(bar) or bar - t < CHORD_MARGIN or int(_spot(player.score, bar).get("beat", 1)) % int(table.hits(area)["cell"]) != 0:
-		return
-	var name := _mood_wanted
-	_mood_wanted = ""
-	var to := table.mood(area, name)
-	if to.has("into") and table.mood(area, mood()).get("tune") != to.get("tune"):
-		set_mood(name)
-	else:
-		set_intensity(int(to["level"]), "bar")
-
-
-# Seconds until the harmony next changes.
-func _to_chord() -> float:
-	var player := _players[_front]
-	var spot := _spot(player.score, _conductors[_front].now() - player.origin())
-	if spot.is_empty():
-		return 0.0
-	var cell := int(table.hits(area)["cell"])
-	return (cell - int(spot["beat"]) % cell) * float(spot["step"])
+	return table.mood_at(area, _players[_front].intensity)
 
 
 # Lands a hit - "strike", "wound", whatever the area's hits map calls them -
