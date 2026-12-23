@@ -38,18 +38,20 @@ func _follow_a_fight() -> void:
 	await _until(func() -> bool: return Music._beside.values()[0]["players"].size() == Music.HITS_READY)
 	# The foes fight back in their own time: each blow here is looked at in the
 	# frame it lands in.
-	MusicManager._marked_at = -100.0
-	MusicManager._struck_at = -100.0
 	Music._hit_spans.clear()
+	Music._accent = {}
 	foes[1].take_damage(1)
+	MusicManager._sound_blows()
 	check("a scratch is not marked", Music._hit_spans.is_empty())
 	foes[1].take_damage(5)
+	MusicManager._sound_blows()
 	check("a fair blow is, as a small one", Music._hit_spans.size() == 1
-		and MusicManager._marked_at < 0.0)
+		and Music._accent.is_empty())
 	Music._hit_spans.clear()
 	_spawned.erase(foes[0])
 	foes[0].take_damage(999)
-	check("a killing blow is marked big", MusicManager._marked_at >= 0.0)
+	MusicManager._sound_blows()
+	check("a killing blow is marked big", not Music._accent.is_empty())
 	check("and turns the music with it", Music.mood() == "rising" or Music.mood() == "winning",
 		"%s %.2f" % [Music.mood(), MusicManager.fight_balance()])
 

@@ -99,14 +99,12 @@ func _the_partys_trouble_comes_first() -> void:
 	var fight: Encounter = CombatManager.start_combat(party + foes)
 	MusicManager._enrol_watched()
 	foes[0].set_pool(StatIds.HP, 0)
-	check("half the foes gone is winning, once the music has held long enough",
-		MusicManager.mood_now("even", 4.0, true) == "even"
-		and MusicManager.mood_now("even", MusicManager.BRIGHTER_DWELL, false) == "winning",
-		str(MusicManager.fight_balance()))
+	check("half the foes gone is winning",
+		MusicManager.mood_of(MusicManager.fight_balance(), "even") == "winning", str(MusicManager.fight_balance()))
 	party[0].set_pool(StatIds.HP, 0)
 	party[1].set_pool(StatIds.HP, 5)
-	check("two of the three nearly gone is losing all the same, and at once",
-		MusicManager.mood_now("winning", 0.0, true) == "losing", str(MusicManager.fight_balance()))
+	check("two of the three nearly gone is losing all the same",
+		MusicManager.mood_of(MusicManager.fight_balance(), "winning") == "losing", str(MusicManager.fight_balance()))
 	CombatManager.end_combat(&"player", fight)
 	free_spawned()
 
@@ -134,12 +132,23 @@ func _the_piece_turns_on_the_next_beat() -> void:
 		await get_tree().create_timer(1.3).timeout
 	check("asking for the same again does nothing", Music.set_mood("rising") == 0.0)
 	check("no such mood", Music.set_mood("bored") < 0.0)
+	Music.set_mood("losing")
+	Music.set_mood("winning", "chord")
+	check("a mood can wait for the harmony to change", Music.mood() == "winning")
+	await _until(func() -> bool: return Music._mood_wanted == "")
+	var lands: float = player._levels[-1][0]
+	check("and comes in with it", Music._mood_wanted == "" and int(SfzMusicDirector._spot(player.score, lands + 0.01)["beat"]) % 12 in [0, 1]
+		and SfzMusicDirector._spot(player.score, lands)["wait"] < EPS, str(SfzMusicDirector._spot(player.score, lands)))
+	check("nothing is too small to weigh", Music.hit("strike", 0.05) < 0.0)
 
 	var wait: float = Music.hit("strike")
 	check("a strike is heard at once", wait > 0.0 and wait < soon, "%.2f s" % wait)
-	check("and a second does not land on top of it", Music.hit("wound") < 0.0)
+	var accent: Dictionary = Music._accent.duplicate()
+	Music.hit("wound", 0.75)
+	check("and a second makes it bigger, rather than landing on top of it", Music._accent["span"] == accent["span"]
+		and Music._accent["weight"] > accent["weight"] and accent["player"].intensity == 2)
 	await get_tree().create_timer(2.6).timeout
-	wait = Music.hit("wound", true)
+	wait = Music.hit("wound", 0.2)
 	check("so is a small blow", wait > 0.0 and wait < soon, "%.2f s" % wait)
 	# A note or two can wait on the disk; none may be asked for too late.
 	check("nothing was refused or asked for late", clock._clamped.is_empty()

@@ -81,33 +81,27 @@ const CALM_AFTER := 8.0
 ## A fight whose music has moods (`moods` in the transitions table) opens on
 ## the even one and follows fight_balance() through them, note by note: see
 ## MOODS. A mood is entered at its line and left MOOD_SLACK nearer to even, so
-## a fight hanging on a line does not flicker. A blow that darkens it does so
-## the moment it lands. Good news waits its turn: a blow brightens the music
-## no sooner than BRIGHTER_DWELL after it last turned, and it is looked at
-## again when that is up. Anything slower than a blow (healing, a foe walking
-## in) waits MOOD_DWELL.
+## a fight hanging on a line does not flicker. That is all that holds it: a
+## turn changes notes in one piece, so nothing has to finish first. A darker
+## mood is heard on the next note, a brighter one where the chord next changes.
 const EVEN := "even"
 ## From lost to won, and the balance each two of them meet at.
 const MOODS: Array[String] = ["losing", "sinking", EVEN, "rising", "winning"]
 const MOOD_LINES: Array[float] = [-0.35, -0.12, 0.12, 0.35]
 const MOOD_SLACK := 0.06
-const MOOD_DWELL := 3.0
-const BRIGHTER_DWELL := 8.0
 ## How far the party's own trouble pulls the balance down, over what its lost
 ## HP already does: this much if all of them were down. Without it dead foes
 ## outweighed a party being killed. One at IN_TROUBLE of full HP or less counts
 ## half of one down, and the leader counts for two.
 const TROUBLE_PULL := 0.55
 const IN_TROUBLE := 1.0 / 3.0
-## The least time between two big blows the music marks as big; one sooner is
-## marked as a small one. One of the party going down or dying is always big,
-## unless the blow that did it has only just been marked (FALL_GAP).
-const HIT_GAP := 6.0
-const FALL_GAP := 1.5
-## A small blow is marked when it takes at least this share of full HP, and
-## not within this many seconds of the last mark.
-const LIGHT_BLOW := 0.1
-const LIGHT_GAP := 1.5
+## How much a blow weighs in the music: the share of full HP it took, at least
+## FALL_WEIGHT when it finishes someone, and CRITICAL_WEIGHT more when critical.
+## All that land in one frame are one blow. What each weight sounds like, and
+## that a chord has one big hit which grows, is the director's (`sizes` in
+## music/quarry-hits.json).
+const FALL_WEIGHT := 0.75
+const CRITICAL_WEIGHT := 0.5
 
 var _poll_elapsed := 0.0
 ## When a hostile was last in range, in ticks_msec.
@@ -134,12 +128,8 @@ var _fight_music: Dictionary[int, String] = {}
 ## HP, whether it is a foe}. The dead leave the turn order and still count.
 var _roster: Dictionary[int, Dictionary] = {}
 var _roster_fight := 0
-## Game time in seconds, and when on it the fight's music last turned, last
-## marked a big blow, and last marked any.
-var _clock := 0.0
-var _turned_at := -BRIGHTER_DWELL
-var _marked_at := -HIT_GAP
-var _struck_at := -HIT_GAP
+## The blows of this frame, by kind: {weight, sure}.
+var _blows: Dictionary[String, Dictionary] = {}
 
 
 func _ready() -> void:
@@ -172,7 +162,6 @@ func _ready() -> void:
 ## On the physics tick, like DetectionManager's sweep: unit positions are
 ## settled there, and the two read the same state.
 func _physics_process(delta: float) -> void:
-	_clock += delta
 	_poll_elapsed += delta
 	if _poll_elapsed < THREAT_POLL:
 		return
@@ -214,25 +203,15 @@ func threat_level() -> int:
 
 
 ## Turns the fight's music to how the fight is going, where it has moods.
-## `struck`: a blow has just landed, and the music does not wait.
-func _follow_fight(struck: bool = false) -> void:
+func _follow_fight() -> void:
 	if not _loading and WorldManager.current_area() != null and wanted_moment() == COMBAT:
 		_enrol_watched()
 	if not _fight_music_is_on() or Music.mood() == "":
 		return
-	var mood := mood_now(Music.mood(), _clock - _turned_at, struck)
-	if mood != Music.mood() and Music.set_mood(mood) >= 0.0:
-		_turned_at = _clock
-
-
-## The mood the watched fight should be in, coming from `mood`, which it has
-## been in for `held` seconds.
-func mood_now(mood: String, held: float, struck: bool) -> String:
-	var next := mood_of(fight_balance(), mood)
-	var brighter := MOODS.find(next) > MOODS.find(mood)
-	if held < (BRIGHTER_DWELL if brighter else (0.0 if struck else MOOD_DWELL)):
-		return mood
-	return next
+	var was := Music.mood()
+	var mood := mood_of(fight_balance(), was)
+	if mood != was:
+		Music.set_mood(mood, "chord" if MOODS.find(mood) > MOODS.find(was) else "beat")
 
 
 ## Whether what is heard is the watched fight's own music.
@@ -318,16 +297,13 @@ func _enrol_watched() -> void:
 			unit.died.connect(_on_died)
 
 
-## A big blow is a critical, one for more than half of full HP, or one that
-## kills. The mood goes first, so the blow is marked in the music it brings.
+## The mood goes first, so the blow is marked in the music it brings.
 func _on_took_damage(unit: Unit, amount: int) -> void:
-	_follow_fight(true)
-	var full: float = maxf(unit.get_stat(StatIds.HP), 1.0)
-	if unit.last_hit_critical or amount * 2 > full \
-			or (unit.get_pool(StatIds.HP) <= 0 and not unit.uses_downed_rule()):
-		_mark_blow(unit)
-	elif amount >= full * LIGHT_BLOW:
-		_mark_blow(unit, true)
+	_follow_fight()
+	var weight := minf(amount / maxf(unit.get_stat(StatIds.HP), 1.0), 1.0)
+	if unit.get_pool(StatIds.HP) <= 0 and not unit.uses_downed_rule():
+		weight = maxf(weight, FALL_WEIGHT)
+	_mark_blow(unit, weight + (CRITICAL_WEIGHT if unit.last_hit_critical else 0.0))
 
 
 func _on_healed(_unit: Unit, _amount: int) -> void:
@@ -335,30 +311,40 @@ func _on_healed(_unit: Unit, _amount: int) -> void:
 
 
 func _on_downed_changed(unit: Unit) -> void:
-	_follow_fight(true)
+	_follow_fight()
 	if unit.is_downed():
-		_mark_blow(unit, false, FALL_GAP)
+		_mark_blow(unit, FALL_WEIGHT, true)
 
 
 ## Only one of the party's: a foe's death is the blow that killed it, and a
 ## summon running out is nobody's.
 func _on_died(unit: Unit) -> void:
-	_follow_fight(true)
+	_follow_fight()
 	if unit.uses_downed_rule():
-		_mark_blow(unit, false, FALL_GAP)
+		_mark_blow(unit, FALL_WEIGHT, true)
 
 
-func _mark_blow(unit: Unit, light: bool = false, gap: float = HIT_GAP) -> void:
+## `sure`: one of the party has fallen, which is heard whatever else is.
+func _mark_blow(unit: Unit, weight: float, sure: bool = false) -> void:
 	var fight := CombatManager.watched_fight()
 	if fight == null or not fight.turn_order.has(unit) \
 			or not _roster.has(unit.get_instance_id()) or not _fight_music_is_on():
 		return
 	var kind := "strike" if _roster[unit.get_instance_id()]["foe"] else "wound"
-	if not light and _clock - _marked_at >= gap and Music.hit(kind) >= 0.0:
-		_marked_at = _clock
-		_struck_at = _clock
-	elif _clock - _struck_at >= LIGHT_GAP and Music.hit(kind, true) >= 0.0:
-		_struck_at = _clock
+	if _blows.is_empty():
+		_sound_blows.call_deferred()
+	var blow: Dictionary = _blows.get_or_add(kind, {"weight": 0.0, "sure": false})
+	blow["weight"] += weight
+	blow["sure"] = blow["sure"] or sure
+
+
+## The frame's blows, the heavier kind first: the other adds to it.
+func _sound_blows() -> void:
+	var kinds := _blows.keys()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return _blows[a]["weight"] > _blows[b]["weight"])
+	for kind: String in kinds:
+		Music.hit(kind, _blows[kind]["weight"], _blows[kind]["sure"])
+	_blows.clear()
 
 
 ## Holds the area's combat ensemble while a fight is plausibly about to

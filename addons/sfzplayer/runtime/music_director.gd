@@ -73,6 +73,10 @@ enum Hold { SCORES, ENSEMBLE }
 # How far past the scheduling lead a hit is placed, in seconds.
 const HIT_MARGIN := 0.03
 
+# And how far past it a bar has to be for a mood to come in on it: more than
+# SfzScorePlayer.set_intensity() needs, less than a bar.
+const CHORD_MARGIN := 0.25
+
 # How many hits are kept ready to play: a big one can take two, and a blow can
 # follow it before those are made again.
 const HITS_READY := 4
@@ -149,6 +153,8 @@ var _last_read := {}
 var _beside := {}
 var _ringing: Array[SfzScorePlayer] = []   # hits on their way out: freed when done
 var _hit_spans: Array[Vector2] = []    # the hits placed, from and to, on that clock
+var _accent := {}                      # the last big one: {span, weight, player}
+var _mood_wanted := ""                 # a mood waiting for the chord to change
 var _reading: Thread             # _read()'s thread while it runs, joined on free
 
 
@@ -244,10 +250,19 @@ func set_intensity(level: int, at: String = "bar") -> float:
 # next beat, in the middle of whatever phrase it is in. Where the mood has a
 # way into it, that is what lands on the beat, and the mood itself on the next
 # bar. -1 when the area has no such mood; 0 when it is in it already.
-func set_mood(name: String) -> float:
+#
+# `at` "chord" has the mood come in where the harmony next changes (`cell` in
+# the area's hits map), its way in filling the bar before. mood() is the new
+# one at once, and a mood asked for meanwhile takes its place.
+func set_mood(name: String, at: String = "beat") -> float:
 	var to := table.mood(area, name) if table != null else {}
 	if to.is_empty() or not is_playing():
 		return -1.0
+	if at == "chord" and not table.hits(area).is_empty() and name != mood():
+		_mood_wanted = name
+		_take_wanted_mood()
+		return 0.0 if _mood_wanted == "" else _to_chord()
+	_mood_wanted = ""
 	var from := table.mood(area, mood())
 	if to["level"] == _players[_front].intensity:
 		return 0.0
@@ -262,31 +277,90 @@ func set_mood(name: String) -> float:
 func mood() -> String:
 	if table == null or not is_playing():
 		return ""
-	return table.mood_at(area, _players[_front].intensity)
+	return _mood_wanted if _mood_wanted != "" else table.mood_at(area, _players[_front].intensity)
+
+
+func _process(_delta: float) -> void:
+	_take_wanted_mood()
+
+
+# Turns to the mood waiting for a chord once the next bar is where it changes.
+func _take_wanted_mood() -> void:
+	if _mood_wanted == "":
+		return
+	if not is_playing() or table.mood(area, _mood_wanted).is_empty():
+		_mood_wanted = ""
+		return
+	var player := _players[_front]
+	var t := _conductors[_front].now() + _conductors[_front].lead() - player.origin()
+	var bar := player.next_boundary("bar", t)
+	if is_inf(bar) or bar - t < CHORD_MARGIN or int(_spot(player.score, bar).get("beat", 1)) % int(table.hits(area)["cell"]) != 0:
+		return
+	var name := _mood_wanted
+	_mood_wanted = ""
+	var to := table.mood(area, name)
+	if to.has("into") and table.mood(area, mood()).get("tune") != to.get("tune"):
+		set_mood(name)
+	else:
+		set_intensity(int(to["level"]), "bar")
+
+
+# Seconds until the harmony next changes.
+func _to_chord() -> float:
+	var player := _players[_front]
+	var spot := _spot(player.score, _conductors[_front].now() - player.origin())
+	if spot.is_empty():
+		return 0.0
+	var cell := int(table.hits(area)["cell"])
+	return (cell - int(spot["beat"]) % cell) * float(spot["step"])
 
 
 # Lands a hit - "strike", "wound", whatever the area's hits map calls them -
 # over the piece playing, in the chord sounding there. It is heard on the next
 # beat: a hit whose place in the bar is further off sends something ahead of it
-# (`first` in the map). A `light` one is a single stroke on that beat. Returns
-# how many seconds from now it is heard, or -1 when it is not: no hits here,
-# the hits still being made ready, or another sounding where it would fall.
-func hit(kind: String, light: bool = false) -> float:
+# (`first` in the map). Returns how many seconds from now it is heard, or -1
+# when it is not: no hits here, the hits still being made ready, or another
+# sounding where it would fall.
+#
+# `weight` says how big. `sizes` in the map holds the least weight of each
+# size: below the first nothing is heard, the first is a single stroke, and
+# the rest are levels of the hit's own section, each with more of the
+# orchestra in it. A chord has one of those at most: while it lasts, the
+# weight of every further hit is added to it, and it grows on the next beat. A
+# `sure` hit does that and has one of its own on the chord after.
+func hit(kind: String, weight: float = 1.0, sure: bool = false) -> float:
 	if not is_playing() or table == null or table.hits(area).is_empty():
 		return -1.0
 	var clock := _conductors[_front]
 	var player := _players[_front]
 	var map := table.hits(area)
 	var earliest := maxf(clock.now() + clock.lead() + HIT_MARGIN, player.downbeat())
-	if light:
+	var size := _size(map, weight)
+	if size < 0:
+		return -1.0
+	var grown := -1.0
+	if not _accent.is_empty() and earliest < _accent["span"].y - 0.01 \
+			and is_instance_valid(_accent["player"]) and _accent["on"] == player:
+		_accent["weight"] += weight
+		_accent["player"].set_intensity(maxi(_size(map, _accent["weight"]) - 1, 0), "beat")
+		grown = maxf(_accent["span"].x, earliest) - clock.now()
+		if not sure:
+			return grown
+		earliest = _accent["span"].y
+	if size == 0:
 		var stroke := _stroke(player, map["light"].get(kind, ""), earliest)
 		return stroke["at"] - clock.now() if _play_hit(stroke) else -1.0
 	var landing := _landing(player, kind, earliest)
 	if landing.is_empty():
 		return -1.0
 	var ahead := _stroke(player, map["first"].get(kind, ""), earliest)
-	if not _play_hit(landing):
-		return -1.0
+	var struck: SfzScorePlayer = _beside_ready()
+	if not _play_hit(landing, size - 1):
+		return grown
+	_accent = {"span": Vector2(landing["at"], landing["at"] + landing["seconds"]),
+		"weight": weight, "player": struck, "on": player}
+	if grown >= 0.0:
+		return grown
 	if not ahead.is_empty() and ahead["at"] < landing["at"] - 0.01 and _play_hit(ahead):
 		return ahead["at"] - clock.now()
 	return landing["at"] - clock.now()
@@ -800,7 +874,7 @@ static func _section_at(score: SfzScore, name: String) -> float:
 	return -1.0
 
 
-func _play_hit(landing: Dictionary) -> bool:
+func _play_hit(landing: Dictionary, level: int = 0) -> bool:
 	if landing.is_empty():
 		return false
 	var path := SfzSettings.score_path(table.hits(area)["score"])
@@ -818,6 +892,7 @@ func _play_hit(landing: Dictionary) -> bool:
 	if from < 0.0:
 		push_error("MusicDirector: no hit called '%s'" % landing["section"])
 		return false
+	player.set_intensity(level)
 	if not player.play_at(score, landing["at"], from, false):
 		return false
 	# Its own section and no further.
@@ -830,6 +905,21 @@ func _play_hit(landing: Dictionary) -> bool:
 
 
 # Lets `player` finish on its own, and frees it then.
+# Which of the map's sizes a hit of `weight` is; -1 for none.
+static func _size(map: Dictionary, weight: float) -> int:
+	var size := -1
+	for least: float in map["sizes"]:
+		if weight >= least - 0.001:
+			size += 1
+	return size
+
+
+# The player the next hit will use, or null.
+func _beside_ready() -> SfzScorePlayer:
+	var ready: Array = _beside.get(SfzSettings.score_path(table.hits(area)["score"]), {}).get("players", [])
+	return null if ready.is_empty() else ready[0]
+
+
 func _ring_out(player: SfzScorePlayer) -> void:
 	_ringing.append(player)
 	player.finished.connect(func() -> void:

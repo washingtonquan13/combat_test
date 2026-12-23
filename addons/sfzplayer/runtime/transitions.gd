@@ -67,7 +67,8 @@ extends RefCounted
 # there, and a lead-in where the melody would be. The piece starts at level 0.
 #
 # `hits` names music/<hits>.json, which says which section of a hits score may
-# sound over which chord and beat of the piece (SfzMusicDirector.hit()).
+# sound over which chord and beat of the piece, how long a chord lasts and how
+# big a hit of what weight is (SfzMusicDirector.hit()).
 #
 # Rules are matched most specific first: an exact from and to, then an exact
 # to, then an exact from, then "*" to "*". The first matching rule of the

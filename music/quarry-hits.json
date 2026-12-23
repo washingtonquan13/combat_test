@@ -1,5 +1,11 @@
 {
- "about": "Which section of the hits score fits where: per level of the piece, the chord of every two bars of each section, and per kind of hit the beat of those two bars it may land on and the hit that fits what is left of the chord. first: what sounds at once while a hit waits for its beat. light: a small blow, on any beat.",
+ "about": "Which section of the hits score fits where: per level of the piece, the chord of every two bars of each section, and per kind of hit the beat of those two bars it may land on and the hit that fits what is left of the chord. first: what sounds at once while a hit waits for its beat. light: a small blow, on any beat. sizes: the least weight of a small blow, and of a big one with one, two and three levels of its section.",
+ "sizes": [
+  0.1,
+  0.4,
+  0.75,
+  1.25
+ ],
  "score": "quarry-hits",
  "cell": 12,
  "first": {
