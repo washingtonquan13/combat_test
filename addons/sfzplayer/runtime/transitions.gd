@@ -54,6 +54,24 @@ extends RefCounted
 #            after a battle. Best with a fade_in; an area not yet visited
 #            starts from the top as usual.
 #
+#   enter    a section of the incoming piece to start it from, in place of
+#            the top: a piece come back to need not play its intro again.
+#   hit      a hit to land on the handoff of a turn (below).
+#
+# An area may also name pieces that belong together, written for one ensemble
+# in one key and tempo - a fight going well, evenly and badly:
+#
+#   "fight":        { "ensemble": "e", "score": "even", "hits": "fight-hits",
+#                     "turns": ["fight.losing"] },
+#   "fight.losing": { "ensemble": "e", "score": "losing", "hits": "fight-hits",
+#                     "turns": ["fight"] }
+#
+# `turns` are the areas this one can go to without a second ensemble: the
+# one playing is loaded with everything they play, and go_to() hands over on
+# it at the rule's exit, with nothing to load and nothing to fade. `hits`
+# names music/<hits>.json, which says which section of a hits score may sound
+# over which chord and beat of each piece (SfzMusicDirector.hit()).
+#
 # Rules are matched most specific first: an exact from and to, then an exact
 # to, then an exact from, then "*" to "*". The first matching rule of the
 # most specific kind wins, and its fields are laid over the defaults below.
@@ -63,11 +81,13 @@ const EXITS: Array[String] = ["pass", "section", "bar", "beat", "now"]
 const DEFAULTS := {
 	"exit": "bar", "outro": false, "fade": 2.0, "fade_in": 0.0,
 	"sting": "", "urgent": false, "max_wait": 2.0, "crossfade": false,
-	"pick_up": false,
+	"pick_up": false, "enter": "", "hit": "",
 }
 
 var areas: Dictionary = {}     # area -> {ensemble, score}
 var rules: Array = []
+var folder := ""               # where the table was read from; hits lie beside it
+var _hits := {}                # hits name -> its map, once read
 
 
 static func load_from(path: String) -> SfzTransitions:
@@ -82,6 +102,7 @@ static func load_from(path: String) -> SfzTransitions:
 	var table := SfzTransitions.new()
 	table.areas = data.get("areas", {})
 	table.rules = data.get("rules", [])
+	table.folder = path.get_base_dir()
 	for area in table.areas:
 		var entry: Dictionary = table.areas[area]
 		if not entry.has("ensemble") or not entry.has("score"):
@@ -110,6 +131,37 @@ func ensemble_path(area: String) -> String:
 
 func score_path(area: String) -> String:
 	return SfzSettings.score_path(areas[area]["score"])
+
+
+# The areas `area` can turn to on its own ensemble.
+func turns(area: String) -> Array:
+	return areas[area].get("turns", []) if areas.has(area) else []
+
+
+# The hits map of `area` (music/<hits>.json), or {} when it has none.
+func hits(area: String) -> Dictionary:
+	var name: String = areas[area].get("hits", "") if areas.has(area) else ""
+	if name == "":
+		return {}
+	if not _hits.has(name):
+		var path := folder.path_join(name + ".json")
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not data is Dictionary or not data.has("score"):
+			push_error("Transitions: %s is not a hits map" % path)
+			data = {}
+		_hits[name] = data
+	return _hits[name]
+
+
+# Every score `area`'s ensemble has to be able to play besides its own.
+func beside(area: String) -> Array[String]:
+	var paths: Array[String] = []
+	for other: String in turns(area):
+		paths.append(score_path(other))
+	var map := hits(area)
+	if not map.is_empty():
+		paths.append(SfzSettings.score_path(map["score"]))
+	return paths
 
 
 static func sting_path(sting: String) -> String:

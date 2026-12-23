@@ -78,6 +78,19 @@ const RELEASE_REACH := 1.25
 const APPROACH_REACH := 2.0
 const CALM_AFTER := 8.0
 
+## A fight whose music has moods (`turns` in the transitions table, named
+## after the fight's own area) opens on the even piece and turns to
+## "<area>.losing" or "<area>.winning" by fight_balance(). Turning in takes
+## more than staying in, and no turn comes within MOOD_DWELL seconds of the
+## last, so a fight hanging on the line does not swing back and forth.
+const LOSING := "losing"
+const WINNING := "winning"
+const MOOD_ENTER := 0.3
+const MOOD_LEAVE := 0.15
+const MOOD_DWELL := 16.0
+## The least time between two big blows the music marks.
+const HIT_GAP := 3.0
+
 var _poll_elapsed := 0.0
 ## When a hostile was last in range, in ticks_msec.
 var _threat_seen_msec := 0
@@ -99,11 +112,21 @@ var _cues: MusicCues
 var _cue_flags: Dictionary[String, bool] = {}
 ## The piece each fight started with, by the Encounter's instance id.
 var _fight_music: Dictionary[int, String] = {}
+## Everyone who has stood in the watched fight, by instance id: {unit, full
+## HP, whether it is a foe}. The dead leave the turn order and still count.
+var _roster: Dictionary[int, Dictionary] = {}
+var _roster_fight := 0
+## Game time in seconds, and when on it the fight's music last turned and
+## last marked a blow.
+var _clock := 0.0
+var _turned_at := 0.0
+var _marked_at := -HIT_GAP
 
 
 func _ready() -> void:
 	CombatManager.combat_started.connect(_on_combat_started)
 	CombatManager.combat_ended.connect(_reconcile.unbind(1))
+	CombatManager.unit_joined_combat.connect(_enrol_watched.unbind(1))
 	Conversations.began.connect(_reconcile.unbind(1))
 	Conversations.ended.connect(_reconcile.unbind(1))
 	# Every change of the world on screen emits this: a door walked through,
@@ -130,12 +153,14 @@ func _ready() -> void:
 ## On the physics tick, like DetectionManager's sweep: unit positions are
 ## settled there, and the two read the same state.
 func _physics_process(delta: float) -> void:
+	_clock += delta
 	_poll_elapsed += delta
 	if _poll_elapsed < THREAT_POLL:
 		return
 	_poll_elapsed = 0.0
 	_hold_combat_if_near()
 	_follow_threat()
+	_follow_fight()
 
 
 ## Moves the exploration music's intensity to threat_level() (see
@@ -167,6 +192,107 @@ func threat_level() -> int:
 	if nearest <= 1.0:
 		return 2
 	return 1 if nearest <= APPROACH_REACH else 0
+
+
+## Turns the fight's music to how the fight is going, where it has moods.
+func _follow_fight() -> void:
+	if _loading or Music.is_busy() or not Music.table or wanted_moment() != COMBAT \
+			or WorldManager.current_area() == null or _scene_music() != "":
+		return
+	_enrol_watched()
+	var even := music_for(WorldManager.current_area().id, COMBAT)
+	var moods: Array = Music.table.turns(even)
+	if moods.is_empty() or (Music.area != even and not moods.has(Music.area)):
+		return
+	if _clock - _turned_at < MOOD_DWELL:
+		return
+	var mood := mood_of(fight_balance(), Music.area.trim_prefix(even).trim_prefix("."))
+	var music := even if mood == "" else "%s.%s" % [even, mood]
+	if music != Music.area and await Music.go_to(music):
+		_turned_at = _clock
+
+
+## The mood for a fight at `balance`, coming from `mood` ("" is even).
+static func mood_of(balance: float, mood: String) -> String:
+	if balance <= -(MOOD_LEAVE if mood == LOSING else MOOD_ENTER):
+		return LOSING
+	if balance >= (MOOD_LEAVE if mood == WINNING else MOOD_ENTER):
+		return WINNING
+	return ""
+
+
+## How the watched fight stands, from -1 (lost) to 1 (won): the share of its
+## HP the party's side has left, less the share the foes have. Someone down
+## or dead has none, and so does a foe that left; a friend that left is not
+## counted.
+func fight_balance() -> float:
+	var fight := CombatManager.watched_fight()
+	if fight == null:
+		return 0.0
+	var left := {true: 0.0, false: 0.0}
+	var full := {true: 0.0, false: 0.0}
+	for entry in _roster.values():
+		var unit: Unit = entry["unit"] if is_instance_valid(entry["unit"]) else null
+		var foe: bool = entry["foe"]
+		var here := unit != null and not unit.has_died and fight.turn_order.has(unit)
+		if not here and not foe and unit != null and not unit.has_died:
+			continue
+		full[foe] += entry["full"]
+		if here and not unit.is_downed():
+			left[foe] += clampf(unit.get_pool(StatIds.HP), 0.0, entry["full"])
+	if full[true] <= 0.0 or full[false] <= 0.0:
+		return 0.0
+	return left[false] / full[false] - left[true] / full[true]
+
+
+## Enters whoever is in the watched fight on the roster, and listens for the
+## blows they take.
+func _enrol_watched() -> void:
+	var fight := CombatManager.watched_fight()
+	if fight == null:
+		return
+	if _roster_fight != fight.get_instance_id():
+		_roster_fight = fight.get_instance_id()
+		_roster.clear()
+	for unit in fight.turn_order:
+		if not is_instance_valid(unit) or _roster.has(unit.get_instance_id()):
+			continue
+		_roster[unit.get_instance_id()] = {"unit": unit,
+			"full": maxf(unit.get_stat(StatIds.HP), 1.0),
+			"foe": FactionRelations.is_hostile(unit.faction, Unit.PLAYER_FACTION)}
+		if not unit.took_damage.is_connected(_on_took_damage):
+			unit.took_damage.connect(_on_took_damage)
+			unit.downed_changed.connect(_on_downed_changed)
+			unit.died.connect(_on_died)
+
+
+## A blow worth marking: a critical, one for more than half of full HP, or
+## one that kills.
+func _on_took_damage(unit: Unit, amount: int) -> void:
+	if unit.last_hit_critical or amount * 2 > unit.get_stat(StatIds.HP) \
+			or (unit.get_pool(StatIds.HP) <= 0 and not unit.uses_downed_rule()):
+		_mark_blow(unit)
+
+
+func _on_downed_changed(unit: Unit) -> void:
+	if unit.is_downed():
+		_mark_blow(unit)
+
+
+## Only one of the party's: a foe's death is the blow that killed it, and a
+## summon running out is nobody's.
+func _on_died(unit: Unit) -> void:
+	if unit.uses_downed_rule():
+		_mark_blow(unit)
+
+
+func _mark_blow(unit: Unit) -> void:
+	var fight := CombatManager.watched_fight()
+	if fight == null or not fight.turn_order.has(unit) or not _roster.has(unit.get_instance_id()) \
+			or _clock - _marked_at < HIT_GAP or wanted_moment() != COMBAT:
+		return
+	if Music.hit("strike" if _roster[unit.get_instance_id()]["foe"] else "wound") >= 0.0:
+		_marked_at = _clock
 
 
 ## Holds the area's combat ensemble while a fight is plausibly about to
@@ -254,6 +380,8 @@ func _on_load_finished() -> void:
 ## run in worlds the player is not looking at (see WorldManager residency),
 ## and wanted_moment() already leaves those out.
 func _on_combat_started(turn_order: Array[Unit]) -> void:
+	_turned_at = _clock
+	_enrol_watched()
 	_reconcile(_is_on_screen(turn_order))
 
 
@@ -408,6 +536,10 @@ func _go(music: String, urgent: bool = false, preload_next: String = "") -> void
 		if not _reported_missing.has(music):
 			_reported_missing[music] = true
 			push_warning("MusicManager: no music called '%s' in the transitions table" % music)
+		return
+	# Already in one of this fight's moods: how the fight is going picks
+	# between them (_follow_fight), not a reason to look again.
+	if Music.is_playing() and Music.table.turns(music).has(Music.area):
 		return
 	# Intensity belongs to the piece it was raised in: a fight's music starts
 	# at its own 0, and so does the exploration music the fight ends back in.

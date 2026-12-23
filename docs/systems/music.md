@@ -22,6 +22,11 @@
 
 - **The quarry.** `goblin_quarry.exploration` is `quarry-ground` on the `quarry` ensemble (since 12-23): orchestra only, an eight-bar ground bass stepping down from C under a 3-3-2 cello ostinato, and one tune passed from solo cello to violins to horns. It loops from the ground's first entry; the four-bar intro is heard once. Its instruments are the `crimson` library (`registry/crimson.json`), whose SFZ wrappers live in the git-ignored `samples/crimson/` and are baked to `samples/pinst5_d25/crimson/`. It has no intensity layers, so a nearby threat no longer changes the exploration music there. `quarry-wastes` stays on disk, unused.
 
+- **The quarry's fights.** Three pieces on the one `quarryfight` ensemble, in one key and tempo: `quarry-even`, `quarry-losing`, `quarry-winning`, under the areas `goblin_quarry.combat`, `.combat.losing` and `.combat.winning` (since 12-23, replacing sealed-ward). Every fight opens on even. `MusicManager._follow_fight` turns it on the threat poll by `fight_balance()`: the share of its full HP the party's side has left, less the foes' share, with the downed, the dead and fled foes at nothing. A mood is entered at 0.3 and left at 0.15 (`MOOD_ENTER`, `MOOD_LEAVE`), and turns are at least 16 s apart, counted from the fight's start too (`MOOD_DWELL`). Any other area gets moods by listing `turns` in the table under the same names; one without them behaves as before.
+  - **Turns** are the director's: areas that name each other in `turns` share a loaded ensemble, and `go_to()` between them starts the next piece on the same clock at the rule's `exit`, from its `enter` section, with nothing to load or fade. The pieces of one ensemble are trimmed alike in `scores/loudness.json`, because a trim is on the bus they share.
+  - **Big blows** (a critical, more than half of full HP at once, a kill, a party member going down) call `Music.hit("strike")` when a foe takes one and `"wound"` when the party does, at least 3 s apart (`HIT_GAP`). `music/quarry-hits.json` says which section of `quarry-hits.score` fits each chord and which beats of it have room, so the hit waits for the next such beat: up to about 1.5 s after the blow. `took_damage` does not say whether the hit was critical, so `Unit.last_hit_critical` does.
+  - `quarry-hits` and its map are generated together in sfpp_test; change the pieces' chords and both must be made again.
+
 - **Loudness.** Each score's trim is data in `scores/loudness.json`, read by the addon's `SfzLoudness` when a score starts. A score's `level:` header sets the loudness it is measured to: `foreground` (default) is -16 LUFS, for battle music; `background` is -22, for exploration music, which sits under the world. `ambient` is -28, for room tone that should barely be noticed. The exploration scores (sealed-ward-lament, decadence, long-time-way, quarry-ground, quarry-wastes) are background; the shelter's (bunker-upper, bunker-home, bunker-deep) are ambient. The trims are measured in sfpp_test by `tools/loudness_fix.py` and copied here; this project has no copy of that tool.
 
 ## State it owns (source of truth)
@@ -32,6 +37,8 @@
 | `_threat_seen_msec`, `_poll_elapsed` (combat-preload hold timer) | music_manager.gd:65-67, 96-123 | No |
 | Music.preload_hold = SCORES, memory_budget = 256 MB (set on the director at boot) | music_manager.gd:87-90; music_director.gd:78, 81 | No |
 | Director: current `area`, `positions` (resume points), preloaded slot | music_director.gd:106, 112, 280-281 | No |
+
+The fight's roster and mood (`_roster`, `_turned_at`, `_marked_at`) are not saved either: a restored fight opens on even and turns once the dwell has passed.
 
 Nothing about music is saved. On load it is re-derived from state (music_manager.gd:245-252). That is still true, but there is now runtime state that matters and is lost on a load: `_fight_music` (the piece each running fight started with, :101), `_carried` (:94) and the exploration intensity that follows the threat poll (:144-157). See CINE-13 below.
 
@@ -113,6 +120,8 @@ Nothing about music is saved. On load it is re-derived from state (music_manager
 
 ## Tests
 - tests/detection/test_combat_music_range.gd (range predicate)
+- tests/music/test_fight_music_turns.gd (turns and hits in the director, the hits map against its score, the mood thresholds)
+- tests/music/test_fight_music_follows_the_fight.gd (from a fight's blows and HP to its music)
 - tests/music/test_music_outlives_a_stall.gd (director under a game-thread stall)
 - tests/world/test_a_split_party_survives_a_save.gd:96-110 (a load asks for exactly one piece)
 - tests/conversation/conversation_driver.gd:1184-1195 (negotiation music requested)

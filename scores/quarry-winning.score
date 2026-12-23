@@ -1,0 +1,150 @@
+// Quarry Fight, Winning
+// Climbs. The top note of every group of four is one scale rising through
+// Dm F G A; the bass takes D F G A, the opening of the even tune; the end
+// goes B flat, C and breaks into D major.
+// Dice seed 1787.
+title: Quarry Fight, Winning
+ensemble: quarryfight
+parts: cellos:strings violas:strings hits:bass basses:bass theme:lead theme2:strings horns:brass trombones:brass drum:strings timp:strings men:choir women:choir men2:choir women2:choir
+tempo: 396
+meter: 6/8
+key: d minor
+order: [climb hero answer banner stride crown] end
+
+section climb bars:8
+  violas dyn:f feel:tight shape:none
+    | d3:1! a3:1 d4:1 a3:1 d3:1! a3:1 | e4:1 a3:1 d3:1! a3:1 f4:1 a3:1 | f3:1! c4:1 g4:1 c4:1 f3:1! c4:1 | a4:1 c4:1 f3:1! c4:1 c5:1 c4:1 | g3:1! d4:1 g4:1 d4:1 g3:1! d4:1 | b4:1 d4:1 g3:1! d4:1 d5:1 d4:1 | a3:1! e4:1 a4:1 e4:1 a3:1! e4:1 | b4:1 e4:1 a3:1! e4:1 c#5:1 e4:1 |
+  hits dyn:f feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 | r:2 d2:1! r:1 d2:1! r:1 | f2:1! r:3 f2:1! r:1 | r:2 f2:1! r:1 f2:1! r:1 | g2:1! r:3 g2:1! r:1 | r:2 g2:1! r:1 g2:1! r:1 | a2:1! r:3 a2:1! r:1 | r:2 a2:1! r:1 a2:1! r:1 |
+  drum dyn:f feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 |
+  basses dyn:mf..f shape:none
+    | d2:12 f2:12 g2:12 a2:12 |
+  trombones dyn:mf..f shape:none
+    | [d3 a3]:12 [f2 c3]:12 [g2 d3]:12 [a2 e3]:12 |
+  horns dyn:mf..f shape:none
+    | [a3 d4 f4]:12 [a3 c4 f4]:12 [b3 d4 g4]:12 [a3 c#4 e4]:12 |
+  men dyn:ff..mf shape:none
+    | [d3 a3 d4]:8 r:3 [c3 a3 c4]:9 r:3 [b2 g3 d4]:9 r:3 [a2 e3 c#4]:9 r:4 |
+  men2 dyn:ff..mf shape:none
+    | r:5 [d3 a3 d4]:7 r:5 [c3 a3 c4]:7 r:5 [b2 g3 d4]:7 r:5 [a2 e3 c#4]:7 |
+  women dyn:f..mp shape:none
+    | [a4 d5]:8 r:3 [a4 c5]:9 r:3 [b4 d5]:9 r:3 [a4 c#5]:9 r:4 |
+  women2 dyn:f..mp shape:none
+    | r:5 [a4 d5]:7 r:5 [a4 c5]:7 r:5 [b4 d5]:7 r:5 [a4 c#5]:7 |
+
+section hero bars:8
+  violas dyn:f feel:tight shape:none
+    | d3:1! a3:1 d4:1 a3:1 d3:1! a3:1 | e4:1 a3:1 d3:1! a3:1 f4:1 a3:1 | f3:1! c4:1 f4:1 c4:1 f3:1! c4:1 | a4:1 c4:1 f3:1! c4:1 c5:1 c4:1 | g3:1! d4:1 g4:1 d4:1 g3:1! d4:1 | b4:1 d4:1 g3:1! d4:1 d5:1 d4:1 | a3:1! e4:1 a4:1 e4:1 a3:1! e4:1 | b4:1 e4:1 a3:1! e4:1 c#5:1 e4:1 |
+  hits dyn:f feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 | r:2 d2:1! r:1 d2:1! r:1 | f2:1! r:3 f2:1! r:1 | r:2 f2:1! r:1 f2:1! r:1 | g2:1! r:3 g2:1! r:1 | r:2 g2:1! r:1 g2:1! r:1 | a2:1! r:3 a2:1! r:1 | r:2 a2:1! r:1 a2:1! r:1 |
+  drum dyn:f feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 |
+  basses dyn:mf..f shape:none
+    | d2:12 f2:12 g2:12 a2:12 |
+  horns dyn:ff shape:none
+    | d4:6!~ a3:2~ d4:4~ f4:8!~ g4:2~ a4:2~ g4:6!~ d4:2~ g4:4~ a4:8!~ b4:2~ c#5:2 |
+  trombones dyn:f shape:none
+    | [d3 a3]:12 [f2 c3]:12 [g2 d3]:12 [a2 e3]:12 |
+
+section answer bars:8
+  violas dyn:f feel:tight shape:none
+    | d3:1! f3:1 bb3:1 f3:1 d3:1! f3:1 | c4:1 f3:1 d3:1! f3:1 d4:1 f3:1 | f3:1! c4:1 f4:1 c4:1 f3:1! c4:1 | a4:1 c4:1 f3:1! c4:1 c5:1 c4:1 | g3:1! c4:1 g4:1 c4:1 g3:1! c4:1 | c5:1 c4:1 g3:1! c4:1 e5:1 c4:1 | a3:1! e4:1 a4:1 e4:1 a3:1! e4:1 | b4:1 e4:1 a3:1! e4:1 c#5:1 e4:1 |
+  hits dyn:f feel:tight shape:none
+    | bb1:1! r:3 bb1:1! r:1 | r:2 bb1:1! r:1 bb1:1! r:1 | f2:1! r:3 f2:1! r:1 | r:2 f2:1! r:1 f2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | a2:1! r:3 a2:1! r:1 | r:2 a2:1! r:1 a2:1! r:1 |
+  drum dyn:f feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 |
+  basses dyn:mf..f shape:none
+    | bb1:12 f2:12 c2:12 a2:12 |
+  theme dyn:f..ff vib:warm shape:none
+    | d5:4!~ f5:4~ bb5:4~ a5:8!~ g5:2~ f5:2~ e5:4!~ g5:4~ c6:4~ c#6:8!~ b5:2~ a5:2 |
+  theme2 dyn:f vib:warm shape:none
+    | d4:4!~ f4:4~ bb4:4~ a4:8!~ g4:2~ f4:2~ e4:4!~ g4:4~ c5:4~ c#5:8!~ b4:2~ a4:2 |
+  horns dyn:mf..f shape:none
+    | [bb3 d4 f4]:12 [a3 c4 f4]:12 [c4 e4 g4]:12 [a3 c#4 e4]:12 |
+  trombones dyn:mf..f shape:none
+    | [bb2 f3]:12 [f2 c3]:12 [c3 g3]:12 [a2 e3]:12 |
+
+section banner bars:8
+  violas dyn:f feel:tight shape:none
+    | d3:1! a3:1 d4:1 a3:1 d3:1! a3:1 | e4:1 a3:1 d3:1! a3:1 f4:1 a3:1 | f3:1! c4:1 g4:1 c4:1 f3:1! c4:1 | a4:1 c4:1 f3:1! c4:1 c5:1 c4:1 | g3:1! d4:1 g4:1 d4:1 g3:1! d4:1 | a4:1 d4:1 g3:1! d4:1 b4:1 d4:1 | a3:1! e4:1 a4:1 e4:1 a3:1! e4:1 | b4:1 e4:1 a3:1! e4:1 c#5:1 e4:1 |
+  hits dyn:f feel:tight shape:none
+    | d2:1! r:3 d2:1! r:1 | r:2 d2:1! r:1 d2:1! r:1 | f2:1! r:3 f2:1! r:1 | r:2 f2:1! r:1 f2:1! r:1 | g2:1! r:3 g2:1! r:1 | r:2 g2:1! r:1 g2:1! r:1 | a2:1! r:3 a2:1! r:1 | r:2 a2:1! r:1 a2:1! r:1 |
+  drum dyn:f feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 |
+  basses dyn:mf..f shape:none
+    | d2:12 f2:12 g2:12 a2:12 |
+  theme dyn:ff vib:warm shape:none
+    | d5:6!~ a4:2~ d5:4~ f5:8!~ g5:2~ a5:2~ g5:6!~ d5:2~ g5:4~ a5:8!~ b5:2~ c#6:2 |
+  theme2 dyn:f vib:warm shape:none
+    | d4:6!~ a3:2~ d4:4~ f4:8!~ g4:2~ a4:2~ g4:6!~ d4:2~ g4:4~ a4:8!~ b4:2~ c#5:2 |
+  horns dyn:f shape:none
+    | [a3 d4 f4]:8! [a3 d4 f4]:2! [a3 d4 f4]:2! [a3 c4 f4]:4! [a3 c4 f4]:4! [a3 c4 f4]:2! [a3 c4 f4]:2! [b3 d4 g4]:8! [b3 d4 g4]:2! [b3 d4 g4]:2! [a3 c#4 e4]:4! [a3 c#4 e4]:4! [a3 c#4 e4]:2! [a3 c#4 e4]:2! |
+  trombones dyn:f shape:none
+    | [d3 a3]:8! [d3 a3]:2! [d3 a3]:2! [f2 c3]:4! [f2 c3]:4! [f2 c3]:2! [f2 c3]:2! [g2 d3]:8! [g2 d3]:2! [g2 d3]:2! [a2 e3]:4! [a2 e3]:4! [a2 e3]:2! [a2 e3]:2! |
+  men dyn:f shape:none
+    | [d3 a3 d4]:8 r:3 [c3 a3 c4]:9 r:3 [b2 g3 d4]:9 r:3 [a2 e3 c#4]:9 r:4 |
+  men2 dyn:f shape:none
+    | r:5 [d3 a3 d4]:7 r:5 [c3 a3 c4]:7 r:5 [b2 g3 d4]:7 r:5 [a2 e3 c#4]:7 |
+
+section stride bars:8
+  violas dyn:f feel:tight shape:none
+    | d3:1! f3:1 bb3:1 f3:1 d3:1! f3:1 | c4:1 f3:1 d3:1! f3:1 d4:1 f3:1 | f3:1! c4:1 g4:1 c4:1 f3:1! c4:1 | a4:1 c4:1 f3:1! c4:1 c5:1 c4:1 | g3:1! c4:1 g4:1 c4:1 g3:1! c4:1 | c5:1 c4:1 g3:1! c4:1 e5:1 c4:1 | a3:1! e4:1 a4:1 e4:1 a3:1! e4:1 | b4:1 e4:1 a3:1! e4:1 c#5:1 e4:1 |
+  hits dyn:f feel:tight shape:none
+    | bb1:1! r:3 bb1:1! r:1 | r:2 bb1:1! r:1 bb1:1! r:1 | f2:1! r:3 f2:1! r:1 | r:2 f2:1! r:1 f2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | a2:1! r:3 a2:1! r:1 | r:2 a2:1! r:1 a2:1! r:1 |
+  drum dyn:f feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 |
+  basses dyn:mf..f shape:none
+    | bb1:12 f2:12 c2:12 a2:12 |
+  men dyn:f..ff shape:none
+    | [bb2 f3 d4]:8 r:3 [c3 a3 c4]:9 r:3 [c3 g3 e4]:9 r:3 [a2 e3 c#4]:9 r:4 |
+  men2 dyn:f..ff shape:none
+    | r:5 [bb2 f3 d4]:7 r:5 [c3 a3 c4]:7 r:5 [c3 g3 e4]:7 r:5 [a2 e3 c#4]:7 |
+  women dyn:f..ff shape:none
+    | [bb4 d5]:8 r:3 [a4 c5]:9 r:3 [c5 e5]:9 r:3 [a4 c#5]:9 r:4 |
+  women2 dyn:f..ff shape:none
+    | r:5 [bb4 d5]:7 r:5 [a4 c5]:7 r:5 [c5 e5]:7 r:5 [a4 c#5]:7 |
+  horns dyn:ff shape:none
+    | d4:4!~ f4:4~ bb4:4~ a4:8!~ g4:2~ f4:2~ e4:4!~ g4:4~ c5:4~ c#5:8!~ b4:2~ a4:2 |
+  trombones dyn:f shape:none
+    | [bb2 f3]:12 [f2 c3]:12 [c3 g3]:12 [a2 e3]:12 |
+
+section crown bars:8
+  violas dyn:ff feel:tight shape:none
+    | f3:1! c4:1 f4:1 c4:1 f3:1! c4:1 | g4:1 c4:1 f3:1! c4:1 a4:1 c4:1 | d3:1! f3:1 c4:1 f3:1 d3:1! f3:1 | d4:1 f3:1 d3:1! f3:1 f4:1 f3:1 | g3:1! c4:1 a4:1 c4:1 g3:1! c4:1 | c5:1 c4:1 g3:1! c4:1 e5:1 c4:1 | d3:1! a3:1 d4:1 a3:1 d3:1! a3:1 | e4:1 a3:1 d3:1! a3:1 f#4:1 a3:1 |
+  hits dyn:ff feel:tight shape:none
+    | f2:1! r:3 f2:1! r:1 | r:2 f2:1! r:1 f2:1! r:1 | bb1:1! r:3 bb1:1! r:1 | r:2 bb1:1! r:1 bb1:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | d2:1! r:3 d2:1! r:1 | r:2 d2:1! r:1 d2:1! r:1 |
+  drum dyn:ff feel:tight shape:none
+    | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 | c2:1! r:3 c2:1! r:1 | r:2 c2:1! r:1 c2:1! r:1 |
+  basses dyn:mf..f shape:none
+    | f2:12 bb1:12 c2:12 d2:12 |
+  cellos dyn:f feel:tight shape:none
+    | f2:1! c3:1 f3:1 c3:1 f2:1! c3:1 | g3:1 c3:1 f2:1! c3:1 a3:1 c3:1 | d2:1! f2:1 c3:1 f2:1 d2:1! f2:1 | d3:1 f2:1 d2:1! f2:1 f3:1 f2:1 | g2:1! c3:1 a3:1 c3:1 g2:1! c3:1 | c4:1 c3:1 g2:1! c3:1 e4:1 c3:1 | d2:1! a2:1 d3:1 a2:1 d2:1! a2:1 | e3:1 a2:1 d2:1! a2:1 f#3:1 a2:1 |
+  theme dyn:ff vib:warm shape:none
+    | f5:8!~ g5:2~ a5:2~ bb5:8!~ a5:2~ bb5:2~ c6:8!~ bb5:2~ c6:2~ d6:12! |
+  theme2 dyn:f vib:warm shape:none
+    | f4:8!~ g4:2~ a4:2~ bb4:8!~ a4:2~ bb4:2~ c5:8!~ bb4:2~ c5:2~ d5:12! |
+  horns dyn:ff shape:none
+    | [a3 c4 f4]:8! [a3 c4 f4]:2! [a3 c4 f4]:2! [bb3 d4 f4]:4! [bb3 d4 f4]:4! [bb3 d4 f4]:2! [bb3 d4 f4]:2! [c4 e4 g4]:8! [c4 e4 g4]:2! [c4 e4 g4]:2! [a3 d4 f#4]:12! |
+  trombones dyn:ff shape:none
+    | [f2 c3]:8! [f2 c3]:2! [f2 c3]:2! [bb2 f3]:4! [bb2 f3]:4! [bb2 f3]:2! [bb2 f3]:2! [c3 g3]:8! [c3 g3]:2! [c3 g3]:2! [d3 a3]:12! |
+  men dyn:ff shape:none
+    | [c3 a3 c4]:8 r:3 [bb2 f3 d4]:9 r:3 [c3 g3 e4]:9 r:3 [d3 a3 f#4]:9 r:4 |
+  men2 dyn:ff shape:none
+    | r:5 [c3 a3 c4]:7 r:5 [bb2 f3 d4]:7 r:5 [c3 g3 e4]:7 r:5 [d3 a3 f#4]:7 |
+  women dyn:ff shape:none
+    | [a4 c5]:8 r:3 [bb4 d5]:9 r:3 [c5 e5]:9 r:3 [a4 d5]:9 r:4 |
+  women2 dyn:ff shape:none
+    | r:5 [a4 c5]:7 r:5 [bb4 d5]:7 r:5 [c5 e5]:7 r:5 [a4 d5]:7 |
+
+section end bars:2
+  hits dyn:ff feel:tight shape:none
+    | d2:1! r:5 | r:6 |
+  drum dyn:ff feel:tight shape:none
+    | c2:1! r:5 | r:6 |
+  horns dyn:f..p shape:none
+    | [a3 d4 f#4]:9 r:3 |
+  trombones dyn:f..p shape:none
+    | [d3 a3]:9 r:3 |
+  basses dyn:f..p shape:none
+    | d2:9 r:3 |

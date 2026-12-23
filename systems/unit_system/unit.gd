@@ -76,6 +76,8 @@ var released_action: AbilityAction = null
 ## The blow the last damage taken came with (take_damage), null when it
 ## shoved nothing. Corpse reads it: the hit that killed throws the body.
 var last_blow: Blow = null
+## Whether the last hit taken was a critical one. Set before took_damage.
+var last_hit_critical: bool = false
 
 ## Per-placement stat bases over the definition's — a hand-placed unit
 ## that should be quicker than its species (test_arena's Scared

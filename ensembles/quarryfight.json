@@ -1,0 +1,376 @@
+{
+ "format": 2,
+ "id": "quarryfight",
+ "name": "Quarry Fight",
+ "description": "The quarry orchestra for fights, with its choir and separate players for strikes.",
+ "buses": {
+  "guitar": {
+   "space": "hall",
+   "wet": 0.28,
+   "predelay": 18.0
+  },
+  "lead": {
+   "space": "hall",
+   "wet": 0.38,
+   "predelay": 26.0
+  },
+  "pad": {
+   "space": "hall",
+   "wet": 0.48,
+   "predelay": 34.0
+  },
+  "bass": {
+   "space": "hall",
+   "wet": 0.12,
+   "predelay": 10.0
+  },
+  "perc": {
+   "space": "hall",
+   "wet": 0.35,
+   "predelay": 16.0
+  },
+  "keys": {
+   "space": "hall",
+   "wet": 0.48,
+   "predelay": 34.0
+  }
+ },
+ "parts": {
+  "cellos": {
+   "family": "strings",
+   "bus": "guitar",
+   "layers": [
+    {
+     "instrument": "crimson/cellos-tight",
+     "name": "cellos-tight"
+    }
+   ],
+   "voices": 32,
+   "gain_source": "guessed",
+   "gain_db": 9.5
+  },
+  "violas": {
+   "family": "strings",
+   "bus": "guitar",
+   "layers": [
+    {
+     "instrument": "crimson/violas-tight",
+     "name": "violas-tight"
+    }
+   ],
+   "voices": 32,
+   "gain_source": "guessed",
+   "gain_db": 2.5
+  },
+  "theme": {
+   "family": "strings",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "crimson/violins-legato",
+     "name": "violins-legato"
+    }
+   ],
+   "voices": 16,
+   "gain_source": "guessed",
+   "gain_db": 8.0,
+   "range": [
+    55,
+    88
+   ]
+  },
+  "theme2": {
+   "family": "strings",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "crimson/violins-legato",
+     "name": "violins-legato"
+    }
+   ],
+   "voices": 16,
+   "gain_source": "guessed",
+   "gain_db": 6.5,
+   "range": [
+    55,
+    88
+   ]
+  },
+  "horns": {
+   "family": "brass",
+   "bus": "pad",
+   "layers": [
+    {
+     "instrument": "crimson/horn-sus",
+     "name": "horn-sus"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -4.5
+  },
+  "trombones": {
+   "family": "brass",
+   "bus": "pad",
+   "layers": [
+    {
+     "instrument": "crimson/trombone-sus",
+     "name": "trombone-sus"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": 4.0
+  },
+  "basses": {
+   "family": "bass",
+   "bus": "bass",
+   "layers": [
+    {
+     "instrument": "crimson/contrabass-sus",
+     "name": "contrabass-sus"
+    }
+   ],
+   "voices": 8,
+   "gain_source": "guessed",
+   "gain_db": 12.0,
+   "range": [
+    24,
+    60
+   ]
+  },
+  "drum": {
+   "family": "perc",
+   "bus": "perc",
+   "layers": [
+    {
+     "instrument": "crimson/bass-drum",
+     "name": "bass drum"
+    }
+   ],
+   "voices": 12,
+   "gain_source": "guessed",
+   "gain_db": -1.0
+  },
+  "timp": {
+   "family": "perc",
+   "bus": "perc",
+   "layers": [
+    {
+     "instrument": "vsco2/timpani",
+     "name": "timpani"
+    }
+   ],
+   "voices": 8,
+   "gain_source": "guessed",
+   "gain_db": 9.0,
+   "range": [
+    36,
+    60
+   ]
+  },
+  "hits": {
+   "family": "bass",
+   "bus": "bass",
+   "layers": [
+    {
+     "instrument": "crimson/contrabass-tight",
+     "name": "basses"
+    }
+   ],
+   "voices": 12,
+   "gain_source": "guessed",
+   "gain_db": 11.0
+  },
+  "men": {
+   "family": "choir",
+   "bus": "keys",
+   "layers": [
+    {
+     "instrument": "vpo/choir-male",
+     "name": "choir-male"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -9
+  },
+  "women": {
+   "family": "choir",
+   "bus": "keys",
+   "layers": [
+    {
+     "instrument": "vpo/choir-female",
+     "name": "choir-female"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -7.0
+  },
+  "runs": {
+   "family": "strings",
+   "bus": "guitar",
+   "layers": [
+    {
+     "instrument": "crimson/violins-tight",
+     "name": "violins-tight"
+    }
+   ],
+   "voices": 32,
+   "gain_source": "guessed",
+   "gain_db": 3.5
+  },
+  "s_horns": {
+   "family": "brass",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "crimson/horn-sus",
+     "name": "horn-sus"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -5.5
+  },
+  "s_bones": {
+   "family": "brass",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "crimson/trombone-sus",
+     "name": "trombone-sus"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": 3.0
+  },
+  "s_drum": {
+   "family": "perc",
+   "bus": "perc",
+   "layers": [
+    {
+     "instrument": "crimson/bass-drum",
+     "name": "bass drum"
+    }
+   ],
+   "voices": 12,
+   "gain_source": "guessed",
+   "gain_db": 2.0
+  },
+  "s_timp": {
+   "family": "perc",
+   "bus": "perc",
+   "layers": [
+    {
+     "instrument": "vsco2/timpani",
+     "name": "timpani"
+    }
+   ],
+   "voices": 8,
+   "gain_source": "guessed",
+   "gain_db": 11.0,
+   "range": [
+    36,
+    60
+   ]
+  },
+  "s_men": {
+   "family": "choir",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "vpo/choir-male",
+     "name": "choir-male"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -10
+  },
+  "s_women": {
+   "family": "choir",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "vpo/choir-female",
+     "name": "choir-female"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -8.0
+  },
+  "s_bass": {
+   "family": "bass",
+   "bus": "bass",
+   "layers": [
+    {
+     "instrument": "crimson/contrabass-tight",
+     "name": "basses"
+    }
+   ],
+   "voices": 12,
+   "gain_source": "guessed",
+   "gain_db": 12.0
+  },
+  "men2": {
+   "family": "choir",
+   "bus": "keys",
+   "layers": [
+    {
+     "instrument": "vpo/choir-male",
+     "name": "choir-male"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -9
+  },
+  "women2": {
+   "family": "choir",
+   "bus": "keys",
+   "layers": [
+    {
+     "instrument": "vpo/choir-female",
+     "name": "choir-female"
+    }
+   ],
+   "voices": 24,
+   "gain_source": "guessed",
+   "gain_db": -7.0
+  },
+  "s_low": {
+   "family": "bass",
+   "bus": "perc",
+   "layers": [
+    {
+     "instrument": "crimson/contrabass-sus",
+     "name": "contrabass-sus"
+    }
+   ],
+   "voices": 8,
+   "gain_source": "guessed",
+   "gain_db": 12.0,
+   "range": [
+    24,
+    60
+   ]
+  },
+  "s_high": {
+   "family": "strings",
+   "bus": "lead",
+   "layers": [
+    {
+     "instrument": "crimson/violins-tight",
+     "name": "violins-tight"
+    }
+   ],
+   "voices": 32,
+   "gain_source": "guessed",
+   "gain_db": 0.5
+  }
+ }
+}

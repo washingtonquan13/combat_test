@@ -854,6 +854,7 @@ func take_damage(amount: int, critical: bool = false, blow: Blow = null) -> void
 	if amount <= 0:
 		return
 	_owner.last_blow = blow
+	_owner.last_hit_critical = critical
 	var before: int = _owner.get_pool(StatIds.HP)
 	var floor_hp: int = -DEATH_DEPTH * _hp_step() if _owner.uses_downed_rule() else 0
 	_owner.set_pool(StatIds.HP, max(before - amount, floor_hp))

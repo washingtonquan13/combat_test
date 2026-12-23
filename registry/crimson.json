@@ -36,6 +36,13 @@
         "dynamics": 11
       }
     },
+    "contrabass-tight": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/contrabassspic-tight.sfz"
+        }
+      ]
+    },
     "horn-sus": {
       "layers": [
         {
@@ -77,6 +84,13 @@
         "dynamics": 11,
         "vibrato_depth": 20
       }
+    },
+    "violins-tight": {
+      "layers": [
+        {
+          "sfz": "pinst5_d25/crimson/violinensspic-tight.sfz"
+        }
+      ]
     }
   }
 }
