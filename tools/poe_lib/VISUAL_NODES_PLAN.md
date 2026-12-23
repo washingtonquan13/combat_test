@@ -8,7 +8,7 @@ each PoE graph shows up in the Add Node menu. No custom material resource, no cu
 editor. Text `.gdshader` materials keep working unchanged (the nodes call the same `poeg_*`
 functions from the same include files).
 
-Source citations are to Godot 4.4.1 at `D:/godot_4.4.1_custom/godot`:
+Source citations are to Godot 4.4.1 at `D:/godot_4.4.1_cloth/godot`:
 `VS` = `scene/resources/visual_shader.cpp`, `VSP` = `scene/resources/visual_shader_particle_nodes.cpp`,
 `ED` = `editor/plugins/visual_shader_editor_plugin.cpp`, `ST` = `servers/rendering/shader_types.cpp`,
 `PP` = `servers/rendering/shader_preprocessor.cpp`.

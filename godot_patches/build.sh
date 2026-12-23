@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Builds the game's patched Godot editor.
-#   godot_patches/build.sh [folder]      (default D:/godot_4.4.1_custom)
+#   godot_patches/build.sh [folder]      (default D:/godot_4.4.1_cloth)
 # Fetches the stock 4.4.1 source into <folder>/godot if it is not there,
 # applies every .patch in this folder that is not applied yet, and builds.
 # Needs: git, Python, SCons, Visual Studio 2022 build tools.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-dest="${1:-/d/godot_4.4.1_custom}"
+dest="${1:-/d/godot_4.4.1_cloth}"
 tag="4.4.1-stable"
 mkdir -p "$dest"
 if [ ! -d "$dest/godot/.git" ]; then

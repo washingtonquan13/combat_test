@@ -6,7 +6,7 @@ set -euo pipefail
 OUT="$1"; shift
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PROJ="$(cd "$HERE/../../.." && pwd)"
-GODOT="${GODOT:-/d/godot_4.4.1_custom/godot/bin/godot.windows.editor.x86_64.console.exe}"
+GODOT="${GODOT:-/d/godot_4.4.1_cloth/godot/bin/godot.windows.editor.x86_64.console.exe}"
 rm -rf "$OUT"; mkdir -p "$OUT"
 SCENE=unified_stills
 if [ "${1:-}" = --puddle ]; then SCENE=puddle_ab; shift; fi

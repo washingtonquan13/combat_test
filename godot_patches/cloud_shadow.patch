@@ -1,0 +1,220 @@
+diff --git a/drivers/gles3/storage/light_storage.h b/drivers/gles3/storage/light_storage.h
+index e5b9f26..e8370c5 100644
+--- a/drivers/gles3/storage/light_storage.h
++++ b/drivers/gles3/storage/light_storage.h
+@@ -341,6 +341,7 @@ public:
+ 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) override;
+ 	virtual bool light_directional_get_blend_splits(RID p_light) const override;
+ 	virtual void light_directional_set_sky_mode(RID p_light, RS::LightDirectionalSkyMode p_mode) override;
++	virtual void light_directional_set_projector_transform(RID p_light, const Transform3D &p_world_to_uv) override {} // Forward+ only.
+ 	virtual RS::LightDirectionalSkyMode light_directional_get_sky_mode(RID p_light) const override;
+ 
+ 	virtual RS::LightDirectionalShadowMode light_directional_get_shadow_mode(RID p_light) override;
+diff --git a/scene/3d/light_3d.cpp b/scene/3d/light_3d.cpp
+index 65a71bc..2c400b7 100644
+--- a/scene/3d/light_3d.cpp
++++ b/scene/3d/light_3d.cpp
+@@ -485,7 +485,7 @@ Light3D::Light3D(RenderingServer::LightType p_type) {
+ 		};
+ 	}
+ 
+-	RS::get_singleton()->instance_set_base(get_instance(), light);
++	set_base(light); // Not RS directly, so get_base() hands scripts the light's RID.
+ 
+ 	set_color(Color(1, 1, 1, 1));
+ 	set_shadow(false);
+diff --git a/servers/rendering/dummy/storage/light_storage.h b/servers/rendering/dummy/storage/light_storage.h
+index 453f8e6..e14d534 100644
+--- a/servers/rendering/dummy/storage/light_storage.h
++++ b/servers/rendering/dummy/storage/light_storage.h
+@@ -91,6 +91,7 @@ public:
+ 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) override {}
+ 	virtual bool light_directional_get_blend_splits(RID p_light) const override { return false; }
+ 	virtual void light_directional_set_sky_mode(RID p_light, RS::LightDirectionalSkyMode p_mode) override {}
++	virtual void light_directional_set_projector_transform(RID p_light, const Transform3D &p_world_to_uv) override {}
+ 	virtual RS::LightDirectionalSkyMode light_directional_get_sky_mode(RID p_light) const override { return RS::LIGHT_DIRECTIONAL_SKY_MODE_LIGHT_AND_SKY; }
+ 
+ 	virtual RS::LightDirectionalShadowMode light_directional_get_shadow_mode(RID p_light) override { return RS::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL; }
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+index 0d962d5..0bcfb72 100644
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+@@ -2402,11 +2402,21 @@ void fragment_shader(in SceneData scene_data) {
+ 
+ 			float size_A = sc_use_directional_soft_shadows() ? directional_lights.data[i].size : 0.0;
+ 
++			vec3 projector_color = vec3(1.0);
++			if (directional_lights.data[i].projector_rect.z > 0.0) {
++				vec4 rect = directional_lights.data[i].projector_rect;
++				vec2 proj_uv = vec2(dot(directional_lights.data[i].projector_u, vec4(vertex, 1.0)), dot(directional_lights.data[i].projector_v, vec4(vertex, 1.0)));
++				// Past the edge the border texel carries on; half a texel in, so the atlas neighbors never bleed.
++				vec2 inset = 0.5 / (rect.zw * vec2(textureSize(sampler2D(decal_atlas_srgb, light_projector_sampler), 0)));
++				proj_uv = clamp(proj_uv, inset, 1.0 - inset);
++				projector_color = textureLod(sampler2D(decal_atlas_srgb, light_projector_sampler), proj_uv * rect.zw + rect.xy, 0.0).rgb;
++			}
++
+ 			light_compute(normal, directional_lights.data[i].direction, normalize(view), size_A,
+ #ifndef DEBUG_DRAW_PSSM_SPLITS
+-					directional_lights.data[i].color * directional_lights.data[i].energy,
++					directional_lights.data[i].color * directional_lights.data[i].energy * projector_color,
+ #else
+-					directional_lights.data[i].color * directional_lights.data[i].energy * tint,
++					directional_lights.data[i].color * directional_lights.data[i].energy * projector_color * tint,
+ #endif
+ 					true, shadow, f0, orms, directional_lights.data[i].specular, albedo, alpha, screen_uv,
+ #ifdef LIGHT_BACKLIGHT_USED
+diff --git a/servers/rendering/renderer_rd/shaders/light_data_inc.glsl b/servers/rendering/renderer_rd/shaders/light_data_inc.glsl
+index 819791c..5a9a3d4 100644
+--- a/servers/rendering/renderer_rd/shaders/light_data_inc.glsl
++++ b/servers/rendering/renderer_rd/shaders/light_data_inc.glsl
+@@ -88,4 +88,7 @@ struct DirectionalLightData {
+ 	highp vec2 uv_scale2;
+ 	highp vec2 uv_scale3;
+ 	highp vec2 uv_scale4;
++	highp vec4 projector_rect; // In the decal atlas; zero size means no projector.
++	highp vec4 projector_u; // View position to projector UV.
++	highp vec4 projector_v;
+ };
+diff --git a/servers/rendering/renderer_rd/storage_rd/light_storage.cpp b/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
+index 3cfa302..512beff 100644
+--- a/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/light_storage.cpp
+@@ -240,16 +240,16 @@ void LightStorage::light_set_projector(RID p_light, RID p_texture) {
+ 
+ 	ERR_FAIL_COND(p_texture.is_valid() && !texture_storage->owns_texture(p_texture));
+ 
+-	if (light->type != RS::LIGHT_DIRECTIONAL && light->projector.is_valid()) {
++	if (light->projector.is_valid()) {
+ 		texture_storage->texture_remove_from_decal_atlas(light->projector, light->type == RS::LIGHT_OMNI);
+ 	}
+ 
+ 	light->projector = p_texture;
+ 
++	if (light->projector.is_valid()) {
++		texture_storage->texture_add_to_decal_atlas(light->projector, light->type == RS::LIGHT_OMNI);
++	}
+ 	if (light->type != RS::LIGHT_DIRECTIONAL) {
+-		if (light->projector.is_valid()) {
+-			texture_storage->texture_add_to_decal_atlas(light->projector, light->type == RS::LIGHT_OMNI);
+-		}
+ 		light->dependency.changed_notify(Dependency::DEPENDENCY_CHANGED_LIGHT_SOFT_SHADOW_AND_PROJECTOR);
+ 	}
+ }
+@@ -393,6 +393,14 @@ bool LightStorage::light_directional_get_blend_splits(RID p_light) const {
+ 	return light->directional_blend_splits;
+ }
+ 
++void LightStorage::light_directional_set_projector_transform(RID p_light, const Transform3D &p_world_to_uv) {
++	Light *light = light_owner.get_or_null(p_light);
++	ERR_FAIL_NULL(light);
++
++	// Read every frame when the directional light buffer is filled.
++	light->directional_projector_transform = p_world_to_uv;
++}
++
+ void LightStorage::light_directional_set_sky_mode(RID p_light, RS::LightDirectionalSkyMode p_mode) {
+ 	Light *light = light_owner.get_or_null(p_light);
+ 	ERR_FAIL_NULL(light);
+@@ -701,6 +709,24 @@ void LightStorage::update_light_buffers(RenderDataRD *p_render_data, const Paged
+ 
+ 				light_data.bake_mode = light->bake_mode;
+ 
++				for (int j = 0; j < 4; j++) {
++					light_data.projector_rect[j] = 0.0;
++				}
++				if (light->projector.is_valid()) {
++					Rect2 rect = RendererRD::TextureStorage::get_singleton()->decal_atlas_get_texture_rect(light->projector);
++					light_data.projector_rect[0] = rect.position.x;
++					light_data.projector_rect[1] = rect.position.y;
++					light_data.projector_rect[2] = rect.size.width;
++					light_data.projector_rect[3] = rect.size.height;
++					Transform3D view_to_uv = light->directional_projector_transform * inverse_transform.affine_inverse();
++					for (int j = 0; j < 3; j++) {
++						light_data.projector_u[j] = view_to_uv.basis.rows[0][j];
++						light_data.projector_v[j] = view_to_uv.basis.rows[1][j];
++					}
++					light_data.projector_u[3] = view_to_uv.origin.x;
++					light_data.projector_v[3] = view_to_uv.origin.y;
++				}
++
+ 				if (light_data.shadow_opacity > 0.001) {
+ 					RS::LightDirectionalShadowMode smode = light->directional_shadow_mode;
+ 
+diff --git a/servers/rendering/renderer_rd/storage_rd/light_storage.h b/servers/rendering/renderer_rd/storage_rd/light_storage.h
+index 754810a..ca715be 100644
+--- a/servers/rendering/renderer_rd/storage_rd/light_storage.h
++++ b/servers/rendering/renderer_rd/storage_rd/light_storage.h
+@@ -82,6 +82,7 @@ private:
+ 		RS::LightDirectionalShadowMode directional_shadow_mode = RS::LIGHT_DIRECTIONAL_SHADOW_ORTHOGONAL;
+ 		bool directional_blend_splits = false;
+ 		RS::LightDirectionalSkyMode directional_sky_mode = RS::LIGHT_DIRECTIONAL_SKY_MODE_LIGHT_AND_SKY;
++		Transform3D directional_projector_transform; // World position to projector UV (xy), directional lights only.
+ 		uint64_t version = 0;
+ 
+ 		Dependency dependency;
+@@ -214,6 +215,9 @@ private:
+ 		float uv_scale2[2];
+ 		float uv_scale3[2];
+ 		float uv_scale4[2];
++		float projector_rect[4]; // In the decal atlas; zero size means no projector.
++		float projector_u[4]; // View position to projector UV.
++		float projector_v[4];
+ 	};
+ 
+ 	uint32_t max_directional_lights;
+@@ -506,6 +510,7 @@ public:
+ 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) override;
+ 	virtual bool light_directional_get_blend_splits(RID p_light) const override;
+ 	virtual void light_directional_set_sky_mode(RID p_light, RS::LightDirectionalSkyMode p_mode) override;
++	virtual void light_directional_set_projector_transform(RID p_light, const Transform3D &p_world_to_uv) override;
+ 	virtual RS::LightDirectionalSkyMode light_directional_get_sky_mode(RID p_light) const override;
+ 
+ 	virtual RS::LightDirectionalShadowMode light_directional_get_shadow_mode(RID p_light) override;
+diff --git a/servers/rendering/rendering_server_default.h b/servers/rendering/rendering_server_default.h
+index ec7261f..378939a 100644
+--- a/servers/rendering/rendering_server_default.h
++++ b/servers/rendering/rendering_server_default.h
+@@ -455,6 +455,7 @@ public:
+ 	FUNC2(light_directional_set_shadow_mode, RID, LightDirectionalShadowMode)
+ 	FUNC2(light_directional_set_blend_splits, RID, bool)
+ 	FUNC2(light_directional_set_sky_mode, RID, LightDirectionalSkyMode)
++	FUNC2(light_directional_set_projector_transform, RID, const Transform3D &)
+ 
+ 	/* PROBE API */
+ 
+diff --git a/servers/rendering/storage/light_storage.h b/servers/rendering/storage/light_storage.h
+index ab82dad..e52eba2 100644
+--- a/servers/rendering/storage/light_storage.h
++++ b/servers/rendering/storage/light_storage.h
+@@ -72,6 +72,7 @@ public:
+ 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) = 0;
+ 	virtual bool light_directional_get_blend_splits(RID p_light) const = 0;
+ 	virtual void light_directional_set_sky_mode(RID p_light, RS::LightDirectionalSkyMode p_mode) = 0;
++	virtual void light_directional_set_projector_transform(RID p_light, const Transform3D &p_world_to_uv) = 0;
+ 	virtual RS::LightDirectionalSkyMode light_directional_get_sky_mode(RID p_light) const = 0;
+ 
+ 	virtual RS::LightDirectionalShadowMode light_directional_get_shadow_mode(RID p_light) = 0;
+diff --git a/servers/rendering_server.cpp b/servers/rendering_server.cpp
+index 559f1cd..1eb02ed 100644
+--- a/servers/rendering_server.cpp
++++ b/servers/rendering_server.cpp
+@@ -2508,6 +2508,7 @@ void RenderingServer::_bind_methods() {
+ 	ClassDB::bind_method(D_METHOD("light_directional_set_shadow_mode", "light", "mode"), &RenderingServer::light_directional_set_shadow_mode);
+ 	ClassDB::bind_method(D_METHOD("light_directional_set_blend_splits", "light", "enable"), &RenderingServer::light_directional_set_blend_splits);
+ 	ClassDB::bind_method(D_METHOD("light_directional_set_sky_mode", "light", "mode"), &RenderingServer::light_directional_set_sky_mode);
++	ClassDB::bind_method(D_METHOD("light_directional_set_projector_transform", "light", "world_to_uv"), &RenderingServer::light_directional_set_projector_transform);
+ 
+ 	ClassDB::bind_method(D_METHOD("light_projectors_set_filter", "filter"), &RenderingServer::light_projectors_set_filter);
+ 	ClassDB::bind_method(D_METHOD("lightmaps_set_bicubic_filter", "enable"), &RenderingServer::lightmaps_set_bicubic_filter);
+diff --git a/servers/rendering_server.h b/servers/rendering_server.h
+index 168a306..cbd940f 100644
+--- a/servers/rendering_server.h
++++ b/servers/rendering_server.h
+@@ -588,6 +588,7 @@ public:
+ 	virtual void light_directional_set_shadow_mode(RID p_light, LightDirectionalShadowMode p_mode) = 0;
+ 	virtual void light_directional_set_blend_splits(RID p_light, bool p_enable) = 0;
+ 	virtual void light_directional_set_sky_mode(RID p_light, LightDirectionalSkyMode p_mode) = 0;
++	virtual void light_directional_set_projector_transform(RID p_light, const Transform3D &p_world_to_uv) = 0;
+ 
+ 	// Shadow atlas
+ 

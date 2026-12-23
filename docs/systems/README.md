@@ -6,6 +6,8 @@ The game, broken into 26 systems. Each doc follows [_TEMPLATE.md](_TEMPLATE.md):
 
 Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue counts are rows in each doc's Known issues table and in its Review 2026-11-15 table.
 
+**The engine:** the game is made in our own Godot 4.4.1, `D:/godot_4.4.1_cloth/godot/bin/` (since 2026-12-23; before that `D:/godot_4.4.1_custom`). `godot_patches/build.sh` makes it from the stock source and three patches: `light_group` (character light rigs), `cloud_shadow` (a projector on the sun) and `sheen` (velvet and other fuzzy cloth: `sheen_enabled`, `sheen`, `sheen_roughness`, `sheen_color`, `sheen_texture` on a standard material, `SHEEN`, `SHEEN_ROUGHNESS`, `SHEEN_COLOR` in a shader; Forward+ only, a port of godotengine/godot PR 111568). Stock Godot runs the logic tests, but a shader that writes `SHEEN` will not compile there.
+
 ## Index
 
 | Layer | System | Doc | Issues (10-29) | Review 11-15 |

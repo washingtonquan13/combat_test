@@ -1,0 +1,1102 @@
+diff --git a/doc/classes/BaseMaterial3D.xml b/doc/classes/BaseMaterial3D.xml
+index e23bd19..dfb393a 100644
+--- a/doc/classes/BaseMaterial3D.xml
++++ b/doc/classes/BaseMaterial3D.xml
+@@ -354,6 +354,24 @@
+ 		<member name="shadow_to_opacity" type="bool" setter="set_flag" getter="get_flag" default="false">
+ 			If [code]true[/code], enables the "shadow to opacity" render mode where lighting modifies the alpha so shadowed areas are opaque and non-shadowed areas are transparent. Useful for overlaying shadows onto a camera feed in AR.
+ 		</member>
++		<member name="sheen" type="float" setter="set_sheen" getter="get_sheen" default="1.0">
++			Sets the strength of the sheen effect. Setting to [code]0[/code] looks the same as disabling the sheen effect.
++		</member>
++		<member name="sheen_color" type="Color" setter="set_sheen_color" getter="get_sheen_color" default="Color(1, 1, 1, 1)">
++			Sets the color of the sheen effect. It should be adjusted according to the color [member albedo_color] or [member albedo_texture].
++			[b]Note:[/b] Taking the luminance of [member albedo_color] as the [member sheen_color] will produce a fairly natural effect that works for common cloth. A dark [member albedo_color] combined with a bright/saturated [member sheen_color] can be used to create velvet.
++		</member>
++		<member name="sheen_enabled" type="bool" setter="set_feature" getter="get_feature" default="false">
++			If [code]true[/code], sheen effect is enabled. Sheen lighting simulate the soft luster and light scattering caused by the fibrous microstructure or fine particles on a material's surface.
++			It is mainly used to give a realistic look to fabrics (like velvet or wool), and it serves as a PBR alternative to [member rim].
++			[b]Note:[/b] Sheen lighting is not visible if the material's [member shading_mode] is [constant SHADING_MODE_UNSHADED].
++		</member>
++		<member name="sheen_roughness" type="float" setter="set_sheen_roughness" getter="get_sheen_roughness" default="0.5">
++			Sets the roughness of the sheen pass. A higher value results in a rougher sheen while a lower value results in a smoother sheen.
++		</member>
++		<member name="sheen_texture" type="Texture2D" setter="set_texture" getter="get_texture">
++			Texture that defines the strength of the sheen effect and the roughness of the sheen. Strength is specified in the red channel while roughness is specified in the green channel.
++		</member>
+ 		<member name="specular_mode" type="int" setter="set_specular_mode" getter="get_specular_mode" enum="BaseMaterial3D.SpecularMode" default="0">
+ 			The method for rendering the specular blob. See [enum SpecularMode].
+ 			[b]Note:[/b] [member specular_mode] only applies to the specular blob. It does not affect specular reflections from the sky, screen-space reflections, [VoxelGI], SDFGI or [ReflectionProbe]s. To disable reflections from these sources as well, set [member metallic_specular] to [code]0.0[/code] instead.
+@@ -461,6 +479,9 @@
+ 		<constant name="TEXTURE_RIM" value="5" enum="TextureParam">
+ 			Texture specifying per-pixel rim value.
+ 		</constant>
++		<constant name="TEXTURE_SHEEN" value="18" enum="TextureParam">
++			Texture specifying per-pixel sheen value.
++		</constant>
+ 		<constant name="TEXTURE_CLEARCOAT" value="6" enum="TextureParam">
+ 			Texture specifying per-pixel clearcoat value.
+ 		</constant>
+@@ -497,7 +518,7 @@
+ 		<constant name="TEXTURE_ORM" value="17" enum="TextureParam">
+ 			Texture holding ambient occlusion, roughness, and metallic.
+ 		</constant>
+-		<constant name="TEXTURE_MAX" value="18" enum="TextureParam">
++		<constant name="TEXTURE_MAX" value="19" enum="TextureParam">
+ 			Represents the size of the [enum TextureParam] enum.
+ 		</constant>
+ 		<constant name="TEXTURE_FILTER_NEAREST" value="0" enum="TextureFilter">
+@@ -593,7 +614,10 @@
+ 		<constant name="FEATURE_DETAIL" value="11" enum="Feature">
+ 			Constant for setting [member detail_enabled].
+ 		</constant>
+-		<constant name="FEATURE_MAX" value="12" enum="Feature">
++		<constant name="FEATURE_SHEEN" value="12" enum="Feature">
++			Constant for setting [member sheen_enabled].
++		</constant>
++		<constant name="FEATURE_MAX" value="13" enum="Feature">
+ 			Represents the size of the [enum Feature] enum.
+ 		</constant>
+ 		<constant name="BLEND_MODE_MIX" value="0" enum="BlendMode">
+diff --git a/drivers/gles3/shaders/scene.glsl b/drivers/gles3/shaders/scene.glsl
+index 03e8a7c..00914e6 100644
+--- a/drivers/gles3/shaders/scene.glsl
++++ b/drivers/gles3/shaders/scene.glsl
+@@ -1786,6 +1786,9 @@ void main() {
+ 	float roughness = 1.0;
+ 	float rim = 0.0;
+ 	float rim_tint = 0.0;
++	float sheen = 0.0;
++	float sheen_roughness = 0.0;
++	vec3 sheen_color = vec3(1.0);
+ 	float clearcoat = 0.0;
+ 	float clearcoat_roughness = 0.0;
+ 	float anisotropy = 0.0;
+diff --git a/drivers/gles3/storage/material_storage.cpp b/drivers/gles3/storage/material_storage.cpp
+index 8518345..45125d7 100644
+--- a/drivers/gles3/storage/material_storage.cpp
++++ b/drivers/gles3/storage/material_storage.cpp
+@@ -1257,6 +1257,9 @@ MaterialStorage::MaterialStorage() {
+ 		actions.renames["ROUGHNESS"] = "roughness";
+ 		actions.renames["RIM"] = "rim";
+ 		actions.renames["RIM_TINT"] = "rim_tint";
++		actions.renames["SHEEN"] = "sheen";
++		actions.renames["SHEEN_ROUGHNESS"] = "sheen_roughness";
++		actions.renames["SHEEN_COLOR"] = "sheen_color";
+ 		actions.renames["CLEARCOAT"] = "clearcoat";
+ 		actions.renames["CLEARCOAT_ROUGHNESS"] = "clearcoat_roughness";
+ 		actions.renames["ANISOTROPY"] = "anisotropy";
+@@ -2894,6 +2897,7 @@ void SceneShaderData::set_code(const String &p_code) {
+ 	uses_position = false;
+ 	uses_sss = false;
+ 	uses_transmittance = false;
++	uses_sheen = false;
+ 	uses_screen_texture = false;
+ 	uses_screen_texture_mipmaps = false;
+ 	uses_depth_texture = false;
+@@ -2965,6 +2969,7 @@ void SceneShaderData::set_code(const String &p_code) {
+ 
+ 	actions.usage_flag_pointers["SSS_STRENGTH"] = &uses_sss;
+ 	actions.usage_flag_pointers["SSS_TRANSMITTANCE_DEPTH"] = &uses_transmittance;
++	actions.usage_flag_pointers["SHEEN"] = &uses_sheen;
+ 
+ 	actions.usage_flag_pointers["DISCARD"] = &uses_discard;
+ 	actions.usage_flag_pointers["TIME"] = &uses_time;
+@@ -3041,6 +3046,10 @@ void SceneShaderData::set_code(const String &p_code) {
+ 		WARN_PRINT_ONCE_ED("Transmittance is only available when using the Forward+ renderer.");
+ 	}
+ 
++	if (uses_sheen) {
++		WARN_PRINT_ONCE_ED("Sheen shading is only available when using the Forward+ renderer.");
++	}
++
+ 	if (uses_normal_texture) {
+ 		WARN_PRINT_ONCE_ED("Reading from the normal-roughness texture is only available when using the Forward+ or Mobile renderers.");
+ 	}
+diff --git a/drivers/gles3/storage/material_storage.h b/drivers/gles3/storage/material_storage.h
+index edc469d..1bcd9b4 100644
+--- a/drivers/gles3/storage/material_storage.h
++++ b/drivers/gles3/storage/material_storage.h
+@@ -302,6 +302,7 @@ struct SceneShaderData : public ShaderData {
+ 	bool uses_position;
+ 	bool uses_sss;
+ 	bool uses_transmittance;
++	bool uses_sheen;
+ 	bool uses_screen_texture;
+ 	bool uses_screen_texture_mipmaps;
+ 	bool uses_depth_texture;
+diff --git a/scene/resources/material.cpp b/scene/resources/material.cpp
+index a9dd892..36a6d33 100644
+--- a/scene/resources/material.cpp
++++ b/scene/resources/material.cpp
+@@ -597,6 +597,9 @@ void BaseMaterial3D::init_shaders() {
+ 	shader_names->normal_scale = "normal_scale";
+ 	shader_names->rim = "rim";
+ 	shader_names->rim_tint = "rim_tint";
++	shader_names->sheen = "sheen";
++	shader_names->sheen_roughness = "sheen_roughness";
++	shader_names->sheen_color = "sheen_color";
+ 	shader_names->clearcoat = "clearcoat";
+ 	shader_names->clearcoat_roughness = "clearcoat_roughness";
+ 	shader_names->anisotropy = "anisotropy_ratio";
+@@ -632,6 +635,7 @@ void BaseMaterial3D::init_shaders() {
+ 
+ 	shader_names->metallic_texture_channel = "metallic_texture_channel";
+ 	shader_names->ao_texture_channel = "ao_texture_channel";
++	shader_names->sheen_texture_channel = "sheen_texture_channel";
+ 	shader_names->clearcoat_texture_channel = "clearcoat_texture_channel";
+ 	shader_names->rim_texture_channel = "rim_texture_channel";
+ 	shader_names->heightmap_texture_channel = "heightmap_texture_channel";
+@@ -647,6 +651,7 @@ void BaseMaterial3D::init_shaders() {
+ 	shader_names->texture_names[TEXTURE_EMISSION] = "texture_emission";
+ 	shader_names->texture_names[TEXTURE_NORMAL] = "texture_normal";
+ 	shader_names->texture_names[TEXTURE_RIM] = "texture_rim";
++	shader_names->texture_names[TEXTURE_SHEEN] = "texture_sheen";
+ 	shader_names->texture_names[TEXTURE_CLEARCOAT] = "texture_clearcoat";
+ 	shader_names->texture_names[TEXTURE_FLOWMAP] = "texture_flowmap";
+ 	shader_names->texture_names[TEXTURE_AMBIENT_OCCLUSION] = "texture_ambient_occlusion";
+@@ -1019,6 +1024,15 @@ uniform float normal_scale : hint_range(-16.0, 16.0);
+ uniform float rim : hint_range(0.0, 1.0, 0.01);
+ uniform float rim_tint : hint_range(0.0, 1.0, 0.01);
+ uniform sampler2D texture_rim : hint_default_white, %s;
++)",
++				texfilter_str);
++	}
++	if (features[FEATURE_SHEEN]) {
++		code += vformat(R"(
++uniform float sheen : hint_range(0.0, 1.0, 0.01);
++uniform float sheen_roughness : hint_range(0.0, 1.0, 0.01);
++uniform vec3 sheen_color : source_color;
++uniform sampler2D texture_sheen : hint_default_white, %s;
+ )",
+ 				texfilter_str);
+ 	}
+@@ -1769,6 +1783,21 @@ void fragment() {)";
+ )";
+ 	}
+ 
++	if (features[FEATURE_SHEEN]) {
++		code += R"(
++	// Sheen: Enabled
++)";
++		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
++			code += "	vec2 sheen_tex = triplanar_texture(texture_sheen, uv1_power_normal, uv1_triplanar_pos).xy;\n";
++		} else {
++			code += "	vec2 sheen_tex = texture(texture_sheen, base_uv).xy;\n";
++		}
++		code += R"(	SHEEN = sheen * sheen_tex.x;
++	SHEEN_ROUGHNESS = sheen_roughness * sheen_tex.y;
++	SHEEN_COLOR = sheen_color;
++)";
++	}
++
+ 	if (features[FEATURE_CLEARCOAT]) {
+ 		code += R"(
+ 	// Clearcoat: Enabled
+@@ -2092,6 +2121,33 @@ float BaseMaterial3D::get_ao_light_affect() const {
+ 	return ao_light_affect;
+ }
+ 
++void BaseMaterial3D::set_sheen(float p_sheen) {
++	sheen = p_sheen;
++	_material_set_param(shader_names->sheen, p_sheen);
++}
++
++float BaseMaterial3D::get_sheen() const {
++	return sheen;
++}
++
++void BaseMaterial3D::set_sheen_roughness(float p_sheen_roughness) {
++	sheen_roughness = p_sheen_roughness;
++	_material_set_param(shader_names->sheen_roughness, p_sheen_roughness);
++}
++
++float BaseMaterial3D::get_sheen_roughness() const {
++	return sheen_roughness;
++}
++
++void BaseMaterial3D::set_sheen_color(const Color &p_sheen_color) {
++	sheen_color = p_sheen_color;
++	_material_set_param(shader_names->sheen_color, p_sheen_color);
++}
++
++Color BaseMaterial3D::get_sheen_color() const {
++	return sheen_color;
++}
++
+ void BaseMaterial3D::set_clearcoat(float p_clearcoat) {
+ 	clearcoat = p_clearcoat;
+ 	_material_set_param(shader_names->clearcoat, p_clearcoat);
+@@ -2542,6 +2598,10 @@ void BaseMaterial3D::_validate_property(PropertyInfo &p_property) const {
+ 			p_property.usage = PROPERTY_USAGE_NONE;
+ 		}
+ 
++		if (p_property.name.begins_with("sheen")) {
++			p_property.usage = PROPERTY_USAGE_NONE;
++		}
++
+ 		if (p_property.name.begins_with("clearcoat")) {
+ 			p_property.usage = PROPERTY_USAGE_NONE;
+ 		}
+@@ -2996,6 +3056,15 @@ void BaseMaterial3D::_bind_methods() {
+ 	ClassDB::bind_method(D_METHOD("set_rim_tint", "rim_tint"), &BaseMaterial3D::set_rim_tint);
+ 	ClassDB::bind_method(D_METHOD("get_rim_tint"), &BaseMaterial3D::get_rim_tint);
+ 
++	ClassDB::bind_method(D_METHOD("set_sheen", "sheen"), &BaseMaterial3D::set_sheen);
++	ClassDB::bind_method(D_METHOD("get_sheen"), &BaseMaterial3D::get_sheen);
++
++	ClassDB::bind_method(D_METHOD("set_sheen_roughness", "sheen_roughness"), &BaseMaterial3D::set_sheen_roughness);
++	ClassDB::bind_method(D_METHOD("get_sheen_roughness"), &BaseMaterial3D::get_sheen_roughness);
++
++	ClassDB::bind_method(D_METHOD("set_sheen_color", "sheen_color"), &BaseMaterial3D::set_sheen_color);
++	ClassDB::bind_method(D_METHOD("get_sheen_color"), &BaseMaterial3D::get_sheen_color);
++
+ 	ClassDB::bind_method(D_METHOD("set_clearcoat", "clearcoat"), &BaseMaterial3D::set_clearcoat);
+ 	ClassDB::bind_method(D_METHOD("get_clearcoat"), &BaseMaterial3D::get_clearcoat);
+ 
+@@ -3221,6 +3290,13 @@ void BaseMaterial3D::_bind_methods() {
+ 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rim_tint", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_rim_tint", "get_rim_tint");
+ 	ADD_PROPERTYI(PropertyInfo(Variant::OBJECT, "rim_texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_texture", "get_texture", TEXTURE_RIM);
+ 
++	ADD_GROUP("Sheen", "sheen_");
++	ADD_PROPERTYI(PropertyInfo(Variant::BOOL, "sheen_enabled"), "set_feature", "get_feature", FEATURE_SHEEN);
++	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sheen", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_sheen", "get_sheen");
++	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sheen_roughness", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_sheen_roughness", "get_sheen_roughness");
++	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "sheen_color"), "set_sheen_color", "get_sheen_color");
++	ADD_PROPERTYI(PropertyInfo(Variant::OBJECT, "sheen_texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_texture", "get_texture", TEXTURE_SHEEN);
++
+ 	ADD_GROUP("Clearcoat", "clearcoat_");
+ 	ADD_PROPERTYI(PropertyInfo(Variant::BOOL, "clearcoat_enabled"), "set_feature", "get_feature", FEATURE_CLEARCOAT);
+ 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "clearcoat", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_clearcoat", "get_clearcoat");
+@@ -3338,6 +3414,7 @@ void BaseMaterial3D::_bind_methods() {
+ 	BIND_ENUM_CONSTANT(TEXTURE_EMISSION);
+ 	BIND_ENUM_CONSTANT(TEXTURE_NORMAL);
+ 	BIND_ENUM_CONSTANT(TEXTURE_RIM);
++	BIND_ENUM_CONSTANT(TEXTURE_SHEEN);
+ 	BIND_ENUM_CONSTANT(TEXTURE_CLEARCOAT);
+ 	BIND_ENUM_CONSTANT(TEXTURE_FLOWMAP);
+ 	BIND_ENUM_CONSTANT(TEXTURE_AMBIENT_OCCLUSION);
+@@ -3387,6 +3464,7 @@ void BaseMaterial3D::_bind_methods() {
+ 	BIND_ENUM_CONSTANT(FEATURE_BACKLIGHT);
+ 	BIND_ENUM_CONSTANT(FEATURE_REFRACTION);
+ 	BIND_ENUM_CONSTANT(FEATURE_DETAIL);
++	BIND_ENUM_CONSTANT(FEATURE_SHEEN);
+ 	BIND_ENUM_CONSTANT(FEATURE_MAX);
+ 
+ 	BIND_ENUM_CONSTANT(BLEND_MODE_MIX);
+@@ -3473,7 +3551,10 @@ BaseMaterial3D::BaseMaterial3D(bool p_orm) :
+ 	set_normal_scale(1);
+ 	set_rim(1.0);
+ 	set_rim_tint(0.5);
+-	set_clearcoat(1);
++	set_sheen(1.0);
++	set_sheen_roughness(0.5);
++	set_sheen_color(Color(1, 1, 1));
++	set_clearcoat(1.0);
+ 	set_clearcoat_roughness(0.5);
+ 	set_anisotropy(0);
+ 	set_heightmap_scale(5.0);
+diff --git a/scene/resources/material.h b/scene/resources/material.h
+index 36d325b..08c08c1 100644
+--- a/scene/resources/material.h
++++ b/scene/resources/material.h
+@@ -163,6 +163,7 @@ public:
+ 		TEXTURE_DETAIL_ALBEDO,
+ 		TEXTURE_DETAIL_NORMAL,
+ 		TEXTURE_ORM,
++		TEXTURE_SHEEN,
+ 		TEXTURE_MAX
+ 
+ 	};
+@@ -219,6 +220,7 @@ public:
+ 		FEATURE_BACKLIGHT,
+ 		FEATURE_REFRACTION,
+ 		FEATURE_DETAIL,
++		FEATURE_SHEEN,
+ 		FEATURE_MAX
+ 	};
+ 
+@@ -420,6 +422,9 @@ private:
+ 		StringName normal_scale;
+ 		StringName rim;
+ 		StringName rim_tint;
++		StringName sheen;
++		StringName sheen_roughness;
++		StringName sheen_color;
+ 		StringName clearcoat;
+ 		StringName clearcoat_roughness;
+ 		StringName anisotropy;
+@@ -453,6 +458,7 @@ private:
+ 
+ 		StringName metallic_texture_channel;
+ 		StringName ao_texture_channel;
++		StringName sheen_texture_channel;
+ 		StringName clearcoat_texture_channel;
+ 		StringName rim_texture_channel;
+ 		StringName heightmap_texture_channel;
+@@ -492,6 +498,9 @@ private:
+ 	float normal_scale = 0.0f;
+ 	float rim = 0.0f;
+ 	float rim_tint = 0.0f;
++	float sheen = 0.0f;
++	float sheen_roughness = 0.0f;
++	Color sheen_color;
+ 	float clearcoat = 0.0f;
+ 	float clearcoat_roughness = 0.0f;
+ 	float anisotropy = 0.0f;
+@@ -610,6 +619,15 @@ public:
+ 	void set_ao_light_affect(float p_ao_light_affect);
+ 	float get_ao_light_affect() const;
+ 
++	void set_sheen(float p_sheen);
++	float get_sheen() const;
++
++	void set_sheen_roughness(float p_sheen_roughness);
++	float get_sheen_roughness() const;
++
++	void set_sheen_color(const Color &p_sheen_color);
++	Color get_sheen_color() const;
++
+ 	void set_clearcoat(float p_clearcoat);
+ 	float get_clearcoat() const;
+ 
+diff --git a/scene/resources/visual_shader.cpp b/scene/resources/visual_shader.cpp
+index b29577e..1ae8a23 100644
+--- a/scene/resources/visual_shader.cpp
++++ b/scene/resources/visual_shader.cpp
+@@ -4004,6 +4004,10 @@ const VisualShaderNodeOutput::Port VisualShaderNodeOutput::ports[] = {
+ 
+ 	{ Shader::MODE_SPATIAL, VisualShader::TYPE_FRAGMENT, VisualShaderNode::PORT_TYPE_SCALAR, "Depth", "DEPTH" },
+ 
++	{ Shader::MODE_SPATIAL, VisualShader::TYPE_FRAGMENT, VisualShaderNode::PORT_TYPE_SCALAR, "Sheen", "SHEEN" },
++	{ Shader::MODE_SPATIAL, VisualShader::TYPE_FRAGMENT, VisualShaderNode::PORT_TYPE_SCALAR, "Sheen Roughness", "SHEEN_ROUGHNESS" },
++	{ Shader::MODE_SPATIAL, VisualShader::TYPE_FRAGMENT, VisualShaderNode::PORT_TYPE_VECTOR_3D, "Sheen Color", "SHEEN_COLOR" },
++
+ 	////////////////////////////////////////////////////////////////////////
+ 	// Spatial, Light.
+ 	////////////////////////////////////////////////////////////////////////
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+index b6d6fa0..269bbf9 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -3208,6 +3208,14 @@ void RenderForwardClustered::_update_render_base_uniform_set() {
+ 			uniforms.push_back(u);
+ 		}
+ 
++		{
++			RD::Uniform u;
++			u.binding = 16;
++			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
++			u.append_id(dfg_lut.texture);
++			uniforms.push_back(u);
++		}
++
+ 		render_base_uniform_set = RD::get_singleton()->uniform_set_create(uniforms, scene_shader.default_shader_rd, SCENE_UNIFORM_SET);
+ 	}
+ }
+@@ -4940,6 +4948,44 @@ RenderForwardClustered::RenderForwardClustered() {
+ 		best_fit_normal.shader.version_free(best_fit_normal.shader_version);
+ 	}
+ 
++	/* DFG LUT */
++	{
++		Vector<String> modes;
++		modes.push_back("\n");
++		dfg_lut.shader.initialize(modes);
++		dfg_lut.shader_version = dfg_lut.shader.version_create();
++		dfg_lut.pipeline = RD::get_singleton()->compute_pipeline_create(dfg_lut.shader.version_get_shader(dfg_lut.shader_version, 0));
++
++		RD::TextureFormat tformat;
++		tformat.format = RD::DATA_FORMAT_R16G16B16A16_SFLOAT;
++		tformat.width = 128;
++		tformat.height = 128;
++		tformat.usage_bits = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT;
++		tformat.texture_type = RD::TEXTURE_TYPE_2D;
++		dfg_lut.texture = RD::get_singleton()->texture_create(tformat, RD::TextureView());
++
++		RID shader = dfg_lut.shader.version_get_shader(dfg_lut.shader_version, 0);
++		ERR_FAIL_COND(shader.is_null());
++
++		Vector<RD::Uniform> uniforms;
++
++		{
++			RD::Uniform u;
++			u.binding = 0;
++			u.uniform_type = RD::UNIFORM_TYPE_IMAGE;
++			u.append_id(dfg_lut.texture);
++			uniforms.push_back(u);
++		}
++		RID uniform_set = RD::get_singleton()->uniform_set_create(uniforms, shader, 0);
++
++		RD::ComputeListID compute_list = RD::get_singleton()->compute_list_begin();
++		RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, dfg_lut.pipeline);
++		RD::get_singleton()->compute_list_bind_uniform_set(compute_list, uniform_set, 0);
++		RD::get_singleton()->compute_list_dispatch_threads(compute_list, tformat.width, tformat.height, 1);
++		RD::get_singleton()->compute_list_end();
++		dfg_lut.shader.version_free(dfg_lut.shader_version);
++	}
++
+ 	_update_shader_quality_settings();
+ 	_update_global_pipeline_data_requirements_from_project();
+ 
+@@ -4989,6 +5035,7 @@ RenderForwardClustered::~RenderForwardClustered() {
+ 	RD::get_singleton()->free(shadow_sampler);
+ 	RSG::light_storage->directional_shadow_atlas_set_size(0);
+ 	RD::get_singleton()->free(best_fit_normal.texture);
++	RD::get_singleton()->free(dfg_lut.texture);
+ 
+ 	{
+ 		for (const RID &rid : scene_state.uniform_buffers) {
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+index 4076aaa..95bc090 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+@@ -44,6 +44,7 @@
+ #include "servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h"
+ #include "servers/rendering/renderer_rd/renderer_scene_render_rd.h"
+ #include "servers/rendering/renderer_rd/shaders/forward_clustered/best_fit_normal.glsl.gen.h"
++#include "servers/rendering/renderer_rd/shaders/forward_clustered/integrate_dfg.glsl.gen.h"
+ 
+ #define RB_SCOPE_FORWARD_CLUSTERED SNAME("forward_clustered")
+ 
+@@ -181,6 +182,13 @@ private:
+ 		RID texture;
+ 	} best_fit_normal;
+ 
++	struct IntegrateDFG {
++		IntegrateDfgShaderRD shader;
++		RID shader_version;
++		RID pipeline;
++		RID texture;
++	} dfg_lut;
++
+ 	enum PassMode {
+ 		PASS_MODE_COLOR,
+ 		PASS_MODE_SHADOW,
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+index 5debecb..050dd14 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -637,6 +637,9 @@ void SceneShaderForwardClustered::init(const String p_defines) {
+ 		actions.renames["ROUGHNESS"] = "roughness";
+ 		actions.renames["RIM"] = "rim";
+ 		actions.renames["RIM_TINT"] = "rim_tint";
++		actions.renames["SHEEN"] = "sheen";
++		actions.renames["SHEEN_ROUGHNESS"] = "sheen_roughness";
++		actions.renames["SHEEN_COLOR"] = "sheen_color";
+ 		actions.renames["CLEARCOAT"] = "clearcoat";
+ 		actions.renames["CLEARCOAT_ROUGHNESS"] = "clearcoat_roughness";
+ 		actions.renames["ANISOTROPY"] = "anisotropy";
+@@ -690,6 +693,9 @@ void SceneShaderForwardClustered::init(const String p_defines) {
+ 		actions.usage_defines["BINORMAL"] = "@TANGENT";
+ 		actions.usage_defines["RIM"] = "#define LIGHT_RIM_USED\n";
+ 		actions.usage_defines["RIM_TINT"] = "@RIM";
++		actions.usage_defines["SHEEN"] = "#define LIGHT_SHEEN_USED\n";
++		actions.usage_defines["SHEEN_ROUGHNESS"] = "@SHEEN";
++		actions.usage_defines["SHEEN_COLOR"] = "@SHEEN";
+ 		actions.usage_defines["CLEARCOAT"] = "#define LIGHT_CLEARCOAT_USED\n";
+ 		actions.usage_defines["CLEARCOAT_ROUGHNESS"] = "@CLEARCOAT";
+ 		actions.usage_defines["ANISOTROPY"] = "#define LIGHT_ANISOTROPY_USED\n";
+diff --git a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
+index 4d888d9..a592e91 100644
+--- a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
++++ b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
+@@ -75,6 +75,7 @@ void SceneShaderForwardMobile::ShaderData::set_code(const String &p_code) {
+ 	uses_vertex = false;
+ 	uses_sss = false;
+ 	uses_transmittance = false;
++	uses_sheen = false;
+ 	uses_time = false;
+ 	writes_modelview_or_projection = false;
+ 	uses_world_coordinates = false;
+@@ -120,6 +121,7 @@ void SceneShaderForwardMobile::ShaderData::set_code(const String &p_code) {
+ 
+ 	actions.usage_flag_pointers["SSS_STRENGTH"] = &uses_sss;
+ 	actions.usage_flag_pointers["SSS_TRANSMITTANCE_DEPTH"] = &uses_transmittance;
++	actions.usage_flag_pointers["SHEEN"] = &uses_sheen;
+ 
+ 	actions.usage_flag_pointers["DISCARD"] = &uses_discard;
+ 	actions.usage_flag_pointers["TIME"] = &uses_time;
+@@ -175,6 +177,10 @@ void SceneShaderForwardMobile::ShaderData::set_code(const String &p_code) {
+ 	if (uses_transmittance) {
+ 		WARN_PRINT_ONCE_ED("Transmittance is only available when using the Forward+ renderer.");
+ 	}
++
++	if (uses_sheen) {
++		WARN_PRINT_ONCE_ED("Sheen shading is only available when using the Forward+ renderer.");
++	}
+ #endif
+ 
+ #if 0
+@@ -571,6 +577,9 @@ void SceneShaderForwardMobile::init(const String p_defines) {
+ 		actions.renames["ROUGHNESS"] = "roughness";
+ 		actions.renames["RIM"] = "rim";
+ 		actions.renames["RIM_TINT"] = "rim_tint";
++		actions.renames["SHEEN"] = "sheen";
++		actions.renames["SHEEN_ROUGHNESS"] = "sheen_roughness";
++		actions.renames["SHEEN_COLOR"] = "sheen_color";
+ 		actions.renames["CLEARCOAT"] = "clearcoat";
+ 		actions.renames["CLEARCOAT_ROUGHNESS"] = "clearcoat_roughness";
+ 		actions.renames["ANISOTROPY"] = "anisotropy";
+diff --git a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h
+index c2b75eb..ba64c5d 100644
+--- a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h
++++ b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.h
+@@ -224,6 +224,7 @@ public:
+ 		bool uses_vertex = false;
+ 		bool uses_sss = false;
+ 		bool uses_transmittance = false;
++		bool uses_sheen = false;
+ 		bool uses_screen_texture = false;
+ 		bool uses_depth_texture = false;
+ 		bool uses_normal_texture = false;
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/integrate_dfg.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/integrate_dfg.glsl
+new file mode 100644
+index 0000000..9a78382
+--- /dev/null
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/integrate_dfg.glsl
+@@ -0,0 +1,155 @@
++#[compute]
++#version 450
++
++// References:
++// https://www.gamedevs.org/uploads/real-shading-in-unreal-engine-4.pdf
++// https://google.github.io/filament/Filament.html
++// https://learnopengl.com/PBR/IBL/Specular-IBL
++
++layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
++
++layout(rgba16f, set = 0, binding = 0) uniform restrict writeonly image2D current_image;
++
++#define M_PI 3.14159265359
++#define SAMPLE_COUNT 1024
++#define SIZE 128
++
++#define saturate(x) clamp(x, 0, 1)
++
++// http://holger.dammertz.org/stuff/notes_HammersleyOnHemisphere.html
++// efficient VanDerCorpus calculation
++float radical_inverse_vdc(uint bits) {
++	bits = (bits << 16u) | (bits >> 16u);
++	bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
++	bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
++	bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
++	bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
++	return float(bits) * 2.3283064365386963e-10; // / 0x100000000
++}
++
++vec2 hammersley(uint i, float n) {
++	return vec2(float(i) / n, radical_inverse_vdc(i));
++}
++
++vec3 importance_sample_ggx(vec2 Xi, vec3 N, float roughness) {
++	float a = roughness * roughness;
++
++	float phi = 2.0 * M_PI * Xi.x;
++	float cosTheta = sqrt((1.0 - Xi.y) / (1.0 + (a * a - 1.0) * Xi.y));
++	float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
++
++	// from spherical coordinates to cartesian coordinates - halfway vector
++	vec3 H;
++	H.x = cos(phi) * sinTheta;
++	H.y = sin(phi) * sinTheta;
++	H.z = cosTheta;
++
++	// from tangent-space H vector to world-space sample vector
++	vec3 up = abs(N.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
++	vec3 tangent = normalize(cross(up, N));
++	vec3 bitangent = cross(N, tangent);
++
++	vec3 sampleVec = tangent * H.x + bitangent * H.y + N * H.z;
++	return normalize(sampleVec);
++}
++
++float geometry_schlick_ggx(float NdotV, float roughness) {
++	// note that we use a different k for IBL
++	float a = roughness;
++	float k = (a * a) / 2.0;
++
++	float nom = NdotV;
++	float denom = NdotV * (1.0 - k) + k;
++
++	return nom / denom;
++}
++
++float geometry_smith(vec3 N, vec3 V, vec3 L, float roughness) {
++	float NdotV = saturate(dot(N, V));
++	float NdotL = saturate(dot(N, L));
++	float ggx2 = geometry_schlick_ggx(NdotV, roughness);
++	float ggx1 = geometry_schlick_ggx(NdotL, roughness);
++
++	return ggx1 * ggx2;
++}
++
++vec3 importance_uniform_sample(vec2 u) {
++	float phi = 2.0f * M_PI * u.x;
++	float cosTheta = 1 - u.y;
++	float sinTheta = sqrt(1 - cosTheta * cosTheta);
++	return vec3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
++}
++
++float distribution_charlie(float NoH, float roughness) {
++	// Estevez and Kulla 2017, "Production Friendly Microfacet Sheen BRDF"
++	float a = roughness * roughness;
++	float invAlpha = 1 / a;
++	float cos2h = NoH * NoH;
++	float sin2h = 1 - cos2h;
++	return (2.0f + invAlpha) * pow(sin2h, invAlpha * 0.5f) / (2.0f * M_PI);
++}
++
++float visibility_ashikhmin(float NoV, float NoL) {
++	// Neubelt and Pettineo 2013, "Crafting a Next-gen Material Pipeline for The Order: 1886"
++	return 1 / (4 * (NoL + NoV - NoL * NoV));
++}
++
++void integrate_brdfs(float n_dot_v, float roughness, out vec2 brdf, out float cloth_brdf) {
++	vec3 v = vec3(sqrt(1.0 - n_dot_v * n_dot_v), 0, n_dot_v);
++	vec3 n = vec3(0.0f, 0.0f, 1.0f);
++	float A = 0.0f;
++	float B = 0.0f;
++	float C = 0.0f;
++
++	for (uint i = 0; i < SAMPLE_COUNT; ++i) {
++		vec2 Xi = hammersley(i, SAMPLE_COUNT);
++		vec3 h = importance_sample_ggx(Xi, n, roughness);
++		vec3 l = normalize(2.0 * dot(v, h) * h - v);
++
++		float n_dot_l = saturate(l.z);
++		float n_dot_h = saturate(h.z);
++		float v_dot_h = saturate(dot(v, h));
++
++		if (n_dot_l > 0.0) {
++			float G = geometry_smith(n, v, l, roughness);
++			float G_Vis = (G * v_dot_h) / (n_dot_h * n_dot_v);
++			float Fc = pow(1.0 - v_dot_h, 5.0);
++
++			// LDFG term for multiscattering
++			// https://google.github.io/filament/Filament.html#toc5.3.4.7
++			A += Fc * G_Vis;
++			B += G_Vis;
++		}
++
++		// Cloth BRDF calculations
++		// https://github.com/google/filament/blob/main/libs/ibl/src/CubemapIBL.cpp#L856-L874
++		vec3 h_cloth = importance_uniform_sample(Xi);
++		vec3 l_cloth = normalize(2.0 * dot(v, h_cloth) * h_cloth - v);
++		float n_dot_l_cloth = saturate(l_cloth.z);
++		float n_dot_h_cloth = saturate(h_cloth.z);
++		float v_dot_h_cloth = saturate(dot(v, h_cloth));
++
++		if (n_dot_l_cloth > 0.0) {
++			float v_cloth = visibility_ashikhmin(n_dot_v, n_dot_l_cloth);
++			float d_cloth = distribution_charlie(n_dot_h_cloth, roughness);
++			C += v_cloth * d_cloth * n_dot_l_cloth * v_dot_h_cloth;
++		}
++	}
++
++	A /= float(SAMPLE_COUNT);
++	B /= float(SAMPLE_COUNT);
++	C *= (4.0 * 2.0 * M_PI / SAMPLE_COUNT);
++
++	brdf = vec2(A, B);
++	cloth_brdf = C;
++}
++
++void main() {
++	ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
++	float roughness = float(SIZE - pos.y + 0.5f) / SIZE;
++	float NdotV = float(pos.x + 0.5f) / SIZE;
++	vec2 brdf;
++	float cloth_brdf;
++	integrate_brdfs(NdotV, roughness, brdf, cloth_brdf);
++	imageStore(current_image, pos, vec4(brdf, cloth_brdf, 1.0));
++}
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+index 0bcfb72..97086b1 100644
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered.glsl
+@@ -1155,6 +1155,9 @@ void fragment_shader(in SceneData scene_data) {
+ 	float roughness = 1.0;
+ 	float rim = 0.0;
+ 	float rim_tint = 0.0;
++	float sheen = 0.0;
++	float sheen_roughness = 0.0;
++	vec3 sheen_color = vec3(1.0);
+ 	float clearcoat = 0.0;
+ 	float clearcoat_roughness = 0.0;
+ 	float anisotropy = 0.0;
+@@ -1537,6 +1540,11 @@ void fragment_shader(in SceneData scene_data) {
+ #endif //not render depth
+ 	/////////////////////// LIGHTING //////////////////////////////
+ 
++#ifdef LIGHT_SHEEN_USED
++	sheen_roughness = max(sheen_roughness, 0.045); // to avoid artifacts
++	float s_attenuation = 1.0;
++#endif
++
+ #ifdef NORMAL_USED
+ 	if (scene_data.roughness_limiter_enabled) {
+ 		//https://www.jp.square-enix.com/tech/library/pdf/ImprovedGeometricSpecularAA.pdf
+@@ -1546,6 +1554,11 @@ void fragment_shader(in SceneData scene_data) {
+ 		float kernelRoughness2 = min(2.0 * variance, scene_data.roughness_limiter_limit); //limit effect
+ 		float filteredRoughness2 = min(1.0, roughness2 + kernelRoughness2);
+ 		roughness = sqrt(filteredRoughness2);
++#ifdef LIGHT_SHEEN_USED
++		float sheen_roughness2 = sheen_roughness * sheen_roughness;
++		float filteredSheenRoughness2 = min(1.0, sheen_roughness2 + kernelRoughness2);
++		sheen_roughness = sqrt(filteredSheenRoughness2);
++#endif
+ 	}
+ #endif
+ 	//apply energy conservation
+@@ -1649,6 +1662,29 @@ void fragment_shader(in SceneData scene_data) {
+ 		specular_light += clearcoat_light * horizon * horizon * Fc * scene_data.ambient_light_color_energy.a;
+ 	}
+ #endif // LIGHT_CLEARCOAT_USED
++
++#ifdef LIGHT_SHEEN_USED
++	vec3 s_specular_light = vec3(0.0);
++	vec3 s_ref_vec = reflect(-view, normal);
++	s_ref_vec = mix(s_ref_vec, normal, sheen_roughness * sheen_roughness);
++
++	if (scene_data.use_reflection_cubemap) {
++		vec3 s_radiance_ref_vec = scene_data.radiance_inverse_xform * s_ref_vec;
++		float roughness_lod = sqrt(sheen_roughness) * MAX_ROUGHNESS_LOD;
++#ifdef USE_RADIANCE_CUBEMAP_ARRAY
++
++		float lod, blend;
++		blend = modf(roughness_lod, lod);
++		vec3 sheen_light = texture(samplerCubeArray(radiance_cubemap, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec4(s_radiance_ref_vec, lod)).rgb;
++		sheen_light = mix(sheen_light, texture(samplerCubeArray(radiance_cubemap, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec4(s_radiance_ref_vec, lod + 1)).rgb, blend);
++
++#else
++		vec3 sheen_light = textureLod(samplerCube(radiance_cubemap, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), s_radiance_ref_vec, roughness_lod).rgb;
++
++#endif //USE_RADIANCE_CUBEMAP_ARRAY
++		s_specular_light += sheen_light * scene_data.IBL_exposure_normalization * scene_data.ambient_light_color_energy.a;
++	}
++#endif // LIGHT_SHEEN_USED
+ #endif // !AMBIENT_LIGHT_DISABLED
+ #endif //!defined(MODE_RENDER_DEPTH) && !defined(MODE_UNSHADED)
+ 
+@@ -1893,6 +1929,9 @@ void fragment_shader(in SceneData scene_data) {
+ 
+ 		vec4 reflection_accum = vec4(0.0, 0.0, 0.0, 0.0);
+ 		vec4 ambient_accum = vec4(0.0, 0.0, 0.0, 0.0);
++#ifdef LIGHT_SHEEN_USED
++		vec4 s_reflection_accum = vec4(0.0, 0.0, 0.0, 0.0);
++#endif
+ 
+ 		uint cluster_reflection_offset = cluster_offset + implementation_data.cluster_type_size * 3;
+ 
+@@ -1943,11 +1982,19 @@ void fragment_shader(in SceneData scene_data) {
+ 					continue; //not masked
+ 				}
+ 
++#ifdef LIGHT_SHEEN_USED
++				if (reflection_accum.a >= 1.0 && ambient_accum.a >= 1.0 && s_reflection_accum.a >= 1.0) {
++#else
+ 				if (reflection_accum.a >= 1.0 && ambient_accum.a >= 1.0) {
++#endif
+ 					break;
+ 				}
+ 
+-				reflection_process(reflection_index, vertex, ref_vec, normal, roughness, ambient_light, specular_light, ambient_accum, reflection_accum);
++				reflection_process(reflection_index, vertex, ref_vec, normal, roughness, ambient_light, specular_light,
++#ifdef LIGHT_SHEEN_USED
++						s_ref_vec, sheen_roughness, s_reflection_accum,
++#endif
++						ambient_accum, reflection_accum);
+ 			}
+ 		}
+ 
+@@ -1963,6 +2010,13 @@ void fragment_shader(in SceneData scene_data) {
+ 			specular_light = reflection_accum.rgb;
+ 		}
+ 
++#ifdef LIGHT_SHEEN_USED
++		if (s_reflection_accum.a > 0.0) {
++			// The probes' own weight is already in the accumulated color.
++			s_specular_light = s_specular_light * max(0.0, 1.0 - s_reflection_accum.a) + s_reflection_accum.rgb;
++		}
++#endif
++
+ #if !defined(USE_LIGHTMAP)
+ 		if (ambient_accum.a > 0.0) {
+ 			ambient_light = ambient_accum.rgb;
+@@ -2010,6 +2064,19 @@ void fragment_shader(in SceneData scene_data) {
+ 		vec2 env = vec2(-1.04, 1.04) * a004 + r.zw;
+ 
+ 		specular_light *= env.x * f0 + env.y * clamp(50.0 * f0.g, metallic, 1.0);
++
++#ifdef LIGHT_SHEEN_USED
++		float dfg_sheen = prefiltered_dfg(sheen_roughness, clamp(dot(normal, view), 0.0001, 1.0)).z;
++		// Albedo scaling of the base layer before we layer sheen on top
++		s_attenuation = 1.0 - sheen * max(sheen_color.x, max(sheen_color.y, sheen_color.z)) * dfg_sheen;
++
++		ambient_light *= s_attenuation;
++		specular_light *= s_attenuation;
++
++		// Sheen Layer
++		vec3 reflectance = dfg_sheen * sheen_color;
++		specular_light += s_specular_light * (reflectance * sheen);
++#endif // LIGHT_SHEEN_USED
+ #endif
+ 	}
+ 
+@@ -2431,6 +2498,9 @@ void fragment_shader(in SceneData scene_data) {
+ #ifdef LIGHT_RIM_USED
+ 					rim, rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++					sheen, sheen_roughness, sheen_color, s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 					clearcoat, clearcoat_roughness, geo_normal,
+ #endif // LIGHT_CLEARCOAT_USED
+@@ -2505,6 +2575,9 @@ void fragment_shader(in SceneData scene_data) {
+ 						rim,
+ 						rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++						sheen, sheen_roughness, sheen_color, s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 						clearcoat, clearcoat_roughness, geo_normal,
+ #endif // LIGHT_CLEARCOAT_USED
+@@ -2577,6 +2650,9 @@ void fragment_shader(in SceneData scene_data) {
+ 						rim,
+ 						rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++						sheen, sheen_roughness, sheen_color, s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 						clearcoat, clearcoat_roughness, geo_normal,
+ #endif // LIGHT_CLEARCOAT_USED
+diff --git a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl
+index 5e1fad9..c9a764f 100644
+--- a/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_clustered/scene_forward_clustered_inc.glsl
+@@ -280,6 +280,8 @@ layout(set = 0, binding = 14) uniform sampler DEFAULT_SAMPLER_LINEAR_WITH_MIPMAP
+ 
+ layout(set = 0, binding = 15) uniform texture2D best_fit_normal_texture;
+ 
++layout(set = 0, binding = 16) uniform texture2D dfg;
++
+ /* Set 1: Render Pass (changes per render pass) */
+ 
+ layout(set = 1, binding = 0, std140) uniform SceneDataBlock {
+@@ -458,6 +460,12 @@ vec4 normal_roughness_compatibility(vec4 p_normal_roughness) {
+ 	return vec4(normalize(p_normal_roughness.xyz * 2.0 - 1.0) * 0.5 + 0.5, roughness);
+ }
+ 
++#ifdef LIGHT_SHEEN_USED
++vec3 prefiltered_dfg(float lod, float NoV) {
++	return textureLod(sampler2D(dfg, SAMPLER_LINEAR_CLAMP), vec2(NoV, 1.0 - lod), 0.0).rgb;
++}
++#endif // LIGHT_SHEEN_USED
++
+ /* Set 2 Skeleton & Instancing (can change per item) */
+ 
+ layout(set = 2, binding = 0, std430) restrict readonly buffer Transforms {
+diff --git a/servers/rendering/renderer_rd/shaders/forward_mobile/scene_forward_mobile.glsl b/servers/rendering/renderer_rd/shaders/forward_mobile/scene_forward_mobile.glsl
+index dfcc285..c7d74bc 100644
+--- a/servers/rendering/renderer_rd/shaders/forward_mobile/scene_forward_mobile.glsl
++++ b/servers/rendering/renderer_rd/shaders/forward_mobile/scene_forward_mobile.glsl
+@@ -869,6 +869,9 @@ void main() {
+ 	float roughness = 1.0;
+ 	float rim = 0.0;
+ 	float rim_tint = 0.0;
++	float sheen = 0.0;
++	float sheen_roughness = 0.0;
++	vec3 sheen_color = vec3(1.0);
+ 	float clearcoat = 0.0;
+ 	float clearcoat_roughness = 0.0;
+ 	float anisotropy = 0.0;
+diff --git a/servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl b/servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl
+index 48d6852..34be2d1 100644
+--- a/servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl
++++ b/servers/rendering/renderer_rd/shaders/scene_forward_lights_inc.glsl
+@@ -52,6 +52,19 @@ vec3 F0(float metallic, float specular, vec3 albedo) {
+ 	return mix(vec3(dielectric), albedo, vec3(metallic));
+ }
+ 
++float D_Charlie(float roughness, float NdotH) {
++	// Estevez and Kulla 2017, "Production Friendly Microfacet Sheen BRDF"
++	float invAlpha = 1.0 / roughness;
++	float cos2h = NdotH * NdotH;
++	float sin2h = 1.0 - cos2h;
++	return (2.0 + invAlpha) * pow(sin2h, invAlpha * 0.5) / (2.0 * M_PI);
++}
++
++float V_Neubelt(float NdotV, float NdotL) {
++	// Neubelt and Pettineo 2013, "Crafting a Next-gen Material Pipeline for The Order: 1886"
++	return 1.0 / (4.0 * (NdotL + NdotV - NdotL * NdotV));
++}
++
+ void light_compute(vec3 N, vec3 L, vec3 V, float A, vec3 light_color, bool is_directional, float attenuation, vec3 f0, uint orms, float specular_amount, vec3 albedo, inout float alpha, vec2 screen_uv,
+ #ifdef LIGHT_BACKLIGHT_USED
+ 		vec3 backlight,
+@@ -65,6 +78,9 @@ void light_compute(vec3 N, vec3 L, vec3 V, float A, vec3 light_color, bool is_di
+ #ifdef LIGHT_RIM_USED
+ 		float rim, float rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++		float sheen, float sheen_roughness, vec3 sheen_color, float s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 		float clearcoat, float clearcoat_roughness, vec3 vertex_normal,
+ #endif
+@@ -136,7 +152,7 @@ void light_compute(vec3 N, vec3 L, vec3 V, float A, vec3 light_color, bool is_di
+ 	const float EPSILON = 1e-6f;
+ 	if (is_directional || attenuation > EPSILON) {
+ 		float cNdotL = max(NdotL, 0.0);
+-#if defined(DIFFUSE_BURLEY) || defined(SPECULAR_SCHLICK_GGX) || defined(LIGHT_CLEARCOAT_USED)
++#if defined(DIFFUSE_BURLEY) || defined(SPECULAR_SCHLICK_GGX) || defined(LIGHT_CLEARCOAT_USED) || defined(LIGHT_SHEEN_USED)
+ 		vec3 H = normalize(V + L);
+ #endif
+ #if defined(DIFFUSE_BURLEY) || defined(SPECULAR_SCHLICK_GGX) || defined(LIGHT_CLEARCOAT_USED)
+@@ -160,6 +176,15 @@ void light_compute(vec3 N, vec3 L, vec3 V, float A, vec3 light_color, bool is_di
+ 		// but to do so we need to rearrange this entire function
+ #endif // LIGHT_CLEARCOAT_USED
+ 
++#if defined(LIGHT_SHEEN_USED)
++		float alpha_sheen = sheen_roughness * sheen_roughness;
++		float Dc = D_Charlie(alpha_sheen, clamp(A + dot(N, H), 0.0, 1.0));
++		float Vn = V_Neubelt(cNdotV, cNdotL);
++		vec3 sheen_specular_brdf_NL = Dc * Vn * sheen_color * sheen * cNdotL;
++
++		specular_light += sheen_specular_brdf_NL * light_color * attenuation * specular_amount;
++#endif // LIGHT_SHEEN_USED
++
+ 		if (metallic < 1.0) {
+ 			float diffuse_brdf_NL; // BRDF times N.L for calculating diffuse radiance
+ 
+@@ -183,7 +208,11 @@ void light_compute(vec3 N, vec3 L, vec3 V, float A, vec3 light_color, bool is_di
+ 			diffuse_brdf_NL = cNdotL * (1.0 / M_PI);
+ #endif
+ 
++#if defined(LIGHT_SHEEN_USED)
++			diffuse_light += light_color * diffuse_brdf_NL * attenuation * s_attenuation;
++#else
+ 			diffuse_light += light_color * diffuse_brdf_NL * attenuation;
++#endif
+ 
+ #if defined(LIGHT_BACKLIGHT_USED)
+ 			diffuse_light += light_color * (vec3(1.0 / M_PI) - diffuse_brdf_NL) * backlight * attenuation;
+@@ -231,6 +260,9 @@ void light_compute(vec3 N, vec3 L, vec3 V, float A, vec3 light_color, bool is_di
+ 			float f90 = clamp(dot(f0, vec3(50.0 * 0.33)), metallic, 1.0);
+ 			vec3 F = f0 + (f90 - f0) * cLdotH5;
+ 			vec3 specular_brdf_NL = cNdotL * D * F * G;
++#if defined(LIGHT_SHEEN_USED)
++			specular_brdf_NL *= s_attenuation;
++#endif
+ 			specular_light += specular_brdf_NL * light_color * attenuation * specular_amount;
+ #endif
+ 		}
+@@ -417,6 +449,9 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 v
+ #ifdef LIGHT_RIM_USED
+ 		float rim, float rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++		float sheen, float sheen_roughness, vec3 sheen_color, float s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 		float clearcoat, float clearcoat_roughness, vec3 vertex_normal,
+ #endif
+@@ -680,6 +715,9 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 v
+ #ifdef LIGHT_RIM_USED
+ 			rim * omni_attenuation, rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++			sheen, sheen_roughness, sheen_color, s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 			clearcoat, clearcoat_roughness, vertex_normal,
+ #endif
+@@ -714,6 +752,9 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 v
+ #ifdef LIGHT_RIM_USED
+ 		float rim, float rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++		float sheen, float sheen_roughness, vec3 sheen_color, float s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 		float clearcoat, float clearcoat_roughness, vec3 vertex_normal,
+ #endif
+@@ -884,6 +925,9 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 v
+ #ifdef LIGHT_RIM_USED
+ 			rim * spot_attenuation, rim_tint,
+ #endif
++#ifdef LIGHT_SHEEN_USED
++			sheen, sheen_roughness, sheen_color, s_attenuation,
++#endif
+ #ifdef LIGHT_CLEARCOAT_USED
+ 			clearcoat, clearcoat_roughness, vertex_normal,
+ #endif
+@@ -893,7 +937,11 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 v
+ 			diffuse_light, specular_light);
+ }
+ 
+-void reflection_process(uint ref_index, vec3 vertex, vec3 ref_vec, vec3 normal, float roughness, vec3 ambient_light, vec3 specular_light, inout vec4 ambient_accum, inout vec4 reflection_accum) {
++void reflection_process(uint ref_index, vec3 vertex, vec3 ref_vec, vec3 normal, float roughness, vec3 ambient_light, vec3 specular_light,
++#ifdef LIGHT_SHEEN_USED
++		vec3 s_ref_vec, float s_roughness, inout vec4 s_reflection_accum,
++#endif
++		inout vec4 ambient_accum, inout vec4 reflection_accum) {
+ 	vec3 box_extents = reflections.data[ref_index].box_extents;
+ 	vec3 local_pos = (reflections.data[ref_index].local_matrix * vec4(vertex, 1.0)).xyz;
+ 
+@@ -941,6 +989,37 @@ void reflection_process(uint ref_index, vec3 vertex, vec3 ref_vec, vec3 normal,
+ 		reflection_accum += reflection;
+ 	}
+ 
++#ifdef LIGHT_SHEEN_USED
++	if (reflections.data[ref_index].intensity > 0.0 && s_reflection_accum.a < 1.0) { // compute sheen reflection
++		vec3 local_s_ref_vec = (reflections.data[ref_index].local_matrix * vec4(s_ref_vec, 0.0)).xyz;
++
++		if (reflections.data[ref_index].box_project) { //box project
++
++			vec3 nrdir = normalize(local_s_ref_vec);
++			vec3 rbmax = (box_extents - local_pos) / nrdir;
++			vec3 rbmin = (-box_extents - local_pos) / nrdir;
++
++			vec3 rbminmax = mix(rbmin, rbmax, greaterThan(nrdir, vec3(0.0, 0.0, 0.0)));
++
++			float fa = min(min(rbminmax.x, rbminmax.y), rbminmax.z);
++			vec3 posonbox = local_pos + nrdir * fa;
++			local_s_ref_vec = posonbox - reflections.data[ref_index].box_offset;
++		}
++
++		vec4 s_reflection;
++		float s_reflection_blend = max(0.0, blend - s_reflection_accum.a);
++
++		s_reflection.rgb = textureLod(samplerCubeArray(reflection_atlas, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec4(local_s_ref_vec, reflections.data[ref_index].index), sqrt(s_roughness) * MAX_ROUGHNESS_LOD).rgb * sc_luminance_multiplier();
++		s_reflection.rgb *= reflections.data[ref_index].exposure_normalization;
++		s_reflection.a = s_reflection_blend;
++
++		s_reflection.rgb *= reflections.data[ref_index].intensity;
++		s_reflection.rgb *= s_reflection.a;
++
++		s_reflection_accum += s_reflection;
++	}
++#endif // LIGHT_SHEEN_USED
++
+ 	if (ambient_accum.a >= 1.0) {
+ 		return;
+ 	}
+diff --git a/servers/rendering/shader_types.cpp b/servers/rendering/shader_types.cpp
+index 32fc3ff..adf8362 100644
+--- a/servers/rendering/shader_types.cpp
++++ b/servers/rendering/shader_types.cpp
+@@ -131,6 +131,9 @@ ShaderTypes::ShaderTypes() {
+ 	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["ROUGHNESS"] = ShaderLanguage::TYPE_FLOAT;
+ 	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["RIM"] = ShaderLanguage::TYPE_FLOAT;
+ 	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["RIM_TINT"] = ShaderLanguage::TYPE_FLOAT;
++	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["SHEEN"] = ShaderLanguage::TYPE_FLOAT;
++	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["SHEEN_ROUGHNESS"] = ShaderLanguage::TYPE_FLOAT;
++	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["SHEEN_COLOR"] = ShaderLanguage::TYPE_VEC3;
+ 	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["CLEARCOAT"] = ShaderLanguage::TYPE_FLOAT;
+ 	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["CLEARCOAT_ROUGHNESS"] = ShaderLanguage::TYPE_FLOAT;
+ 	shader_modes[RS::SHADER_SPATIAL].functions["fragment"].built_ins["ANISOTROPY"] = ShaderLanguage::TYPE_FLOAT;

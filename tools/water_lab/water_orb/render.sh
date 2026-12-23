@@ -8,7 +8,7 @@ set -euo pipefail
 MODE="$1"; OUT="$2"; shift 2
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PROJ="$(cd "$HERE/../../.." && pwd)"
-GODOT="${GODOT:-/d/godot_4.4.1_custom/godot/bin/godot.windows.editor.x86_64.console.exe}"
+GODOT="${GODOT:-/d/godot_4.4.1_cloth/godot/bin/godot.windows.editor.x86_64.console.exe}"
 FFMPEG="${FFMPEG:-C:/Users/Quan Washington/AppData/Local/Programs/Python/Python312/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe}"
 rm -rf "$OUT"; mkdir -p "$OUT"
 start=$(date +%s)
