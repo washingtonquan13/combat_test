@@ -76,8 +76,19 @@ for b in core:
     elif any(k in n for k in ('Thumb', 'Index', 'Middle', 'Ring', 'Little')):
         base = B[S + 'Hand'] @ tpose(S + 'Hand').T @ t
         B[b] = swing(base[:, 1], aim(b)) @ base
-    else:                                # trunk, head, shoulders, feet: stand as the T-pose stands
+    else:                                # trunk, head, feet: stand as the T-pose stands
         B[b] = t
+# The bodies were sculpted leaning back a little, and clips turn a body from its rest: taken as it was made, every clip leaned
+# back by as much.  So the trunk is stood up to the line from hips to neck of a motion-capture skeleton at rest (Motifect's),
+# and carries the collarbones with it.  Neck and head keep their own turn, so the face stays level.
+UPRIGHT = -1.72                          # degrees the neck stands forward of the hips there; ours were 5 back (man), 4 (woman)
+line = H['Neck'] - H['Hips']
+LEAN = np.radians(UPRIGHT) - np.arctan2(line[2], line[1])
+stand = np.array([[1, 0, 0], [0, np.cos(LEAN), -np.sin(LEAN)], [0, np.sin(LEAN), np.cos(LEAN)]])
+print('trunk stood up by %.1f degrees' % np.degrees(LEAN))
+for b in ('Hips', 'Spine', 'Chest', 'UpperChest', 'LeftShoulder', 'RightShoulder'):
+    t = tpose(b)
+    B[b] = B[b] @ t.T @ stand.T @ t
 rest = {}
 for b in core:
     p = rig.parent[b]

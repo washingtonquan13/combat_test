@@ -2,9 +2,8 @@ extends SceneTree
 
 # Lands the Mixamo clips (tools/locomotion/takes/mixamo.glb, made by
 # tools/locomotion/mixamo_retarget.py) in the humanoid locomotion set: the
-# idle (Motifect's idle_neutral since 2026-11-18, from
-# tools/locomotion/takes/motifect.glb, made by the same script with
-# MOTIFECT=1), walk, run, turns in place, walk start and the walk
+# idle (Mixamo's Standing Idle finished on the Vitruvian body by
+# make_idle.gd, since 2026-12-23), walk, run, turns in place, walk start and the walk
 # and run stops in assets/locomotion_animations.tres and
 # data/locomotion/humanoid.tres. The stops replace author_gait.gd's (whose
 # clips are taken out of the library); the run start, jog and turning loops
@@ -13,7 +12,7 @@ extends SceneTree
 # It also lands sneaking's crouch (LocomotionSet.sneak, its own set with an
 # idle and a walk only) from tools/locomotion/takes/mixamo_crouch.glb (the
 # same script with CROUCH=1), as crouch_idle and crouch_walk. The reviewed
-# takes are picked by letter: CROUCH_IDLE=a|b, CROUCH_WALK=a|b|c (a unset).
+# takes are picked by letter: CROUCH_IDLE=a|b, CROUCH_WALK=a|b|c (unset: b and a, the ones chosen).
 #
 #   godot --headless --path . -s res://tools/locomotion/land_mixamo.gd
 #
@@ -55,8 +54,9 @@ extends SceneTree
 const ClipScript := preload("res://systems/unit_system/locomotion_clip.gd")
 
 const TAKES := "res://tools/locomotion/takes/mixamo.glb"
-## The idle's take: Motifect's idle_neutral, on the same skeleton.
-const IDLE_TAKES := "res://tools/locomotion/takes/motifect.glb"
+const MakeIdle := preload("res://tools/locomotion/make_idle.gd")
+## The body the idle is finished on.
+const IDLE_BODY := "res://assets/characters/vitruvian/m1/body.scn"
 ## mixamo_retarget.py with CROUCH=1: the crouch takes for sneaking.
 const CROUCH_TAKES := "res://tools/locomotion/takes/mixamo_crouch.glb"
 const SetScript := preload("res://systems/unit_system/locomotion_set.gd")
@@ -118,14 +118,16 @@ func _land() -> void:
 	var library: AnimationLibrary = load(LIBRARY_PATH)
 	var set: Resource = load(SET_PATH)
 	print("\nLOOPS")
-	var idle_takes: Node3D = (load(IDLE_TAKES) as PackedScene).instantiate()
-	root.add_child(idle_takes)
-	_use(idle_takes)
-	if not _same_rest(hero):
-		quit(1)
-		return
-	set.idle = _bake(library, "idle", "idle")
-	_use(takes)
+	var body: Node = (load(IDLE_BODY) as PackedScene).instantiate()
+	root.add_child(body)
+	var take: Animation = _player.get_animation("idle")
+	var made: Animation = MakeIdle.new().make(body.find_children("*", "Skeleton3D", true, false)[0], take)
+	body.free()
+	var to: String = take.track_get_path(0).get_concatenated_names()
+	for t in made.get_track_count():
+		made.track_set_path(t, NodePath("%s:%s" % [to, made.track_get_path(t).get_concatenated_subnames()]))
+	_player.get_animation_library("").add_animation("idle_made", made)
+	set.idle = _bake(library, "idle", "idle", "idle_made")
 	set.walk = _bake(library, "walk", "straight")
 	set.run = _bake(library, "run", "straight")
 	print("\nTURNS")
@@ -158,7 +160,7 @@ func _land() -> void:
 		return
 	# Which of the reviewed takes are the crouch's (CROUCH_IDLE, CROUCH_WALK: a, b, c).
 	var sneak: Resource = SetScript.new()
-	sneak.idle = _bake(library, "crouch_idle", "idle", _pick("CROUCH_IDLE", "crouch_idle_"))
+	sneak.idle = _bake(library, "crouch_idle", "idle", _pick("CROUCH_IDLE", "crouch_idle_", "b"))
 	sneak.walk = _bake(library, "crouch_walk", "straight", _pick("CROUCH_WALK", "crouch_walk_"))
 	set.sneak = sneak
 
@@ -304,10 +306,10 @@ func _xf(p: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, p.y), Vector3(p.x, 0.0, p.z))
 
 
-## The take named stem + the letter in environment variable `env` (a when unset).
-func _pick(env: String, stem: String) -> String:
+## The take named stem + the letter in environment variable `env` (the chosen one when unset).
+func _pick(env: String, stem: String, chosen: String = "a") -> String:
 	var letter: String = OS.get_environment(env).strip_edges().to_lower()
-	return stem + (letter if letter != "" else "a")
+	return stem + (letter if letter != "" else chosen)
 
 
 ## Take `take` (`name` unless given) baked in place over its roots, into the
