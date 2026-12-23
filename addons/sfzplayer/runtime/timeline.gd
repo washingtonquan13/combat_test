@@ -41,8 +41,10 @@ const REPORT_LEFT := 3
 const REPORT_ENDED := 4
 const REPORT_STARVED := 5
 
-# Timeline slots per instrument.
-const SLOTS := 8
+# Timeline slots per instrument: timeline.h's TIMELINE_SLOTS, the most an op can
+# name. The conductor takes the lowest free one, and the native side makes a
+# slot the first time it is used, so what is not used costs nothing.
+const SLOTS := 256
 
 # A drum key is a one-shot: its note off is a formality that frees the voice,
 # so it trails the hit rather than the grid.
