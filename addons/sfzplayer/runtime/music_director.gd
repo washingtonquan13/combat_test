@@ -216,7 +216,13 @@ func last_handoff() -> Dictionary:
 # at it. Mid-transition both pieces take it, each on its own boundary. A
 # landing the players do not know is an error: the level is not taken, here
 # or by any player, and it returns -1.
+#
+# "next" leaves what is playing as it is: the level is for the piece it goes
+# to next, which starts at it. Returns 0.
 func set_intensity(level: int, at: String = "bar") -> float:
+	if at == "next":
+		_intensity = maxi(level, 0)
+		return 0.0
 	if not SfzScorePlayer.LANDINGS.has(at):
 		push_error("MusicDirector: no landing called '%s' (%s)" % [at,
 			", ".join(SfzScorePlayer.LANDINGS)])
@@ -243,7 +249,7 @@ func set_mood(name: String) -> float:
 	if to.is_empty() or not is_playing():
 		return -1.0
 	var from := table.mood(area, mood())
-	if to["level"] == _intensity:
+	if to["level"] == _players[_front].intensity:
 		return 0.0
 	if not to.has("into") or from.get("tune") == to.get("tune"):
 		return set_intensity(int(to["level"]), "beat")
@@ -254,7 +260,9 @@ func set_mood(name: String) -> float:
 
 # The mood the piece is in, or on its way to; "" when the area has none.
 func mood() -> String:
-	return table.mood_at(area, _intensity) if table != null else ""
+	if table == null or not is_playing():
+		return ""
+	return table.mood_at(area, _players[_front].intensity)
 
 
 # Lands a hit - "strike", "wound", whatever the area's hits map calls them -

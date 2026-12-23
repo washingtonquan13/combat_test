@@ -64,6 +64,7 @@ func _follow_a_fight() -> void:
 	CombatManager.end_combat(&"player", fight)
 	# Foes left standing here would start another.
 	free_spawned()
+	check("and goes out as it was", Music.mood() == "losing", Music.mood())
 	await _until(func() -> bool: return Music.area == "goblin_quarry.exploration" and not Music.is_busy())
 	check("the end of the fight hands back to exploration",
 		Music.area == "goblin_quarry.exploration", Music.area)

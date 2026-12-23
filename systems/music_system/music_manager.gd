@@ -572,9 +572,10 @@ func _go(music: String, urgent: bool = false, preload_next: String = "") -> void
 		return
 	# Intensity belongs to the piece it was raised in: a fight's music starts
 	# at its own 0, and so does the exploration music the fight ends back in.
-	# The same piece asked for again keeps it.
+	# The same piece asked for again keeps it, and the one being left goes out
+	# as it was: a fight just won still sounds won.
 	if Music.area != music:
-		Music.set_intensity(0)
+		Music.set_intensity(0, "next")
 	if not await Music.go_to(music, urgent):
 		return
 	if preload_next == "" or not Music.table.has_area(preload_next):
