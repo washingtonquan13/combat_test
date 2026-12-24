@@ -19,6 +19,8 @@ const WEIGHT := 9.8
 var springs: SpringBoneSimulator3D
 ## The body's skeleton. The hair hangs on a small one of its own, on the head.
 var body: Skeleton3D
+## 1 for loose hair, less for heavy twists.
+var catches := 1.0
 
 var _noise := FastNoiseLite.new()
 var _still := true
@@ -61,7 +63,7 @@ func blow(wind: Vector3, time: float) -> void:
 	_still = false
 	# The springs reckon in the hair's own space, which turns with the head.
 	var turned := springs.get_skeleton().global_basis.orthonormalized().inverse()
-	var push := turned * wind / speed * minf(MOST, CATCH * speed * speed)
+	var push := turned * wind / speed * minf(MOST, CATCH * speed * speed) * catches
 	for i in springs.setting_count:
 		var stiff := 1.0 + PER_STIFFNESS * maxf(0.0, springs.get_stiffness(i) - 0.25)
 		# Air tumbles past each lock, faster in a stronger wind.

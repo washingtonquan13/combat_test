@@ -42,11 +42,14 @@ const BRAID_RADIUS := 0.0059
 ## Everything a hairstyle's files may say. Any other word stops the bake, because one passed over in silence shows only as
 ## hair of the wrong colour. "hair" and "tint" are two names for the colour of the loose hair, a plain picture colour.
 const HAIR_KEYS := ["brows", "brows_light", "lashes", "lashes_light", "shade", "hair", "tint", "hair_look"]
-const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius"]
+const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius", "wind"]
 ## Metres from the camera at which a hairstyle with a hair_far.glb changes to it, and how far past that line before it
 ## changes back. At 1080 lines and a 50 degree lens a head is then about 60 lines high.
 const HAIR_FAR := 5.0
 const HAIR_FAR_MARGIN := 0.5
+## A part starts out hidden and shows only once it is a margin inside its range. So the near hair's range runs past the
+## change and the far hair's starts before it: on somebody who first appears near the change, one of them always shows.
+const HAIR_FAR_OVERLAP := HAIR_FAR_MARGIN
 ## The fine hairs at the hairline do not leave at once: they fade out from this far before their distance to this far past it.
 const BABY_HAIR_FADES := 1.5
 ## Stays at every distance: without it the skin shines through between the parting and the twists, a brown patch from afar.
@@ -197,6 +200,7 @@ func _bake() -> bool:
 	behaviour.eye_left = eyes.Left
 	behaviour.eye_right = eyes.Right
 	behaviour.hair_swing = springs
+	behaviour.hair_catches = _json(_staged("hair_swing.json")).get("wind", 1.0)
 	behaviour.slots = slots
 	_sheaths(bones)
 	_own(body, body)
@@ -559,11 +563,11 @@ func _hair(head: Node3D) -> SpringBoneSimulator3D:
 		for part in near:
 			if part.name == HAIR_STAYS:
 				continue
-			part.visibility_range_end = HAIR_FAR
+			part.visibility_range_end = HAIR_FAR + HAIR_FAR_OVERLAP
 			part.visibility_range_end_margin = HAIR_FAR_MARGIN
 		for part in _dress(light):
 			part.name = "Far" + part.name
-			part.visibility_range_begin = HAIR_FAR
+			part.visibility_range_begin = HAIR_FAR - HAIR_FAR_OVERLAP
 			part.visibility_range_begin_margin = HAIR_FAR_MARGIN
 			var onto: Node = from
 			if part.skin:

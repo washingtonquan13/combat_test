@@ -13,9 +13,11 @@ const BLAST_REACH := 2.5
 const BLAST_SECONDS := 0.55
 ## Speed at which a blast's front crosses the air.
 const BLAST_FRONT := 14.0
+## A blast this fast leaves nothing of the area's wind.
+const BLAST_OVER := 6.0
 ## Speed of the hot air rising right over a fire, and how far beside the
 ## fire and above the ground it is still felt.
-const FIRE_RISE := 7.0
+const FIRE_RISE := 12.0
 const FIRE_REACH := 1.5
 const FIRE_HEIGHT := 4.0
 
@@ -33,6 +35,7 @@ static func now() -> float:
 static func at(world: World3D, place: Vector3) -> Vector3:
 	var time := now()
 	var wind := Vector3.ZERO
+	var blown := Vector3.ZERO
 	for zone in _zones:
 		if zone.get_world_3d() == world:
 			wind += zone.blows(place, time)
@@ -41,8 +44,9 @@ static func at(world: World3D, place: Vector3) -> Vector3:
 		if time > one.over:
 			_blasts.remove_at(i)
 		elif one.world == world.get_instance_id():
-			wind += _push(one, place, time)
-	return wind
+			blown += _push(one, place, time)
+	# A blast shoves the area's own air aside while it passes.
+	return wind * maxf(0.0, 1.0 - blown.length() / BLAST_OVER) + blown
 
 
 ## Air thrown outward from centre, by an explosion of this radius. speed is

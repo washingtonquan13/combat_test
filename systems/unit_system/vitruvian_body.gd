@@ -22,6 +22,8 @@ const STEP := 0.002
 @export var eye_right: MeshInstance3D
 ## The hair's own springs, if the hair moves.
 @export var hair_swing: SpringBoneSimulator3D
+## How well the wind moves the hair: 1 for loose hair, less for heavy twists.
+@export var hair_catches := 1.0
 ## The bit each garment slot has in an outfit's number, from reports/body_lab/clothes/seams.json.
 @export var slots: Dictionary = {}
 
@@ -48,6 +50,7 @@ func _ready() -> void:
 		var wind: Node = load(HAIR_WIND).new()
 		wind.springs = hair_swing
 		wind.body = get_skeleton()
+		wind.catches = hair_catches
 		add_child(wind)
 	for slot: String in slots:
 		worn |= int(slots[slot])
