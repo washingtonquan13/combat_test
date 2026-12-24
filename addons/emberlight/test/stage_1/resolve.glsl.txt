@@ -1,0 +1,21 @@
+// Every pixel from its four nearest probes, leaving out probes on another surface.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D probe_light;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D dst;
+layout(push_constant) uniform PC { float spacing; int n; vec2 pad; } pc;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, F.size))) return;
+	float z = texelFetch(z_tex, p, 0).r; if (z == 0.0) { imageStore(dst, p, vec4(0)); return; }
+	vec3 pos = unproject_v((vec2(p) + 0.5) / vec2(F.size), z); vec3 n = texelFetch(normal_tex, p, 0).xyz; vec3 nv = mat3(F.view) * n;
+	vec2 g = (vec2(p) + 0.5) / pc.spacing - 0.5; ivec2 b = ivec2(floor(g)); vec2 f = g - vec2(b); ivec2 m = textureSize(probe_light, 0) - 1;
+	vec3 sum = vec3(0); float ws = 0.0; float cell = pc.spacing * F.px * z;
+	for (int k = 0; k < 4; k++) {
+		ivec2 o = ivec2(k & 1, k >> 1); ivec2 q = clamp(b + o, ivec2(0), m); vec4 l = texelFetch(probe_light, q, 0); if (l.a == 0.0) continue;
+		ivec2 qp = min(ivec2((vec2(q) + 0.5) * pc.spacing), F.size - 1);
+		float off = abs(dot(unproject_v((vec2(qp) + 0.5) / vec2(F.size), l.a) - pos, nv)) / cell; vec3 qn = texelFetch(normal_tex, qp, 0).xyz;
+		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+		w = (w + 1e-3) * (exp(-off * off * 4.0) * pow(max(dot(qn, n), 0.0), 8.0) + 1e-5 / (1.0 + off));
+		sum += w * l.rgb; ws += w;
+	}
+	imageStore(dst, p, vec4(ws > 0.0 ? sum / ws : vec3(0), 1.0));
+}

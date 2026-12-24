@@ -1,0 +1,589 @@
+shader ffx_brixelizer_cascade_ops_build_tree_aabb_pass 16
+b rw_cascade_aabbtree 40 ssbo
+b rw_cascade_brick_map 41 ssbo
+b rw_bctx_bricks_aabb 42 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+b cbBrixelizerBuildInfo 101 ubo
+shader ffx_brixelizer_cascade_ops_clear_brick_storage_pass 0
+b rw_scratch_bricks_storage 40 ssbo
+b rw_scratch_bricks_storage_offsets 41 ssbo
+b rw_scratch_bricks_clear_list 42 ssbo
+shader ffx_brixelizer_cascade_ops_clear_build_counters_pass 0
+b rw_scratch_counters 40 ssbo
+b rw_scratch_index_swap 41 ssbo
+b rw_scratch_bricks_storage 42 ssbo
+b rw_indirect_args_1 43 ssbo
+b rw_scratch_cr1_references 44 ssbo
+shader ffx_brixelizer_cascade_ops_clear_job_counter_pass 0
+b rw_scratch_job_counters 40 ssbo
+b cbBrixelizerBuildInfo 100 ubo
+shader ffx_brixelizer_cascade_ops_clear_ref_counters_pass 0
+b rw_scratch_voxel_allocation_fail_counter 40 ssbo
+b rw_scratch_cr1_ref_counters 41 ssbo
+shader ffx_brixelizer_cascade_ops_coarse_culling_pass 16
+b r_job_buffer 0 ssbo
+b r_job_index_buffer 1 ssbo
+b rw_cascade_brick_map 40 ssbo
+b rw_scratch_job_counters 41 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+b cbBrixelizerBuildInfo 101 ubo
+shader ffx_brixelizer_cascade_ops_compact_references_pass 0
+b rw_scratch_counters 40 ssbo
+b rw_scratch_cr1_references 41 ssbo
+b rw_scratch_cr1_compacted_references 42 ssbo
+b rw_scratch_cr1_ref_counters 43 ssbo
+b rw_scratch_cr1_ref_counter_scan 44 ssbo
+b rw_scratch_cr1_ref_global_scan 45 ssbo
+b rw_scratch_cr1_stamp_scan 46 ssbo
+b rw_scratch_cr1_stamp_global_scan 47 ssbo
+shader ffx_brixelizer_cascade_ops_compress_brick_pass 16
+b rw_cascade_brick_map 40 ssbo
+b rw_scratch_bricks_storage 41 ssbo
+b rw_scratch_bricks_storage_offsets 42 ssbo
+b rw_scratch_bricks_compression_list 43 ssbo
+b rw_bctx_bricks_voxel_map 44 ssbo
+b rw_bctx_bricks_aabb 45 ssbo
+b rw_sdf_atlas 46 image
+b cbBrixelizerCascadeInfo 100 ubo
+shader ffx_brixelizer_cascade_ops_emit_sdf_pass 16
+b rw_cascade_brick_map 40 ssbo
+b rw_scratch_index_swap 41 ssbo
+b rw_scratch_bricks_storage 42 ssbo
+b rw_scratch_bricks_storage_offsets 43 ssbo
+b rw_scratch_cr1_compacted_references 44 ssbo
+b rw_scratch_cr1_ref_counters 45 ssbo
+b rw_scratch_cr1_ref_counter_scan 46 ssbo
+b rw_scratch_cr1_ref_global_scan 47 ssbo
+b rw_scratch_cr1_stamp_scan 48 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+shader ffx_brixelizer_cascade_ops_free_cascade_pass 16
+b rw_cascade_brick_map 40 ssbo
+b rw_bctx_bricks_voxel_map 41 ssbo
+shader ffx_brixelizer_cascade_ops_initialize_cascade_pass 16
+b rw_cascade_brick_map 40 ssbo
+shader ffx_brixelizer_cascade_ops_invalidate_job_areas_pass 16
+b r_job_buffer 0 ssbo
+b r_job_index_buffer 1 ssbo
+b rw_cascade_brick_map 40 ssbo
+b rw_bctx_bricks_voxel_map 41 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+b cbBrixelizerBuildInfo 101 ubo
+shader ffx_brixelizer_cascade_ops_mark_cascade_uninitialized_pass 16
+b rw_cascade_brick_map 40 ssbo
+shader ffx_brixelizer_cascade_ops_reset_cascade_pass 16
+b rw_cascade_brick_map 40 ssbo
+b rw_bctx_bricks_voxel_map 41 ssbo
+shader ffx_brixelizer_cascade_ops_scan_jobs_pass 0
+b r_job_buffer 0 ssbo
+b r_instance_info_buffer 1 ssbo
+b rw_scratch_counters 40 ssbo
+b rw_scratch_job_counters 41 ssbo
+b rw_scratch_job_counters_scan 42 ssbo
+b rw_scratch_job_global_counters_scan 43 ssbo
+b rw_indirect_args_1 44 ssbo
+b cbBrixelizerBuildInfo 100 ubo
+shader ffx_brixelizer_cascade_ops_scan_references_pass 16
+b rw_cascade_brick_map 40 ssbo
+b rw_scratch_counters 41 ssbo
+b rw_scratch_voxel_allocation_fail_counter 42 ssbo
+b rw_scratch_bricks_storage_offsets 43 ssbo
+b rw_bctx_counters 44 ssbo
+b rw_scratch_bricks_compression_list 45 ssbo
+b rw_scratch_bricks_clear_list 46 ssbo
+b rw_scratch_cr1_ref_counters 47 ssbo
+b rw_scratch_cr1_ref_counter_scan 48 ssbo
+b rw_scratch_cr1_ref_global_scan 49 ssbo
+b rw_scratch_cr1_stamp_scan 50 ssbo
+b rw_scratch_cr1_stamp_global_scan 51 ssbo
+b rw_indirect_args_1 52 ssbo
+b rw_bctx_bricks_voxel_map 53 ssbo
+b rw_bctx_bricks_free_list 54 ssbo
+b cbBrixelizerBuildInfo 100 ubo
+b cbBrixelizerCascadeInfo 101 ubo
+shader ffx_brixelizer_cascade_ops_scroll_cascade_pass 16
+b rw_cascade_brick_map 40 ssbo
+b rw_bctx_bricks_voxel_map 41 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+shader ffx_brixelizer_cascade_ops_voxelize_pass 16
+b r_job_buffer 0 ssbo
+b r_instance_info_buffer 1 ssbo
+b r_instance_transform_buffer 2 ssbo
+b rw_scratch_counters 40 ssbo
+b rw_scratch_index_swap 41 ssbo
+b rw_scratch_voxel_allocation_fail_counter 42 ssbo
+b rw_scratch_job_counters 43 ssbo
+b rw_scratch_job_counters_scan 44 ssbo
+b rw_scratch_job_global_counters_scan 45 ssbo
+b rw_scratch_cr1_references 46 ssbo
+b rw_scratch_cr1_ref_counters 47 ssbo
+b rw_cascade_brick_map 48 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+b cbBrixelizerBuildInfo 101 ubo
+b r_vertex_buffers 110 ssbo
+shader ffx_brixelizer_context_ops_clear_brick_pass 0
+b rw_bctx_bricks_clear_list 40 ssbo
+b rw_sdf_atlas 41 image
+shader ffx_brixelizer_context_ops_clear_counters_pass 0
+b rw_bctx_counters 40 ssbo
+shader ffx_brixelizer_context_ops_collect_clear_bricks_pass 0
+b rw_bctx_bricks_voxel_map 40 ssbo
+b rw_bctx_bricks_free_list 41 ssbo
+b rw_bctx_bricks_clear_list 42 ssbo
+b rw_bctx_bricks_eikonal_counters 43 ssbo
+b rw_bctx_counters 44 ssbo
+b cbBrixelizerBuildInfo 100 ubo
+b cbBrixelizerContextInfo 101 ubo
+shader ffx_brixelizer_context_ops_collect_dirty_bricks_pass 0
+b rw_bctx_bricks_voxel_map 40 ssbo
+b rw_bctx_bricks_eikonal_list 41 ssbo
+b rw_bctx_bricks_eikonal_counters 42 ssbo
+b rw_bctx_counters 43 ssbo
+shader ffx_brixelizer_context_ops_eikonal_pass 0
+b rw_bctx_bricks_voxel_map 40 ssbo
+b rw_bctx_bricks_eikonal_list 41 ssbo
+b rw_sdf_atlas 42 image
+shader ffx_brixelizer_context_ops_merge_bricks_pass 0
+b rw_bctx_bricks_merge_list 40 ssbo
+b rw_bctx_counters 41 ssbo
+b rw_sdf_atlas 42 image
+shader ffx_brixelizer_context_ops_merge_cascades_pass 0
+b rw_bctx_bricks_merge_list 40 ssbo
+b rw_bctx_counters 41 ssbo
+b rw_bctx_bricks_aabb 42 ssbo
+b rw_cascade_brick_maps 43 ssbo
+b cbBrixelizerBuildInfo 100 ubo
+shader ffx_brixelizer_context_ops_prepare_clear_bricks_pass 0
+b rw_indirect_args_1 40 ssbo
+b rw_bctx_counters 41 ssbo
+shader ffx_brixelizer_context_ops_prepare_eikonal_args_pass 0
+b rw_indirect_args_1 40 ssbo
+b rw_bctx_counters 41 ssbo
+shader ffx_brixelizer_context_ops_prepare_merge_bricks_args_pass 0
+b rw_indirect_args_1 40 ssbo
+b rw_bctx_counters 41 ssbo
+shader ffx_brixelizer_debug_draw_aabb_tree 16
+b rw_bctx_counters 40 ssbo
+b rw_debug_aabbs 41 ssbo
+b rw_cascade_aabbtree 42 ssbo
+b cbBrixelizerCascadeInfo 100 ubo
+b cbBrixelizerDebugInfo 101 ubo
+shader ffx_brixelizer_debug_draw_instance_aabbs 0
+b r_instance_info_buffer 0 ssbo
+b r_debug_instance_id 1 ssbo
+b rw_bctx_counters 40 ssbo
+b rw_debug_aabbs 41 ssbo
+b cbBrixelizerDebugInfo 100 ubo
+shader ffx_brixelizer_debug_visualization_pass 0
+b r_sdf_atlas 0 texture
+b rw_bctx_bricks_voxel_map 40 ssbo
+b rw_bctx_bricks_aabb 41 ssbo
+b rw_debug_output 42 image
+b rw_bctx_counters 43 ssbo
+b rw_debug_aabbs 44 ssbo
+b rw_cascade_brick_maps 45 ssbo
+b rw_cascade_aabbtrees 46 ssbo
+b g_wrap_linear_sampler 90 sampler
+b cbBrixelizerContextInfo 100 ubo
+b cbBrixelizerDebugInfo 101 ubo
+shader ffx_brixelizergi_blur_x 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_sdfgi_r_specular_target 2 texture
+b g_sdfgi_r_static_gitarget 3 texture
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_blur_x_nospec 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_sdfgi_r_specular_target 2 texture
+b g_sdfgi_r_static_gitarget 3 texture
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_blur_y 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_sdfgi_r_specular_target 2 texture
+b g_sdfgi_r_static_gitarget 3 texture
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_blur_y_nospec 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_sdfgi_r_specular_target 2 texture
+b g_sdfgi_r_static_gitarget 3 texture
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_clear_cache 0
+b r_bctx_bricks_clear_list 0 ssbo
+b g_rw_bctx_radiance_cache 40 image
+b g_bctx_bricks_sh 41 ssbo
+b g_bctx_bricks_sh_state 42 ssbo
+b g_bctx_bricks_direct_sh 43 ssbo
+shader ffx_brixelizergi_clear_cache_nospec 0
+b r_bctx_bricks_clear_list 0 ssbo
+b g_rw_bctx_radiance_cache 40 image
+b g_bctx_bricks_sh 41 ssbo
+b g_bctx_bricks_sh_state 42 ssbo
+b g_bctx_bricks_direct_sh 43 ssbo
+shader ffx_brixelizergi_debug_visualization 0
+b g_bctx_radiance_cache 0 texture
+b g_depth 1 texture
+b g_normal 2 texture
+b r_cascade_brick_maps 3 ssbo
+b g_rw_debug_visualization 40 image
+b g_bctx_bricks_sh 41 ssbo
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_debug_visualization_nospec 0
+b g_bctx_radiance_cache 0 texture
+b g_depth 1 texture
+b g_normal 2 texture
+b r_cascade_brick_maps 3 ssbo
+b g_rw_debug_visualization 40 image
+b g_bctx_bricks_sh 41 ssbo
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_downsample 0
+b g_src_depth 0 texture
+b g_src_history_depth 1 texture
+b g_src_normal 2 texture
+b g_src_history_normal 3 texture
+b g_src_roughness 4 texture
+b g_src_motion_vectors 5 texture
+b g_src_prev_lit_output 6 texture
+b g_downsampled_depth 40 image
+b g_downsampled_history_depth 41 image
+b g_downsampled_normal 42 image
+b g_downsampled_history_normal 43 image
+b g_downsampled_roughness 44 image
+b g_downsampled_motion_vectors 45 image
+b g_downsampled_prev_lit_output 46 image
+b g_clamp_nearest_sampler 91 sampler
+b g_scaling_constants 101 ubo
+shader ffx_brixelizergi_downsample_nospec 0
+b g_src_depth 0 texture
+b g_src_history_depth 1 texture
+b g_src_normal 2 texture
+b g_src_history_normal 3 texture
+b g_src_roughness 4 texture
+b g_src_motion_vectors 5 texture
+b g_src_prev_lit_output 6 texture
+b g_downsampled_depth 40 image
+b g_downsampled_history_depth 41 image
+b g_downsampled_normal 42 image
+b g_downsampled_history_normal 43 image
+b g_downsampled_roughness 44 image
+b g_downsampled_motion_vectors 45 image
+b g_downsampled_prev_lit_output 46 image
+b g_clamp_nearest_sampler 91 sampler
+b g_scaling_constants 101 ubo
+shader ffx_brixelizergi_emit_irradiance_cache 0
+b r_cascade_brick_maps 0 ssbo
+b g_sdfgi_rw_temp_probe_info 40 ssbo
+b g_sdfgi_rw_temp_probe_sh_buffer 41 ssbo
+b g_bctx_bricks_sh 42 ssbo
+b g_bctx_bricks_sh_state 43 ssbo
+b g_sdfgi_rw_static_probe_sh_buffer 44 ssbo
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_emit_irradiance_cache_nospec 0
+b r_cascade_brick_maps 0 ssbo
+b g_sdfgi_rw_temp_probe_info 40 ssbo
+b g_sdfgi_rw_temp_probe_sh_buffer 41 ssbo
+b g_bctx_bricks_sh 42 ssbo
+b g_bctx_bricks_sh_state 43 ssbo
+b g_sdfgi_rw_static_probe_sh_buffer 44 ssbo
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_emit_primary_ray_radiance 0
+b g_prev_lit_output 0 texture
+b g_depth 1 texture
+b g_normal 2 texture
+b g_motion_vectors 3 texture
+b g_r_disocclusion_mask 4 texture
+b r_cascade_brick_maps 5 ssbo
+b g_rw_bctx_radiance_cache 40 image
+b g_bctx_bricks_direct_sh 41 ssbo
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_emit_primary_ray_radiance_nospec 0
+b g_prev_lit_output 0 texture
+b g_depth 1 texture
+b g_normal 2 texture
+b g_motion_vectors 3 texture
+b g_r_disocclusion_mask 4 texture
+b r_cascade_brick_maps 5 ssbo
+b g_rw_bctx_radiance_cache 40 image
+b g_bctx_bricks_direct_sh 41 ssbo
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_fill_screen_probes 0
+b g_environment_map 1 texture
+b g_blue_noise 3 texture
+b r_sdf_atlas 4 texture
+b r_bctx_bricks_aabb 5 ssbo
+b r_bctx_bricks_voxel_map 6 ssbo
+b g_sdfgi_r_static_screen_probes 7 texture
+b r_cascade_aabbtrees 8 ssbo
+b r_cascade_brick_maps 32 ssbo
+b g_sdfgi_rw_static_screen_probes 40 image
+b g_sdfgi_rw_static_screen_probes_stat 41 image
+b g_sdfgi_rw_temp_spawn_mask 42 image
+b g_sdfgi_rw_temp_rand_seed 43 image
+b g_sdfgi_rw_static_probe_info 44 ssbo
+b g_sdfgi_rw_temp_probe_info 45 ssbo
+b g_bctx_bricks_direct_sh 48 ssbo
+b g_wrap_linear_sampler 92 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_fill_screen_probes_nospec 0
+b g_environment_map 1 texture
+b g_blue_noise 3 texture
+b r_sdf_atlas 4 texture
+b r_bctx_bricks_aabb 5 ssbo
+b r_bctx_bricks_voxel_map 6 ssbo
+b g_sdfgi_r_static_screen_probes 7 texture
+b r_cascade_aabbtrees 8 ssbo
+b r_cascade_brick_maps 32 ssbo
+b g_sdfgi_rw_static_screen_probes 40 image
+b g_sdfgi_rw_static_screen_probes_stat 41 image
+b g_sdfgi_rw_temp_spawn_mask 42 image
+b g_sdfgi_rw_temp_rand_seed 43 image
+b g_sdfgi_rw_static_probe_info 44 ssbo
+b g_sdfgi_rw_temp_probe_info 45 ssbo
+b g_bctx_bricks_direct_sh 48 ssbo
+b g_wrap_linear_sampler 92 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_generate_disocclusion_mask 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_history_depth 2 texture
+b g_history_normal 3 texture
+b g_motion_vectors 4 texture
+b g_rw_disocclusion_mask 40 image
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_generate_disocclusion_mask_nospec 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_history_depth 2 texture
+b g_history_normal 3 texture
+b g_motion_vectors 4 texture
+b g_rw_disocclusion_mask 40 image
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_interpolate_screen_probes 0
+b g_depth 1 texture
+b g_normal 2 texture
+b g_roughness 3 texture
+b g_sdfgi_r_specular_target 5 texture
+b g_sdfgi_r_static_gitarget 6 texture
+b r_cascade_brick_maps 7 ssbo
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_debug_target 41 image
+b g_sdfgi_rw_specular_target 42 image
+b g_sdfgi_rw_static_probe_sh_buffer 43 ssbo
+b g_sdfgi_rw_temp_probe_info 44 ssbo
+b g_bctx_bricks_sh 45 ssbo
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_interpolate_screen_probes_nospec 0
+b g_depth 1 texture
+b g_normal 2 texture
+b g_sdfgi_r_static_gitarget 6 texture
+b r_cascade_brick_maps 7 ssbo
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_debug_target 41 image
+b g_sdfgi_rw_specular_target 42 image
+b g_sdfgi_rw_static_probe_sh_buffer 43 ssbo
+b g_sdfgi_rw_temp_probe_info 44 ssbo
+b g_bctx_bricks_sh 45 ssbo
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_prepare_clear_cache 0
+b r_bctx_counters 0 ssbo
+b g_sdfgi_rw_ray_swap_indirect_args 40 ssbo
+shader ffx_brixelizergi_prepare_clear_cache_nospec 0
+b r_bctx_counters 0 ssbo
+b g_sdfgi_rw_ray_swap_indirect_args 40 ssbo
+shader ffx_brixelizergi_project_screen_probes 0
+b g_blue_noise 0 texture
+b g_sdfgi_r_static_screen_probes 1 texture
+b g_sdfgi_rw_temp_probe_info 41 ssbo
+b g_sdfgi_rw_temp_probe_sh_buffer 42 ssbo
+b g_sdfgi_rw_static_screen_probes_stat 43 image
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_project_screen_probes_nospec 0
+b g_blue_noise 0 texture
+b g_sdfgi_r_static_screen_probes 1 texture
+b g_sdfgi_rw_temp_probe_info 41 ssbo
+b g_sdfgi_rw_temp_probe_sh_buffer 42 ssbo
+b g_sdfgi_rw_static_screen_probes_stat 43 image
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_propagate_sh 0
+b r_cascade_brick_maps 0 ssbo
+b g_bctx_bricks_sh 40 ssbo
+b g_bctx_bricks_sh_state 41 ssbo
+b g_pass_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_propagate_sh_nospec 0
+b r_cascade_brick_maps 0 ssbo
+b g_bctx_bricks_sh 40 ssbo
+b g_bctx_bricks_sh_state 41 ssbo
+b g_pass_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_reproject_gi 0
+b g_sdfgi_r_static_gitarget 0 texture
+b g_sdfgi_r_specular_target 1 texture
+b g_depth 2 texture
+b g_motion_vectors 3 texture
+b g_r_disocclusion_mask 4 texture
+b g_sdfgi_rw_static_gitarget 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_reproject_gi_nospec 0
+b g_sdfgi_r_static_gitarget 0 texture
+b g_depth 2 texture
+b g_motion_vectors 3 texture
+b g_r_disocclusion_mask 4 texture
+b g_sdfgi_rw_static_gitarget 40 image
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_reproject_screen_probes 0
+b g_depth 0 texture
+b g_sdfgi_r_static_screen_probes 1 texture
+b g_motion_vectors 2 texture
+b g_sdfgi_rw_static_screen_probes 40 image
+b g_sdfgi_rw_static_screen_probes_stat 41 image
+b g_sdfgi_rw_temp_spawn_mask 42 image
+b g_sdfgi_rw_static_probe_info 43 ssbo
+b g_sdfgi_rw_static_probe_sh_buffer 44 ssbo
+b g_sdfgi_rw_temp_probe_info 45 ssbo
+b g_sdfgi_rw_temp_probe_sh_buffer 46 ssbo
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_reproject_screen_probes_nospec 0
+b g_depth 0 texture
+b g_sdfgi_r_static_screen_probes 1 texture
+b g_motion_vectors 2 texture
+b g_sdfgi_rw_static_screen_probes 40 image
+b g_sdfgi_rw_static_screen_probes_stat 41 image
+b g_sdfgi_rw_temp_spawn_mask 42 image
+b g_sdfgi_rw_static_probe_info 43 ssbo
+b g_sdfgi_rw_static_probe_sh_buffer 44 ssbo
+b g_sdfgi_rw_temp_probe_info 45 ssbo
+b g_sdfgi_rw_temp_probe_sh_buffer 46 ssbo
+b g_sdfgi_constants 100 ubo
+shader ffx_brixelizergi_spawn_screen_probes 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_sdfgi_rw_temp_rand_seed 40 image
+b g_sdfgi_rw_temp_probe_info 41 ssbo
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_spawn_screen_probes_nospec 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_sdfgi_rw_temp_rand_seed 40 image
+b g_sdfgi_rw_temp_probe_info 41 ssbo
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_specular_pre_trace 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_roughness 2 texture
+b g_blue_noise 3 texture
+b r_sdf_atlas 4 texture
+b r_bctx_bricks_aabb 5 ssbo
+b r_cascade_aabbtrees 6 ssbo
+b r_cascade_brick_maps 30 ssbo
+b g_sdfgi_rw_temp_specular_pretrace_target 40 image
+b g_wrap_linear_sampler 92 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_specular_pre_trace_nospec 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_roughness 2 texture
+b g_blue_noise 3 texture
+b r_sdf_atlas 4 texture
+b r_bctx_bricks_aabb 5 ssbo
+b r_cascade_aabbtrees 6 ssbo
+b r_cascade_brick_maps 30 ssbo
+b g_sdfgi_rw_temp_specular_pretrace_target 40 image
+b g_wrap_linear_sampler 92 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_specular_trace 0
+b g_bctx_radiance_cache 0 texture
+b g_depth 1 texture
+b g_normal 2 texture
+b g_roughness 3 texture
+b g_blue_noise 4 texture
+b r_sdf_atlas 6 texture
+b r_bctx_bricks_aabb 7 ssbo
+b r_bctx_bricks_voxel_map 8 ssbo
+b g_sdfgi_rw_temp_specular_pretrace_target 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_clamp_nearest_sampler 91 sampler
+b g_wrap_linear_sampler 92 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_specular_trace_nospec 0
+b g_bctx_radiance_cache 0 texture
+b g_depth 1 texture
+b g_normal 2 texture
+b g_roughness 3 texture
+b g_blue_noise 4 texture
+b r_sdf_atlas 6 texture
+b r_bctx_bricks_aabb 7 ssbo
+b r_bctx_bricks_voxel_map 8 ssbo
+b g_sdfgi_rw_temp_specular_pretrace_target 40 image
+b g_sdfgi_rw_specular_target 41 image
+b g_clamp_nearest_sampler 91 sampler
+b g_wrap_linear_sampler 92 sampler
+b g_sdfgi_constants 100 ubo
+b g_bx_context_info 101 ubo
+shader ffx_brixelizergi_upsample 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_src_depth 2 texture
+b g_src_normal 3 texture
+b g_downsampled_diffuse_gi 4 texture
+b g_downsampled_specular_gi 5 texture
+b g_upsampled_diffuse_gi 40 image
+b g_upsampled_specular_gi 41 image
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+b g_scaling_constants 101 ubo
+shader ffx_brixelizergi_upsample_nospec 0
+b g_depth 0 texture
+b g_normal 1 texture
+b g_src_depth 2 texture
+b g_src_normal 3 texture
+b g_downsampled_diffuse_gi 4 texture
+b g_downsampled_specular_gi 5 texture
+b g_upsampled_diffuse_gi 40 image
+b g_upsampled_specular_gi 41 image
+b g_clamp_nearest_sampler 91 sampler
+b g_sdfgi_constants 100 ubo
+b g_scaling_constants 101 ubo
+shader copy_color 0
+b src 0 texture
+b dst 40 image
+shader prepare 0
+b src_depth 0 texture
+b src_normal_roughness 1 texture
+b dst_depth 40 image
+b dst_normal 41 image
+b dst_motion 42 image
+b u 100 ubo

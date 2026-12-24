@@ -1,0 +1,27 @@
+// Godot's depth, normals and last picture -> what SSSR expects: world normal + roughness, camera movement, last picture moved to this camera.
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_in;
+layout(set = 0, binding = 1) uniform texture2D normal_in;
+layout(set = 0, binding = 2) uniform texture2D last_picture;
+layout(set = 0, binding = 3) uniform sampler lin;
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D material_out;
+layout(set = 0, binding = 5, rg16f) uniform writeonly image2D motion_out;
+layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D color_out;
+layout(set = 0, binding = 7) uniform texture2D last_motion;
+layout(set = 0, binding = 8, std140) uniform U { mat4 inv_vp; mat4 prev_vp; mat4 inv_view; vec4 opt; } u; // opt.x: rough override (-1 none), opt.y: use last frame's motion
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy), size = imageSize(material_out); if (any(greaterThanEqual(p, size))) return;
+	float z = texelFetch(depth_in, p, 0).r; vec4 nr = texelFetch(normal_in, p, 0);
+	vec3 n = z <= 0.0 ? vec3(0, 0, 1) : normalize(mat3(u.inv_view) * (nr.xyz * 2.0 - 1.0 + vec3(0, 0, 1e-6)));
+	float r = min((nr.w > 0.5 ? 1.0 - nr.w : nr.w) * (255.0 / 127.0), 1.0); // above 0.5 Godot marks things as moving
+	if (u.opt.x >= 0.0) r = u.opt.x;
+	imageStore(material_out, p, vec4(n, r));
+	vec2 uv = (vec2(p) + 0.5) / vec2(size); vec4 w = u.inv_vp * vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
+	vec4 c = u.prev_vp * w; vec2 q = c.xy / c.w * vec2(0.5, -0.5) + 0.5;
+	if (u.opt.y > 0.5 && z > 0.0) { vec2 m = texelFetch(last_motion, p, 0).xy; if (all(lessThan(abs(m), vec2(1.0)))) q = uv + m; }
+	imageStore(motion_out, p, vec4(q - uv, 0, 0));
+	vec3 l = textureLod(sampler2D(last_picture, lin), q, 0.0).rgb;
+	imageStore(color_out, p, vec4(l, 1.0));
+}

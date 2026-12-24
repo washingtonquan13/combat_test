@@ -1,0 +1,17 @@
+// Rays the picture has no answer for go through the map. cascade.glsl.txt lists them and has already put in what they get if they meet nothing.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D dst;
+layout(set = 0, binding = 2, std430) buffer L { uint l_args[3]; uint l_count; uvec2 l_ray[]; };
+layout(set = 0, binding = 3, std430) readonly buffer M { uint m_args[3]; uint m_count; uvec2 m_ray[]; };
+layout(push_constant) uniform PC { ivec2 probes; ivec2 next_probes; int n; int level; int last; int fan; float spacing; float t0; float t1; float overlap; } pc;
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= m_count) return;
+	uvec2 e = m_ray[i]; ivec2 p = ivec2(e.x & 0xffffu, e.x >> 16); vec2 sb = unpackHalf2x16(e.y);
+	ivec2 px = min(ivec2((vec2(p / pc.n) + 0.5) * pc.spacing), F.size - 1); float z = texelFetch(z_tex, px, 0).r;
+	vec3 pos = to_world(unproject_v((vec2(px) + 0.5) / vec2(F.size), z)), nrm = texelFetch(normal_tex, px, 0).xyz; float unit = F.px * z;
+	vec3 mean = vec3(0);
+	for (int c = 0; c < 4; c++) { vec4 d = oct_dir((vec2((p % pc.n) * 2 + ivec2(c & 1, c >> 1)) + 0.5) / float(pc.n) - 1.0); mean += d.xyz * (d.w * max(dot(d.xyz, nrm), 0.0)); }
+	vec4 r = map_interval(pos + nrm * unit * 1.5, nrm, normalize(mean), pc.t0 * unit, (pc.t1 + pc.overlap * pc.spacing) * unit, pc.last == 1, sb.y);
+	if (r.a == 0.0) imageStore(dst, p, r);
+	else if (sb.x > 0.0) { uint at = atomicAdd(l_count, 1u); if (at % uint(64 / pc.fan) == 0u) atomicAdd(l_args[0], 1u); l_ray[at] = uvec2(e.x, floatBitsToUint(sb.x)); }
+}

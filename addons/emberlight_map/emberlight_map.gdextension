@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "emberlight_map_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+
+windows.debug.x86_64 = "res://addons/emberlight_map/bin/emberlight_map.dll"
+windows.release.x86_64 = "res://addons/emberlight_map/bin/emberlight_map.dll"

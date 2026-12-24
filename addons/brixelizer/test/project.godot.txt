@@ -1,0 +1,19 @@
+config_version=5
+
+[application]
+config/name="Brixelizer test room"
+run/main_scene="res://room/room.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+
+[display]
+window/vsync/vsync_mode=0
+window/size/borderless=true
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[rendering]
+rendering_device/driver.windows="vulkan"
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/atlas_size=4096

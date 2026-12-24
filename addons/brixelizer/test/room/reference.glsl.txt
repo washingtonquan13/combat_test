@@ -1,0 +1,63 @@
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_tex;
+layout(set = 0, binding = 1) uniform texture2D normal_tex;
+layout(set = 0, binding = 2, rgba32f) uniform image2D accum;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D result;
+struct Prim { vec4 r0, r1, r2; vec4 half_type; vec4 albedo; };
+layout(set = 0, binding = 4, std430) readonly buffer P { Prim prims[]; };
+layout(set = 0, binding = 5, std140) uniform U { mat4 inv_vp; vec4 bx, by, bz; vec4 lamp; vec4 lamp_color; vec4 sun_dir; } u;
+layout(push_constant) uniform PC { vec4 sun_color; int samples; int count; int p0, p1; } pc;
+uint seed;
+float rnd() { seed = seed * 747796405u + 2891336453u; uint w = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u; return float((w >> 22u) ^ w) / 4294967296.0; }
+vec3 lp(Prim p, vec3 v, float w) { vec4 q = vec4(v, w); return vec3(dot(p.r0, q), dot(p.r1, q), dot(p.r2, q)); }
+float sph(vec3 o, vec3 d, vec3 c, float r) { vec3 q = o - c; float b = dot(q, d), k = dot(q, q) - r * r, h = b * b - k; if (h < 0.0) return -1.0; float t = -b - sqrt(h); return t; }
+// Nearest hit; transforms are rigid, so distances are kept.
+float hit(vec3 ro, vec3 rd, float tmax, out int id, out vec3 n) {
+	id = -1; float best = tmax;
+	for (int i = 0; i < pc.count; i++) {
+		Prim p = prims[i]; vec3 o = lp(p, ro, 1.0), d = lp(p, rd, 0.0); vec3 h = p.half_type.xyz; float t = -1.0; vec3 ln = vec3(0, 1, 0);
+		if (p.half_type.w < 0.5) {
+			vec3 inv = 1.0 / mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9))); vec3 a = -o * inv, k = abs(inv) * h; vec3 t0 = a - k, t1 = a + k;
+			float tn = max(max(t0.x, t0.y), t0.z), tf = min(min(t1.x, t1.y), t1.z);
+			if (tn <= tf && tn > 0.0) { t = tn; ln = -sign(d) * step(t0.yzx, t0.xyz) * step(t0.zxy, t0.xyz); }
+		} else if (p.half_type.w < 1.5) { t = sph(o, d, vec3(0), h.x); ln = (o + d * t) / h.x; }
+		else {
+			float a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), c = dot(o.xz, o.xz) - h.x * h.x, q = b * b - a * c;
+			if (q >= 0.0 && a > 1e-9) { float tt = (-b - sqrt(q)) / a; float y = o.y + d.y * tt; if (tt > 0.0 && abs(y) <= h.y) { t = tt; ln = vec3(o.x + d.x * tt, 0, o.z + d.z * tt) / h.x; } }
+			for (int s = -1; s <= 1; s += 2) { vec3 cc = vec3(0, h.y * float(s), 0); float tt = sph(o, d, cc, h.x); if (tt > 0.0 && (t < 0.0 || tt < t)) { vec3 q2 = o + d * tt; if (q2.y * float(s) >= h.y) { t = tt; ln = (q2 - cc) / h.x; } } }
+		}
+		if (t > 1e-5 && t < best) { best = t; id = i; n = ln.x * p.r0.xyz + ln.y * p.r1.xyz + ln.z * p.r2.xyz; }
+	}
+	return best;
+}
+vec3 sky(vec3 d) { return (d.y > 0.0 ? mix(vec3(0.75, 0.82, 0.9), vec3(0.25, 0.42, 0.75), sqrt(d.y)) : vec3(0.3, 0.28, 0.25)) * u.lamp_color.w; }
+vec3 direct(vec3 p, vec3 n) {
+	vec3 c = vec3(0); int id; vec3 nn;
+	vec3 l = u.lamp.xyz - p; float d = length(l); l /= d; float nl = dot(n, l);
+	if (nl > 0.0 && d < u.lamp.w && u.lamp_color.x > 0.0) { hit(p, l, d, id, nn); if (id < 0) { float x = d / u.lamp.w; x *= x; x *= x; x = max(1.0 - x, 0.0); c += u.lamp_color.rgb * nl * x * x / max(d * d, 1e-4); } }
+	nl = dot(n, u.sun_dir.xyz);
+	if (nl > 0.0 && pc.sun_color.x > 0.0) { hit(p, u.sun_dir.xyz, 100.0, id, nn); if (id < 0) c += pc.sun_color.rgb * nl; }
+	return c;
+}
+vec3 cosdir(vec3 n) { float z = rnd() * 2.0 - 1.0, a = rnd() * 6.2831853; vec3 s = vec3(sqrt(max(1.0 - z * z, 0.0)) * vec2(cos(a), sin(a)), z); return normalize(n + s * 0.9999); }
+void main() {
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy); ivec2 size = imageSize(accum);
+	if (any(greaterThanEqual(px, size))) return;
+	float z = texelFetch(depth_tex, px, 0).r;
+	if (z <= 0.0) { imageStore(result, px, vec4(0)); return; }
+	seed = uint(px.x) * 1973u + uint(px.y) * 9277u + uint(pc.samples) * 26699u + 1u; rnd(); rnd();
+	vec2 uv = (vec2(px) + 0.5) / vec2(size);
+	vec4 w = u.inv_vp * vec4(uv * 2.0 - 1.0, z, 1.0);
+	vec3 p = w.xyz / w.w; vec3 vn = normalize(texelFetch(normal_tex, px, 0).xyz * 2.0 - 1.0);
+	vec3 n = normalize(u.bx.xyz * vn.x + u.by.xyz * vn.y + u.bz.xyz * vn.z);
+	vec3 sum = vec3(0), thr = vec3(1); p += n * 1e-3;
+	for (int b = 0; b < 8; b++) {
+		vec3 d = cosdir(n); int id; vec3 hn; float t = hit(p, d, 200.0, id, hn);
+		if (id < 0) { sum += thr * sky(d); break; }
+		p += d * t + hn * 1e-3; n = hn; thr *= prims[id].albedo.rgb; sum += thr * direct(p, n);
+	}
+	vec4 a = pc.samples == 0 ? vec4(0) : imageLoad(accum, px);
+	a += vec4(sum, 1.0); imageStore(accum, px, a); imageStore(result, px, vec4(a.rgb / a.w, 1.0));
+}

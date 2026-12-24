@@ -1,0 +1,15 @@
+// Reflection for the materials; alpha = how much of it to use (0 above the roughness limit: Godot's own sky, probe or SDFGI reflection stays).
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D result_in;
+layout(set = 0, binding = 1) uniform texture2D rough_in;
+layout(set = 0, binding = 2, rgba16f) uniform image2D output_out;
+layout(push_constant) uniform PC { float limit; float fade; float accumulate; float pad; } pc;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, imageSize(output_out)))) return;
+	vec3 c = texelFetch(result_in, p, 0).rgb; float a = texelFetch(rough_in, p, 0).r;
+	if (any(isnan(c)) || any(isinf(c))) c = vec3(0);
+	if (pc.accumulate > 0.0) c = mix(c, imageLoad(output_out, p).rgb, pc.accumulate); // test only: plain average over frames
+	imageStore(output_out, p, vec4(c, a >= pc.limit ? 0.0 : 1.0 - smoothstep(pc.fade * pc.limit, pc.limit, a)));
+}

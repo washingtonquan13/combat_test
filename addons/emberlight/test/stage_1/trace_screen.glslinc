@@ -1,0 +1,57 @@
+// The one place that knows how the scene is traced. A second source (a distance field, say) needs only this:
+//   trace_interval(origin, dir, t0, t1, last, footprint) -> rgb: light picked up between t0 and t1, a: 1 if the ray is still free
+// rgb is radiance; "last" means nothing follows, so the ray must end somewhere (sky or unknown).
+vec3 unknown_light() { return F.fill > 0.5 ? textureLod(sampler2D(lit_tex, lin), vec2(0.5), 20.0).rgb * F.lit_valid : vec3(0.0); }
+vec3 lit_at(vec3 p, float lod, out bool ok) {
+	vec4 c = F.prev_vp * vec4(p, 1.0); vec2 uv = c.xy / c.w * 0.5 + 0.5;
+	ok = c.w > 0.0 && all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)));
+	return textureLod(sampler2D(lit_tex, lin), uv, lod).rgb * F.lit_valid;
+}
+vec4 trace_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float footprint_px) {
+	vec3 o = to_view(origin); vec3 d = mat3(F.view) * dir;
+	float near = F.proj_z.z; bool lost = false;
+	if (-(o.z + d.z * t0) < near) return vec4(unknown_light(), 0.0);
+	if (-(o.z + d.z * t1) < near) { t1 = (-near - o.z) / d.z; lost = true; }
+	vec3 a = project_uvz(o + d * t0), b = project_uvz(o + d * t1);
+	vec2 duv = b.xy - a.xy;
+	if (any(lessThan(a.xy, vec2(0.0))) || any(greaterThan(a.xy, vec2(1.0)))) return vec4(unknown_light(), 0.0);
+	// Cut at the edge of the screen
+	vec2 edge = mix(a.xy, 1.0 - a.xy, greaterThan(duv, vec2(0.0))) / max(abs(duv), vec2(1e-9));
+	float s_end = min(edge.x, edge.y); if (s_end < 1.0) lost = true; else s_end = 1.0;
+	vec2 dpx = abs(duv) * s_end * vec2(F.size); float len = max(dpx.x, dpx.y);
+	float n = clamp(ceil(len / max(footprint_px * F.stride_scale, 1.0)), 1.0, F.max_steps * (last ? 2.0 : 1.0));
+	int mip = clamp(int(log2(max(len / n, 1.0))) - 1, 0, 4); ivec2 msize = max(F.size >> mip, ivec2(1));
+	float lod = max(log2(max(footprint_px, 1.0)) - 1.0, 0.0);
+	float iza = 1.0 / a.z, izb = 1.0 / b.z; float prev_diff = -1.0, prev_s = 0.0, prev_z = a.z; bool at_sky = false;
+	for (float i = 0.0; i <= n; i += 1.0) {
+		float s = s_end * i / n; vec2 uv = a.xy + duv * s; float z = 1.0 / mix(iza, izb, s);
+		float zs = texelFetch(z_tex, clamp(ivec2(uv * vec2(msize)), ivec2(0), msize - 1), mip).r;
+		at_sky = zs == 0.0;
+		float diff = at_sky ? -1e3 : z - zs;
+		float bias = 0.002 * z; bool crossed = i > 0.0 && prev_diff <= bias && diff > bias;
+		if (crossed || (diff > bias && diff < F.thickness)) {
+			// Between the last step and this one the ray went from in front of the picture to behind it: find the place.
+			vec2 huv = uv; float hz = zs;
+			if (crossed) {
+				float lo = prev_s, hi = s;
+				for (int k = 0; k < 6; k++) {
+					float m = 0.5 * (lo + hi); vec2 muv = a.xy + duv * m; float mz = 1.0 / mix(iza, izb, m);
+					float ms = texelFetch(z_tex, clamp(ivec2(muv * vec2(F.size)), ivec2(0), F.size - 1), 0).r;
+					if (ms > 0.0 && mz - ms > bias) hi = m; else lo = m;
+				}
+				huv = a.xy + duv * hi; hz = texelFetch(z_tex, clamp(ivec2(huv * vec2(F.size)), ivec2(0), F.size - 1), 0).r;
+				float rz = 1.0 / mix(iza, izb, hi), ry = 1.0 / mix(iza, izb, lo);
+				// Still far behind there: it passed behind the edge of something and goes on.
+				if (hz == 0.0 || rz - hz > F.thickness + abs(rz - ry)) { prev_diff = diff; prev_s = s; prev_z = z; continue; }
+			}
+			ivec2 hp = clamp(ivec2(huv * vec2(F.size)), ivec2(0), F.size - 1);
+			vec3 hn = texelFetch(normal_tex, hp, 0).xyz;
+			if (dot(hn, dir) > 0.05) return vec4(unknown_light(), 0.0); // reached from behind: that side was not on the picture
+			bool ok; vec3 c = lit_at(to_world(unproject_v(huv, hz)), lod, ok);
+			return vec4(ok ? c : unknown_light(), 0.0);
+		}
+		prev_diff = diff; prev_s = s; prev_z = z;
+	}
+	if (lost || last) return vec4(at_sky ? textureLod(samplerCube(sky_tex, lin), dir, 0.0).rgb : unknown_light(), 0.0);
+	return vec4(0.0, 0.0, 0.0, 1.0);
+}

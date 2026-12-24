@@ -1,0 +1,2 @@
+cd D:/BrowserDownloads/sssr_godot_1224/out/work # labels.png: transparent 1920x1080 picture with the four names
+"/c/Program Files/Krita (x64)/bin/ffmpeg.exe" -y -loglevel error -threads 4 -framerate 30 -i m_ssr_%04d.jpg -framerate 30 -i m_sky_%04d.jpg -framerate 30 -i m_room_%04d.jpg -framerate 30 -i m_ref_%04d.jpg -i labels.png -filter_complex "[0]scale=960:540[a];[1]scale=960:540[b];[2]scale=960:540[c];[3]scale=960:540[d];[a][b]hstack[x];[c][d]hstack[y];[x][y]vstack[z];[z][4]overlay" -c:v libopenh264 -b:v 5M -pix_fmt yuv420p ../moving.mp4 && ls -la ../moving.mp4

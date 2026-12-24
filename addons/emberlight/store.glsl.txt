@@ -1,0 +1,26 @@
+// The store: light arriving at a sparse grid of points in the world, worked out anew from the map each time, never averaged over time.
+// Every hit adds what the store held one round earlier, so bounces build up without end, one more each round.
+layout(local_size_x = 64) in; // one group per point, one ray per direction
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D dst;
+layout(set = 0, binding = 1, rg16f) uniform writeonly image2D dst_dist;
+layout(push_constant) uniform PC { int level; int part; int parts; int pad; } pc;
+shared bool s_go; shared vec3 s_light[64]; shared float s_dist[64]; shared vec4 s_dir[64];
+vec4 dir_of(uint i) { return oct_dir((vec2(i & 7u, i >> 3) + 0.5) / 4.0 - 1.0); }
+void main() {
+	uint i = gl_LocalInvocationIndex; int id = int(gl_WorkGroupID.x) * pc.parts + pc.part; ivec3 q = ivec3(id % STORE_N.x, (id / STORE_N.x) % STORE_N.y, id / (STORE_N.x * STORE_N.y));
+	if (q.z >= STORE_N.z) return;
+	// Points no ray has asked for in the last 30 frames (outside the walls, say) are only renewed now and then.
+	if (i == 0u) { uint now = uint(S.count.w); s_go = now - m_seen[(1u << 20) + uint(pc.level * 2048 + id)] < 30u || ((now / uint(pc.parts) + gl_WorkGroupID.x) & (pc.parts > 1 ? 3u : 15u)) == 0u; }
+	barrier(); if (!s_go) return;
+	float sp = S.store[pc.level].w; vec3 o = S.store[pc.level].xyz + vec3(q) * sp; s_dir[i] = dir_of(i); vec3 d = s_dir[i].xyz; float t; vec3 n; vec3 c;
+	if (map_march(o, d, 0.0, 1e4, true, t, n)) c = map_shade(o + d * t, n); else { c = map_sky(d); t = 1e4; }
+	s_light[i] = c; s_dist[i] = min(t, sp * 2.0);
+	barrier();
+	vec4 e = vec4(0); vec3 m = vec3(0);
+	for (uint j = 0u; j < 64u; j++) {
+		vec4 k = s_dir[j]; float x = max(dot(k.xyz, d), 0.0); e += vec4(s_light[j], 1.0) * (x * k.w);
+		float w = x * x; w *= w; w *= w; w *= w; w *= w * k.w; /* x^32 */ m += vec3(s_dist[j], s_dist[j] * s_dist[j], 1.0) * w;
+	}
+	ivec2 p = ivec2(q.x + q.z * STORE_N.x, q.y + pc.level * STORE_N.y) * 8 + ivec2(i & 7u, i >> 3);
+	imageStore(dst, p, vec4(e.rgb / e.a, 1.0)); imageStore(dst_dist, p, vec4(m.xy / m.z, 0, 0));
+}

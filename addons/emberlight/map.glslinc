@@ -1,0 +1,192 @@
+// Off-screen source "Brixelizer map": rays through AMD's distance fields, hits lit at once by the known lamps and the sun.
+// map_march() follows FfxBrixelizerTraverseRaw and FfxBrixelizerGetBrixelGrad from AMD FidelityFX Brixelizer,
+// Copyright (C) 2024 Advanced Micro Devices, Inc., MIT licence (LICENSE_AMD_FidelityFX.txt in addons/emberlight_map).
+// Nothing of Brixelizer GI is used: no radiance cache, no screen probes, no denoiser.
+layout(set = 2, binding = 0) uniform texture3D m_atlas;
+layout(set = 2, binding = 1) uniform sampler m_lin;
+layout(set = 2, binding = 2, std430) readonly buffer MA { uint m_brick_box[]; };
+layout(set = 2, binding = 3, std430) readonly buffer MB { uint m_brick[]; };
+layout(set = 2, binding = 4, std430) readonly buffer MT { uint m_tree[]; };
+layout(set = 2, binding = 5, std140) uniform MI { vec4 grid[8]; uvec4 clip[8]; vec4 color_min[8]; } I; // grid: corner, cell size
+layout(set = 2, binding = 6) uniform texture3D m_color;
+const int MOVING_MAX = 160;
+struct Lamp { vec4 pos_range; vec4 color_decay; };
+struct Moving { vec4 r0, r1, r2, extent, color; };
+layout(set = 2, binding = 7, std140) uniform MS { ivec4 count; vec4 sun_dir; vec4 sun_color; vec4 store[2]; Lamp lamp[16]; Moving moving[MOVING_MAX]; } S; // count: map cascades, lamps, moving things, frame; sun_dir.w: 1 = feedback on
+layout(set = 2, binding = 8) uniform textureCube m_sky;
+layout(set = 2, binding = 9) uniform texture2D m_store;       // light arriving at the store's points, 8 x 8 directions each
+layout(set = 2, binding = 10) uniform texture2D m_store_dist; // mean distance and mean squared distance seen from them
+#ifdef GI_CACHE // Later bounces from Brixelizer GI's own radiance cache instead of the store (test)
+layout(set = 2, binding = 11, std430) readonly buffer CB { uint c_brick[]; };
+layout(set = 2, binding = 12, std430) readonly buffer CS { uvec2 c_sh[]; };
+layout(set = 2, binding = 13, std140) uniform CI { vec4 grid[8]; uvec4 clip[8]; } C;
+#endif
+layout(set = 2, binding = 14, std430) buffer MV { uint m_seen[]; }; // which store points a spot on a surface sees, remembered: 16 bits of key, 8 of the frame, 8 answers
+const ivec3 STORE_N = ivec3(16, 8, 16);
+
+vec3 g_ray = vec3(0.0); // the ray that got here: the side it came from is open space, whatever the normal says at an edge
+bool m_box(vec3 o, vec3 inv, vec3 lo, vec3 hi, out float a, out float b) {
+	vec3 p = inv * (lo - o), q = inv * (hi - o), mn = min(p, q), mx = max(p, q);
+	a = max(max(max(mn.x, mn.y), mn.z), 0.0); b = max(min(min(mx.x, mx.y), mx.z), 0.0); return b > a;
+}
+vec3 m_tree3(uint c, uint i) { i += c * 4486u; return uintBitsToFloat(uvec3(m_tree[i], m_tree[i + 1u], m_tree[i + 2u])); }
+uvec3 m_unflat(uint v, uint d) { uint k = (1u << d) - 1u; return uvec3(v & k, (v >> d) & k, v >> (2u * d)); }
+float m_corner(vec3 grid_min, vec3 sgn, vec3 cur, vec3 inv, float eps, float cell, out uvec3 coord) {
+	vec3 rel = grid_min - cur; coord = uvec3(max(-rel / cell, vec3(0.0))); vec3 t = inv * (rel + (vec3(coord) + sgn) * cell); return min(t.x, min(t.y, t.z)) + eps;
+}
+vec3 m_brick_uv(uint id) { id &= 0xffffffu; return (vec3(uvec3(id % 64u, (id / 64u) % 64u, id / 4096u) * 8u) + 0.5) / 512.0; }
+float m_dist(vec3 base, vec3 uvw) { return textureLod(sampler3D(m_atlas, m_lin), base + uvw * (7.0 / 512.0), 0.0).r; }
+
+bool map_march(vec3 o, vec3 d, float t_min, float t_max, bool want_normal, out float t, out vec3 n) {
+	g_ray = d; d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6))); vec3 inv = 1.0 / d, sgn = step(vec3(0.0), d); t = t_min; n = vec3(0, 1, 0);
+	for (int k = 0; k < S.count.x; k++) {
+		uint c = uint(2 * S.count.x + k); vec3 lo = I.grid[k].xyz; float cell = I.grid[k].w, eps = cell / 1024.0; float start_t = t; int iter = 0;
+		vec3 cur = o + d * t; if (I.clip[k].w == 0u || any(lessThanEqual(cur, lo)) || any(greaterThanEqual(cur, lo + 64.0 * cell))) continue;
+		float a, b;
+		if (m_box(o, inv, m_tree3(c, 4096u + 384u), m_tree3(c, 4096u + 387u), a, b)) {
+			b = min(b, t_max); bool fine = false; float top = 0.0;
+			while (t < b && ++iter <= 128) {
+				cur = o + d * t; uvec3 g; float leave = t + m_corner(lo, sgn, cur, inv, eps, cell * (fine ? 4.0 : 16.0), g); vec3 s0, s1;
+				uint deg = fine ? 4u : 2u; g = min(g, uvec3((1u << deg) - 1u)); uint idx = g.x | (g.y << deg) | (g.z << (2u * deg)); bool empty;
+				if (!fine) { top = leave; s0 = m_tree3(c, 4096u + idx * 6u); s1 = m_tree3(c, 4096u + idx * 6u + 3u); empty = s0.x == s1.x; }
+				else {
+					uint pack = m_tree[c * 4486u + idx]; empty = pack == 0x7fffu; vec3 w = vec3(g) * cell * 4.0 + lo;
+					s0 = w + vec3(m_unflat(pack & 0x7fffu, 5u)) * cell / 8.0; s1 = w + vec3(m_unflat((pack >> 16) & 0x7fffu, 5u) + 1u) * cell / 8.0;
+				}
+				float ia, ib;
+				if (empty || !m_box(o, inv, s0, s1, ia, ib)) { t = leave; if (fine && t > top) fine = false; continue; }
+				if (!fine) { fine = true; continue; }
+				ib = min(ib, t_max);
+				while (t < ib && ++iter <= 128) {
+					cur = o + d * t; uvec3 v; float out_t = m_corner(lo, sgn, cur, inv, eps, cell, v); if (out_t < eps) { t += out_t; break; }
+					out_t += t; uvec3 wv = (v + I.clip[k].xyz) & 63u; uint id = m_brick[c * 262144u + (wv.x | (wv.y << 6) | (wv.z << 12))];
+					if (id == 0xffffffffu) { iter = 128 + 1; break; }
+					if ((id & 0xffffffu) != 0xffffffu) {
+						vec3 v0 = vec3(v) * cell + lo; uint pack = m_brick_box[id & 0xffffffu]; float half_b = cell / 14.0; float ha, hb;
+						if (m_box(cur, inv, v0 - half_b + vec3(m_unflat(pack & 511u, 3u)) * (cell / 7.0), v0 - half_b + vec3(m_unflat((pack >> 9) & 511u, 3u) + 1u) * (cell / 7.0), ha, hb)) {
+							vec3 uvw = (cur + ha * d - v0) / cell; vec3 base = m_brick_uv(id); float total = 0.0;
+							for (int i = 0; i < 8; i++) {
+								float dist = m_dist(base, uvw) - 0.0625; // AMD's sample setting; much less, and walls lying on a cell border let light through
+								if (dist < 0.0625) {
+									t += ha + total * cell; if (t > t_max) return false;
+									if (want_normal) {
+										const float e = 0.25 / 7.0; vec3 q = mix(vec3(1.0), vec3(-1.0), greaterThan(uvw, vec3(0.5))); float m = m_dist(base, uvw);
+										vec3 gr = q * vec3(m_dist(base, uvw + vec3(q.x * e, 0, 0)) - m, m_dist(base, uvw + vec3(0, q.y * e, 0)) - m, m_dist(base, uvw + vec3(0, 0, q.z * e)) - m);
+										float l = length(gr); n = l > 1e-6 ? gr / l : -d; if (dot(n, d) > 0.0) n = -n; // the fields have no inside: the side met is the front
+									}
+									return true;
+								}
+								uvw += d * dist; total += dist; if (any(greaterThan(abs(uvw - 0.5), vec3(0.501)))) break;
+							}
+						}
+					}
+					t = out_t;
+				}
+				if (t > top) fine = false;
+				if (iter > 128) break;
+				t = max(t, leave);
+			}
+		}
+		if (iter > 128) { t = max(start_t, t - cell); continue; } // too many steps here: the next, coarser map goes on
+		m_box(o, inv, lo, lo + 64.0 * cell, a, b); t = max(start_t, b - cell);
+		if (t >= t_max) return false;
+	}
+	return false;
+}
+float map_push() { return 0.25 * I.grid[0].w; } // starts clear of the surface itself
+bool map_free(vec3 p, vec3 d, float dist) { float t; vec3 n; return !map_march(p, d, 0.0, dist, false, t, n); }
+
+vec3 map_albedo(vec3 p) {
+	for (int i = 0; i < S.count.z; i++) { vec4 q = vec4(p, 1.0); vec3 l = abs(vec3(dot(S.moving[i].r0, q), dot(S.moving[i].r1, q), dot(S.moving[i].r2, q))); if (all(lessThan(l, S.moving[i].extent.xyz + 0.05))) return S.moving[i].color.rgb; }
+	for (int k = 0; k < S.count.x; k++) {
+		float cell = I.grid[k].w; vec3 g = (p - I.color_min[k].xyz) / cell; if (any(lessThan(g, vec3(1.0))) || any(greaterThan(g, vec3(63.0)))) continue;
+		vec4 c = texelFetch(m_color, ivec3(g) + ivec3(0, 0, 64 * k), 0); if (c.a > 0.0) return c.rgb * c.rgb;
+	}
+	return vec3(0.4);
+}
+vec2 m_oct(vec3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); if (d.z < 0.0) d.xy = (1.0 - abs(d.yx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0); return d.xy * 0.5 + 0.5; }
+vec2 store_uv(int level, ivec3 q, vec3 d) { return (vec2(q.x + q.z * STORE_N.x, q.y + level * STORE_N.y) * 8.0 + clamp(m_oct(d) * 8.0, 0.5, 7.5)) / vec2(textureSize(m_store, 0)); }
+uint m_mix(uint h) { h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; return h ^ (h >> 16); }
+#ifndef T_LIFE
+#define T_LIFE 8u
+#endif
+#ifndef T_CELL
+#define T_CELL 0.125
+#endif
+// Which of the 8 store points round here can be seen from this surface, one bit each. The answer is the same for every ray that lands on the
+// same 12 cm of a surface, so it is worked out once, for the middle of that patch, and kept for some frames.
+uint store_seen(vec3 p, vec3 n, vec3 side, int l, ivec3 b) {
+	float sp = S.store[l].w; ivec3 wb = b + ivec3(round(S.store[l].xyz / sp + 0.25)); // the store point's own number, whatever the grid's place
+	vec3 an = abs(n); int k = an.x > an.y && an.x > an.z ? 0 : an.y > an.z ? 1 : 2; ivec3 cell = ivec3(floor(p / T_CELL));
+	uint h = m_mix(uint(cell.x) * 0x9e3779b1u + m_mix(uint(cell.y) * 0x85ebca77u + m_mix(uint(cell.z) * 0xc2b2ae3du + uint(k * 2 + (n[k] > 0.0 ? 1 : 0)) + 8u * uint(l) + 16u * uint((wb.x & 1) | ((wb.y & 1) << 1) | ((wb.z & 1) << 2)))));
+	uint slot = h & 0xfffffu, key = m_mix(h ^ 0x5bd1e995u) & 0xffff0000u, old = m_seen[slot], now = uint(S.count.w) & 255u;
+#ifndef T_NOCACHE
+	if ((old & 0xffff0000u) == key && ((now - ((old >> 8) & 255u)) & 255u) < T_LIFE + ((h >> 20) & (T_LIFE - 1u))) return old & 255u;
+#endif
+	vec3 from = p + side * map_push();
+	vec3 mid = (vec3(cell) + 0.5) * T_CELL - p; mid[k] = 0.0; mid[k] = -dot(mid, n) / n[k]; // on the same plane
+	float far = length(mid);
+#ifndef T_NOCACHE
+	if (far > 1e-3 && map_free(from, mid / far, far + 0.02)) from += mid;
+#endif
+	uint seen = 0u;
+	for (int i = 0; i < 8; i++) { vec3 to = S.store[l].xyz + vec3(b + ivec3(i & 1, (i >> 1) & 1, i >> 2)) * sp - from; float d = length(to); if (map_free(from, to / d, d)) seen |= 1u << i; }
+	m_seen[slot] = key | (now << 8) | seen; return seen;
+}
+// Light arriving at a surface point that has already bounced, from the 8 nearest points of the store that can see it.
+vec3 store_light(vec3 p, vec3 n) {
+	if (S.sun_dir.w < 0.5) return vec3(0.0);
+#ifdef GI_CACHE
+	for (int k = 0; k < S.count.x; k++) { // as FfxBrixelizerGIInterpolateBrickSH and ...SampleWorldGI do
+		vec3 g = (p - C.grid[k].xyz) / C.grid[k].w - 0.5; if (C.clip[k].w == 0u || any(lessThan(g, vec3(0.0))) || any(greaterThan(g, vec3(62.0)))) continue;
+		ivec3 b = ivec3(g); vec3 f = g - vec3(b); vec3 sum = vec3(0); float ws = 0.0; uint cas = uint(2 * S.count.x + k);
+		float h[9] = float[](0.282095 * 3.14159, 0.488603 * 2.0944 * n.y, 0.488603 * 2.0944 * n.z, 0.488603 * 2.0944 * n.x, 1.092548 * 0.785398 * n.x * n.y, 1.092548 * 0.785398 * n.y * n.z, 0.315392 * 0.785398 * (3.0 * n.z * n.z - 1.0), 1.092548 * 0.785398 * n.x * n.z, 0.546274 * 0.785398 * (n.x * n.x - n.y * n.y));
+		for (int i = 0; i < 8; i++) {
+			ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2); vec3 t = mix(1.0 - f, f, vec3(o)); uvec3 wv = (uvec3(b + o) + C.clip[k].xyz) & 63u;
+			uint id = c_brick[cas * 262144u + (wv.x | (wv.y << 6) | (wv.z << 12))]; if (id == 0xffffffffu || (id & 0xffffffu) == 0xffffffu) continue; id &= 0xffffffu;
+			if (unpackHalf2x16(c_sh[id * 9u].y).y < 1.0) continue; // nothing learnt there yet
+			vec3 e = vec3(0); for (uint j = 0u; j < 9u; j++) { uvec2 q = c_sh[id * 9u + j]; e += h[j] * vec3(unpackHalf2x16(q.x), unpackHalf2x16(q.y).x); }
+			float w = t.x * t.y * t.z; sum += w * e; ws += w;
+		}
+		return ws > 0.0 ? max(sum / ws / 6.28319, vec3(0.0)) : vec3(0.0);
+	}
+	return vec3(0.0);
+#endif
+	vec3 came = g_ray;
+	for (int l = 0; l < 2; l++) {
+		g_ray = came; float sp = S.store[l].w;
+		vec3 side = normalize(n - g_ray), at = p + side * 0.2 * sp; vec3 g = (at - S.store[l].xyz) / sp; if (any(lessThan(g, vec3(0.0))) || any(greaterThan(g, vec3(STORE_N - 1)))) continue;
+		ivec3 b = min(ivec3(g), STORE_N - 2); vec3 f = g - vec3(b); vec3 sum = vec3(0); float ws = 0.0;
+		uint seen = store_seen(p, n, side, l, b); if (seen == 0u) continue;
+		for (int i = 0; i < 8; i++) {
+			if ((seen & (1u << i)) == 0u) continue;
+			ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2); vec3 q = S.store[l].xyz + vec3(b + o) * sp; vec3 v = at - q; float len = max(length(v), 1e-4); v /= len;
+			vec3 tri = mix(1.0 - f, f, vec3(o)); float w = tri.x * tri.y * tri.z + 1e-3;
+			vec2 m = textureLod(sampler2D(m_store_dist, m_lin), store_uv(l, b + o, v), 0.0).rg;
+			if (len > m.x) { float var = max(abs(m.y - m.x * m.x), 1e-4 * sp * sp); float c = var / (var + (len - m.x) * (len - m.x)); w *= max(c * c * c, 1e-4); }
+			float facing = dot(-v, n) * 0.5 + 0.5; w *= facing * facing + 0.05;
+			{ ivec3 a = b + o; uint u = (1u << 20) + uint(l * 2048 + a.x + STORE_N.x * (a.y + STORE_N.y * a.z)); if (m_seen[u] != uint(S.count.w)) m_seen[u] = uint(S.count.w); } // asked for in this frame
+			sum += w * textureLod(sampler2D(m_store, m_lin), store_uv(l, b + o, n), 0.0).rgb; ws += w;
+		}
+		if (ws <= 0.0) continue;
+		return sum / max(ws, 1e-9);
+	}
+	return vec3(0.0);
+}
+vec3 map_direct(vec3 p, vec3 n) {
+	vec3 c = vec3(0); vec3 s = p + n * map_push();
+	for (int i = 0; i < S.count.y; i++) {
+		vec3 l = S.lamp[i].pos_range.xyz - s; float d = length(l); l /= max(d, 1e-4); float nl = dot(n, l), x = d / S.lamp[i].pos_range.w; if (nl <= 0.0 || x >= 1.0) continue;
+		x *= x; x *= x; x = 1.0 - x; float a = nl * x * x * pow(max(d, 1e-2), -S.lamp[i].color_decay.w);
+		if (a * dot(S.lamp[i].color_decay.rgb, vec3(1)) > 1e-4 && map_free(s, l, d)) c += S.lamp[i].color_decay.rgb * a;
+	}
+	float nl = dot(n, S.sun_dir.xyz); if (nl > 0.0 && S.sun_color.x > 0.0 && map_free(s, S.sun_dir.xyz, 1e4)) c += S.sun_color.rgb * nl;
+	return c;
+}
+vec3 map_shade(vec3 p, vec3 n) {
+#ifdef X_SHADE
+	return vec3(0.1);
+#endif
+ vec3 s = store_light(p, n); return map_albedo(p) * (map_direct(p, n) + s); } // the store first: map_direct sends rays of its own
+vec3 map_sky(vec3 d) {
+	return textureLod(samplerCube(m_sky, m_lin), d, 0.0).rgb; }

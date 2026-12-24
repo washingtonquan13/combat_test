@@ -1,0 +1,38 @@
+// Every pixel from its four nearest probes, leaving out probes on another surface, then steadied:
+// a probe has few directions, so when one of its rays slides off an edge its light jumps. The last frames are blended in, but only
+// as far as the probes around this pixel agree with them NOW: a light that changes is not held back.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D probe_light;
+layout(set = 0, binding = 1) uniform texture2D probe_at; // normal, depth
+layout(set = 0, binding = 2) uniform texture2D hist;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D dst;
+layout(push_constant) uniform PC { float spacing; float fresh; float slack; float pad; } pc;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, F.size))) return;
+	float z = texelFetch(z_tex, p, 0).r; if (z == 0.0) { imageStore(dst, p, vec4(0)); return; }
+	vec3 pos = unproject_v((vec2(p) + 0.5) / vec2(F.size), z); vec3 n = texelFetch(normal_tex, p, 0).xyz; vec3 nv = mat3(F.view) * n;
+	vec2 g = (vec2(p) + 0.5) / pc.spacing - 0.5; ivec2 b = ivec2(floor(g)); vec2 f = g - vec2(b);
+	ivec2 m = textureSize(probe_light, 0) - 1, at = ivec2(vec2(p) / pc.spacing); float cell = pc.spacing * F.px * z;
+	vec4 sum = vec4(0), lo = vec4(1e9), hi = vec4(-1e9); float ws = 0.0;
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		ivec2 q = at + ivec2(x, y), o = q - b; q = clamp(q, ivec2(0), m); vec4 a = texelFetch(probe_at, q, 0); if (a.w == 0.0) continue;
+		vec2 qp = min(floor((vec2(q) + 0.5) * pc.spacing), vec2(F.size - 1)) + 0.5;
+		float off = abs(dot(unproject_v(qp / vec2(F.size), a.w) - pos, nv)) / cell, same = dot(a.xyz, n); vec4 l = texelFetch(probe_light, q, 0);
+		if (all(greaterThanEqual(o, ivec2(0))) && all(lessThanEqual(o, ivec2(1)))) {
+			float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y); float k = max(same, 0.0); k *= k; k *= k; k *= k;
+			w = (w + 1e-3) * (exp(-off * off * 4.0) * k + 1e-5 / (1.0 + off)); sum += w * l; ws += w;
+		}
+		if (off <= 0.5 && same >= 0.9) { lo = min(lo, l); hi = max(hi, l); } // what the probes of this surface say in this frame
+	}
+	vec4 c = ws > 0.0 ? sum / ws : vec4(0, 0, 0, 1); lo = min(lo, c); hi = max(hi, c);
+	if (F.lit_valid == 0.0 || pc.fresh >= 1.0) { imageStore(dst, p, c); return; }
+	vec4 q = F.prev_vp * vec4(to_world(pos), 1.0); g = (q.xy / q.w * 0.5 + 0.5) * vec2(F.size) - 0.5; b = ivec2(floor(g)); f = g - vec2(b);
+	vec4 h = vec4(0); ws = 0.0;
+	for (int k = 0; k < 4; k++) {
+		ivec2 o = ivec2(k & 1, k >> 1), t = b + o; if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, F.size))) continue;
+		if (abs(texelFetch(was_z_tex, t, 0).r - q.w) > 0.02 * q.w + 2.0 * F.px * q.w / max(abs(nv.z), 0.1)) continue;
+		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y); h += w * texelFetch(hist, t, 0); ws += w;
+	}
+	if (ws >= 0.1) c = mix(clamp(h / ws, lo - pc.slack * lo, hi + pc.slack * hi), c, pc.fresh);
+	imageStore(dst, p, c);
+}

@@ -1,0 +1,59 @@
+#pragma once
+#include "rd_backend.h"
+#include <FidelityFX/host/ffx_brixelizer.h>
+#include <godot_cpp/classes/ref_counted.hpp>
+
+// Only the shape map of AMD's Brixelizer (distance fields), without Brixelizer GI, plus a coarse volume of surface colours.
+// Everything here must be called on the render thread.
+class BrixelizerMap : public godot::RefCounted {
+	GDCLASS(BrixelizerMap, godot::RefCounted)
+	struct Mesh {
+		uint32_t vofs, vcount, iofs, icount;
+		godot::AABB aabb;
+	};
+	struct Placed {
+		uint32_t id;
+		int mesh;
+		godot::Transform3D x;
+		godot::Color color; // linear
+	};
+	RDBackend be;
+	std::vector<uint8_t> geo;
+	std::vector<Mesh> meshes;
+	std::unique_ptr<FfxBrixelizerContext> bx;
+	std::unique_ptr<FfxBrixelizerBakedUpdateDescription> baked;
+	ExtRes atlas, aabbs, maps[24], trees[24], scratch, geo_res;
+	godot::RID colors, info;
+	int cascades = 4;
+	uint32_t frame = 0;
+	float voxel = 0.2f;
+	bool stats_on = false, ready = false, colors_dirty = true;
+	godot::Vector3 color_min[8];
+	FfxBrixelizerStats stats = {};
+	std::vector<Placed> placed, dynamic;
+	std::vector<std::pair<int, std::vector<float>>> reshaped; // new vertices, sent on before the next update
+	uint32_t max_refs = 1 << 20, tri_swap = 16 << 20, max_bricks = 1 << 14;
+	double color_ms = 0;
+
+	FfxResource wrap(ExtRes &e, FfxSurfaceFormat f, uint32_t rw, uint32_t rh, uint32_t rd_, FfxResourceType t);
+	FfxResource wrap_buffer(ExtRes &e, uint32_t size, uint32_t stride);
+	uint32_t add_instance(int mesh, const godot::Transform3D &x, bool dyn);
+	void bake_colors(const godot::Vector3 &center);
+
+protected:
+	static void _bind_methods();
+
+public:
+	~BrixelizerMap();
+	int add_mesh(const godot::PackedVector3Array &v, const godot::PackedInt32Array &idx);
+	void update_mesh(int mesh, const godot::PackedVector3Array &v); // same number of vertices: an animated body
+	bool setup(const godot::Dictionary &d);
+	int64_t add_static(int mesh, const godot::Transform3D &x, const godot::Color &linear_color);
+	void remove_static(int64_t id);
+	void set_dynamic(const godot::Array &triples);
+	bool update(const godot::Vector3 &center);
+	godot::Dictionary get_map();
+	godot::Dictionary get_stats();
+	void _on_readback(const godot::PackedByteArray &data, int index) { be.on_readback(data, index); }
+	void release();
+};

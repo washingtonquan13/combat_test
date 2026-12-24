@@ -1,0 +1,29 @@
+// Probes without good coarser neighbours on their own surface (narrow or slanted faces, people) follow their rays to the end themselves.
+// cascade.glsl.txt lists those rays; here they are traced packed together. The near cascades have few directions: there each ray fans out into the
+// four finer ones the coarser probes would have used (fan 4). Cascade 2 has 256 directions, and one ray each is enough (fan 1).
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, rgba16f) uniform image2D dst;
+layout(set = 0, binding = 2, std430) readonly buffer L { uint l_args[3]; uint l_count; uvec2 l_ray[]; };
+layout(push_constant) uniform PC { ivec2 probes; ivec2 next_probes; int n; int level; int last; int fan; float spacing; float t0; float t1; float overlap; } pc;
+shared vec3 s_own[64];
+void main() {
+	uint fan = uint(pc.fan), li = gl_LocalInvocationIndex, at = gl_WorkGroupID.x * (64u / fan) + li / fan, me = li % fan; vec3 own = vec3(0); ivec2 p = ivec2(0); float share = 0.0;
+	if (at < l_count) {
+		uvec2 e = l_ray[at]; p = ivec2(e.x & 0xffffu, e.x >> 16); share = uintBitsToFloat(e.y);
+		ivec2 px = min(ivec2((vec2(p / pc.n) + 0.5) * pc.spacing), F.size - 1); float z = texelFetch(z_tex, px, 0).r;
+		vec3 pos = to_world(unproject_v((vec2(px) + 0.5) / vec2(F.size), z)), nrm = texelFetch(normal_tex, px, 0).xyz; float unit = F.px * z;
+		vec3 dir, mean = vec3(0); float ws = 0.0, w = 0.0;
+		for (int c = 0; c < 4; c++) {
+			vec4 d = oct_dir((vec2((p % pc.n) * 2 + ivec2(c & 1, c >> 1)) + 0.5) / float(pc.n) - 1.0); float k = d.w * max(dot(d.xyz, nrm), 0.0);
+			ws += k; mean += k * d.xyz; if (c == int(me)) { w = k; dir = d.xyz; }
+		}
+		if (fan == 1u) { w = ws; dir = normalize(mean); }
+		if (w > 0.0) {
+			vec3 o = pos + nrm * unit * 1.5; float lost; vec4 r = screen_interval(o, dir, pc.t1 * unit, 1e4, true, pc.spacing * 2.0, lost);
+			if (lost > 0.0) r = map_interval(o, nrm, dir, pc.t1 * unit, 1e4, true, g_back ? distance(g_back_p, o) : 0.0);
+			own = w / ws * r.rgb;
+		}
+	}
+	s_own[li] = own; barrier();
+	if (me == 0u && share > 0.0) { vec4 c = imageLoad(dst, p); for (uint k = 0u; k < fan; k++) c.rgb += share * s_own[li + k]; imageStore(dst, p, c); }
+}

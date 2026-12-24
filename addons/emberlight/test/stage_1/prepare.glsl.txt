@@ -1,0 +1,13 @@
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_in;
+layout(set = 0, binding = 1) uniform texture2D normal_in;
+layout(set = 0, binding = 2, r32f) uniform writeonly image2D z_out;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D n_out;
+layout(push_constant) uniform PC { mat4 inv_view; vec2 pz; vec2 pad; } pc;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, imageSize(z_out)))) return;
+	float d = texelFetch(depth_in, p, 0).r;
+	imageStore(z_out, p, vec4(d <= 0.0 ? 0.0 : pc.pz.y / (d + pc.pz.x)));
+	vec3 n = normalize(texelFetch(normal_in, p, 0).xyz * 2.0 - 1.0 + vec3(0, 0, 1e-6));
+	imageStore(n_out, p, vec4(mat3(pc.inv_view) * n, 0.0));
+}

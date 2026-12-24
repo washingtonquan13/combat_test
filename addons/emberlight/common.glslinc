@@ -1,0 +1,27 @@
+// Emberlight: shared constants and helpers. World space unless a name ends in _v (view space, z = distance ahead).
+layout(set = 1, binding = 0, std140) uniform Frame {
+	mat4 view;       // world -> view
+	mat4 inv_view;   // view -> world
+	mat4 prev_vp;    // world -> last frame's clip space, as Godot renders it
+	vec4 proj;       // P00, P11, P20, P21
+	vec4 proj_z;     // P22, P32, near distance, unused
+	ivec2 size; float px; float thickness;      // px: height of a pixel one metre away
+	float spacing0, interval0, max_steps, stride_scale;
+	float unused, lit_valid, levels, prev_scale;
+} F;
+layout(set = 1, binding = 1) uniform texture2D z_tex;       // distance ahead of the camera, point-sampled mips; 0 = background
+layout(set = 1, binding = 2) uniform texture2D normal_tex;  // world normal
+layout(set = 1, binding = 3) uniform texture2D lit_tex;     // last frame as displayed before tone mapping, averaged mips
+layout(set = 1, binding = 4) uniform sampler lin;
+layout(set = 1, binding = 5) uniform texture2D was_z_tex;   // z_tex of the last frame
+const float PI = 3.14159265;
+vec3 unproject_v(vec2 uv, float z) { vec2 n = uv * 2.0 - 1.0; return vec3((n + F.proj.zw) * z / F.proj.xy, -z); }
+vec3 project_uvz(vec3 v) { float z = -v.z; return vec3((F.proj.xy * v.xy / z - F.proj.zw) * 0.5 + 0.5, z); }
+vec3 to_world(vec3 v) { return (F.inv_view * vec4(v, 1.0)).xyz; }
+vec3 to_view(vec3 p) { return (F.view * vec4(p, 1.0)).xyz; }
+// Octahedral map of the whole sphere. Returns the direction; w = solid angle per unit of (e.x, e.y) area.
+vec4 oct_dir(vec2 e) { // e in -1..1
+	vec3 p = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+	if (p.z < 0.0) p.xy = (1.0 - abs(p.yx)) * vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+	float l = length(p); return vec4(p / l, 1.0 / (l * l * l));
+}

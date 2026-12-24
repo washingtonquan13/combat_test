@@ -1,0 +1,18 @@
+// Light seen (rgb) and share not seen (a) at every nearest-cascade probe: cosine-weighted mean over its 4 x 4 directions.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D c0;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D dst;
+layout(set = 0, binding = 2, rgba32f) uniform writeonly image2D dst_at;
+layout(push_constant) uniform PC { float spacing; int n; vec2 pad; } pc;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, imageSize(dst)))) return;
+	ivec2 px = min(ivec2((vec2(p) + 0.5) * pc.spacing), F.size - 1);
+	float z = texelFetch(z_tex, px, 0).r; if (z == 0.0) { imageStore(dst, p, vec4(0)); imageStore(dst_at, p, vec4(0)); return; }
+	vec3 nrm = texelFetch(normal_tex, px, 0).xyz; imageStore(dst_at, p, vec4(nrm, z)); vec4 sum = vec4(0); float ws = 0.0;
+	for (int i = 0; i < pc.n * pc.n; i++) {
+		ivec2 di = ivec2(i % pc.n, i / pc.n); float w = 0.0;
+		for (int c = 0; c < 4; c++) { vec4 d = oct_dir((vec2(di * 2 + ivec2(c & 1, c >> 1)) + 0.5) / float(pc.n) - 1.0); w += d.w * max(dot(d.xyz, nrm), 0.0); }
+		if (w > 0.0) { sum += w * texelFetch(c0, p * pc.n + di, 0); ws += w; }
+	}
+	imageStore(dst, p, sum / max(ws, 1e-6));
+}

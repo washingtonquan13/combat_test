@@ -1,0 +1,101 @@
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+// Path tracer for reflections: at each visible point GGX rays (visible normals, Heitz 2018); what they hit shows direct light, lamps,
+// the flat ambient light and its own reflections. No diffuse bounces, as in the pictures it is compared with.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 2, rgba32f) uniform image2D accum;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D result;
+layout(set = 0, binding = 6) uniform texture2D leaf_tex;
+struct Prim { vec4 r0, r1, r2; vec4 half_type; vec4 albedo; vec4 mat; vec4 emission; }; // mat: roughness, metal, specular, kind; emission.w: casts no shadow
+layout(set = 0, binding = 4, std430) readonly buffer P { Prim prims[]; };
+layout(set = 0, binding = 5, std140) uniform U { mat4 inv_vp; vec4 cam; vec4 lamp[2]; vec4 lamp_color[2]; vec4 sun_dir; vec4 sun_color; vec4 ambient; } u; // ambient.w: sky scale (negative: test sky)
+layout(push_constant) uniform PC { int samples; int count; int diffuse; int seed; } pc;
+const float PI = 3.14159265;
+uint seed;
+float rnd() { seed = seed * 747796405u + 2891336453u; uint w = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u; return float((w >> 22u) ^ w) / 4294967296.0; }
+vec3 lp(Prim p, vec3 v, float w) { vec4 q = vec4(v, w); return vec3(dot(p.r0, q), dot(p.r1, q), dot(p.r2, q)); }
+float sph(vec3 o, vec3 d, vec3 c, float r) { vec3 q = o - c; float b = dot(q, d), k = dot(q, q) - r * r, h = b * b - k; if (h < 0.0) return -1.0; float t = -b - sqrt(h); return t; }
+// Nearest hit; transforms are rigid, so distances are kept.
+float hit(vec3 ro, vec3 rd, float tmax, bool shadow, out int id, out vec3 n) {
+	id = -1; float best = tmax;
+	for (int i = 0; i < pc.count; i++) {
+		Prim p = prims[i]; if (shadow && p.emission.w > 0.5) continue; vec3 o = lp(p, ro, 1.0), d = lp(p, rd, 0.0); vec3 h = p.half_type.xyz; float t = -1.0; vec3 ln = vec3(0, 1, 0);
+		if (p.half_type.w < 0.5) {
+			vec3 inv = 1.0 / mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9))); vec3 a = -o * inv, k = abs(inv) * h; vec3 t0 = a - k, t1 = a + k;
+			float tn = max(max(t0.x, t0.y), t0.z), tf = min(min(t1.x, t1.y), t1.z);
+			if (tn <= tf && tn > 0.0) { t = tn; ln = -sign(d) * step(t0.yzx, t0.xyz) * step(t0.zxy, t0.xyz); }
+		} else if (p.half_type.w < 1.5) { t = sph(o, d, vec3(0), h.x); ln = (o + d * t) / h.x; }
+		else if (p.half_type.w > 3.5) { // flat card with holes, seen from both sides
+			if (abs(d.z) > 1e-7) { float tt = -o.z / d.z; vec2 c = (o.xy + d.xy * tt) / h.xy; if (tt > 0.0 && tt < best && all(lessThan(abs(c), vec2(1)))) {
+				ivec2 e = ivec2(min(vec2(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5) * 256.0, vec2(255.0))); if (h.z > 0.5) e.x += 256;
+				if (texelFetch(leaf_tex, e, 0).r > 0.5) { t = tt; ln = vec3(0, 0, -sign(d.z)); } } }
+		}
+		else if (p.half_type.w > 2.5) { float b2 = dot(o, d), h2 = b2 * b2 - dot(o, o) + h.x * h.x; t = -b2 + sqrt(max(h2, 0.0)); ln = -(o + d * t) / h.x; } // inside of a sphere
+		else {
+			float a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), c = dot(o.xz, o.xz) - h.x * h.x, q = b * b - a * c;
+			if (q >= 0.0 && a > 1e-9) { float tt = (-b - sqrt(q)) / a; float y = o.y + d.y * tt; if (tt > 0.0 && abs(y) <= h.y) { t = tt; ln = vec3(o.x + d.x * tt, 0, o.z + d.z * tt) / h.x; } }
+			for (int s = -1; s <= 1; s += 2) { vec3 cc = vec3(0, h.y * float(s), 0); float tt = sph(o, d, cc, h.x); if (tt > 0.0 && (t < 0.0 || tt < t)) { vec3 q2 = o + d * tt; if (q2.y * float(s) >= h.y) { t = tt; ln = (q2 - cc) / h.x; } } }
+		}
+		if (t > 1e-5 && t < best) { best = t; id = i; n = ln.x * p.r0.xyz + ln.y * p.r1.xyz + ln.z * p.r2.xyz; }
+	}
+	return best;
+}
+vec3 sky(vec3 d) { if (u.ambient.w < 0.0) return vec3(1.0, 1.0 + 0.8 * d.y, 1.0 + 0.8 * d.x);
+	return (d.y > 0.0 ? mix(vec3(0.75, 0.82, 0.9), vec3(0.25, 0.42, 0.75), sqrt(d.y)) : vec3(0.3, 0.28, 0.25)) * u.ambient.w; }
+struct Mat { vec3 albedo, f0; float metal, a; };
+Mat material(int id, vec3 p) {
+	Prim q = prims[id]; vec3 al = q.albedo.rgb; float r = q.mat.x;
+	if (q.mat.w == 1.0) { float h = sin(p.x * 1.7 + 0.4) + sin(p.z * 2.1 + p.x * 0.6 + 1.3) + 0.6 * sin(p.x * 3.9 - p.z * 2.7), w = smoothstep(0.2, 0.7, h); r = mix(0.72, 0.04, w); al *= mix(1.0, 0.45, w); }
+	if (q.mat.w == 2.0) r += 0.06 * sin(p.y * 60.0);
+	return Mat(al, mix(vec3(0.16 * q.mat.z * q.mat.z), al, q.mat.y), q.mat.y, r * r);
+}
+vec3 fres(vec3 f0, float c) { return f0 + (1.0 - f0) * pow(1.0 - clamp(c, 0.0, 1.0), 5.0); }
+vec3 direct(vec3 p, vec3 n, vec3 v, Mat m) {
+	vec3 c = vec3(0); int id; vec3 nn; vec3 dif = m.albedo * (1.0 - m.metal);
+	for (int i = 0; i < 2; i++) {
+		vec3 l = u.lamp[i].xyz - p; float d = length(l); l /= d; float nl = dot(n, l);
+		if (nl > 0.0 && d < u.lamp[i].w && u.lamp_color[i].x > 0.0) { hit(p, l, d, true, id, nn); if (id < 0) { float x = d / u.lamp[i].w; x *= x; x *= x; x = max(1.0 - x, 0.0); c += dif * u.lamp_color[i].rgb * nl * x * x / max(d * d, 1e-4); } }
+	}
+	float nl = dot(n, u.sun_dir.xyz);
+	if (nl > 0.0 && u.sun_color.x > 0.0) { hit(p, u.sun_dir.xyz, 100.0, true, id, nn); if (id < 0) {
+		vec3 l = u.sun_dir.xyz, h = normalize(l + v); float a2 = max(m.a, 0.002); a2 *= a2; float nh = max(dot(n, h), 0.0), nv = max(dot(n, v), 1e-4), d = nh * nh * (a2 - 1.0) + 1.0;
+		float vis = 0.5 / max(nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2), 1e-5);
+		c += u.sun_color.rgb * nl * (dif + fres(m.f0, dot(l, h)) * a2 / (d * d) * vis); } }
+	return c;
+}
+mat3 basis(vec3 n) { vec3 t = normalize(abs(n.y) < 0.99 ? cross(n, vec3(0, 1, 0)) : cross(n, vec3(1, 0, 0))); return mat3(t, cross(n, t), n); }
+float g1(float c, float a) { float c2 = c * c; return 2.0 * c / (c + sqrt(a * a * (1.0 - c2) + c2)); }
+// One reflected direction and its weight (fresnel * G2 / G1).
+vec3 bounce(vec3 v, vec3 n, float a, vec3 f0, out vec3 w) {
+	mat3 b = basis(n); vec3 ve = v * b; ve.z = max(ve.z, 1e-4); ve = normalize(ve); vec3 h = vec3(0, 0, 1);
+	if (a > 1e-5) {
+		vec3 vh = normalize(vec3(a * ve.xy, ve.z)); float l2 = dot(vh.xy, vh.xy); vec3 t1 = l2 > 0.0 ? vec3(-vh.y, vh.x, 0) / sqrt(l2) : vec3(1, 0, 0), t2 = cross(vh, t1);
+		float r = sqrt(rnd()), ph = 6.2831853 * rnd(), x = r * cos(ph), y = r * sin(ph), s = 0.5 * (1.0 + vh.z); y = (1.0 - s) * sqrt(1.0 - x * x) + s * y;
+		vec3 nh = x * t1 + y * t2 + sqrt(max(0.0, 1.0 - x * x - y * y)) * vh; h = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
+	}
+	vec3 l = reflect(-ve, h); if (l.z <= 0.0) { w = vec3(0); return n; }
+	float gv = g1(ve.z, max(a, 1e-5)), gl = g1(l.z, max(a, 1e-5)); w = fres(f0, dot(ve, h)) * gl / (gv + gl - gv * gl); // height-correlated G2 / G1(v)
+	return normalize(b * l);
+}
+void main() {
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy), size = imageSize(accum); if (any(greaterThanEqual(px, size))) return;
+	seed = uint(px.x) * 1973u + uint(px.y) * 9277u + uint(pc.samples) * 26699u + uint(pc.seed) * 7919u + 1u; rnd(); rnd();
+	vec2 uv = (vec2(px) + 0.5) / vec2(size); vec4 q = u.inv_vp * vec4(uv * 2.0 - 1.0, 0.5, 1.0); vec3 rd = normalize(q.xyz / q.w - u.cam.xyz);
+	int id; vec3 n; float t = hit(u.cam.xyz, rd, 200.0, false, id, n);
+	if (id < 0) { imageStore(result, px, vec4(0)); imageStore(accum, px, vec4(0)); return; }
+	vec4 a = pc.samples == 0 ? vec4(0) : imageLoad(accum, px);
+	for (int k = 0; k < 4; k++) {
+		vec3 p = u.cam.xyz + rd * t + n * 1e-3, v = -rd, nn = n, w, sum = vec3(0), thr = vec3(1); Mat m = material(id, p); vec3 d; float w0;
+		if (pc.diffuse == 1) { float z = rnd(); float ph = 6.2831853 * rnd(); d = basis(n) * vec3(sqrt(z) * cos(ph), sqrt(z) * sin(ph), sqrt(1.0 - z)); w = vec3(1); }
+		else d = bounce(v, n, m.a, m.f0, w);
+		w0 = dot(w, vec3(0.2126, 0.7152, 0.0722)); // the colour of the metal comes from Godot's formula, so only the brightness of the weight counts here
+		if (w0 > 0.0) for (int b = 0; b < 6; b++) {
+			int i2; float s = hit(p, d, 200.0, false, i2, nn); if (i2 < 0) { sum += thr * sky(d); break; }
+			p += d * s + nn * 1e-3; v = -d; m = material(i2, p); sum += thr * (prims[i2].emission.rgb + u.ambient.rgb * m.albedo * (1.0 - m.metal) + direct(p, nn, v, m));
+			if (prims[i2].half_type.w > 3.5) break; // leaves do not reflect
+			d = bounce(v, nn, m.a, m.f0, w); thr *= w; if (max(thr.x, max(thr.y, thr.z)) < 1e-3) break;
+		}
+		a += vec4(sum * w0, w0);
+	}
+	imageStore(accum, px, a); imageStore(result, px, vec4(a.rgb / max(a.w, 1e-6), 1.0));
+}

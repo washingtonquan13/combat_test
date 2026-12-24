@@ -1,0 +1,103 @@
+// One cascade: trace this cascade's piece of each ray, then continue it with the next, coarser-spaced and
+// finer-angled cascade, which is already finished. Run from the farthest cascade to the nearest.
+// Layout: every probe owns a tile of N x N directions (octahedral, world axes).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D dst;
+layout(set = 0, binding = 1) uniform texture2D next_tex;
+#ifdef MAP
+layout(set = 0, binding = 2, std430) buffer L { uint l_args[3]; uint l_count; uvec2 l_ray[]; }; // for own.glsl.txt, rays the coarser probes cannot answer for: texel, weight
+layout(set = 0, binding = 3, std430) buffer M { uint m_args[3]; uint m_count; uvec2 m_ray[]; }; // for far.glsl.txt, rays the picture cannot answer for: texel, weight and distance of a back side
+#endif
+layout(push_constant) uniform PC { ivec2 probes; ivec2 next_probes; int n; int level; int last; int fan; float spacing; float t0; float t1; float overlap; } pc;
+shared vec4 s_pos[4]; shared vec4 s_nrm[4]; shared vec4 s_w[4]; shared vec4 s_npos[16];
+const float GATE = 0.5;     // how much of the way to a ray piece's start must be open
+const int STRICT_LEVEL = 2; // from this cascade on, only good neighbours are shared with
+ivec2 probe_pixel(ivec2 probe, float spacing) { return min(ivec2((vec2(probe) + 0.5) * spacing), F.size - 1); }
+vec4 pixel_pos(ivec2 px) { float z = texelFetch(z_tex, px, 0).r; return vec4(to_world(unproject_v((vec2(px) + 0.5) / vec2(F.size), max(z, 1e-3))), z); }
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy); ivec2 base = ivec2(gl_WorkGroupID.xy) * 8; uint li = gl_LocalInvocationIndex;
+	// A group holds one probe, or four when tiles are 4 wide.
+	if (li < 4) {
+		ivec2 pr = (base + ivec2(li & 1, li >> 1) * 4) / pc.n; ivec2 px = probe_pixel(pr, pc.spacing);
+		s_pos[li] = pixel_pos(px); s_nrm[li] = vec4(texelFetch(normal_tex, px, 0).xyz, 0.0);
+	}
+	barrier();
+	if (li < 16 && pc.last == 0) {
+		uint q = li >> 2, k = li & 3; ivec2 pr = (base + ivec2(q & 1, q >> 1) * 4) / pc.n;
+		vec2 g = (vec2(probe_pixel(pr, pc.spacing)) + 0.5) / (pc.spacing * 2.0) - 0.5; ivec2 b = ivec2(floor(g)); vec2 f = g - vec2(b);
+		ivec2 o = ivec2(k & 1, k >> 1); ivec2 np = clamp(b + o, ivec2(0), pc.next_probes - 1);
+		vec4 q_pos = pixel_pos(probe_pixel(np, pc.spacing * 2.0));
+		float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+		// Same surface? Distance off this probe's plane, against the spacing of the coarser probes there.
+		float cell = pc.spacing * 2.0 * F.px * s_pos[q].w; float off = abs(dot(q_pos.xyz - s_pos[q].xyz, s_nrm[q].xyz)) / cell;
+		vec3 qn = texelFetch(normal_tex, probe_pixel(np, pc.spacing * 2.0), 0).xyz;
+		w = (w + 1e-3) * (exp(-off * off * 4.0) * pow(max(dot(qn, s_nrm[q].xyz), 0.0), 2.0) + 1e-5 / (1.0 + off));
+		s_npos[li] = vec4(q_pos.xyz, q_pos.w == 0.0 ? 0.0 : w);
+	}
+	barrier();
+	if (any(greaterThanEqual(p, pc.probes * pc.n))) return;
+	ivec2 lp = ivec2(gl_LocalInvocationID.xy) / 4; int q = lp.x + lp.y * 2;
+	vec4 pos = s_pos[q]; vec3 nrm = s_nrm[q].xyz;
+	if (pos.w == 0.0) { imageStore(dst, p, vec4(0)); return; }
+	ivec2 dir_i = p % pc.n; vec4 w; vec3 mean = vec3(0);
+	for (int c = 0; c < 4; c++) {
+		vec4 d = oct_dir((vec2(dir_i * 2 + ivec2(c & 1, c >> 1)) + 0.5) / float(pc.n) - 1.0);
+		w[c] = d.w * max(dot(d.xyz, nrm), 0.0); mean += d.xyz * w[c];
+	}
+	float ws = dot(w, vec4(1)); if (ws <= 1e-5) { imageStore(dst, p, vec4(0)); return; }
+	w /= ws; vec3 dir = normalize(mean);
+	float unit = F.px * pos.w; // metres per pixel at this probe
+	vec3 start = pos.xyz + nrm * unit * 1.5;
+	vec4 total; ivec2 pr = p / pc.n; // rgb: light seen, a: share of the directions the picture says nothing about
+	vec2 g = (vec2(probe_pixel(pr, pc.spacing)) + 0.5) / (pc.spacing * 2.0) - 0.5; ivec2 b = ivec2(floor(g));
+#ifdef MAP
+	// This piece starts away from the probe. With something in between, it would start behind a wall and see the light on the far side:
+	// such a ray is marked (a = 1), and the finer probes do without it.
+#ifndef X_GATE
+	if (pc.t0 > 0.0 && !map_free(pos.xyz + nrm * (unit * 1.5 + map_push()), dir, GATE * pc.t0 * unit)) { imageStore(dst, p, vec4(0, 0, 0, 1)); return; }
+#endif
+#endif
+	// A little past its end: the coarser probes sit elsewhere, and their rays could begin behind a wall.
+	float lost, share = 1.0; vec4 r = screen_interval(start, dir, pc.t0 * unit, (pc.t1 + pc.overlap * pc.spacing) * unit, pc.last == 1, pc.spacing, lost);
+#ifdef MAP
+	bool away = lost > 0.0 || (g_hidden && r.a > 0.0); if (away) r = vec4(0.0, 0.0, 0.0, 1.0); // far.glsl.txt puts in what it meets; until then it counts as free
+#endif
+	total = vec4(r.rgb, lost);
+	if (r.a > 0.0 && pc.last == 0) {
+		float sum = 0.0; vec4 next = vec4(0);
+		for (int k = 0; k < 4; k++) {
+			float pw = s_npos[q * 4 + k].w; if (pw <= 0.0) continue;
+#ifndef MAP
+			sum += pw;
+#endif
+			ivec2 np = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), pc.next_probes - 1); ivec2 t = np * pc.n * 2 + dir_i * 2;
+			for (int c = 0; c < 4; c++) if (w[c] > 0.0) {
+				vec4 l = texelFetch(next_tex, t + ivec2(c & 1, c >> 1), 0);
+#ifdef MAP
+				if (l.a > 0.5) continue; sum += pw * w[c];
+#endif
+				next += pw * w[c] * l;
+			}
+		}
+		next = sum > 0.0 ? next / sum : vec4(0, 0, 0, 1);
+#ifdef MAP
+		// No neighbour on this surface worth sharing with (narrow or slanted faces): the ray goes on by itself.
+		share = pc.level >= STRICT_LEVEL ? smoothstep(0.6, 1.0, sum) : smoothstep(0.05, 0.35, sum); next *= share;
+		if (share < 1.0 && !away) { uint at = atomicAdd(l_count, 1u); if (at % uint(64 / pc.fan) == 0u) atomicAdd(l_args[0], 1u); l_ray[at] = uvec2(uint(p.x) | (uint(p.y) << 16), floatBitsToUint(1.0 - share)); }
+#endif
+		total = vec4(r.rgb + r.a * next.rgb, r.a * next.a);
+	}
+#ifdef MAP
+	if (away) {
+		uint at = atomicAdd(m_count, 1u); if ((at & 63u) == 0u) atomicAdd(m_args[0], 1u);
+		m_ray[at] = uvec2(uint(p.x) | (uint(p.y) << 16), packHalf2x16(vec2(1.0 - share, g_back ? max(distance(g_back_p, start), 1e-3) : 0.0)));
+	}
+#endif
+#ifdef EXACT
+	if (total.a > 0.0) {
+		vec3 e = vec3(0); seed = uint(p.x) * 1973u + uint(p.y) * 9277u + uint(E.sun_color.w) * 26699u + uint(pc.level) * 7919u + 1u; rnd(); rnd();
+		if (lost > 0.0) { e = exact(start + dir * pc.t0 * unit, dir); total = vec4(e, 0.0); } else total.a = 0.0;
+	}
+#endif
+	imageStore(dst, p, total);
+}

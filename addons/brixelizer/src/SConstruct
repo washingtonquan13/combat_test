@@ -1,0 +1,10 @@
+#!/usr/bin/env python
+# scons platform=windows target=template_release -j4
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["native/", "ffx/include/"])
+sources = Glob("native/*.cpp")
+for f in ("brixelizer/ffx_brixelizer.cpp", "brixelizer/ffx_brixelizer_raw.cpp", "brixelizergi/ffx_brixelizergi.cpp"):
+    sources.append(File("ffx/src/components/" + f))
+library = env.SharedLibrary("../bin/libbrixelizer{}{}".format(env["suffix"], env["SHLIBSUFFIX"]), source=sources)
+env.NoCache(library)
+Default(library)

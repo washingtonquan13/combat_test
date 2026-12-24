@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "brixelizer_library_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+
+windows.debug.x86_64 = "res://addons/brixelizer/bin/libbrixelizer.windows.template_release.x86_64.dll"
+windows.release.x86_64 = "res://addons/brixelizer/bin/libbrixelizer.windows.template_release.x86_64.dll"

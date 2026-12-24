@@ -1,0 +1,384 @@
+#include "brixelizer_map.h"
+#include <FidelityFX/host/ffx_brixelizer_raw.h>
+#include <godot_cpp/classes/rd_texture_format.hpp>
+#include <godot_cpp/classes/rd_texture_view.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+using namespace godot;
+
+static const uint32_t TREE_UINTS = FFX_BRIXELIZER_CASCADE_AABB_TREE_SIZE / 4;
+static const uint32_t MAP_UINTS = FFX_BRIXELIZER_CASCADE_BRICK_MAP_SIZE / 4;
+static const int RES = 64; // colour cells per side, the same cells as the map's
+
+BrixelizerMap::~BrixelizerMap() { release(); }
+
+FfxResource BrixelizerMap::wrap(ExtRes &e, FfxSurfaceFormat f, uint32_t rw, uint32_t rh, uint32_t rdp, FfxResourceType t) {
+	FfxResource r = {};
+	r.resource = e.rid.is_valid() ? &e : nullptr;
+	r.description.type = t;
+	r.description.format = f;
+	r.description.width = rw;
+	r.description.height = rh;
+	r.description.depth = rdp;
+	r.description.mipCount = 1;
+	r.description.usage = FFX_RESOURCE_USAGE_UAV;
+	r.state = FFX_RESOURCE_STATE_UNORDERED_ACCESS;
+	return r;
+}
+FfxResource BrixelizerMap::wrap_buffer(ExtRes &e, uint32_t size, uint32_t stride) {
+	FfxResource r = {};
+	r.resource = &e;
+	r.description.type = FFX_RESOURCE_TYPE_BUFFER;
+	r.description.format = FFX_SURFACE_FORMAT_UNKNOWN;
+	r.description.size = size;
+	r.description.stride = stride;
+	r.description.usage = FFX_RESOURCE_USAGE_UAV;
+	r.state = FFX_RESOURCE_STATE_UNORDERED_ACCESS;
+	return r;
+}
+
+int BrixelizerMap::add_mesh(const PackedVector3Array &v, const PackedInt32Array &idx) {
+	ERR_FAIL_COND_V_MSG(ready, -1, "Add meshes before setup().");
+	ERR_FAIL_COND_V(v.is_empty() || idx.is_empty() || idx.size() % 3, -1);
+	Mesh m;
+	m.vofs = geo.size();
+	m.vcount = v.size();
+	m.aabb = AABB(v[0], Vector3());
+	std::vector<float> f;
+	for (int64_t i = 0; i < v.size(); i++) {
+		f.push_back(v[i].x);
+		f.push_back(v[i].y);
+		f.push_back(v[i].z);
+		m.aabb.expand_to(v[i]);
+	}
+	for (int64_t i = 0; i < idx.size(); i++) ERR_FAIL_COND_V(idx[i] < 0 || idx[i] >= v.size(), -1);
+	geo.insert(geo.end(), (uint8_t *)f.data(), (uint8_t *)(f.data() + f.size()));
+	m.iofs = geo.size();
+	m.icount = idx.size();
+	geo.insert(geo.end(), (const uint8_t *)idx.ptr(), (const uint8_t *)(idx.ptr() + idx.size()));
+	meshes.push_back(m);
+	return int(meshes.size()) - 1;
+}
+
+void BrixelizerMap::update_mesh(int mi, const PackedVector3Array &v) {
+	ERR_FAIL_COND(mi < 0 || mi >= int(meshes.size()) || v.size() != int64_t(meshes[mi].vcount));
+	Mesh &m = meshes[mi];
+	std::vector<float> f(v.size() * 3);
+	m.aabb = AABB(v[0], Vector3());
+	for (int64_t i = 0; i < v.size(); i++) {
+		for (int k = 0; k < 3; k++) f[i * 3 + k] = v[i][k];
+		m.aabb.expand_to(v[i]);
+	}
+	reshaped.emplace_back(mi, std::move(f));
+}
+
+bool BrixelizerMap::setup(const Dictionary &d) {
+	ERR_FAIL_COND_V(ready || geo.empty(), false);
+	RenderingDevice *rd = RenderingServer::get_singleton()->get_rendering_device();
+	ERR_FAIL_COND_V(!rd, false);
+	be.readback_owner = this;
+	ERR_FAIL_COND_V(!be.init(rd, d["shader_dir"]), false);
+	cascades = d.get("cascades", 4);
+	voxel = d.get("voxel_size", 0.2);
+	stats_on = d.get("stats", false);
+	max_refs = uint32_t(int64_t(d.get("max_references", 1 << 20)));
+	tri_swap = uint32_t(int64_t(d.get("triangle_swap", 16 << 20)));
+	max_bricks = uint32_t(int64_t(d.get("max_bricks", 1 << 14)));
+	ERR_FAIL_COND_V(cascades < 1 || cascades > 8, false);
+	be.geometry = be.buffer(geo.size(), geo.data());
+	atlas.rid = be.texture(FFX_SURFACE_FORMAT_R8_UNORM, FFX_RESOURCE_TYPE_TEXTURE3D, 512, 512, 512, 1);
+	aabbs.rid = be.buffer(FFX_BRIXELIZER_BRICK_AABBS_SIZE);
+	const int n = cascades * 3;
+	RID map = be.buffer(n * MAP_UINTS * 4), tree = be.buffer(n * TREE_UINTS * 4);
+	for (int i = 0; i < n; i++) {
+		maps[i].rid = map;
+		maps[i].base = i * MAP_UINTS;
+		trees[i].rid = tree;
+		trees[i].base = i * TREE_UINTS;
+	}
+	scratch.scratch = true;
+	colors = be.texture(FFX_SURFACE_FORMAT_R8G8B8A8_UNORM, FFX_RESOURCE_TYPE_TEXTURE3D, RES, RES, RES * cascades, 1);
+	info = rd->uniform_buffer_create(8 * 48);
+	if (be.failed) return false;
+	bx.reset(new FfxBrixelizerContext);
+	baked.reset(new FfxBrixelizerBakedUpdateDescription);
+	std::unique_ptr<FfxBrixelizerContextDescription> cd(new FfxBrixelizerContextDescription);
+	memset(cd.get(), 0, sizeof(*cd));
+	Vector3 c = d.get("center", Vector3());
+	for (int i = 0; i < 3; i++) cd->sdfCenter[i] = c[i];
+	cd->numCascades = cascades;
+	cd->flags = stats_on ? FfxBrixelizerContextFlags(FFX_BRIXELIZER_CONTEXT_FLAG_DEBUG_CONTEXT_READBACK_BUFFERS | FFX_BRIXELIZER_CONTEXT_FLAG_DEBUG_CASCADE_READBACK_BUFFERS) : FfxBrixelizerContextFlags(0);
+	float v = voxel;
+	for (int i = 0; i < cascades; i++, v *= 2.0f) {
+		cd->cascadeDescs[i].flags = FfxBrixelizerCascadeFlag(FFX_BRIXELIZER_CASCADE_STATIC | FFX_BRIXELIZER_CASCADE_DYNAMIC);
+		cd->cascadeDescs[i].voxelSize = v;
+	}
+	be.fill_interface(&cd->backendInterface);
+	FfxErrorCode e = ffxBrixelizerContextCreate(cd.get(), bx.get());
+	if (e != FFX_OK) {
+		UtilityFunctions::printerr("ffxBrixelizerContextCreate failed ", String::num_int64(e, 16));
+		return false;
+	}
+	geo_res.rid = be.geometry;
+	uint32_t index = 0;
+	FfxBrixelizerBufferDescription bd = {};
+	bd.buffer = wrap_buffer(geo_res, geo.size(), 4);
+	bd.outIndex = &index;
+	e = ffxBrixelizerRegisterBuffers(bx.get(), &bd, 1);
+	if (e != FFX_OK) {
+		UtilityFunctions::printerr("ffxBrixelizerRegisterBuffers failed");
+		return false;
+	}
+	ready = !be.failed;
+	return ready;
+}
+
+uint32_t BrixelizerMap::add_instance(int mi, const Transform3D &x, bool dyn) {
+	ERR_FAIL_COND_V(!ready || mi < 0 || mi >= int(meshes.size()), FFX_BRIXELIZER_INVALID_ID);
+	const Mesh &m = meshes[mi];
+	FfxBrixelizerInstanceID id = FFX_BRIXELIZER_INVALID_ID;
+	FfxBrixelizerInstanceDescription d = {};
+	d.maxCascade = cascades - 1;
+	AABB a = x.xform(m.aabb);
+	for (int i = 0; i < 3; i++) {
+		d.aabb.min[i] = a.position[i];
+		d.aabb.max[i] = a.position[i] + a.size[i];
+		for (int c = 0; c < 3; c++) d.transform[i * 4 + c] = x.basis.rows[i][c];
+		d.transform[i * 4 + 3] = x.origin[i];
+	}
+	d.indexFormat = FFX_INDEX_TYPE_UINT32;
+	d.indexBufferOffset = m.iofs;
+	d.triangleCount = m.icount / 3;
+	d.vertexStride = 12;
+	d.vertexBufferOffset = m.vofs;
+	d.vertexCount = m.vcount;
+	d.vertexFormat = FFX_SURFACE_FORMAT_R32G32B32_FLOAT;
+	d.flags = dyn ? FFX_BRIXELIZER_INSTANCE_FLAG_DYNAMIC : FFX_BRIXELIZER_INSTANCE_FLAG_NONE;
+	d.outInstanceID = &id;
+	if (ffxBrixelizerCreateInstances(bx.get(), &d, 1) != FFX_OK) UtilityFunctions::printerr("ffxBrixelizerCreateInstances failed");
+	return id;
+}
+int64_t BrixelizerMap::add_static(int mesh, const Transform3D &x, const Color &c) {
+	const uint32_t id = add_instance(mesh, x, false);
+	if (id != FFX_BRIXELIZER_INVALID_ID) placed.push_back({ id, mesh, x, c });
+	colors_dirty = true;
+	return id;
+}
+void BrixelizerMap::remove_static(int64_t id) {
+	FfxBrixelizerInstanceID i = id;
+	if (ready) ffxBrixelizerDeleteInstances(bx.get(), &i, 1);
+	placed.erase(std::remove_if(placed.begin(), placed.end(), [&](const Placed &p) { return p.id == i; }), placed.end());
+	colors_dirty = true;
+}
+void BrixelizerMap::set_dynamic(const Array &a) {
+	dynamic.clear();
+	for (int i = 0; i + 1 < a.size(); i += 2) dynamic.push_back({ 0, int(a[i]), Transform3D(a[i + 1]), Color() });
+}
+
+static float point_triangle(const Vector3 &p, const Vector3 &a, const Vector3 &b, const Vector3 &c) { // squared distance
+	const Vector3 ab = b - a, ac = c - a, ap = p - a;
+	const float d1 = ab.dot(ap), d2 = ac.dot(ap);
+	if (d1 <= 0 && d2 <= 0) return ap.length_squared();
+	const Vector3 bp = p - b;
+	const float d3 = ab.dot(bp), d4 = ac.dot(bp);
+	if (d3 >= 0 && d4 <= d3) return bp.length_squared();
+	const float vc = d1 * d4 - d3 * d2;
+	if (vc <= 0 && d1 >= 0 && d3 <= 0) return (ap - ab * (d1 / (d1 - d3))).length_squared();
+	const Vector3 cp = p - c;
+	const float d5 = ab.dot(cp), d6 = ac.dot(cp);
+	if (d6 >= 0 && d5 <= d6) return cp.length_squared();
+	const float vb = d5 * d2 - d1 * d6;
+	if (vb <= 0 && d2 >= 0 && d6 <= 0) return (ap - ac * (d2 / (d2 - d6))).length_squared();
+	const float va = d3 * d6 - d5 * d4;
+	if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) return (bp - (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))).length_squared();
+	const Vector3 n = ab.cross(ac);
+	const float l = n.length_squared();
+	return l > 0 ? n.dot(ap) * n.dot(ap) / l : ap.length_squared();
+}
+
+// Mean colour of the surfaces in and near every cell. One colour per instance goes in.
+void BrixelizerMap::bake_colors(const Vector3 &center) {
+	bool moved = colors_dirty;
+	for (int c = 0; c < cascades; c++) {
+		const float v = voxel * float(1 << c), step = v * 8;
+		const Vector3 m = (center / step).round() * step - Vector3(1, 1, 1) * (v * RES * 0.5f);
+		if (m != color_min[c]) moved = true;
+		color_min[c] = m;
+	}
+	if (!moved) return;
+	const auto t0 = std::chrono::steady_clock::now();
+	colors_dirty = false;
+	PackedByteArray out;
+	out.resize(RES * RES * RES * cascades * 4);
+	std::vector<Vector3> sum(RES * RES * RES);
+	std::vector<float> weight(RES * RES * RES);
+	for (int c = 0; c < cascades; c++) {
+		std::fill(sum.begin(), sum.end(), Vector3());
+		std::fill(weight.begin(), weight.end(), 0.0f);
+		const float v = voxel * float(1 << c), reach = v * 0.9f;
+		for (const Placed &p : placed) {
+			const Mesh &m = meshes[p.mesh];
+			AABB box = p.x.xform(m.aabb).grow(reach);
+			if (!box.intersects(AABB(color_min[c], Vector3(1, 1, 1) * (v * RES)))) continue;
+			const float *vert = (const float *)(geo.data() + m.vofs);
+			const uint32_t *idx = (const uint32_t *)(geo.data() + m.iofs);
+			for (uint32_t t = 0; t + 2 < m.icount; t += 3) {
+				Vector3 q[3];
+				Vector3 lo(1e9, 1e9, 1e9), hi(-1e9, -1e9, -1e9);
+				for (int k = 0; k < 3; k++) {
+					const float *f = vert + idx[t + k] * 3;
+					q[k] = (p.x.xform(Vector3(f[0], f[1], f[2])) - color_min[c]) / v;
+					lo = lo.min(q[k]);
+					hi = hi.max(q[k]);
+				}
+				int a[3], b[3];
+				for (int k = 0; k < 3; k++) {
+					a[k] = std::max(0, int(Math::floor(lo[k] - 0.9f)));
+					b[k] = std::min(RES - 1, int(Math::floor(hi[k] + 0.9f)));
+				}
+				for (int z = a[2]; z <= b[2]; z++)
+					for (int y = a[1]; y <= b[1]; y++)
+						for (int x = a[0]; x <= b[0]; x++) {
+							const float d2 = point_triangle(Vector3(x + 0.5f, y + 0.5f, z + 0.5f), q[0], q[1], q[2]);
+							if (d2 > 0.81f) continue;
+							const float w = 1.0f - Math::sqrt(d2) / 0.9f + 1e-3f;
+							const int i = x + RES * (y + RES * z);
+							sum[i] += Vector3(p.color.r, p.color.g, p.color.b) * w;
+							weight[i] += w;
+						}
+			}
+		}
+		uint8_t *o = out.ptrw() + size_t(c) * RES * RES * RES * 4;
+		for (size_t i = 0; i < sum.size(); i++) // square root: finer steps for dark colours
+			for (int k = 0; k < 4; k++) o[i * 4 + k] = weight[i] <= 0 ? 0 : k == 3 ? 255 : uint8_t(CLAMP(Math::sqrt(sum[i][k] / weight[i]) * 255.0f + 0.5f, 0.0f, 255.0f));
+	}
+	be.rd->texture_update(colors, 0, out);
+	color_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+
+bool BrixelizerMap::update(const Vector3 &center) {
+	if (!ready || be.failed) return false;
+	RenderingDevice *rd = be.rd;
+	be.frame_begin();
+	rd->capture_timestamp("bx_map");
+	for (auto &q : reshaped) {
+		PackedByteArray b;
+		b.resize(q.second.size() * 4);
+		memcpy(b.ptrw(), q.second.data(), b.size());
+		rd->buffer_update(be.geometry, meshes[q.first].vofs, b.size(), b);
+	}
+	reshaped.clear();
+	for (auto &p : dynamic) add_instance(p.mesh, p.x, true);
+	FfxBrixelizerUpdateDescription ud = {};
+	auto set_resources = [&](FfxResource &sdf, FfxResource &ab) {
+		sdf = wrap(atlas, FFX_SURFACE_FORMAT_R8_UNORM, 512, 512, 512, FFX_RESOURCE_TYPE_TEXTURE3D);
+		ab = wrap_buffer(aabbs, FFX_BRIXELIZER_BRICK_AABBS_SIZE, 4);
+	};
+	set_resources(ud.resources.sdfAtlas, ud.resources.brickAABBs);
+	for (int i = 0; i < cascades * 3; i++) {
+		ud.resources.cascadeResources[i].aabbTree = wrap_buffer(trees[i], FFX_BRIXELIZER_CASCADE_AABB_TREE_SIZE, 4);
+		ud.resources.cascadeResources[i].brickMap = wrap_buffer(maps[i], FFX_BRIXELIZER_CASCADE_BRICK_MAP_SIZE, 4);
+	}
+	ud.frameIndex = frame;
+	for (int i = 0; i < 3; i++) ud.sdfCenter[i] = center[i];
+	ud.maxReferences = max_refs;
+	ud.triangleSwapSize = tri_swap;
+	ud.maxBricksPerBake = max_bricks;
+	size_t scratch_size = 0;
+	ud.outScratchBufferSize = &scratch_size;
+	if (stats_on) ud.outStats = &stats;
+	FfxErrorCode e = ffxBrixelizerBakeUpdate(bx.get(), &ud, baked.get());
+	if (e != FFX_OK) {
+		UtilityFunctions::printerr("ffxBrixelizerBakeUpdate failed ", String::num_int64(e, 16));
+		return false;
+	}
+	e = ffxBrixelizerUpdate(bx.get(), baked.get(), wrap_buffer(scratch, uint32_t(scratch_size), 4), (FfxCommandList)1);
+	if (e != FFX_OK) {
+		UtilityFunctions::printerr("ffxBrixelizerUpdate failed ", String::num_int64(e, 16));
+		return false;
+	}
+
+	bake_colors(center);
+	FfxBrixelizerRawContext *raw = nullptr;
+	ffxBrixelizerGetRawContext(bx.get(), &raw);
+	std::unique_ptr<FfxBrixelizerContextInfo> ci(new FfxBrixelizerContextInfo);
+	ffxBrixelizerRawContextGetInfo(raw, ci.get());
+	PackedByteArray b;
+	b.resize(8 * 48);
+	memset(b.ptrw(), 0, b.size());
+	for (int i = 0; i < cascades; i++) { // the merged cascades: static and moving things together
+		const FfxBrixelizerCascadeInfo &c = ci->cascades[2 * cascades + i];
+		float f[4] = { c.grid_min[0], c.grid_min[1], c.grid_min[2], c.voxel_size };
+		uint32_t u[4] = { c.clipmap_offset[0], c.clipmap_offset[1], c.clipmap_offset[2], c.is_enabled };
+		float m[4] = { float(color_min[i].x), float(color_min[i].y), float(color_min[i].z), 0 };
+		memcpy(b.ptrw() + i * 16, f, 16);
+		memcpy(b.ptrw() + 128 + i * 16, u, 16);
+		memcpy(b.ptrw() + 256 + i * 16, m, 16);
+	}
+	rd->buffer_update(info, 0, b.size(), b);
+	rd->capture_timestamp("bx_map_end");
+	frame++;
+	return !be.failed;
+}
+
+Dictionary BrixelizerMap::get_map() {
+	Dictionary d;
+	d["atlas"] = atlas.rid;
+	d["aabbs"] = aabbs.rid;
+	d["maps"] = maps[0].rid;
+	d["trees"] = trees[0].rid;
+	d["colors"] = colors;
+	d["info"] = info;
+	d["cascades"] = cascades;
+	d["voxel"] = voxel;
+	return d;
+}
+
+Dictionary BrixelizerMap::get_stats() {
+	Dictionary d;
+	d["frame"] = frame;
+	d["dispatches"] = be.dispatches;
+	d["owned_mb"] = double(be.owned_bytes) / 1048576.0;
+	d["uniform_sets"] = int64_t(be.sets.size());
+	d["failed"] = be.failed;
+	d["cascade"] = stats.cascadeIndex;
+	auto cas = [](const FfxBrixelizerCascadeStats &c) { return Vector3i(c.trianglesAllocated, c.referencesAllocated, c.bricksAllocated); };
+	d["static_tri_ref_brick"] = cas(stats.staticCascadeStats);
+	d["dynamic_tri_ref_brick"] = cas(stats.dynamicCascadeStats);
+	d["free_bricks"] = stats.contextStats.freeBricks;
+	d["alloc_tried"] = stats.contextStats.brickAllocationsAttempted;
+	d["alloc_ok"] = stats.contextStats.brickAllocationsSucceeded;
+	d["cleared"] = stats.contextStats.bricksCleared;
+	d["merged"] = stats.contextStats.bricksMerged;
+	d["color_ms"] = color_ms;
+	return d;
+}
+
+void BrixelizerMap::release() {
+	if (!be.rd) return;
+	if (bx && ready) ffxBrixelizerContextDestroy(bx.get());
+	RenderingDevice *rd = be.rd;
+	RID map = maps[0].rid, tree = trees[0].rid;
+	be.release(); // Frees uniform sets first.
+	for (RID r : { atlas.rid, aabbs.rid, map, tree, colors, info })
+		if (r.is_valid()) rd->free_rid(r);
+	ready = false;
+}
+
+void BrixelizerMap::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("add_mesh", "vertices", "indices"), &BrixelizerMap::add_mesh);
+	ClassDB::bind_method(D_METHOD("update_mesh", "mesh", "vertices"), &BrixelizerMap::update_mesh);
+	ClassDB::bind_method(D_METHOD("setup", "options"), &BrixelizerMap::setup);
+	ClassDB::bind_method(D_METHOD("add_static", "mesh", "transform", "linear_color"), &BrixelizerMap::add_static);
+	ClassDB::bind_method(D_METHOD("remove_static", "id"), &BrixelizerMap::remove_static);
+	ClassDB::bind_method(D_METHOD("set_dynamic", "mesh_transform_pairs"), &BrixelizerMap::set_dynamic);
+	ClassDB::bind_method(D_METHOD("update", "center"), &BrixelizerMap::update);
+	ClassDB::bind_method(D_METHOD("get_map"), &BrixelizerMap::get_map);
+	ClassDB::bind_method(D_METHOD("get_stats"), &BrixelizerMap::get_stats);
+	ClassDB::bind_method(D_METHOD("release"), &BrixelizerMap::release);
+	ClassDB::bind_method(D_METHOD("_on_readback", "data", "index"), &BrixelizerMap::_on_readback);
+}
