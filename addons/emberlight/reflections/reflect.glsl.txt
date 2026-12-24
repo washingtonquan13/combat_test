@@ -1,0 +1,42 @@
+// Reflection rays the picture could not (fully) answer go on through the map. ffx_sssr_intersect.h (MAP_LIST) lists them:
+// pixel and its neighbours that share the ray, direction, how far the ray was seen to be free, how sure the picture was.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, rgba16f) uniform image2D radiance; // colour, length of the ray
+layout(set = 0, binding = 1, std430) readonly buffer L { uint l_args[3]; uint l_count; uint l_ray[]; };
+layout(set = 0, binding = 2) uniform texture2D sky_tex;
+layout(set = 0, binding = 3) uniform sampler around;
+struct Glow { vec4 a_radius, b, color; };
+layout(set = 0, binding = 4, std430) readonly buffer G { Glow glow[]; };
+layout(push_constant) uniform PC { int glows; float sky; float margin; float pad; } pc;
+float capsule(vec3 o, vec3 d, vec3 a, vec3 b, float r) { // distance to it, -1: missed (Quilez, "capsule - intersection")
+	vec3 ba = b - a, oa = o - a; float baba = dot(ba, ba), bard = dot(ba, d), baoa = dot(ba, oa), rdoa = dot(d, oa), oaoa = dot(oa, oa);
+	float k2 = baba - bard * bard, k1 = baba * rdoa - baoa * bard, k0 = baba * oaoa - baoa * baoa - r * r * baba, h = k1 * k1 - k2 * k0;
+	if (k2 > 1e-9 && h >= 0.0) { float t = (-k1 - sqrt(h)) / k2, y = baoa + t * bard; if (y > 0.0 && y < baba) return t; oa = y <= 0.0 ? oa : o - b; }
+	else if (k2 > 1e-9) return -1.0;
+	float m = dot(d, oa); h = m * m - (dot(oa, oa) - r * r); return h > 0.0 ? -m - sqrt(h) : -1.0;
+}
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= l_count) return;
+	uint e = l_ray[i * 3u]; ivec2 px = ivec2(e & 0x7fffu, (e >> 15) & 0x3fffu); vec3 d = oct_dir(unpackUnorm2x16(l_ray[i * 3u + 1u]) * 2.0 - 1.0).xyz;
+	vec2 fc = unpackHalf2x16(l_ray[i * 3u + 2u]); bool behind = fc.y < 0.0; float sure = behind ? -1.0 - fc.y : fc.y;
+	float z = texelFetch(z_tex, px, 0).r; vec4 nr = texelFetch(normal_tex, px, 0); vec3 pos = to_world(unproject_v((vec2(px) + 0.5) / vec2(F.size), z)), n = nr.xyz;
+	g_lod = 3.0 * nr.w * nr.w;
+	// Where the picture has shown the way to be free the map is not asked. The closer to the surface it starts, the more it has to be pushed off it.
+	float from = max(fc.x - pc.margin, 0.0); vec3 o = pos + n * max(map_push() - dot(n, d) * from, 0.0);
+	if (behind && map_moving(pos + d * fc.x) >= 0) behind = false; // as in map_interval: for bodies the map decides alone
+	float t; vec3 hn; vec3 c; bool hit = map_march(o, d, from, 1e4, true, t, hn);
+	// A ray that starts inside the map's coarse copy of a body leaves it first, once (as in map_interval).
+	if (hit && t - from < 0.06 && map_moving(o + d * t) >= 0 && map_moving(pos) >= 0) hit = map_march(o, d, t + 0.15, 1e4, true, t, hn);
+	if (!hit) t = 1e4;
+	float tg = t; int lit = -1; for (int k = 0; k < pc.glows; k++) { float x = capsule(pos, d, glow[k].a_radius.xyz, glow[k].b.xyz, glow[k].a_radius.w); if (x > 0.0 && x < tg) { tg = x; lit = k; } }
+	if (behind && min(t, tg) > fc.x + 0.15) { t = fc.x; c = 0.3 * store_light(pos + d * t, -d); } // met from behind and not in the map (a leaf): as in map_interval
+	else if (lit >= 0) { t = tg; c = glow[lit].color.rgb; }
+	else if (hit) c = map_hit_light(o + d * t, hn);
+	else { c = textureLod(sampler2D(sky_tex, around), vec2(atan(-d.x, -d.z) / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / PI), 0.0).rgb * pc.sky; t = 1e3; }
+	vec4 seen = imageLoad(radiance, px); if (any(isnan(c))) c = vec3(0);
+	vec4 r = vec4(seen.rgb + (1.0 - sure) * min(c, vec3(1000.0)), sure > 0.5 ? seen.a : t); // seen.rgb already carries its share
+	imageStore(radiance, px, r); ivec2 q = px ^ 1;
+	if ((e & (1u << 29)) != 0u) imageStore(radiance, ivec2(q.x, px.y), r);
+	if ((e & (1u << 30)) != 0u) imageStore(radiance, ivec2(px.x, q.y), r);
+	if ((e & (1u << 31)) != 0u) imageStore(radiance, q, r);
+}

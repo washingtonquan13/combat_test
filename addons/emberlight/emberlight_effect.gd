@@ -34,12 +34,14 @@ class Core extends RefCounted:
 	var feedback := true              # later bounces for what the camera does not see; false: one bounce there
 	var gi_cache: Object              # test: BrixelizerGI whose radiance cache gives the later bounces instead of the store
 	var fan_below := 2                # from this cascade on, probes without neighbours follow one ray a direction instead of four
+	var reflections: RefCounted       # null: no reflections. EmberlightReflections.new(core) switches them on (needs the map for what is off the picture)
 	var test := {}         # only for the test room: exact shapes instead of the unknown share
 	# State
 	var rd: RenderingDevice
 	var size := Vector2i.ZERO
 	var shaders := {}; var pipes := {}; var owned: Array[RID] = []
-	var z: RID; var nrm: RID; var lit: RID; var out: RID; var hist: RID; var hist_z: RID; var probe_light: RID; var probe_at: RID
+	var reflect_list: RID              # rays of the reflections part, see reflections/
+	var z: RID; var nrm: RID; var nrm_was: RID; var nrm_pair: Array[RID] = []; var lit: RID; var out: RID; var hist: RID; var hist_z: RID; var probe_light: RID; var probe_at: RID
 	var z_mips: Array[RID] = []; var z_pair := [] # this frame's depth and the last one's take turns
 	var lit_mips: Array[RID] = []; var casc: Array[RID] = []
 	var seen_buf: RID; var list: RID; var far_list: RID; var scene_ubo: RID; var store: Array[RID] = []; var store_dist: Array[RID] = []; var map_set: Array[RDUniform] = []
@@ -50,8 +52,8 @@ class Core extends RefCounted:
 		if uses_frame:
 			text += FileAccess.get_file_as_string(DIR + "common.glslinc")
 			if name == "cascade" and test.has("glsl"): text += "#define EXACT\n" + test.glsl
-			if name in ["cascade", "own", "far", "store"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + ("#define STORE_PASS\n" if name == "store" else "") + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
-			if name in ["cascade", "own", "far"]: text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
+			if name in ["cascade", "own", "far", "store", "reflect"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + ("#define STORE_PASS\n" if name == "store" else "") + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
+			if name in ["cascade", "own", "far", "reflect"]: text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
 		var src := RDShaderSource.new(); src.source_compute = text + FileAccess.get_file_as_string(DIR + file)
 		var spirv := rd.shader_compile_spirv_from_source(src)
 		if spirv.compile_error_compute != "": push_error("Emberlight %s: %s" % [name, spirv.compile_error_compute]); active = false; return
@@ -78,7 +80,7 @@ class Core extends RefCounted:
 			rd = RenderingServer.get_rendering_device()
 			_shader("prepare", "prepare.glsl.txt", false); _shader("half_z", "half.glsl.txt", false); _shader("half_lit", "half.glsl.txt", false, "#define COLOR\n")
 			_shader("keep", "keep.glsl.txt", false); _shader("cascade", "cascade.glsl.txt", true); _shader("gather", "gather.glsl.txt", true); _shader("resolve", "resolve.glsl.txt", true)
-			if off_screen == OffScreen.BRIXELIZER_MAP: _shader("store", "store.glsl.txt", true); _shader("own", "own.glsl.txt", true); _shader("far", "far.glsl.txt", true); scene_ubo = rd.uniform_buffer_create(16 * 7 + 32 * 16 + 80 * 160); seen_buf = rd.storage_buffer_create((4 << 20) + 4 * 4096)
+			if off_screen == OffScreen.BRIXELIZER_MAP: _shader("store", "store.glsl.txt", true); _shader("own", "own.glsl.txt", true); _shader("far", "far.glsl.txt", true); _shader("reflect", "reflections/reflect.glsl.txt", true, "#define HIT_LOD g_lod\nfloat g_lod = 0.0;\n"); scene_ubo = rd.uniform_buffer_create(16 * 7 + 32 * 16 + 80 * 160); seen_buf = rd.storage_buffer_create((4 << 20) + 4 * 4096)
 			if not active: return
 			ubo = rd.uniform_buffer_create(272)
 			var ss := RDSamplerState.new()
@@ -88,7 +90,7 @@ class Core extends RefCounted:
 		size = s; frames = 0
 		z_pair.clear()
 		for i in 2: var t := _tex(s, RenderingDevice.DATA_FORMAT_R32_SFLOAT, 5); z_pair.append([t, _views(t, 5)])
-		nrm = _tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
+		nrm_pair.clear(); for i in 2: nrm_pair.append(_tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)) # world normal, roughness; the last frame's is for the reflections
 		var lm := 6 # averaged pictures down to 1/32, enough for the widest probe spacing
 		lit = _tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, lm); lit_mips = _views(lit, lm)
 		out = _tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
@@ -115,6 +117,7 @@ class Core extends RefCounted:
 		owned.clear()
 
 	func free_all() -> void:
+		if reflections: reflections.free_all(); reflections.ember = null; reflections = null
 		if rd == null: return
 		output.texture_rd_rid = RID()
 		_free_textures()
@@ -131,17 +134,17 @@ class Core extends RefCounted:
 	func run(name: String, sets: Array[RDUniform], pc: PackedByteArray, groups_for: Vector2i) -> void:
 		var extra: Array[RDUniform] = []
 		if name == "cascade" and test.has("glsl"): extra = test.uniforms.call(rd, frames)
-		if name in ["cascade", "own", "far", "store"] and off_screen == OffScreen.BRIXELIZER_MAP: extra = map_set
+		if name in ["cascade", "own", "far", "store", "reflect"] and off_screen == OffScreen.BRIXELIZER_MAP: extra = map_set
 		var l := rd.compute_list_begin()
 		rd.compute_list_bind_compute_pipeline(l, pipes[name])
 		rd.compute_list_bind_uniform_set(l, UniformSetCacheRD.get_cache(shaders[name], 0, sets), 0)
-		if name in ["cascade", "own", "far", "gather", "resolve", "store"]:
+		if name in ["cascade", "own", "far", "gather", "resolve", "store", "reflect"]:
 			var f: Array[RDUniform] = [_u(0, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [ubo]), _u(1, RenderingDevice.UNIFORM_TYPE_TEXTURE, [z]), _u(2, RenderingDevice.UNIFORM_TYPE_TEXTURE, [nrm])]
 			f.append_array([_u(3, RenderingDevice.UNIFORM_TYPE_TEXTURE, [lit]), _u(4, RenderingDevice.UNIFORM_TYPE_SAMPLER, [sampler]), _u(5, RenderingDevice.UNIFORM_TYPE_TEXTURE, [hist_z])])
 			rd.compute_list_bind_uniform_set(l, UniformSetCacheRD.get_cache(shaders[name], 1, f), 1)
 		if extra: rd.compute_list_bind_uniform_set(l, UniformSetCacheRD.get_cache(shaders[name], 2, extra), 2)
 		if pc.size() > 0: rd.compute_list_set_push_constant(l, pc, pc.size())
-		if name in ["own", "far"]: rd.compute_list_dispatch_indirect(l, list if name == "own" else far_list, 0)
+		if name in ["own", "far", "reflect"]: rd.compute_list_dispatch_indirect(l, list if name == "own" else far_list if name == "far" else reflect_list, 0)
 		else: rd.compute_list_dispatch(l, ceili(groups_for.x / 8.0), ceili(groups_for.y / 8.0), 1)
 		rd.compute_list_end()
 
@@ -195,7 +198,7 @@ class Core extends RefCounted:
 		if not active: return
 		const T := RenderingDevice.UNIFORM_TYPE_TEXTURE; const I := RenderingDevice.UNIFORM_TYPE_IMAGE
 		var none := PackedByteArray()
-		z = z_pair[frames & 1][0]; z_mips.assign(z_pair[frames & 1][1]); hist_z = z_pair[1 - (frames & 1)][0]
+		z = z_pair[frames & 1][0]; z_mips.assign(z_pair[frames & 1][1]); hist_z = z_pair[1 - (frames & 1)][0]; nrm = nrm_pair[frames & 1]; nrm_was = nrm_pair[1 - (frames & 1)]
 		rd.capture_timestamp("el_prepare")
 		var pc := _mat(Projection(cam)); pc.append_array([proj[2][2], proj[3][2], 0.0, 0.0])
 		run("prepare", [_u(0, T, [depth]), _u(1, T, [normals]), _u(2, I, [z_mips[0]]), _u(3, I, [nrm])], pc.to_byte_array(), s)
@@ -253,6 +256,10 @@ func _init(p_stage := Stage.LIGHT, p_core: Core = null) -> void:
 func _render_callback(_type: int, data: RenderData) -> void:
 	var b: RenderSceneBuffersRD = data.get_render_scene_buffers()
 	if b == null or not core.active: return
-	if stage == Stage.KEEP_PICTURE: core.keep(b.get_color_layer(0), b.get_internal_size()); return
+	if stage == Stage.KEEP_PICTURE:
+		core.keep(b.get_color_layer(0), b.get_internal_size())
+		if core.reflections and core.reflections.active: needs_motion_vectors = core.reflections.follow_things; if b.has_texture("render_buffers", "velocity"): core.reflections.keep_motion(b.get_velocity_layer(0), b.get_internal_size())
+		return
 	var sd: RenderSceneData = data.get_render_scene_data()
 	core.light(b.get_depth_layer(0), b.get_texture("forward_clustered", "normal_roughness"), sd.get_cam_transform(), sd.get_cam_projection(), b.get_internal_size())
+	if core.reflections and core.reflections.active and core.active: core.reflections.reflect_pass(b.get_depth_layer(0), sd.get_cam_transform(), sd.get_cam_projection(), b.get_internal_size())

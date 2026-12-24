@@ -1,0 +1,44 @@
+// Camera movement, and the last picture moved to this camera. Normals and roughness come from Emberlight's own prepare pass.
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D depth_in;
+layout(set = 0, binding = 2) uniform texture2D last_picture;
+layout(set = 0, binding = 3) uniform sampler lin;
+layout(set = 0, binding = 5, rg16f) uniform writeonly image2D motion_out;
+layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D color_out;
+layout(set = 0, binding = 7) uniform texture2D last_motion;
+layout(set = 0, binding = 9) uniform texture2D last_depth;
+layout(set = 0, binding = 8, std140) uniform U { mat4 inv_vp; mat4 prev_vp; mat4 was_inv_vp; mat4 was_prev_vp; vec4 opt; } u; // was_: the same two one frame earlier; opt.x: 1 = things that move by themselves are followed
+// How far a thing went by itself, beyond the camera's movement, where it was drawn at pixel "at" of the last frame.
+bool went(ivec2 at, ivec2 size, out vec2 own, out float d) {
+	own = vec2(0); d = 0.0; if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, size))) return false;
+	d = texelFetch(last_depth, at, 0).r; vec2 m = texelFetch(last_motion, at, 0).xy; if (d <= 0.0 || any(greaterThanEqual(abs(m), vec2(0.9)))) return false;
+	vec2 a = (vec2(at) + 0.5) / vec2(size); vec4 e = u.was_prev_vp * (u.was_inv_vp * vec4(a.x * 2.0 - 1.0, 1.0 - a.y * 2.0, d, 1.0));
+	own = m - (e.xy / e.w * vec2(0.5, -0.5) + 0.5 - a); if (all(lessThan(abs(own) * vec2(size), vec2(0.3)))) own = vec2(0); return true;
+}
+// Godot draws its movement picture only after this pass, so the last one is used: what a thing did, it is taken to do again.
+// d: depth now, d_still: depth this spot had if it stands still (both 0 far away).
+vec2 own_way(vec2 q, float d, float d_still) {
+	ivec2 size = imageSize(motion_out); vec2 s = vec2(size), own, o2; float was;
+	if (went(ivec2(q * s), size, own, was)) {
+		if (own == vec2(0) && abs(was / d_still - 1.0) < 0.02) return own; // stood here before and stands here now
+		for (int i = 0; i < 2 && own != vec2(0); i++) { if (!went(ivec2((q + own) * s), size, o2, was)) break; if (abs(was / d - 1.0) < 0.05 && all(lessThan(abs(o2 - own) * s, vec2(1.0)))) return o2; own = o2; }
+	}
+	// Something else was here a moment ago: look around for the thing that has come.
+	for (int r = 0; r < 3; r++) for (int k = 0; k < 8; k++) {
+		vec2 at = q * s + vec2(cos(float(k) * 0.7853982), sin(float(k) * 0.7853982)) * float(4 << r);
+		if (went(ivec2(at), size, own, was) && own != vec2(0) && went(ivec2((q + own) * s), size, o2, was) && abs(was / d - 1.0) < 0.05 && all(lessThan(abs(o2 - own) * s, vec2(2.0)))) return o2;
+	}
+	return vec2(0);
+}
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy), size = imageSize(motion_out); if (any(greaterThanEqual(p, size))) return;
+	float z = texelFetch(depth_in, p, 0).r;
+	vec2 uv = (vec2(p) + 0.5) / vec2(size); vec4 w = u.inv_vp * vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
+	vec4 c = u.prev_vp * w; vec2 q = c.xy / c.w * vec2(0.5, -0.5) + 0.5;
+	if (u.opt.x > 0.5 && z > 0.0) q += own_way(q, z, c.z / c.w);
+	imageStore(motion_out, p, vec4(q - uv, 0, 0));
+	vec3 l = textureLod(sampler2D(last_picture, lin), q, 0.0).rgb;
+	imageStore(color_out, p, vec4(l, 1.0));
+}

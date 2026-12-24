@@ -70,12 +70,15 @@ vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float
 #ifdef MAP
 #define MAP_EARLY 0.5 // neighbouring probes measure their ray pieces differently: start early enough to leave no gap
 // Second source: where the picture has no answer, the same piece of the ray goes through the map instead.
+#ifndef HIT_LOD
+#define HIT_LOD 2.0 // which of the averaged pictures bounced light reads
+#endif
 vec3 map_hit_light(vec3 p, vec3 n) {
 	// On the picture after all? Then its finished light is known, with textures and every bounce.
 	vec3 v = to_view(p); if (-v.z > F.proj_z.z) {
 		vec3 s = project_uvz(v); if (all(greaterThan(s.xy, vec2(0.0))) && all(lessThan(s.xy, vec2(1.0)))) {
 			ivec2 px = ivec2(s.xy * vec2(F.size)); float z = texelFetch(z_tex, px, 0).r;
-			if (z > 0.0 && abs(z - s.z) < 0.03 + 0.01 * s.z && dot(texelFetch(normal_tex, px, 0).xyz, n) > 0.5) { bool ok; float lod = 2.0;
+			if (z > 0.0 && abs(z - s.z) < 0.03 + 0.01 * s.z && dot(texelFetch(normal_tex, px, 0).xyz, n) > 0.5) { bool ok; float lod = HIT_LOD;
 				vec3 c = lit_at(vec4(p, 1.0), lod, ok); if (ok) return c; }
 		}
 	}

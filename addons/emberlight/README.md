@@ -34,7 +34,7 @@ Which points of the store a spot on a surface can see is remembered for 8 to 15 
     EMISSION += cam ? seen.rgb * ALBEDO * (1.0 - METALLIC) : vec3(0.0);
     AO = cam ? seen.a : 1.0; AO_LIGHT_AFFECT = 0.0;
 
-What the game must hand over: every solid mesh with **one** colour (the map holds no textures), moving things and people each frame, lamps, sun, a small sky cube. SSIL must be off (it adds the same light a second time, 20 % in the test). SSAO and fog are fine. Metal gets no bounced reflection from this; that is SSSR's job.
+What the game must hand over: every solid mesh with **one** colour (the map holds no textures), moving things and people each frame, lamps, sun, a small sky cube. SSIL must be off (it adds the same light a second time, 20 % in the test). SSAO and fog are fine. Metal gets no bounced reflection from this; that is the reflections' job (see Reflections).
 
 ## Results (bounced light alone against the path-traced reference: brightness, mean error)
 
@@ -103,6 +103,53 @@ What changed: surface colours are worked out by a thread of their own, one size 
 
 Moving the map also used to make the light jump, because the store's points were read one place off for up to four frames. Now a point keeps its place while the grid moves, and points that come in are worked out at once. Test (`tools/shift.sh`: only the map's centre moves, up to 6 m away from the lit things): largest jump of the whole picture's light in one frame 1.09 -> 0.10 % with the lamp in view, 3.96 -> 1.58 % with it behind the camera.
 
+## Reflections
+
+`reflections/`: AMD's SSSR answers the rays that meet something in the picture. The others go on through Emberlight's map and take light there. Off unless asked for.
+
+    core.reflections = EmberlightReflections.new(core)
+    core.reflections.set_sky(RenderingServer.sky_bake_panorama(sky, 1.0, false, Vector2i(512, 256)))   # again when the sky changes
+    core.reflections.glowing = [[from, to, radius, linear colour], ...]   # flames and bulbs: they are not in the map
+    core.reflections.active = false                                       # off
+
+Materials take both results through one include, `emberlight.gdshaderinc`, and one call at the end of `fragment()`: `ember_light_and_mirror(SCREEN_UV, PROJECTION_MATRIX, VIEWPORT_SIZE, IRRADIANCE, RADIANCE)`. It takes the place of the lines under "What a game material needs". Not with SDFGI, VoxelGI or reflection probes.
+
+1. It runs before the opaque pass, right after the bounced light. What it sees in the picture is one frame old.
+2. Rays it is unsure of go on a list with how sure it was. `reflect.glsl.txt` starts them in the map a little before the picture lost them and blends by that sureness, so there is no seam and no double light.
+3. Surfaces too rough for rays (`max_roughness`) take the bounced light instead of the sky.
+4. The denoiser follows things that move by themselves with Godot's movement picture and keeps 3 frames of history on them (`follow_things`).
+
+Error against a path-traced reference, over surfaces that reflect, 1280 x 720, mean of 11 views. The still picture of the room was path traced too, the best one possible:
+
+| | no reflections | sky | still picture of the room | map |
+|---|---|---|---|---|
+| all views | 31 % | 46 % | 15.9 % | **6.4 %** |
+| armour, fire behind the camera | 30 % | | 22.0 % | 7.2 % |
+| puddle, fire above the picture | 55 % | | 44.3 % | 8.4 % |
+| person walking in shiny armour, the body alone | | | 51 % | 40 % (32 % standing still) |
+
+A fire going out behind the camera: 90 % gone after 4 frames in armour, 3 in a puddle. Still camera: .007 to .054 % change per frame.
+
+Whole frame at 1920 x 1080, RX 5700 XT, run alone, ms:
+
+| | no reflections | still picture | map |
+|---|---|---|---|
+| hall | 6.3 | 7.6 | 8.9 |
+| puddle | 6.4 | 8.2 | 10.0 |
+| nearly all shiny | 6.3 to 6.5 | 10.0 to 10.3 | 14.0 to 16.0 |
+
+Video memory: about 190 MB more. Cheaper, not the default: `variance_limit = 0.001` (same error, 0.7 to 0.9 ms less, more flicker), `guided = false` (error 6.7 %, 1.0 to 1.5 ms less, still more flicker).
+
+Faults:
+
+- What is seen through the map is matt and has one colour a mesh. Metal seen in metal is too bright (a hall of 90 % metal: 29 %).
+- The map's cells are 20 cm: corners go round, small gaps close, a person in a puddle is a blurred shape without clear arms.
+- Walking armour is softer, a little grainy and darker than it should be (.73 on the body).
+- Shiny things can show grain or speckles while the light flickers, the camera turns or somebody walks past.
+- A flame's reflection has a soft, ragged edge for some frames after a leg has passed in front of it.
+
+The compiled shaders are in `reflections/shaders/`, their source with our changes in `reflections/src/` (`build_shaders.py` makes them from AMD's SDK).
+
 ## Known faults
 
 - A person far away (about 130 pixels tall or less) still has some brownish, too dark spots at the hand, the elbow and between the thighs: one probe covers all of it there. The black patches are mended (`out/armpit.jpg`, bounced light alone, brightened): body pixels with less than 40 % of their light went from 4.3 to 1.7 % with a person standing, from 0.65 to 0.44 % with people crossing.
@@ -115,4 +162,4 @@ Moving the map also used to make the light jump, because the store's points were
 
 ## Sources and licences
 
-AMD FidelityFX Brixelizer, MIT, notice in `project/addons/emberlight_map/LICENSE_AMD_FidelityFX.txt`; `map_march` follows its traversal. godot-cpp, MIT. Radiance cascades: Alexander Sannikov's published paper; no code taken. The people are light copies from our own game (`project/people/`).
+AMD FidelityFX SSSR and its denoiser, MIT, notice in `reflections/LICENSE_AMD_FidelityFX.txt`; our changes are listed in `reflections/src/build_shaders.py`. AMD FidelityFX Brixelizer, MIT, notice in `project/addons/emberlight_map/LICENSE_AMD_FidelityFX.txt`; `map_march` follows its traversal. godot-cpp, MIT. Radiance cascades: Alexander Sannikov's published paper; no code taken. The people are light copies from our own game (`project/people/`).
