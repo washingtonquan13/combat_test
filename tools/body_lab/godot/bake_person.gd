@@ -43,7 +43,7 @@ const BRAID_RADIUS := 0.0059
 ## Everything a hairstyle's files may say. Any other word stops the bake, because one passed over in silence shows only as
 ## hair of the wrong colour. "hair" and "tint" are two names for the colour of the loose hair, a plain picture colour.
 const HAIR_KEYS := ["brows", "brows_light", "lashes", "lashes_light", "shade", "hair", "tint", "hair_look", "strand_look"]
-const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius", "wind"]
+const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius", "wind", "differs", "momentum", "drags"]
 ## Metres from the camera at which a hairstyle with a hair_far.glb changes to it, and how far past that line before it
 ## changes back. At 1080 lines and a 50 degree lens a head is then about 60 lines high.
 const HAIR_FAR := 5.0
@@ -57,6 +57,8 @@ const BABY_HAIR_FADES := 1.5
 const HAIR_STAYS := "SheetsBed"
 ## A part with fewer triangles than this is what clothes left over of a covered one.
 const REMNANT := 10
+## How a mesh's own extra numbers are stored; without these they would be read as something else.
+const CUSTOMS := 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE
 ## Parts that lie on or inside the skin, whose shadow nobody can see: a third of a head's triangles, drawn again per lamp.
 const SHADOWLESS := ["mouth", "lid_edge", "brow_shade", "brows", "baby_hair", "hair_cap", "scalp"]
 ## Parts too fine to see from farther than this, in metres. The painted brow stays when its hairs go.
@@ -203,6 +205,8 @@ func _bake() -> bool:
 	behaviour.eye_left = eyes.Left
 	behaviour.eye_right = eyes.Right
 	behaviour.hair_swing = springs
+	if springs and _json(_staged("hair_swing.json")).has("momentum"):
+		springs.set_meta(&"momentum", _json(_staged("hair_swing.json")).momentum)
 	behaviour.hair_catches = _json(_staged("hair_swing.json")).get("wind", 1.0)
 	behaviour.slots = slots
 	_sheaths(bones)
@@ -305,7 +309,8 @@ func _part(from: MeshInstance3D, surface: int, arrays: Array, part: String, mate
 			kept.append(shape)
 	var named := String(NAMES.get(part, part))
 	material.resource_name = named
-	made.add_surface(Mesh.PRIMITIVE_TRIANGLES, base, kept, {}, material, named)
+	made.add_surface(Mesh.PRIMITIVE_TRIANGLES, base, kept, {}, material, named,
+			from.mesh.surface_get_format(surface) & CUSTOMS)
 	if lods:
 		made.generate_lods(25.0, 60.0, [])
 	var out := MeshInstance3D.new()
@@ -540,8 +545,10 @@ func _hair_words() -> bool:
 	for key: String in look:
 		if key not in settings or not look[key] is float:
 			wrong.append("hair.json, hair_look: " + key)
-	var strands: Array = (load(TOOLS + "hair_sheets_v2.gdshader") as Shader).get_shader_uniform_list().map(
-			func(u: Dictionary) -> String: return u.name)
+	var strands := []
+	for kind: String in ["hair_sheets_v2", "hair_ropes_v2"]:
+		strands.append_array((load(TOOLS + kind + ".gdshader") as Shader).get_shader_uniform_list().map(
+				func(u: Dictionary) -> String: return u.name))
 	var strand_look: Dictionary = own.get("strand_look", {})
 	for key: String in strand_look:
 		if key not in strands or not (strand_look[key] is float or strand_look[key] is Array and strand_look[key].size() == 3):
@@ -574,7 +581,7 @@ func _hair(head: Node3D) -> SpringBoneSimulator3D:
 				continue
 			part.visibility_range_end = HAIR_FAR + HAIR_FAR_OVERLAP
 			part.visibility_range_end_margin = HAIR_FAR_MARGIN
-		for part in _dress(light):
+		for part in _dress(light, "far_"):
 			part.name = "Far" + part.name
 			part.visibility_range_begin = HAIR_FAR - HAIR_FAR_OVERLAP
 			part.visibility_range_begin_margin = HAIR_FAR_MARGIN
@@ -587,7 +594,11 @@ func _hair(head: Node3D) -> SpringBoneSimulator3D:
 			onto.add_child(part)
 		light.free()
 	if bones and FileAccess.file_exists(_staged("hair_shapes.json")): # fitted to the person's own skin and clothes, with springs to match
-		return HairBody.springs(bones, _json(_staged("hair_swing.json")), _json(_staged("hair_shapes.json")))
+		var swing := _json(_staged("hair_swing.json"))
+		var springs := HairBody.springs(bones, swing, _json(_staged("hair_shapes.json")))
+		for i in (swing.get("drags", []) as Array).size(): # each twist loses its swing at its own pace, so they do not go as one
+			springs.set_drag(i, swing.drags[i])
+		return springs
 	return _swing(bones) if bones else null
 
 
@@ -653,7 +664,7 @@ func _bend_with(layer: MeshInstance3D, skin: Array, binds: Skin, bones: Skeleton
 
 
 ## Gives the parts of a hair file their materials, each part as a mesh of its own.
-func _dress(from: Node) -> Array[MeshInstance3D]:
+func _dress(from: Node, which := "") -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	var own := _json(_staged("hair.json"))
 	for mesh: MeshInstance3D in from.find_children("*", "MeshInstance3D", true, false):
@@ -663,6 +674,10 @@ func _dress(from: Node) -> Array[MeshInstance3D]:
 			if part == "sheets" and FileAccess.file_exists(_staged("hair_sheets.res")):
 				out.append_array(_strands(mesh))
 				continue
+			if FileAccess.file_exists(_staged(which + part + ".res")):
+				out.append(_rope(mesh, part, which))
+				continue
+			var ropes: bool = part.begins_with("sheets") and mesh.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM1 != 0
 			var kind := "hair_cap" if part == "scalp" else "hair_sheets" if part.begins_with("sheets") else "hair_cards"
 			var settings := {"colour_picture": _picture(_staged("%s_colour.png" % part), _out, false)}
 			if part != "scalp":
@@ -671,9 +686,12 @@ func _dress(from: Node) -> Array[MeshInstance3D]:
 				settings.merge(own.get("hair_look", {}))
 				if own.has("hair") or own.has("tint"):
 					settings["tint"] = _colour(own.get("hair", own.get("tint")))
-			var m := _material(TOOLS + kind + ".gdshader", settings)
+			var shader := "hair_ropes" if ropes else kind
+			if ropes:
+				settings.merge(_solid_head())
+			var m := _material(TOOLS + shader + ".gdshader", settings)
 			if kind == "hair_sheets":
-				m.next_pass = _material(TOOLS + "hair_sheets_edge.gdshader", settings)
+				m.next_pass = _material(TOOLS + shader + "_edge.gdshader", settings)
 			var made := _part(mesh, i, mesh.mesh.surface_get_arrays(i), part, m, false, false)
 			made.mesh.resource_name = "groom_" + part
 			made.transform = mesh.transform
@@ -682,6 +700,55 @@ func _dress(from: Node) -> Array[MeshInstance3D]:
 			out.append(made)
 		mesh.free()
 	return out
+
+
+## The head as a volume, for twists and braids (reports/body_lab/cast/hair/m1_v2): each is kept out of it as a whole.
+func _solid_head() -> Dictionary:
+	if not FileAccess.file_exists(_staged("body_shape.json")):
+		return {}
+	var size := _json(_staged("body_shape.json"))
+	var to := _out + "body_shape.res"
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(_staged("body_shape.res")), ProjectSettings.globalize_path(to))
+	return {body_shape = load(to), body_on = 1.0, body_low = _v(size.low), body_high = _v(size.high), body_range = Vector2(size.deep, size.out)}
+
+
+## Braids and twists, and the fuzz on them, of the second kind (reports/body_lab/cast/hair/w4_v2): the mesh is made ready beforehand,
+## the pictures are the usual ones. The strand_look of hair.json may set any number of the shader's.
+func _rope(like: MeshInstance3D, part: String, which: String) -> MeshInstance3D:
+	var solid := part in ["sheets_rope", "sheets_twist"]
+	var mesh := ResourceLoader.load(_staged(which + part + ".res"), "", ResourceLoader.CACHE_MODE_IGNORE)
+	mesh.resource_name = "groom_" + which + part
+	var own := _json(_staged("hair.json"))
+	var settings := {cover_picture = _picture(_staged(part + "_colour.png"), _out, false),
+			relief_picture = _picture(_staged(part + "_normal.png"), _out, false),
+			lock_swing = 0.3, lock_open = 0.45, lock_body = 0.0, crown_lift = 0.0, weave = 0.0, body_soft = 0.002, body_layers = 0.0}
+	if own.has("hair") or own.has("tint"):
+		settings["tint"] = _colour(own.get("hair", own.get("tint")))
+	var look: Dictionary = own.get("strand_look", {})
+	for key: String in look:
+		settings[key] = _colour(look[key]) if key == "tint" else _v(look[key]) if look[key] is Array else look[key]
+	if FileAccess.file_exists(_staged("body_shape.json")):
+		var size := _json(_staged("body_shape.json"))
+		settings.merge({body_on = 1.0, body_low = _v(size.low), body_high = _v(size.high), body_range = Vector2(size.deep, size.out)})
+		for file: String in ["body_shape", "body_goes"]:
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(_staged(file + ".res")), ProjectSettings.globalize_path(_out + file + ".res"))
+			settings[file] = load(_out + file + ".res")
+	var made := MeshInstance3D.new()
+	made.name = part.to_pascal_case()
+	made.mesh = _save(mesh, _out + which + part + ".res")
+	var material := _material(TOOLS + ("hair_ropes_v2" if solid else "hair_fuzz_v2") + ".gdshader", settings)
+	if not solid:
+		material.next_pass = _material(TOOLS + "hair_fuzz_v2_edge.gdshader", settings)
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	made.material_override = material
+	made.transform = like.transform
+	made.extra_cull_margin = 0.5
+	if like.skin:
+		made.skin = like.skin
+		made.skeleton = like.skeleton
+		made.set_meta(&"strands", true)
+	like.get_parent().add_child(made)
+	return made
 
 
 ## Loose hair of the second kind (reports/body_lab/cast/hair/w6_cards_v2): meshes made ready beforehand, because its shader needs

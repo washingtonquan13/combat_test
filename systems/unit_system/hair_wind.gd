@@ -15,6 +15,10 @@ const PER_STIFFNESS := 1.1
 const SEEN := 18.0
 const FIRE_EVERY := 0.2
 const WEIGHT := 9.8
+## Seconds over which the head's movement is evened out, because animation may move it in fewer steps than there are ticks.
+const EVEN := 0.03
+## The most the head's own movement can pull, in times the hair's weight.
+const MOST_THROWN := 4.0
 const Strands := preload("res://systems/unit_system/hair_strands_wind.gd")
 const HairBody := preload("res://systems/unit_system/hair_body.gd")
 
@@ -32,6 +36,18 @@ var _own_joints := false
 var _fire := Vector3.ZERO
 var _fire_felt := Vector3.ZERO
 var _ask := randf() * FIRE_EVERY
+## How much of the head's movement the hair feels, from the momentum in hair_swing.json. The springs reckon in the hair's own space, which
+## turns with the head, so by themselves they feel none.
+var _momentum := 0.0
+var _ends: Array[PackedVector3Array] = [] # for each lock the far end of every piece, in the hair's space
+var _last := Transform3D.IDENTITY
+var _seen := false
+var _going := Vector3.ZERO
+var _turning := Vector3.ZERO
+var _thrown := Vector3.ZERO # against the head's gathering speed, metres a second squared, in the hair's space
+var _twisted := Vector3.ZERO # and its gathering turn
+var _spin := Vector3.ZERO
+var _down := Vector3.DOWN
 
 
 func _init() -> void:
@@ -52,6 +68,7 @@ func _physics_process(delta: float) -> void:
 			_fire = Wind.fire_at(WorldManager.context_for(body), feet, head.y - feet.y)
 		_fire_felt = _fire_felt.move_toward(_fire, delta * 14.0)
 		wind = Wind.at(body.get_world_3d(), head) + _fire_felt
+	feel(delta)
 	blow(wind, Wind.now())
 	if not _asked:
 		_find_strands()
@@ -76,23 +93,23 @@ func _find_strands() -> void:
 ## Puts a wind on the springs, a little different and later for each lock.
 func blow(wind: Vector3, time: float) -> void:
 	var speed := wind.length()
-	if speed < 0.05:
+	if speed < 0.05 and _calm():
 		if not _still:
 			_still = true
 			for i in springs.setting_count:
-				_pull(i, Vector3.DOWN)
+				_pull(i, _down)
 		return
 	if not _own_joints:
 		_take_joints()
 	_still = false
 	# The springs reckon in the hair's own space, which turns with the head.
 	var turned := springs.get_skeleton().global_basis.orthonormalized().inverse()
-	var push := turned * wind / speed * minf(MOST, CATCH * speed * speed) * catches
+	var push := Vector3.ZERO if speed < 0.05 else turned * wind / speed * minf(MOST, CATCH * speed * speed) * catches
 	for i in springs.setting_count:
 		var stiff := 1.0 + PER_STIFFNESS * maxf(0.0, springs.get_stiffness(i) - 0.25)
 		# Air tumbles past each lock, faster in a stronger wind.
 		var tumble := 1.0 + 0.55 * _noise.get_noise_1d(time * (1.2 + speed * 0.12) + i * 0.35)
-		_pull(i, Vector3.DOWN + push * stiff * tumble)
+		_pull(i, _down + push * stiff * tumble)
 
 
 ## Setting a lock's own gravity starts its simulation over, and done every
@@ -102,12 +119,53 @@ func _take_joints() -> void:
 	_own_joints = true
 	for i in springs.setting_count:
 		springs.set_individual_config(i, true)
+		var hair := springs.get_skeleton()
+		var ends := PackedVector3Array()
+		for joint in springs.get_joint_count(i):
+			ends.append(hair.get_bone_global_rest(springs.get_joint_bone(i, mini(joint + 1, springs.get_joint_count(i) - 1))).origin)
+		_ends.append(ends)
+
+
+## How the head moves against the body, once a tick, before blow().
+func feel(delta: float) -> void:
+	_momentum = springs.get_meta(&"momentum", 0.0)
+	if _momentum <= 0.0:
+		return
+	var now := body.global_transform.affine_inverse() * springs.get_skeleton().global_transform
+	now.basis = now.basis.orthonormalized()
+	if not _seen:
+		_seen = true
+		_last = now
+	var back := now.basis.inverse()
+	var turn := (now.basis * _last.basis.inverse()).get_rotation_quaternion()
+	var spin := turn.get_axis() * turn.get_angle() / delta if turn.get_angle() > 1e-5 else Vector3.ZERO
+	var share := 1.0 - exp(-delta / EVEN)
+	var going := _going.lerp((now.origin - _last.origin) / delta, share)
+	var turning := _turning.lerp(spin, share)
+	_thrown = back * (going - _going) / delta * -_momentum
+	_twisted = back * (turning - _turning) / delta * -_momentum
+	_spin = back * turning * sqrt(_momentum)
+	_going = going
+	_turning = turning
+	_last = now
+	_down = Vector3.DOWN.lerp(springs.get_skeleton().global_basis.orthonormalized().inverse() * Vector3.DOWN, minf(_momentum, 1.0))
+
+
+func _calm() -> bool:
+	return _thrown.length_squared() + _twisted.length_squared() * 0.01 + _spin.length_squared() < 0.0004
 
 
 ## Turns a lock's pull, given in times its weight.
 func _pull(lock: int, pull: Vector3) -> void:
 	var hard := pull.length()
 	if hard < 0.001:
+		return
+	if _momentum > 0.0 and _own_joints: # what lies farther out is thrown harder
+		for joint in springs.get_joint_count(lock):
+			var at := _ends[lock][joint]
+			var all := pull + ((_thrown + _twisted.cross(at) - _spin.cross(_spin.cross(at))) / WEIGHT).limit_length(MOST_THROWN)
+			springs.set_joint_gravity(lock, joint, all.length() * WEIGHT / Engine.physics_ticks_per_second)
+			springs.set_joint_gravity_direction(lock, joint, all.normalized())
 		return
 	for joint in springs.get_joint_count(lock):
 		springs.set_joint_gravity(lock, joint, hard * WEIGHT / Engine.physics_ticks_per_second)

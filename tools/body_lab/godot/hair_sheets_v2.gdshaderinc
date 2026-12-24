@@ -7,12 +7,18 @@
 // Sheets: UV2 = across (-1..1), root to tip; COLOR.g = width of the picture / 1024; COLOR.b = 0.
 // COLOR.a: the first of those numbers for the open hair round about, from -4 to 4: used from afar.
 // CUSTOM1: xyz the arm, from where the lock leaves the head to here, in metres; w chance, one for each lock or strand.
+// ROPE, for braids and twists (hair_ropes_v2.gdshader): what moves is the middle of the braid, and all round it follows. CUSTOM2: xyz from
+// the middle to the corner along its own tangent, normal and side; w metres the middle keeps from the skin. The pictures are those of
+// hair_sheets.gdshader (cover_picture: r shade, g strand number, a cover; relief_picture: r slope across), and way_picture is not used.
 // Single hairs: COLOR.b = half their width / 0.25 mm, COLOR.g = side; UV.x = along the hair.
 
 uniform sampler2D cover_picture : repeat_disable, filter_linear_mipmap_anisotropic; // r cover, g strand number
 uniform sampler2D relief_picture : repeat_disable, filter_linear_mipmap_anisotropic, hint_default_white; // r depth in the sheet, g slope across
 uniform sampler2D way_picture : repeat_disable, filter_linear_mipmap_anisotropic; // r direction across, g direction outwards
 
+#ifdef ROPE
+uniform float rope_contrast : hint_range(0.0, 1.0) = 0.9; // how much of the shade in the picture is used
+#endif
 uniform vec3 tint : source_color = vec3(0.268, 0.163, 0.116);
 uniform float strand_contrast : hint_range(0.0, 2.0) = 0.75;
 uniform float hue_differs : hint_range(0.0, 1.0) = 0.25;
@@ -149,7 +155,7 @@ vec3 turned_back(vec4 q, vec3 v) {
 
 // Hair stays out of the skin and the shirt, in any wind and none. The body is a small volume made from its meshes, she standing in the
 // skeleton's rest; a place in the hair is taken back there through the bones that carry the body near it, as skin is carried by them.
-void off_body(inout vec3 at, inout vec3 way, float chance, float how, inout float lost) {
+void off_body(inout vec3 at, inout vec3 way, float chance, float how, float room_, inout float lost) {
 	vec3 size = body_high - body_low;
 	for (int pass = 0; pass < 2; pass++) {
 		vec3 rest = mix(at, turned_back(chest_turn, at - chest_at), smoothstep(-0.03, -0.10, at.y));
@@ -173,9 +179,9 @@ void off_body(inout vec3 at, inout vec3 way, float chance, float how, inout floa
 			return;
 		}
 		vec4 shape = textureLod(body_shape, where, 0.0);
-		float deep = body_clear - (shape.a * (body_range.x + body_range.y) - body_range.x);
+		float deep = room_ + body_clear - (shape.a * (body_range.x + body_range.y) - body_range.x);
 		if (pass == 0) { // pushed out from here, neighbours would go to opposite sides and stretch round the neck
-			lost = smoothstep(0.018, 0.026, deep);
+			lost = smoothstep(0.018, 0.026, deep - room_);
 		}
 		float soft = body_soft * min(dot(goes, vec4(1.0)) * 2.0, 1.0); // not on the head, where hair lies close and is to stay as it was made
 		if (deep <= -5.0 * soft) {
@@ -196,6 +202,9 @@ void off_body(inout vec3 at, inout vec3 way, float chance, float how, inout floa
 
 void vertex() {
 	v_block = CUSTOM0;
+#ifdef ROPE
+	VERTEX -= TANGENT * CUSTOM2.x + NORMAL * CUSTOM2.y + cross(NORMAL, TANGENT) * CUSTOM2.z; // from here on VERTEX is the middle of the braid
+#endif
 	v_thin = -1.0;
 	v_lost = 0.0;
 	v_far = smoothstep(0.7, 1.6, -2000.0 * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)); // mm a pixel
@@ -229,7 +238,12 @@ void vertex() {
 	if (body_on > 0.0 && VERTEX.y < 0.1 && UV2.y > 0.1 && COLOR.b < 0.002) {
 #endif
 		float lost = 0.0;
-		off_body(VERTEX, TANGENT, abs(CUSTOM1.w), body_on * smoothstep(0.1, 0.3, UV2.y), lost);
+#ifdef ROPE
+		vec3 way = TANGENT;
+		off_body(VERTEX, way, abs(CUSTOM1.w), body_on * smoothstep(0.1, 0.3, UV2.y), CUSTOM2.w, lost);
+#else
+		off_body(VERTEX, TANGENT, abs(CUSTOM1.w), body_on * smoothstep(0.1, 0.3, UV2.y), 0.0, lost);
+#endif
 		v_lost = lost;
 	}
 	v_weave = vec3(weave * blown * smoothstep(0.25, 1.0, UV2.y) * step(1e-7, dot(CUSTOM1.xyz, CUSTOM1.xyz)), wind_beat.x, abs(CUSTOM1.w) * 40.0);
@@ -246,6 +260,9 @@ void vertex() {
 		v_thin = wide / half_wide * (1.0 - 0.7 * smoothstep(0.6, 1.0, UV.x)) * smoothstep(0.0, 0.2, UV.x) * (1.0 - smoothstep(fade_near, fade_far, length(eye - centre)));
 #endif
 	}
+#ifdef ROPE
+	VERTEX += TANGENT * CUSTOM2.x + NORMAL * CUSTOM2.y + cross(NORMAL, TANGENT) * CUSTOM2.z;
+#endif
 	v_strand = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz;
 }
 
@@ -272,6 +289,10 @@ void fragment() {
 		uv.x += aside * 8.0 / float(textureSize(cover_picture, 0).x);
 	}
 	vec4 first = texture(cover_picture, uv);
+#ifdef ROPE
+	float painted = mix(1.0, first.r * 2.0, rope_contrast);
+	first.r = first.a;
+#endif
 	float cover = min(first.r * mix(far_gone, mix(1.0, far_fill, v_far), v_soft), 1.0) * (1.0 - smoothstep(0.0, 0.5, v_lost));
 	if (!single) { // every hair ends at a length of its own, more plainly once the wind has opened the locks
 		cover *= smoothstep(0.0, 0.05, 1.0 - UV2.y - fract(first.g * 7.3) * 0.12 * min(v_weave.x, 1.0));
@@ -289,7 +310,11 @@ void fragment() {
 	if (single) {
 		discard;
 	}
-#ifdef COVERAGE
+#ifdef SOLID
+	if (v_lost > 0.5) {
+		discard;
+	}
+#elif defined(COVERAGE)
 	ALPHA = clamp((cover - cut) / max(fwidth(cover), 0.0001) + 0.5, 0.0, 1.0);
 	if (ALPHA < 0.05) {
 		discard;
@@ -301,6 +326,10 @@ void fragment() {
 #endif
 	vec2 lie = texture(relief_picture, uv).rg;
 	vec2 way = texture(way_picture, uv).rg * 1.6 - 0.8;
+#ifdef ROPE
+	way = vec2(lie.r * 0.5 - 0.25, 0.0);
+	lie = vec2(0.62, lie.r);
+#endif
 	way.x += leaning;
 	float number = single ? COLOR.r : first.g;
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL); // undoes the engine's flip: always the hair's own way out
@@ -322,6 +351,10 @@ void fragment() {
 	v_colour = clamp(tint * tone * (1.0 + vec3(0.5, 0.0, -0.6) * v_differs * hue_differs), 0.002, 0.95);
 	float low = exp(min(lie.r - 0.62, 0.0) * relief * 2.0); // hairs lower in the sheet are shaded by those beside them
 	low = mix(LOW_MEAN, low, calm);
+#ifdef ROPE
+	v_colour = clamp(v_colour * painted, 0.002, 0.95);
+	low = min(0.35 + 0.65 * painted, 1.0); // the grooves of the weave
+#endif
 	v_open = low;
 	vec4 b = v_block;
 	float open = 1.0 - (blocked(b, vec3(0.0, 0.9, 0.0)) + blocked(b, vec3(0.8, 0.3, 0.0)) + blocked(b, vec3(-0.8, 0.3, 0.0)) + blocked(b, vec3(0.0, 0.3, 0.8)) + blocked(b, vec3(0.0, 0.3, -0.8))) / 5.0;

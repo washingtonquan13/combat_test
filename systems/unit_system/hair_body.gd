@@ -26,7 +26,8 @@ static func springs(hair: Skeleton3D, swing: Dictionary, shapes: Dictionary) -> 
 			tip = hair.get_bone_children(tip)[0]
 		made.set_root_bone(i, chains[i])
 		made.set_end_bone(i, tip)
-		made.set_stiffness(i, swing.get("stiffness", 0.7))
+		# "differs": how much stiffer or softer than another a braid may be, so that they do not swing as one
+		made.set_stiffness(i, swing.get("stiffness", 0.7) * (1.0 + swing.get("differs", 0.0) * (fposmod(i * 0.618034, 1.0) - 0.5)))
 		made.set_stiffness_damping_curve(i, softer)
 		made.set_drag(i, swing.get("drag", 0.38))
 		made.set_radius(i, MOST_ROOM)
