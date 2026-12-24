@@ -8,6 +8,8 @@ const MOST := 3.0
 const LATE := 0.16 # seconds the slowest hairs are behind
 const FOLLOW := 0.22 # seconds a turn of the head takes to reach the tips
 const MOST_TURN := 0.6
+## The middle of the head in the hair's space. hair_sheets_v2.gdshaderinc has it too.
+const MIDDLE := Vector3(0.0, 0.0, -0.025)
 
 const CARRY := {neck = "Neck", chest = "UpperChest", left_shoulder = "LeftShoulder", right_shoulder = "RightShoulder",
 		left_arm = "LeftUpperArm", right_arm = "RightUpperArm"}
@@ -76,3 +78,21 @@ func _hold() -> void:
 		for part in parts:
 			part.set_instance_shader_parameter(named + "_turn", Vector4(turn.x, turn.y, turn.z, turn.w))
 			part.set_instance_shader_parameter(named + "_at", now.origin)
+
+
+## Air does not go through a head but round it. Of a push on a lock that grows at home and hangs at place: what goes into the head turns
+## aside, to the lock's own side when it has no other; past the widest point it goes straight on, and hair in front of the head, away
+## from the wind, is in its lee. The same as round_head in hair_sheets_v2.gdshaderinc.
+static func round_head(push: Vector3, home: Vector3, place: Vector3) -> Vector3:
+	var hard := Vector2(push.x, push.z).length()
+	if hard < 0.001:
+		return push
+	var out := Vector3(place.x - MIDDLE.x, 0.0, place.z - MIDDLE.z).normalized()
+	var from := Vector3(home.x - MIDDLE.x, 0.0, home.z - MIDDLE.z).normalized()
+	var into := maxf(-push.dot(out), 0.0)
+	var along := Vector3(out.z, 0.0, -out.x)
+	var own := signf(home.x) * (1.0 if out.z > 0.0 else -1.0) # along points to her left in front of the head and to her right behind it
+	var side := clampf(push.dot(along) / hard * 1.3 + own * 0.6, -1.0, 1.0)
+	var lee := smoothstep(0.35, 0.95, push.dot(from) / hard)
+	var past := maxf(push.dot(out), 0.0)
+	return (push + out * into + along * side * into * 0.7 + Vector3(signf(home.x) * past * 0.3, 0.0, 0.0)) * (1.0 - 0.6 * lee)

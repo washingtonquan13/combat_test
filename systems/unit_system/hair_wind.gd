@@ -48,6 +48,8 @@ var _thrown := Vector3.ZERO # against the head's gathering speed, metres a secon
 var _twisted := Vector3.ZERO # and its gathering turn
 var _spin := Vector3.ZERO
 var _down := Vector3.DOWN
+var _middles := PackedVector3Array() # halfway down every lock when it hangs still, for hair the wind goes round the head in
+var _homes := PackedVector3Array() # where on the head each lock grows
 
 
 func _init() -> void:
@@ -88,6 +90,7 @@ func _find_strands() -> void:
 		_strands.body = body
 		_strands.under_head = HairBody.under_head(springs.get_skeleton())
 		_strands.follow(springs.get_meta(&"stands"))
+		_find_sides()
 
 
 ## Puts a wind on the springs, a little different and later for each lock.
@@ -109,7 +112,10 @@ func blow(wind: Vector3, time: float) -> void:
 		var stiff := 1.0 + PER_STIFFNESS * maxf(0.0, springs.get_stiffness(i) - 0.25)
 		# Air tumbles past each lock, faster in a stronger wind.
 		var tumble := 1.0 + 0.55 * _noise.get_noise_1d(time * (1.2 + speed * 0.12) + i * 0.35)
-		_pull(i, _down + push * stiff * tumble)
+		var felt := push
+		if not _middles.is_empty() and speed >= 0.05:
+			felt = Strands.round_head(push, _homes[i], _middles[i])
+		_pull(i, _down + felt * stiff * tumble)
 
 
 ## Setting a lock's own gravity starts its simulation over, and done every
@@ -170,3 +176,14 @@ func _pull(lock: int, pull: Vector3) -> void:
 	for joint in springs.get_joint_count(lock):
 		springs.set_joint_gravity(lock, joint, hard * WEIGHT / Engine.physics_ticks_per_second)
 		springs.set_joint_gravity_direction(lock, joint, pull / hard)
+
+
+## Where every lock grows and hangs.
+func _find_sides() -> void:
+	var hair := springs.get_skeleton()
+	for part: MeshInstance3D in _strands.parts: # braids and twists are too heavy for it
+		if part.material_override is ShaderMaterial and part.material_override.shader.resource_path.contains("rope"):
+			return
+	for i in springs.setting_count:
+		_middles.append(hair.get_bone_global_pose(springs.get_joint_bone(i, (springs.get_joint_count(i) + 1) / 2)).origin)
+		_homes.append(hair.get_bone_global_rest(springs.get_root_bone(i)).origin)

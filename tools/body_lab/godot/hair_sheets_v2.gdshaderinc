@@ -53,6 +53,14 @@ uniform float lock_swing : hint_range(0.0, 1.0) = 0.42; // each sheet swings by 
 uniform float lock_open : hint_range(0.0, 1.5) = 0.9; // how much the sheets differ in it: they open and let air in
 uniform float lock_body : hint_range(0.0, 0.06) = 0.028; // metres: blown locks stand this far apart, so they do not draw together into one tail
 uniform float crown_lift : hint_range(0.0, 0.05) = 0.018; // metres: hair rises off the crown in a strong gust, more on the side away from the wind
+#ifdef ROPE // braids are too heavy to be parted by it
+uniform float round_it = 0.0;
+uniform float lit_free = 0.0;
+#else
+uniform float round_it : hint_range(0.0, 1.0) = 1.0; // the wind goes round the head, not through it
+uniform float lit_free : hint_range(0.0, 1.0) = 0.85; // locks blown out of the hair lose the shade they had in it
+#endif
+uniform float across_face : hint_range(0.0, 1.0) = 0.12; // share of the locks that a wind from behind does blow over the face
 uniform float strand_swing : hint_range(0.0, 1.0) = 0.6; // the loose single strands
 uniform float weave : hint_range(0.0, 3.0) = 1.0; // hairs of a sheet move against each other, about this many mm
 uniform float fade_near = 3.2; // metres: loose single strands start to fade here
@@ -110,10 +118,27 @@ float blocked(vec4 b, vec3 l) {
 	return 1.0 / (1.0 + exp(-(b.x + dot(b.yzw, l))));
 }
 
+// Air goes round a head, not through it: as round_head in hair_strands_wind.gd. home: where the lock grows, at: where it is now.
+vec3 round_head(vec3 push, vec3 home, vec3 at) {
+	float hard = length(push.xz);
+	if (hard < 0.001) {
+		return push;
+	}
+	vec3 out_ = normalize(vec3(at.x, 0.0, at.z + 0.025) + vec3(1e-5, 0.0, 0.0));
+	vec3 from = normalize(vec3(home.x, 0.0, home.z + 0.025) + vec3(1e-5, 0.0, 0.0));
+	float into = max(-dot(push, out_), 0.0);
+	vec3 along = vec3(out_.z, 0.0, -out_.x);
+	float mine = home.x < 0.0 ? -1.0 : 1.0;
+	float side = clamp(dot(push, along) / hard * 1.3 + mine * (out_.z > 0.0 ? 0.6 : -0.6), -1.0, 1.0);
+	float past = max(dot(push, out_), 0.0);
+	return (push + out_ * into + along * side * into * 0.7 + vec3(mine * past * 0.3, 0.0, 0.0)) * (1.0 - 0.6 * smoothstep(0.35, 0.95, dot(push, from) / hard));
+}
+
 // Turns the arm from where a lock leaves the head to this corner: length is kept, the root stays.
 void swing(vec3 arm, float chance, float much, inout vec3 at, inout vec3 way, inout vec3 out_) {
 	float reach = smoothstep(0.0, 0.14, length(arm));
 	vec3 push = mix(wind_now, wind_late, chance) * mix(0.55, 1.35, fract(chance * 7.31));
+	push = mix(push, round_head(push, at - arm, at), round_it);
 	push += cross(push, vec3(0.0, 1.0, 0.0)) * (fract(chance * 3.71) - 0.5) * lock_open; // locks part from each other instead of going as one
 	push.y += length(push) * (fract(chance * 5.13) - 0.3) * lock_open * 0.5;
 	much *= mix(1.0 - 1.9 * lock_open, 1.0 + 0.7 * lock_open, fract(chance * 11.7)); // some hang back from what their bones do, so the hair fans out from top to bottom
@@ -143,6 +168,17 @@ vec3 off_face(vec3 at, float how) {
 	float in_ = length(egg);
 	how *= smoothstep(-0.060, -0.045, at.y) * (1.0 - smoothstep(0.045, 0.075, at.y)) * smoothstep(0.0, 0.02, at.z); // only beside and before the face
 	return at + egg / max(in_, 0.001) * skull_size * max(1.09 - in_, 0.0) * how;
+}
+
+// Locks from beside the face pass beside it. A few still go across.
+vec3 beside_face(vec3 at, vec3 arm, float chance, float how) {
+	vec3 home = at - arm;
+	float mine = home.x < 0.0 ? -1.0 : 1.0;
+	how *= smoothstep(0.01, 0.07, abs(home.x)) * (1.0 - smoothstep(0.02, 0.08, home.z)) * smoothstep(-0.02, 0.08, at.z) * smoothstep(-0.16, -0.03, at.y) * step(fract(chance * 17.9), 1.0 - across_face);
+	float wide = skull_size.x * mix(0.92, 1.25, fract(chance * 23.3));
+	float gone = wide - at.x * mine; // how far it has come over the face
+	at.x += mine * 0.012 * log(1.0 + exp(min(gone / 0.012, 40.0))) * how;
+	return at;
 }
 
 vec3 turned(vec4 q, vec3 v) {
@@ -221,6 +257,11 @@ void vertex() {
 		swing(CUSTOM1.xyz, abs(CUSTOM1.w), much, VERTEX, TANGENT, NORMAL);
 	}
 	float blown = min(length(wind_now), 1.5);
+	float arm = length(CUSTOM1.xyz);
+	if (arm > 0.01) { // the arm is the lock's way when still: how far it has been turned from there, by bones and wind
+		float free_ = smoothstep(0.35, 1.1, acos(clamp(dot(normalize(TANGENT), CUSTOM1.xyz / arm), -1.0, 1.0))) * smoothstep(0.02, 0.07, arm) * smoothstep(0.05, 0.5, blown) * lit_free;
+		v_block = mix(v_block, vec4(min(v_block.x, 0.3), v_block.yzw * 0.4), free_);
+	}
 #ifndef LOOSE
 	if (blown > 0.3 && CUSTOM1.w > 0.0 && COLOR.b < 0.002) {
 		vec3 up = normalize(VERTEX - vec3(0.0, 0.02, -0.03));
@@ -231,6 +272,9 @@ void vertex() {
 #endif
 	if (blown > 0.01 && UV2.y > 0.25 && COLOR.b < 0.002) {
 		VERTEX = off_face(VERTEX, smoothstep(0.1, 0.6, blown) * smoothstep(0.25, 0.5, UV2.y));
+		if (arm > 0.001) {
+			VERTEX = beside_face(VERTEX, CUSTOM1.xyz, abs(CUSTOM1.w), smoothstep(0.1, 0.6, blown) * smoothstep(0.02, 0.07, arm) * round_it);
+		}
 	}
 #ifdef LOOSE
 	if (body_on > 0.0 && VERTEX.y < 0.1 && UV2.y > 0.1) {
@@ -283,19 +327,19 @@ void fragment() {
 	if (!single && v_weave.x > 0.001) { // every hair a little to the side of where it was drawn, more towards the tip, none at the sheet's edges
 		float x = uv.x * float(textureSize(cover_picture, 0).x) / 8.0; // mm, near enough
 		float k = v_weave.x * (1.0 - pow(UV2.x, 4.0));
-		vec3 a = vec3(x * 0.35 + UV2.y * 5.0 - v_weave.y * 1.1, x * 0.9 - UV2.y * 8.0 + v_weave.y * 1.6, x * 2.2 + UV2.y * 11.0 - v_weave.y * 2.3) + v_weave.z;
+		vec3 a = vec3(x * 0.15 + UV2.y * 5.0 - v_weave.y * 1.1, x * 0.35 - UV2.y * 8.0 + v_weave.y * 1.6, x * 0.7 + UV2.y * 11.0 - v_weave.y * 2.3) + v_weave.z;
 		float aside = dot(sin(a), vec3(0.75, 0.33, 0.14)) * k;
-		leaning = dot(cos(a), vec3(0.75, -0.33, 0.14) * vec3(5.0, 8.0, 11.0)) * k * 0.008; // about 120 mm from root to tip
+		leaning = dot(cos(a), vec3(0.75, -0.33, 0.14) * vec3(5.0, 8.0, 11.0)) * k * 0.008; // about 120 mm from root to tip. Neighbours never move past each other (0.33 mm more a mm), which broke the hairs into specks
 		uv.x += aside * 8.0 / float(textureSize(cover_picture, 0).x);
 	}
-	vec4 first = texture(cover_picture, uv);
+	vec4 first = textureGrad(cover_picture, uv, dFdx(UV), dFdy(UV));
 #ifdef ROPE
 	float painted = mix(1.0, first.r * 2.0, rope_contrast);
 	first.r = first.a;
 #endif
 	float cover = min(first.r * mix(far_gone, mix(1.0, far_fill, v_far), v_soft), 1.0) * (1.0 - smoothstep(0.0, 0.5, v_lost));
 	if (!single) { // every hair ends at a length of its own, more plainly once the wind has opened the locks
-		cover *= smoothstep(0.0, 0.05, 1.0 - UV2.y - fract(first.g * 7.3) * 0.12 * min(v_weave.x, 1.0));
+		cover *= smoothstep(0.0, 0.05, 1.0 - UV2.y - (0.5 + 0.3 * sin(UV2.x * 23.0 + v_weave.z) + 0.2 * sin(UV2.x * 51.0 - v_weave.z)) * 0.12 * min(v_weave.x, 1.0));
 	}
 #ifdef SOFT_EDGE
 	if (single) {
