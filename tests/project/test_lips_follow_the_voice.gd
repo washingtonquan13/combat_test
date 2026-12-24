@@ -42,8 +42,8 @@ func run() -> void:
 	driver.hush()
 	check("hushing ends a recorded line", not driver.is_talking())
 	driver.talk("aaaa")
-	driver._process(0.01)
-	driver._process(0.01)
+	for i in 10:
+		driver._process(0.02)
 	check("a line with no recording is still spelled", driver._current.get("viseme_aa", 0.0) > 0.0)
 
 	line.shapes[2] = "viseme_U"

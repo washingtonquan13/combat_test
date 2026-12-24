@@ -14,8 +14,7 @@ extends Node
 ##
 ## A line with a recording is mouthed from the VOICE: its VoicedLine says
 ## what the mouth does at each moment of the sound, and the sound is the
-## clock. A line without one is mouthed from the TEXT, letter by letter,
-## which is enough to look spoken rather than mimed.
+## clock. A line without one is mouthed from the TEXT, by its SpelledLine.
 
 ## Shape weights per expression name. An expression is held until another
 ## replaces it; "neutral" is all of them at rest.
@@ -36,30 +35,10 @@ const EXPRESSIONS: Dictionary = {
 			"mouthPressLeft": 0.4, "mouthPressRight": 0.4},
 }
 
-## Letters to the viseme that shapes them. Two-letter sounds are checked
-## first. Anything not here (digits, symbols) leaves the mouth where it was.
-const DIGRAPHS: Dictionary = {"th": "viseme_TH", "sh": "viseme_CH",
-		"ch": "viseme_CH", "ee": "viseme_I", "oo": "viseme_U"}
-const LETTERS: Dictionary = {
-	"a": "viseme_aa", "e": "viseme_E", "i": "viseme_I", "y": "viseme_I",
-	"o": "viseme_O", "u": "viseme_U", "w": "viseme_U",
-	"p": "viseme_PP", "b": "viseme_PP", "m": "viseme_PP",
-	"f": "viseme_FF", "v": "viseme_FF",
-	"t": "viseme_DD", "d": "viseme_DD", "l": "viseme_DD",
-	"k": "viseme_kk", "g": "viseme_kk", "c": "viseme_kk", "q": "viseme_kk",
-	"s": "viseme_SS", "z": "viseme_SS", "x": "viseme_SS",
-	"n": "viseme_nn", "r": "viseme_RR", "j": "viseme_CH", "h": "viseme_sil",
-}
-
-## Seconds a letter is held. About fifteen letters a second is how fast
-## people talk.
-@export_range(0.02, 0.2, 0.005, "suffix:s") var seconds_per_letter: float = 0.065
-## How long a comma or full stop closes the mouth for.
-@export_range(0.0, 1.0, 0.01, "suffix:s") var pause_seconds: float = 0.22
 ## How far a viseme goes. Full strength reads as shouting.
 @export_range(0.0, 1.0, 0.05) var mouth_strength: float = 0.75
 ## How fast every shape chases where it is meant to be, per second. Higher
-## snaps; lower slurs one sound into the next.
+## snaps; lower lags.
 @export_range(1.0, 60.0, 0.5) var follow_rate: float = 22.0
 ## This rig's names for the shapes above; null for ARKit and Meta names.
 @export var shape_names: FaceShapeNames
@@ -67,6 +46,9 @@ const LETTERS: Dictionary = {
 @export_range(0.5, 10.0, 0.1, "suffix:s") var blink_every_min: float = 2.2
 @export_range(0.5, 10.0, 0.1, "suffix:s") var blink_every_max: float = 5.5
 
+## How fast the mouth chases a line said from its spelling, which moves
+## smoothly already: only enough to leave no jump when one line cuts off another.
+const SPELLED_RATE: float = 45.0
 const BLINK_SECONDS: float = 0.16
 ## The sounds said with the lips drawn together, and how much of a smile's
 ## stretch they take back.
@@ -82,8 +64,8 @@ var _expression: Dictionary = {}
 var _expression_from: Dictionary = {}
 var _expression_fade: float = 0.0
 var _expression_elapsed: float = 0.0
-## Each entry is [viseme name or "", seconds held].
-var _mouth_track: Array = []
+## The line being said from its spelling, or null.
+var _spelled: SpelledLine = null
 var _mouth_elapsed: float = 0.0
 ## The recorded line being said, or null when the text is all there is.
 var _voiced: VoicedLine = null
@@ -144,7 +126,7 @@ func _ready() -> void:
 func talk(text: String, voiced: VoicedLine = null) -> void:
 	_stop_voice()
 	_voiced = voiced
-	_mouth_track = _track_for(text.to_lower()) if voiced == null else []
+	_spelled = SpelledLine.new(text) if voiced == null else null
 	if voiced and voiced.audio:
 		_play(voiced.audio)
 	_mouth_elapsed = 0.0
@@ -157,13 +139,13 @@ func talk(text: String, voiced: VoicedLine = null) -> void:
 func hush(text: String = "") -> void:
 	if text != "" and text != _saying:
 		return
-	_mouth_track.clear()
+	_spelled = null
 	_stop_voice()
 	_saying = ""
 
 
 func is_talking() -> bool:
-	return _voiced != null or not _mouth_track.is_empty()
+	return _voiced != null or _spelled != null
 
 
 ## Moves to a named expression over [param fade_seconds], at [param weight]
@@ -206,10 +188,12 @@ func _process(delta: float) -> void:
 		for shape in ["eyeBlinkLeft", "eyeBlinkRight"]:
 			target[shape] = maxf(target.get(shape, 0.0), _lid)
 
-	var step: float = clampf(follow_rate * delta, 0.0, 1.0)
+	var step: float = 1.0 - exp(-follow_rate * delta)
+	var mouth_step: float = 1.0 - exp(-SPELLED_RATE * delta) if _spelled else step
 	for shape in target.keys() + _current.keys():
 		var to: float = target.get(shape, 0.0)
-		var now: float = lerpf(_current.get(shape, 0.0), to, step)
+		var now: float = lerpf(_current.get(shape, 0.0), to,
+				mouth_step if shape.begins_with("viseme_") else step)
 		# A blink is too quick to chase; it is set where it should be. So is
 		# a recorded mouth, which is smooth already and would fall behind.
 		if shape.begins_with("eyeBlink") or (_voiced and shape.begins_with("viseme_")):
@@ -307,12 +291,13 @@ func _mouth_now(delta: float) -> Dictionary:
 		if _mouth_elapsed >= _voiced.length():
 			_stop_voice()
 		return mouth
-	var viseme: String = _viseme_now()
-	_mouth_elapsed += delta
-	if not _mouth_track.is_empty() and _mouth_elapsed >= _track_length():
-		_mouth_track.clear()
-	if viseme != "":
-		mouth[viseme] = mouth_strength
+	if _spelled:
+		_mouth_elapsed += delta
+		mouth = _spelled.mouth_at(_mouth_elapsed)
+		for viseme: String in mouth:
+			mouth[viseme] *= mouth_strength
+		if _mouth_elapsed >= _spelled.length():
+			_spelled = null
 	return mouth
 
 
@@ -337,39 +322,3 @@ func _stop_voice() -> void:
 	_voiced = null
 	if _voice:
 		_voice.stop()
-
-
-func _viseme_now() -> String:
-	var at: float = 0.0
-	for entry in _mouth_track:
-		at += entry[1]
-		if _mouth_elapsed < at:
-			return entry[0]
-	return ""
-
-
-func _track_length() -> float:
-	var total: float = 0.0
-	for entry in _mouth_track:
-		total += entry[1]
-	return total
-
-
-func _track_for(text: String) -> Array:
-	var track: Array = []
-	var i: int = 0
-	while i < text.length():
-		var pair: String = text.substr(i, 2)
-		var letter: String = text[i]
-		if DIGRAPHS.has(pair):
-			track.append([DIGRAPHS[pair], seconds_per_letter * 1.5])
-			i += 2
-			continue
-		if LETTERS.has(letter):
-			track.append([LETTERS[letter], seconds_per_letter])
-		elif letter in ",.;:!?—-":
-			track.append(["", pause_seconds])
-		elif letter == " ":
-			track.append(["", seconds_per_letter * 0.5])
-		i += 1
-	return track
