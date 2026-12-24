@@ -58,7 +58,9 @@ func set_sky(panorama: Image) -> void: # e.g. RenderingServer.sky_bake_panorama(
 func _tex(s: Vector2i, format: int, levels := 1) -> RID:
 	var tf := RDTextureFormat.new(); tf.width = s.x; tf.height = s.y; tf.format = format; tf.mipmaps = levels
 	tf.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
-	var t := rd.texture_create(tf, RDTextureView.new()); rd.texture_clear(t, Color(0, 0, 0, 0), 0, levels, 0, 1); owned.append(t); return t
+	var t := rd.texture_create(tf, RDTextureView.new())
+	if not t.is_valid(): failed = true; return t
+	rd.texture_clear(t, Color(0, 0, 0, 0), 0, levels, 0, 1); owned.append(t); return t
 
 func _start() -> void:
 	rd = RenderingServer.get_rendering_device()
@@ -97,14 +99,16 @@ func setup(s: Vector2i) -> void:
 	tex.depth = _tex(s, F32, 7); tex.depth_old = _tex(s, F32); tex.color = _tex(s, RGBA); tex.moved = _tex(s, RGBA); tex.motion = _tex(s, RG); tex.velocity = _tex(s, RG)
 	tex.out = _tex(s, RGBA); tex.noise = _tex(Vector2i(128, 128), RG)
 	mips.clear()
+	if failed: return # no memory left on the card
 	for m in 7: mips.append(rd.texture_create_shared_from_slice(RDTextureView.new(), tex.depth, 0, m))
 	var n := ((s.x + 7) / 8) * ((s.y + 7) / 8) * 64 * 4
 	for b in ["rays", "tiles"]: bufs[b] = rd.storage_buffer_create(n if b == "rays" else n / 64)
 	bufs.map_rays = rd.storage_buffer_create(16 + n * 3, PackedByteArray(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT); owned.append(bufs.rays); owned.append(bufs.tiles); owned.append(bufs.map_rays)
+	for b in bufs.values(): if not b.is_valid(): failed = true; return
 	output.set_deferred("texture_rd_rid", tex.out)
 
 func _free_textures() -> void:
-	for t in owned: rd.free_rid(t)
+	for t in owned: if t.is_valid(): rd.free_rid(t)
 	owned.clear(); tex.clear()
 
 func free_all() -> void:
@@ -112,8 +116,8 @@ func free_all() -> void:
 	if rd == null: return
 	output.texture_rd_rid = RID(); _free_textures()
 	bufs.erase("rays"); bufs.erase("tiles"); bufs.erase("map_rays")
-	for b in bufs.values(): rd.free_rid(b)
-	for s in shaders.values(): rd.free_rid(s)
+	for b in bufs.values(): if b.is_valid(): rd.free_rid(b)
+	for s in shaders.values(): if s.is_valid(): rd.free_rid(s)
 	bufs.clear(); shaders.clear(); pipes.clear(); rd = null; size = Vector2i.ZERO
 
 func run(pass_name: String, map: Dictionary, groups: Vector2i, indirect := -1, pc := PackedByteArray()) -> void:
@@ -143,6 +147,7 @@ func reflect_pass(depth: RID, cam: Transform3D, godot_proj: Projection, s: Vecto
 	if sky_new: _sky()
 	if not bufs.has("sky"): return
 	if s != size: setup(s)
+	if failed: return
 	# Godot's matrix has y pointing down; AMD's code expects up.
 	var proj := Projection(Vector4(1, 0, 0, 0), Vector4(0, -1, 0, 0), Vector4(0, 0, 1, 0), Vector4(0, 0, 0, 1)) * godot_proj
 	var view := Projection(cam.affine_inverse()); var inv_view := Projection(cam); var vp := proj * view

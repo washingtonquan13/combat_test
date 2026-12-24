@@ -1,6 +1,6 @@
 # Emberlight: bounced light for Godot 4.4
 
-> Not switched on. The empty file `.gdignore` in this folder keeps Godot from loading it; delete it (and the one in `addons/emberlight_map`, which it needs) to try the add-on.
+> In the game it is a test, off by default: Settings, Display, "Bounced light (test)", for the shelter only. How the game uses it: `docs/systems/emberlight.md`. Needs `addons/emberlight_map`.
 > Copied 2026-12-24 from a separate test project. `test/` holds its room and measuring scripts (their paths still point at that project).
 > "project/", "ext/", "tools/" and "out/" below mean that project; the pictures and films are not kept here.
 
@@ -113,6 +113,8 @@ Moving the map also used to make the light jump, because the store's points were
     core.reflections.active = false                                       # off
 
 Materials take both results through one include, `emberlight.gdshaderinc`, and one call at the end of `fragment()`: `ember_light_and_mirror(SCREEN_UV, PROJECTION_MATRIX, VIEWPORT_SIZE, IRRADIANCE, RADIANCE)`. It takes the place of the lines under "What a game material needs". Not with SDFGI, VoxelGI or reflection probes.
+
+Two things for games: `EmberlightEffect.pair(core, true)` keeps the picture before anything see-through is drawn (fog or darkness laid over the picture would count as dark walls), and `ember_floor` in the include leaves a little flat light where hardly any arrives. If the card runs out of memory `core.failed` becomes true and the passes stop; call `free_all()`.
 
 1. It runs before the opaque pass, right after the bounced light. What it sees in the picture is one frame old.
 2. Rays it is unsure of go on a list with how sure it was. `reflect.glsl.txt` starts them in the map a little before the picture lost them and blends by that sureness, so there is no seam and no double light.

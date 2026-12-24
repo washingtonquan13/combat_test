@@ -59,6 +59,12 @@ var master_volume: float = 1.0
 var music_volume: float = 1.0
 var fullscreen: bool = false
 var vsync: bool = false
+## Emberlight, bounced light and reflections (systems/light_system). A test:
+## off by default, and off means it is not even loaded.
+var emberlight: bool = false
+
+const EMBER_WORLD := "res://systems/light_system/ember_world.gd"
+var _ember_world: Node = null
 
 ## Each rebindable action's events as project.godot authors them, kept
 ## before anything saved is applied, for Reset.
@@ -147,6 +153,12 @@ func set_vsync(value: bool) -> void:
 	save_settings()
 
 
+func set_emberlight(value: bool) -> void:
+	emberlight = value
+	_apply_emberlight()
+	save_settings()
+
+
 ## A key's name as the player reads it, modifiers included.
 static func key_name(key: InputEventKey) -> String:
 	if key == null:
@@ -167,6 +179,7 @@ func save_settings() -> void:
 	file.set_value("audio", "music", music_volume)
 	file.set_value("display", "fullscreen", fullscreen)
 	file.set_value("display", "vsync", vsync)
+	file.set_value("display", "emberlight", emberlight)
 	file.save(_path)
 
 
@@ -192,6 +205,8 @@ func load_settings() -> void:
 			fullscreen = file.get_value("display", "fullscreen")
 			vsync = file.get_value("display", "vsync", vsync)
 			_apply_display()
+		emberlight = file.get_value("display", "emberlight", emberlight)
+	_apply_emberlight.call_deferred()
 	_apply_audio()
 	changed.emit()
 
@@ -210,6 +225,17 @@ func _apply_display() -> void:
 			else DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync
 			else DisplayServer.VSYNC_DISABLED)
+
+
+func _apply_emberlight() -> void:
+	if emberlight == (_ember_world != null) or DisplayServer.get_name() == "headless":
+		return
+	if emberlight:
+		_ember_world = load(EMBER_WORLD).new()
+		add_child(_ember_world)
+	else:
+		_ember_world.queue_free()
+		_ember_world = null
 
 
 func _set_events(action: StringName, events: Array) -> void:

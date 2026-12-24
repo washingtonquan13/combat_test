@@ -4,12 +4,13 @@
 class_name EmberlightEffect extends CompositorEffect
 
 enum OffScreen { SDFGI, BRIXELIZER_MAP }
-enum Stage { LIGHT, KEEP_PICTURE }
+enum Stage { LIGHT, KEEP_PICTURE, KEEP_MOTION }
 const DIR := "res://addons/emberlight/"
 
 class Core extends RefCounted:
 	# Settings
 	var active := true
+	var failed := false                # no memory left on the card, or a pass that does not compile: it has switched itself off; call free_all()
 	var probe_spacing := 0.0           # pixels between the nearest probes; 0: chosen by the height of the picture
 	var spacing := 8.0
 	var interval := 16.0   # length of the nearest cascade's rays, in pixels at the probe's distance; doubles each cascade
@@ -56,8 +57,10 @@ class Core extends RefCounted:
 			if name in ["cascade", "own", "far", "reflect"]: text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
 		var src := RDShaderSource.new(); src.source_compute = text + FileAccess.get_file_as_string(DIR + file)
 		var spirv := rd.shader_compile_spirv_from_source(src)
-		if spirv.compile_error_compute != "": push_error("Emberlight %s: %s" % [name, spirv.compile_error_compute]); active = false; return
+		if spirv.compile_error_compute != "": push_error("Emberlight %s: %s" % [name, spirv.compile_error_compute]); fail(); return
 		shaders[name] = rd.shader_create_from_spirv(spirv); pipes[name] = rd.compute_pipeline_create(shaders[name])
+
+	func fail() -> void: active = false; failed = true
 
 	func _tex(s: Vector2i, format: int, mips := 1, cube := false) -> RID:
 		var tf := RDTextureFormat.new()
@@ -65,11 +68,13 @@ class Core extends RefCounted:
 		if cube: tf.texture_type = RenderingDevice.TEXTURE_TYPE_CUBE; tf.array_layers = 6
 		tf.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 		var t := rd.texture_create(tf, RDTextureView.new())
+		if not t.is_valid(): fail(); return t
 		rd.texture_clear(t, Color(0, 0, 0, 0), 0, mips, 0, 6 if cube else 1)
 		owned.append(t); return t
 
 	func _views(t: RID, mips: int) -> Array[RID]:
 		var a: Array[RID] = []
+		if not t.is_valid(): return a
 		for m in mips:
 			var v := rd.texture_create_shared_from_slice(RDTextureView.new(), t, 0, m); a.append(v)
 		return a
@@ -110,10 +115,11 @@ class Core extends RefCounted:
 			store.clear(); store_dist.clear(); store_was.clear()
 			for i in 2: # written and read in turn
 				store.append(_tex(Vector2i(2048, 128), RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)); store_dist.append(_tex(Vector2i(2048, 128), RenderingDevice.DATA_FORMAT_R16G16_SFLOAT))
-		output.set_deferred("texture_rd_rid", out)
+		for t in owned + ([scene_ubo, seen_buf] if off_screen == OffScreen.BRIXELIZER_MAP else []): if not t.is_valid(): fail()
+		if active: output.set_deferred("texture_rd_rid", out)
 
 	func _free_textures() -> void:
-		for t in owned: rd.free_rid(t) # The mip views go with their textures.
+		for t in owned: if t.is_valid(): rd.free_rid(t) # The mip views go with their textures.
 		owned.clear()
 
 	func free_all() -> void:
@@ -121,9 +127,8 @@ class Core extends RefCounted:
 		if rd == null: return
 		output.texture_rd_rid = RID()
 		_free_textures()
-		for s in shaders.values(): rd.free_rid(s) # The pipelines go with their shaders.
-		if scene_ubo: rd.free_rid(scene_ubo); rd.free_rid(seen_buf)
-		if ubo: rd.free_rid(ubo); rd.free_rid(sampler)
+		for s in shaders.values(): if s.is_valid(): rd.free_rid(s) # The pipelines go with their shaders.
+		for t: RID in [scene_ubo, seen_buf, ubo, sampler]: if t.is_valid(): rd.free_rid(t)
 		shaders.clear(); pipes.clear(); rd = null; size = Vector2i.ZERO
 
 	func _u(binding: int, type: int, ids: Array) -> RDUniform:
@@ -157,7 +162,7 @@ class Core extends RefCounted:
 	func world() -> void:
 		# Brixelizer renews one of its size levels a call, the finest every second time: twice a frame keeps moving bodies where they are.
 		var t0 := Time.get_ticks_usec()
-		for k in (test.get("updates", 2) if moving.size() > 0 else 1): map.update(map_center)
+		for k in (test.get("updates", 2) if moving.size() > 0 else 1): if not map.update(map_center): fail(); return
 		if test.has("cpu"): test.cpu = Time.get_ticks_usec() - t0
 		rd.capture_timestamp("el_store")
 		const T := RenderingDevice.UNIFORM_TYPE_TEXTURE; const B := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
@@ -209,6 +214,7 @@ class Core extends RefCounted:
 		ub.append_array(PackedFloat32Array([2.0 / (absf(proj[1][1]) * s.y), thickness, spacing, interval, max_steps, stride, 0.0, float(frames > 0), levels, 1.0]).to_byte_array())
 		rd.buffer_update(ubo, 0, ub.size(), ub)
 		if off_screen == OffScreen.BRIXELIZER_MAP: world()
+		if not active: return
 		for i in range(levels - 1, -1, -1):
 			rd.capture_timestamp("el_cascade%d" % i)
 			var c: Dictionary = layout[i]; var last: bool = i == levels - 1
@@ -243,9 +249,13 @@ class Core extends RefCounted:
 @export var stage := Stage.LIGHT
 var core: Core
 
-static func pair(c: Core) -> Array[CompositorEffect]:
+# before_transparent: the picture is kept before anything see-through is drawn, for games that lay darkness or fog over it.
+static func pair(c: Core, before_transparent := false) -> Array[CompositorEffect]:
 	var a: Array[CompositorEffect] = []
-	for s in [Stage.LIGHT, Stage.KEEP_PICTURE]: a.append(EmberlightEffect.new(s, c))
+	for s in [Stage.LIGHT, Stage.KEEP_PICTURE]: a.append(load(DIR + "emberlight_effect.gd").new(s, c)) # by path: works before the editor has listed the class
+	if before_transparent:
+		a[1].effect_callback_type = EFFECT_CALLBACK_TYPE_PRE_TRANSPARENT; a[1].access_resolved_color = true
+		a.append(load(DIR + "emberlight_effect.gd").new(Stage.KEEP_MOTION, c)) # Godot finishes the movement picture only after the see-through things
 	return a
 
 func _init(p_stage := Stage.LIGHT, p_core: Core = null) -> void:
@@ -258,8 +268,17 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	if b == null or not core.active: return
 	if stage == Stage.KEEP_PICTURE:
 		core.keep(b.get_color_layer(0), b.get_internal_size())
-		if core.reflections and core.reflections.active: needs_motion_vectors = core.reflections.follow_things; if b.has_texture("render_buffers", "velocity"): core.reflections.keep_motion(b.get_velocity_layer(0), b.get_internal_size())
+		if effect_callback_type == EFFECT_CALLBACK_TYPE_POST_TRANSPARENT: _keep_motion(b)
+		return
+	if stage == Stage.KEEP_MOTION:
+		_keep_motion(b)
 		return
 	var sd: RenderSceneData = data.get_render_scene_data()
 	core.light(b.get_depth_layer(0), b.get_texture("forward_clustered", "normal_roughness"), sd.get_cam_transform(), sd.get_cam_projection(), b.get_internal_size())
 	if core.reflections and core.reflections.active and core.active: core.reflections.reflect_pass(b.get_depth_layer(0), sd.get_cam_transform(), sd.get_cam_projection(), b.get_internal_size())
+	if core.reflections and core.reflections.failed: core.fail()
+
+func _keep_motion(b: RenderSceneBuffersRD) -> void:
+	if core.reflections == null or not core.reflections.active: return
+	needs_motion_vectors = core.reflections.follow_things
+	if b.has_texture("render_buffers", "velocity"): core.reflections.keep_motion(b.get_velocity_layer(0), b.get_internal_size())

@@ -22,6 +22,8 @@ extends UIScreen
 
 const HINT := "Click a key to rebind it. Right click clears it."
 
+var _emberlight_check: Button
+
 ## The slot waiting for a key: [action, slot index, button], or empty.
 var _capturing: Array = []
 ## action -> its two slot buttons.
@@ -34,7 +36,8 @@ func _ready() -> void:
 	visible = false
 	_close_button.pressed.connect(close)
 	_reset_button.pressed.connect(GameSettings.reset_bindings)
-	for button: Button in [_close_button, _reset_button, _fullscreen_check, _vsync_check]:
+	_emberlight_check = _add_display_switch("Bounced light (test)", "Emberlight, in the shelter: light that comes back from walls, and reflections.")
+	for button: Button in [_close_button, _reset_button, _fullscreen_check, _vsync_check, _emberlight_check]:
 		_style_button(button)
 	_build_rows()
 	_master_slider.value_changed.connect(func(v: float) -> void:
@@ -49,11 +52,28 @@ func _ready() -> void:
 	_vsync_check.toggled.connect(func(on: bool) -> void:
 		GameSettings.set_vsync(on)
 		_refresh())
+	_emberlight_check.toggled.connect(func(on: bool) -> void:
+		GameSettings.set_emberlight(on)
+		_refresh())
 	GameSettings.changed.connect(_refresh)
 	visibility_changed.connect(func() -> void:
 		_stop_capture()
 		if visible:
 			_refresh())
+
+
+## One more row like VSync's in the Display tab.
+func _add_display_switch(text: String, hint: String) -> Button:
+	var label := Label.new()
+	label.text = text
+	var button := Button.new()
+	button.custom_minimum_size = _vsync_check.custom_minimum_size
+	button.size_flags_horizontal = _vsync_check.size_flags_horizontal
+	button.toggle_mode = true
+	button.tooltip_text = hint
+	_vsync_check.get_parent().add_child(label)
+	_vsync_check.get_parent().add_child(button)
+	return button
 
 
 func _build_rows() -> void:
@@ -113,6 +133,8 @@ func _refresh() -> void:
 	_music_value.text = "%d%%" % roundi(GameSettings.music_volume * 100.0)
 	_fullscreen_check.text = "On" if GameSettings.fullscreen else "Off"
 	_vsync_check.text = "On" if GameSettings.vsync else "Off"
+	_emberlight_check.set_pressed_no_signal(GameSettings.emberlight)
+	_emberlight_check.text = "On" if GameSettings.emberlight else "Off"
 
 
 ## A framed button that reads as clickable on the dark panel; a toggle
