@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://world/shelter/elevator.tscn" id="4_lift"]
 [ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="5_cam"]
 [ext_resource type="Environment" path="res://world/combat_environment.tres" id="6_env"]
+[ext_resource type="Material" path="res://world/shelter/shelter_wall.tres" id="9_wall"]
 
 [node name="ShelterFloor" type="Node3D"]
 script = ExtResource("1_area")
@@ -66,3 +67,15 @@ max_pan_radius = 10
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = ExtResource("6_env")
+
+[node name="MeshInstance3D" parent="LevelGeometry/WallNorth" index="0"]
+material_override = ExtResource("9_wall")
+
+[node name="MeshInstance3D" parent="LevelGeometry/WallSouth" index="0"]
+material_override = ExtResource("9_wall")
+
+[node name="MeshInstance3D" parent="LevelGeometry/WallWest" index="0"]
+material_override = ExtResource("9_wall")
+
+[node name="MeshInstance3D" parent="LevelGeometry/WallEast" index="0"]
+material_override = ExtResource("9_wall")

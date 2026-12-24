@@ -1,6 +1,6 @@
 # Emberlight: bounced light for Godot 4.4
 
-> In the game it is a test, off by default: Settings, Display, "Bounced light (test)", for the shelter only. How the game uses it: `docs/systems/emberlight.md`. Needs `addons/emberlight_map`.
+> In the game it is off by default: Settings, Display, "Global illumination" (Low: bounced light, High: reflections too), for the shelter only. How the game uses it: `docs/systems/emberlight.md`. Needs `addons/emberlight_map`.
 > Copied 2026-12-24 from a separate test project. `test/` holds its room and measuring scripts (their paths still point at that project).
 > "project/", "ext/", "tools/" and "out/" below mean that project; the pictures and films are not kept here.
 

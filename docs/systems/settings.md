@@ -4,7 +4,7 @@
 **Autoloads owned:** GameSettings
 
 ## Purpose
-GameSettings owns the player's preferences: key bindings, master and music volume, fullscreen, vsync and the Emberlight test switch. It saves them to `user://settings.cfg` and applies them at startup. SettingsPanel is a view over it, opened from SETTINGS on the esc menu and on the main menu. It is not the save game: settings are per install and outlive every save slot, new game and load.
+GameSettings owns the player's preferences: key bindings, master and music volume, fullscreen, vsync and global illumination. It saves them to `user://settings.cfg` and applies them at startup. SettingsPanel is a view over it, opened from SETTINGS on the esc menu and on the main menu. It is not the save game: settings are per install and outlive every save slot, new game and load.
 
 ## State it owns (source of truth)
 | State | Where (file:line) | Persisted? (save key) |
@@ -12,7 +12,7 @@ GameSettings owns the player's preferences: key bindings, master and music volum
 | Key bindings. The truth is Godot's `InputMap`; GameSettings writes it (`_set_events`, :209) and keeps the project.godot defaults it captured at startup in `_defaults` (:59) | game_settings.gd:83 `bind`, :113 `reset_bindings` | `[keys]` in settings.cfg: only actions that differ from the default |
 | `master_volume`, `music_volume` (0..1) | game_settings.gd:52-53 | `[audio]` |
 | `fullscreen`, `vsync` | game_settings.gd:54-55 | `[display]`, applied only when the file has them, so a missing file leaves project.godot's window settings alone |
-| `emberlight` (false): makes or frees the one node of emberlight.md (`_apply_emberlight`), never headless | game_settings.gd | `[display]` |
+| `global_illumination` (OFF, LOW, HIGH; off by default): makes or frees the one node of emberlight.md (`_apply_global_illumination`), never headless | game_settings.gd | `[display]` |
 
 ## Derived / cached state
 - **Master volume** is bus 0's volume (`_apply_audio`, :193). **Music volume** is `Music.volume_db` (music.md), not a bus.

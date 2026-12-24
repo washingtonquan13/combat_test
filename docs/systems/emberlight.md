@@ -9,7 +9,7 @@ A test, off by default. Where it is on, light that comes back from walls and flo
 ## State it owns (source of truth)
 | State | Where | Persisted? (save key) |
 |---|---|---|
-| Whether it is on | `GameSettings.emberlight` (settings.md) | `[display] emberlight` in settings.cfg, default false |
+| OFF, LOW (bounced light) or HIGH (reflections too) | `GameSettings.global_illumination` (settings.md) | `[display] global_illumination` in settings.cfg, default OFF |
 | `ambient_floor` (1.0): how much of the flat ambient stays where no other light comes. 1: an unlit room is as dark as without Emberlight. It gives way where light arrives | ember_world.gd | no |
 
 ## Derived / cached state
@@ -19,7 +19,7 @@ A test, off by default. Where it is on, light that comes back from walls and flo
 - **Shaders:** a changed copy of each material's shader, kept for the session once made (`_made`), so switching and travelling do not compile them again.
 
 ## Public surface
-- **Calls in:** GameSettings `_apply_emberlight`.
+- **Calls in:** GameSettings `_apply_global_illumination`; going between LOW and HIGH makes the node anew.
 - **Signals in:** WorldManager `world_focused` (start), `world_loading` (let go); SceneTree `node_added` (materials of new things, only while on).
 - **Signals out:** none. `left_out` lists the materials that could not take part, and why.
 
@@ -30,6 +30,7 @@ Left out: unshaded and see-through shaders (hair, X-ray, path lines, sight darkn
 
 ## Assumptions and invariants
 - Any part missing or failing (library, script, include, shader, video memory) only leaves it off, with one warning. It asks the card for `ROOM_NEEDED` MB first, because the engine itself goes down when an upload finds no memory.
+- How much it shows depends on how light the surfaces are. The shelter's walls use `world/shelter/shelter_wall.tres` (light, 12-24): with it lit parts are 7-13 % brighter, against 4-6 % with the old dark grid.
 - The picture is kept before see-through things are drawn: SightMask's darkness is one of them and would otherwise count as dark walls.
 - No SDFGI, VoxelGI or reflection probes in the same area.
 
@@ -44,7 +45,7 @@ Off: no node, no passes, no changed shader. On: starts a few frames after an are
 | EMB-3 | A StandardMaterial3D that switches a feature on or off meanwhile gets Godot's own shader back until the area is entered again. | `_take` | NEW |
 | EMB-4 | With the whole machine out of memory the engine can still go down while it starts. | `_room_on_the_card` | NEW |
 | EMB-5 | Once the game went down while Emberlight was switched off and on again at once, with another program drawing on the same card. Fourteen repeats did not bring it back; cause unknown, short memory suspected. | — | NOT REPRODUCED |
-| EMB-6 | When there is too little video memory it stays off although the setting says on; only the console says so. | `_give_up` | NEW |
+| EMB-6 | When there is too little video memory it stays off although the setting says Low or High; only the console says so. | `_give_up` | NEW |
 
 ## Tests
 None of its own; every_script_parses covers the scripts. It needs a graphics card, so headless runs never make it.

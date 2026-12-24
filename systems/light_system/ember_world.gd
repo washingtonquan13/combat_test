@@ -1,7 +1,7 @@
 extends Node
 ## Emberlight (addons/emberlight) in the game: bounced light and reflections
 ## for the area on screen, in place of its flat ambient light. A test, off
-## unless GameSettings.emberlight is on; GameSettings makes this node when it
+## unless GameSettings.global_illumination is on; GameSettings makes this node when it
 ## goes on and frees it when it goes off, so off costs nothing. Only areas
 ## whose id starts with one of AREAS.
 ##

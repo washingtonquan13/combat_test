@@ -59,9 +59,11 @@ var master_volume: float = 1.0
 var music_volume: float = 1.0
 var fullscreen: bool = false
 var vsync: bool = false
-## Emberlight, bounced light and reflections (systems/light_system). A test:
-## off by default, and off means it is not even loaded.
-var emberlight: bool = false
+## Global illumination is Emberlight (systems/light_system): LOW is light that
+## comes back from walls, HIGH adds reflections. Off by default, and OFF means
+## it is not even loaded.
+enum GlobalIllumination { OFF, LOW, HIGH }
+var global_illumination: GlobalIllumination = GlobalIllumination.OFF
 
 const EMBER_WORLD := "res://systems/light_system/ember_world.gd"
 var _ember_world: Node = null
@@ -153,9 +155,9 @@ func set_vsync(value: bool) -> void:
 	save_settings()
 
 
-func set_emberlight(value: bool) -> void:
-	emberlight = value
-	_apply_emberlight()
+func set_global_illumination(value: GlobalIllumination) -> void:
+	global_illumination = value
+	_apply_global_illumination()
 	save_settings()
 
 
@@ -179,7 +181,7 @@ func save_settings() -> void:
 	file.set_value("audio", "music", music_volume)
 	file.set_value("display", "fullscreen", fullscreen)
 	file.set_value("display", "vsync", vsync)
-	file.set_value("display", "emberlight", emberlight)
+	file.set_value("display", "global_illumination", global_illumination)
 	file.save(_path)
 
 
@@ -205,8 +207,8 @@ func load_settings() -> void:
 			fullscreen = file.get_value("display", "fullscreen")
 			vsync = file.get_value("display", "vsync", vsync)
 			_apply_display()
-		emberlight = file.get_value("display", "emberlight", emberlight)
-	_apply_emberlight.call_deferred()
+		global_illumination = clampi(file.get_value("display", "global_illumination", global_illumination), 0, GlobalIllumination.HIGH) as GlobalIllumination
+	_apply_global_illumination.call_deferred()
 	_apply_audio()
 	changed.emit()
 
@@ -227,15 +229,19 @@ func _apply_display() -> void:
 			else DisplayServer.VSYNC_DISABLED)
 
 
-func _apply_emberlight() -> void:
-	if emberlight == (_ember_world != null) or DisplayServer.get_name() == "headless":
+func _apply_global_illumination() -> void:
+	if DisplayServer.get_name() == "headless":
 		return
-	if emberlight:
-		_ember_world = load(EMBER_WORLD).new()
-		add_child(_ember_world)
-	else:
+	var mirrors := global_illumination == GlobalIllumination.HIGH
+	if _ember_world:
+		if global_illumination != GlobalIllumination.OFF and _ember_world.reflections == mirrors:
+			return
 		_ember_world.queue_free()
 		_ember_world = null
+	if global_illumination != GlobalIllumination.OFF:
+		_ember_world = load(EMBER_WORLD).new()
+		_ember_world.reflections = mirrors
+		add_child(_ember_world)
 
 
 func _set_events(action: StringName, events: Array) -> void:

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://world/shelter/shelter_stairwell.gd" id="1_well"]
 [ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_block"]
 [ext_resource type="PackedScene" path="res://systems/interaction_system/sliding_door.tscn" id="4_door"]
+[ext_resource type="Material" path="res://world/shelter/shelter_wall.tres" id="9_wall"]
 
 [node name="ShelterStairwell" type="Node3D"]
 script = ExtResource("1_well")
@@ -38,3 +39,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 4.65)
 light_energy = 1.4
 omni_range = 9.5
 shadow_enabled = true
+
+[node name="MeshInstance3D" parent="WallWest" index="0"]
+material_override = ExtResource("9_wall")
+
+[node name="MeshInstance3D" parent="WallEast" index="0"]
+material_override = ExtResource("9_wall")
+
+[node name="MeshInstance3D" parent="WallFrontW" index="0"]
+material_override = ExtResource("9_wall")
+
+[node name="MeshInstance3D" parent="WallFrontE" index="0"]
+material_override = ExtResource("9_wall")
