@@ -56,7 +56,15 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# On the units' layer, which the burning ground's decal leaves out.
 	layers = 1 << (Unit.RENDER_LAYER - 1)
+	# Deferred: whoever spawns the explosion places and scales it only after adding it.
+	_blow.call_deferred()
 	_process(0.0)
+
+
+## The blast's air, which knocks hair about.
+func _blow() -> void:
+	var middle := get_parent() as Node3D
+	Wind.blast(get_world_3d(), middle.global_position, radius * middle.global_basis.get_scale().x)
 
 
 func _process(delta: float) -> void:

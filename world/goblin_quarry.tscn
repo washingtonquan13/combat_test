@@ -74,6 +74,9 @@
 [ext_resource type="Script" path="res://systems/crime_system/trespass_area.gd" id="c_trespass"]
 [ext_resource type="PackedScene" path="res://systems/crime_system/jail_cell.tscn" id="c_jail"]
 
+[ext_resource type="Script" path="res://systems/wind_system/wind_zone.gd" id="wind_zone"]
+[ext_resource type="Resource" path="res://world/sky/paintings/uneasy.tres" id="wind_clouds"]
+
 [sub_resource type="BoxShape3D" id="walkin_0"]
 size = Vector3(2.66, 1.45, 2.26)
 
@@ -360,6 +363,11 @@ _data = {
 
 [node name="GoblinQuarry" type="Node3D"]
 script = ExtResource("1_area")
+
+[node name="Wind" type="Node3D" parent="."]
+script = ExtResource("wind_zone")
+speed = 4.5
+clouds = ExtResource("wind_clouds")
 
 [node name="LevelGeometry" type="Node3D" parent="."]
 

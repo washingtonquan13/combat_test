@@ -10,6 +10,7 @@ extends SkeletonModifier3D
 ## Eyes: brobpy's paid eye where it is installed (it is not in git), otherwise the HumanShaders eye.
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
+const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
 const EYE_TURN := {"Left": 0.0, "Right": 0.37}
@@ -43,6 +44,11 @@ func _ready() -> void:
 			# far stronger than air, blows it straight back at a walk. "From a bone" with no bone named is the skeleton itself,
 			# and unlike naming the node it asks for no place in the world, which a body still being copied does not have.
 			hair_swing.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+		# By path at run time: the baker loads this script without the game's autoloads, which the wind reads.
+		var wind: Node = load(HAIR_WIND).new()
+		wind.springs = hair_swing
+		wind.body = get_skeleton()
+		add_child(wind)
 	for slot: String in slots:
 		worn |= int(slots[slot])
 	get_skeleton().child_entered_tree.connect(_stay_last)
