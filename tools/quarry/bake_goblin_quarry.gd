@@ -3122,6 +3122,8 @@ func _save_environment() -> void:
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 1.8
 	env.ssao_light_affect = 0.15
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.03

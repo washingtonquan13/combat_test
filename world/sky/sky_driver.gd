@@ -35,6 +35,8 @@ const Painting := preload("res://world/sky/sky_painting.gd")
 const CloudShadowMap := preload("res://world/sky/cloud_shadow_map.gd")
 ## Every SkyDriver joins this group (the debug Time tab finds the focused one).
 const GROUP := &"sky_rig"
+## How much the night floor colour is lifted under bounced light; see _drive.
+const BOUNCED_FLOOR_LIFT := 2.0
 
 ## The environment whose sky is driven; its sky material must be a
 ## ShaderMaterial using sky_atmosphere.gdshaderinc (others are ignored).
@@ -332,6 +334,18 @@ func _drive(delta: float) -> void:
 	var moon_dir := profile.moon_dir(f, phase)
 	var elev := Cel.elevation_deg(sun_dir)
 	profile.sample(elev, _mood)
+	var ambient := Vector3(0.0, 1.0, 1.0)
+	var floor_color := _mood.ambient_light_color.srgb_to_linear()
+	var ambient_floor := Vector3(floor_color.r, floor_color.g, floor_color.b)
+	if _env.sdfgi_enabled:
+		# Bounced light reads the sky's cubemap and passes over these three,
+		# so the shader mixes them in there and they go neutral here.
+		ambient = Vector3(1.0, _mood.ambient_light_energy, _mood.ambient_light_sky_contribution)
+		# Hollows see less sky than open ground, so the floor colour that keeps
+		# night readable is lifted for what they lose. All of it at night, next to none at dusk.
+		ambient_floor *= 1.0 + BOUNCED_FLOOR_LIFT * (1.0 - _mood.ambient_light_sky_contribution) ** 4
+		_mood.ambient_light_energy = 1.0
+		_mood.ambient_light_sky_contribution = 1.0
 
 	for field: StringName in Mood.ENVIRONMENT_FIELDS:
 		_set_if_changed(_env, field, _mood.get(field))
@@ -384,6 +398,8 @@ func _drive(delta: float) -> void:
 	for field: StringName in Mood.MATERIAL_FIELDS:
 		_set_param_if_changed(mat, field, _mood.get(field))
 	_write_painting(mat)
+	_set_param_if_changed(mat, &"ambient_in_cubemap", ambient)
+	_set_param_if_changed(mat, &"ambient_in_cubemap_floor", ambient_floor)
 	_set_param_if_changed(mat, &"sky_tod_sun_min_deg", sky_sun_min_deg)
 	_set_param_if_changed(mat, &"sky_tod_moon_min_deg", moon_light_min_elevation_deg)
 	var mw := 1.0 - smoothstep(sky_moon_below_deg - sky_moon_blend_deg,

@@ -589,6 +589,17 @@ func _ready() -> void:
 	_build_sockets(skeleton)
 
 
+## Bounced light (SDFGI) builds its picture of the area from everything that
+## is not told to stay out, and only looks again when the camera moves on: a
+## body left in it would stand there after walking away. It still takes the
+## light. For anything a body gains later, too.
+static func leave_out_of_bounce(root: Node) -> void:
+	for part: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	if root is GeometryInstance3D:
+		(root as GeometryInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+
 ## The profile this body builds from: its own, else the humanoid one when
 ## it fits, else none.
 func _profile(skeleton: Skeleton3D) -> SocketProfile:

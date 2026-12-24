@@ -830,10 +830,12 @@ func _anchor_fallback(kind: CharacterModel.Anchor) -> float:
 
 
 ## Makes node part of this unit's body as the renderer sees it: on
-## RENDER_LAYER, and lit by this unit's own light rig. For the body, and for
+## RENDER_LAYER, lit by this unit's own light rig, and no part of what the
+## area's bounced light bounces off. For the body, and for
 ## anything the unit holds or carries.
 func light_as_body(node: Node) -> void:
 	wear_render_layer(node)
+	CharacterModel.leave_out_of_bounce(node)
 	if _light_rig == null:
 		_light_rig = CharacterLightRig.new()
 		_light_rig.name = "CharacterLightRig"

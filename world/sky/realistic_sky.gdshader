@@ -42,6 +42,11 @@ render_mode use_half_res_pass;
 group_uniforms exposure;
 // Sun irradiance per unit of LIGHT0_ENERGY: the sky's single brightness knob
 // (sky + clouds together). Tune against Environment.tonemap_exposure.
+// Bounced light (SDFGI) sees the sky only through the cubemap and passes over
+// the Environment's ambient colour, energy and sky contribution, so with it on
+// SkyDriver has them mixed in here instead. x = 1 on; y = energy; z = sky share.
+uniform vec3 ambient_in_cubemap = vec3(0.0, 1.0, 1.0);
+uniform vec3 ambient_in_cubemap_floor = vec3(0.0); // the floor colour, linear
 uniform float sky_exposure : hint_range(0.0, 20.0, 0.01) = 5.0;
 // How much of LIGHT0_COLOR tints the sun above the atmosphere. 0 = white sun
 // (the atmosphere alone reddens it, physically right), 1 = full light colour.
@@ -513,6 +518,9 @@ void sky() {
 		ALPHA = 1.0 - clear;
 	} else if (AT_CUBEMAP_PASS) {
 		COLOR = HALF_RES_COLOR.rgb;
+		if (ambient_in_cubemap.x > 0.5) {
+			COLOR = mix(ambient_in_cubemap_floor, COLOR, ambient_in_cubemap.z) * ambient_in_cubemap.y;
+		}
 	} else {
 		vec3 color = HALF_RES_COLOR.rgb;
 		float clear = 1.0 - HALF_RES_COLOR.a;

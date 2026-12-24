@@ -292,6 +292,7 @@ func _build_ring(anchor: MeshInstance3D) -> void:
 
 	_drop_line = PathTube.new()
 	_drop_line.name = "DropLine"
+	CharacterModel.leave_out_of_bounce(_drop_line)
 	_drop_line.fade_start = DROP_LINE_FADE
 	_drop_line.fade_end = DROP_LINE_FADE
 	# On the units' layer, so ground decals (this ring included) leave it
