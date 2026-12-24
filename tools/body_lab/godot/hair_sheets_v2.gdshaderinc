@@ -56,9 +56,13 @@ uniform float crown_lift : hint_range(0.0, 0.05) = 0.018; // metres: hair rises 
 #ifdef ROPE // braids are too heavy to be parted by it
 uniform float round_it = 0.0;
 uniform float lit_free = 0.0;
+uniform float split_over = 0.0;
+uniform float split_free = 0.0;
 #else
 uniform float round_it : hint_range(0.0, 1.0) = 1.0; // the wind goes round the head, not through it
 uniform float lit_free : hint_range(0.0, 1.0) = 0.85; // locks blown out of the hair lose the shade they had in it
+uniform float split_over : hint_range(0.0, 1.0) = 1.0; // locks blown over the face part into thin strands, up and down it, with gaps
+uniform float split_free : hint_range(0.0, 1.0) = 0.4; // and so, less, do the ends of all locks blown free
 #endif
 uniform float across_face : hint_range(0.0, 1.0) = 0.12; // share of the locks that a wind from behind does blow over the face
 uniform float strand_swing : hint_range(0.0, 1.0) = 0.6; // the loose single strands
@@ -98,6 +102,7 @@ varying float v_far; // 0 near, 1 where a pixel is wider than several hairs
 varying float v_thin; // single hairs: share of a pixel covered. Sheets: -1
 varying float v_lost; // 1 where the hair would run through the middle of the body
 varying vec3 v_colour;
+varying vec2 v_split; // how far the sheet has come apart into strands, and its chance
 varying float v_differs;
 varying float v_open;
 varying float v_spec;
@@ -113,6 +118,23 @@ varying vec3 v_weave; // how far, clock, chance
 
 #define LOW_MEAN 0.78
 #define BODY_STEPS 2
+
+// What is left of a sheet that comes apart: strands that taper towards their ends, wider gaps the further out.
+float strands_left(vec2 at, vec2 split) {
+	float gone = split.x * smoothstep(0.1, 0.75, at.y) * mix(0.55, 1.45, fract(split.y * 0.4371)); // some sheets keep only a hair or two
+	if (gone < 0.01) {
+		return 1.0;
+	}
+	float wide = fwidth(at.x) * 9.0; // of a pixel: far off only as fine as can still be drawn whole, or the strands break into dashes
+	float fine = 1.0 - smoothstep(0.45, 1.1, wide);
+	gone = min(gone, mix(0.74, 1.0, fine));
+	// so many sheets lie over each other that gaps in each are not seen: over the face most of them end early
+	gone = mix(gone, 1.5, step(fract(split.y * 0.7312), 0.75) * smoothstep(0.3, 0.75, at.y) * smoothstep(0.4, 1.0, split.x));
+	float x = at.x * 9.0 + split.y + 0.5 * sin(at.y * 4.0 + split.y);
+	float hair = 0.5 + 0.22 * sin(x) + 0.18 * fine * sin(x * 2.3 + 1.7) + 0.10 * fine * sin(x * 4.1 + split.y);
+	float soft = clamp(wide, 0.06, 0.3);
+	return smoothstep(gone - soft, gone + soft, hair + 0.05);
+}
 
 float blocked(vec4 b, vec3 l) {
 	return 1.0 / (1.0 + exp(-(b.x + dot(b.yzw, l))));
@@ -258,9 +280,11 @@ void vertex() {
 	}
 	float blown = min(length(wind_now), 1.5);
 	float arm = length(CUSTOM1.xyz);
+	v_split = vec2(0.0, abs(CUSTOM1.w) * 40.0);
 	if (arm > 0.01) { // the arm is the lock's way when still: how far it has been turned from there, by bones and wind
 		float free_ = smoothstep(0.35, 1.1, acos(clamp(dot(normalize(TANGENT), CUSTOM1.xyz / arm), -1.0, 1.0))) * smoothstep(0.02, 0.07, arm) * smoothstep(0.05, 0.5, blown) * lit_free;
 		v_block = mix(v_block, vec4(min(v_block.x, 0.3), v_block.yzw * 0.4), free_);
+		v_split.x = free_ * split_free * smoothstep(0.3, 1.0, UV2.y) * smoothstep(0.07, 0.14, arm);
 	}
 #ifndef LOOSE
 	if (blown > 0.3 && CUSTOM1.w > 0.0 && COLOR.b < 0.002) {
@@ -270,6 +294,12 @@ void vertex() {
 		VERTEX += up * crown_lift * beat * mix(0.45, 1.0, lee) * mix(0.8, 1.1, fract(CUSTOM1.w * 15.1)) * smoothstep(0.3, 1.1, blown) * smoothstep(0.03, 0.5, UV2.y) * (1.0 - 0.5 * smoothstep(0.6, 1.0, UV2.y)) * (1.0 - smoothstep(-0.035, 0.06, VERTEX.z));
 	}
 #endif
+	if (blown > 0.01 && arm > 0.001 && split_over > 0.0) {
+		float over = split_over * smoothstep(0.15, 0.6, blown) * smoothstep(-0.02, 0.07, VERTEX.z) * (1.0 - smoothstep(0.7, 1.3, abs(VERTEX.x) / skull_size.x))
+				* smoothstep(-0.2, -0.06, VERTEX.y) * (1.0 - smoothstep(-0.02, 0.1, VERTEX.y)) * smoothstep(0.035, 0.075, arm); // not short hair
+		VERTEX.y += over * UV2.y * (fract(abs(CUSTOM1.w) * 29.7) - 0.5) * 0.09; // wide ramps: steep ones put kinks in the strands
+		v_split.x = max(v_split.x, over);
+	}
 	if (blown > 0.01 && UV2.y > 0.25 && COLOR.b < 0.002) {
 		VERTEX = off_face(VERTEX, smoothstep(0.1, 0.6, blown) * smoothstep(0.25, 0.5, UV2.y));
 		if (arm > 0.001) {
@@ -315,7 +345,7 @@ void fragment() {
 	if (v_thin >= 0.0) {
 		discard;
 	}
-	ALPHA = texture(cover_picture, UV).r * 1.5 * (1.0 - smoothstep(0.0, 0.5, v_lost));
+	ALPHA = texture(cover_picture, UV).r * strands_left(UV2, v_split) * 1.5 * (1.0 - smoothstep(0.0, 0.5, v_lost));
 	ALPHA_SCISSOR_THRESHOLD = cut;
 }
 #else
@@ -338,7 +368,11 @@ void fragment() {
 	first.r = first.a;
 #endif
 	float cover = min(first.r * mix(far_gone, mix(1.0, far_fill, v_far), v_soft), 1.0) * (1.0 - smoothstep(0.0, 0.5, v_lost));
-	if (!single) { // every hair ends at a length of its own, more plainly once the wind has opened the locks
+	if (!single) {
+		// far off the picture's own hairs are finer than a pixel: there the strands are drawn whole instead
+		float whole = smoothstep(0.4, 0.7, v_split.x) * smoothstep(0.45, 1.1, fwidth(UV2.x) * 9.0) * (1.0 - smoothstep(0.75, 1.0, abs(UV2.x)));
+		cover = max(cover, whole * 0.8) * strands_left(UV2, v_split);
+		// every hair ends at a length of its own, more plainly once the wind has opened the locks
 		cover *= smoothstep(0.0, 0.05, 1.0 - UV2.y - (0.5 + 0.3 * sin(UV2.x * 23.0 + v_weave.z) + 0.2 * sin(UV2.x * 51.0 - v_weave.z)) * 0.12 * min(v_weave.x, 1.0));
 	}
 #ifdef SOFT_EDGE
@@ -440,8 +474,11 @@ void light() {
 	vec3 c = v_colour;
 
 	float f = 0.0466 + 0.9534 * pow(1.0 - sqrt(clamp(0.5 + 0.5 * dot(VIEW, LIGHT), 0.0, 1.0)), 5.0);
-	// Kept narrow: hair that hangs nearly straight lay in a wider band from top to bottom and turned silver.
-	vec3 lobes = vec3(bell(across + 2.0 * a, b * 0.5 + 0.04 * v_far) * 0.18 * cos_half * f * shine);
+	// A narrow band, and round it a wide dim one in which every hair catches the light by its own share: strands show in
+	// black hair in the sun. Were the narrow one wider, hair that hangs nearly straight would lie in it whole and turn silver.
+	float catches = exp(v_differs * 4.5 * (1.0 - v_far));
+	vec3 lobes = vec3((bell(across + 2.0 * a, b * 0.5 + 0.04 * v_far) * 0.11
+			+ bell(across + 0.07 + v_differs * 0.12 * (1.0 - v_far), b * 0.5 + 0.2) * 0.045 * catches) * cos_half * f * shine);
 
 	float thin = 1.0 / (1.19 / half_theta + 0.36 * half_theta);
 	float h = cos_half * (1.0 + thin * (0.6 - 0.8 * cos_phi));
@@ -457,7 +494,7 @@ void light() {
 	vec3 fake = normalize(mix(normalize(VIEW - t * tv), NORMAL, 0.6));
 	float wrap = clamp((dot(fake, LIGHT) + 1.0) * 0.25, 0.0, 1.0);
 	float lum = dot(c, vec3(0.3, 0.59, 0.11));
-	float dark = pow(min(lum / 0.03, 1.0), 0.7); // black hair swallows it before it comes out again: without this it turned grey in strong light
+	float dark = pow(min(lum / 0.03, 1.0), 0.48); // black hair swallows it before it comes out again: without this it turned grey in strong light
 	vec3 many = dark * 1.3 * pow(lum, 0.64) * (wrap / PI) * pow(c / lum, vec3(mix(1.34, 0.95, shadow))) * bounce;
 
 	// LIGHT_COLOR carries a factor of pi that the engine's own shaders take back out
