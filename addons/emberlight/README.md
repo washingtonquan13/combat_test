@@ -89,7 +89,7 @@ Emberlight itself, all passes added up, map included:
 
 Now, empty room / ten people: copy .14 / .14, map .20 / .64, store .63 / .78, the four cascades on the picture .55 / .62, map rays .93 / 1.54, own rays 1.14 / 2.89, final blend .56 / .57, keep .13 / .13. People also cost the processor 0.12 ms each. The whole frame varies more from run to run than these sums, because the drawing itself does. Video memory: about 365 MB more than without.
 
-**A choice, off by default:** `fan_below = 2` follows one ray instead of four where cascade 2 finds no neighbours (the last column). Error at 1080p 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
+**On by default since 2026-12-24:** `fan_below = 2` follows one ray instead of four where cascade 2 finds no neighbours (the last column; 3 turns it off). Error at 1080p 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
 
 When the map's grid moves, colours are worked out again on the processor: 15 to 70 ms, which would be felt as a hitch. Not mended yet.
 
