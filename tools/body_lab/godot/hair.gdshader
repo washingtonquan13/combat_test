@@ -24,7 +24,7 @@ void vertex() {
 
 void fragment() {
 	float out_from_middle = abs(UV.x - 0.5) * (max(pixels, 0.0) + 1.0);
-	ALPHA = clamp(pixels * 0.5 + 0.5 - out_from_middle, 0.0, 1.0);
+	ALPHA *= clamp(pixels * 0.5 + 0.5 - out_from_middle, 0.0, 1.0);
 	ALPHA *= cover * mix(1.0, smoothstep(-0.05, 0.25, UV.y) * (1.0 - smoothstep(0.4, 1.0, UV.y)), fade);
 	ALBEDO = mix(colour, light_colour, shade * shade * 0.8);
 	ROUGHNESS = 0.7;

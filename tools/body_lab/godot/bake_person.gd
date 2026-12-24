@@ -47,6 +47,8 @@ const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius"]
 ## changes back. At 1080 lines and a 50 degree lens a head is then about 60 lines high.
 const HAIR_FAR := 5.0
 const HAIR_FAR_MARGIN := 0.5
+## The fine hairs at the hairline do not leave at once: they fade out from this far before their distance to this far past it.
+const BABY_HAIR_FADES := 1.5
 ## Stays at every distance: without it the skin shines through between the parting and the twists, a brown patch from afar.
 const HAIR_STAYS := "SheetsBed"
 ## A part with fewer triangles than this is what clothes left over of a covered one.
@@ -54,7 +56,7 @@ const REMNANT := 10
 ## Parts that lie on or inside the skin, whose shadow nobody can see: a third of a head's triangles, drawn again per lamp.
 const SHADOWLESS := ["mouth", "lid_edge", "brow_shade", "brows", "baby_hair", "hair_cap", "scalp"]
 ## Parts too fine to see from farther than this, in metres. The painted brow stays when its hairs go.
-const SEEN_WITHIN := {"baby_hair": 5.0, "lid_edge": 5.0, "lashes": 10.0, "brows": 10.0, "mouth": 12.0}
+const SEEN_WITHIN := {"baby_hair": 6.5, "lid_edge": 5.0, "lashes": 10.0, "brows": 10.0, "mouth": 12.0}
 ## Smallest movement worth a shape, in metres.
 const MOVES := 0.00001
 const BABY_HAIR_MOVES := 0.002 # a quarter of a million points, so only the shapes that visibly shift the hairline
@@ -312,6 +314,9 @@ func _part(from: MeshInstance3D, surface: int, arrays: Array, part: String, mate
 	if part in SEEN_WITHIN:
 		out.visibility_range_end = SEEN_WITHIN[part]
 		out.visibility_range_end_margin = HAIR_FAR_MARGIN
+	if part == "baby_hair": # blended, so it can fade
+		out.visibility_range_end_margin = BABY_HAIR_FADES
+		out.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	print("  %-10s %6d points (%d before) %6d triangles, %d shapes" % [part, rest.size(),
 			(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), index.size() / 3, kept.size()])
 	return out
@@ -510,9 +515,6 @@ func _hairline(head: Node3D) -> void:
 				var made := _part(mesh, i, mesh.mesh.surface_get_arrays(i), part, _face_material(part), false, false)
 				made.transform = mesh.transform
 				head.add_child(made)
-				if FileAccess.file_exists(_staged("hair_far.glb")): # too fine to see from there
-					made.visibility_range_end = HAIR_FAR
-					made.visibility_range_end_margin = HAIR_FAR_MARGIN
 	from.free()
 
 
