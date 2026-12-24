@@ -440,7 +440,8 @@ void light() {
 	vec3 c = v_colour;
 
 	float f = 0.0466 + 0.9534 * pow(1.0 - sqrt(clamp(0.5 + 0.5 * dot(VIEW, LIGHT), 0.0, 1.0)), 5.0);
-	vec3 lobes = vec3(bell(across + 2.0 * a, b) * 0.25 * cos_half * f * shine);
+	// Kept narrow: hair that hangs nearly straight lay in a wider band from top to bottom and turned silver.
+	vec3 lobes = vec3(bell(across + 2.0 * a, b * 0.5 + 0.04 * v_far) * 0.18 * cos_half * f * shine);
 
 	float thin = 1.0 / (1.19 / half_theta + 0.36 * half_theta);
 	float h = cos_half * (1.0 + thin * (0.6 - 0.8 * cos_phi));
@@ -456,7 +457,8 @@ void light() {
 	vec3 fake = normalize(mix(normalize(VIEW - t * tv), NORMAL, 0.6));
 	float wrap = clamp((dot(fake, LIGHT) + 1.0) * 0.25, 0.0, 1.0);
 	float lum = dot(c, vec3(0.3, 0.59, 0.11));
-	vec3 many = 1.3 * pow(lum, -0.1) * pow(c, vec3(0.74)) * (wrap / PI) * pow(c / lum, vec3(0.6 * (1.0 - shadow))) * bounce;
+	float dark = pow(min(lum / 0.03, 1.0), 0.7); // black hair swallows it before it comes out again: without this it turned grey in strong light
+	vec3 many = dark * 1.3 * pow(lum, 0.64) * (wrap / PI) * pow(c / lum, vec3(mix(1.34, 0.95, shadow))) * bounce;
 
 	// LIGHT_COLOR carries a factor of pi that the engine's own shaders take back out
 	SPECULAR_LIGHT += (lobes + many) * shadow * LIGHT_COLOR * ATTENUATION;
