@@ -18,6 +18,7 @@ extends SceneTree
 ## holds only the shapes that move it (FaceDriver finds them by name), and body skin pictures are cut to the part that shows.
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
+const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const Behaviour := preload("res://systems/unit_system/vitruvian_body.gd")
 const HOME := "res://assets/characters/vitruvian/"
 const LAB := "res://reports/body_lab/"
@@ -189,7 +190,9 @@ func _bake() -> bool:
 	var springs := _hair(head)
 	for layer: MeshInstance3D in head.find_children("*Scalp", "MeshInstance3D", true, false):
 		_bend_with(layer, skull, skull_skin, bones, made["Head"] * head.transform)
-	if springs and not _balls(springs, bones, mount, made):
+	if springs and FileAccess.file_exists(_staged("hair_shapes.json")):
+		HairBody.capsules(springs, _json(_staged("hair_shapes.json")), bones)
+	elif springs and not _balls(springs, bones, mount, made):
 		return false
 
 	var behaviour := Behaviour.new()
@@ -577,6 +580,8 @@ func _hair(head: Node3D) -> SpringBoneSimulator3D:
 			part.get_parent().remove_child(part)
 			onto.add_child(part)
 		light.free()
+	if bones and FileAccess.file_exists(_staged("hair_shapes.json")): # fitted to the person's own skin and clothes, with springs to match
+		return HairBody.springs(bones, _json(_staged("hair_swing.json")), _json(_staged("hair_shapes.json")))
 	return _swing(bones) if bones else null
 
 
@@ -649,6 +654,9 @@ func _dress(from: Node) -> Array[MeshInstance3D]:
 		mesh.name = "Whole" # leaves the names of its parts free
 		for i in mesh.mesh.get_surface_count():
 			var part := mesh.mesh.surface_get_material(i).resource_name
+			if part == "sheets" and FileAccess.file_exists(_staged("hair_sheets.res")):
+				out.append_array(_strands(mesh))
+				continue
 			var kind := "hair_cap" if part == "scalp" else "hair_sheets" if part.begins_with("sheets") else "hair_cards"
 			var settings := {"colour_picture": _picture(_staged("%s_colour.png" % part), _out, false)}
 			if part != "scalp":
@@ -667,6 +675,51 @@ func _dress(from: Node) -> Array[MeshInstance3D]:
 			mesh.get_parent().add_child(made)
 			out.append(made)
 		mesh.free()
+	return out
+
+
+## Loose hair of the second kind (reports/body_lab/cast/hair/w6_cards_v2): meshes made ready beforehand, because its shader needs
+## more for each corner than a glTF file's reader hands on. The hair_look of hair.json belongs to the older shader and is not used.
+func _strands(like: MeshInstance3D) -> Array[MeshInstance3D]:
+	const NONE := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	const ONLY := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var ready := {}
+	for file: String in ["hair_a", "hair_b", "hair_c", "hair_sheets", "hair_shadow", "hair_loose"]:
+		var what := ResourceLoader.load(_staged(file + ".res"), "", ResourceLoader.CACHE_MODE_IGNORE)
+		if what is Texture2D:
+			_pictures[_out + file + ".res"] = what.get_image().get_data_size()
+		else:
+			what.resource_name = "groom_" + file # unit_outline.gd leaves "groom" out
+		ready[file] = _save(what, _out + file + ".res")
+	var pictures := {cover_picture = ready.hair_a, relief_picture = ready.hair_b, way_picture = ready.hair_c}
+	var solid := {} # the volume of the skin and clothes the hair is kept out of
+	if FileAccess.file_exists(_staged("body_shape.json")):
+		var size := _json(_staged("body_shape.json"))
+		solid = {body_on = 1.0, body_low = _v(size.low), body_high = _v(size.high), body_range = Vector2(size.deep, size.out)}
+		for file: String in ["body_shape", "body_goes"]:
+			# copied as it is: without a graphics card Godot saves a volume empty
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(_staged(file + ".res")), ProjectSettings.globalize_path(_out + file + ".res"))
+			solid[file] = load(_out + file + ".res")
+	pictures.merge(solid)
+	var shadow := {cover_picture = ready.hair_a}
+	shadow.merge(solid)
+	var out: Array[MeshInstance3D] = []
+	# Name, mesh, shader, shadow, how far it is seen (0: from everywhere).
+	for p: Array in [["Sheets", "hair_sheets", "hair_sheets_v2", NONE, 0.0], ["SheetsSoft", "hair_sheets", "hair_sheets_v2_edge", NONE, 0.0],
+			["SheetsShadow", "hair_shadow", "hair_shadow_v2", ONLY, 0.0], ["SheetsLoose", "hair_loose", "hair_strands_v2", NONE, 5.2]]:
+		var made := MeshInstance3D.new()
+		made.name = p[0]
+		made.mesh = ready[p[1]]
+		made.skin = like.skin
+		made.transform = like.transform
+		made.skeleton = like.skeleton
+		made.material_override = _material(TOOLS + p[2] + ".gdshader", shadow if p[3] == ONLY else pictures)
+		made.cast_shadow = p[3]
+		made.visibility_range_end = p[4]
+		made.extra_cull_margin = 0.5
+		made.set_meta(&"strands", true)
+		like.get_parent().add_child(made)
+		out.append(made)
 	return out
 
 

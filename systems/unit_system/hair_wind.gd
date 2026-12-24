@@ -15,6 +15,8 @@ const PER_STIFFNESS := 1.1
 const SEEN := 18.0
 const FIRE_EVERY := 0.2
 const WEIGHT := 9.8
+const Strands := preload("res://systems/unit_system/hair_strands_wind.gd")
+const HairBody := preload("res://systems/unit_system/hair_body.gd")
 
 var springs: SpringBoneSimulator3D
 ## The body's skeleton. The hair hangs on a small one of its own, on the head.
@@ -24,6 +26,8 @@ var catches := 1.0
 
 var _noise := FastNoiseLite.new()
 var _still := true
+var _strands: Strands # only for hair whose shader moves single strands
+var _asked := false
 var _own_joints := false
 var _fire := Vector3.ZERO
 var _fire_felt := Vector3.ZERO
@@ -49,6 +53,24 @@ func _physics_process(delta: float) -> void:
 		_fire_felt = _fire_felt.move_toward(_fire, delta * 14.0)
 		wind = Wind.at(body.get_world_3d(), head) + _fire_felt
 	blow(wind, Wind.now())
+	if not _asked:
+		_find_strands()
+	if _strands:
+		_strands.blow(springs.get_skeleton(), wind, catches, delta)
+
+
+## bake_person.gd marks the parts whose strands feel the wind by themselves.
+func _find_strands() -> void:
+	_asked = true
+	for part in springs.get_skeleton().get_children():
+		if part.has_meta(&"strands"):
+			if not _strands:
+				_strands = Strands.new()
+			_strands.parts.append(part)
+	if _strands and springs.has_meta(&"stands"): # and are kept out of the body
+		_strands.body = body
+		_strands.under_head = HairBody.under_head(springs.get_skeleton())
+		_strands.follow(springs.get_meta(&"stands"))
 
 
 ## Puts a wind on the springs, a little different and later for each lock.
