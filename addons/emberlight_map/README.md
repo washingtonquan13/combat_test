@@ -5,3 +5,5 @@ The compiled part of Emberlight: AMD Brixelizer distance fields of the place, pe
 > Not switched on: delete `.gdignore` to let Godot load it.
 
 AMD FidelityFX, MIT: `LICENSE_AMD_FidelityFX.txt`. godot-cpp, MIT.
+
+`src/ffx_changed/ffx_brixelizer.cpp` is AMD's file with one change of ours, marked "Emberlight:". The library and the shaders in `addons/emberlight` belong together: copy both or neither.

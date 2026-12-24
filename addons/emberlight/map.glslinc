@@ -8,11 +8,11 @@ layout(set = 2, binding = 2, std430) readonly buffer MA { uint m_brick_box[]; };
 layout(set = 2, binding = 3, std430) readonly buffer MB { uint m_brick[]; };
 layout(set = 2, binding = 4, std430) readonly buffer MT { uint m_tree[]; };
 layout(set = 2, binding = 5, std140) uniform MI { vec4 grid[8]; uvec4 clip[8]; vec4 color_min[8]; } I; // grid: corner, cell size
-layout(set = 2, binding = 6) uniform texture3D m_color;
+layout(set = 2, binding = 6, std430) readonly buffer MC { uint m_color[]; }; // surface colours, 64 x 64 x 64 a size level
 const int MOVING_MAX = 160;
 struct Lamp { vec4 pos_range; vec4 color_decay; };
 struct Moving { vec4 r0, r1, r2, extent, color; };
-layout(set = 2, binding = 7, std140) uniform MS { ivec4 count; vec4 sun_dir; vec4 sun_color; vec4 store[2]; Lamp lamp[16]; Moving moving[MOVING_MAX]; } S; // count: map cascades, lamps, moving things, frame; sun_dir.w: 1 = feedback on
+layout(set = 2, binding = 7, std140) uniform MS { ivec4 count; vec4 sun_dir; vec4 sun_color; vec4 store[2]; vec4 store_was[2]; Lamp lamp[16]; Moving moving[MOVING_MAX]; } S; // count: map cascades, lamps, moving things, frame; sun_dir.w: 1 = feedback on
 layout(set = 2, binding = 8) uniform textureCube m_sky;
 layout(set = 2, binding = 9) uniform texture2D m_store;       // light arriving at the store's points, 8 x 8 directions each
 layout(set = 2, binding = 10) uniform texture2D m_store_dist; // mean distance and mean squared distance seen from them
@@ -100,19 +100,23 @@ vec3 map_albedo(vec3 p) {
 	for (int i = 0; i < S.count.z; i++) { vec4 q = vec4(p, 1.0); vec3 l = abs(vec3(dot(S.moving[i].r0, q), dot(S.moving[i].r1, q), dot(S.moving[i].r2, q))); if (all(lessThan(l, S.moving[i].extent.xyz + 0.05))) return S.moving[i].color.rgb; }
 	for (int k = 0; k < S.count.x; k++) {
 		float cell = I.grid[k].w; vec3 g = (p - I.color_min[k].xyz) / cell; if (any(lessThan(g, vec3(1.0))) || any(greaterThan(g, vec3(63.0)))) continue;
-		vec4 c = texelFetch(m_color, ivec3(g) + ivec3(0, 0, 64 * k), 0); if (c.a > 0.0) return c.rgb * c.rgb;
+		uvec3 q = uvec3(g); vec4 c = unpackUnorm4x8(m_color[q.x + 64u * (q.y + 64u * (q.z + 64u * uint(k)))]); if (c.a > 0.0) return c.rgb * c.rgb;
 	}
 	return vec3(0.4);
 }
 vec2 m_oct(vec3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); if (d.z < 0.0) d.xy = (1.0 - abs(d.yx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0); return d.xy * 0.5 + 0.5; }
-vec2 store_uv(int level, ivec3 q, vec3 d) { return (vec2(q.x + q.z * STORE_N.x, q.y + level * STORE_N.y) * 8.0 + clamp(m_oct(d) * 8.0, 0.5, 7.5)) / vec2(textureSize(m_store, 0)); }
+// The grids move with the map's centre. A point keeps its place in the picture meanwhile: its number in the world, wrapped round.
+ivec3 store_first(int l) { return ivec3(round(S.store[l].xyz / S.store[l].w + 0.25)); }
+ivec3 store_slot(int l, ivec3 q) { return (q + store_first(l)) & (STORE_N - 1); }
+bool store_old(int l, ivec3 q) { ivec3 w = q + ivec3(round((S.store[l].xyz - S.store_was[l].xyz) / S.store[l].w)); return all(greaterThanEqual(w, ivec3(0))) && all(lessThan(w, STORE_N)); } // was it in the grid last frame?
+vec2 store_uv(int level, ivec3 q, vec3 d) { q = store_slot(level, q); return (vec2(q.x + q.z * STORE_N.x, q.y + level * STORE_N.y) * 8.0 + clamp(m_oct(d) * 8.0, 0.5, 7.5)) / vec2(textureSize(m_store, 0)); }
 uint m_mix(uint h) { h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; return h ^ (h >> 16); }
 const uint KEPT = 8u;    // frames an answer is kept, at least
 const float PATCH = 0.125; // metres
 // Which of the 8 store points round here can be seen from this surface, one bit each. The answer is the same for every ray that lands on the
 // same 12 cm of a surface, so it is worked out once, for the middle of that patch, and kept for some frames.
 uint store_seen(vec3 p, vec3 n, vec3 side, int l, ivec3 b) {
-	float sp = S.store[l].w; ivec3 wb = b + ivec3(round(S.store[l].xyz / sp + 0.25)); // the store point's own number, whatever the grid's place
+	float sp = S.store[l].w; ivec3 wb = b + store_first(l); // the store point's own number, whatever the grid's place
 	vec3 an = abs(n); int k = an.x > an.y && an.x > an.z ? 0 : an.y > an.z ? 1 : 2; ivec3 cell = ivec3(floor(p / PATCH));
 	uint h = m_mix(uint(cell.x) * 0x9e3779b1u + m_mix(uint(cell.y) * 0x85ebca77u + m_mix(uint(cell.z) * 0xc2b2ae3du + uint(k * 2 + (n[k] > 0.0 ? 1 : 0)) + 8u * uint(l) + 16u * uint((wb.x & 1) | ((wb.y & 1) << 1) | ((wb.z & 1) << 2)))));
 	uint slot = h & 0xfffffu, key = m_mix(h ^ 0x5bd1e995u) & 0xffff0000u, old = m_seen[slot], now = uint(S.count.w) & 255u;
@@ -152,12 +156,16 @@ vec3 store_light(vec3 p, vec3 n) {
 		uint seen = store_seen(p, n, side, l, b); if (seen == 0u) continue;
 		for (int i = 0; i < 8; i++) {
 			if ((seen & (1u << i)) == 0u) continue;
-			ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2); vec3 q = S.store[l].xyz + vec3(b + o) * sp; vec3 v = at - q; float len = max(length(v), 1e-4); v /= len;
+			ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2);
+#ifdef STORE_PASS
+			if (!store_old(l, b + o)) continue; // nothing there yet
+#endif
+			vec3 q = S.store[l].xyz + vec3(b + o) * sp; vec3 v = at - q; float len = max(length(v), 1e-4); v /= len;
 			vec3 tri = mix(1.0 - f, f, vec3(o)); float w = tri.x * tri.y * tri.z + 1e-3;
 			vec2 m = textureLod(sampler2D(m_store_dist, m_lin), store_uv(l, b + o, v), 0.0).rg;
 			if (len > m.x) { float var = max(abs(m.y - m.x * m.x), 1e-4 * sp * sp); float c = var / (var + (len - m.x) * (len - m.x)); w *= max(c * c * c, 1e-4); }
 			float facing = dot(-v, n) * 0.5 + 0.5; w *= facing * facing + 0.05;
-			{ ivec3 a = b + o; uint u = (1u << 20) + uint(l * 2048 + a.x + STORE_N.x * (a.y + STORE_N.y * a.z)); if (m_seen[u] != uint(S.count.w)) m_seen[u] = uint(S.count.w); } // asked for in this frame
+			{ ivec3 a = store_slot(l, b + o); uint u = (1u << 20) + uint(l * 2048 + a.x + STORE_N.x * (a.y + STORE_N.y * a.z)); if (m_seen[u] != uint(S.count.w)) m_seen[u] = uint(S.count.w); } // asked for in this frame
 			sum += w * textureLod(sampler2D(m_store, m_lin), store_uv(l, b + o, n), 0.0).rgb; ws += w;
 		}
 		if (ws <= 0.0) continue;

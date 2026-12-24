@@ -13,6 +13,7 @@ using namespace godot;
 static const uint32_t TREE_UINTS = FFX_BRIXELIZER_CASCADE_AABB_TREE_SIZE / 4;
 static const uint32_t MAP_UINTS = FFX_BRIXELIZER_CASCADE_BRICK_MAP_SIZE / 4;
 static const int RES = 64; // colour cells per side, the same cells as the map's
+static const uint32_t COLOR_BYTES = RES * RES * RES * 4; // one size level
 
 BrixelizerMap::~BrixelizerMap() { release(); }
 
@@ -101,7 +102,7 @@ bool BrixelizerMap::setup(const Dictionary &d) {
 		trees[i].base = i * TREE_UINTS;
 	}
 	scratch.scratch = true;
-	colors = be.texture(FFX_SURFACE_FORMAT_R8G8B8A8_UNORM, FFX_RESOURCE_TYPE_TEXTURE3D, RES, RES, RES * cascades, 1);
+	colors = be.buffer(COLOR_BYTES * cascades);
 	info = rd->uniform_buffer_create(8 * 48);
 	if (be.failed) return false;
 	bx.reset(new FfxBrixelizerContext);
@@ -165,14 +166,16 @@ uint32_t BrixelizerMap::add_instance(int mi, const Transform3D &x, bool dyn) {
 int64_t BrixelizerMap::add_static(int mesh, const Transform3D &x, const Color &c) {
 	const uint32_t id = add_instance(mesh, x, false);
 	if (id != FFX_BRIXELIZER_INVALID_ID) placed.push_back({ id, mesh, x, c });
-	colors_dirty = true;
+	placed_now.reset();
+	version++;
 	return id;
 }
 void BrixelizerMap::remove_static(int64_t id) {
 	FfxBrixelizerInstanceID i = id;
 	if (ready) ffxBrixelizerDeleteInstances(bx.get(), &i, 1);
 	placed.erase(std::remove_if(placed.begin(), placed.end(), [&](const Placed &p) { return p.id == i; }), placed.end());
-	colors_dirty = true;
+	placed_now.reset();
+	version++;
 }
 void BrixelizerMap::set_dynamic(const Array &a) {
 	dynamic.clear();
@@ -200,69 +203,121 @@ static float point_triangle(const Vector3 &p, const Vector3 &a, const Vector3 &b
 	return l > 0 ? n.dot(ap) * n.dot(ap) / l : ap.length_squared();
 }
 
-// Mean colour of the surfaces in and near every cell. One colour per instance goes in.
-void BrixelizerMap::bake_colors(const Vector3 &center) {
-	bool moved = colors_dirty;
-	for (int c = 0; c < cascades; c++) {
-		const float v = voxel * float(1 << c), step = v * 8;
-		const Vector3 m = (center / step).round() * step - Vector3(1, 1, 1) * (v * RES * 0.5f);
-		if (m != color_min[c]) moved = true;
-		color_min[c] = m;
-	}
-	if (!moved) return;
+Vector3 BrixelizerMap::color_corner(const Vector3 &center, int c) const {
+	const float v = voxel * float(1 << c), step = v * 8;
+	return (center / step).round() * step - Vector3(1, 1, 1) * (v * RES * 0.5f);
+}
+
+// Mean colour of the surfaces in and near every cell of one size level. One colour per instance goes in.
+// Runs on the painter thread: reads only what never changes after setup (geo, meshes of static things) and its own job.
+void BrixelizerMap::paint(ColorJob &j) const {
 	const auto t0 = std::chrono::steady_clock::now();
-	colors_dirty = false;
-	PackedByteArray out;
-	out.resize(RES * RES * RES * cascades * 4);
+	const Vector3 low = j.min;
 	std::vector<Vector3> sum(RES * RES * RES);
-	std::vector<float> weight(RES * RES * RES);
-	for (int c = 0; c < cascades; c++) {
-		std::fill(sum.begin(), sum.end(), Vector3());
-		std::fill(weight.begin(), weight.end(), 0.0f);
-		const float v = voxel * float(1 << c), reach = v * 0.9f;
-		for (const Placed &p : placed) {
-			const Mesh &m = meshes[p.mesh];
-			AABB box = p.x.xform(m.aabb).grow(reach);
-			if (!box.intersects(AABB(color_min[c], Vector3(1, 1, 1) * (v * RES)))) continue;
-			const float *vert = (const float *)(geo.data() + m.vofs);
-			const uint32_t *idx = (const uint32_t *)(geo.data() + m.iofs);
-			for (uint32_t t = 0; t + 2 < m.icount; t += 3) {
-				Vector3 q[3];
-				Vector3 lo(1e9, 1e9, 1e9), hi(-1e9, -1e9, -1e9);
-				for (int k = 0; k < 3; k++) {
-					const float *f = vert + idx[t + k] * 3;
-					q[k] = (p.x.xform(Vector3(f[0], f[1], f[2])) - color_min[c]) / v;
-					lo = lo.min(q[k]);
-					hi = hi.max(q[k]);
-				}
-				int a[3], b[3];
-				for (int k = 0; k < 3; k++) {
-					a[k] = std::max(0, int(Math::floor(lo[k] - 0.9f)));
-					b[k] = std::min(RES - 1, int(Math::floor(hi[k] + 0.9f)));
-				}
-				for (int z = a[2]; z <= b[2]; z++)
-					for (int y = a[1]; y <= b[1]; y++)
-						for (int x = a[0]; x <= b[0]; x++) {
-							const float d2 = point_triangle(Vector3(x + 0.5f, y + 0.5f, z + 0.5f), q[0], q[1], q[2]);
-							if (d2 > 0.81f) continue;
-							const float w = 1.0f - Math::sqrt(d2) / 0.9f + 1e-3f;
-							const int i = x + RES * (y + RES * z);
-							sum[i] += Vector3(p.color.r, p.color.g, p.color.b) * w;
-							weight[i] += w;
-						}
+	std::vector<float> weight(RES * RES * RES, 0.0f);
+	const float v = voxel * float(1 << j.level), reach = v * 0.9f;
+	for (const Placed &p : *j.placed) {
+		const Mesh &m = meshes[p.mesh];
+		AABB box = p.x.xform(m.aabb).grow(reach);
+		if (!box.intersects(AABB(low, Vector3(1, 1, 1) * (v * RES)))) continue;
+		const float *vert = (const float *)(geo.data() + m.vofs);
+		const uint32_t *idx = (const uint32_t *)(geo.data() + m.iofs);
+		for (uint32_t t = 0; t + 2 < m.icount; t += 3) {
+			Vector3 q[3];
+			Vector3 lo(1e9, 1e9, 1e9), hi(-1e9, -1e9, -1e9);
+			for (int k = 0; k < 3; k++) {
+				const float *f = vert + idx[t + k] * 3;
+				q[k] = (p.x.xform(Vector3(f[0], f[1], f[2])) - low) / v;
+				lo = lo.min(q[k]);
+				hi = hi.max(q[k]);
 			}
+			int a[3], b[3];
+			for (int k = 0; k < 3; k++) {
+				a[k] = std::max(0, int(Math::floor(lo[k] - 0.9f)));
+				b[k] = std::min(RES - 1, int(Math::floor(hi[k] + 0.9f)));
+			}
+			for (int z = a[2]; z <= b[2]; z++)
+				for (int y = a[1]; y <= b[1]; y++)
+					for (int x = a[0]; x <= b[0]; x++) {
+						const float d2 = point_triangle(Vector3(x + 0.5f, y + 0.5f, z + 0.5f), q[0], q[1], q[2]);
+						if (d2 > 0.81f) continue;
+						const float w = 1.0f - Math::sqrt(d2) / 0.9f + 1e-3f;
+						const int i = x + RES * (y + RES * z);
+						sum[i] += Vector3(p.color.r, p.color.g, p.color.b) * w;
+						weight[i] += w;
+					}
 		}
-		uint8_t *o = out.ptrw() + size_t(c) * RES * RES * RES * 4;
-		for (size_t i = 0; i < sum.size(); i++) // square root: finer steps for dark colours
-			for (int k = 0; k < 4; k++) o[i * 4 + k] = weight[i] <= 0 ? 0 : k == 3 ? 255 : uint8_t(CLAMP(Math::sqrt(sum[i][k] / weight[i]) * 255.0f + 0.5f, 0.0f, 255.0f));
 	}
-	be.rd->texture_update(colors, 0, out);
-	color_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+	j.out.resize(int64_t(COLOR_BYTES));
+	uint8_t *o = j.out.ptrw();
+	for (size_t i = 0; i < sum.size(); i++) // square root: finer steps for dark colours
+		for (int k = 0; k < 4; k++) o[i * 4 + k] = weight[i] <= 0 ? 0 : k == 3 ? 255 : uint8_t(CLAMP(Math::sqrt(sum[i][k] / weight[i]) * 255.0f + 0.5f, 0.0f, 255.0f));
+	j.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+void BrixelizerMap::paint_loop() {
+	std::unique_lock<std::mutex> l(lock);
+	while (true) {
+		wake.wait(l, [&] { return quit || (job.level >= 0 && !job.done); });
+		if (quit) return;
+		l.unlock(); // the job is left alone by the other side until done is set
+		paint(job);
+		l.lock();
+		job.done = true;
+	}
+}
+void BrixelizerMap::use_colors(const ColorJob &j) { // the new colours and their place come into use together
+	be.rd->buffer_update(colors, uint32_t(j.level) * COLOR_BYTES, COLOR_BYTES, j.out);
+	color_min[j.level] = j.min;
+	color_version[j.level] = j.version;
+	color_ms = j.ms;
+}
+void BrixelizerMap::update_colors(const Vector3 &center) {
+	if (!placed_now) placed_now = std::make_shared<const std::vector<Placed>>(placed);
+	if (!painter.joinable()) { // the first time, all at once: there is nothing older to show
+		for (int c = 0; c < cascades; c++) {
+			ColorJob j;
+			j.level = c;
+			j.min = color_corner(center, c);
+			j.version = version;
+			j.placed = placed_now;
+			paint(j);
+			use_colors(j);
+		}
+		painter = std::thread(&BrixelizerMap::paint_loop, this);
+		return;
+	}
+	if (busy) {
+		{
+			std::lock_guard<std::mutex> l(lock);
+			if (!job.done) return;
+		}
+		use_colors(job);
+		job.level = -1;
+		busy = false;
+		return; // one thing a frame
+	}
+	for (int c = 0; c < cascades; c++) {
+		const Vector3 m = color_corner(center, c);
+		if (m == color_min[c] && color_version[c] == version) continue;
+		{
+			std::lock_guard<std::mutex> l(lock);
+			job.min = m;
+			job.version = version;
+			job.placed = placed_now;
+			job.done = false;
+			job.level = c;
+		}
+		busy = true;
+		wake.notify_one();
+		return;
+	}
 }
 
 bool BrixelizerMap::update(const Vector3 &center) {
 	if (!ready || be.failed) return false;
 	RenderingDevice *rd = be.rd;
+	auto t_last = std::chrono::steady_clock::now();
+	auto T = [&](int i) { const auto n = std::chrono::steady_clock::now(); part_ms[i] = std::chrono::duration<double, std::milli>(n - t_last).count(); t_last = n; };
 	be.frame_begin();
 	rd->capture_timestamp("bx_map");
 	for (auto &q : reshaped) {
@@ -296,13 +351,16 @@ bool BrixelizerMap::update(const Vector3 &center) {
 		UtilityFunctions::printerr("ffxBrixelizerBakeUpdate failed ", String::num_int64(e, 16));
 		return false;
 	}
+	T(0);
 	e = ffxBrixelizerUpdate(bx.get(), baked.get(), wrap_buffer(scratch, uint32_t(scratch_size), 4), (FfxCommandList)1);
 	if (e != FFX_OK) {
 		UtilityFunctions::printerr("ffxBrixelizerUpdate failed ", String::num_int64(e, 16));
 		return false;
 	}
 
-	bake_colors(center);
+	T(1);
+	update_colors(center);
+	T(2);
 	FfxBrixelizerRawContext *raw = nullptr;
 	ffxBrixelizerGetRawContext(bx.get(), &raw);
 	std::unique_ptr<FfxBrixelizerContextInfo> ci(new FfxBrixelizerContextInfo);
@@ -321,6 +379,7 @@ bool BrixelizerMap::update(const Vector3 &center) {
 	}
 	rd->buffer_update(info, 0, b.size(), b);
 	rd->capture_timestamp("bx_map_end");
+	T(3);
 	frame++;
 	return !be.failed;
 }
@@ -354,11 +413,20 @@ Dictionary BrixelizerMap::get_stats() {
 	d["alloc_ok"] = stats.contextStats.brickAllocationsSucceeded;
 	d["cleared"] = stats.contextStats.bricksCleared;
 	d["merged"] = stats.contextStats.bricksMerged;
-	d["color_ms"] = color_ms;
+	d["color_ms"] = color_ms; // on the painter thread
+	d["part_ms"] = Vector4(part_ms[0], part_ms[1], part_ms[2], part_ms[3]); // Brixelizer plans, records; colours; numbers for the shaders
 	return d;
 }
 
 void BrixelizerMap::release() {
+	if (painter.joinable()) {
+		{
+			std::lock_guard<std::mutex> l(lock);
+			quit = true;
+		}
+		wake.notify_one();
+		painter.join();
+	}
 	if (!be.rd) return;
 	if (bx && ready) ffxBrixelizerContextDestroy(bx.get());
 	RenderingDevice *rd = be.rd;

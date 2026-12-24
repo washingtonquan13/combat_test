@@ -45,7 +45,7 @@ What the game must hand over: every solid mesh with **one** colour (the map hold
 | Brixelizer GI, corrected | .78 27% | .61 55% | .69 37% | .91 25% | .88 17% | .73 41% | .73 30% |
 | Emberlight, one bounce only | .83 20% | .77 33% | .79 24% | .69 35% | .73 28% | .70 33% | .75 27% |
 | Emberlight, later bounces from Brixelizer's own cache | .92 12% | .86 24% | .88 15% | .89 14% | .92 9% | .86 17% | .89 13% |
-| **Emberlight** | 1.01 6% | 1.02 13% | 1.00 7% | 1.04 9% | 1.05 8% | 1.05 10% | 1.10 13% |
+| **Emberlight** | 1.01 7% | 1.02 14% | 1.00 7% | 1.04 9% | 1.06 8% | 1.06 10% | 1.10 13% |
 
 | Yard | yard | from above | tent | away |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ What the game must hand over: every solid mesh with **one** colour (the map hold
 
 Settings were chosen in the room; the yard ran unchanged. "Corrected" = brightness sums put right and the clamps that throw away rare bright samples removed.
 
-- **Reaction** (frames to 90 %): lamp in view 3 to 5, lamp behind the camera 3 to 4, moved box 8 in view, 15 out of view. Godot's own needs about 41, corrected Brixelizer 122 to 129 with the lamp in view and about 870 behind the camera.
+- **Reaction** (frames to 90 %): lamp in view 3 to 5, lamp behind the camera 3 to 4, moved box 9 in view, 15 out of view. Godot's own needs about 41, corrected Brixelizer 122 to 129 with the lamp in view and about 870 behind the camera.
 - **Dark corridor behind a 5 cm wall:** no measurable leak (.00048 with Godot's own).
 - **Closed white room (80 %):** .9479 against .9546, steady from 60 to 600 frames, black 40 frames after the lamp goes off.
 - **Slow pan:** same frame-to-frame change as the picture without bounced light. Still camera: none.
@@ -80,23 +80,34 @@ Two faults were found and mended on the way: rays read last frame's light where 
 
 Emberlight itself, all passes added up, map included:
 
-| people | before the speed work | now | with one ray in cascade 2 |
+| people | before the speed work | now | with `fan_below = 4` |
 |---|---|---|---|
-| 0 | 12.2 ms | 4.3 | 3.9 |
-| 1 | | 4.9 | 4.4 |
-| 4 | | 5.7 | 4.9 |
-| 10 | 24.9 | 7.3 | 6.1 |
+| 0 | 12.2 ms | 3.9 | 4.3 |
+| 1 | | 4.4 | 4.9 |
+| 4 | | 4.9 | 5.7 |
+| 10 | 24.9 | 6.1 | 7.3 |
 
-Now, empty room / ten people: copy .14 / .14, map .20 / .64, store .63 / .78, the four cascades on the picture .55 / .62, map rays .93 / 1.54, own rays 1.14 / 2.89, final blend .56 / .57, keep .13 / .13. People also cost the processor 0.12 ms each. The whole frame varies more from run to run than these sums, because the drawing itself does. Video memory: about 365 MB more than without.
+**Default: one ray.** `fan_below = 2`: where cascade 2 finds no neighbours, one ray is followed instead of four. `fan_below = 4` switches back to four. The price at 1080p: error 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
 
-**On by default since 2026-12-24:** `fan_below = 2` follows one ray instead of four where cascade 2 finds no neighbours (the last column; 3 turns it off). Error at 1080p 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
+People also cost the processor about 0.12 to 0.2 ms each, depending on how busy the machine is. Whole-frame times vary more from run to run than these sums, because the drawing itself does. Video memory: about 365 MB more than without.
 
-When the map's grid moves, colours are worked out again on the processor: 15 to 70 ms, which would be felt as a hitch. Not mended yet.
+**Processor time when the map moves along with the camera** (yard, 12 m/s, 360 frames, `follow=1`):
+
+| | typical | worst | frames over 1 ms |
+|---|---|---|---|
+| before | 1.7 ms | 105 (every fourth frame 70 to 100) | 360 |
+| now | 0.5 | 1.6 to 2.4 over four runs | 8 to 14 |
+| now, map standing still | 0.5 | 1.4 | 3 |
+
+What changed: surface colours are worked out by a thread of their own, one size level at a time, and the old ones stay in use, in their old place, until the new ones are ready. AMD's `ffxBrixelizerBakeUpdate` cleared 8 MB of job lists each frame; now only the head (marked "Emberlight:" in `ext/ffx/src/components/brixelizer/ffx_brixelizer.cpp`). Setting up the map still does the colours in one go, during loading.
+
+Moving the map also used to make the light jump, because the store's points were read one place off for up to four frames. Now a point keeps its place while the grid moves, and points that come in are worked out at once. Test (`tools/shift.sh`: only the map's centre moves, up to 6 m away from the lit things): largest jump of the whole picture's light in one frame 1.09 -> 0.10 % with the lamp in view, 3.96 -> 1.58 % with it behind the camera.
 
 ## Known faults
 
 - A person far away (about 130 pixels tall or less) gets hard dark patches where an arm meets the body: the probes sit too far apart for it.
 - Small light and dark smudges right on the joints of walls; the ceiling strip beside a wall about 27 % too bright and the red wall about 13 % too bright with the lamp off (they show when brightened).
+- When the edge of the store's near grid passes over lit things (6 to 7 m from the map's centre), single spots there can still jump, by up to a fifth of the picture's mean light in the test above.
 - Creases in clothes, collars and small contact shadows are softer than they should be.
 - Light on thin sheets has ragged edges; grass near a fire borrows its neighbours' light.
 - The map knows one colour a mesh and no holes in textures.

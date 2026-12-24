@@ -2,6 +2,9 @@
 #include "rd_backend.h"
 #include <FidelityFX/host/ffx_brixelizer.h>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 // Only the shape map of AMD's Brixelizer (distance fields), without Brixelizer GI, plus a coarse volume of surface colours.
 // Everything here must be called on the render thread.
@@ -27,18 +30,39 @@ class BrixelizerMap : public godot::RefCounted {
 	int cascades = 4;
 	uint32_t frame = 0;
 	float voxel = 0.2f;
-	bool stats_on = false, ready = false, colors_dirty = true;
-	godot::Vector3 color_min[8];
+	bool stats_on = false, ready = false;
+	godot::Vector3 color_min[8]; // where the colours in use lie; the map itself may already be further on
 	FfxBrixelizerStats stats = {};
 	std::vector<Placed> placed, dynamic;
 	std::vector<std::pair<int, std::vector<float>>> reshaped; // new vertices, sent on before the next update
 	uint32_t max_refs = 1 << 20, tri_swap = 16 << 20, max_bricks = 1 << 14;
-	double color_ms = 0;
+	double color_ms = 0, part_ms[5] = {};
+
+	// Surface colours are worked out one size level at a time by a thread of their own.
+	struct ColorJob {
+		int level = -1; // -1: nothing to do
+		godot::Vector3 min;
+		uint64_t version = 0;
+		std::shared_ptr<const std::vector<Placed>> placed;
+		godot::PackedByteArray out;
+		double ms = 0;
+		bool done = false;
+	} job;
+	std::thread painter;
+	std::mutex lock;
+	std::condition_variable wake;
+	bool quit = false, busy = false;
+	std::shared_ptr<const std::vector<Placed>> placed_now; // what the jobs read; made anew after a change
+	uint64_t version = 1, color_version[8] = {};
 
 	FfxResource wrap(ExtRes &e, FfxSurfaceFormat f, uint32_t rw, uint32_t rh, uint32_t rd_, FfxResourceType t);
 	FfxResource wrap_buffer(ExtRes &e, uint32_t size, uint32_t stride);
 	uint32_t add_instance(int mesh, const godot::Transform3D &x, bool dyn);
-	void bake_colors(const godot::Vector3 &center);
+	godot::Vector3 color_corner(const godot::Vector3 &center, int level) const;
+	void paint(ColorJob &j) const;
+	void paint_loop();
+	void use_colors(const ColorJob &j);
+	void update_colors(const godot::Vector3 &center);
 
 protected:
 	static void _bind_methods();

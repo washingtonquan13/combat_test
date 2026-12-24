@@ -3,7 +3,7 @@
 extends Node3D
 
 const THIN := 0.05
-var o := {"mode": "brix", "cams": "main", "cell": "0.2", "frames": "240", "out": "", "lamp": "1", "sun": "1", "only": "0", "debug": "-1", "res": "2", "bench": "0", "movie": "0", "furnace": "0", "trace": "0", "gain": "1", "spec": "0", "cascades": "4", "stats": "0", "mover": "0", "conv": "", "lampseq": "0", "gi": "1", "dump": "0", "fill": "1", "thick": "0.15", "levels": "4", "interval": "16", "spacing": "0", "steps": "8", "stride": "0.5", "albedo": "0.5", "series": "", "from": "0", "to": "480", "spp": "48", "turn": "0", "event": "off", "time": "-1", "seen": "0", "foliage": "0", "overlap": "1", "fall": "sdfgi", "sh": "", "look": "0", "mcell": "0.2", "feed": "1", "bounce": "0.5", "scene": "room", "occ": "1", "ys": "2", "bounces": "8", "fx": "", "def": "", "fresh": "0.1", "slack": "0.02", "segs": "", "rest": "1500", "people": "0", "pmap": "mesh", "mask": "0", "raw": "0", "hold": "0", "updates": "2", "door": "0", "fan": "2"}
+var o := {"mode": "brix", "cams": "main", "cell": "0.2", "frames": "240", "out": "", "lamp": "1", "sun": "1", "only": "0", "debug": "-1", "res": "2", "bench": "0", "movie": "0", "furnace": "0", "trace": "0", "gain": "1", "spec": "0", "cascades": "4", "stats": "0", "mover": "0", "conv": "", "lampseq": "0", "gi": "1", "dump": "0", "fill": "1", "thick": "0.15", "levels": "4", "interval": "16", "spacing": "0", "steps": "8", "stride": "0.5", "albedo": "0.5", "series": "", "from": "0", "to": "480", "spp": "48", "turn": "0", "event": "off", "time": "-1", "seen": "0", "foliage": "0", "overlap": "1", "fall": "sdfgi", "sh": "", "look": "0", "mcell": "0.2", "feed": "1", "bounce": "0.5", "scene": "room", "occ": "1", "ys": "2", "bounces": "8", "fx": "", "def": "", "fresh": "0.1", "slack": "0.02", "segs": "", "rest": "1500", "people": "0", "pmap": "mesh", "mask": "0", "raw": "0", "hold": "0", "updates": "2", "door": "0", "follow": "0", "shift": "0", "fan": "2"}
 var cams := {
 	"main": [Vector3(3.1, 1.75, 2.75), Vector3(-1.6, 0.75, -1.6), 68.0],
 	"tent": [Vector3(-0.9, 1.5, 0.9), Vector3(-2.6, 0.35, -1.6), 60.0],
@@ -569,8 +569,17 @@ func yard_stage(t: float) -> void:
 	if ref: ref_lamp()
 
 # The comparison film: short pieces, each begun with every method at rest (look around, then rest= frames standing still).
-const DEMO := {"cross": 4.0, "wallrun": 1.0, "dusk": 4.0, "off_screen": 4.0, "camp": 5.0, "crowd": 4.0, "offglide": 6.0, "glide": 5.0, "off": 4.0, "on": 4.0, "offback": 3.5, "onback": 3.5, "box": 5.0, "corridor": 3.0, "yard": 6.0}
+const DEMO := {"fly": 3.0, "cross": 4.0, "wallrun": 1.0, "dusk": 4.0, "off_screen": 4.0, "camp": 5.0, "crowd": 4.0, "offglide": 6.0, "glide": 5.0, "off": 4.0, "on": 4.0, "offback": 3.5, "onback": 3.5, "box": 5.0, "corridor": 3.0, "yard": 6.0}
+func fly(t: float) -> void: # 12 m/s across the yard and back
+	t = clampf(t, 0.0, 3.0); var k := t / 1.5 if t < 1.5 else 2.0 - t / 1.5
+	cam.fov = 62.0; cam.position = Vector3(-9.0 + 18.0 * k, 2.0, 7.0 if t < 1.5 else 7.0 - (t - 1.5) * 2.0); cam.basis = Basis(Vector3.UP, 0.25 * sin(t * 2.0)) * Basis(Vector3.RIGHT, -0.18)
+	lamp.light_energy = 3.0
+	if ember and o.follow == "1": ember.map_center = cam.position
 func act(seg: String, t: float) -> void:
+	if seg == "fly":
+		fly(t)
+		if ref: ref_lamp()
+		return
 	var m: Array = cams.yard if seg == "yard" else cams[seg] if seg in ["corridor", "beside"] else cams.main
 	cam.fov = m[2]; cam.look_at_from_position(m[0], m[1])
 	if people.size() > 0:
@@ -643,6 +652,7 @@ func series() -> void:
 		if o.event == "box" and f == 5:
 			mover.node.position = mover_at(2.0)
 			if bx: bx.set_dynamic([mover.id, mover.node.transform])
+		if o.shift != "0" and ember: ember.map_center = Vector3(0, 1.4, -0.6) + Vector3(sin(f * 0.0667), 0.0, 1.0 - cos(f * 0.0667)) * 3.0 * float(o.shift) # 12 m/s in a circle
 		if o.event == "fire": lamp.light_energy = 2.6 * flicker(f / 60.0)
 		if o.event == "pan": cam.rotate_y(deg_to_rad(0.05))
 		if o.event == "wind": wind(1.0 + f / 60.0)
@@ -651,7 +661,19 @@ func series() -> void:
 		await get_tree().process_frame
 	await frames(3)
 
+func travel() -> void: # processor time a frame while the camera flies: the map's update and the whole frame
+	var log_: Array = []; var whole: Array = []; var parts: Array = []
+	for lap in 3:
+		for f in 180:
+			fly(f / 60.0); var a := Time.get_ticks_usec(); ember.test["cpu"] = 0
+			await get_tree().process_frame
+			if lap > 0: parts.append(ember.map.get_stats().part_ms); log_.append(ember.test.cpu / 1000.0); whole.append((Time.get_ticks_usec() - a) / 1000.0)
+	print("TRAVEL map per frame: ", " ".join(log_.slice(0, 180).map(func(x): return "%.1f" % x)))
+	for k in 4: var v := parts.map(func(x): return x[k]); v.sort(); print("TRAVEL part ", ["plan", "record", "colours", "numbers"][k], " median %.2f worst %.2f" % [v[v.size() / 2], v[-1]])
+	var hit := log_.filter(func(x): return x > 1.0).size(); log_.sort(); whole.sort()
+	print("TRAVEL map update ms: median %.2f p95 %.2f worst %.2f, frames over 1 ms: %d of %d | whole frame ms: median %.2f p99 %.2f worst %.2f" % [log_[180], log_[342], log_[-1], hit, log_.size(), whole[180], whole[356], whole[-1]])
 func bench(c: String) -> void:
+	if o.follow != "0": await travel(); return
 	var vp := get_viewport().get_viewport_rid(); var rd := RenderingServer.get_rendering_device()
 	var total := []; var parts := {}
 	for f in 240:

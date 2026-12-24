@@ -29,6 +29,7 @@ class Core extends RefCounted:
 	var sun_dir := Vector3.UP; var sun_color := Vector3.ZERO
 	var moving := []                  # [Transform3D, half size, linear colour] of things that move
 	var sky: RID                      # small cube map of the sky
+	var store_was: Array[Vector4] = [] # where the two grids lay last frame
 	var store_spacing := 1.0          # metres between the store's points; a second grid is 4 times as wide
 	var feedback := true              # later bounces for what the camera does not see; false: one bounce there
 	var gi_cache: Object              # test: BrixelizerGI whose radiance cache gives the later bounces instead of the store
@@ -49,7 +50,7 @@ class Core extends RefCounted:
 		if uses_frame:
 			text += FileAccess.get_file_as_string(DIR + "common.glslinc")
 			if name == "cascade" and test.has("glsl"): text += "#define EXACT\n" + test.glsl
-			if name in ["cascade", "own", "far", "store"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
+			if name in ["cascade", "own", "far", "store"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + ("#define STORE_PASS\n" if name == "store" else "") + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
 			if name in ["cascade", "own", "far"]: text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
 		var src := RDShaderSource.new(); src.source_compute = text + FileAccess.get_file_as_string(DIR + file)
 		var spirv := rd.shader_compile_spirv_from_source(src)
@@ -77,7 +78,7 @@ class Core extends RefCounted:
 			rd = RenderingServer.get_rendering_device()
 			_shader("prepare", "prepare.glsl.txt", false); _shader("half_z", "half.glsl.txt", false); _shader("half_lit", "half.glsl.txt", false, "#define COLOR\n")
 			_shader("keep", "keep.glsl.txt", false); _shader("cascade", "cascade.glsl.txt", true); _shader("gather", "gather.glsl.txt", true); _shader("resolve", "resolve.glsl.txt", true)
-			if off_screen == OffScreen.BRIXELIZER_MAP: _shader("store", "store.glsl.txt", true); _shader("own", "own.glsl.txt", true); _shader("far", "far.glsl.txt", true); scene_ubo = rd.uniform_buffer_create(16 * 5 + 32 * 16 + 80 * 160); seen_buf = rd.storage_buffer_create((4 << 20) + 4 * 4096)
+			if off_screen == OffScreen.BRIXELIZER_MAP: _shader("store", "store.glsl.txt", true); _shader("own", "own.glsl.txt", true); _shader("far", "far.glsl.txt", true); scene_ubo = rd.uniform_buffer_create(16 * 7 + 32 * 16 + 80 * 160); seen_buf = rd.storage_buffer_create((4 << 20) + 4 * 4096)
 			if not active: return
 			ubo = rd.uniform_buffer_create(272)
 			var ss := RDSamplerState.new()
@@ -104,7 +105,7 @@ class Core extends RefCounted:
 			var most := 0 # rays a level can have
 			for c in layout: most = maxi(most, (c.probes.x * c.n + 8) * (c.probes.y * c.n + 8))
 			list = rd.storage_buffer_create(16 + 8 * most, PackedByteArray(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT); far_list = rd.storage_buffer_create(16 + 8 * most, PackedByteArray(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT); owned.append_array([list, far_list])
-			store.clear(); store_dist.clear()
+			store.clear(); store_dist.clear(); store_was.clear()
 			for i in 2: # written and read in turn
 				store.append(_tex(Vector2i(2048, 128), RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)); store_dist.append(_tex(Vector2i(2048, 128), RenderingDevice.DATA_FORMAT_R16G16_SFLOAT))
 		output.set_deferred("texture_rd_rid", out)
@@ -152,15 +153,20 @@ class Core extends RefCounted:
 	# The map brought up to date, then the store: the near grid every frame, a quarter of the wide one.
 	func world() -> void:
 		# Brixelizer renews one of its size levels a call, the finest every second time: twice a frame keeps moving bodies where they are.
+		var t0 := Time.get_ticks_usec()
 		for k in (test.get("updates", 2) if moving.size() > 0 else 1): map.update(map_center)
+		if test.has("cpu"): test.cpu = Time.get_ticks_usec() - t0
 		rd.capture_timestamp("el_store")
 		const T := RenderingDevice.UNIFORM_TYPE_TEXTURE; const B := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 		var m: Dictionary = map.get_map()
 		var u := PackedInt32Array([m.cascades, mini(lamps.size(), 16), mini(moving.size(), 160), frames]).to_byte_array()
 		var f := PackedFloat32Array([sun_dir.x, sun_dir.y, sun_dir.z, float(feedback), sun_color.x, sun_color.y, sun_color.z, 0.0])
+		var now: Array[Vector4] = []
 		for l in 2:
 			var sp := store_spacing * (1.0 if l == 0 else 4.0); var c := (map_center / sp).round() * sp - Vector3(7.5, 3.5, 7.5) * sp
-			f.append_array([c.x, c.y, c.z, sp])
+			f.append_array([c.x, c.y, c.z, sp]); now.append(Vector4(c.x, c.y, c.z, sp))
+		for l in 2: var w: Vector4 = store_was[l] if store_was.size() > 0 else Vector4(1e6, 0, 0, 0); f.append_array([w.x, w.y, w.z, w.w])
+		var wide_moved := store_was.is_empty() or store_was[1] != now[1]; store_was = now
 		for i in 16:
 			if i < lamps.size():
 				var p: Vector3 = lamps[i][0]; var c: Vector3 = lamps[i][2]; f.append_array([p.x, p.y, p.z, lamps[i][1], c.x, c.y, c.z, lamps[i][3]])
@@ -172,7 +178,7 @@ class Core extends RefCounted:
 				f.append_array([h.x, h.y, h.z, 0, c.x, c.y, c.z, 0])
 		u.append_array(f.to_byte_array()); rd.buffer_update(scene_ubo, 0, u.size(), u)
 		var r := frames & 1
-		map_set = [_u(0, T, [m.atlas]), _u(1, RenderingDevice.UNIFORM_TYPE_SAMPLER, [sampler]), _u(2, B, [m.aabbs]), _u(3, B, [m.maps]), _u(4, B, [m.trees]), _u(5, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [m.info]), _u(6, T, [m.colors]),
+		map_set = [_u(0, T, [m.atlas]), _u(1, RenderingDevice.UNIFORM_TYPE_SAMPLER, [sampler]), _u(2, B, [m.aabbs]), _u(3, B, [m.maps]), _u(4, B, [m.trees]), _u(5, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [m.info]), _u(6, B, [m.colors]),
 			_u(7, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [scene_ubo]), _u(8, T, [sky]), _u(9, T, [store[r]]), _u(10, T, [store_dist[r]]), _u(14, B, [seen_buf])]
 		if gi_cache:
 			var g: Dictionary = gi_cache.get_cache(); map_set.append_array([_u(11, B, [g.maps]), _u(12, B, [g.sh]), _u(13, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [g.info])]); return
@@ -181,6 +187,7 @@ class Core extends RefCounted:
 		for t in [[store[r], store[1 - r]], [store_dist[r], store_dist[1 - r]]]: rd.texture_copy(t[0], t[1], Vector3.ZERO, Vector3.ZERO, Vector3(2048, 128, 1), 0, 0, 0, 0)
 		run("store", dst, PackedInt32Array([0, 0, 1, 0]).to_byte_array(), Vector2i(2048 * 8, 1))
 		run("store", dst, PackedInt32Array([1, frames & 3, 4, 0]).to_byte_array(), Vector2i(512 * 8, 1))
+		if wide_moved: run("store", dst, PackedInt32Array([1, 0, 1, 1]).to_byte_array(), Vector2i(2048 * 8, 1))
 		map_set[9] = _u(9, T, [store[1 - r]]); map_set[10] = _u(10, T, [store_dist[1 - r]])
 
 	func light(depth: RID, normals: RID, cam: Transform3D, proj: Projection, s: Vector2i) -> void:
