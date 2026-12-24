@@ -53,9 +53,7 @@ void main() {
 #ifdef MAP
 	// This piece starts away from the probe. With something in between, it would start behind a wall and see the light on the far side:
 	// such a ray is marked (a = 1), and the finer probes do without it.
-#ifndef X_GATE
 	if (pc.t0 > 0.0 && !map_free(pos.xyz + nrm * (unit * 1.5 + map_push()), dir, GATE * pc.t0 * unit)) { imageStore(dst, p, vec4(0, 0, 0, 1)); return; }
-#endif
 #endif
 	// A little past its end: the coarser probes sit elsewhere, and their rays could begin behind a wall.
 	float lost, share = 1.0; vec4 r = screen_interval(start, dir, pc.t0 * unit, (pc.t1 + pc.overlap * pc.spacing) * unit, pc.last == 1, pc.spacing, lost);

@@ -107,28 +107,20 @@ vec3 map_albedo(vec3 p) {
 vec2 m_oct(vec3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); if (d.z < 0.0) d.xy = (1.0 - abs(d.yx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0); return d.xy * 0.5 + 0.5; }
 vec2 store_uv(int level, ivec3 q, vec3 d) { return (vec2(q.x + q.z * STORE_N.x, q.y + level * STORE_N.y) * 8.0 + clamp(m_oct(d) * 8.0, 0.5, 7.5)) / vec2(textureSize(m_store, 0)); }
 uint m_mix(uint h) { h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; return h ^ (h >> 16); }
-#ifndef T_LIFE
-#define T_LIFE 8u
-#endif
-#ifndef T_CELL
-#define T_CELL 0.125
-#endif
+const uint KEPT = 8u;    // frames an answer is kept, at least
+const float PATCH = 0.125; // metres
 // Which of the 8 store points round here can be seen from this surface, one bit each. The answer is the same for every ray that lands on the
 // same 12 cm of a surface, so it is worked out once, for the middle of that patch, and kept for some frames.
 uint store_seen(vec3 p, vec3 n, vec3 side, int l, ivec3 b) {
 	float sp = S.store[l].w; ivec3 wb = b + ivec3(round(S.store[l].xyz / sp + 0.25)); // the store point's own number, whatever the grid's place
-	vec3 an = abs(n); int k = an.x > an.y && an.x > an.z ? 0 : an.y > an.z ? 1 : 2; ivec3 cell = ivec3(floor(p / T_CELL));
+	vec3 an = abs(n); int k = an.x > an.y && an.x > an.z ? 0 : an.y > an.z ? 1 : 2; ivec3 cell = ivec3(floor(p / PATCH));
 	uint h = m_mix(uint(cell.x) * 0x9e3779b1u + m_mix(uint(cell.y) * 0x85ebca77u + m_mix(uint(cell.z) * 0xc2b2ae3du + uint(k * 2 + (n[k] > 0.0 ? 1 : 0)) + 8u * uint(l) + 16u * uint((wb.x & 1) | ((wb.y & 1) << 1) | ((wb.z & 1) << 2)))));
 	uint slot = h & 0xfffffu, key = m_mix(h ^ 0x5bd1e995u) & 0xffff0000u, old = m_seen[slot], now = uint(S.count.w) & 255u;
-#ifndef T_NOCACHE
-	if ((old & 0xffff0000u) == key && ((now - ((old >> 8) & 255u)) & 255u) < T_LIFE + ((h >> 20) & (T_LIFE - 1u))) return old & 255u;
-#endif
+	if ((old & 0xffff0000u) == key && ((now - ((old >> 8) & 255u)) & 255u) < KEPT + ((h >> 20) & (KEPT - 1u))) return old & 255u;
 	vec3 from = p + side * map_push();
-	vec3 mid = (vec3(cell) + 0.5) * T_CELL - p; mid[k] = 0.0; mid[k] = -dot(mid, n) / n[k]; // on the same plane
+	vec3 mid = (vec3(cell) + 0.5) * PATCH - p; mid[k] = 0.0; mid[k] = -dot(mid, n) / n[k]; // on the same plane
 	float far = length(mid);
-#ifndef T_NOCACHE
 	if (far > 1e-3 && map_free(from, mid / far, far + 0.02)) from += mid;
-#endif
 	uint seen = 0u;
 	for (int i = 0; i < 8; i++) { vec3 to = S.store[l].xyz + vec3(b + ivec3(i & 1, (i >> 1) & 1, i >> 2)) * sp - from; float d = length(to); if (map_free(from, to / d, d)) seen |= 1u << i; }
 	m_seen[slot] = key | (now << 8) | seen; return seen;
@@ -184,9 +176,6 @@ vec3 map_direct(vec3 p, vec3 n) {
 	return c;
 }
 vec3 map_shade(vec3 p, vec3 n) {
-#ifdef X_SHADE
-	return vec3(0.1);
-#endif
  vec3 s = store_light(p, n); return map_albedo(p) * (map_direct(p, n) + s); } // the store first: map_direct sends rays of its own
 vec3 map_sky(vec3 d) {
 	return textureLod(samplerCube(m_sky, m_lin), d, 0.0).rgb; }
