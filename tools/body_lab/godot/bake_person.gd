@@ -42,7 +42,7 @@ const HAIR_COLOUR := Color(0.055, 0.036, 0.028)
 const BRAID_RADIUS := 0.0059
 ## Everything a hairstyle's files may say. Any other word stops the bake, because one passed over in silence shows only as
 ## hair of the wrong colour. "hair" and "tint" are two names for the colour of the loose hair, a plain picture colour.
-const HAIR_KEYS := ["brows", "brows_light", "lashes", "lashes_light", "shade", "hair", "tint", "hair_look"]
+const HAIR_KEYS := ["brows", "brows_light", "lashes", "lashes_light", "shade", "hair", "tint", "hair_look", "strand_look"]
 const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius", "wind"]
 ## Metres from the camera at which a hairstyle with a hair_far.glb changes to it, and how far past that line before it
 ## changes back. At 1080 lines and a 50 degree lens a head is then about 60 lines high.
@@ -540,6 +540,12 @@ func _hair_words() -> bool:
 	for key: String in look:
 		if key not in settings or not look[key] is float:
 			wrong.append("hair.json, hair_look: " + key)
+	var strands: Array = (load(TOOLS + "hair_sheets_v2.gdshader") as Shader).get_shader_uniform_list().map(
+			func(u: Dictionary) -> String: return u.name)
+	var strand_look: Dictionary = own.get("strand_look", {})
+	for key: String in strand_look:
+		if key not in strands or not (strand_look[key] is float or strand_look[key] is Array and strand_look[key].size() == 3):
+			wrong.append("hair.json, strand_look: " + key)
 	for key: String in _json(_staged("hair_swing.json")):
 		if key not in SWING_KEYS:
 			wrong.append("hair_swing.json: " + key)
@@ -679,7 +685,8 @@ func _dress(from: Node) -> Array[MeshInstance3D]:
 
 
 ## Loose hair of the second kind (reports/body_lab/cast/hair/w6_cards_v2): meshes made ready beforehand, because its shader needs
-## more for each corner than a glTF file's reader hands on. The hair_look of hair.json belongs to the older shader and is not used.
+## more for each corner than a glTF file's reader hands on. The hair_look of hair.json belongs to the older shader and is not used;
+## its strand_look is for this one: "tint", a plain picture colour, "skull" and "skull_size", the egg in the face, or any number.
 func _strands(like: MeshInstance3D) -> Array[MeshInstance3D]:
 	const NONE := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	const ONLY := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -701,6 +708,9 @@ func _strands(like: MeshInstance3D) -> Array[MeshInstance3D]:
 			DirAccess.copy_absolute(ProjectSettings.globalize_path(_staged(file + ".res")), ProjectSettings.globalize_path(_out + file + ".res"))
 			solid[file] = load(_out + file + ".res")
 	pictures.merge(solid)
+	var own: Dictionary = _json(_staged("hair.json")).get("strand_look", {})
+	for key: String in own:
+		pictures[key] = _colour(own[key]) if key == "tint" else _v(own[key]) if own[key] is Array else own[key]
 	var shadow := {cover_picture = ready.hair_a}
 	shadow.merge(solid)
 	var out: Array[MeshInstance3D] = []
