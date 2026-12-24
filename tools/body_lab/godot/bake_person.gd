@@ -6,8 +6,8 @@ extends SceneTree
 ## godot --headless --path . -s res://tools/body_lab/godot/bake_person.gd -- --id=w5
 ##   --name=TEXT     default "Vitruvian W5"
 ##   --from=DIR      default reports/body_lab/cast/ID: model.glb, model.json, worn.glb, stage/
-##   --hair=DIR      a hairstyle made afterwards; default reports/body_lab/cast/hair/ID/stage. Any file in it goes before the
-##                   one of the same name in FROM/stage. "none" leaves it out
+##   --hair=DIR      tries on a hairstyle that is not in FROM/stage yet. Any file in it goes before the one of the same name
+##                   there, old copies of the face included; a finished person needs nothing here
 ##   --made=DIR      the clothes' own pictures; default FROM/made, else reports/body_lab/clothes/moulded
 ##   --height=1.70   of the person, metres
 ##   --as=ID         writes to this id instead, for a trial that leaves the finished person alone; delete what it wrote afterwards
@@ -81,7 +81,7 @@ func _init() -> void:
 	var whose: String = _opt["id"]
 	_id = _opt.get("as", whose)
 	_from = _opt.get("from", ProjectSettings.globalize_path(LAB + "cast/" + whose))
-	_stages = [_opt.get("hair", ProjectSettings.globalize_path(LAB + "cast/hair/" + whose + "/stage")), _from + "/stage"]
+	_stages = [_opt.get("hair", _from + "/stage"), _from + "/stage"]
 	_out = HOME + _id + "/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_shared))
@@ -137,6 +137,8 @@ func _bake() -> bool:
 		made[named if named else bones.get_bone_name(parts[0].skin.get_bind_bone(i))] = parts[0].skin.get_bind_pose(i).affine_inverse()
 	var eyes := {}
 	var known := {}
+	var skull: Array # the head's skin, which the painted hair layer bends with
+	var skull_skin: Skin
 	var aside := _json(_from + "/layers.json") # what comes back into sight when a garment is taken off
 	if aside.is_empty():
 		push_error("No layers.json beside " + _from + "/worn.glb: dress them again")
@@ -149,6 +151,9 @@ func _bake() -> bool:
 			var hidden := _aside(part, aside.left.get(part, {}))
 			var triangles := (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 			known[part] = true
+			if part == "skin_0":
+				skull = mesh.mesh.surface_get_arrays(i)
+				skull_skin = mesh.skin
 			if part.begins_with("eye_"):
 				var side := "Left" if part.begins_with("eye_L") else "Right"
 				eyes[side] = _eye(person, arrays, back, side)
@@ -177,6 +182,8 @@ func _bake() -> bool:
 	if not known.has("baby_hair"):
 		_hairline(head)
 	var springs := _hair(head)
+	for layer: MeshInstance3D in head.find_children("*Scalp", "MeshInstance3D", true, false):
+		_bend_with(layer, skull, skull_skin, bones, made["Head"] * head.transform)
 	if springs and not _balls(springs, bones, mount, made):
 		return false
 
@@ -203,7 +210,7 @@ func _bake() -> bool:
 	return true
 
 
-## Where a person's stage file is: with their hairstyle if it has one of that name, otherwise with the rest of them.
+## Where a person's stage file is: with the hairstyle being tried on if it has one of that name, otherwise with the rest.
 func _staged(file: String) -> String:
 	for folder in _stages:
 		if FileAccess.file_exists(folder + "/" + file):
@@ -565,6 +572,67 @@ func _hair(head: Node3D) -> SpringBoneSimulator3D:
 			onto.add_child(part)
 		light.free()
 	return _swing(bones) if bones else null
+
+
+## Lets the painted hair layer bend with the skin it lies on, which follows the neck low on the back of the head. Held by the
+## skull alone it sank into the skin there and ended in a hard edge. `into` takes the head file's space to the body's.
+func _bend_with(layer: MeshInstance3D, skin: Array, binds: Skin, bones: Skeleton3D, into: Transform3D) -> void:
+	const CELL := 0.002
+	var under: PackedVector3Array = skin[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = skin[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = skin[Mesh.ARRAY_WEIGHTS]
+	var each := ids.size() / under.size()
+	var cells := {}
+	for i in under.size():
+		cells.get_or_add(Vector3i((under[i] / CELL).floor()), []).append(i)
+	var arrays := layer.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+	var own_ids := PackedInt32Array()
+	var own_weights := PackedFloat32Array()
+	var to := into * layer.transform
+	var worst := 0.0
+	for i in points.size():
+		points[i] = to * points[i]
+		normals[i] = to.basis * normals[i]
+		var t := to.basis * Vector3(tangents[i * 4], tangents[i * 4 + 1], tangents[i * 4 + 2])
+		for k in 3:
+			tangents[i * 4 + k] = t[k]
+		var near := []
+		var cell := Vector3i((points[i] / CELL).floor())
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for z in range(-1, 2):
+					near.append_array(cells.get(cell + Vector3i(x, y, z), []))
+		var best := -1
+		var least := INF
+		for j: int in (near if near else range(under.size())):
+			var far := points[i].distance_squared_to(under[j])
+			if far < least:
+				least = far
+				best = j
+		worst = maxf(worst, least)
+		own_ids.append_array(ids.slice(best * each, (best + 1) * each))
+		own_weights.append_array(weights.slice(best * each, (best + 1) * each))
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_BONES] = own_ids
+	arrays[Mesh.ARRAY_WEIGHTS] = own_weights
+	var bent := ArrayMesh.new()
+	bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+			Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if each == 8 else 0)
+	bent.surface_set_material(0, layer.mesh.surface_get_material(0))
+	bent.surface_set_name(0, layer.mesh.surface_get_name(0))
+	bent.resource_name = layer.mesh.resource_name
+	layer.mesh = bent
+	layer.transform = Transform3D.IDENTITY
+	layer.get_parent().remove_child(layer)
+	bones.add_child(layer)
+	layer.skin = binds
+	layer.skeleton = NodePath("..")
+	print("  %s bends with the skin, at most %.1f mm from the point it follows" % [layer.name, sqrt(worst) * 1000.0])
 
 
 ## Gives the parts of a hair file their materials, each part as a mesh of its own.
