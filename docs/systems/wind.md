@@ -22,7 +22,7 @@ Heat over fire is not stored: `Wind.fire_at` asks SurfaceManager which cells nea
 - **`WindZone`**: put one in an area's scene. `speed` (3 a breeze, 8 fresh, 14 a storm), `gusts`, `size` for a box or zero for everywhere. With `clouds` set to the area's SkyPainting it blows the way the clouds go. No zone means still air. The quarry has one at 4.5; the shelter has none. A storm is the same zone with a higher speed.
 
 ## How hair takes it
-`VitruvianBody` makes a `hair_wind.gd` beside the hair's springs. Godot 4.4's SpringBoneSimulator3D has no outside force, so the wind is added to each lock's gravity, turned into the hair skeleton's own space. The push grows with the square of the speed, is stronger for stiff hair (or braids would hang like wire), is scaled by the hairstyle's own `wind` in `hair_swing.json` (1 when absent, less for heavy twists) and tumbles a little differently on each lock. Hair further than 18 m from the camera is left hanging.
+`VitruvianBody` makes a `hair_wind.gd` beside the hair's springs. Godot 4.4's SpringBoneSimulator3D has no outside force, so the wind is added to each lock's gravity, turned into the hair skeleton's own space. It goes on the joints' own gravity (`set_individual_config`): setting a whole lock's gravity restarts that lock's simulation, and doing so every tick leaves it no momentum. The push grows with the square of the speed, is stronger for stiff hair (or braids would hang like wire), is scaled by the hairstyle's own `wind` in `hair_swing.json` (1 when absent, less for heavy twists) and tumbles a little differently on each lock. Hair further than 18 m from the camera is left hanging.
 
 ## Depends on
 SurfaceManager (fire cells), WorldManager (which world a body is in), SkyPainting (direction).

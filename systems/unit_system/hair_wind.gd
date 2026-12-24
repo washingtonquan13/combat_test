@@ -5,9 +5,9 @@ extends Node
 
 ## Push of a one metre a second wind, in times the hair's weight; it grows
 ## with the square of the speed, as on anything light.
-const CATCH := 0.05
+const CATCH := 0.02
 ## The most it can push, however hard it blows.
-const MOST := 9.0
+const MOST := 3.0
 ## The springs' stiffness works against the push, so stiff hair would hang
 ## as if of wire: this much more push for each step of stiffness.
 const PER_STIFFNESS := 1.1
@@ -24,6 +24,7 @@ var catches := 1.0
 
 var _noise := FastNoiseLite.new()
 var _still := true
+var _own_joints := false
 var _fire := Vector3.ZERO
 var _fire_felt := Vector3.ZERO
 var _ask := randf() * FIRE_EVERY
@@ -57,9 +58,10 @@ func blow(wind: Vector3, time: float) -> void:
 		if not _still:
 			_still = true
 			for i in springs.setting_count:
-				springs.set_gravity(i, WEIGHT / Engine.physics_ticks_per_second)
-				springs.set_gravity_direction(i, Vector3.DOWN)
+				_pull(i, Vector3.DOWN)
 		return
+	if not _own_joints:
+		_take_joints()
 	_still = false
 	# The springs reckon in the hair's own space, which turns with the head.
 	var turned := springs.get_skeleton().global_basis.orthonormalized().inverse()
@@ -68,8 +70,23 @@ func blow(wind: Vector3, time: float) -> void:
 		var stiff := 1.0 + PER_STIFFNESS * maxf(0.0, springs.get_stiffness(i) - 0.25)
 		# Air tumbles past each lock, faster in a stronger wind.
 		var tumble := 1.0 + 0.55 * _noise.get_noise_1d(time * (1.2 + speed * 0.12) + i * 0.35)
-		var pull := Vector3.DOWN + push * stiff * tumble
-		var hard := pull.length()
-		springs.set_gravity(i, hard * WEIGHT / Engine.physics_ticks_per_second)
-		if hard > 0.001:
-			springs.set_gravity_direction(i, pull / hard)
+		_pull(i, Vector3.DOWN + push * stiff * tumble)
+
+
+## Setting a lock's own gravity starts its simulation over, and done every
+## tick that leaves no momentum: hair is posed, never swung. A joint's own
+## gravity does not, and can only be set once the joints are taken over.
+func _take_joints() -> void:
+	_own_joints = true
+	for i in springs.setting_count:
+		springs.set_individual_config(i, true)
+
+
+## Turns a lock's pull, given in times its weight.
+func _pull(lock: int, pull: Vector3) -> void:
+	var hard := pull.length()
+	if hard < 0.001:
+		return
+	for joint in springs.get_joint_count(lock):
+		springs.set_joint_gravity(lock, joint, hard * WEIGHT / Engine.physics_ticks_per_second)
+		springs.set_joint_gravity_direction(lock, joint, pull / hard)
