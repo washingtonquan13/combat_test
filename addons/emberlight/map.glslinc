@@ -96,8 +96,12 @@ bool map_march(vec3 o, vec3 d, float t_min, float t_max, bool want_normal, out f
 float map_push() { return 0.25 * I.grid[0].w; } // starts clear of the surface itself
 bool map_free(vec3 p, vec3 d, float dist) { float t; vec3 n; return !map_march(p, d, 0.0, dist, false, t, n); }
 
+int map_moving(vec3 p) { // the moving thing at this place, or -1
+	for (int i = 0; i < S.count.z; i++) { vec4 q = vec4(p, 1.0); vec3 l = abs(vec3(dot(S.moving[i].r0, q), dot(S.moving[i].r1, q), dot(S.moving[i].r2, q))); if (all(lessThan(l, S.moving[i].extent.xyz + 0.05))) return i; }
+	return -1;
+}
 vec3 map_albedo(vec3 p) {
-	for (int i = 0; i < S.count.z; i++) { vec4 q = vec4(p, 1.0); vec3 l = abs(vec3(dot(S.moving[i].r0, q), dot(S.moving[i].r1, q), dot(S.moving[i].r2, q))); if (all(lessThan(l, S.moving[i].extent.xyz + 0.05))) return S.moving[i].color.rgb; }
+	int m = map_moving(p); if (m >= 0) return S.moving[m].color.rgb;
 	for (int k = 0; k < S.count.x; k++) {
 		float cell = I.grid[k].w; vec3 g = (p - I.color_min[k].xyz) / cell; if (any(lessThan(g, vec3(1.0))) || any(greaterThan(g, vec3(63.0)))) continue;
 		uvec3 q = uvec3(g); vec4 c = unpackUnorm4x8(m_color[q.x + 64u * (q.y + 64u * (q.z + 64u * uint(k)))]); if (c.a > 0.0) return c.rgb * c.rgb;

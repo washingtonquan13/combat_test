@@ -59,7 +59,7 @@ Settings were chosen in the room; the yard ran unchanged. "Corrected" = brightne
 - **Dark corridor behind a 5 cm wall:** no measurable leak (.00048 with Godot's own).
 - **Closed white room (80 %):** .9479 against .9546, steady from 60 to 600 frames, black 40 frames after the lamp goes off.
 - **Slow pan:** same frame-to-frame change as the picture without bounced light. Still camera: none.
-- **Door slammed in one frame**, seen from the dark side: 12.4, 3.9, 1.6, 0.7, 0.3, 0.1 % of the light left in the first six frames, then none. The same without the remembered answers.
+- **Door slammed in one frame**, seen from the dark side: 12.5, 4.0, 1.6, 0.7, 0.3, 0.1 % of the light left in the first six frames, then none. The same without the remembered answers.
 - **Leaves and grass:** bush 1.10 / 27 %, grass .91 / 38 %. They are not in the map; the picture alone knows them.
 
 ## People
@@ -74,7 +74,7 @@ Two of our dressed people, idle, walk and run. Three ways to tell the map about 
 
 Recommended: the rebuilt mesh, from a coarse copy of the dressed body (about 3000 triangles). It costs the same on the graphics card as capsules and never sits outside the skin; capsules left a dark patch in an armpit. The price is processor time: 0.12 ms a person against 0.05. "Not in the map" is as good while everybody is in view, but their soft shadow goes missing as soon as they leave it.
 
-Two faults were found and mended on the way: rays read last frame's light where a body no longer was (wrong bright spots), and the map was up to a frame late (dark patches behind a runner).
+Three faults were found and mended on the way: rays from the gap between arm and side were taken as blocked and black, because the picture shows only the front of an arm (now the map, which knows the body, decides); rays read last frame's light where a body no longer was (wrong bright spots), and the map was up to a frame late (dark patches behind a runner).
 
 ## Cost at 1920 x 1080, RX 5700 XT, run alone
 
@@ -84,10 +84,10 @@ Emberlight itself, all passes added up, map included:
 |---|---|---|---|
 | 0 | 12.2 ms | 3.9 | 4.3 |
 | 1 | | 4.4 | 4.9 |
-| 4 | | 4.9 | 5.7 |
-| 10 | 24.9 | 6.1 | 7.3 |
+| 4 | | 5.1 | 5.7 |
+| 10 | 24.9 | 6.5 | 7.3 |
 
-**Default: one ray.** `fan_below = 2`: where cascade 2 finds no neighbours, one ray is followed instead of four. `fan_below = 4` switches back to four. The price at 1080p: error 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
+**Default: one ray.** `fan_below = 2`: where cascade 2 finds no neighbours, one ray is followed instead of four. `fan_below = 4` switches back to four. (The last column was measured before the mending of the armpits, which adds 0.1 ms with four people and 0.3 with ten.) The price at 1080p: error 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
 
 People also cost the processor about 0.12 to 0.2 ms each, depending on how busy the machine is. Whole-frame times vary more from run to run than these sums, because the drawing itself does. Video memory: about 365 MB more than without.
 
@@ -105,7 +105,7 @@ Moving the map also used to make the light jump, because the store's points were
 
 ## Known faults
 
-- A person far away (about 130 pixels tall or less) gets hard dark patches where an arm meets the body: the probes sit too far apart for it.
+- A person far away (about 130 pixels tall or less) still has some brownish, too dark spots at the hand, the elbow and between the thighs: one probe covers all of it there. The black patches are mended (`out/armpit.jpg`, bounced light alone, brightened): body pixels with less than 40 % of their light went from 4.3 to 1.7 % with a person standing, from 0.65 to 0.44 % with people crossing.
 - Small light and dark smudges right on the joints of walls; the ceiling strip beside a wall about 27 % too bright and the red wall about 13 % too bright with the lamp off (they show when brightened).
 - When the edge of the store's near grid passes over lit things (6 to 7 m from the map's centre), single spots there can still jump, by up to a fifth of the picture's mean light in the test above.
 - Creases in clothes, collars and small contact shadows are softer than they should be.

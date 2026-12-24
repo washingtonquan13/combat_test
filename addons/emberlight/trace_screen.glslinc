@@ -83,8 +83,13 @@ vec3 map_hit_light(vec3 p, vec3 n) {
 }
 // The same piece of a ray through the map. back: how far off the picture met something from behind (0: it did not). a: 1 if the ray is still free.
 vec4 map_interval(vec3 origin, vec3 normal, vec3 dir, float t0, float t1, bool last, float back) {
+	// The picture shows only the front of an arm; the ray may well pass through the gap behind it. The map knows where bodies end, so it decides alone.
+	if (back > 0.0 && map_moving(origin + dir * back) >= 0) back = 0.0;
 	float t; vec3 n; vec3 o = origin + normal * map_push(); float reach = last ? 1e4 : t1; if (back > 0.0) reach = min(reach, back + 0.15);
-	if (map_march(o, dir, MAP_EARLY * t0, reach, true, t, n)) return vec4(map_hit_light(o + dir * t, n), 0.0);
+	bool hit = map_march(o, dir, MAP_EARLY * t0, reach, true, t, n);
+	// From one part of a body straight into another: in a narrow gap, between arm and side, the start lies inside the map's coarse body. Go through, once.
+	if (hit && t - MAP_EARLY * t0 < 0.06 && map_moving(o + dir * t) >= 0 && map_moving(origin) >= 0) hit = map_march(o, dir, t + 0.15, reach, true, t, n);
+	if (hit) return vec4(map_hit_light(o + dir * t, n), 0.0);
 	// Met from behind, but not in the map: a leaf, say. It blocks the ray; its unseen side is taken to give back 0.3 of the light there.
 	if (back > 0.0) return vec4(0.3 * store_light(origin + dir * back, -dir), 0.0);
 	return last ? vec4(map_sky(dir), 0.0) : vec4(0.0, 0.0, 0.0, 1.0);
