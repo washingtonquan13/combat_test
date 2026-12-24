@@ -1,6 +1,6 @@
 shader_type spatial;
 // The soft shade under the eyebrow strands: fine down and the shadow the hairs throw on the skin. UV.x is how full the brow is.
-render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode blend_mix, cull_disabled, depth_draw_never;
 
 uniform vec3 colour : source_color = vec3(0.10, 0.06, 0.04);
 uniform vec3 light_colour : source_color = vec3(0.22, 0.14, 0.09);

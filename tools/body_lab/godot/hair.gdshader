@@ -1,6 +1,6 @@
 shader_type spatial;
 // Eyebrow and eyelash strands. Each ribbon turns to face the camera. A strand thinner than a pixel is drawn one pixel wide and faded instead, so it never flickers.
-render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode blend_mix, cull_disabled, depth_draw_never;
 
 uniform vec3 colour : source_color = vec3(0.10, 0.06, 0.04);
 uniform vec3 light_colour : source_color = vec3(0.22, 0.14, 0.09);   // the palest strands
