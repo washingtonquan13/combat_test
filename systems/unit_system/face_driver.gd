@@ -227,7 +227,8 @@ func _set_shape(mesh: MeshInstance3D, shape: String, weight: float) -> void:
 				for index: int in shapes[half]:
 					mesh.set_blend_shape_value(index, 1.0 - absf(2.0 * weight - 1.0))
 				weight = maxf(2.0 * weight - 1.0, 0.0)
-			elif shape.begins_with("eyeSquint") or shape.begins_with("eyeWide"):
+			elif shape.begins_with("eyeSquint") or shape.begins_with("eyeWide") \
+					or shape.begins_with("eyeLook"):
 				# These are measured from the open eye; a shut lid has no room for them.
 				weight *= 1.0 - _lid
 	for index: int in shapes.get(shape, []):
