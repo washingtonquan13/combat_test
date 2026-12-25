@@ -473,7 +473,11 @@ func _face_material(part: String) -> ShaderMaterial:
 				m.set_shader_parameter("teeth_tint", _v(own.teeth_tint))
 			return m
 		"lids", "lid_edge":
-			return _material(TOOLS + "lid_rim.gdshader", {})
+			var own: Dictionary = _json(_staged("eye.json")).get("lids", {})
+			var set_to := {}
+			for setting: String in own:
+				set_to[setting] = _v(own[setting]) if own[setting] is Array else own[setting]
+			return _material(TOOLS + "lid_rim.gdshader", set_to)
 		"hair_cap":
 			return _material(TOOLS + "hair_cap.gdshader", {"colour_picture": _picture(_staged("hair_cap.png"), _out, false)})
 		"brows", "lashes", "brow_shade", "baby_hair":
@@ -939,10 +943,14 @@ func _lid_shade(arrays: Array) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+## eye.json holds settings of the paid eye shader. Two of its entries are for other materials: "lids" for lid_rim.gdshader
+## (_face_material) and "free_eye" for the eye drawn where the paid one is not installed.
 func _eye_settings(person: Person) -> void:
 	var own := _json(_staged("eye.json"))
 	for setting: String in own:
 		var value: Variant = own[setting]
+		if value is Dictionary:
+			continue
 		if value is Array:
 			value = _colour(value)
 		elif value is String and value.begins_with("res://"):
@@ -953,6 +961,9 @@ func _eye_settings(person: Person) -> void:
 		"sclera_albedo_texture": load(pictures + "eye_sclera_diff.png"), "iris_albedo_texture": load(pictures + "eye_iris_diff.png"),
 		"sclera_normal_texture": load(pictures + "eye_sclera_nrm.png"), "iris_normal_texture": load(pictures + "eye_iris_nrm.png"),
 		"texture_heightmap": load(pictures + "eye_iris_parallax.png"), "uv1_scale": Vector3.ONE, "uv1_offset": Vector3.ZERO})
+	var free: Dictionary = own.get("free_eye", {})
+	for setting: String in free:
+		person.plain_eye_material.set_shader_parameter(setting, _colour(free[setting]) if free[setting] is Array else free[setting])
 
 
 ## Where a weapon that is not in the hand is carried, on the outside of the clothes. The game can find these itself

@@ -248,7 +248,8 @@ func _round_eye(shell: Array, turn: float, side: String) -> void:
 	var own := FileAccess.get_file_as_string(_dir + "/eye.json") if FileAccess.file_exists(_dir + "/eye.json") else "{}"
 	var settings: Dictionary = JSON.parse_string(own)
 	for setting: String in settings:
-		m.set_shader_parameter(setting, settings[setting])
+		if settings[setting] is not Dictionary: # those are for other materials: "lids", "free_eye"
+			m.set_shader_parameter(setting, settings[setting])
 	eye.material_override = m
 	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	eye.position = at
