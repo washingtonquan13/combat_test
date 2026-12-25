@@ -3,8 +3,11 @@ extends Node
 ## Dresses the body in what the unit wears - the worn counterpart of
 ## UnitWeapons, wired the same way and deciding nothing. Every equipped
 ## item with a GearItem.wearable goes on the body through its
-## CCLook (wear()), on a Character Creator body. A body without one - a
-## demon, a placeholder mannequin - wears nothing.
+## VitruvianBody (dress()), or its CCLook (wear()) on a Character Creator
+## body. A body without either - a demon, a placeholder mannequin - wears
+## nothing.
+
+const VITRUVIAN := ^"Body/GeneralSkeleton/VitruvianBody"
 
 @export var unit: Unit
 
@@ -27,19 +30,27 @@ func refresh() -> void:
 	if not is_instance_valid(unit) or unit.is_released():
 		return
 	var body := unit.get_node_or_null("CharacterModel") as CharacterModel
-	var look: Node = null
-	if body:
-		for child in body.get_children():
-			if child is CCLook:
-				look = child
 	var items: Array[Wearable] = []
 	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
 		var item: ItemInstance = unit.get_equipped_item(slot)
 		var gear := item.definition as GearItem if item else null
 		if gear and gear.wearable:
 			items.append(gear.wearable)
-	var shown: Array = [look, items]
-	if look == null or shown == _shown:
+	var shown: Array = [body, items]
+	if body == null or shown == _shown:
 		return
 	_shown = shown
-	look.wear(items)
+	for node in dress(body, items):
+		unit.light_as_body(node)
+
+
+## Dresses a body in items, in place of the items it wore. Returns the new
+## nodes that are not lit as the body yet.
+static func dress(body: CharacterModel, items: Array[Wearable]) -> Array[Node]:
+	var vitruvian := body.get_node_or_null(VITRUVIAN)
+	if vitruvian:
+		return vitruvian.dress(items)
+	for child in body.get_children():
+		if child is CCLook:
+			(child as CCLook).wear(items)
+	return []

@@ -57,8 +57,8 @@ const BABY_HAIR_FADES := 1.5
 const HAIR_STAYS := "SheetsBed"
 ## A part with fewer triangles than this is what clothes left over of a covered one.
 const REMNANT := 10
-## How a mesh's own extra numbers are stored; without these they would be read as something else.
-const CUSTOMS := 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE
+## How a mesh's own extra numbers are stored, and whether a point follows eight bones; without these they would be read as something else.
+const CUSTOMS := 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE | Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 ## Parts that lie on or inside the skin, whose shadow nobody can see: a third of a head's triangles, drawn again per lamp.
 const SHADOWLESS := ["mouth", "lid_edge", "brow_shade", "brows", "baby_hair", "hair_cap", "scalp"]
 ## Parts too fine to see from farther than this, in metres. The painted brow stays when its hairs go.
@@ -86,6 +86,11 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=")
 		_opt[p[0]] = p[1] if p.size() > 1 else "1"
+	_start()
+
+
+## bake_outfit.gd does something else here.
+func _start() -> void:
 	var whose: String = _opt["id"]
 	_id = _opt.get("as", whose)
 	_from = _opt.get("from", ProjectSettings.globalize_path(LAB + "cast/" + whose))
@@ -331,6 +336,8 @@ func _part(from: MeshInstance3D, surface: int, arrays: Array, part: String, mate
 		out.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	print("  %-10s %6d points (%d before) %6d triangles, %d shapes" % [part, rest.size(),
 			(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), index.size() / 3, kept.size()])
+	if lods:
+		print("    coarser ones: ", range(made.get_surface_lod_count(0)).map(func(i: int) -> int: return made.get_surface_lod_indices(0, i).size() / 3))
 	return out
 
 
@@ -1097,10 +1104,11 @@ func _report() -> void:
 			card / 1048576.0, shared / 1048576.0])
 
 
-func _glb(path: String) -> Node:
+## `flags` as GLTFDocument takes them: 8 makes tangents.
+func _glb(path: String, flags := 8) -> Node:
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	if doc.append_from_file(path, state, 8) != OK: # 8 makes tangents
+	if doc.append_from_file(path, state, flags) != OK:
 		push_error("Unreadable " + path)
 		return null
 	var scene := doc.generate_scene(state)

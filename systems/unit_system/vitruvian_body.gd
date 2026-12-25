@@ -5,8 +5,10 @@ extends SkeletonModifier3D
 ## Joints: turns the helper bones (twist, half bend, elbow and knee points) and mixes the correction shapes of skin and
 ## clothes, after the animation and every other modifier have posed the 52 humanoid bones. Clips never need to know that
 ## these exist. Same maths as tools/body_lab/godot/body_helpers.gd.
-## Clothes: wear() puts a garment on or takes it off. A garment is a mesh tagged with its slot; skin and cloth that garments
-## hide are meshes of their own, tagged with the outfits they show under, so nothing hidden is drawn and no gap is left.
+## Clothes: wear() puts an ordinary garment on or takes it off. A garment is a mesh tagged with its slot; skin and cloth that
+## garments hide are meshes of their own, tagged with the outfits they show under, so nothing hidden is drawn and no gap is left.
+## Worn items: dress() puts them on over or in place of the ordinary garments, from files made for this person
+## (tools/body_lab/godot/bake_outfit.gd), which are loaded only then.
 ## Eyes: brobpy's paid eye where it is installed (it is not in git), otherwise the HumanShaders eye.
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
@@ -14,6 +16,8 @@ const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
 const EYE_TURN := {"Left": 0.0, "Right": 0.37}
+## What is in each slot when no item is: the ordinary clothes, and bare hands.
+const ORDINARY: Dictionary[StringName, StringName] = {&"shirt": &"shirt", &"trousers": &"trousers", &"boots": &"boots", &"hands": &"hands"}
 ## Smallest change of a correction shape worth sending to the renderer.
 const STEP := 0.002
 
@@ -30,6 +34,10 @@ const STEP := 0.002
 ## The outfit's number: the bits of the slots that are worn.
 var worn := 0
 
+## What dress() put on: the file it came from -> its nodes, and the body's own parts it stands in for.
+var _items := {}
+## People somebody was already warned about.
+static var _told := {}
 var _helpers: Array[Dictionary] = []
 var _fixes: Array[Dictionary] = []
 
@@ -77,20 +85,89 @@ func wear(slot: StringName, on: bool) -> void:
 		return
 	var bit := int(slots[String(slot)])
 	worn = worn | bit if on else worn & ~bit
+	_show()
+
+
+## Puts `items` on in place of whatever items were on before, and returns the nodes that are new. An item takes its slot from
+## the ordinary garment. Its files are FOLDER/PERSON/PIECE.scn, and PIECE_with_OTHER.scn for what looks different beside one
+## other piece, ordinary ones included: coat_with_gauntlets, gauntlets_with_shirt. An item not made for this person shows nothing.
+func dress(items: Array[Wearable]) -> Array[Node]:
+	var who := person.resource_path.get_base_dir().get_file()
+	var filled := ORDINARY.duplicate()
+	var made: Array[Wearable] = []
+	for item in items:
+		if not item.piece:
+			continue
+		var made_for := ResourceLoader.list_directory(item.folder.path_join(who))
+		if Array(made_for).any(func(file: String) -> bool: return file.begins_with(item.piece)):
+			made.append(item)
+			filled[item.slot] = item.piece
+		elif not _told.has(who):
+			_told[who] = true
+			push_warning("%s is not made for %s, who keeps the ordinary clothes on." % [item.piece, who])
+	var wanted: Array[String] = []
+	for item in made:
+		var at := item.folder.path_join(who).path_join(item.piece)
+		wanted.append(at + ".scn")
+		for slot in filled:
+			wanted.append("%s_with_%s.scn" % [at, filled[slot]])
+	wanted = wanted.filter(func(path: String) -> bool: return ResourceLoader.exists(path))
+	if wanted.is_empty() and _items.is_empty():
+		return []
+	for path: String in _items.keys():
+		if path not in wanted:
+			for node: Node in _items[path].nodes:
+				get_skeleton().remove_child(node)
+				node.queue_free()
+			_items.erase(path)
+	var added: Array[Node] = []
+	for path in wanted:
+		if _items.has(path):
+			continue
+		var scene: Node = (load(path) as PackedScene).instantiate()
+		var nodes := scene.get_children()
+		for node in nodes:
+			node.owner = null
+			scene.remove_child(node)
+			get_skeleton().add_child(node)
+		_items[path] = {nodes = nodes, instead_of = scene.get_meta(&"instead_of")}
+		added.append_array(nodes)
+		scene.free()
+	_read_joints()
+	_show()
+	return added
+
+
+## The body's own parts: those that show with these ordinary garments on, less those an item stands in for.
+func _show() -> void:
+	var gone := {}
+	for path: String in _items:
+		for part: String in _items[path].instead_of:
+			gone[part] = true
 	for child in get_skeleton().get_children():
 		var part := child as MeshInstance3D
-		if not part:
+		if not part or part.has_meta(&"item"):
 			continue
-		if part.has_meta(&"slot") and part.get_meta(&"slot") == String(slot):
-			part.visible = on
+		var on := true
+		if part.has_meta(&"slot"):
+			on = worn & int(slots[part.get_meta(&"slot")]) != 0
 		elif part.has_meta(&"shows"):
-			part.visible = bool(int(part.get_meta(&"shows")) >> worn & 1)
+			on = int(part.get_meta(&"shows")) >> worn & 1 != 0
+		part.visible = on and not gone.has(String(part.name).get_slice("Under", 0))
 
 
-## Modifiers run in the order of the skeleton's children, and the unit adds its own (gaze, foot lock, flinch) later.
+## Modifiers run in the order of the skeleton's children, and the unit adds its own (gaze, foot lock, flinch) later. A skirt
+## needs the legs as they end up, too.
 func _stay_last(new: Node) -> void:
 	if new is SkeletonModifier3D or not new:
-		get_skeleton().move_child.call_deferred(self, -1)
+		_go_last.call_deferred()
+
+
+func _go_last() -> void:
+	for child in get_skeleton().get_children():
+		if child is SkirtSwing:
+			get_skeleton().move_child(child, -1)
+	get_skeleton().move_child(self, -1)
 
 
 func _read_joints() -> void:

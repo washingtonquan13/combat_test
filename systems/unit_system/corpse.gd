@@ -616,9 +616,8 @@ func _dress(body: CharacterModel) -> void:
 		var item := load(path) as Wearable if ResourceLoader.exists(path) else null
 		if item:
 			items.append(item)
-	for child in body.get_children():
-		if child is CCLook and not items.is_empty():
-			(child as CCLook).wear(items)
+	if not items.is_empty():
+		UnitWearables.dress(body, items)
 
 
 ## Leaves body as a settled corpse's is: nothing animating it, nothing
@@ -635,7 +634,7 @@ func _lay_out(body: CharacterModel, pose: Dictionary) -> void:
 	Unit.wear_render_layer(body)
 	for skeleton: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
 		for modifier: SkeletonModifier3D in skeleton.find_children("*", "SkeletonModifier3D", true, false):
-			modifier.active = false
+			modifier.active = modifier is SkirtSwing # lies as the legs lie
 		var bones: Variant = pose.get(String(body.get_path_to(skeleton)))
 		if not (bones is Dictionary):
 			continue

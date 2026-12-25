@@ -13,3 +13,11 @@ extends Resource
 ## weighted to them is not drawn, nor underwear mostly under them, so
 ## neither pokes through. &"CC_Base_Pelvis" is the hips, legs and feet.
 @export var hides: Array[StringName] = []
+
+## On the Vitruvian people (VitruvianBody.dress): the folder with a folder
+## for each person it is made for, by path so that it is loaded only when
+## worn, the name of the piece there, and what it takes the place of:
+## &"shirt", &"trousers", &"boots", &"hands", or a slot of its own.
+@export_dir var folder: String = ""
+@export var piece: StringName
+@export var slot: StringName

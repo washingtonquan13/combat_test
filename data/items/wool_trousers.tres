@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="GearItem" load_steps=5 format=3]
+
+[ext_resource type="Script" uid="uid://clhao6yvv8b25" path="res://systems/inventory_system/gear_item.gd" id="1_gear"]
+[ext_resource type="Texture2D" uid="uid://d1bjg6rqr22fb" path="res://assets/test_item_icons/test_chest.png" id="2_icon"]
+[ext_resource type="Script" uid="uid://bgd2vy28ksd3v" path="res://systems/ability_system/stat_modifier_behavior.gd" id="3_statmod"]
+[ext_resource type="Resource" path="res://data/wearables/padded/wool_trousers.tres" id="4_wear"]
+
+[resource]
+script = ExtResource("1_gear")
+slot_type = 9
+weight = 2.0
+stat_modifiers = Array[ExtResource("3_statmod")]([])
+is_shield = false
+wearable = ExtResource("4_wear")
+id = &"wool_trousers"
+item_name = "Wool Trousers"
+value = 8
+icon = ExtResource("2_icon")
+width = 2
+height = 3
+maximum_stack_count = 1

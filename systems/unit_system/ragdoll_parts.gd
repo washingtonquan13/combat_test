@@ -53,6 +53,8 @@ static func build(host: Node3D, body: Node, skeleton: Skeleton3D, profile: Ragdo
 		mixer.active = false
 	var modifiers: Array[SkeletonModifier3D] = []
 	for modifier: SkeletonModifier3D in skeleton.find_children("*", "SkeletonModifier3D", true, false):
+		if modifier is SkirtSwing: # follows the falling legs
+			continue
 		if modifier.active:
 			modifiers.append(modifier)
 		modifier.active = false
