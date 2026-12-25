@@ -5,7 +5,7 @@ extends "res://tools/body_lab/godot/bake_person.gd"
 ##
 ## godot --headless --path . -s res://tools/body_lab/godot/bake_outfit.gd -- --id=w6,w4
 ##
-## Reads reports/body_lab/clothes/ (gambeson_split, sleeve_full, gauntlet, boots_medieval) and reports/body_lab/cast/ID/.
+## Reads reports/body_lab/clothes/ (gambeson_split, sleeve_full, gauntlet_c, boots_medieval) and reports/body_lab/cast/ID/.
 ## Writes PIECE.scn and PIECE_with_OTHER.scn, as VitruvianBody.dress() looks for them. Each holds the meshes to hang on the
 ## skeleton, tagged "item", and, as "instead_of", which of the body's own parts they stand in for.
 
@@ -13,7 +13,7 @@ const CLOTHES := "res://reports/body_lab/clothes/"
 const GAMBESON := CLOTHES + "padded/gambeson_split/"
 const SHEETS := CLOTHES + "padded/gambeson/mould/"
 const SLEEVES := CLOTHES + "padded/sleeve_full/"
-const GAUNTLETS := CLOTHES + "gauntlet/"
+const GAUNTLETS := CLOTHES + "gauntlet_c/"
 const BOOTS := CLOTHES + "boots_medieval/"
 const PADDED := "res://assets/wearables/padded/"
 ## What the lab's hiding data calls the slots (reports/body_lab/clothes/seams.json, more_slots). Its two half sleeves are
@@ -21,11 +21,17 @@ const PADDED := "res://assets/wearables/padded/"
 const HALF_SLEEVES := 16 | 32
 ## So near the wrist (m) the person's own files lack skin, which bare hands beside the padded sleeve need again.
 const WRIST := 0.075
-## How far inside its elbow rim and its wrist edge a vambrace begins to hide the shirt, and how far below the
-## top of a gauntlet's cuff the shirt begins (m). The first two as sleeve_full/scripts/hide_s.py has them for the padded sleeve.
-const UNDER_RIM := 0.022
+## How far below the highest place of a vambrace's upper rim the shirt is cut off, how far above its wrist edge it comes back,
+## and how far below the top of a gauntlet's cuff it is cut off (m). Deep, for the openings are wide and one sees into them.
+const UNDER_RIM := 0.075
 const UNDER_EDGE := 0.014
-const UNDER_CUFF := 0.055
+const UNDER_CUFF := 0.080 # the cuff ends in a point; the low side of its rim lies up to 6 cm below that
+## A gauntlet or vambrace holds the shirt this far inside itself (m). Above the cuff the shirt widens again by so much for each metre up.
+const PRESS_CLEAR := 0.004
+const PRESS_EASE := 0.7
+## It is measured in rings so high (m), each in so many directions.
+const PRESS_RING := 0.006
+const PRESS_WAYS := 24
 ## A belt over the loose shirt keeps this far off it (m), and is measured in so many directions.
 const BELT_CLEAR := 0.002
 const BELT_WAYS := 48
@@ -40,6 +46,7 @@ const STRAP := {weave_depth = 0.9, thread_contrast = 0.7, polish = 0.6, fold_dep
 ## Duller than the belt: a lamp overhead lays one highlight over the whole of a strap that lies flat on the chest.
 const CHEST_STRAP := {weave_depth = 0.9, thread_contrast = 0.7, polish = 0.25, fold_depth = 0.0}
 const GLOVE := {weave_depth = 0.6, thread_contrast = 0.6, polish = 0.45, fold_depth = 0.0}
+const GAUNTLET := {weave_depth = 0.6, thread_contrast = 0.6, polish = 0.7, fold_depth = 0.0}
 const BOOT := {weave_depth = 0.6, thread_contrast = 0.5, polish = 0.5, fold_depth = 0.0}
 
 var _cast: String
@@ -128,15 +135,21 @@ func _outfit() -> bool:
 	_write("vambraces", [], [_item(arms["_A"].vambrace, _leather("vambrace", SLEEVES + "mould/vambrace_", 6.9, GLOVE))])
 	var up := _up_the_arm(worn.shirt, plan)
 	var reach := _span(_up_the_arm(arms["_A"].vambrace, plan))
+	var loose: Array = worn.shirt.arrays
+	var loose_shapes: ImporterMesh = _read[worn.shirt.mesh.mesh.resource_name]
+	_press(worn.shirt, arms["_A"].vambrace, plan, reach.y - UNDER_RIM)
 	_write("vambraces_with_shirt", ["Shirt"], [_item(worn.shirt, _own_material("Shirt"), 0.0, _keep(_index(worn.shirt),
 			func(i: int) -> bool: return up[i] > reach.x + UNDER_EDGE and up[i] < reach.y - UNDER_RIM), "ShirtCut")])
 	if gloved:
 		_write("gauntlets", [], [
-				_item(gloves.gauntlet, _leather("gauntlet", GAUNTLETS + "mould/", 8.6, GLOVE)),
+				_item(gloves.gauntlet, _leather("gauntlet", GAUNTLETS + "mould/", 8.6, GAUNTLET)),
 				_item(gloves.wrist_strap, _leather("wrist_strap", GAUNTLETS + "mould/strap_", 5.6, GLOVE), STRAPS_SEEN),
 				_item(gloves.wrist_strap_1, _iron("strap_buckle"), METAL_SEEN)])
 		var cuff := _span(_up_the_arm(gloves.gauntlet, plan)).y - UNDER_CUFF
 		print("  the shirt goes into the gauntlets %.0f mm above the wrist" % (cuff * 1000.0))
+		worn.shirt.arrays = loose
+		_read[worn.shirt.mesh.mesh.resource_name] = loose_shapes
+		_press(worn.shirt, gloves.gauntlet, plan, cuff)
 		_write("gauntlets_with_shirt", ["Shirt", "Body2"], [
 				_item(worn.shirt, _own_material("Shirt"), 0.0, _keep(_index(worn.shirt), func(i: int) -> bool: return up[i] < cuff), "ShirtCut"),
 				_skin_left("body_2", whole, cast, func(i: int) -> bool: return hide_hand.body_2[i])])
@@ -298,6 +311,74 @@ func _up_the_arm(piece: Dictionary, plan: Dictionary) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for p in piece.arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array:
 		out.append((Vector3(absf(p.x), p.y, p.z) - wrist).dot(way) if absf(p.x) > 0.25 else 9.0)
+	return out
+
+
+## Presses the shirt's sleeves in under gauntlets or vambraces: a thick sleeve comes through them otherwise.
+## Only from a little below `from` up the arm, where the shirt is cut off: its own cuff at the wrist stays as it is.
+func _press(shirt: Dictionary, glove: Dictionary, plan: Dictionary, from: float) -> void:
+	var wrist := _wrist(plan)
+	var way := (SkirtSwing._transform(plan.bind.LeftLowerArm).origin - wrist).normalized()
+	var front := (Vector3.BACK - way * way.z).normalized()
+	var side := way.cross(front)
+	var place := func(p: Vector3) -> Vector3: # up the arm, the direction round it, and how far from its middle
+		var at := Vector3(absf(p.x), p.y, p.z) - wrist
+		var out := Vector2(at.dot(front), at.dot(side))
+		return Vector3(at.dot(way), fposmod(out.angle() / TAU, 1.0) * PRESS_WAYS, out.length())
+	var room := {} # ring and direction -> how much room there is
+	var top := PackedInt32Array()
+	top.resize(PRESS_WAYS)
+	for p: Vector3 in glove.arrays[Mesh.ARRAY_VERTEX]:
+		var at: Vector3 = place.call(p)
+		if at.x < 0.0:
+			continue
+		var cell := Vector2i(int(at.x / PRESS_RING), roundi(at.y) % PRESS_WAYS)
+		room[cell] = minf(room.get(cell, INF), at.z)
+		top[cell.y] = maxi(top[cell.y], cell.x)
+	var limit := func(up: float, w: int) -> float:
+		var ring := mini(int(up / PRESS_RING), top[w])
+		var least := INF
+		for near_ring in range(-2, 2):
+			for near_way in range(-1, 2):
+				least = minf(least, room.get(Vector2i(ring + near_ring, posmod(w + near_way, PRESS_WAYS)), INF))
+		return least - PRESS_CLEAR + maxf(up - top[w] * PRESS_RING, 0.0) * PRESS_EASE
+	var points: PackedVector3Array = shirt.arrays[Mesh.ARRAY_VERTEX]
+	var moves := PackedVector3Array()
+	moves.resize(points.size())
+	var most := 0.0
+	for i in points.size():
+		var at: Vector3 = place.call(points[i])
+		if absf(points[i].x) < 0.25 or at.x < from - 0.02:
+			continue
+		var w := int(at.y) % PRESS_WAYS
+		var over: float = at.z - lerpf(limit.call(at.x, w), limit.call(at.x, (w + 1) % PRESS_WAYS), fmod(at.y, 1.0))
+		if over <= 0.0:
+			continue
+		var out := Vector3(absf(points[i].x), points[i].y, points[i].z) - wrist
+		out = (out - way * at.x).normalized() * -over
+		moves[i] = Vector3(out.x * signf(points[i].x), out.y, out.z)
+		most = maxf(most, over)
+	print("  the shirt is pressed in under them by up to %.1f mm" % (most * 1000.0))
+	# The correction shapes are whole copies of the points, and have to go along.
+	var read: ImporterMesh = _read[shirt.mesh.mesh.resource_name]
+	var shapes: Array[Array] = []
+	var made := ImporterMesh.new()
+	made.set_blend_shape_mode(read.get_blend_shape_mode())
+	for s in read.get_blend_shape_count():
+		made.add_blend_shape(read.get_blend_shape_name(s))
+		shapes.append(_shifted(read.get_surface_blend_shape_arrays(shirt.surface, s), moves))
+	assert(shirt.surface == 0)
+	shirt.arrays = _shifted(shirt.arrays, moves)
+	made.add_surface(Mesh.PRIMITIVE_TRIANGLES, shirt.arrays, shapes, {}, null, "", shirt.mesh.mesh.surface_get_format(0) & CUSTOMS)
+	_read[shirt.mesh.mesh.resource_name] = made
+
+
+func _shifted(arrays: Array, moves: PackedVector3Array) -> Array:
+	var out := arrays.duplicate()
+	var points: PackedVector3Array = out[Mesh.ARRAY_VERTEX]
+	for i in points.size():
+		points[i] += moves[i]
+	out[Mesh.ARRAY_VERTEX] = points
 	return out
 
 

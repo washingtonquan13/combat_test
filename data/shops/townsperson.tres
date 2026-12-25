@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Shop" load_steps=16 format=3]
+[gd_resource type="Resource" script_class="Shop" load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://systems/shop_system/shop.gd" id="1_shop"]
 [ext_resource type="Resource" path="res://data/items/camp_supplies.tres" id="2_sup"]
@@ -15,6 +15,7 @@
 [ext_resource type="Resource" path="res://data/items/wool_trousers.tres" id="13_wool"]
 [ext_resource type="Resource" path="res://data/items/leather_boots.tres" id="14_boots"]
 [ext_resource type="Resource" path="res://data/items/leather_vambraces.tres" id="15_vamb"]
+[ext_resource type="Resource" path="res://data/items/leather_gauntlets.tres" id="16_gaunt"]
 
 [resource]
 script = ExtResource("1_shop")
@@ -34,6 +35,7 @@ ExtResource("11_coat"): 1,
 ExtResource("12_belt"): 1,
 ExtResource("13_wool"): 1,
 ExtResource("14_boots"): 1,
-ExtResource("15_vamb"): 1
+ExtResource("15_vamb"): 1,
+ExtResource("16_gaunt"): 1
 })
 gold = 150
