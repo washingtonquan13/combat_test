@@ -49,6 +49,7 @@ var upkeep_status: StatusEffect
 
 var _ground := PackedFloat32Array() # height of the ground at the mouth, per side
 var _closing := false
+var _light: MouthLight
 var _wide := 1.0 # how much of the mouth is open
 var _skip: Array[RID] = []
 var _solid: StaticBody3D
@@ -693,6 +694,11 @@ func _build_picture() -> void:
 	for part: GeometryInstance3D in shaft.get_children():
 		part.layers = _look
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or it falls in the room underneath
+	_light = MouthLight.new()
+	_light.look = _look
+	for i in SIDES:
+		_light.outline.append(_rim(TAU * i / SIDES, 0.0) + Vector3.UP * _ground[i])
+	add_child(_light)
 	get_tree().node_added.connect(_keep_out_later)
 	_show_hole(true)
 
@@ -741,6 +747,7 @@ func _widen(share: float) -> void:
 	for part: Node3D in [$Shaft, $Lip]:
 		part.scale.x = share
 		part.scale.z = share
+	_light.widen(share)
 	_show_hole(true)
 
 
@@ -859,8 +866,8 @@ static func _wear(thing: Node, what: StringName, mask: int, on := mask != 0) -> 
 		thing.remove_meta(own)
 
 
-## Lamps and decals out in the world, under the mouth: they are of the room
-## there, and don't reach into the pit. No lamp but the pit's own throws the
+## Lamps out in the world, and decals under the mouth, don't reach into the pit:
+## what light gets in is MouthLight's. No lamp but the pit's own throws the
 ## shadow of anyone in it, which would lie in that room.
 func _keep_out(kind: String) -> void:
 	for lamp: Node in _world_root().find_children("*", kind, true, false):
@@ -888,7 +895,9 @@ func _keep_out_one(lamp: VisualInstance3D) -> void:
 	if lamp is Light3D:
 		bits[1] |= lamp.shadow_caster_mask & _look
 		lamp.shadow_caster_mask &= ~_look
-	if under:
+	if lamp is Light3D and not under:
+		_light.add(lamp) # its twin does it, by the mouth
+	if under or lamp is Light3D:
 		var mask := &"light_cull_mask" if lamp is Light3D else &"cull_mask"
 		bits[0] |= lamp.get(mask) & _look
 		lamp.set(mask, lamp.get(mask) & ~_look)
