@@ -74,6 +74,10 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 - **Layers:** each pit has a render layer too (`Space.LOOKS`, render layers 3-8, matched to its physics layer). Its walls, who and what is in it, and the lights they carry are on that layer alone. Lamps outside and decals of the room below leave it out, and no lamp outside casts the shadow of anyone in it (`_keep_out`).
 - **Light from outside** (`MouthLight`): the floor over a pit is whole for the lamps too, so it would shade all of it. The four strongest lamps at the mouth, the sun counted, have a twin each on the pit's layer alone. It shines past the collar, a floor with the mouth in it that casts shadows and is never drawn. The sun's twin is a spotlight 15 m off with no falloff. Rays from the mouth to the lamp say how much of a twin's light to give (walls, cliffs); leaves have no collision and don't count.
 - **Background light** (`MouthLight._dark`): a ReflectionProbe that sees nothing, on the pit's layer alone, takes the place of the background light the more the deeper (none is left 3.5 m down), whatever makes it: flat light, the sky, SDFGI or Emberlight. Its colour is a small part of what shines in, sent back by the rock, so a pit without sun or lamps over it is black at the bottom.
+- **Light from inside** (`MouthLight.add_inside`): the two strongest lights in the pit (carried, or of a fire or other surface in it) have a twin each for the world outside: a spotlight where the lamp is, turned to the mouth and just wide enough for it, past the same collar, so its patch on a ceiling has the mouth's outline. Its shadow bias is a little under zero: it lights none of what shades it, and floor touching the collar stays dark. A wide faint light in the mouth (`_glow`) stands for what the lit walls send out. Both show only while the camera is over the floor, so none of it is seen in the room below. A character's own rig lights are left out.
+- **What hangs from the pit** (surfaces, clouds: `_dress_what_hangs_here`) is on the pit's layer too: its lights and decals leave the room below alone. Heat haze is not drawn in a pit: it bends the engine's copy of the screen, where the mouth is still floor.
+- **The depth copy:** `CutoutEffect` also writes the pit's walls into the engine's copy of the depth inside the mouth, so flames, fog and soft particles measure against them.
+- **Fog of war:** what shows through a mouth is as dark as the floor at the mouth (`sight_darken.gdshader`, `Pit.mouths_in`, up to 8).
 - **Someone in the room below** who stands behind the pit as the camera sees it is not drawn (`_leave_out`).
 - **X-ray:** the silhouettes' depth picture is told where the mouths are, up to 8, so a unit seen through a mouth is in view and one behind its rim shows as a silhouette (camera.md).
 
@@ -94,6 +98,9 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 | PIT-12 | Fire or fog in the room below may show in the shaft's picture. | OPEN, not confirmed |
 | PIT-13 | A 3 m wide pit has room for two or three people. | OPEN |
 | PIT-14 | `Space.of_point` counts anyone from 1 m under the mouth upward as over it, so one who clings under that floor, within 1 m of it, can look in. | OPEN |
+| PIT-15 | Water effects that bend what is behind them read the engine's copy of the screen, which still has the floor over the mouth. | OPEN |
+| PIT-16 | Lights of projectiles and explosions hang from the scene, not the pit: in a pit they still light the room below and get no twin. | OPEN |
+| PIT-17 | A fire in a pit leaves a barely visible grey tint on the floor in front of the near rim. Cause not found. | OPEN |
 
 ## Tests
 None in the suite yet. Local only: `reports/cutout_lab/spell.sh` casts it headless in the quarry (dodge, props, climb price, jump, save, two pits, closing), `cast.sh` films it. The probes beside them (`clicks`, `blasts`, `bodies`, `movers`, `ai_pit`, `notice`, `camera`, `pit_surfaces`) each try one side of the spaces.

@@ -49,6 +49,7 @@ enum Mode { OFF, DIABLO, NOX, FOG }
 const CELL := 0.25
 const EYE_HEIGHT := 1.5
 const MAX_MEMBERS := 8
+const MAX_MOUTHS := 8
 ## How often units are re-checked for being in sight, in seconds.
 const UNIT_CHECK := 0.1
 ## Seconds a cell takes to fade in when it comes into sight, or out when
@@ -111,6 +112,7 @@ var _hidden: Array[Unit] = []
 var _last_members := PackedVector2Array()
 ## Which of the members are down a pit: they light only its mouth.
 var _in_pit := PackedFloat32Array()
+var _mouths := PackedVector4Array() # what the darkness was last told of
 var _check_timer := 0.0
 var _baked := false
 
@@ -173,6 +175,13 @@ func _draw_floor(delta: float) -> void:
 		_sight_asked = true
 		_settle = FADE + 0.2
 	_draw_state(delta)
+	var mouths := Pit.mouths_in(get_world_3d(), get_tree(), MAX_MOUTHS)
+	if mouths != _mouths:
+		_mouths = mouths
+		_darken_material.set_shader_parameter("mouth_count", mouths.size())
+		mouths = mouths.duplicate()
+		mouths.resize(MAX_MOUTHS)
+		_darken_material.set_shader_parameter("mouths", mouths)
 
 
 # --- The grid ----------------------------------------------------------

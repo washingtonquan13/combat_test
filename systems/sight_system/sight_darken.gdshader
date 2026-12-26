@@ -41,6 +41,9 @@ uniform float floor_y = 0.0;
 // band_height 0 = no limit either way: the only floor.
 uniform float band_below = 0.5;
 uniform float band_height = 0.0;
+// Open pits: centre, radius. What shows in one is as dark as its mouth.
+uniform vec4 mouths[8];
+uniform int mouth_count = 0;
 // Above this over the floor, a surface facing up is a wall top.
 const float WALL_TOP_HEIGHT = 1.2;
 
@@ -105,6 +108,16 @@ void fragment() {
 		vec3 view_normal = normalize(textureLod(normal_texture, SCREEN_UV, 0.0).xyz * 2.0 - 1.0);
 		vec3 surface = (INV_VIEW_MATRIX * vec4(view_pos, 1.0)).xyz;
 		vec3 normal = normalize(mat3(INV_VIEW_MATRIX) * view_normal);
+		for (int i = 0; i < mouth_count; i++) {
+			vec3 eye = CAMERA_POSITION_WORLD;
+			if (surface.y < mouths[i].y && eye.y > mouths[i].y) {
+				vec3 at = mix(eye, surface, (eye.y - mouths[i].y) / (eye.y - surface.y));
+				if (distance(at.xz, mouths[i].xz) < mouths[i].w * 1.1) {
+					surface = at;
+					normal = vec3(0.0, 1.0, 0.0);
+				}
+			}
+		}
 		if (band_height > 0.0 && (surface.y < floor_y - band_below || surface.y >= floor_y + band_height)) {
 			discard;
 		}

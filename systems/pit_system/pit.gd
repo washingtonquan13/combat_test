@@ -61,6 +61,7 @@ var _tasks: Array[int] = [] # meshes being made
 const CutoutEffect := preload("cutout_effect.gd")
 
 static var _cutout: CutoutEffect
+var _wall := PackedVector3Array() # the shaft's walls as loose triangles, once made
 ## Its own physics layer, among the pits it overlaps (Space.LAYERS).
 var layer := Space.LAYERS[0]
 ## The ordinary grid keeps walkers off the mouth as off a body this big
@@ -729,8 +730,34 @@ func _add_mesh(to: Node3D, rings: Array[Callable], shader: String) -> MeshInstan
 		var tool := SurfaceTool.new()
 		tool.create_from_arrays(arrays)
 		tool.generate_normals()
-		made.set_mesh.call_deferred(tool.commit())))
+		made.set_mesh.call_deferred(tool.commit())
+		if shader == "pit_wall":
+			var faces := PackedVector3Array()
+			for at in order:
+				faces.append(arrays[Mesh.ARRAY_VERTEX][at])
+			_wall_made.call_deferred(faces)))
 	return made
+
+
+## The mouths open in a world, for shaders: centre, radius.
+static func mouths_in(world: World3D, tree: SceneTree, most: int) -> PackedVector4Array:
+	var mouths := PackedVector4Array()
+	for pit: Pit in tree.get_nodes_in_group(GROUP):
+		if pit.get_world_3d() == world and mouths.size() < most:
+			var at := pit.global_position
+			mouths.append(Vector4(at.x, at.y, at.z, RADIUS * pit._wide))
+	return mouths
+
+
+func _wall_made(faces: PackedVector3Array) -> void:
+	_wall = faces
+	if is_inside_tree() and _seen_open():
+		_show_hole(true)
+
+
+## Whether its hole is being shown now.
+func _seen_open() -> bool:
+	return _cutout != null and _cutout.holes.any(func(hole: Dictionary) -> bool: return hole.pit == get_instance_id())
 
 
 func _show_hole(on: bool) -> void:
@@ -740,7 +767,11 @@ func _show_hole(on: bool) -> void:
 		_cutout = CutoutEffect.new()
 	var holes: Array[Dictionary] = _cutout.holes.filter(func(hole: Dictionary) -> bool: return hole.pit != get_instance_id())
 	if on:
-		holes.append({points = _slab, at = global_transform * Transform3D(Basis.from_scale(Vector3(_wide, 1.0, _wide))), pit = get_instance_id()})
+		var hole := {points = _slab, at = global_transform * Transform3D(Basis.from_scale(Vector3(_wide, 1.0, _wide))), pit = get_instance_id()}
+		if not _wall.is_empty():
+			hole.wall = _wall
+			hole.radius = RADIUS
+		holes.append(hole)
 	_cutout.holes = holes
 
 
@@ -770,6 +801,8 @@ func _process(delta: float) -> void:
 	if again:
 		_looked = 0.0
 		_seen = seen
+		_light.seen = seen
+		_dress_what_hangs_here()
 		$Shaft.visible = seen
 		for lamp: Variant in _kept_out.keys():
 			if is_instance_valid(lamp):
@@ -798,12 +831,40 @@ func _draw_late(body: Node3D, on: bool) -> void:
 	for light: Light3D in body.find_children("*", "Light3D", true, false):
 		_wear(light, &"light_cull_mask", _look if on else 0)
 		_wear(light, &"shadow_caster_mask", _look if on else 0)
+		if on and light.get_meta(&"own_light_cull_mask") & 1: # not a character's own rig
+			_light.add_inside(light)
 	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
 		_wear(part, &"layers", (_look if _seen else 0) | (part.layers & UnitOutline.MASK_BIT) if on else 0, on)
 		part.transparency = 0.002 if on else 0.0
 		if on:
 			for paint in _paints(part):
 				_keeps_depth(paint)
+
+
+## Surfaces, clouds and effects made in the pit hang from it: they are drawn
+## late as they are, and light and paint nothing but what is in it.
+func _dress_what_hangs_here() -> void:
+	for child in get_children():
+		if child == _light or child == _solid or child is Ladder or child.name in [&"Shaft", &"Lip"]:
+			continue
+		for one: Node in [child] + child.find_children("*", "VisualInstance3D", true, false):
+			if one is Light3D:
+				_wear(one, &"light_cull_mask", _look)
+				_wear(one, &"shadow_caster_mask", _look)
+				_light.add_inside(one)
+			elif one is Decal:
+				_wear(one, &"cull_mask", _look)
+			elif one is GeometryInstance3D:
+				_wear(one, &"layers", _look if _seen and not _is_haze(one) else 0, true)
+
+
+## Heat haze bends the engine's copy of the screen, which is made before the
+## pit is drawn: in here it would show the floor that is over the mouth.
+static func _is_haze(part: GeometryInstance3D) -> bool:
+	var worn := _paints(part) + [part.material_override]
+	if part is GPUParticles3D and part.draw_pass_1 != null and part.draw_pass_1.get_surface_count() > 0:
+		worn.append(part.draw_pass_1.surface_get_material(0))
+	return worn.any(func(paint: Material) -> bool: return paint is ShaderMaterial and paint.shader != null and paint.shader.resource_path.ends_with("_haze.gdshader"))
 
 
 static func _paints(part: GeometryInstance3D) -> Array[Material]:

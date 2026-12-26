@@ -3,6 +3,8 @@ extends CompositorEffect
 ## 1. Mark the pixels (stencil) whose surface lies inside the slab: more of its far faces than of its near ones are behind it.
 ##    So a stone or a tuft on the ground goes with it, and what stands in front stays.
 ## 2. Set the depth of the marked pixels to infinitely far.
+## 3. Put the pit's own walls in the engine's copy of the depth, where the ground on the mouth is: what asks that copy how far
+##    off the ground behind it is (flames, fog, soft particles) then works in a pit as anywhere.
 ## What is drawn afterwards (the pit, in the transparent pass) then shows, however far under the ground.
 
 const CODE := """#version 450
@@ -10,12 +12,35 @@ layout(location = 0) in vec3 at;
 layout(push_constant, std430) uniform P { mat4 clip; } p;
 void main() { gl_Position = p.clip * vec4(at, 1.0); }
 """
+const WALL := """#version 450
+layout(location = 0) in vec3 at;
+layout(location = 0) out vec3 local;
+layout(push_constant, std430) uniform P { mat4 clip; vec4 eye; vec4 lens; } p; // eye: from the pit; lens: two of the projection's, the mouth's radius
+void main() { local = at; gl_Position = p.clip * vec4(at, 1.0); }
+"""
+const WALL_DEPTH := """#version 450
+layout(location = 0) in vec3 local;
+layout(location = 0) out float far;
+layout(set = 0, binding = 0) uniform sampler2D drawn;
+layout(push_constant, std430) uniform P { mat4 clip; vec4 eye; vec4 lens; } p;
+void main() {
+	// Where on the way here is what was drawn? On the mouth: the ground that is open there.
+	float was = p.lens.y / (texelFetch(drawn, ivec2(gl_FragCoord.xy), 0).r + p.lens.x);
+	vec3 on = p.eye.xyz + (local - p.eye.xyz) * was * gl_FragCoord.w;
+	float a = atan(on.z, on.x);
+	float wave = 1.0 + 0.05 * sin(a * 3.0 + 1.0) + 0.03 * sin(a * 7.0) + 0.015 * sin(a * 13.0 + 2.0); // Pit._wave
+	if (abs(on.y) > 0.7 || length(on.xz) > p.lens.z * wave) discard;
+	far = gl_FragCoord.z;
+}
+"""
 const MARK := "#version 450\nvoid main() {}"
 const FAR := "#version 450\nvoid main() { gl_FragDepth = 0.0; }"
 
-var holes: Array[Dictionary] = [] # {points: PackedVector3Array of the slab's triangles, all wound one way, at: Transform3D}
+var holes: Array[Dictionary] = [] # {points: PackedVector3Array of the slab's triangles, all wound one way, wall: the same of the pit's walls once they are made, radius of its mouth, at: Transform3D, pit: its id}
 var _rd: RenderingDevice
-var _shader: Array[RID] = [RID(), RID()]
+var _shader: Array[RID] = [RID(), RID(), RID()] # by step
+var _kept := {} # pit id -> {points or wall: [vertex buffer, vertex array]}
+var _sampler: RID
 var _pipe := {}
 var _format := 0
 
@@ -27,10 +52,11 @@ func _init() -> void:
 
 func _build() -> void:
 	_rd = RenderingServer.get_rendering_device()
-	for i in 2:
+	_sampler = _rd.sampler_create(RDSamplerState.new())
+	for i in 3:
 		var source := RDShaderSource.new()
-		source.source_vertex = CODE
-		source.source_fragment = [MARK, FAR][i]
+		source.source_vertex = WALL if i == 2 else CODE
+		source.source_fragment = [MARK, FAR, WALL_DEPTH][i]
 		var spirv := _rd.shader_compile_spirv_from_source(source)
 		if spirv.compile_error_vertex + spirv.compile_error_fragment != "":
 			push_error(spirv.compile_error_vertex + spirv.compile_error_fragment)
@@ -48,6 +74,11 @@ func _pipeline(step: int, screen: int) -> RID:
 		var samples := RDPipelineMultisampleState.new()
 		samples.sample_count = _rd.framebuffer_format_get_texture_samples(screen)
 		var depth := RDPipelineDepthStencilState.new()
+		if step == 2:
+			var blend := RDPipelineColorBlendState.new()
+			blend.attachments = [RDPipelineColorBlendStateAttachment.new()]
+			_pipe[key] = _rd.render_pipeline_create(_shader[step], screen, _format, RenderingDevice.RENDER_PRIMITIVE_TRIANGLES, raster, samples, depth, blend)
+			return _pipe[key]
 		depth.enable_depth_test = true
 		depth.enable_stencil = true
 		depth.depth_compare_operator = RenderingDevice.COMPARE_OP_GREATER_OR_EQUAL if step == 0 else RenderingDevice.COMPARE_OP_ALWAYS
@@ -65,7 +96,55 @@ func _pipeline(step: int, screen: int) -> RID:
 	return _pipe[key]
 
 
+## The triangles on the graphics card, kept for as long as the pit is there.
+func _array(hole: Dictionary, what: String) -> RID:
+	var mine: Dictionary = _kept.get_or_add(hole.pit, {})
+	if not mine.has(what):
+		var bytes: PackedByteArray = (hole[what] as PackedVector3Array).to_byte_array()
+		var buffer := _rd.vertex_buffer_create(bytes.size(), bytes)
+		mine[what] = [buffer, _rd.vertex_array_create(hole[what].size(), _format, [buffer])]
+	return mine[what][1]
+
+
+## Lets go of what belonged to pits that are gone.
+func _let_go() -> void:
+	for pit: int in _kept.keys():
+		if not holes.any(func(hole: Dictionary) -> bool: return hole.pit == pit):
+			for pair: Array in _kept[pit].values():
+				_rd.free_rid(pair[0]) # and the array with it
+			_kept.erase(pit)
+
+
+func _put_wall(hole: Dictionary, buffers: RenderSceneBuffersRD, scene: RenderSceneData, clip: Projection) -> void:
+	var frame := FramebufferCacheRD.get_cache_multipass([buffers.get_texture_slice(&"render_buffers", &"back_depth", 0, 0, 1, 1)], [], 1)
+	var pipeline := _pipeline(2, _rd.framebuffer_get_format(frame))
+	var drawn := RDUniform.new()
+	drawn.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	drawn.binding = 0
+	drawn.add_id(_sampler)
+	drawn.add_id(buffers.get_depth_layer(0, false))
+	var push := _columns(clip * Projection(hole.at))
+	var eye: Vector3 = hole.at.affine_inverse() * scene.get_cam_transform().origin
+	var lens := scene.get_cam_projection()
+	push.append_array([eye.x, eye.y, eye.z, 0.0, lens.z.z, lens.w.z, hole.radius, 0.0])
+	var list := _rd.draw_list_begin(frame, RenderingDevice.DRAW_DEFAULT_ALL)
+	_rd.draw_list_bind_render_pipeline(list, pipeline)
+	_rd.draw_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_shader[2], 0, [drawn]), 0)
+	_rd.draw_list_set_push_constant(list, push.to_byte_array(), 96)
+	_rd.draw_list_bind_vertex_array(list, _array(hole, "wall"))
+	_rd.draw_list_draw(list, false, 1)
+	_rd.draw_list_end()
+
+
+static func _columns(m: Projection) -> PackedFloat32Array:
+	var all := PackedFloat32Array()
+	for c in 4:
+		all.append_array([m[c].x, m[c].y, m[c].z, m[c].w])
+	return all
+
+
 func _render_callback(_type: int, data: RenderData) -> void:
+	_let_go()
 	if holes.is_empty():
 		return
 	var buffers: RenderSceneBuffersRD = data.get_render_scene_buffers()
@@ -80,18 +159,14 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	if open.is_empty():
 		return
 	for hole in open:
-		if not hole.has("array"):
-			var bytes: PackedByteArray = (hole.points as PackedVector3Array).to_byte_array()
-			hole.array = _rd.vertex_array_create(hole.points.size(), _format, [_rd.vertex_buffer_create(bytes.size(), bytes)])
+		if hole.has("wall") and buffers.has_texture(&"render_buffers", &"back_depth"):
+			_put_wall(hole, buffers, scene, clip)
 	for step in 2:
 		var list := _rd.draw_list_begin(frame, RenderingDevice.DRAW_DEFAULT_ALL)
 		_rd.draw_list_bind_render_pipeline(list, _pipeline(step, screen))
 		for hole in open:
-			var m := clip * Projection(hole.at)
-			var push := PackedFloat32Array()
-			for c in 4:
-				push.append_array([m[c].x, m[c].y, m[c].z, m[c].w])
+			var push := _columns(clip * Projection(hole.at))
 			_rd.draw_list_set_push_constant(list, push.to_byte_array(), 64)
-			_rd.draw_list_bind_vertex_array(list, hole.array)
+			_rd.draw_list_bind_vertex_array(list, _array(hole, "points"))
 			_rd.draw_list_draw(list, false, 1)
 		_rd.draw_list_end()

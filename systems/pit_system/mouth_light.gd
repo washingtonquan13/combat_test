@@ -1,6 +1,8 @@
 class_name MouthLight
 extends Node3D
-## The light that falls into a pit from outside. The floor over a pit is not
+## The light that goes in and out of a pit by its mouth.
+##
+## IN. The floor over a pit is not
 ## cut, so for the lamps out there it is whole and keeps their light out. So
 ## those don't light what is in the pit at all. The strongest of them have a
 ## twin each that lights nothing else, and whose light comes past a floor with
@@ -10,8 +12,12 @@ extends Node3D
 ## sharpness of the first one's shadows. What stands between a lamp and the
 ## mouth (a wall, a cliff) casts no shadow for a twin: rays to the mouth say
 ## how much of its light gets there.
+##
+## OUT. The strongest lights in the pit (a fire, a lamp someone carries) have a
+## twin each that lights all but what is in pits, past the same collar.
 
 const MOST := 4
+const MOST_OUT := 2
 const COLLAR := 40.0
 const SUN_AWAY := 15.0
 const LOOKS_AGAIN := 0.25
@@ -21,15 +27,20 @@ const GLOW_FROM := 2.0
 const FADES_IN := 5.5
 ## Of the light that shines in, how much comes back off the rock.
 const BOUNCED := 0.03
+## And of a light in the pit, what its walls send out by the mouth.
+const GLOWS := 0.35
 
 var look: int # the pit's render layer
+var seen := true # the camera is over the floor
 var outline: PackedVector3Array # the mouth's edge, from the pit
 var _lamps := {} # Light3D out there -> how much of its light gets to the mouth
 var _twins := {} # Light3D -> its twin
 var _shares := {} # Light3D -> the share its twin shows now, on its way to that
+var _inside := {} # Light3D in the pit -> its twin for the world out there, or null
 var _since := LOOKS_AGAIN
 var _collar := MeshInstance3D.new()
 var _dark := ReflectionProbe.new()
+var _glow := SpotLight3D.new()
 
 
 func _ready() -> void:
@@ -62,6 +73,19 @@ func _ready() -> void:
 	_dark.size = Vector3(20.0, 40.0, 20.0)
 	_dark.position.y = GLOW_FROM - 20.0
 	add_child(_dark, false, INTERNAL_MODE_BACK)
+	# The walls round a fire shine too, softly and to all sides: a wide light
+	# in the mouth, that needs no shadow, for the floor beside it faces away.
+	_glow.light_cull_mask = 0xFFFFF & ~Space.ALL_LOOKS
+	_glow.spot_angle = 85.0
+	_glow.spot_angle_attenuation = 0.6
+	_glow.spot_range = 7.0
+	_glow.light_specular = 0.0
+	_glow.light_volumetric_fog_energy = 0.0
+	_glow.light_bake_mode = Light3D.BAKE_DISABLED
+	_glow.rotation.x = PI / 2.0 # upward
+	_glow.position.y = -0.15
+	_glow.hide()
+	add_child(_glow, false, INTERNAL_MODE_BACK)
 
 
 ## How far open the mouth is.
@@ -75,11 +99,29 @@ func add(lamp: Light3D) -> void:
 		_since = LOOKS_AGAIN
 
 
+## A light in the pit, which itself shines on nothing out of it.
+func add_inside(lamp: Light3D) -> void:
+	if not _inside.has(lamp) and not lamp is DirectionalLight3D and not lamp.light_negative:
+		_inside[lamp] = null
+		_since = LOOKS_AGAIN
+
+
 func _process(delta: float) -> void:
 	_since += delta
 	if _since >= LOOKS_AGAIN:
 		_since = 0.0
 		_choose()
+		_choose_out()
+	var glow := Color.BLACK
+	for lamp: Variant in _inside:
+		if _inside[lamp] != null and is_instance_valid(lamp):
+			_shine_out(lamp, _inside[lamp])
+			var deep := maxf(global_position.y - lamp.global_position.y, 0.0)
+			glow += lamp.light_color.srgb_to_linear() * lamp.light_energy * GLOWS / (1.0 + deep * 0.5) * _collar.scale.x
+	_glow.visible = seen and glow.get_luminance() > 0.001
+	if _glow.visible: # the rock keeps more of the blue
+		_glow.light_color = Color(1.0, 0.85 * glow.g / glow.r, 0.7 * glow.b / glow.r).linear_to_srgb() if glow.r > maxf(glow.g, glow.b) else glow.linear_to_srgb()
+		_glow.light_energy = maxf(glow.r, maxf(glow.g, glow.b))
 	var back := Color.BLACK
 	for lamp: Variant in _twins.keys():
 		var share: float = _lamps.get(lamp, 0.0) if is_instance_valid(lamp) else 0.0
@@ -138,6 +180,65 @@ func _power(lamp: Light3D) -> float:
 	if lamp is SpotLight3D and way.angle_to(-lamp.global_basis.z) > deg_to_rad(lamp.spot_angle) + atan(1.8 / near):
 		return 0.0
 	return strength * pow(1.0 - pow(near / far, 4.0), 2.0) * pow(near, -fade)
+
+
+## The strongest lights in the pit have a twin out there.
+func _choose_out() -> void:
+	var strong: Array = []
+	for lamp: Variant in _inside.keys():
+		var gone: bool = not is_instance_valid(lamp) or not lamp.is_inside_tree() or not lamp.light_cull_mask & look
+		var power: float = 0.0 if gone or not lamp.is_visible_in_tree() else lamp.light_energy * lamp.light_color.get_luminance() / maxf(lamp.global_position.distance_to(global_position), 1.0)
+		if power > 0.0:
+			strong.append([power, lamp])
+		elif _inside[lamp] != null:
+			_inside[lamp].queue_free()
+			_inside[lamp] = null
+		if gone:
+			_inside.erase(lamp)
+	strong.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for i in strong.size():
+		var lamp: Light3D = strong[i][1]
+		if i >= MOST_OUT:
+			if _inside[lamp] != null:
+				_inside[lamp].queue_free()
+				_inside[lamp] = null
+		elif _inside[lamp] == null:
+			var twin := SpotLight3D.new()
+			twin.spot_range = lamp.omni_range if lamp is OmniLight3D else lamp.spot_range
+			twin.spot_attenuation = lamp.omni_attenuation if lamp is OmniLight3D else lamp.spot_attenuation
+			twin.spot_angle_attenuation = 0.01 # as bright to the edge, which is the mouth's
+			twin.light_specular = lamp.light_specular
+			twin.light_size = lamp.light_size
+			twin.shadow_blur = lamp.shadow_blur
+			twin.shadow_enabled = true
+			twin.light_cull_mask = 0xFFFFF & ~Space.ALL_LOOKS
+			twin.shadow_caster_mask = look # the collar, and whoever is in its way in the pit
+			# It lights neither, so they need no room for their own shadow: the
+			# other way round, or it leaks onto the floor, which touches the collar.
+			twin.shadow_bias = -0.05 # from -0.6 on it swallows the light itself
+			twin.shadow_normal_bias = 0.0
+			twin.light_bake_mode = Light3D.BAKE_DISABLED
+			add_child(twin, false, INTERNAL_MODE_BACK)
+			_inside[lamp] = twin
+
+
+## Stands the twin where the lamp is, turned to the mouth and just wide enough
+## for it. It would shine on the room below too, where that is between the two;
+## but one behind the mouth is not drawn (Pit._is_behind), and from under the
+## floor there is no mouth.
+func _shine_out(lamp: Light3D, twin: SpotLight3D) -> void:
+	twin.light_color = lamp.light_color
+	twin.light_energy = lamp.light_energy
+	twin.visible = seen and lamp.is_visible_in_tree()
+	var from := lamp.global_position
+	var up := global_position - from
+	if up.length() < 0.05:
+		up = Vector3.UP
+	twin.look_at_from_position(from, from + up, Vector3.FORWARD if absf(up.normalized().y) > 0.9 else Vector3.UP)
+	var wide := 0.0
+	for i in 8:
+		wide = maxf(wide, up.angle_to(global_position + outline[i * outline.size() / 8] * _collar.scale - from))
+	twin.spot_angle = clampf(rad_to_deg(wide) + 3.0, 5.0, 80.0)
 
 
 ## The share of the mouth a lamp has a clear way to.

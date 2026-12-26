@@ -181,11 +181,7 @@ func _sync_depth_camera() -> void:
 ## The level is still drawn whole where a pit is open, so the capture is told
 ## where: a unit seen through the mouth is in view, one behind its rim hidden.
 func _tell_mouths() -> void:
-	var mouths := PackedVector4Array()
-	for pit: Pit in get_tree().get_nodes_in_group(Pit.GROUP):
-		if pit.get_world_3d() == _camera.get_world_3d() and mouths.size() < MAX_MOUTHS:
-			var at := pit.global_position
-			mouths.append(Vector4(at.x, at.y, at.z, Pit.RADIUS * pit._wide))
+	var mouths := Pit.mouths_in(_camera.get_world_3d(), get_tree(), MAX_MOUTHS)
 	if mouths == _mouths:
 		return
 	_mouths = mouths
