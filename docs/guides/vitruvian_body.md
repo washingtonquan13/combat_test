@@ -1,0 +1,63 @@
+# The Vitruvian body, and what we changed
+
+Part of [Making characters](README.md). Paths are from `reports/body_lab/` unless they start with `tools/`.
+
+**Source:** the bare mesh of [CharMorph-Vitruvian](https://github.com/Upliner/CharMorph-Vitruvian) (CC0), kept in `vitruvian_src/`. We took its skin mesh, its named body shapes and its face shapes, and built the rest on top. The source files are never edited.
+
+**Two bases.** `tools/body_lab/base/make_humans.py` writes `humans/male.npz` (1.80 m) and `humans/female.npz` (1.68 m): the same points and faces, neutral, soles on the floor.
+
+**Axes.** Build files: metres, z up, front = -y. Model files (`.glb`): y up, front = +z, the person's left = +x.
+
+**Skin pictures** (tiles): 0 head, 1 torso, 2 arms and hands, 3 legs and feet, 7 mouth, 8 eyelids.
+
+## What we changed
+
+| Change | Why | Where |
+|---|---|---|
+| Our own skeleton, on Godot's humanoid names | The game's clips and equipment fit everyone | `tools/body_lab/rig/make_rig.py`, `skin.py` |
+| Correction shapes for shoulders and hips | Bones alone pinch a raised arm or thigh | `tools/body_lab/rig/fixes.py`, `flesh.py` |
+| Body shape sliders | The library has no bust or seat control that did what we needed | `bodyshape/shape.py` |
+| Longer arms, elbow joint moved | Arms were 38% of height, a real person's are 42 to 44%; the elbow bent 3 to 4 cm too high | `bodyshape/limbs.py` |
+| Trunk stood upright at rest | The sculpt leans back 3.3 degrees (men) and 2.6 (women), and every clip inherited it | `UPRIGHT` in `tools/body_lab/godot/make_glb.py` |
+| Men's heads 6% smaller | The scans came out 3 to 6% larger than real heads (ANSUR II survey); the women's were right | `bodyshape/head_size.py` |
+| Neckline shares its points | Thin gaps showed between head and body | `bodyshape/neckline.py`, `heads/scripts/subd.py` |
+| Finer skin on head, torso and arms | Smooth outlines close up | `heads/scripts/subd.py` |
+| Body skin eased to the face's colour | The face comes from a scan, the body from the library | `man_tone.py`, `tone_woman.py` |
+
+### Shape sliders
+`python -I bodyshape/shape.py female|male SETTINGS.json OUT.npz`
+
+- **Library sliders** (about -1 to 1) are Vitruvian's own shapes: `waist`, `hips`, `ribs`, `shoulders`, `muscle`, `heavy`, `lean`, `glutes`, `thighs`, `biceps` and so on (`LIB` in the script).
+- **Our sliders** are centimetres and have limits (`LIMIT`): `seat_depth`, `seat_height`, `under_seat`, `back_thigh`, `outer_thigh`, `lower_back`, `belly`, `bust`, `upper_arm`, `forearm`.
+- An unknown slider or a value past its limit stops the script.
+- Head, neck and feet never move. Hands only go along with the arm.
+- Shapes that move joints are left out, apart from arm length, which moves skin and joints together.
+
+Settings in use: `bodyshape/settings/{f,m}_{slim,regular,athletic}.json`. `bodyshape/three.py` found their numbers from real tape measurements.
+
+`bash bodyshape/trial.sh NAME SETTINGS.json`, from the project root (`SEX=male` for a man), makes the body and cuts shirt, trousers and boots to it. A person can then use the shape by name.
+
+### Joint corrections
+`fixes.py` poses the limb in a set of directions, lets the flesh settle round the bones, and keeps the difference as a shape. In between, the shapes mix by how near the limb points to each direction; at rest they add nothing. They belong to one body shape: after a change of shape they are worked out again.
+
+### The neckline
+Head and body are one mesh until they are saved as two files. **Whatever is done to one side of that line must be done to the other**, or they are no longer the same line.
+
+- The head's skin was made finer with the torso attached, then joined to the body that had not been made finer. The head had up to twice the points there, and gaps showed between.
+- `subd.py` no longer adds points where two skin pictures meet. New heads need nothing more.
+- For heads made before 2026-12-25, `neckline.py` gives the body the head's own points. It runs at the end of the shared build and leaves the head alone, so its hair and expressions stay as they were.
+- Joint corrections fade out within 45 mm of the line, because the head file has none.
+- Check: `python harpy_body/neck_all.py cast/ID/build/model.glb` must report 0 points without a partner.
+
+### Head size
+`head_size.py STAGE 0.94` scales about the head joint and fades out over 6 cm of neck. Eyes, teeth, brows, face shapes and hair scale too. It runs late in the build, so hair made on an already smaller head must not be scaled again; `shape_person.sh` handles the `_v2` hairstyles. Look at the hair after every rebuild of a man.
+
+## Lessons
+- **Posture is fixed at its source**, in the skeleton's rest or in the clip, never by a correction while the game runs.
+- **Clips are finished on this skeleton**, with every bone used, hands included. Mixamo's hands are stiff.
+- **Do not rest the collarbones "as made".** It was tried and the shoulders drooped.
+- **Measure the baked `body.scn`**, not only the working file. An old picture in a hair folder once kept overriding newer work.
+
+## Open
+- Head size should become a slider applied first, before face shapes, hair and collars. Parked.
+- The men show two short dark slits at the front of the shirt collar, where skin under the shirt is left out too close to its edge.
