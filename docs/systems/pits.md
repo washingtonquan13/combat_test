@@ -73,6 +73,7 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 - **The mouth:** `CutoutEffect`, a CompositorEffect before the transparent pass, resets the depth of whatever lies within 0.3 m of the ground inside the mouth (stones and tufts go too), so what is drawn later shows: the shaft and what is in it (`_draw_late`: transparency 0.002, and their shaders swapped behind the material's RID for copies that write depth; `Pit.prepare` makes those during the cast). An unseen shell hides the shaft from every side but the mouth. From below the floor the ceiling is whole.
 - **Layers:** each pit has a render layer too (`Space.LOOKS`, render layers 3-8, matched to its physics layer). Its walls, who and what is in it, and the lights they carry are on that layer alone. Lamps outside and decals of the room below leave it out, and no lamp outside casts the shadow of anyone in it (`_keep_out`).
 - **Light from outside** (`MouthLight`): the floor over a pit is whole for the lamps too, so it would shade all of it. The four strongest lamps at the mouth, the sun counted, have a twin each on the pit's layer alone. It shines past the collar, a floor with the mouth in it that casts shadows and is never drawn. The sun's twin is a spotlight 15 m off with no falloff. Rays from the mouth to the lamp say how much of a twin's light to give (walls, cliffs); leaves have no collision and don't count.
+- **Background light** (`MouthLight._dark`): a ReflectionProbe that sees nothing, on the pit's layer alone, takes the place of the background light the more the deeper (none is left 3.5 m down), whatever makes it: flat light, the sky, SDFGI or Emberlight. Its colour is a small part of what shines in, sent back by the rock, so a pit without sun or lamps over it is black at the bottom.
 - **Someone in the room below** who stands behind the pit as the camera sees it is not drawn (`_leave_out`).
 - **X-ray:** the silhouettes' depth picture is told where the mouths are, up to 8, so a unit seen through a mouth is in view and one behind its rim shows as a silhouette (camera.md).
 
@@ -83,12 +84,12 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 | PIT-2 | Opening rebuilt the whole ground tile in one frame. | FIXED: the ground is not touched |
 | PIT-3 | Surfaces and items on the mouth stayed in the air. | FIXED: items fall in, surfaces go |
 | PIT-4 | Not in a save: who was in it comes back on the ground above (`Pit.out_of`) and the spell is over. Pits close on load. | BY DESIGN |
-| PIT-5 | Emberlight is untried with pits. It also swaps material shaders, and its map knows no spaces. | OPEN |
+| PIT-5 | Emberlight was untried with pits: it hid the hole and lost those who fell in. | FIXED: `ember_world.gd` runs the camera's own passes after its own, its shader copies write depth (so `_keeps_depth` leaves them be), and it leaves out what is in a pit |
 | PIT-6 | Two pits in one floor cannot touch: the second is refused. The user wants a rule for it later. | LATER |
 | PIT-7 | The gap uses the compositor of the current camera; a camera's own compositor replaces the area's. | OPEN |
 | PIT-8 | The AI never casts Create Pit. It fights into, out of and round pits (ai.md). | OPEN |
 | PIT-9 | From the normal camera the near rim hides whoever stands at the bottom of a 4 m pit. Their x-ray silhouette shows. | OPEN |
-| PIT-10 | The shade of leaves and other things without collision does not reach into a pit, so its sunlit wall is too bright beside a bush. Background light is still the same at every depth. | OPEN |
+| PIT-10 | The shade of leaves and other things without collision does not reach into a pit, so its sunlit wall is too bright beside a bush. | OPEN |
 | PIT-11 | A big crate thrown up out of a 4 m pit can fall back in though the preview says the way is clear. | OPEN |
 | PIT-12 | Fire or fog in the room below may show in the shaft's picture. | OPEN, not confirmed |
 | PIT-13 | A 3 m wide pit has room for two or three people. | OPEN |

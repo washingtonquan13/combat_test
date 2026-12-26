@@ -46,7 +46,7 @@ Off: no node, no passes, no changed shader. On: starts a few frames after an are
 | EMB-4 | With the whole machine out of memory the engine can still go down while it starts. | `_room_on_the_card` | NEW |
 | EMB-5 | Once the game went down while Emberlight was switched off and on again at once, with another program drawing on the same card. Fourteen repeats did not bring it back; cause unknown, short memory suspected. | — | NOT REPRODUCED |
 | EMB-6 | When there is too little video memory it stays off although the setting says Low or High; only the console says so. | `_give_up` | NEW |
-| EMB-7 | Untried with pits: both swap material shaders, and the map knows no spaces, so a pit and the room at the same place would share light (pits.md PIT-5). | `_take`, `_place_geometry` | OPEN |
+| EMB-7 | Untried with pits. | `_hang_on`, `_changed`, `_in_a_pit` | FIXED: the camera's own passes run after these, the shader copies write depth, and what is in a pit is neither in the map nor among the moving things. A pit's bounced light is the light at its mouth, fading with depth (pits.md) |
 
 ## Tests
 None of its own; every_script_parses covers the scripts. It needs a graphics card, so headless runs never make it.

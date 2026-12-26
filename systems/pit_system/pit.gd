@@ -675,7 +675,9 @@ func _build_picture() -> void:
 		wall.append(func(a: float, _i: int) -> Vector3: return _rim(a, 0.0) * share + Vector3.DOWN * depth)
 	# Before the bodies in it: what is drawn late goes by distance, and the
 	# shaft's is measured to its mouth.
-	_add_mesh(shaft, wall, "pit_wall").material_override.render_priority = -9
+	var rock := _add_mesh(shaft, wall, "pit_wall")
+	rock.material_override.render_priority = -9
+	rock.transparency = 0.002
 	var lip: Array[Callable] = []
 	for ring: Array in [[0.3, -0.05], [0.18, 0.03], [0.08, 0.08], [0.0, 0.07], [0.0, -0.1]]:
 		lip.append(func(a: float, i: int) -> Vector3:
@@ -703,6 +705,7 @@ func _build_picture() -> void:
 	_show_hole(true)
 
 
+const EmberWorld := preload("res://systems/light_system/ember_world.gd")
 const PAINTS := {
 	pit_wall = preload("pit_wall.gdshader"),
 	pit_lip = preload("pit_lip.gdshader"),
@@ -929,6 +932,8 @@ static func _late_shader(shader: Shader) -> Shader:
 
 
 static func _keeps_depth(paint: Material) -> void:
+	if EmberWorld.has_taken(paint):
+		return # its copies of the shaders do already
 	if paint is BaseMaterial3D:
 		if paint.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
 			paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS

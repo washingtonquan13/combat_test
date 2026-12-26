@@ -15,6 +15,12 @@ const MOST := 4
 const COLLAR := 40.0
 const SUN_AWAY := 15.0
 const LOOKS_AGAIN := 0.25
+## Background light comes in by the mouth alone: all of it GLOW_FROM over the
+## mouth, none that much under it and FADES_IN further down.
+const GLOW_FROM := 2.0
+const FADES_IN := 5.5
+## Of the light that shines in, how much comes back off the rock.
+const BOUNCED := 0.03
 
 var look: int # the pit's render layer
 var outline: PackedVector3Array # the mouth's edge, from the pit
@@ -23,6 +29,7 @@ var _twins := {} # Light3D -> its twin
 var _shares := {} # Light3D -> the share its twin shows now, on its way to that
 var _since := LOOKS_AGAIN
 var _collar := MeshInstance3D.new()
+var _dark := ReflectionProbe.new()
 
 
 func _ready() -> void:
@@ -43,6 +50,18 @@ func _ready() -> void:
 	both.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_collar.material_override = both
 	add_child(_collar, false, INTERNAL_MODE_BACK)
+	# A reflection probe that sees nothing takes the place of the background
+	# light, whatever makes that (flat, the sky, SDFGI, Emberlight), the more
+	# the deeper: its edge is that soft. Its sides are too far off to matter.
+	_dark.reflection_mask = look
+	_dark.cull_mask = 0
+	_dark.interior = true
+	_dark.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	_dark.ambient_color = Color.BLACK
+	_dark.blend_distance = FADES_IN
+	_dark.size = Vector3(20.0, 40.0, 20.0)
+	_dark.position.y = GLOW_FROM - 20.0
+	add_child(_dark, false, INTERNAL_MODE_BACK)
 
 
 ## How far open the mouth is.
@@ -61,15 +80,23 @@ func _process(delta: float) -> void:
 	if _since >= LOOKS_AGAIN:
 		_since = 0.0
 		_choose()
+	var back := Color.BLACK
 	for lamp: Variant in _twins.keys():
 		var share: float = _lamps.get(lamp, 0.0) if is_instance_valid(lamp) else 0.0
 		_shares[lamp] = move_toward(_shares[lamp], share, delta * 4.0)
 		if is_instance_valid(lamp) and (_shares[lamp] > 0.0 or share > 0.0):
 			_follow(lamp, _twins[lamp], _shares[lamp])
+			back += lamp.light_color.srgb_to_linear() * _power(lamp) * _shares[lamp] * BOUNCED
 		else:
 			_twins[lamp].queue_free()
 			_twins.erase(lamp)
 			_shares.erase(lamp)
+	_shine_back(back)
+
+
+## The rock's own brownish grey is in what comes back.
+func _shine_back(light: Color) -> void:
+	_dark.ambient_color = Color(light.r, light.g * 0.9, light.b * 0.8).linear_to_srgb()
 
 
 ## Which lamps have a twin: the strongest at the mouth.

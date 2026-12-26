@@ -45,13 +45,14 @@ var left_out: Dictionary = {}
 var _core: RefCounted = null
 var _map: Object = null
 var _compositor: Compositor = null
+var _own: Array[CompositorEffect] = []
 var _camera: Camera3D = null
 var _world: Node = null
 var _sky := RID()
 ## Bumped by every attach and detach, so one that waits notices it is late.
 var _turn: int = 0
 ## Material RID -> the shader RID it had.
-var _swapped: Dictionary = {}
+static var _swapped: Dictionary = {}
 ## Our shaders by the original's RID, and the originals of standard materials
 ## by the settings that decide their code.
 var _shaders: Dictionary = {}
@@ -131,7 +132,8 @@ func _attach(world: Node) -> void:
 	_compositor = Compositor.new()
 	# Kept before anything see-through: SightMask's darkness is one, and must
 	# not be taken for a dark wall.
-	_compositor.compositor_effects = effect.pair(_core, true)
+	_own = effect.pair(_core, true)
+	_compositor.compositor_effects = _own
 	_hang_on(world.get_viewport().get_camera_3d())
 	get_tree().node_added.connect(_on_node_added)
 	for node in world.find_children("*", "GeometryInstance3D", true, false):
@@ -227,6 +229,14 @@ func _process(delta: float) -> void:
 ## The passes run for the camera on screen, whichever that is (a cutscene has
 ## its own), and for no other view of this world.
 func _hang_on(camera: Camera3D) -> void:
+	# The camera's own passes (the mouths of pits) run after ours.
+	var all := _own.duplicate()
+	if camera and camera.compositor:
+		all.append_array(camera.compositor.compositor_effects)
+	if _compositor and _compositor.compositor_effects != all:
+		_compositor.compositor_effects = all
+		if camera:
+			RenderingServer.camera_set_compositor(camera.get_camera_rid(), _compositor.get_rid())
 	if camera == _camera:
 		return
 	if is_instance_valid(_camera):
@@ -310,6 +320,12 @@ func _feed_pieces(delta: float, moving: Array, shapes: Array) -> void:
 			continue
 		var at: Transform3D = piece.node.global_transform
 		if at != piece.at:
+			if _in_a_pit(piece.node):
+				if piece.id >= 0:
+					_map.remove_static(piece.id)
+					piece.id = -1
+				piece.at = Transform3D() # taken up anew once out
+				continue
 			piece.at = at
 			piece.still = 0.0
 			if piece.id >= 0:
@@ -334,7 +350,7 @@ func _place_geometry() -> void:
 	_limb = _map.add_mesh(limb[0], limb[1])
 	var known: Dictionary = {}
 	for node: MeshInstance3D in _world.find_children("*", "MeshInstance3D", true, false):
-		if node.mesh == null or not node.is_visible_in_tree() or _belongs_to_a_unit(node):
+		if node.mesh == null or not node.is_visible_in_tree() or _belongs_to_a_unit(node) or _in_a_pit(node):
 			continue
 		for s in node.mesh.get_surface_count():
 			var material := node.get_active_material(s)
@@ -352,6 +368,16 @@ func _place_geometry() -> void:
 					known[key] = _map.add_mesh(points, index)
 			if known[key] >= 0:
 				_pieces.append({"node": node, "mesh": known[key], "box": node.mesh.get_aabb(), "color": _colour_of(material), "at": node.global_transform, "id": -1, "still": 0.0})
+
+
+## What is in a pit is not in the room, though it may be at the same place
+## (Space). Its light comes in by the mouth (MouthLight).
+func _in_a_pit(node: Node) -> bool:
+	while node and node != _world:
+		if node is Pit or Space.of(node) != Space.WORLD:
+			return true
+		node = node.get_parent()
+	return false
 
 
 func _belongs_to_a_unit(node: Node) -> bool:
@@ -475,7 +501,7 @@ var _people: Dictionary = {}
 func _feed_people(moving: Array, shapes: Array) -> void:
 	var near: Array = []
 	for unit: Node3D in get_tree().get_nodes_in_group(&"units"):
-		if unit.is_visible_in_tree() and unit.get_viewport() == _world.get_viewport():
+		if unit.is_visible_in_tree() and unit.get_viewport() == _world.get_viewport() and Space.of(unit) == Space.WORLD:
 			near.append([unit.global_position.distance_squared_to(_core.map_center), unit])
 	if near.size() > MAX_PEOPLE:
 		near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -622,6 +648,11 @@ func _take(material: Material, turn: int) -> void:
 		RenderingServer.material_set_param(rid, &"ember_mirror_on", 1.0)
 
 
+## Whether that material wears one of our shaders now.
+static func has_taken(material: Material) -> bool:
+	return _swapped.has(material.get_rid())
+
+
 func _name_of(material: Material) -> String:
 	if material is ShaderMaterial and material.shader:
 		return material.shader.resource_path
@@ -706,6 +737,10 @@ func _changed(code: String) -> Variant:
 		var body := code.substr(start.get_end(), i - 1 - start.get_end())
 		body = RegEx.create_from_string("\\breturn\\s*;").sub(body, "{ %s return; }" % CALL, true)
 		code = code.substr(0, start.get_start()) + include + start.get_string() + body + "\n" + CALL + "\n" + code.substr(i - 1)
+	# For a body in a pit, drawn late (Pit._draw_late); early it changes nothing.
+	if not code.contains("depth_draw_always") and not code.contains("depth_draw_never"):
+		code = code.replace("depth_draw_opaque", "depth_draw_always") if code.contains("depth_draw_opaque") \
+			else code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;")
 	var shader := Shader.new()
 	shader.code = code
 	if not RenderingServer.get_shader_parameter_list(shader.get_rid()).any(func(p: Dictionary) -> bool: return p.name == "ember_light"):
