@@ -1,9 +1,9 @@
 extends AiTestCase
-## Glowing eyes: steady in peace, flaring in a fight but never a strobe, and
-## out when their owner is down, dead or a corpse. A body's glow is its own.
+## Glowing eyes: steady in peace, swelling and fading in a fight without a
+## jump, and out when their owner is down, dead or a corpse. A body's glow is its own.
 
 const Glow := preload("res://systems/unit_system/eye_glow.gd")
-const LOOK := {"calm": 1.0, "fight": 3.0, "flare": 9.0}
+const LOOK := {"calm": 1.5, "weak": 1.0, "strong": 9.0}
 
 
 func wants_world() -> bool:
@@ -22,31 +22,32 @@ func run() -> void:
 
 	var fight: Encounter = CombatManager.start_combat([foe, hero] as Array[Unit])
 	check("the fight runs", foe.in_combat())
-	var flashes: Array[float] = []
-	var was := LOOK.fight as float
-	var lowest := INF
+	var swells := 0
+	var jump := 0.0
+	var low := INF
+	var high := 0.0
+	var was := _level(glow)
 	for i in 60 * 30:
 		glow.advance(1.0 / 60.0)
 		var now := _level(glow)
-		if now > LOOK.fight and was <= LOOK.fight:
-			flashes.append(i / 60.0)
-		lowest = minf(lowest, now)
+		if now > 4.0 and was <= 4.0:
+			swells += 1
+		jump = maxf(jump, maxf(now / was, was / now))
+		low = minf(low, now)
+		high = maxf(high, now)
 		was = now
-	check("it flares in a fight", flashes.size() >= 10, str(flashes.size()))
-	check("and never drops under the fighting glow", lowest == LOOK.fight, str(lowest))
-	var most := 0
-	for from in flashes:
-		most = maxi(most, flashes.filter(func(t: float) -> bool: return t >= from and t < from + 1.0).size())
-	check("at most three flashes in a second", most <= 3, str(most))
+	check("it swells and fades all through a fight", swells >= 13 and swells <= 21, str(swells))
+	check("from weak to strong", absf(low - LOOK.weak) < 0.05 and absf(high - LOOK.strong) < 0.1, "%s %s" % [low, high])
+	check("without a jump", jump < 1.15, str(jump))
 	check("another body's eyes are not touched", _level(other) == LOOK.calm)
 
 	CombatManager.end_combat(&"", fight)
-	glow.advance(0.1)
+	glow.advance(1.0)
 	check("steady again after it", _level(glow) == LOOK.calm)
 
 	hero.set_pool(StatIds.HP, -3)
 	hero.apply_status(UnitCombat.downed_status())
-	other.advance(0.1)
+	other.advance(1.0)
 	check("out when downed", hero.is_downed() and _level(other) == 0.0)
 
 	var corpse := Corpse.new()
