@@ -22,9 +22,11 @@ func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dict
 		return {}
 	var destination: Vector3 = target
 	var clearance: float = attacker.radius + attacker.avoidance_margin
-	var snap: Dictionary = NavigationGrid.nearest_valid_point(attacker.get_tree(), destination, clearance, false, attacker)
+	var snap: Dictionary = Space.as_if(attacker, Space.of_point(destination, attacker),
+			NavigationGrid.nearest_valid_point.bind(attacker.get_tree(), destination, clearance, false, attacker))
 	if snap.found:
 		destination = snap.point
+	var lands: int = Space.of_point(destination, attacker)
 	var model: Node3D = attacker.get_node_or_null("CharacterModel")
 	var rest: Vector3 = model.position if model else Vector3.ZERO
 	var down := Vector3(0, depth, 0)
@@ -40,6 +42,7 @@ func apply(attacker: Unit, target, ability: Ability, _is_critical: bool) -> Dict
 	tween.tween_interval(under_time)
 	tween.tween_callback(func() -> void:
 		attacker.global_position = destination
+		Space.enter(attacker, lands)
 		_splash(attacker, destination))
 	if model:
 		tween.tween_property(model, "position", rest, sink_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

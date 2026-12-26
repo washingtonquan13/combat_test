@@ -57,6 +57,14 @@ var height_steered: bool = false
 ## belong to whoever is deciding what to do with it.
 var unit: Unit = null
 
+## Which space (Space) what is pointed at is in: the unit's, else the
+## surface's. The player sees which of two places at one spot they click.
+var space: int = Space.WORLD
+
+## The pit's floor under a point on its wall, else null: a click on the wall
+## of a pit is a move to its foot.
+var foot = null
+
 ## Anything under the cursor implementing get_interactions() - a Unit, an
 ## InteractableProp, anything future. Null if the ray hit neither. Set
 ## alongside unit when a unit is hovered: a Unit is an interactable too.
@@ -97,6 +105,8 @@ func aims_at_unit(ability: Ability) -> bool:
 ## altitude), so for it this is the same move as ground; a walker in the
 ## same selection gets the floor it can actually stand on.
 func move_point() -> Variant:
+	if foot != null:
+		return foot
 	if on_plane and floor_below != null:
 		return floor_below
 	# A click on a wall or ceiling means this side of it, and a wall can be

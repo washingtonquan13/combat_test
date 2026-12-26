@@ -85,7 +85,7 @@ func _start(unit: Unit, body: CharacterModel, skeleton: Skeleton3D, from: Vector
 		flight: Tween, time: float) -> void:
 	global_transform = Transform3D.IDENTITY
 	var built: Dictionary = RagdollParts.build(self, body, skeleton, body.ragdoll, Corpse.BODY_LAYER,
-			Corpse.WORLD_MASK)
+			Corpse.WORLD_MASK, Space.of(unit))
 	if built.is_empty():
 		queue_free()
 		return

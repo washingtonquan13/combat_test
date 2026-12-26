@@ -63,14 +63,16 @@ var _via = null
 ## What it looks like (make_visual), as laid in it.
 var _visual: Node3D
 var _trail: ThrowTrail
+var _flight: Tween
 
 
 func _init() -> void:
 	add_to_group(InteractableHighlight.GROUP)
 
 
-## Puts `item` on the ground of `world` at `at` (world space).
-static func spawn(item: ItemInstance, world: Node, at: Vector3, yaw: float = 0.0) -> GroundItem:
+## Puts `item` on the ground of `world` at `at` (world space), in the space
+## (Space) of what it comes from.
+static func spawn(item: ItemInstance, world: Node, at: Vector3, yaw: float = 0.0, out_of: Node3D = null) -> GroundItem:
 	var ground := GroundItem.new()
 	ground.name = "GroundItem"
 	ground.instance = item
@@ -80,6 +82,7 @@ static func spawn(item: ItemInstance, world: Node, at: Vector3, yaw: float = 0.0
 	ground.add_child(ground._visual)
 	ground._add_pick_area()
 	world.add_child(ground, true)
+	Space.enter(ground, Space.of(out_of))
 	return ground
 
 
@@ -98,21 +101,45 @@ static func drop_at_feet(item: ItemInstance, unit: Unit) -> GroundItem:
 	var angle: float = already * 2.4
 	var out: float = unit.radius + FEET_RING
 	var at: Vector3 = unit.global_position + Vector3(cos(angle), 0.0, sin(angle)) * out
+	var hole := Space.pit(Space.of(unit))
+	if hole and not hole.holds(at + Vector3.UP * 0.1):
+		at = unit.global_position # not into the pit's wall
+	var space: int = space_under(unit, at)
 	at.y = floor_under(unit, at)
-	return spawn(item, world, at, angle)
+	var ground := spawn(item, world, at, angle)
+	Space.enter(ground, space)
+	return ground
 
 
 ## The floor's height under `point`, near `unit`'s own level; the unit's
-## own height when nothing is found there.
+## own height when nothing is found there. Over a pit's mouth, the pit's.
 static func floor_under(unit: Unit, point: Vector3) -> float:
-	var space: PhysicsDirectSpaceState3D = unit.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN * 2.0, 1)
-	var hit: Dictionary = ray_past_units(space, query)
+	var world: World3D = unit.get_world_3d()
+	var from: Vector3 = point + Vector3.UP
+	var space: int = Space.of_point(point, unit)
+	var into: bool = space_under(unit, point) != space
+	var hit: Dictionary = pick_past_units(world, from, point + Vector3.DOWN * (50.0 if into else 2.0), space)
 	return hit.position.y if not hit.is_empty() else unit.global_position.y
 
 
-## The first hit of `query` that is not a unit: units share the ground's
-## physics layer.
+## The space that floor is in.
+static func space_under(unit: Unit, point: Vector3) -> int:
+	return Space.through(unit.get_world_3d(), point + Vector3.UP, point + Vector3.DOWN * 2.0, Space.of_point(point, unit))[-1][2]
+
+
+## The first solid thing from one point to another that is not a unit, across a
+## pit's mouth too (Space.pick): units share the ground's physics layer.
+static func pick_past_units(world: World3D, from: Vector3, to: Vector3, space: int) -> Dictionary:
+	var exclude: Array[RID] = []
+	for i in 8:
+		var hit: Dictionary = Space.pick(world, from, to, 1, exclude, false, space)
+		if hit.is_empty() or not hit.collider is Unit:
+			return hit
+		exclude.append(hit.rid)
+	return {}
+
+
+## The same for a ray that stays in one space.
 static func ray_past_units(space: PhysicsDirectSpaceState3D, query: PhysicsRayQueryParameters3D) -> Dictionary:
 	var exclude: Array[RID] = []
 	for i in 8:
@@ -174,15 +201,21 @@ func can_be_bagged() -> bool:
 	return instance != null
 
 
+## Where it is, for the pit it may lie over (Pit).
+func middle() -> Vector3:
+	return global_position
+
+
 ## One of them, lb: a stack is thrown one at a time.
 func weight() -> float:
 	return instance.weight() if instance else 0.0
 
 
 ## Whether `point` is a spot `unit` can put an item on: within PLACE_REACH
-## of its body and near its own level.
-static func in_reach(unit: Unit, point: Vector3) -> bool:
-	if not is_instance_valid(unit):
+## of its body and near its own level, by the mouth if it is in a pit. `space`:
+## the one the point is in, where that is known.
+static func in_reach(unit: Unit, point: Vector3, space: Variant = null) -> bool:
+	if not is_instance_valid(unit) or not Space.hand(unit, point, Space.of_point(point, unit) if space == null else space, PLACE_REACH):
 		return false
 	var gap: Vector3 = point - unit.global_position
 	return Vector2(gap.x, gap.z).length() - unit.radius <= PLACE_REACH and absf(gap.y) <= MAX_STEP
@@ -194,7 +227,7 @@ func refusal_for(mover: Unit) -> String:
 		return "No one to move it"
 	if in_flight:
 		return "Still in the air"
-	if not in_reach(mover, global_position):
+	if not in_reach(mover, global_position, Space.of(self)):
 		return "Too far away"
 	return ""
 
@@ -232,6 +265,8 @@ func fly_to(point: Vector3, basis = null, _by: Node3D = null, via = null) -> voi
 	var through: Vector3 = via if via is Vector3 else _landing.origin
 	var seconds: float = MovableProp.via_time(start.origin, through, _landing.origin)
 	in_flight = true
+	if _flight:
+		_flight.kill()
 	# With a spin the path is the pivot's, and this node's origin follows
 	# from it; `was` is where the path last reached.
 	var lay: Transform3D = _visual.transform if is_instance_valid(_visual) else Transform3D.IDENTITY
@@ -239,6 +274,7 @@ func fly_to(point: Vector3, basis = null, _by: Node3D = null, via = null) -> voi
 	if spin:
 		_trail = ThrowTrail.behind(_visual, spin) if spin.trail_width > 0.0 and is_instance_valid(_visual) else null
 	var tween: Tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_flight = tween
 	tween.tween_method(func(t: float) -> void:
 		var state: Dictionary = MovableProp.via_state(start.origin, through, _landing.origin, t * seconds)
 		var next: Vector3 = state.point
@@ -261,6 +297,13 @@ func fly_to(point: Vector3, basis = null, _by: Node3D = null, via = null) -> voi
 	tween.tween_callback(_land)
 
 
+## Ends its flight, if it is in one, for something that carries it (Pit.close).
+func hold_still() -> void:
+	if in_flight and _flight and _flight.is_valid():
+		_flight.kill()
+		_land()
+
+
 func _land() -> void:
 	in_flight = false
 	if is_instance_valid(_trail):
@@ -275,19 +318,25 @@ func _land() -> void:
 ## Where the straight piece a..b of its flight ends against something
 ## solid that is not a unit, or null when it is clear: the spot itself
 ## for one that shatters, the ground under it (a hand's width back from
-## the thing it hit) for one that doesn't.
+## the thing it hit) for one that doesn't. It changes space where it goes
+## through a pit's mouth.
 func _stopped_by(a: Vector3, b: Vector3):
 	if a.is_equal_approx(b):
 		return null
-	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var hit: Dictionary = ray_past_units(space, PhysicsRayQueryParameters3D.create(a, b, 1))
+	var world: World3D = get_world_3d()
+	var hit: Dictionary = pick_past_units(world, a, b, Space.of(self))
 	if hit.is_empty():
+		Space.enter(self, Space.through(world, a, b, Space.of(self))[-1][2])
 		return null
+	Space.enter(self, hit.space)
 	if shatters:
 		return hit.position
 	var back: Vector3 = hit.position + hit.normal * 0.1
-	var under: Dictionary = ray_past_units(space, PhysicsRayQueryParameters3D.create(back, back + Vector3.DOWN * 50.0, 1))
-	return under.position if not under.is_empty() else hit.position
+	var under: Dictionary = pick_past_units(world, back, back + Vector3.DOWN * 50.0, Space.of(self))
+	if not under.is_empty():
+		Space.enter(self, under.space)
+		return under.position
+	return hit.position
 
 
 ## Thrown but not yet out of the hand (ThrowAbility): out of sight, and
@@ -321,8 +370,13 @@ static func records(world: Node) -> Array:
 	for child in world.get_children():
 		if child is GroundItem and child.instance and not child.shatters and not child.is_queued_for_deletion():
 			var lying: Transform3D = child.transform
-			if child.in_flight:
-				lying = world.global_transform.affine_inverse() * child._landing if world is Node3D else child._landing
+			if child.in_flight or Space.of(child) != Space.WORLD:
+				lying = child._landing if child.in_flight else child.global_transform
+				var hole := Space.pit(Space.of_point(lying.origin, child))
+				if hole != null: # pits are not saved: on the ground over it
+					lying.origin.y = hole._ground_at_mouth(lying.origin)
+				if world is Node3D:
+					lying = world.global_transform.affine_inverse() * lying
 			var p: Vector3 = lying.origin
 			list.append({"item": child.instance.to_dict(), "at": [p.x, p.y, p.z], "yaw": lying.basis.get_euler().y})
 	return list

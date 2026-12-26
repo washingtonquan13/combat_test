@@ -120,6 +120,8 @@ func _physics_process(_delta: float) -> void:
 ## Whether unit, where it stands now, sets this trap off.
 func sets_off(unit: Unit) -> bool:
 	var prop := get_parent() as Node3D
+	if Space.of(unit) != Space.of(prop):
+		return false
 	var local: Vector3 = prop.global_transform.affine_inverse() * unit.global_position
 	match trigger:
 		Trigger.RADIUS:
@@ -149,7 +151,7 @@ static func known_zones(unit: Unit) -> Array:
 	for node in unit.get_tree().get_nodes_in_group(GROUP):
 		var trap := node as Trap
 		var prop := trap.get_parent() as Node3D if trap else null
-		if prop == null or not prop.is_inside_tree() or prop.get_world_3d() != world:
+		if prop == null or not prop.is_inside_tree() or prop.get_world_3d() != world or Space.of(prop) != Space.of(unit):
 			continue
 		if not trap.is_live() or Hidden.conceals(prop):
 			continue

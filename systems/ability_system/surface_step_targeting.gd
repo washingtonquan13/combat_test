@@ -22,7 +22,7 @@ func check(attacker: Unit, target) -> Reach:
 		return Reach.OUT_OF_RANGE
 	if not SurfaceManager.element_at(element, destination, WorldManager.context_for(attacker), attacker):
 		return Reach.INVALID
-	if not _can_stand_at(attacker, destination):
+	if not Space.as_if(attacker, Space.of_point(destination, attacker), _can_stand_at.bind(attacker, destination)):
 		return Reach.INVALID
 	return Reach.OK
 

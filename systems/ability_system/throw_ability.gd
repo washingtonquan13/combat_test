@@ -103,7 +103,7 @@ static func refusal_for_thing(thrower: Unit, thing) -> String:
 	var edge: Vector3 = thing.global_position
 	if thing is Unit:
 		edge = edge.move_toward(Vector3(thrower.global_position.x, edge.y, thrower.global_position.z), thing.radius)
-	if not GroundItem.in_reach(thrower, edge):
+	if not GroundItem.in_reach(thrower, edge, Space.of(thing)):
 		return "%s is too far away to throw that." % LogFormat.unit_name(thrower)
 	return ""
 
@@ -262,6 +262,7 @@ func launched(action: AbilityAction) -> void:
 		return
 	if payload == null:
 		return
+	var aimed_from: Vector3 = flight_start(thrower)
 	if payload.carried:
 		# Out of the bag as itself, on the release, from the thrower's hand
 		# (flight_start, where the aim arc starts); a body is put down in
@@ -274,10 +275,11 @@ func launched(action: AbilityAction) -> void:
 				return
 			var put: Node3D
 			if carried.kind == Carried.Kind.PROP:
-				put = carried.put_down(WorldManager.world_of(thrower), flight_start(thrower))
+				put = carried.put_down(WorldManager.world_of(thrower), _let_go_at(thrower, action.target, aimed_from))
 			else:
 				put = carried.put_down_toward(thrower, landing_for(action))
 			if put:
+				Space.enter(put, Space.of(thrower))
 				_launch_thing(action, put)
 		if action.is_released():
 			out.call()
@@ -287,7 +289,7 @@ func launched(action: AbilityAction) -> void:
 			AbilityManager.disarm()
 		return
 	var ground: GroundItem = GroundItem.spawn(_take_one(thrower), WorldManager.world_of(thrower),
-			thrower.global_position, thrower.rotation.y)
+			thrower.global_position, thrower.rotation.y, thrower)
 	var shatter: Ability = payload.definition.shatter
 	ground.hold_for_throw(landing_for(action), shatter != null, via_for(action))
 	if shatter:
@@ -296,13 +298,22 @@ func launched(action: AbilityAction) -> void:
 	ground.landed.connect(thrower.notify_impact, CONNECT_ONE_SHOT)
 	var leave := func() -> void:
 		if is_instance_valid(ground) and not ground.visible:
-			ground.thrown_from(thrower.anchor(CharacterModel.Anchor.HAND) if is_instance_valid(thrower) else ground.global_position)
+			ground.thrown_from(_let_go_at(thrower, action.target, aimed_from) if is_instance_valid(thrower) else ground.global_position)
 	if action.is_released():
 		leave.call()
 	else:
 		action.released.connect(leave, CONNECT_ONE_SHOT)
 	if AbilityManager.armed_ability == self:
 		AbilityManager.disarm()
+
+
+## Where it leaves the hand on the release: where the hand has swung to by
+## then, or where the aim arc started when only from there the way is clear
+## (a pit's wall is that close).
+func _let_go_at(thrower: Unit, target, aimed_from: Vector3) -> Vector3:
+	var gone: bool = typeof(target) == TYPE_OBJECT and not is_instance_valid(target)
+	var hand: Vector3 = thrower.anchor(CharacterModel.Anchor.HAND)
+	return aimed_from if not gone and flight_path(thrower, target, 24, hand)["stopped"] else hand
 
 
 ## A prop or a body flies itself, from where it lies, on the throw's
@@ -340,8 +351,8 @@ func _launch_thing(action: AbilityAction, prop: Node3D) -> void:
 func _launch_unit(action: AbilityAction, unit: Unit) -> void:
 	var thrower: Unit = action.attacker
 	var at: Vector3 = landing_for(action, unit.radius)
-	var snap: Dictionary = NavigationGrid.nearest_valid_point(unit.get_tree(), at,
-			unit.radius + unit.avoidance_margin, false, unit)
+	var snap: Dictionary = Space.as_if(unit, Space.of_point(at + Vector3.DOWN * 0.1, unit), NavigationGrid.nearest_valid_point.bind(unit.get_tree(), at,
+			unit.radius + unit.avoidance_margin, false, unit))
 	at = snap.point if snap.found else unit.global_position
 	var via = via_for(action)
 	# Its feet fly low enough that its middle meets what it was thrown at.
@@ -405,6 +416,10 @@ static func _middle_height(unit: Unit) -> float:
 ## Where a thrown unit stopped in the air at `point` comes down: the
 ## nearest place it can stand below there, or where it is with none.
 static func _under(unit: Unit, point: Vector3) -> Vector3:
+	return Space.as_if(unit, Space.below(point, unit), _ground_below.bind(unit, point))
+
+
+static func _ground_below(unit: Unit, point: Vector3) -> Vector3:
 	var tree: SceneTree = unit.get_tree()
 	point.y = NavigationGrid.ground_height_at(tree, point, unit)
 	var snap: Dictionary = NavigationGrid.nearest_valid_point(tree, point,
@@ -471,9 +486,10 @@ func flight_end(thrower: Unit, target) -> Vector3:
 ## along the curve (_swept_radius), so a doorframe it would clip or a
 ## beam it would not clear stops it. This is the throw's rule as well as
 ## its preview (ThrowPath): a throw shown stopped is refused. A living
-## unit is not traced here (it flies ArcFlight's arc).
-func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
-	var start: Vector3 = flight_start(thrower)
+## unit is not traced here (it flies ArcFlight's arc). `from_hand`: where it is
+## let go, if not flight_start.
+func flight_path(thrower: Unit, target, steps: int = 24, from_hand = null) -> Dictionary:
+	var start: Vector3 = from_hand if from_hand is Vector3 else flight_start(thrower)
 	var landing: Vector3 = flight_end(thrower, target)
 	var via: Vector3 = flight_via(thrower, target, landing)
 	var exclude: Array[RID] = [thrower.get_rid()]
@@ -494,27 +510,33 @@ func flight_path(thrower: Unit, target, steps: int = 24) -> Dictionary:
 	var up: Vector3 = MovableProp.launch_velocity(start, via)
 	var seconds: float = MovableProp.launch_time(start, via)
 	var points := PackedVector3Array([start])
+	var within := Space.of(thing if is_instance_valid(thing) else thrower)
+	var goal := Space._out(via, LineOfSight.space_of(target, thrower))
 	for i in range(1, steps + 1):
 		var from: Vector3 = points[points.size() - 1]
 		var next: Vector3 = via if i == steps else MovableProp.launch_point(start, up, seconds * float(i) / steps)
 		var hit = null
+		within = Space.swept_in(within, from, next, goal)
+		sweep.collision_mask = Space.mask_in(within, FLIGHT_MASK)
 		sweep.transform = Transform3D(Basis(), from + lift)
 		sweep.motion = next - from
 		var swept: PackedFloat32Array = space.cast_motion(sweep)
 		if swept.size() == 2 and swept[0] < 1.0:
-			if i == 1 and swept[0] <= 0.0:
+			if i == 1 and swept[0] <= 0.0 and (within == Space.WORLD or is_instance_valid(thing)):
 				# It lies against something where it starts (the floor
-				# under it): only its middle is traced off the mark.
-				hit = _first_hit(space, from + lift, next + lift, exclude)
+				# under it): only its middle is traced off the mark. Not
+				# one out of the bag against a pit's wall, which would push
+				# it off its way.
+				hit = _first_hit(space, from + lift, next + lift, exclude, sweep.collision_mask)
 				if hit is Vector3:
 					hit -= lift
 			else:
 				hit = from + (next - from) * swept[0]
 		if hit is Vector3:
 			points.append(hit)
-			return {"points": points, "stopped": hit.distance_to(via) > FLIGHT_STOP_SLACK}
+			return {"points": points, "stopped": within != goal or hit.distance_to(via) > FLIGHT_STOP_SLACK}
 		points.append(next)
-	return {"points": points, "stopped": false}
+	return {"points": points, "stopped": Space._out(via, within) != goal}
 
 
 ## Where a throw at `target` will meet it, as the throw itself flies
@@ -547,8 +569,8 @@ func _swept_radius() -> float:
 	return maxf(maxf(wide, tall * 0.5), ITEM_RADIUS)
 
 
-static func _first_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID]):
-	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, FLIGHT_MASK, exclude))
+static func _first_hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID], mask: int):
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, exclude))
 	return null if hit.is_empty() else hit.position
 
 
@@ -568,9 +590,16 @@ static func landing_point(thrower: Unit, target, clear: float = 0.0) -> Vector3:
 	var back: Vector3 = thrower.global_position - at
 	back.y = 0.0
 	var radius: float = (target.radius if target is Unit else 0.5) + clear
+	var space := LineOfSight.space_of(target, thrower)
 	if back.length() > radius + FEET_GAP:
-		at += back.normalized() * (radius + FEET_GAP)
-	at.y = GroundItem.floor_under(thrower, at)
+		var out: Vector3 = back.normalized()
+		# Not into the wall of the pit it is in, nor back over a mouth: nearer.
+		for near: float in [1.0, 0.5, 0.0]:
+			var edge: Vector3 = at + out * ((radius + FEET_GAP) * near + clear) + Vector3.DOWN * 0.1
+			if near == 0.0 or Space.of_point(edge, target.prop() if target is Breakable else target) == space:
+				at += out * ((radius + FEET_GAP) * near)
+				break
+	at.y = Space.as_if(thrower, space, GroundItem.floor_under.bind(thrower, at))
 	return at
 
 

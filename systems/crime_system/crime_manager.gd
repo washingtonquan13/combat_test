@@ -163,7 +163,7 @@ func _send_guard(witness: Unit, criminal: Unit, owner_id: StringName) -> bool:
 	var jail: Jail = Jail.for_owner(witness, owner_id)
 	if jail == null or jail.is_guard(witness):
 		return false
-	var guard: Unit = jail.guard_near(criminal.global_position)
+	var guard: Unit = jail.guard_near(Space.outside(criminal))
 	if guard == null:
 		return false
 	Barks.say(witness, &"guards")
@@ -183,7 +183,7 @@ func _guard_comes(delta: float) -> void:
 		return
 	_summoned.t += delta
 	_summoned.repath -= delta
-	if guard.global_position.distance_to(criminal.global_position) > GUARD_TALK_REACH \
+	if guard.distance_to(criminal) > GUARD_TALK_REACH \
 			and _summoned.t < GUARD_COME_SECONDS:
 		if _summoned.repath <= 0.0:
 			_summoned.repath = 1.0

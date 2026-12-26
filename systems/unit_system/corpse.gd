@@ -66,7 +66,7 @@ extends Node3D
 const PICK_LAYER: int = 1 << 20
 ## The layer the falling parts are on; nothing looks for it.
 const BODY_LAYER: int = 1 << 21
-## What the falling parts land on.
+## What the falling parts land on, as it reads in the corpse's space.
 const WORLD_MASK: int = 1
 
 const LOOT: InteractionOption = preload("res://data/interactions/loot.tres")
@@ -242,7 +242,7 @@ func refusal_for(mover: Unit) -> String:
 		return "Still in the air"
 	if not mover.can_lift(weight()):
 		return "Too heavy to lift"
-	if not in_reach(mover, global_position):
+	if not in_reach(mover, global_position) or not Space.hand_to(mover, self):
 		return "Too far away"
 	return ""
 
@@ -363,6 +363,7 @@ static func _leave_now(unit: Unit) -> void:
 	corpse.display_name = unit.get_display_name()
 	unit.get_parent().add_child(corpse)
 	corpse.global_position = unit.global_position
+	Space.enter(corpse, Space.of(unit))
 	corpse._remember_source(unit)
 	# Whose the body is (Owned on the unit): disturbing it is a crime.
 	var owned := Owned.find_on(unit)
@@ -678,6 +679,39 @@ func _stash() -> StashComponent:
 	return StashComponent.find_on(self)
 
 
+## Where the body is: the middle of it, at its lowest. Its own origin says
+## so only once it lies still (_settle).
+func middle() -> Vector3:
+	if _parts.is_empty():
+		return global_position
+	var at: Vector3 = _parts[0].rigid.global_position
+	for made in _parts:
+		at.y = minf(at.y, made.rigid.global_position.y)
+	return at
+
+
+func is_falling() -> bool:
+	return in_flight or not _parts.is_empty()
+
+
+## Holds it still in the pose it has, falling or not, for something that
+## carries it (Pit.close).
+func hold_still() -> void:
+	if not _parts.is_empty():
+		_settle()
+
+
+## Drops it from where it is: limp, or stiff onto `floor_y` for a body with
+## no ragdoll.
+func drop(floor_y: float) -> void:
+	if is_falling() or fall_again():
+		return
+	var down: float = maxf(global_position.y - floor_y, 0.0)
+	if down > 0.02:
+		create_tween().tween_property(self, "global_position:y", floor_y, sqrt(2.0 * down / ArcFlight.GRAVITY)) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 ## Builds the ragdoll and lets go. False when the body has no skeleton
 ## carrying the profile's bones, which leaves it to its death clip.
 ## `blow` is the hit that killed, if it shoved: the body is thrown the way
@@ -686,7 +720,7 @@ func _fall(profile: RagdollProfile, facing: Vector3, blow: Blow = null) -> bool:
 	_skeleton = RagdollParts.skeleton_for(_body, profile)
 	if _skeleton == null:
 		return false
-	var built: Dictionary = RagdollParts.build(self, _body, _skeleton, profile, BODY_LAYER, WORLD_MASK)
+	var built: Dictionary = RagdollParts.build(self, _body, _skeleton, profile, BODY_LAYER, WORLD_MASK, Space.of(self))
 	if built.is_empty():
 		return false
 	_parts = built.parts
@@ -741,6 +775,7 @@ static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector
 	if not ledge_falls or not in_world.is_inside_tree():
 		return Vector3.ZERO
 	var space: PhysicsDirectSpaceState3D = in_world.get_world_3d().direct_space_state
+	var own: int = Space.mask_in(Space.of(in_world), WORLD_MASK)
 	var best: Vector3 = Vector3.ZERO
 	var best_score: float = -INF
 	for i in LEDGE_DIRECTIONS:
@@ -750,13 +785,19 @@ static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector
 		var score: float = 0.0
 		for step in range(1, LEDGE_STEPS + 1):
 			var out: Vector3 = feet + dir * (LEDGE_REACH * step / LEDGE_STEPS)
-			if _hit(space, feet + Vector3.UP * 0.4, out + Vector3.UP * 0.4) 					or _hit(space, feet + Vector3.UP * 1.2, out + Vector3.UP * 1.2):
+			if _hit(space, feet + Vector3.UP * 0.4, out + Vector3.UP * 0.4, own) \
+					or _hit(space, feet + Vector3.UP * 1.2, out + Vector3.UP * 1.2, own):
 				break
-			var ground = _hit(space, out + Vector3.UP * 0.4, out + Vector3.DOWN * LEDGE_DEPTH)
+			# Over a pit's mouth the drop is the pit's.
+			var below: int = Space.of_point(out + Vector3.DOWN * 0.1, in_world)
+			var ground = _hit(space, out + Vector3.UP * 0.4, out + Vector3.DOWN * LEDGE_DEPTH, Space.mask_in(below, WORLD_MASK))
 			if ground == null:
 				break
 			if ground.y > feet.y - LEDGE_DROP:
 				continue
+			if below != Space.WORLD:
+				score = LEDGE_STEPS + 1 - step
+				break
 			var stand: Dictionary = NavigationGrid.nearest_valid_point(in_world.get_tree(), ground, 0.3, false, null)
 			if stand.found and (stand.point as Vector3).distance_to(ground) <= LEDGE_LANDING_SLACK:
 				score = LEDGE_STEPS + 1 - step
@@ -772,8 +813,8 @@ static func ledge_push(in_world: Node3D, feet: Vector3, prefer: Vector3 = Vector
 
 
 ## Where a ray from `from` to `to` first meets the world, or null.
-static func _hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3):
-	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK)
+static func _hit(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, mask: int):
+	var query := PhysicsRayQueryParameters3D.create(from, to, mask)
 	var result: Dictionary = space.intersect_ray(query)
 	return result.position if result else null
 

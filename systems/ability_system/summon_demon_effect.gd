@@ -77,6 +77,7 @@ func apply(attacker: Unit, target, _ability: Ability, _is_critical: bool) -> Dic
 
 	attacker.get_parent().add_child(summon)
 	summon.global_position = target
+	Space.enter(summon, Space.of_point(target, attacker))
 
 	CombatManager.add_unit_to_combat(summon, attacker)
 

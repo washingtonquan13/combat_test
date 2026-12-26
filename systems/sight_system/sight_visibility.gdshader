@@ -18,6 +18,9 @@ uniform int member_count = 0;
 // In cells.
 uniform float radius = 40.0;
 uniform float softness = 0.4;
+// 1 for a member down a pit, at its mouth: it lights no more than the mouth.
+uniform float in_pit[8];
+uniform float mouth = 6.6;
 
 float occupied(vec2 cell) {
 	return texelFetch(occluders, ivec2(cell), 0).r;
@@ -52,7 +55,7 @@ void fragment() {
 	float lit = 0.0;
 	for (int i = 0; i < member_count; i++) {
 		float d = distance(cell, members[i]);
-		if (d > radius) {
+		if (d > (in_pit[i] > 0.5 ? mouth : radius)) {
 			continue;
 		}
 		float falloff = 1.0 - smoothstep(radius * (1.0 - softness), radius, d);

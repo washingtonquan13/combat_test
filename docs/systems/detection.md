@@ -94,6 +94,7 @@ Range and cone are per unit (`max_sight_range`, `vision_cone_degrees`). The awar
 - Only a sneaker in LIGHT is ever rolled for; everyone else is decided.
 - Awareness only rises. It never decays over time. The only reset is a fight ending in that world (unit_awareness.gd:73-77; detection_manager.gd:415). A won Stealth contest (`hidden_from`) lasts one round.
 - The world-scoping is correct: latecomers must share the encounter's world (174), and the reset uses `combat_ended_in_world` rather than the global `combat_ended`.
+- **Pits (pits.md):** sight into or out of a pit goes through its mouth (`LineOfSight`). A fight is heard by the mouth (`Space.hears`): its distance is measured that way, and it does not go on through a floor to whoever is under or over the one the mouth is in. `CombatManager` uses the same for who is pulled in with an attacker or target. Shadow and clouds at a point are those of the space it is in; down a pit the sun comes in by the mouth.
 - Scanning is gated only on `enabled` and on a running cutscene (`CinematicDirector.is_active()`, 89-90); dialogue and mode are not gated.
 
 ## Lifecycle

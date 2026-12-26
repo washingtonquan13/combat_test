@@ -22,7 +22,7 @@ func is_clear(attacker: Unit, target, _obstruction_mask: int = 1) -> bool:
 		# (ThrowAbility._launch_unit); the aim is the straight line's.
 		return LineOfSight.has_clear_path(attacker,
 				PackedVector3Array([LineOfSight.shot_from(attacker), LineOfSight.shot_to(target, attacker)]),
-				1, LineOfSight.bodies_of(target))
+				1, LineOfSight.bodies_of(target), LineOfSight.space_of(target, attacker))
 	return not throw.flight_path(attacker, target)["stopped"]
 
 

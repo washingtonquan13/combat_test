@@ -186,8 +186,8 @@ func start_combat_from_hostile_act(attacker: Unit, target: Unit) -> Encounter:
 	for unit in UnitQuery.living_units_near(attacker, roster):
 		if unit.in_combat():
 			continue
-		var joins_attacker: bool = unit.faction == attacker.faction and unit.distance_to(attacker) <= AGGRO_PULL_RADIUS
-		var joins_target: bool = unit.faction == target.faction and unit.distance_to(target) <= AGGRO_PULL_RADIUS
+		var joins_attacker: bool = unit.faction == attacker.faction and Space.hears(unit, attacker, AGGRO_PULL_RADIUS)
+		var joins_target: bool = unit.faction == target.faction and Space.hears(unit, target, AGGRO_PULL_RADIUS)
 		if joins_attacker or joins_target:
 			roster.append(unit)
 

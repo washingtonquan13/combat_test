@@ -130,6 +130,7 @@ func units_caught(attacker: Unit, target, affects_hostiles: bool, affects_allies
 	if not target is Vector3:
 		return caught
 	var cone: ConeShape = shape(attacker, target)
+	var from: Vector3 = _source(attacker, cone)
 	for unit in UnitQuery.living_units_near(attacker):
 		if unit == attacker:
 			continue
@@ -138,7 +139,7 @@ func units_caught(attacker: Unit, target, affects_hostiles: bool, affects_allies
 			continue
 		if not is_hostile and not affects_allies:
 			continue
-		if _catches(attacker, unit, cone):
+		if _catches(attacker, unit, cone, from):
 			caught.append(unit)
 	return caught
 
@@ -152,6 +153,7 @@ func breakables_caught(attacker: Unit, target) -> Array[Breakable]:
 	if not target is Vector3:
 		return caught
 	var cone: ConeShape = shape(attacker, target)
+	var from: Vector3 = _source(attacker, cone)
 	var context: WorldContext = WorldManager.context_for(attacker)
 	for node in attacker.get_tree().get_nodes_in_group(&"breakables"):
 		var prop := node as Breakable
@@ -162,41 +164,40 @@ func breakables_caught(attacker: Unit, target) -> Array[Breakable]:
 		var low: Vector3 = cone.foot().lerp(cone.end(), out)
 		if not cone.contains(prop.closest_point(middle)) and not cone.contains(prop.closest_point(low)):
 			continue
-		if requires_line_of_sight and not LineOfSight.has_clear_shot_to_breakable(attacker, prop, los_obstruction_mask):
+		if not _clear(attacker, prop, from, Space.ends(prop, from)):
 			continue
 		caught.append(prop)
 	return caught
 
 
-func _catches(attacker: Unit, unit: Unit, cone: ConeShape) -> bool:
+func _catches(attacker: Unit, unit: Unit, cone: ConeShape, from: Vector3) -> bool:
 	for sample in unit.body_shape().samples():
-		var point := Vector3(sample.x, sample.y, sample.z)
 		# The part's radius widens what grazes it.
-		if not cone.contains(point, sample.w):
-			continue
-		if requires_line_of_sight and not _clear(attacker, unit, cone.top, point):
-			continue
-		return true
+		if cone.contains(Vector3(sample.x, sample.y, sample.z), sample.w) \
+				and _clear(attacker, unit, from, Space.flanks(sample, from)):
+			return true
 	return false
 
 
-## Only walls shadow the cone: bodies in the way are breathed past, and a
-## cloud that blocks sight does not stop fire.
-func _clear(attacker: Unit, unit: Unit, from: Vector3, to: Vector3) -> bool:
-	var space := attacker.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.collision_mask = los_obstruction_mask
-	var exclude: Array[RID] = [attacker.get_rid(), unit.get_rid()]
-	query.exclude = exclude
-	while true:
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
+## Where walls shadow the cone from: its top, or the body's own axis when
+## the snout is through a wall it stands against.
+func _source(attacker: Unit, cone: ConeShape) -> Vector3:
+	var axis: Vector3 = _axis(attacker)
+	var space: int = Space.of(attacker)
+	return cone.top if Space.clear(attacker.get_world_3d(), axis, space, cone.top, space, los_obstruction_mask) else axis
+
+
+## Whether the cone gets from from to any of points on target. Only what is
+## fixed shadows it (Space.clear): bodies and crates are breathed past, a
+## cloud that blocks sight does not stop fire, and a pit is reached into and
+## out of by its mouth alone, whatever the cone goes through otherwise.
+func _clear(attacker: Unit, target: Node, from: Vector3, points: Array[Vector3]) -> bool:
+	var mask: int = los_obstruction_mask if requires_line_of_sight else 0
+	var passed: Array = LineOfSight.bodies_of(target)
+	for point in points:
+		if Space.clear(attacker.get_world_3d(), from, Space.of(attacker), point, Space.of_target(target), mask, passed):
 			return true
-		if not hit.collider is Unit:
-			return false
-		exclude.append(hit.rid)
-		query.exclude = exclude
-	return true
+	return false
 
 
 ## Close enough that the cone reaches past the target, not just to it.

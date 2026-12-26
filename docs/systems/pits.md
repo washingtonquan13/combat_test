@@ -1,6 +1,6 @@
 # Pits
 
-**Files:** `systems/pit_system/`: `pit.gd` (`Pit`), `open_pit_effect.gd` (`OpenPitEffect`), `pit_targeting.gd` (`PitTargeting`), `cutout_effect.gd`, `pit_wall`, `pit_lip` and `pit_shell` shaders, `pit_rock.gdshaderinc`
+**Files:** `systems/pit_system/`: `space.gd` (`Space`), `pit.gd` (`Pit`), `open_pit_effect.gd` (`OpenPitEffect`), `pit_targeting.gd` (`PitTargeting`), `cutout_effect.gd`, `pit_wall`, `pit_lip` and `pit_shell` shaders, `pit_rock.gdshaderinc`
 **Autoloads owned:** none.
 
 ## Purpose
@@ -8,7 +8,7 @@ A hole opened in the ground while the game runs. Units on it fall in, stand on i
 
 ## Create Pit (`data/abilities/create_pit.tres`, Tiefling Wizard)
 Pathfinder's spell with GURPS-style numbers.
-- **Cast:** 15 m, attack action, 3 FP; 3 m wide. Aimed only where `Pit.fits`: height map ground, at most 0.8 m of slope across the mouth, nothing fixed standing there, no other pit.
+- **Cast:** 15 m, attack action, 3 FP; 3 m wide. Aimed only where `Pit.fits`: fixed ground or floor of any kind (height map, box or mesh), at most 0.8 m of slope across the mouth, nothing fixed standing there, no other pit in the same floor within 4 m (centre to centre), and a layer free (see Spaces).
 - **Depth** comes from the caster's Spellcasting skill (`OpenPitEffect.depth_for`; untrained is plain IQ), the first spell to read it: 3 m, and one more for every two levels above 12, up to 6 m. FP cost is the same at every depth.
 
 | Spellcasting | Depth | ST to jump out (measured in the quarry) | Fall, at 10 HP |
@@ -19,28 +19,79 @@ Pathfinder's spell with GURPS-style numbers.
 | 18 up | 6 m | 16 | 1d6 |
 
 - **Falling in:** everyone on the mouth, any side, rolls Dodge (decided with the cast, `OpenPitEffect.resolve`). Made it: they leap to the nearest free ground beside it; none free, or cannot dodge (asleep, Downed): they fall. Fliers and those hanging on something are left alone. The fall hurts from 4 m (`ArcFlight.SAFE_FALL`).
-- **Props and the dead** on the mouth fall in by their own physics (`MovableProp.let_go`, `Corpse.fall_again`).
+- **Things on the mouth** fall in too: props and what rests on them, items lying there, the dead. Surfaces on it are gone (surfaces.md).
 - **Climbing out** costs three quarters of the climber's own Move for a turn (`Ladder.turn_share`), so a slow unit can always do it.
 - **Jumping out** is the ordinary Jump, unchanged: as in BG3 there is no jump height of its own, only the range by ST (measured straight, up included) and an arc that must clear the rim. Depth is what makes it hard.
 - **Ending:** kept up for 2 FP a minute (`data/statuses/create_pit.tres`), one per caster. When it ends, or the caster dies, the floor rises and lifts everything out.
 
+## Spaces (`space.gd`)
+Everything is in a space: the ordinary world (`Space.WORLD`, 0), or a pit, by the pit's instance id. It is kept in the thing's `space` meta; `Space.of(thing)` reads it and only `Space.enter(thing, space)` changes it. Two things can stand at one place and share nothing, because they are in different spaces. So a pit can reach down into a room below without a hole in that room's ceiling, and neither knows of the other.
+
+**The floor is not cut.** The ground's collision, its bake and its drawing stay whole. The mouth is the one way across.
+
+- **Solidity:** each pit has a physics layer of its own (`Pit.layer`, one of `Space.LAYERS`, layers 24-29). `enter` swaps layer 1 for it, in the layer and mask of every body the thing has. Code that casts a ray for a unit asks with `Space.mask_in(space, mask)`.
+- **Six at most overlapping.** Only pits whose boxes overlap (one under another) need different layers; pits apart share them. With all six taken, `fits` refuses a seventh.
+- **Navigation:** a grid per pit, and the mouth is kept from walkers in the ordinary grid as a standing body is (navigation.md).
+- **Surfaces and clouds:** grids per pit (surfaces.md).
+
+| Question | Asked of |
+|---|---|
+| Which space is a point in, for who looks at it | `Space.of_point(point, seen_by)`: a pit, if they are in it or stand over its mouth; else the world |
+| The same, when the player has pointed | `Space.meaning(space, what)`: the click's own space counts |
+| What a unit could do from somewhere else | `Space.as_if(unit, space, what)` |
+| First thing on a line between two known spaces | `Space.ray`, in pieces through the mouth (`pieces`) |
+| First thing under the mouse, or straight down | `Space.pick` (interaction.md) |
+| How far apart, is it heard | `Space.distance`, `Space.hears`: by the mouth |
+| Can a hand, a blast or a blow get there | `Space.hand`, `Space.reaches`, `Space.blow_reaches` (abilities.md) |
+
+New code that compares positions, or casts a ray on layer 1, has to ask one of these if a pit can be involved.
+
+**Who changes space, and when**
+
+| Who | When | Where |
+|---|---|---|
+| Units on the mouth as it opens | at once, then they fall | `Pit._drop_units` |
+| Things on the mouth as it opens | one a physics frame | `Pit._drop_things`, `_physics_process` |
+| Climbers | in: as they take one of its ladders; out: once off it, outside the mouth | `Pit._physics_process` |
+| Fliers, crawlers | in: over the mouth, up to 0.5 m above the ground; out: outside the mouth, or 1.2 m above it | `Pit._physics_process` |
+| Jumps, throws of a unit, shoves, falls | on landing; the curve is swept in the pit's space near the mouth (`Space.swept_in`) | `ArcFlight` |
+| A flier coming down over the mouth | as it passes the mouth | `UnitMovement` (land) |
+| Tumbling props, the dead | in: over the mouth; out: by the mouth alone | `Pit._physics_process` |
+| Limbs of a limp body | each by itself, its mask only, so a body can lie half over the edge | `Pit._take_limbs` |
+| Items in flight | where their curve crosses the mouth | `GroundItem` |
+| What is summoned, put down, dropped or spilled | the space of the place, or of what it came out of | the effect, `Carried`, `GroundItem`, `Breakable` |
+| Party members who travel | back to the world | `PartyManager` |
+
 ## How it works
-- **Ground:** `open()` gives each HeightMapShape3D tile it lies on a copy with a gap for every pit open in it (`_tiles_cut` keeps the original) (NaN: no ground for Jolt and the navigation grid alike), adds a solid shaft (StaticBody3D) and calls `NavigationGrid.invalidate_region`. `close()` lifts whoever is inside and puts the tiles' own shapes back.
-- **Way out:** up to eight `Ladder`s with `shown = false`, each only where the ground at its top is level with the pit. Routes, preview, AI and clips are the ladder's own.
+- **Opening:** `open()` measures the ground round the mouth, builds the shaft (a StaticBody3D on the pit's layer), places the ladders, registers its grid (`NavigationGrid.register_space`) and lets fall what stood there. The meshes are made on another thread.
+- **Way out:** up to eight `Ladder`s with `shown = false`, each only where the ground at its top is level with the pit. `Ladder.base_space` is the pit; the top is in the world. Routes, preview, AI and clips are the ladder's own. Fliers go through the mouth and crawlers over the rim without one (`UnitMovement._through_mouth`).
 - **Falling:** `ArcFlight.fly`, so its fall damage rule holds (none under 4 m).
-- **Picture:** `CutoutEffect`, a CompositorEffect before the transparent pass, resets the depth of whatever lies within 0.3 m of the ground inside the mouth (stones and tufts go too), so what is drawn later shows: the shaft and the units in it (`_draw_late`: transparency 0.002, and their shaders swapped behind the material's RID for copies that write depth). An unseen shell hides the shaft from every side but the mouth. About 0.1 ms in the lab scene.
+- **Closing** (`close()`): the ladders stop working and its surfaces go. The floor rises over 1.5 s with whoever and whatever is there; one still in the air is waited for and lifted after. Then everyone is put on the ground over it, back in the world (`_let_everyone_out`), and the shaft and its grid are freed. Leaving the tree any other way lets everyone out the same.
+- **Not saved:** what is in a pit is saved on the ground above it (`Pit.out_of`).
+
+## Picture
+- **The mouth:** `CutoutEffect`, a CompositorEffect before the transparent pass, resets the depth of whatever lies within 0.3 m of the ground inside the mouth (stones and tufts go too), so what is drawn later shows: the shaft and what is in it (`_draw_late`: transparency 0.002, and their shaders swapped behind the material's RID for copies that write depth; `Pit.prepare` makes those during the cast). An unseen shell hides the shaft from every side but the mouth. From below the floor the ceiling is whole.
+- **Layers:** each pit has a render layer too (`Space.LOOKS`, render layers 3-8, matched to its physics layer). Its walls, who and what is in it, and the lights they carry are on that layer alone. Lamps and decals of the room below leave it out, and no lamp outside casts the shadow of anyone in it (`_keep_out`).
+- **Someone in the room below** who stands behind the pit as the camera sees it is not drawn (`_leave_out`).
+- **X-ray:** the silhouettes' depth picture is told where the mouths are, up to 8, so a unit seen through a mouth is in view and one behind its rim shows as a silhouette (camera.md).
 
 ## Known issues
 | # | Issue | Status |
 |---|---|---|
-| PIT-1 | Only height map ground (the quarry). Box and mesh floors (the shelter) are refused. | OPEN |
-| PIT-2 | Opening takes one frame of about 57 ms (was 130), measured headless; the ground tile is rebuilt whole. | OPEN |
-| PIT-3 | Surfaces (grease, water, fire) and dropped things that are not props on the mouth do not fall in. | OPEN |
-| PIT-4 | Not in a save: who was in it comes back on the ground above (`Pit.out_of`) and the spell is over. | BY DESIGN |
-| PIT-5 | Emberlight also swaps material shaders; the two together are untried. | OPEN |
-| PIT-6 | Two pits that overlap are not one pit. The user wants a rule for it later. | LATER |
-| PIT-8 | The AI neither casts it nor plans around it; its routes do use the way out. | OPEN |
+| PIT-1 | Only height map ground (the quarry); box and mesh floors were refused. | FIXED: the floor is not cut, any flat fixed floor works |
+| PIT-2 | Opening rebuilt the whole ground tile in one frame. | FIXED: the ground is not touched |
+| PIT-3 | Surfaces and items on the mouth stayed in the air. | FIXED: items fall in, surfaces go |
+| PIT-4 | Not in a save: who was in it comes back on the ground above (`Pit.out_of`) and the spell is over. Pits close on load. | BY DESIGN |
+| PIT-5 | Emberlight is untried with pits. It also swaps material shaders, and its map knows no spaces. | OPEN |
+| PIT-6 | Two pits in one floor cannot touch: the second is refused. The user wants a rule for it later. | LATER |
 | PIT-7 | The gap uses the compositor of the current camera; a camera's own compositor replaces the area's. | OPEN |
+| PIT-8 | The AI never casts Create Pit. It fights into, out of and round pits (ai.md). | OPEN |
+| PIT-9 | From the normal camera the near rim hides whoever stands at the bottom of a 4 m pit. Their x-ray silhouette shows. | OPEN |
+| PIT-10 | No direct light reaches into a pit: the uncut floor still casts its shadow there. A hard line between lit and dark crosses whatever stands in the mouth, and people in a pit cast no shadow. | OPEN |
+| PIT-11 | A big crate thrown up out of a 4 m pit can fall back in though the preview says the way is clear. | OPEN |
+| PIT-12 | Fire or fog in the room below may show in the shaft's picture. | OPEN, not confirmed |
+| PIT-13 | A 3 m wide pit has room for two or three people. | OPEN |
+| PIT-14 | `Space.of_point` counts anyone from 1 m under the mouth upward as over it, so one who clings under that floor, within 1 m of it, can look in. | OPEN |
 
 ## Tests
-None in the suite yet. Local only: `reports/cutout_lab/spell.sh` casts it headless in the quarry (dodge, props, climb price, jump, save, two pits, closing), `cast.sh` films it.
+None in the suite yet. Local only: `reports/cutout_lab/spell.sh` casts it headless in the quarry (dodge, props, climb price, jump, save, two pits, closing), `cast.sh` films it. The probes beside them (`clicks`, `blasts`, `bodies`, `movers`, `ai_pit`, `notice`, `camera`, `pit_surfaces`) each try one side of the spaces.

@@ -22,6 +22,8 @@ var actor: Unit
 var _ghost: Node3D
 var _tint: StandardMaterial3D
 var _point: Vector3
+## The space (Space) that spot is in.
+var _space: int = Space.WORLD
 var _mouse: Vector2
 var _valid: bool = false
 var _done: bool = false
@@ -61,12 +63,12 @@ func aim(at: Vector2) -> bool:
 	if camera == null:
 		return false
 	var from: Vector3 = camera.project_ray_origin(at)
-	var query := PhysicsRayQueryParameters3D.create(from, from + camera.project_ray_normal(at) * RAY_LENGTH, 1)
-	var hit: Dictionary = GroundItem.ray_past_units(actor.get_world_3d().direct_space_state, query)
+	var hit: Dictionary = GroundItem.pick_past_units(actor.get_world_3d(), from, from + camera.project_ray_normal(at) * RAY_LENGTH, Space.WORLD)
 	_ghost.visible = not hit.is_empty()
 	if hit.is_empty():
 		return false
 	_point = hit.position
+	_space = hit.space
 	_ghost.global_position = _point
 	_valid = hit.normal.y > 0.5 and in_reach(_point)
 	_tint.albedo_color = OK_COLOR if _valid else BLOCKED_COLOR
@@ -74,7 +76,7 @@ func aim(at: Vector2) -> bool:
 
 
 func in_reach(point: Vector3) -> bool:
-	return GroundItem.in_reach(actor, point)
+	return GroundItem.in_reach(actor, point, _space)
 
 
 ## Re-aimed every frame, so the camera or the member moving under a
@@ -96,9 +98,9 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	var instance: ItemInstance = item.instance
 	item.detach_from_current_location()
 	if instance.carried:
-		instance.carried.put_down(WorldManager.world_of(actor), _point)
+		instance.carried.put_down(WorldManager.world_of(actor), _point, _space)
 	else:
-		GroundItem.spawn(instance, WorldManager.world_of(actor), _point)
+		Space.enter(GroundItem.spawn(instance, WorldManager.world_of(actor), _point), _space)
 
 
 ## A right click or Escape lets go of it without putting it down. Taken

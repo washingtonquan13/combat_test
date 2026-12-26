@@ -54,6 +54,7 @@ func apply(attacker: Unit, target, _ability: Ability, _is_critical: bool) -> Dic
 
 	attacker.get_parent().add_child(summon)
 	summon.global_position = target
+	Space.enter(summon, Space.of_point(target, attacker))
 
 	if duration_status:
 		# Cast by the summoner: a maintained one (FpDrainBehavior) bills them.

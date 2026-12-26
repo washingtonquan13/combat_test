@@ -270,7 +270,7 @@ func _hide_blockers() -> void:
 	var to := _view_point.global_position
 	for node in get_tree().get_nodes_in_group("units"):
 		var unit := node as Node3D
-		if unit == null or not unit.visible or unit.get_world_3d() != get_world_3d():
+		if unit == null or not unit.visible or unit.get_world_3d() != get_world_3d() or Space.of(unit) != Space.of(self):
 			continue
 		var at := unit.global_position
 		# Nearest point on the floor-plane segment from the glass out to

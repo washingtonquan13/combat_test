@@ -121,7 +121,7 @@ const GROUND_NORMAL_Y: float = 0.5
 			# position into an offset relative to the new target, so
 			# bound mode's leash math starts from the right place
 			# instead of jumping to "no pan at all."
-			var relative: Vector3 = current_anchor_offset - (value.global_position + _pivot_offset(value))
+			var relative: Vector3 = current_anchor_offset - (place_of(value) + _pivot_offset(value))
 			current_anchor_offset = relative
 			target_anchor_offset = relative
 		else:
@@ -315,7 +315,7 @@ func _ready() -> void:
 	current_pitch = target_pitch
 
 	if focus_target:
-		var dir: Vector3 = global_position - (focus_target.global_position + focus_offset)
+		var dir: Vector3 = global_position - (place_of(focus_target) + focus_offset)
 		target_yaw = rad_to_deg(atan2(dir.x, dir.z))
 	else:
 		target_yaw = rotation_degrees.y
@@ -624,8 +624,16 @@ func _physics_process(delta: float) -> void:
 ## follows the ground as it moves (_follow_ground).
 func _get_anchor_point() -> Vector3:
 	if focus_target:
-		return focus_target.global_position + _pivot_offset(focus_target) + current_anchor_offset
+		return place_of(focus_target) + _pivot_offset(focus_target) + current_anchor_offset
 	return current_anchor_offset
+
+
+## Where something is, as a view from above treats it: down a pit, that is
+## the ground over it. The floor is not cut (see Pit), so an anchor kept at
+## the mouth has the same clearances and ceilings as on whole ground, and
+## the camera never goes down to a room that shares the pit's place.
+static func place_of(thing: Node3D) -> Vector3:
+	return Pit.out_of(thing, thing.global_transform).origin
 
 
 ## The anchor's height over `target`: focus_offset, or in character mode

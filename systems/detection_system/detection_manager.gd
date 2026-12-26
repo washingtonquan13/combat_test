@@ -46,7 +46,8 @@ extends Node
 const SCAN_INTERVAL: float = 0.2
 
 ## How far a fight carries: anyone hostile to a combatant within this
-## joins it (_draw_in_latecomers). Ignores facing and line of sight — this
+## joins it (_draw_in_latecomers), by way of the mouth for one in a pit
+## (Space.hears). Ignores facing and line of sight — this
 ## is BG3's "shouting range," and it is why a brawl in the next room
 ## brings people running while one across the map does not.
 const HEARING_RADIUS: float = 22.0
@@ -190,7 +191,7 @@ func _draw_in_latecomers(units: Array[Unit]) -> void:
 					continue
 				if not unit.is_hostile_to(combatant):
 					continue
-				if unit.distance_to(combatant) > HEARING_RADIUS:
+				if not Space.hears(unit, combatant, HEARING_RADIUS):
 					continue
 				SystemLog.print("%s joins the fight." % LogFormat.unit_name(unit))
 				CombatManager.add_unit_to_combat(unit, null, encounter)
@@ -374,7 +375,7 @@ func _stealth_of(subject: Unit) -> int:
 ## so it reads CLEAR everywhere outside clouds. `ignore` is left out of the
 ## unit shadows, so a unit's own body doesn't shade its feet.
 func obscurity_at(point: Vector3, context: WorldContext, ignore: Unit = null) -> UnitAwareness.Obscurity:
-	var cloud: Surface = SurfaceManager.cloud_at(point + Vector3.UP * Shadows.LIFT, context)
+	var cloud: Surface = SurfaceManager.cloud_at(point + Vector3.UP * Shadows.LIFT, context, ignore)
 	if cloud and cloud.blocks_sight:
 		return UnitAwareness.Obscurity.HEAVY
 	if Shadows.is_shadowed(point, context, ignore):
@@ -393,7 +394,7 @@ func obscurity_for(observer: Unit, subject: Unit) -> UnitAwareness.Obscurity:
 		return at
 	match at:
 		UnitAwareness.Obscurity.HEAVY:
-			var cloud: Surface = SurfaceManager.cloud_at(subject.global_position + Vector3.UP * Shadows.LIFT, context)
+			var cloud: Surface = SurfaceManager.cloud_at(subject.global_position + Vector3.UP * Shadows.LIFT, context, subject)
 			return UnitAwareness.Obscurity.LIGHT if cloud.is_darkness() else at
 		UnitAwareness.Obscurity.LIGHT:
 			return UnitAwareness.Obscurity.CLEAR

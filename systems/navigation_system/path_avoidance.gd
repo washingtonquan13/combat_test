@@ -43,6 +43,8 @@ static func gather_obstacles(tree: SceneTree, excluded: Array) -> Dictionary:
 	var candidates: Array[Unit] = UnitQuery.living_units_near(reference, excluded) 		if reference else UnitQuery.living_units(tree, excluded)
 
 	for unit in candidates:
+		if reference and Space.of(unit) != Space.of(reference):
+			continue
 		positions.append(unit.global_position)
 		radii.append(unit.radius)
 

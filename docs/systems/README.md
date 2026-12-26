@@ -23,7 +23,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Time of day (GameClock) | [time.md](time.md) | 1 (12-11) | — |
 | | AI (CombatAi, scorer, archetypes) | [ai.md](ai.md) | 12 | 7 |
 | | Surfaces | [surfaces.md](surfaces.md) | 7 | 22 |
-| | Pits (holes opened in the ground) | [pits.md](pits.md) | 8 (12-26) | — |
+| | Pits (holes opened in the ground, each a space of its own) | [pits.md](pits.md) | 14 (12-26) | — |
 | | Wind (areas, blasts, fire; hair) | [wind.md](wind.md) | 3 (12-24) | — |
 | | Detection (notice, join, flee) | [detection.md](detection.md) | 7 | 2 |
 | | Routines (patrols, posts, wander, banter) | [routines.md](routines.md) | 2 (12-05) | — |
@@ -145,7 +145,7 @@ Encounters became per-instance and worlds became resident, but these places stil
 
 ### R4. Two answers to one question
 - Two fall-damage rules with different safe heights; four landing finders; arc validity by physics, path validity by cells (unit.md MOVE-8, navigation.md MOVE-9, MOVE-11)
-- `plan_route` and `preview_route`; threat reach straight-line while movement is routed (navigation.md MOVE-4, ai.md C-9)
+- `plan_route` and `preview_route` (navigation.md MOVE-4). FIXED: threat reach was straight-line while movement is routed (ai.md C-9)
 - Three answers to "who is the caster" and to "is the world taking input" (interaction.md ABIL-2, ABIL-9)
 - Two to-hit numbers; fusion legality in three views; "can this be equipped" in the slot and the unit (ui.md UI-4, UI-23, inventory.md UI-26)
 - Three play-then-fight blocks; three "can a body stand here" checks in cinematics; stand-ins with two owners (cinematics.md CINE-3, CINE-10, CINE-7)

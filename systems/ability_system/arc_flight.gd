@@ -84,7 +84,9 @@ static func fly(unit: Unit, to: Vector3, height: float, seconds: float = -1.0) -
 		func(t: float): unit.global_position = point(from, to, height, t),
 		0.0, 1.0, seconds if seconds > 0.0 else duration(from, to)
 	)
+	var lands := Space.of_point(to, unit)
 	tween.tween_callback(func() -> void:
+		Space.enter(unit, lands)
 		take_fall(unit, from.y - to.y)
 		unit.end_busy())
 	return tween
@@ -98,6 +100,7 @@ static func fly_into(unit: Unit, to: Vector3, height: float, clear: float, landi
 		seconds: float = -1.0) -> Tween:
 	var from: Vector3 = unit.global_position
 	var hit: Vector3 = point(from, to, height, clear)
+	var lands := Space.of_point(landing, unit)
 	unit.begin_busy()
 	var tween: Tween = unit.carry_tween()
 	tween.tween_method(
@@ -109,6 +112,7 @@ static func fly_into(unit: Unit, to: Vector3, height: float, clear: float, landi
 		0.0, 1.0, duration(hit, landing)
 	)
 	tween.tween_callback(func() -> void:
+		Space.enter(unit, lands)
 		take_fall(unit, from.y - landing.y)
 		unit.end_busy())
 	return tween
@@ -161,7 +165,8 @@ static func clear_fraction(unit: Unit, from: Vector3, to: Vector3, height: float
 			exclude.append(other.get_rid())
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = sphere
-	query.collision_mask = PATH_MASK
+	var within := Space.of(unit)
+	var lands := Space.of_point(to, unit)
 	query.exclude = exclude
 	for i in PATH_SAMPLES:
 		var t0: float = float(i) / PATH_SAMPLES
@@ -170,6 +175,8 @@ static func clear_fraction(unit: Unit, from: Vector3, to: Vector3, height: float
 		var b: Vector3 = point(from, to, height, t1) + first_lift.lerp(lift, t1)
 		query.transform = Transform3D(Basis(), a)
 		query.motion = b - a
+		within = Space.swept_in(within, a, b, lands)
+		query.collision_mask = Space.mask_in(within, PATH_MASK)
 		# A clear sweep is [1.0, 1.0], not empty.
 		var hit: PackedFloat32Array = space.cast_motion(query)
 		if hit.size() == 2 and hit[0] < 1.0:

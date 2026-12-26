@@ -76,7 +76,7 @@ static func lying_on(normal: Vector3) -> Basis:
 
 ## The first thing that isn't a unit between from and to.
 static func _ray(unit: Unit, from: Vector3, to: Vector3) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, to, SURFACE_COLLISION_MASK)
+	var query := PhysicsRayQueryParameters3D.create(from, to, Space.mask_in(Space.of(unit), SURFACE_COLLISION_MASK))
 	var exclude: Array[RID] = [unit.get_rid()]
 	var space: PhysicsDirectSpaceState3D = unit.get_world_3d().direct_space_state
 	for i in 8:

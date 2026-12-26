@@ -220,9 +220,10 @@ static func lift(thing: Node3D) -> void:
 	prop.queue_free()
 
 
-## Puts it back in `world`, resting on `at`. The prop or the corpse.
-func put_down(world: Node, at: Vector3) -> Node3D:
-	var made: Node3D = _put_prop(world, at) if kind == Kind.PROP else _put_corpse(world, at)
+## Puts it back in `world`, resting on `at`, in `space` (Space). The prop or
+## the corpse.
+func put_down(world: Node, at: Vector3, space := Space.WORLD) -> Node3D:
+	var made: Node3D = _put_prop(world, at, space) if kind == Kind.PROP else _put_corpse(world, at, space)
 	if made:
 		put_back.emit()
 	return made
@@ -241,11 +242,15 @@ func put_down_toward(unit: Unit, point: Vector3) -> Node3D:
 		dir = Vector3(sin(unit.rotation.y), 0.0, cos(unit.rotation.y))
 	var out: float = unit.radius + maxf(extent.x, extent.z) * 0.5 + 0.2
 	var at: Vector3 = unit.global_position + dir.normalized() * out
+	var hole := Space.pit(Space.of(unit))
+	if hole != null:
+		at = hole.keep_in(at)
+	var space: int = GroundItem.space_under(unit, at)
 	at.y = GroundItem.floor_under(unit, at)
-	return put_down(WorldManager.world_of(unit), at)
+	return put_down(WorldManager.world_of(unit), at, space)
 
 
-func _put_prop(world: Node, at: Vector3) -> MovableProp:
+func _put_prop(world: Node, at: Vector3, space: int) -> MovableProp:
 	var prop: MovableProp = _make_prop()
 	if prop == null:
 		return null
@@ -253,6 +258,7 @@ func _put_prop(world: Node, at: Vector3) -> MovableProp:
 	# re-bakes the grid there and nowhere else.
 	prop.position = (world as Node3D).to_local(at) if world is Node3D else at
 	world.add_child(prop, true)
+	Space.enter(prop, space)
 	prop.place_at(at)
 	return prop
 
@@ -283,7 +289,7 @@ func _make_prop() -> MovableProp:
 	return prop
 
 
-func _put_corpse(world: Node, at: Vector3) -> Corpse:
+func _put_corpse(world: Node, at: Vector3, space: int) -> Corpse:
 	var entry: Dictionary = record.duplicate()
 	var lying: Transform3D = entry.get("at", Transform3D.IDENTITY)
 	lying.origin = (world as Node3D).to_local(at) if world is Node3D else at
@@ -291,6 +297,7 @@ func _put_corpse(world: Node, at: Vector3) -> Corpse:
 	if contents:
 		entry["stash"] = _contents_state()
 	var corpse: Corpse = Corpse.from_record(world, entry)
+	Space.enter(corpse, space)
 	# Limp again, so it settles on the ground that is here.
 	corpse.fall_again()
 	return corpse

@@ -39,16 +39,14 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 		return []
 
 	var plans: Array[AiPlan] = []
-	for other in UnitQuery.living_units_near(unit):
-		if not unit.can_target_hostile(other):
-			continue
+	for other in AiScorer.hostiles(unit):
 
 		var engaged: int = 0
 		for ally in allies:
 			var ally_ability: Ability = ally.default_ability()
 			if not ally_ability or not ally_ability.targeting:
 				continue
-			if ally.edge_distance_to(other) <= ally_ability.targeting.approach_range():
+			if ally.edge_distance_to(other) <= ally_ability.targeting.approach_range() and AiScorer.can_meet(ally, other):
 				engaged += 1
 		if engaged <= 0:
 			continue

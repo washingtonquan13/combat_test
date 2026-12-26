@@ -6,6 +6,10 @@ extends AbilityTargeting
 ## reach (a dagger stab and a spear thrust shouldn't have to agree on
 ## one number) — this is exactly the thing that broke when melee range
 ## used to defer to a Unit.reach stat, before the component split.
+##
+## Something fixed in between stops a blow (Space.blow_reaches): a wall or
+## a shut door does, a comrade, a crate or a low table does not. Fog hides
+## nobody within arm's reach.
 
 @export var melee_range: float = 1.0
 
@@ -17,14 +21,20 @@ func is_valid_target(attacker: Unit, target) -> bool:
 func check(attacker: Unit, target) -> Reach:
 	if target is Vector3 and aims_at_ground:
 		var reach: float = attacker.body_shape().distance_to_point(target)
-		return Reach.OK if reach <= melee_range else Reach.OUT_OF_RANGE
+		if reach > melee_range:
+			return Reach.OUT_OF_RANGE
+		return Reach.OK if Space.blow_reaches(attacker, target) else Reach.BLOCKED
 	if target is Breakable:
 		if not target.is_alive():
 			return Reach.INVALID
-		return Reach.OK if target.gap_from(attacker) <= melee_range else Reach.OUT_OF_RANGE
+		if target.gap_from(attacker) > melee_range:
+			return Reach.OUT_OF_RANGE
+		return Reach.OK if Space.blow_reaches(attacker, target) else Reach.BLOCKED
 	if not target is Unit:
 		return Reach.INVALID
-	return Reach.OK if attacker.edge_distance_to(target) <= melee_range else Reach.OUT_OF_RANGE
+	if attacker.edge_distance_to(target) > melee_range:
+		return Reach.OUT_OF_RANGE
+	return Reach.OK if Space.blow_reaches(attacker, target) else Reach.BLOCKED
 
 
 func approach_range() -> float:

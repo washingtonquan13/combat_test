@@ -109,6 +109,8 @@ var _darken: MeshInstance3D
 var _darken_material: ShaderMaterial
 var _hidden: Array[Unit] = []
 var _last_members := PackedVector2Array()
+## Which of the members are down a pit: they light only its mouth.
+var _in_pit := PackedFloat32Array()
 var _check_timer := 0.0
 var _baked := false
 
@@ -165,6 +167,7 @@ func _draw_floor(delta: float) -> void:
 	if members != _last_members:
 		_last_members = members
 		_sight_material.set_shader_parameter("members", _padded(members))
+		_sight_material.set_shader_parameter("in_pit", _in_pit)
 		_sight_material.set_shader_parameter("member_count", members.size())
 		_sight_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_sight_asked = true
@@ -182,6 +185,7 @@ func _bake(rect: Rect2i) -> void:
 	box.size = Vector3(CELL, 0.1, CELL)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
+	query.collision_mask = Space.LAYERS[0] - 1 # not a pit's walls
 	var y := global_position.y + EYE_HEIGHT
 	# Props tagged as blocking sight, cut at eye height (SightTags).
 	var blockers: Array[Rect2] = []
@@ -228,7 +232,8 @@ func _in_my_world(node: Node) -> bool:
 	return node is Node3D and node.is_inside_tree() and (node as Node3D).get_world_3d() == get_world_3d()
 
 
-## Whether a height stands on this node's floor.
+## Whether a height stands on this node's floor. Whoever is in a pit is of
+## the floor its mouth is in (Space.outside), whatever is under that.
 func on_my_floor(y: float) -> bool:
 	if band_height <= 0.0:
 		return true
@@ -238,11 +243,13 @@ func on_my_floor(y: float) -> bool:
 
 func _member_cells() -> PackedVector2Array:
 	var out := PackedVector2Array()
+	_in_pit.resize(MAX_MEMBERS)
 	for unit in PartyManager.members:
 		if out.size() >= MAX_MEMBERS:
 			break
-		if _in_my_world(unit) and unit.is_alive() and on_my_floor(unit.global_position.y):
-			var p := unit.global_position
+		if _in_my_world(unit) and unit.is_alive() and on_my_floor(Space.outside(unit).y):
+			var p := Space.outside(unit)
+			_in_pit[out.size()] = 0.0 if Space.of(unit) == Space.WORLD else 1.0
 			out.append((Vector2(p.x, p.z) - _origin) / CELL)
 	return out
 
@@ -269,7 +276,7 @@ func _update_units() -> void:
 	for unit in UnitQuery.all_units(get_tree()):
 		if not _in_my_world(unit) or PartyManager.is_member(unit):
 			continue
-		if not on_my_floor(unit.global_position.y):
+		if not on_my_floor(Space.outside(unit).y):
 			# Another floor's node owns it; if this one hid it before the
 			# unit changed floors, let it go.
 			if unit in _hidden:
@@ -435,6 +442,7 @@ func _apply_mode() -> void:
 		return
 	var radius := light_radius if mode == Mode.DIABLO else sight_range
 	_sight_material.set_shader_parameter("radius", radius / CELL)
+	_sight_material.set_shader_parameter("mouth", Pit.RADIUS * 1.1 / CELL)
 	_sight_material.set_shader_parameter("softness", 0.45 if mode == Mode.DIABLO else 0.04)
 	match mode:
 		Mode.DIABLO:

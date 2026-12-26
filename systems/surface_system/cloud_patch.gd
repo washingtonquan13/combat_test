@@ -13,6 +13,11 @@ var visual: Node3D
 ## route round (SurfaceManager._sync_barrier).
 var barrier: StaticBody3D
 var context: WorldContext
+## The space it fills (Space).
+var space: int = Space.WORLD
+## The patch this is the rest of, on the other side of a pit's mouth, or
+## null. It stands while that one is kept up; its caster pays for that one.
+var part_of: CloudPatch
 ## Who keeps it up, for a maintained cloud (Surface.upkeep); null for one
 ## that runs out on its own. With tally, the counts upkeep keeps.
 var caster: Unit
@@ -34,6 +39,8 @@ func _init(p_surface: Surface, p_context: WorldContext) -> void:
 
 ## Held up by its caster (Surface.upkeep): it doesn't age.
 func maintained() -> bool:
+	if part_of != null:
+		return part_of.maintained() and not part_of.cells.is_empty()
 	return surface.upkeep != null and caster != null
 
 

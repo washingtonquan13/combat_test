@@ -305,6 +305,8 @@ void NavigationGrid::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("invalidate_region", "world_root", "region"), &NavigationGrid::invalidate_region);
 	ClassDB::bind_method(D_METHOD("register_world", "root"), &NavigationGrid::register_world);
 	ClassDB::bind_method(D_METHOD("unregister_world", "root"), &NavigationGrid::unregister_world);
+	ClassDB::bind_method(D_METHOD("register_space", "root", "id"), &NavigationGrid::register_space);
+	ClassDB::bind_method(D_METHOD("unregister_space", "id"), &NavigationGrid::unregister_space);
 	ClassDB::bind_method(D_METHOD("nearest_valid_point", "tree", "point", "clearance", "flying", "exclude_unit", "max_radius_cells", "world_ref", "ignore"), &NavigationGrid::nearest_valid_point, DEFVAL(Variant()), DEFVAL(12), DEFVAL(Variant()), DEFVAL(Array()));
 	ClassDB::bind_method(D_METHOD("find_path", "tree", "start", "destination", "unit", "flying", "ignore", "avoid"), &NavigationGrid::find_path, DEFVAL(Array()), DEFVAL(Array()));
 	ClassDB::bind_method(D_METHOD("find_crawl_path", "tree", "start", "destination", "unit", "ignore"), &NavigationGrid::find_crawl_path, DEFVAL(Array()));
@@ -376,6 +378,12 @@ bool NavigationGrid::is_walk_open(const Vector3i &cell) {
 	if (!in_bounds(cell)) {
 		return false;
 	}
+	for (const OccupantVolume &mouth : mouths) {
+		const Vector3i from = cell - mouth.cell;
+		if (std::abs(from.y) <= mouth.layers && Vector2(from.x, from.z).length() * CELL_SIZE < mouth.clearance) {
+			return false;
+		}
+	}
 	const Vector3i chunk_coord = cell_to_chunk_coord(cell);
 	const std::unique_ptr<NavChunk> &slot = chunks[chunk_coord_index(chunk_coord)];
 	NavChunk &chunk = (slot && slot->rasterized && slot->support_baked) ? *slot : ensure_chunk_support(chunk_coord);
@@ -438,6 +446,7 @@ PackedVector3Array NavigationGrid::spill_cells(SceneTree *tree, Vector3 origin, 
 	const uint64_t was_active = active_world_id;
 	activate_for(world_ref);
 	ensure_baked(tree);
+	find_mouths();
 	PackedVector3Array out;
 	Vector3i start;
 	if (find_spill_start(origin, radius, start)) {
@@ -550,6 +559,7 @@ PackedFloat32Array NavigationGrid::walkable_floors(SceneTree *tree, Vector3 pos,
 	const uint64_t was_active = active_world_id;
 	activate_for(world_ref);
 	ensure_baked(tree);
+	find_mouths();
 	PackedFloat32Array out;
 	const Vector3i high = world_to_cell(Vector3(pos.x, top, pos.z));
 	const int low_y = (int)std::floor((bottom - bounds_origin.y) / CELL_SIZE);
@@ -860,6 +870,15 @@ void NavigationGrid::unregister_world(Node *root) {
 	if (id == 0) {
 		return;
 	}
+	// Its pits' grids hold its shapes too, and go with it.
+	for (auto it = spaces.begin(); it != spaces.end();) {
+		const uint64_t space = it->first;
+		const bool its = it->second == id;
+		++it;
+		if (its) {
+			unregister_space((int64_t)space);
+		}
+	}
 	if (id == active_world_id) {
 		// Drop the active world's state outright rather than parking it.
 		// all_shapes/shapes_by_chunk hold raw CollisionShape3D* into
@@ -881,10 +900,45 @@ void NavigationGrid::unregister_world(Node *root) {
 	parked_worlds.erase(id);
 }
 
-uint64_t NavigationGrid::world_id_of(Object *obj) {
+// A space inside a world (a pit): its own grid over the same coordinates.
+// What is in it says so with a "space" meta, the id given here.
+void NavigationGrid::register_space(Node *root, int64_t id) {
+	const uint64_t world = world_id_of(root);
+	if (id == 0 || world == 0) {
+		return;
+	}
+	spaces[(uint64_t)id] = world;
+	if ((uint64_t)id != active_world_id) {
+		parked_worlds[(uint64_t)id];
+	}
+}
+
+void NavigationGrid::unregister_space(int64_t id) {
+	auto it = spaces.find((uint64_t)id);
+	if (it == spaces.end()) {
+		return;
+	}
+	if ((uint64_t)id == active_world_id) {
+		// Back to the world it was in, if there is a grid of that.
+		activate_world(parked_worlds.count(it->second) ? it->second : 0);
+	}
+	parked_worlds.erase((uint64_t)id);
+	spaces.erase(it);
+}
+
+static uint64_t space_of(const Object *obj) {
+	static const StringName key("space");
+	return obj->has_meta(key) ? (uint64_t)(int64_t)obj->get_meta(key) : 0;
+}
+
+uint64_t NavigationGrid::world_id_of(Object *obj) const {
 	Node3D *node = Object::cast_to<Node3D>(obj);
 	if (!node || !node->is_inside_tree()) {
 		return 0;
+	}
+	// One whose space is gone (a pit freed) is in the ordinary world.
+	if (uint64_t space = space_of(node); spaces.count(space)) {
+		return space;
 	}
 	Ref<World3D> world = node->get_world_3d();
 	if (world.is_null()) {
@@ -911,8 +965,7 @@ bool NavigationGrid::in_active_world(Node3D *node) {
 	if (!node || !node->is_inside_tree()) {
 		return false;
 	}
-	Ref<World3D> world = node->get_world_3d();
-	return world.is_valid() && world->get_instance_id() == active_world_id;
+	return world_id_of(node) == active_world_id;
 }
 
 void NavigationGrid::activate_world(uint64_t world_id) {
@@ -1005,10 +1058,14 @@ void NavigationGrid::activate_for(Object *primary, Object *fallback) {
 	if (id == 0) {
 		id = world_id_of(fallback);
 	}
-	if (id == 0 && parked_worlds.size() == 1 && active_world_id == 0) {
+	if (id == 0 && parked_worlds.size() == 1 + spaces.size() && active_world_id == 0) {
 		// Exactly one world registered and nothing loaded yet — the
 		// single-world case, which is every call the game makes today.
-		id = parked_worlds.begin()->first;
+		for (const auto &parked : parked_worlds) {
+			if (!spaces.count(parked.first)) {
+				id = parked.first;
+			}
+		}
 	}
 	if (id == 0) {
 		// Nothing identifiable: stay on whatever is loaded. Keeps the
@@ -1046,6 +1103,30 @@ void NavigationGrid::invalidate_region(Node *world_root, AABB region) {
 		return;
 	}
 	SceneTree *tree = world_root->get_tree();
+	// What moved may be down a pit, whatever node the call names: the pits
+	// the region touches are told as well as the world they are in.
+	auto in_space = spaces.find(id);
+	if (in_space != spaces.end()) {
+		id = in_space->second;
+	}
+	for (const auto &space : spaces) {
+		if (space.second != id) {
+			continue;
+		}
+		const uint64_t was = active_world_id;
+		auto parked = parked_worlds.find(space.first);
+		const bool loaded = parked == parked_worlds.end();
+		const AABB held(loaded ? bounds_origin : parked->second.bounds_origin,
+				Vector3(loaded ? grid_size : parked->second.grid_size) * CELL_SIZE);
+		if (!(loaded ? baked : parked->second.baked) || !held.intersects(region.abs())) {
+			continue;
+		}
+		activate_world(space.first);
+		invalidate_active_region(tree, region);
+		if (was != 0) {
+			activate_world(was);
+		}
+	}
 	if (id != active_world_id && parked_worlds.find(id) == parked_worlds.end()) {
 		// An unregistered world. With nothing registered the legacy grid,
 		// scanned from the current scene, is the one holding its geometry;
@@ -1078,10 +1159,7 @@ void NavigationGrid::ensure_project_scanned(SceneTree *tree) {
 	// unconditionally is what would bake every resident world's geometry
 	// into one grid — and since every area here is authored around the
 	// origin, that geometry would interleave into nonsense.
-	Node *root = active_root ? active_root : tree->get_current_scene();
-	if (root) {
-		collect_static_shapes(root, all_shapes);
-	}
+	collect_active_shapes(tree, all_shapes);
 	// Mesh shapes (concave, convex, height map) as their triangles.
 	for (CollisionShape3D *cs : all_shapes) {
 		auto tri = std::make_shared<TriShape>();
@@ -1244,11 +1322,6 @@ void NavigationGrid::invalidate_active_region(SceneTree *tree, const AABB &regio
 	if (!baked) {
 		return; // the next query scans everything anyway
 	}
-	Node *root = active_root ? active_root : (tree ? tree->get_current_scene() : nullptr);
-	if (!root) {
-		baked = false;
-		return;
-	}
 
 	AABB touched = region.abs().grow((MAX_CLEARANCE_CELLS + 1) * CELL_SIZE);
 
@@ -1264,7 +1337,10 @@ void NavigationGrid::invalidate_active_region(SceneTree *tree, const AABB &regio
 	// the node a new resource.) The grid's size is unchanged or the rescan
 	// below replaces everything anyway.
 	std::vector<CollisionShape3D *> shapes;
-	collect_static_shapes(root, shapes);
+	if (!collect_active_shapes(tree, shapes)) {
+		baked = false;
+		return;
+	}
 	std::unordered_map<CollisionShape3D *, std::shared_ptr<TriShape>> tris;
 	std::vector<TriShape *> fresh;
 	for (CollisionShape3D *cs : shapes) {
@@ -1424,7 +1500,37 @@ void NavigationGrid::invalidate_active_region(SceneTree *tree, const AABB &regio
 	}
 }
 
-void NavigationGrid::collect_static_shapes(Node *node, std::vector<CollisionShape3D *> &out) {
+// Every shape of the active grid; false when there is nothing to look in.
+// A pit's are its own and those of the props lying in it, so its grid costs
+// the same whatever world it is in.
+bool NavigationGrid::collect_active_shapes(SceneTree *tree, std::vector<CollisionShape3D *> &out) {
+	if (!spaces.count(active_world_id)) {
+		Node *root = active_root ? active_root : (tree ? tree->get_current_scene() : nullptr);
+		if (root) {
+			collect_static_shapes(root, out);
+		}
+		return root != nullptr;
+	}
+	Node *pit = Object::cast_to<Node>(ObjectDB::get_instance(active_world_id));
+	if (!pit || !tree) {
+		return false;
+	}
+	collect_static_shapes(pit, out);
+	TypedArray<Node> props = tree->get_nodes_in_group("movable_props");
+	for (int i = 0; i < props.size(); i++) {
+		Node *prop = Object::cast_to<Node>((Object *)props[i]);
+		if (prop && space_of(prop) == active_world_id && !pit->is_ancestor_of(prop)) {
+			collect_static_shapes(prop, out);
+		}
+	}
+	return true;
+}
+
+void NavigationGrid::collect_static_shapes(Node *node, std::vector<CollisionShape3D *> &out, uint64_t space) {
+	if (uint64_t own = space_of(node)) {
+		space = own;
+	}
+	const bool here = space == (spaces.count(active_world_id) ? active_world_id : 0);
 	// Only what the physics world itself collides with is geometry: a body
 	// on no collision layer is touched by nothing, and a disabled shape is
 	// not there at all. The project names no world-geometry layer (units,
@@ -1432,7 +1538,7 @@ void NavigationGrid::collect_static_shapes(Node *node, std::vector<CollisionShap
 	// An AnimatableBody3D is a StaticBody3D that moves, and the bake is a
 	// snapshot, so it is not geometry either.
 	StaticBody3D *sb = Object::cast_to<StaticBody3D>(node);
-	if (sb && sb->get_collision_layer() != 0 && !Object::cast_to<AnimatableBody3D>(node)) {
+	if (here && sb && sb->get_collision_layer() != 0 && !Object::cast_to<AnimatableBody3D>(node)) {
 		int count = sb->get_child_count();
 		for (int i = 0; i < count; i++) {
 			CollisionShape3D *cs = Object::cast_to<CollisionShape3D>(sb->get_child(i));
@@ -1443,7 +1549,7 @@ void NavigationGrid::collect_static_shapes(Node *node, std::vector<CollisionShap
 	}
 	int count = node->get_child_count();
 	for (int i = 0; i < count; i++) {
-		collect_static_shapes(node->get_child(i), out);
+		collect_static_shapes(node->get_child(i), out, space);
 	}
 }
 
@@ -3284,8 +3390,47 @@ void NavigationGrid::set_query_ignore(const Array &ignore) {
 	}
 }
 
+// Whether a cell is behind the wall of the pit whose grid this is, or under
+// its floor: there is nothing there but empty air, which a search for the
+// nearest free cell would take as well as the pit's own.
+bool NavigationGrid::outside_shaft(const Vector3i &cell) const {
+	if (shaft_reach <= 0.0f) {
+		return false;
+	}
+	const Vector3 from = cell_center(cell) - shaft_mouth;
+	// The ground round the mouth may slope this far down. A crawler's cell is
+	// its middle, a radius off the ground, and that ground has an underside.
+	const float slope = crawl_query ? crawl_radius * 0.5f : SHAFT_SLOPE;
+	return from.y < -shaft_depth || (from.y < -slope && from.x * from.x + from.z * from.z > shaft_reach * shaft_reach);
+}
+
+// The mouths of the active world's pits. The ground under one is whole (what
+// is in a pit is elsewhere), so the bake knows nothing of it: it is kept off
+// as a body standing there is, which costs no bake when one opens or shuts.
+void NavigationGrid::find_mouths() {
+	mouths.clear();
+	Node3D *shaft = spaces.count(active_world_id) ? Object::cast_to<Node3D>(ObjectDB::get_instance(active_world_id)) : nullptr;
+	shaft_reach = shaft && shaft->is_inside_tree() ? get_float_prop(shaft, "radius") * SHAFT_ROUGH : 0.0f;
+	if (shaft_reach > 0.0f) {
+		shaft_mouth = shaft->get_global_position();
+		shaft_depth = get_float_prop(shaft, "depth");
+	}
+	for (const auto &space : spaces) {
+		Node3D *pit = space.second == active_world_id ? Object::cast_to<Node3D>(ObjectDB::get_instance(space.first)) : nullptr;
+		if (!pit || !pit->is_inside_tree()) {
+			continue;
+		}
+		OccupantVolume mouth;
+		mouth.obj = pit;
+		mouth.cell = world_to_cell(pit->get_global_position());
+		mouth.clearance = get_float_prop(pit, "radius");
+		mouth.layers = occupant_layers(get_float_prop(pit, "height"));
+		mouths.push_back(mouth);
+	}
+}
+
 // Everything that occupies cells in the ACTIVE world, in group order:
-// living units, then blocking corpses. Both groups are global, so
+// living units, then blocking corpses, then the mouths of pits. Both groups are global, so
 // in_active_world keeps other worlds' occupants out.
 void NavigationGrid::collect_occupants(SceneTree *tree, std::vector<OccupantKey> &keys, std::vector<Object *> &objects) {
 	static const StringName groups[2] = { StringName("units"), StringName("blocking_corpses") };
@@ -3311,6 +3456,16 @@ void NavigationGrid::collect_occupants(SceneTree *tree, std::vector<OccupantKey>
 			keys.push_back(key);
 			objects.push_back(obj);
 		}
+	}
+	find_mouths();
+	for (const OccupantVolume &mouth : mouths) {
+		OccupantKey key;
+		key.id = mouth.obj->get_instance_id();
+		key.cell = mouth.cell;
+		key.clearance_key = clearance_key(mouth.clearance);
+		key.layers = mouth.layers;
+		keys.push_back(key);
+		objects.push_back(mouth.obj);
 	}
 }
 
@@ -3515,7 +3670,7 @@ bool NavigationGrid::is_clear_of_units(const Vector3i &cell, int chunk_idx, floa
 }
 
 bool NavigationGrid::is_valid_cell(const Vector3i &cell, const std::vector<Vector3i> &offsets, float clearance, float height, bool flying, Object *self_unit) {
-	if (!in_bounds(cell)) {
+	if (!in_bounds(cell) || outside_shaft(cell)) {
 		return false;
 	}
 

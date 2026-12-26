@@ -19,6 +19,7 @@ func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
 	if area == null or source == null or not source.is_inside_tree():
 		return {}
 	var context: WorldContext = WorldManager.context_for(source)
+	var at: int = Space.of_point(point, source)
 	var shoved: Array[MovableProp] = []
 	for node in source.get_tree().get_nodes_in_group(MovableProp.GROUP):
 		var prop := node as MovableProp
@@ -27,6 +28,8 @@ func apply_from(source: Node3D, point: Vector3, ability: Ability) -> Dictionary:
 		if not prop.is_inside_tree() or prop.is_queued_for_deletion() or WorldManager.context_for(prop) != context:
 			continue
 		if prop.grid_aabb().get_center().distance_to(point) > area.radius:
+			continue
+		if Space.pieces(point, at, prop.grid_aabb().get_center(), Space.of(prop))[-1][2] != Space.of(prop):
 			continue
 		prop.shove_from(point, area.radius)
 		shoved.append(prop)

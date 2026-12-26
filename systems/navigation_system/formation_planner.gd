@@ -54,9 +54,11 @@ static func command_group_move(units: Array[Unit], destination: Vector3, leader:
 	var everyone: Array = group_of(units, chain)
 
 	leader.move_to(destination, everyone)
+	# Down a pit the ring keeps inside its walls: past them is another place.
+	var hole := Space.pit(Space.of_point(destination, leader))
 	for i in followers.size():
 		var offset: Vector3 = ring_offset(i, followers.size(), leader.formation_spread_radius)
-		followers[i].move_to(destination + offset, everyone)
+		followers[i].move_to(hole.keep_in(destination + offset) if hole else destination + offset, everyone)
 
 	if not chain.is_empty():
 		PartyManager.note_chain_walkers(chain)

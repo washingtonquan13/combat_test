@@ -10,6 +10,11 @@ extends RefCounted
 ## which it does not handle; driving the bones by hand from plain
 ## RigidBody3Ds works at any scale.
 
+## Every limp piece is in this group: a pit's mouth takes each one by itself,
+## so a body lying half over the edge is held by the ground on one side only
+## (Pit._take_limbs).
+const GROUP: StringName = &"ragdoll_parts"
+
 const LINEAR_DAMP: float = 0.2
 const ANGULAR_DAMP: float = 2.0
 const FRICTION: float = 0.9
@@ -43,9 +48,10 @@ static func bone_world(skeleton: Skeleton3D, bone: int) -> Transform3D:
 ## {parts (parents first), joints, mixers, modifiers}; the last two are
 ## what it switched off, for a caller that will switch them on again.
 ## Empty when no part could be made. The parts are on `layer`, collide with
-## `mask`, and never with a unit.
+## `mask` as it reads in space `space`, and never with a unit.
 static func build(host: Node3D, body: Node, skeleton: Skeleton3D, profile: RagdollProfile,
-		layer: int, mask: int) -> Dictionary:
+		layer: int, mask: int, space: int = Space.WORLD) -> Dictionary:
+	mask = Space.mask_in(space, mask)
 	var mixers: Array[AnimationMixer] = []
 	for mixer: AnimationMixer in body.find_children("*", "AnimationMixer", true, false):
 		if mixer.active:
@@ -128,6 +134,7 @@ static func _make_part(host: Node3D, skeleton: Skeleton3D, part: RagdollPart, la
 
 	var rigid := RigidBody3D.new()
 	rigid.name = "Part" + String(part.bone)
+	rigid.add_to_group(GROUP)
 	rigid.collision_layer = layer
 	rigid.collision_mask = mask
 	rigid.mass = part.mass

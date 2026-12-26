@@ -635,15 +635,13 @@ static func _is_wall(surface: Dictionary) -> bool:
 ## world's physics layer, so they are re-cast past rather than masked —
 ## the same approach as GroundClickTarget._raycast_past_units, starting
 ## with this unit's own body already excluded. A handful of units stacked
-## in one column (a flier over a crowd) is the most this ever loops.
+## in one column (a flier over a crowd) is the most this ever loops. In its
+## own space, and down into a pit it is over (Space.pick).
 func _ground_below(from: Vector3) -> Dictionary:
-	var space: PhysicsDirectSpaceState3D = _owner.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(
-		from, from + Vector3.DOWN * RAY_LENGTH, GROUND_COLLISION_MASK)
 	var exclude: Array[RID] = [_owner.get_rid()]
 	for i in 8:
-		query.exclude = exclude
-		var hit: Dictionary = space.intersect_ray(query)
+		var hit: Dictionary = Space.pick(_owner.get_world_3d(), from, from + Vector3.DOWN * RAY_LENGTH,
+				GROUND_COLLISION_MASK, exclude, false, Space.of(_owner))
 		if hit.is_empty() or not (hit.collider is Unit):
 			return hit
 		exclude.append(hit.rid)

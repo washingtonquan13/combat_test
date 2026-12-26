@@ -49,7 +49,8 @@ const IN_FRONT: float = 0.2
 ## cutaway fades it, so a second camera never takes a half-faded value as
 ## the wall's own.
 const OWN_META: StringName = &"_cutaway_own_transparency"
-## The unit point the box aims at, above its feet.
+## The unit point the box aims at, above its feet (above the mouth, for one
+## down a pit: the walls and ceilings of a room below are not in its way).
 const AIM_HEIGHT: float = 0.9
 
 var _camera: Camera3D
@@ -142,7 +143,7 @@ func _walls_hiding_view() -> Dictionary:
 	var aims: Array[Vector3] = []
 	for unit: Unit in PartyManager.members:
 		if unit.is_inside_tree() and unit.get_world_3d() == world:
-			aims.append(unit.global_position + Vector3.UP * AIM_HEIGHT)
+			aims.append(CRPGCamera.place_of(unit) + Vector3.UP * AIM_HEIGHT)
 	if _anchor.is_valid():
 		aims.append(_anchor.call())
 	var found := {}

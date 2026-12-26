@@ -47,7 +47,8 @@ func check(attacker: Unit, target) -> Reach:
 	return Reach.OK
 
 
-## Everyone whose edge is within radius of the point.
+## Everyone whose edge is within radius of the point, with nothing fixed
+## in between (Space.reaches).
 func units_caught(attacker: Unit, target, affects_hostiles: bool, affects_allies: bool) -> Array[Unit]:
 	if not target is Vector3:
 		return []
@@ -68,15 +69,18 @@ func breakables_caught(attacker: Unit, target) -> Array[Breakable]:
 
 
 ## Every prop in source's world whose box reaches into the sphere at
-## point. source is the caster, or the trap when nobody cast it.
+## point, by the rule for units (Space.reaches). source is the caster, or the trap when nobody cast it.
 func breakables_around(source: Node3D, point: Vector3) -> Array[Breakable]:
 	var caught: Array[Breakable] = []
 	var context: WorldContext = WorldManager.context_for(source)
+	var space: int = Space.of_point(point, source)
+	var eye: Variant = LineOfSight.shot_from(source) if source is Unit else null
 	for node in source.get_tree().get_nodes_in_group(&"breakables"):
 		var prop := node as Breakable
 		if prop == null or not prop.is_alive() or WorldManager.context_for(prop) != context:
 			continue
-		if prop.closest_point(point).distance_to(point) <= radius:
+		if prop.closest_point(point).distance_to(point) <= radius \
+				and Space.reaches(source.get_world_3d(), point, space, prop, eye):
 			caught.append(prop)
 	return caught
 

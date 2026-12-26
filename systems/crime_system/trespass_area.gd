@@ -38,14 +38,14 @@ func _physics_process(delta: float) -> void:
 ## forgets those who left.
 func look() -> void:
 	for unit in _warned.keys():
-		if not is_instance_valid(unit) or not unit.is_alive() or not contains(unit.global_position):
+		if not is_instance_valid(unit) or not unit.is_alive() or not contains(Space.outside(unit)):
 			_warned.erase(unit)
 	for unit in PartyManager.everyone():
 		if not (unit is Unit) or not unit.is_alive() or not unit.is_inside_tree():
 			continue
 		if unit.get_world_3d() != get_world_3d() or unit.in_combat():
 			continue
-		if not contains(unit.global_position):
+		if not contains(Space.outside(unit)):
 			continue
 		var seen: Array[Unit] = CrimeManager.witnesses_of(unit, owner_id)
 		if seen.is_empty():

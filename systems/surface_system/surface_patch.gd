@@ -9,6 +9,8 @@ var cells: Array[SurfaceCell] = []
 ## A DecalSurface, shown the cells through show_cells()/recede_cells().
 var visual: Node3D
 var context: WorldContext
+## The space it lies in (Space).
+var space: int = Space.WORLD
 
 
 func _init(p_surface: Surface, p_context: WorldContext) -> void:

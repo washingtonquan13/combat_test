@@ -559,6 +559,8 @@ public:
 	// existing call path working unchanged.
 	void register_world(Node *root);
 	void unregister_world(Node *root);
+	void register_space(Node *root, int64_t id);
+	void unregister_space(int64_t id);
 
 	void ensure_baked(SceneTree *tree);
 	// Drops every cached reference to the currently-loaded world's geometry
@@ -724,7 +726,7 @@ private:
 	void activate_world(uint64_t world_id);
 	// The World3D id a node belongs to, or 0 if it isn't a Node3D in a
 	// tree. The one place node -> world resolution happens.
-	static uint64_t world_id_of(Object *obj);
+	uint64_t world_id_of(Object *obj) const;
 	bool in_active_world(Node3D *node);
 	// Resolves which world a call means from whatever it was handed, in
 	// priority order, and activates it. Falls back to the single
@@ -889,7 +891,18 @@ private:
 	// The chunks a shape is bucketed into (see shapes_by_chunk), or false
 	// when it lies outside the grid.
 	bool shape_chunk_range(CollisionShape3D *cs, Vector3i &min_chunk, Vector3i &max_chunk);
-	void collect_static_shapes(Node *node, std::vector<CollisionShape3D *> &out);
+	void collect_static_shapes(Node *node, std::vector<CollisionShape3D *> &out, uint64_t space = 0);
+	std::vector<OccupantVolume> mouths; // see find_mouths
+	void find_mouths();
+	// The pit the active grid is of; no reach when it is of a world.
+	static constexpr float SHAFT_ROUGH = 1.12f; // how far its uneven wall is past its radius (Pit._wave)
+	static constexpr float SHAFT_SLOPE = 0.9f; // Pit.MAX_SLOPE
+	Vector3 shaft_mouth;
+	float shaft_reach = 0.0f;
+	float shaft_depth = 0.0f;
+	bool outside_shaft(const Vector3i &cell) const;
+	bool collect_active_shapes(SceneTree *tree, std::vector<CollisionShape3D *> &out);
+	std::unordered_map<uint64_t, uint64_t> spaces; // grids that are not a World3D -> the world each is in: a node is in one by its "space" meta
 	AABB shape_global_aabb(CollisionShape3D *cs);
 	AABB transform_aabb(const Transform3D &t, const AABB &aabb);
 	bool build_tri_shape(CollisionShape3D *cs, TriShape &out);

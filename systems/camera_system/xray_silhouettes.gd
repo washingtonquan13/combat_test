@@ -47,6 +47,8 @@ const CAPTURE_SHADER: Shader = preload("res://systems/camera_system/level_depth_
 ## Render layer only the depth capture quad wears. The player's camera
 ## leaves it out (setup), so the quad is never seen on screen.
 const CAPTURE_LAYER: int = 20
+## As many open pits as level_depth_capture.gdshader has room for.
+const MAX_MOUTHS: int = 8
 ## Render layer for level geometry that never hides a unit: grass, ferns,
 ## ground plants, vines. The depth render leaves it out, so a goblin
 ## standing in grass gets no silhouette, and that foliage isn't drawn twice.
@@ -76,6 +78,7 @@ var _since_refresh: float = INF
 var _depth_viewport: SubViewport
 var _depth_camera: Camera3D
 var _capture_quad: MeshInstance3D
+var _mouths := PackedVector4Array() # what the capture was last told of
 
 
 func setup(camera: Camera3D) -> void:
@@ -115,7 +118,7 @@ func _build_depth_viewport() -> void:
 	# Not the sneak cones' tint (VisionCones.TINT_LAYER): it would paint
 	# red over the level distances the capture quad writes. Nor their
 	# cloud stand-ins, which only NPC eyes see.
-	_depth_camera.cull_mask = 0xFFFFF & ~_layer_bit(Unit.RENDER_LAYER) & ~_layer_bit(SEE_THROUGH_LAYER) \
+	_depth_camera.cull_mask = 0xFFFFF & ~Space.ALL_LOOKS & ~_layer_bit(Unit.RENDER_LAYER) & ~_layer_bit(SEE_THROUGH_LAYER) \
 			& ~VisionCones.TINT_LAYER & ~VisionCones.FOG_LAYER & ~VisionCones.DARK_LAYER
 	# Its own plain Environment and attributes, so the world's tonemap,
 	# exposure, glow and fog never touch the numbers the quad writes.
@@ -172,6 +175,25 @@ func _sync_depth_camera() -> void:
 	_depth_camera.v_offset = _camera.v_offset
 	_depth_camera.near = _camera.near
 	_depth_camera.far = _camera.far
+	_tell_mouths()
+
+
+## The level is still drawn whole where a pit is open, so the capture is told
+## where: a unit seen through the mouth is in view, one behind its rim hidden.
+func _tell_mouths() -> void:
+	var mouths := PackedVector4Array()
+	for pit: Pit in get_tree().get_nodes_in_group(Pit.GROUP):
+		if pit.get_world_3d() == _camera.get_world_3d() and mouths.size() < MAX_MOUTHS:
+			var at := pit.global_position
+			mouths.append(Vector4(at.x, at.y, at.z, Pit.RADIUS * pit._wide))
+	if mouths == _mouths:
+		return
+	_mouths = mouths
+	var material: ShaderMaterial = _capture_quad.material_override
+	material.set_shader_parameter("mouth_count", mouths.size())
+	mouths = mouths.duplicate()
+	mouths.resize(MAX_MOUTHS)
+	material.set_shader_parameter("mouths", mouths)
 
 
 ## Re-pushes the knobs into both materials. Call after changing

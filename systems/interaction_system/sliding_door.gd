@@ -148,6 +148,8 @@ func _someone_in_the_way() -> bool:
 	query.shape = box
 	query.transform = global_transform.translated_local(Vector3(0, OPENING.y * 0.5, 0))
 	query.exclude = [_lower.get_rid(), _upper.get_rid()]
+	# Not who is in a pit that reaches down to here.
+	query.collision_mask &= ~Space.PITS
 	for hit in get_world_3d().direct_space_state.intersect_shape(query, 16):
 		if hit.collider is Unit or hit.collider is MovableProp:
 			return true

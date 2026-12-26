@@ -52,6 +52,8 @@ static func at(world: World3D, place: Vector3) -> Vector3:
 ## Air thrown outward from centre, by an explosion of this radius. speed is
 ## what it blows at the centre.
 static func blast(world: World3D, centre: Vector3, radius: float, speed: float = 26.0) -> void:
+	if world == null:
+		return
 	var time := now()
 	_blasts.append({world = world.get_instance_id(), centre = centre, reach = radius * BLAST_REACH, speed = speed,
 			start = time, over = time + radius * BLAST_REACH / BLAST_FRONT + BLAST_SECONDS})
@@ -73,7 +75,7 @@ static func _push(one: Dictionary, place: Vector3, time: float) -> Vector3:
 ## The hot air of burning ground near a place: up, and a little away from
 ## the fire. feet is the ground under the place. Reads the surfaces, so ask
 ## a few times a second, not every tick.
-static func fire_at(context: WorldContext, feet: Vector3, height: float) -> Vector3:
+static func fire_at(context: WorldContext, feet: Vector3, height: float, of: Unit = null) -> Vector3:
 	if height > FIRE_HEIGHT or not context:
 		return Vector3.ZERO
 	var hot := 0.0
@@ -82,7 +84,7 @@ static func fire_at(context: WorldContext, feet: Vector3, height: float) -> Vect
 		var out := FIRE_REACH * ring / 2.0
 		for k in (8 if ring else 1):
 			var side := Vector3(cos(k * TAU / 8.0), 0.0, sin(k * TAU / 8.0)) * out
-			if SurfaceManager.element_at(Surface.Element.FIRE, feet + side, context):
+			if SurfaceManager.element_at(Surface.Element.FIRE, feet + side, context, of):
 				var share := 1.0 - 0.7 * ring / 2.0
 				hot += share
 				away -= side * share

@@ -157,7 +157,7 @@ func draw(aim: Aim) -> void:
 
 	# The same ignore list the move order will route with, so a group's
 	# preview doesn't detour around members about to walk off with it.
-	_show_route(aim.caster, aim.caster.preview_route(aim.point, FormationPlanner.move_ignore(ClickRouter.move_order_units())), true)
+	_show_route(aim.caster, aim.caster.preview_route(aim.cursor.foot if aim.cursor and aim.cursor.foot != null else aim.point, FormationPlanner.move_ignore(ClickRouter.move_order_units())), true)
 
 
 ## Draws planned (preview_route()'s shape) for caster, with the cost

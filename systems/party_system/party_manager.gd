@@ -1071,6 +1071,8 @@ func relocate(units: Array[Unit], world: Node, spawn_point: Node3D) -> void:
 		# coordinates and a path through its navigation grid. Neither
 		# means anything here.
 		unit.force_stop_movement()
+		# Out of any pit too: that is a place in the old world.
+		Space.enter(unit, Space.WORLD)
 		unit.reparent(world, false)
 
 		if is_leader(unit):

@@ -52,13 +52,21 @@ static func shot_to(target, attacker: Unit = null, obstruction_mask: int = 1, lo
 	var body := target as Unit
 	if location:
 		var part: Vector3 = body.body_shape().strike_point(location)
-		if attacker == null or _clear(attacker, shot_from(attacker), part, obstruction_mask, [body.get_rid()]):
+		if attacker == null or _clear(attacker, shot_from(attacker), part, obstruction_mask, [body.get_rid()], null, Space.of(body)):
 			return part
 	if attacker:
 		var seen = _first_visible(attacker, shot_from(attacker), body, obstruction_mask)
 		if seen != null:
 			return seen
 	return body.anchor(CharacterModel.Anchor.CHEST)
+
+
+## The space a target is in: a prop's for a Breakable, and for a spot the one
+## the attacker sees there.
+static func space_of(target, attacker: Node3D) -> int:
+	if target is Vector3:
+		return Space.of_point(target, attacker)
+	return Space.of_target(target)
 
 
 ## Whether any part of target can be seen from the attacker's eye (see
@@ -98,11 +106,11 @@ static func can_see_from(attacker: Unit, from: Vector3, target: Unit, obstructio
 static func _first_visible(attacker: Unit, from: Vector3, target: Unit, obstruction_mask: int, sight_blockers = null):
 	var exclude: Array = [target.get_rid()]
 	var chest: Vector3 = target.anchor(CharacterModel.Anchor.CHEST)
-	if _clear(attacker, from, chest, obstruction_mask, exclude, sight_blockers):
+	if _clear(attacker, from, chest, obstruction_mask, exclude, sight_blockers, Space.of(target)):
 		return chest
 	var points: Array[Vector3] = target.body_shape().sight_points()
 	for i in range(1, points.size()):
-		if _clear(attacker, from, points[i], obstruction_mask, exclude, sight_blockers):
+		if _clear(attacker, from, points[i], obstruction_mask, exclude, sight_blockers, Space.of(target)):
 			return points[i]
 	return null
 
@@ -110,7 +118,7 @@ static func _first_visible(attacker: Unit, from: Vector3, target: Unit, obstruct
 ## Whether the middle of a Breakable's box can be seen: the prop's own
 ## collision body is not cover for itself.
 static func has_clear_shot_to_breakable(attacker: Unit, target: Breakable, obstruction_mask: int = 1) -> bool:
-	return _clear(attacker, shot_from(attacker), target.aim_point(), obstruction_mask, bodies_of(target))
+	return _clear(attacker, shot_from(attacker), target.aim_point(), obstruction_mask, bodies_of(target), null, space_of(target, attacker))
 
 
 ## The collision bodies a shot at target passes through rather than
@@ -148,17 +156,23 @@ static func aim_points(target) -> Array[Vector3]:
 ## _clear for a shot that curves (ArcShot): whether `points`, traced
 ## piece by piece, meets nothing solid before its end. Bodies are stepped
 ## past as on the straight line, and only a surface met at the very end
-## is the thing aimed at.
-static func has_clear_path(attacker: Unit, points: PackedVector3Array, obstruction_mask: int = 1, extra_exclude: Array = []) -> bool:
+## is the thing aimed at. `to_space` is the target's (space_of); left out, it
+## is what the attacker sees at the end.
+static func has_clear_path(attacker: Unit, points: PackedVector3Array, obstruction_mask: int = 1, extra_exclude: Array = [], to_space := -1) -> bool:
 	if points.size() < 2:
 		return true
 	var space_state := attacker.get_world_3d().direct_space_state
 	var exclude: Array = [attacker.get_rid()]
 	exclude.append_array(extra_exclude)
 	var end: Vector3 = points[points.size() - 1]
-	for i in range(1, points.size()):
-		var query := PhysicsRayQueryParameters3D.create(points[i - 1], points[i])
-		query.collision_mask = obstruction_mask
+	if to_space < 0:
+		to_space = Space.of_point(end, attacker)
+	var way := Space.pieces_along(points, Space.of(attacker), to_space)
+	if not Space.arrives(way, to_space):
+		return false
+	for piece: Array in way:
+		var query := PhysicsRayQueryParameters3D.create(piece[0], piece[1])
+		query.collision_mask = Space.mask_in(piece[2], obstruction_mask)
 		while true:
 			query.exclude = exclude
 			var result := space_state.intersect_ray(query)
@@ -183,25 +197,26 @@ static func has_clear_shot_to_point(
 	eye_height: float = NAN,
 	extra_exclude: Array = []
 ) -> bool:
-	return _clear(attacker, shot_from(attacker, eye_height), point + Vector3(0, SURFACE_CLEARANCE, 0), obstruction_mask, extra_exclude)
+	return _clear(attacker, shot_from(attacker, eye_height), point + Vector3(0, SURFACE_CLEARANCE, 0), obstruction_mask, extra_exclude, null, Space.of_point(point, attacker))
 
 
-static func _clear(attacker: Unit, from: Vector3, to: Vector3, obstruction_mask: int, extra_exclude: Array, sight_blockers = null) -> bool:
-	if sight_blockers != null and SightTags.crosses(sight_blockers, from, to):
-		return false
-	var space_state := attacker.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.collision_mask = obstruction_mask
-
+static func _clear(attacker: Unit, from: Vector3, to: Vector3, obstruction_mask: int, extra_exclude: Array, sight_blockers = null, to_space := -1) -> bool:
+	if to_space < 0:
+		to_space = Space.of_point(to, attacker)
+	if sight_blockers:
+		for piece: Array in Space.pieces(from, Space.of(attacker), to, to_space):
+			if piece[2] == Space.WORLD and SightTags.crosses(sight_blockers, piece[0], piece[1]):
+				return false
 	var exclude: Array = [attacker.get_rid()]
 	exclude.append_array(extra_exclude)
-	query.exclude = exclude
 
 	# Units share layer 1 with the walls, so a body met on the way is
 	# stepped past rather than read as cover. So is, for sight, a collider
 	# tagged see-through.
 	while true:
-		var result := space_state.intersect_ray(query)
+		var result := Space.ray(attacker.get_world_3d(), from, Space.of(attacker), to, to_space, obstruction_mask, exclude)
+		if result.has("blocked"):
+			return false
 		if result.is_empty():
 			# Clear of walls; a cloud that blocks sight (Fog) still can.
 			return not SurfaceManager.blocks_sight(attacker, from, to)
@@ -212,5 +227,4 @@ static func _clear(attacker: Unit, from: Vector3, to: Vector3, obstruction_mask:
 				return not SurfaceManager.blocks_sight(attacker, from, to)
 			return false
 		exclude.append(result.rid)
-		query.exclude = exclude
 	return true

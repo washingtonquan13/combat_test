@@ -303,6 +303,21 @@ func pop_intent(intent_to_pop: PlayerIntent) -> void:
 	_pushed.erase(intent_to_pop)
 
 
+## The space a click at `at` means its points in (Space.meaning): a move order
+## goes to the place the player sees under the mouse. Null, nothing meant, for
+## any other click.
+func _meant(current: PlayerIntent, at: Cursor) -> Variant:
+	return at.space if current is IdleIntent and at.ground != null and at.unit == null and at.interactable == null else null
+
+
+## Whether a cast at `at` would come down somewhere else than the player
+## points: the same spot in another space, which the caster can't see.
+static func _elsewhere(at: Cursor, ability: Ability) -> bool:
+	var caster: Unit = PlayerInteractionState.get_active_unit()
+	var point = at.aim_point(ability)
+	return caster != null and at.unit == null and point != null and Space.of_point(point, caster) != at.space
+
+
 ## Forgets what was applied, without deciding anything: the next _process
 ## derives the intent fresh and applies it to whatever indicators are in
 ## the group NOW. Not _apply_intent() directly — this can fire mid-load,
@@ -336,14 +351,15 @@ func _process(_delta: float) -> void:
 	cursor = resolve_cursor(now)
 	_hover(null if _not_listening(now) else cursor.unit)
 	if _drag:
-		_drag.follow(cursor.ground)
+		_drag.follow(cursor.ground, cursor.space)
 	_hold_move_tick(now)
 	now.steer(self, cursor)
 	_steered(now)
 	aim = Aim.build(cursor, now)
-	for indicator in get_tree().get_nodes_in_group(&"indicators"):
-		if indicator.serves() != &"" and indicator.is_live():
-			indicator.draw(aim)
+	Space.meaning(_meant(now, cursor), func() -> void:
+		for indicator in get_tree().get_nodes_in_group(&"indicators"):
+			if indicator.serves() != &"" and indicator.is_live():
+				indicator.draw(aim))
 	_feedback.show_cursor(_cursor_shape(now))
 
 
@@ -395,11 +411,18 @@ func resolve_cursor(current: PlayerIntent) -> Cursor:
 		result.interactable = collider
 	var surface = null if ground_hit.is_empty() else ground_hit.position
 	result.surface_normal = Vector3.ZERO if ground_hit.is_empty() else ground_hit.normal
+	result.space = ground_hit.get("space", Space.WORLD)
+	if result.space != Space.WORLD and result.surface_normal.y < 0.7:
+		surface += result.surface_normal * 0.1 # in the pit, not in its wall
+		if not move_order_units().any(func(u: Unit) -> bool: return u.can_crawl()):
+			result.foot = _floor_below(surface + result.surface_normal * 0.3, result.space)
 	result.unit = _unit_under_mouse(ground_hit)
 	if result.unit and result.unit.has_method("get_interactions"):
 		result.interactable = result.unit
 	if result.unit == null and result.interactable == null:
 		result.interactable = _corpse_under_mouse(ground_hit)
+	if result.unit:
+		result.space = Space.of(result.unit)
 
 	if not _same_intent(current, _plane_intent):
 		_clear_plane()
@@ -419,7 +442,11 @@ func resolve_cursor(current: PlayerIntent) -> Cursor:
 		result.plane_height = plane
 		result.ground = _first_hit(surface, plane)
 		result.on_plane = result.ground != null and result.ground != surface
-		result.floor_below = _floor_below(result.ground) if result.on_plane else result.ground
+		if result.on_plane:
+			if result.space != Space.WORLD and not Space.pit(result.space).holds(result.ground):
+				result.space = Space.WORLD
+			result.foot = null
+		result.floor_below = _floor_below(result.ground, result.space) if result.on_plane else result.ground
 		return result
 
 	if _held_ground == null:
@@ -544,14 +571,11 @@ func _plane_crossing(height: float):
 
 
 ## The surface straight below point - past units, as the mouse ray is -
-## or null when nothing is below it.
-func _floor_below(point: Vector3):
+## or null when nothing is below it. Over a pit's mouth that is the pit's floor.
+func _floor_below(point: Vector3, space: int = Space.WORLD):
 	var exclude: Array[RID] = []
 	for i in 8:
-		var query := PhysicsRayQueryParameters3D.create(point, point + Vector3.DOWN * RAY_LENGTH)
-		query.collision_mask = ground_collision_mask
-		query.exclude = exclude
-		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+		var hit: Dictionary = Space.pick(get_world_3d(), point, point + Vector3.DOWN * RAY_LENGTH, ground_collision_mask, exclude, false, space)
 		if hit.is_empty():
 			return null
 		if not (hit.collider is Unit):
@@ -579,8 +603,8 @@ static func active_unit() -> Unit:
 	return unit
 
 
-## One mouse ray against mask. Empty if nothing hit, or there is no
-## active camera.
+## One mouse ray against mask, into a pit through its mouth (Space.pick).
+## Empty if nothing hit, or there is no active camera.
 func _raycast(collision_mask: int, exclude: Array[RID] = [], areas_only: bool = false) -> Dictionary:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if not camera:
@@ -588,13 +612,7 @@ func _raycast(collision_mask: int, exclude: Array[RID] = [], areas_only: bool = 
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
 	var from: Vector3 = camera.project_ray_origin(mouse_pos)
 	var to: Vector3 = from + camera.project_ray_normal(mouse_pos) * RAY_LENGTH
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.collision_mask = collision_mask
-	query.exclude = exclude
-	if areas_only:
-		query.collide_with_areas = true
-		query.collide_with_bodies = false
-	return get_world_3d().direct_space_state.intersect_ray(query)
+	return Space.pick(get_world_3d(), from, to, collision_mask, exclude, areas_only)
 
 
 ## The first non-unit hit under the mouse. Units share the ground's
@@ -837,8 +855,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# with it, so the aim height the answer and the cast read is that
 		# cursor's and not whatever the last frame steered.
 		pressed_intent.steer(self, pressed)
-		var answer: ClickAnswer = _answer(pressed_intent, pressed)
-		var consumed: bool = pressed_intent.handle_left_click(self, pressed)
+		var meant: Variant = _meant(pressed_intent, pressed)
+		var answer: ClickAnswer = Space.meaning(meant, _answer.bind(pressed_intent, pressed))
+		var consumed: bool = pressed_intent is AimingIntent and _elsewhere(pressed, pressed_intent.ability) \
+				or Space.meaning(meant, pressed_intent.handle_left_click.bind(self, pressed))
 		_give_feedback(answer, consumed)
 		if consumed:
 			# A placed cast spends the latched height. A line's first
@@ -926,7 +946,7 @@ func _hold_move_tick(now: PlayerIntent) -> void:
 		_set_held(unit, true)
 		if not _held_units.has(unit):
 			_held_units.append(unit)
-	command_move(point)
+	Space.meaning(cursor.space, command_move.bind(point))
 
 
 ## Whether a left press is spoken for, so it draws no box: a prop drag -
@@ -1139,7 +1159,7 @@ func _hold_destination(unit: Unit) -> void:
 	if route.is_empty():
 		return
 	var end: Vector3 = route.path[route.path.size() - 1]
-	_feedback.hold_destination(unit, _floor_below(end + Vector3.UP * 0.1) if unit.is_flying() else null)
+	_feedback.hold_destination(unit, _floor_below(end + Vector3.UP * 0.1, Space.of_point(end, unit)) if unit.is_flying() else null)
 
 
 ## Who a move order would go to: every selected, living unit, except that
@@ -1217,7 +1237,7 @@ func _answer(current: PlayerIntent, at: Cursor) -> ClickAnswer:
 			return ClickAnswer.new(&"interact")
 		if at.ground == null:
 			return ClickAnswer.new()
-		var move: ClickAnswer = _move_answer(at.move_point(), at.ground)
+		var move: ClickAnswer = _move_answer(at.move_point(), at.ground if at.foot == null else at.foot)
 		if at.on_plane:
 			move.floor_point = at.floor_below
 		elif at.surface_normal != Vector3.ZERO and at.surface_normal.y < UnitMovement.CLING_BELOW and move_order_units().any(func(u: Unit) -> bool: return u.can_crawl()):
@@ -1233,7 +1253,7 @@ func _answer(current: PlayerIntent, at: Cursor) -> ClickAnswer:
 			var answer := ClickAnswer.new(&"use", ability.targeting.resolve_target_point(p))
 			if at.on_plane and not at.aims_at_unit(ability):
 				answer.floor_point = at.floor_below
-			var reach: AbilityTargeting.Reach = ability.targeting.check_click(caster, p)
+			var reach: AbilityTargeting.Reach = ability.targeting.check_click(caster, p) if not _elsewhere(at, ability) else AbilityTargeting.Reach.BLOCKED
 			if reach != AbilityTargeting.Reach.OK:
 				answer.refused(_reach_reason(reach, false))
 			return answer
@@ -1253,7 +1273,7 @@ func _answer(current: PlayerIntent, at: Cursor) -> ClickAnswer:
 			if caster == null or caster not in SelectionManager.selected_units:
 				return ClickAnswer.new()
 			var at_ground := ClickAnswer.new(&"use", at.ground)
-			var reach: AbilityTargeting.Reach = ability.targeting.check_click(caster, at.ground)
+			var reach: AbilityTargeting.Reach = ability.targeting.check_click(caster, at.ground) if not _elsewhere(at, ability) else AbilityTargeting.Reach.BLOCKED
 			if reach != AbilityTargeting.Reach.OK:
 				at_ground.refused(_reach_reason(reach, false))
 			return at_ground
@@ -1362,7 +1382,7 @@ func _cursor_shape(current: PlayerIntent) -> Input.CursorShape:
 	var own: int = current.cursor_shape(self, cursor)
 	if own >= 0:
 		return own as Input.CursorShape
-	var answer: ClickAnswer = _answer(current, cursor)
+	var answer: ClickAnswer = Space.meaning(_meant(current, cursor), _answer.bind(current, cursor))
 	if not answer.ok:
 		return Input.CURSOR_FORBIDDEN
 	match answer.verb:

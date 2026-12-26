@@ -41,6 +41,7 @@ func apply(attacker: Unit, target, _ability: Ability, _is_critical: bool) -> Dic
 	thing.add_to_group(GROUP)
 	attacker.get_parent().add_child(thing)
 	thing.global_position = target
+	Space.enter(thing, Space.of_point(target, attacker))
 	if maintained_by:
 		attacker.apply_status(maintained_by, attacker)
 	SystemLog.print("%s summons %s." % [LogFormat.unit_name(attacker), _name_of(thing)])

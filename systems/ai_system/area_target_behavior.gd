@@ -43,11 +43,8 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 	if radius <= 0.0:
 		return []
 
-	var hostiles: Array[Unit] = []
+	var hostiles: Array[Unit] = AiScorer.hostiles(unit)
 	var allies: Array[Unit] = UnitQuery.living_allies(unit.get_tree(), unit)
-	for other in UnitQuery.living_units_near(unit):
-		if unit.can_target_hostile(other):
-			hostiles.append(other)
 	if hostiles.size() < min_targets:
 		return []
 
@@ -57,19 +54,19 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 
 		var caught: int = 0
 		for other in hostiles:
-			if other.global_position.distance_to(point) <= radius:
+			if other.global_position.distance_to(point) <= radius and _bursts_on(unit, point, other):
 				caught += 1
 		if caught < min_targets:
 			continue
 
 		var friendly: int = 0
 		for ally in allies:
-			if ally.global_position.distance_to(point) <= radius:
+			if ally.global_position.distance_to(point) <= radius and _bursts_on(unit, point, ally):
 				friendly += 1
 		# This unit stands in its own blast too — easy to forget, and a
 		# caster nuking itself is exactly the kind of "smart AI" moment
 		# that reads as broken.
-		if unit.global_position.distance_to(point) <= radius:
+		if unit.global_position.distance_to(point) <= radius and _bursts_on(unit, point, unit):
 			friendly += 1
 		if friendly > max_allies_caught:
 			continue
@@ -87,9 +84,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 func _propose_cone(unit: Unit) -> Array[AiPlan]:
 	var cone := ability.targeting as ConeTargeting
 	var plans: Array[AiPlan] = []
-	for other in UnitQuery.living_units_near(unit):
-		if not unit.can_target_hostile(other):
-			continue
+	for other in AiScorer.hostiles(unit):
 		var point: Vector3 = other.anchor(CharacterModel.Anchor.CHEST)
 		var caught: int = cone.units_caught(unit, point, true, false).size()
 		if caught < min_targets:
@@ -100,6 +95,11 @@ func _propose_cone(unit: Unit) -> Array[AiPlan]:
 		plan.reason = "cone: %d caught" % caught
 		plans.append(plan)
 	return plans
+
+
+## Past no wall and no floor, as the blast itself (UnitQuery.area_affected).
+static func _bursts_on(unit: Unit, point: Vector3, other: Unit) -> bool:
+	return Space.reaches(unit.get_world_3d(), point, Space.of_point(point, unit), other)
 
 
 ## Radius from whichever targeting type this ability uses. AreaTargeting

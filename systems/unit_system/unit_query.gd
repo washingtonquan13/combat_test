@@ -182,6 +182,8 @@ static func area_affected(tree: SceneTree, attacker: Unit, center: Vector3, radi
 	for unit in _in_world_of(attacker, living_units(tree)):
 		if unit.body_shape().distance_to_point(center) > radius:
 			continue
+		if not Space.reaches(attacker.get_world_3d(), center, Space.of_point(center, attacker), unit, LineOfSight.shot_from(attacker)):
+			continue
 		var is_hostile: bool = attacker.is_hostile_to(unit)
 		if is_hostile and not affects_hostiles:
 			continue
@@ -200,21 +202,32 @@ static func area_around(source: Node3D, center: Vector3, radius: float) -> Array
 		return affected
 	var world: World3D = source.get_world_3d()
 	for unit in living_units(source.get_tree()):
-		if unit.get_world_3d() == world and unit.body_shape().distance_to_point(center) <= radius:
+		if unit.get_world_3d() == world and unit.body_shape().distance_to_point(center) <= radius \
+				and Space.reaches(world, center, Space.of_point(center, source), unit, LineOfSight.shot_from(source) if source is Unit else null):
 			affected.append(unit)
 	return affected
 
 
 ## Every living unit whose footprint (UnitBody.ground_distance_to_segment:
 ## the column's disc and any tail's shadow) comes within half_width of the
-## line from from to to across the ground — who a wall standing there
-## would catch.
-static func line_affected(tree: SceneTree, attacker: Unit, from: Vector3, to: Vector3, half_width: float) -> Array[Unit]:
+## line from from to to across the ground, no higher than the wall's top
+## and no lower than its foot, with nothing fixed in between
+## (Space.reaches) — who a wall standing there would catch. height: a
+## Surface's own wall_height when nobody gives another.
+static func line_affected(tree: SceneTree, attacker: Unit, from: Vector3, to: Vector3, half_width: float, height: float = 4.0) -> Array[Unit]:
 	var affected: Array[Unit] = []
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	for unit in _in_world_of(attacker, living_units(tree)):
-		if unit.body_shape().ground_distance_to_segment(a, b) <= half_width:
+		if unit.body_shape().ground_distance_to_segment(a, b) > half_width:
+			continue
+		var feet := Vector2(unit.global_position.x, unit.global_position.z)
+		var near: Vector2 = a if a.is_equal_approx(b) else Geometry2D.get_closest_point_to_segment(feet, a, b)
+		var share: float = 0.0 if a.is_equal_approx(b) else near.distance_to(a) / b.distance_to(a)
+		var foot := Vector3(near.x, lerpf(from.y, to.y, share), near.y)
+		if unit.body_shape().column_high().y < foot.y or unit.global_position.y > foot.y + height:
+			continue
+		if Space.reaches(attacker.get_world_3d(), foot, Space.of_point(foot, attacker), unit, LineOfSight.shot_from(attacker)):
 			affected.append(unit)
 	return affected
 

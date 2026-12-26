@@ -69,12 +69,13 @@ func _route(attacker: Unit, target, obstruction_mask: int) -> PackedVector3Array
 	var from: Vector3 = LineOfSight.shot_from(attacker)
 	var ends: Array[Vector3] = LineOfSight.aim_points(target)
 	var exclude: Array = LineOfSight.bodies_of(target)
+	var into := LineOfSight.space_of(target, attacker)
 	for end in ends:
 		var arc: PackedVector3Array = curve(from, end, height(from, end))
-		if LineOfSight.has_clear_path(attacker, arc, obstruction_mask, exclude):
+		if LineOfSight.has_clear_path(attacker, arc, obstruction_mask, exclude, into):
 			return arc
 	for end in ends:
 		var flat := PackedVector3Array([from, end])
-		if LineOfSight.has_clear_path(attacker, flat, obstruction_mask, exclude):
+		if LineOfSight.has_clear_path(attacker, flat, obstruction_mask, exclude, into):
 			return flat
 	return PackedVector3Array()

@@ -15,6 +15,26 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_dis
 
 // Written where nothing opaque was drawn (sky). Under a half float's max.
 const float FAR = 60000.0;
+// How far over and under a pit's centre the ground on its mouth may be
+// (Pit.MAX_SLOPE across it, and Pit.SLAB for bumps).
+const float MOUTH_DEEP = 0.7;
+
+// Open pits: centre, radius. The ground is still drawn over them.
+uniform vec4 mouths[8];
+uniform int mouth_count = 0;
+
+bool in_mouth(vec3 at) {
+	for (int i = 0; i < mouth_count; i++) {
+		vec3 from = at - mouths[i].xyz;
+		float a = atan(from.z, from.x);
+		// Pit._wave
+		float wave = 1.0 + 0.05 * sin(a * 3.0 + 1.0) + 0.03 * sin(a * 7.0) + 0.015 * sin(a * 13.0 + 2.0);
+		if (abs(from.y) < MOUTH_DEEP && length(from.xz) < mouths[i].w * wave) {
+			return true;
+		}
+	}
+	return false;
+}
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -26,7 +46,9 @@ void fragment() {
 	// Godot 4.3+ (Vulkan, reversed Z): 0 is the far plane, nothing drawn.
 	if (depth > 0.0) {
 		vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-		distance = min(-view.z / view.w, FAR);
+		if (!in_mouth((INV_VIEW_MATRIX * vec4(view.xyz / view.w, 1.0)).xyz)) {
+			distance = min(-view.z / view.w, FAR);
+		}
 	}
 	ALBEDO = vec3(distance, 0.0, 0.0);
 	ALPHA = 1.0;

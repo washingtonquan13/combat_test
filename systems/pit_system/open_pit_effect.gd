@@ -36,6 +36,7 @@ func resolve(attacker: Unit, target, _ability: Ability, _is_critical: bool) -> D
 	if target is Vector3:
 		for unit in Pit.over(attacker, target):
 			rolls[unit] = _dodge(unit)
+		Pit.prepare(rolls.keys())
 	return {"dodges": rolls}
 
 

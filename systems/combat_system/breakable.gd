@@ -333,6 +333,7 @@ func break_apart() -> void:
 	_broken = true
 	var root: Node = _world_root()
 	var parent: Node = p.get_parent() if p else null
+	var hole: Pit = Space.pit(Space.of(p)) # what it spills lies in the pit it stood in
 	# The area it stands in, not the one in focus: a chained barrel can go
 	# off after the view has moved elsewhere.
 	var area: AreaDefinition = WorldManager.area_of(p) if p else null
@@ -348,7 +349,7 @@ func break_apart() -> void:
 	if _heated and explosion:
 		SystemLog.print("%s explodes!" % display_name)
 		AbilityRunner.play(explosion, self, was.get_center())
-		AbilityRunner.run_at(explosion, self, was.get_center(),
+		AbilityRunner.run_at(explosion, p if p else self, was.get_center(),
 				set_off_by if is_instance_valid(set_off_by) else null, "The blast")
 	var spill_at: Vector3 = ground_point() if spill and p and not (_heated and explosion) else Vector3.INF
 	if parent:
@@ -364,7 +365,7 @@ func break_apart() -> void:
 	# the grid says is walkable (SurfaceManager._spill), which the prop
 	# stood on. Its parent is still in the world to place it.
 	if spill_at != Vector3.INF and parent and parent.is_inside_tree():
-		SurfaceManager.spawn(spill, spill_at, spill_radius, parent)
+		SurfaceManager.spawn(spill, spill_at, spill_radius, hole if hole else parent)
 
 
 func _world_root() -> Node:
@@ -411,7 +412,7 @@ func _drop_contents(_parent: Node, was: AABB) -> void:
 		if items.size() > 1:
 			at += Vector3(sin(angle), 0.0, cos(angle)) * minf(SPILL_RING, maxf(was.size.x, was.size.z) * 0.5)
 		# The ground under it, past the prop itself (still in the tree).
-		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * (was.size.y + 0.1), at + Vector3.DOWN * 2.0, 1)
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * (was.size.y + 0.1), at + Vector3.DOWN * 2.0, Space.solid(Space.of(p)))
 		query.exclude = [p.get_rid()] if p is CollisionObject3D else []
 		var hit: Dictionary = space.intersect_ray(query)
 		if not hit.is_empty() and not hit.collider is Unit:
@@ -420,9 +421,9 @@ func _drop_contents(_parent: Node, was: AABB) -> void:
 		if whose != &"" and items[i].owner_id == &"":
 			items[i].owner_id = whose
 		if items[i].carried:
-			items[i].carried.put_down(world, at)
+			items[i].carried.put_down(world, at, Space.of(p))
 		else:
-			GroundItem.spawn(items[i], world, (world as Node3D).to_local(at) if world is Node3D else at, angle)
+			GroundItem.spawn(items[i], world, (world as Node3D).to_local(at) if world is Node3D else at, angle, p)
 
 
 ## What is left of `items` after their locked container was broken open,
@@ -464,7 +465,7 @@ func _spawn_debris(parent: Node, was: AABB) -> void:
 		var body := RigidBody3D.new()
 		body.name = "Debris%d" % i
 		body.collision_layer = Corpse.BODY_LAYER
-		body.collision_mask = Corpse.WORLD_MASK | Corpse.BODY_LAYER
+		body.collision_mask = Space.mask_in(Space.of(prop()), Corpse.WORLD_MASK) | Corpse.BODY_LAYER
 		body.mass = maxf(weight() / DEBRIS_PIECES * 0.45, 0.1)
 		var shape := CollisionShape3D.new()
 		var cube := BoxShape3D.new()

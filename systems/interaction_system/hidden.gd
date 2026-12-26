@@ -96,6 +96,9 @@ func can_roll(unit: Unit) -> bool:
 		return false
 	if unit.global_position.distance_to(prop.global_position) > radius:
 		return false
+	# Where it is, seen from here, has to be the space it is in.
+	if Space.of_point(prop.global_position, unit) != Space.of(prop):
+		return false
 	var exclude: Array = []
 	if prop is CollisionObject3D:
 		exclude.append((prop as CollisionObject3D).get_rid())

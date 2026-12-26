@@ -242,7 +242,7 @@ func refusal_for(mover: Unit) -> String:
 		return "Still moving"
 	if not mover.can_lift(weight()):
 		return "Too heavy to lift"
-	if _horizontal_distance(mover.global_position, global_position) > reach_for(mover):
+	if _horizontal_distance(mover.global_position, global_position) > reach_for(mover) or not Space.hand_to(mover, self):
 		return "Too far away"
 	return ""
 
@@ -478,6 +478,8 @@ func _let_go(velocity: Vector3, spin: Vector3, was: AABB, thrown: bool = false) 
 	body.angular_velocity = spin.limit_length(MAX_SPIN)
 	# A prop in flight or tumbling never moves the camera (CRPGCamera).
 	body.add_to_group(MOVING_GROUP)
+	body.collision_layer = Space.solid(Space.of(self))
+	body.collision_mask = Space.solid(Space.of(self))
 	_tumble = body
 	_still = 0.0
 	_from_y = global_position.y
@@ -491,6 +493,31 @@ func _let_go(velocity: Vector3, spin: Vector3, was: AABB, thrown: bool = false) 
 	_moving.append(self)
 	NavigationGrid.invalidate_region(_world_root(), was.merge(grid_aabb()))
 	set_physics_process(true)
+
+
+## Where its middle is: the middle of its shapes (Pit goes by it).
+func middle() -> Vector3:
+	var sum := Vector3.ZERO
+	var mine := shapes()
+	for shape in mine:
+		sum += shape.position
+	return global_transform * (sum / mine.size()) if not mine.is_empty() else global_position
+
+
+## Holds it still where it is, tumbling or not, for something that carries it.
+func hold_still() -> void:
+	if _tumble:
+		_arcing = false
+		_end_tumble()
+		stopped.emit()
+
+
+## Its solidity goes from one space's layer to another's (Space.enter).
+func swap_solid(from: int, to: int) -> void:
+	_layer = Space.swapped(_layer, from, to)
+	if is_instance_valid(_tumble):
+		_tumble.collision_layer = Space.swapped(_tumble.collision_layer, from, to)
+		_tumble.collision_mask = Space.swapped(_tumble.collision_mask, from, to)
 
 
 ## A blast at centre reaching radius shoves it away and up: SHOVE_PUSH

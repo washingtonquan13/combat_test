@@ -113,7 +113,7 @@ func _send() -> bool:
 		movers = ClickRouter.move_order_units()
 	if actor not in movers:
 		movers = [actor]
-	FormationPlanner.command_group_move(movers, destination, actor)
+	Space.meaning(Space.of(target), FormationPlanner.command_group_move.bind(movers, destination, actor))
 	var route: Dictionary = actor.current_route()
 	if route.is_empty() or route.path.is_empty():
 		return false
@@ -125,10 +125,12 @@ func _send() -> bool:
 ## actor: inside the reach, with the target between the actor and nobody.
 ## At the actor's own height, not the target's: a thing's origin can sit
 ## well off the floor (a door panel at chest height), and a destination
-## that high resolves to some other cell of the floor, out of reach.
+## that high resolves to some other cell of the floor, out of reach. Except
+## into or out of a pit, where the target's floor is not the actor's.
 func _stand_point() -> Vector3:
 	var from: Vector3 = target.global_position
-	from.y = actor.global_position.y
+	if Space.of(target) == Space.of(actor):
+		from.y = actor.global_position.y
 	var away: Vector3 = _flat(actor.global_position - from)
 	away = away.normalized() if away.length() > 0.01 else Vector3.BACK
 	var body: float = (target as Unit).radius if target is Unit else 0.0

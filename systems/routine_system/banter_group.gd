@@ -172,4 +172,5 @@ func _leader_near() -> bool:
 	var leader: Unit = PartyManager.leader
 	return is_instance_valid(leader) and leader.is_inside_tree() \
 			and leader.get_world_3d() == get_world_3d() \
-			and leader.global_position.distance_to(global_position) <= radius
+			and leader.global_position.distance_to(global_position) <= radius \
+			and Space.joined(leader, self)

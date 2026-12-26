@@ -74,14 +74,19 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var frame := FramebufferCacheRD.get_cache_multipass([depth], [], 1)
 	var screen := _rd.framebuffer_get_format(frame)
 	var clip := scene.get_cam_projection() * Projection(scene.get_cam_transform().affine_inverse())
-	for hole in holes:
+	# A mouth is seen from above only. From underneath, the ceiling is whole.
+	var eye := scene.get_cam_transform().origin
+	var open := holes.filter(func(hole: Dictionary) -> bool: return eye.y > hole.at.origin.y)
+	if open.is_empty():
+		return
+	for hole in open:
 		if not hole.has("array"):
 			var bytes: PackedByteArray = (hole.points as PackedVector3Array).to_byte_array()
 			hole.array = _rd.vertex_array_create(hole.points.size(), _format, [_rd.vertex_buffer_create(bytes.size(), bytes)])
 	for step in 2:
 		var list := _rd.draw_list_begin(frame, RenderingDevice.DRAW_DEFAULT_ALL)
 		_rd.draw_list_bind_render_pipeline(list, _pipeline(step, screen))
-		for hole in holes:
+		for hole in open:
 			var m := clip * Projection(hole.at)
 			var push := PackedFloat32Array()
 			for c in 4:

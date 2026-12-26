@@ -45,6 +45,7 @@ What an NPC does while nothing else asks anything of it: walks a patrol, stands 
 
 ## Assumptions and invariants
 - One routine per unit. Two routines on one unit fight over it.
+- Glances and banter need the leader's company, not only distance (`Space.joined`): a pit shares its air with what is above ground, never with the room it reaches down into (pits.md).
 - A routine never overrides another driver: it checks `state_now()` every 0.2 s and stands down (stops its own walk, clears `strolling`, lets the activity go) on death, downed, the player's control, combat, a cutscene claim, a flag, or a mode it does not know.
 - A screen mode only pauses it: its own walk stops, the activity and its place in its round are kept, and it carries on when the screen closes (`_unpaused`: a patrol walks the stopped leg again without counting a failed try, and turns again a turn the pause cut). It does not turn the head back: the screen owns the head now. A routine stood down and then paused (a cutscene straight into a conversation) is taken up afresh (`_resume`) when it runs.
 - A routine or a banter undoes only what it did itself: a head is turned back only if it still looks where that routine or exchange turned it (`Unit.is_gazing_at`), and a mouth is closed only if it still says that exchange's line (`FaceDriver.hush(text)`).

@@ -35,10 +35,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 	if not unit.has_move_remaining():
 		return []
 
-	var hostiles: Array[Unit] = []
-	for other in UnitQuery.living_units_near(unit):
-		if unit.can_target_hostile(other):
-			hostiles.append(other)
+	var hostiles: Array[Unit] = AiScorer.hostiles(unit)
 	if hostiles.is_empty():
 		return []
 

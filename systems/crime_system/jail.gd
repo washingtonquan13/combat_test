@@ -72,7 +72,7 @@ func guard_near(point: Vector3) -> Unit:
 		var guard: Unit = Owned.unit_with_id(get_tree(), id)
 		if not is_instance_valid(guard) or not guard.is_alive() or guard.in_combat():
 			continue
-		var d: float = guard.global_position.distance_to(point)
+		var d: float = Space.outside(guard).distance_to(point)
 		if d <= best_d:
 			best = guard
 			best_d = d

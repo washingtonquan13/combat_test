@@ -103,7 +103,6 @@ func clear() -> void:
 func candidates(camera: Camera3D, actor: Unit) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var world := get_world_3d()
-	var space := world.direct_space_state
 	for member in get_tree().get_nodes_in_group(GROUP):
 		var node := member as Node3D
 		if node == null or not node.is_visible_in_tree() or node.get_world_3d() != world:
@@ -118,7 +117,7 @@ func candidates(camera: Camera3D, actor: Unit) -> Array[Node3D]:
 			continue
 		if not camera.is_position_in_frustum(center):
 			continue
-		if not _seen(space, camera.global_position, center, node):
+		if not _seen(world, camera.global_position, center, node):
 			continue
 		if node.call(&"get_interactions", actor).is_empty():
 			continue
@@ -281,12 +280,10 @@ static func _bounds(node: Node3D) -> AABB:
 
 
 ## Nothing solid between `from` and `to` but `node`'s own bodies and units.
-static func _seen(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, node: Node) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+static func _seen(world: World3D, from: Vector3, to: Vector3, node: Node) -> bool:
 	var exclude: Array[RID] = []
 	for i in 8:
-		query.exclude = exclude
-		var hit := space.intersect_ray(query)
+		var hit := Space.ray(world, from, Space.WORLD, to, Space.of(node), 1, exclude)
 		if hit.is_empty():
 			return true
 		var collider := hit.collider as Node

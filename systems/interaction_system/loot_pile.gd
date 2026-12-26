@@ -65,7 +65,7 @@ static func _collect(node: Node, world: Node, list: Array) -> void:
 		var stash := StashComponent.find_on(pile)
 		if stash == null or pile.is_queued_for_deletion():
 			continue
-		var at: Transform3D = pile.global_transform if pile.is_inside_tree() else pile.transform
+		var at: Transform3D = Pit.out_of(pile, pile.global_transform) if pile.is_inside_tree() else pile.transform
 		if pile.is_inside_tree() and world is Node3D:
 			at = (world as Node3D).global_transform.affine_inverse() * at
 		list.append({"at": at, "from": pile._from_name, "stash": stash.save_state()})

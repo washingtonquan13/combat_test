@@ -140,6 +140,7 @@ var _preview_waypoints: PackedVector3Array = PackedVector3Array()
 ## The grid's occupancy version and the ignore list the cached search
 ## saw: a unit moving, dying or appearing changes the version, so the
 ## cache can never show a route around (or through) where units were.
+var _preview_spaces: Array = []
 var _preview_occupancy_version: int = -1
 var _preview_ignore: Array = []
 ## The known-trap zones the cached preview went round: finding or disarming
@@ -311,7 +312,7 @@ func move_to(destination: Vector3, ignore: Array = []) -> bool:
 	# Never left on the rungs: an order given mid-climb ends the current
 	# route at the ladder's far end and runs from there.
 	if is_climbing():
-		_after_climb = {"destination": destination, "ignore": ignore}
+		_after_climb = {"destination": destination, "ignore": ignore, "space": Space.of_point(destination, _owner)}
 		_end_route_at_climb_end()
 		return true
 
@@ -362,13 +363,13 @@ func move_to(destination: Vector3, ignore: Array = []) -> bool:
 ## budget of its own; move_to() passes move_remaining in combat.
 func plan_route(raw_destination: Vector3, budget: float = INF, ignore: Array = []) -> Dictionary:
 	if _crawls():
-		return _plan_waypoints(_crawl_waypoints(raw_destination, ignore), budget, false)
+		return _plan_waypoints(_waypoints_to(raw_destination, ignore, []), budget, false)
 	if not _owner.is_flying():
 		var route: Dictionary = Ladder.find_route(_owner, raw_destination, ignore)
 		if not route.is_empty():
 			if _climb_affordable(route, budget):
 				return _ladder_route(route, budget - _climb_end_cost(route))
-			return _direct_route(route.near, budget, ignore)
+			return _plan_waypoints(route.near_planned.waypoints, budget, false)
 	return _direct_route(raw_destination, budget, ignore)
 
 
@@ -377,16 +378,72 @@ func _crawls() -> bool:
 	return _owner.can_crawl() and not _owner.is_flying()
 
 
-func _crawl_waypoints(destination: Vector3, ignore: Array) -> PackedVector3Array:
-	return NavigationGrid.find_crawl_path(_owner.get_tree(), _owner.global_position, destination, _owner, ignore)
+## The way to raw_destination without a ladder, whatever it moves by; empty
+## when there is none. Into a pit or out of one, a flier goes through the
+## mouth and a crawler over its rim; a walker has only the ladders.
+func _waypoints_to(raw_destination: Vector3, ignore: Array, avoid: Array) -> PackedVector3Array:
+	var own := Space.of(_owner)
+	var goal := Space.of_point(raw_destination, _owner)
+	if goal == own:
+		return _leg(own, _owner.global_position, raw_destination, ignore, avoid)
+	if _owner.is_flying() or _crawls():
+		return _through_mouth(own, goal, raw_destination, ignore, avoid)
+	return PackedVector3Array()
+
+
+## One search, in one space.
+func _leg(space: int, from: Vector3, to: Vector3, ignore: Array, avoid: Array) -> PackedVector3Array:
+	return Space.as_if(_owner, space, func() -> PackedVector3Array:
+		if _crawls():
+			return NavigationGrid.find_crawl_path(_owner.get_tree(), from, to, _owner, ignore)
+		return _find_path(from, _query_destination(to), _owner.is_flying(), ignore, avoid))
+
+
+## How far past the mouth's edge a crawler goes from one grid to the other,
+## measured from the edge and from a body's room off it.
+const RIM_INSIDE: float = 0.2
+const RIM_OUTSIDE: float = 0.3
+
+## The way from one space to another: to the mouth in the one, on from there
+## in the other.
+func _through_mouth(own: int, goal: int, there: Vector3, ignore: Array, avoid: Array) -> PackedVector3Array:
+	var hole := Space.pit(goal if goal != Space.WORLD else own)
+	if hole == null or hole.is_closing():
+		return PackedVector3Array()
+	var clearance: float = _owner.radius + _owner.avoidance_margin
+	var here: Vector3 = _owner.global_position
+	if not _crawls():
+		# Straight over whichever end is down there, at the lowest it can fly.
+		var over := hole.keep_in(there if goal != Space.WORLD else here, clearance + NavigationGrid.CELL_SIZE)
+		over.y = hole.global_position.y + NavigationGrid.FLIGHT_MIN_ALTITUDE + NavigationGrid.CELL_SIZE * 0.5
+		var tree := _owner.get_tree()
+		var way: PackedVector3Array = Space.as_if(_owner, own, _find_path.bind(here, over, true, ignore, avoid))
+		if way.size() < 2 or not hole.over_mouth(way[-1], 4.0):
+			return PackedVector3Array()
+		var on := _leg(goal, way[-1], there, ignore, avoid)
+		if on.size() < 2:
+			return PackedVector3Array()
+		return way + on.slice(1)
+	var sides: Array = range(8).map(func(i: int) -> Array:
+		var edge := [hole.rim_ground(TAU * i / 8, clearance + RIM_OUTSIDE), hole.rim_ground(TAU * i / 8, RIM_INSIDE)]
+		if own != Space.WORLD:
+			edge.reverse()
+		return edge)
+	sides.sort_custom(func(a: Array, b: Array) -> bool:
+		return here.distance_to(a[0]) + a[1].distance_to(there) < here.distance_to(b[0]) + b[1].distance_to(there))
+	for edge: Array in sides:
+		var way := _leg(own, here, edge[0], ignore, avoid)
+		if way.size() < 2 or way[-1].distance_to(edge[0]) > Ladder.ARRIVAL:
+			continue
+		var on := _leg(goal, edge[1], there, ignore, avoid)
+		if on.size() >= 2:
+			return way + on
+	return PackedVector3Array()
 
 
 ## plan_route()'s walked case: find_path() and RoutePlanner, nothing else.
 func _direct_route(raw_destination: Vector3, budget: float, ignore: Array) -> Dictionary:
-	var flying: bool = _owner.is_flying()
-	var query_destination: Vector3 = _query_destination(raw_destination)
-	var waypoints: PackedVector3Array = _find_path(query_destination, flying, ignore, _avoid_zones())
-	return _plan_waypoints(waypoints, budget, flying)
+	return _plan_waypoints(_waypoints_to(raw_destination, ignore, _avoid_zones()), budget, _owner.is_flying())
 
 
 ## The party's own routes go round the traps it knows about (Trap.known_zones);
@@ -398,11 +455,11 @@ func _avoid_zones() -> Array:
 ## find_path, going round avoid. A route that only exists across a zone is
 ## still a route: the penalty never blocks, but a search that ran out of
 ## room going round is asked again without it.
-func _find_path(destination: Vector3, flying: bool, ignore: Array, avoid: Array) -> PackedVector3Array:
+func _find_path(from: Vector3, destination: Vector3, flying: bool, ignore: Array, avoid: Array) -> PackedVector3Array:
 	var tree := _owner.get_tree()
-	var waypoints: PackedVector3Array = NavigationGrid.find_path(tree, _owner.global_position, destination, _owner, flying, ignore, avoid)
+	var waypoints: PackedVector3Array = NavigationGrid.find_path(tree, from, destination, _owner, flying, ignore, avoid)
 	if waypoints.is_empty() and not avoid.is_empty():
-		waypoints = NavigationGrid.find_path(tree, _owner.global_position, destination, _owner, flying, ignore)
+		waypoints = NavigationGrid.find_path(tree, from, destination, _owner, flying, ignore)
 	return waypoints
 
 
@@ -433,6 +490,12 @@ func _query_destination(raw: Vector3) -> Vector3:
 	var query: Vector3 = raw
 	if _owner.is_flying():
 		var altitude: float = _owner.flight_target_altitude
+		# Down in a pit is under its mouth, however high it was flying.
+		var hole := Space.pit(Space.of(_owner))
+		if hole != null and hole.holds(raw):
+			altitude = minf(altitude, hole.global_position.y - _owner.height)
+			raw = hole.keep_in(raw, _owner.radius + _owner.avoidance_margin)
+			query = raw
 		# The floor is looked up from the altitude, or from the hovered
 		# point when the altitude is below it: an altitude under ground
 		# the cursor is on lies inside the terrain, where the floor found
@@ -460,6 +523,9 @@ static func clamp_flight_altitude(altitude: float, at: Variant = null, world_ref
 	if at == null:
 		floor_y = NavigationGrid.flight_lowest_altitude(tree, world_ref)
 		ceiling_y = NavigationGrid.flight_highest_altitude(tree, world_ref)
+		for hole: Pit in tree.get_nodes_in_group(Pit.GROUP): # down into one
+			if world_ref == null or hole.get_world_3d() == (world_ref as Node3D).get_world_3d():
+				floor_y = minf(floor_y, hole.global_position.y - hole.depth + NavigationGrid.FLIGHT_MIN_ALTITUDE)
 	else:
 		floor_y = NavigationGrid.flight_floor_at(tree, at, world_ref)
 		ceiling_y = NavigationGrid.flight_ceiling_at(tree, at, world_ref)
@@ -504,11 +570,15 @@ func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 		var route: Dictionary = Ladder.find_route(_owner, dest, ignore)
 		if not route.is_empty():
 			return _preview_ladder_route(route, ignore)
+		if Space.of_point(dest, _owner) != Space.of(_owner):
+			return _direct_route(dest, INF, ignore) # no way there
 
 	var flying: bool = _owner.is_flying()
-	var query_destination: Vector3 = _query_destination(dest)
+	var goal := Space.of_point(dest, _owner)
+	var spaces: Array = [Space.of(_owner), goal, _owner.flight_target_altitude if flying else 0.0,
+		Space.as_if(_owner, goal, NavigationGrid.occupancy_version.bind(_owner.get_tree(), _owner))]
 	var start_cell: Vector3i = NavigationGrid.world_to_cell(_owner.global_position, _owner)
-	var dest_cell: Vector3i = NavigationGrid.world_to_cell(query_destination, _owner)
+	var dest_cell: Vector3i = NavigationGrid.world_to_cell(dest, _owner)
 	var version: int = NavigationGrid.occupancy_version(_owner.get_tree(), _owner)
 	var avoid: Array = [] if crawling else _avoid_zones()
 	if not (
@@ -518,10 +588,12 @@ func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 		and start_cell == _preview_start_cell
 		and dest_cell == _preview_dest_cell
 		and version == _preview_occupancy_version
+		and spaces == _preview_spaces
 		and ignore == _preview_ignore
 		and avoid == _preview_avoid
 	):
-		_preview_waypoints = _crawl_waypoints(query_destination, ignore) if crawling else _find_path(query_destination, flying, ignore, avoid)
+		_preview_waypoints = _waypoints_to(dest, ignore, avoid)
+		_preview_spaces = spaces
 		_preview_cached = true
 		_preview_flying = flying
 		_preview_crawling = crawling
@@ -655,8 +727,9 @@ func _end_route_at_climb_end() -> void:
 func stop_moving() -> void:
 	if not _moving:
 		return
-	# Mid-climb the stop lands at the ladder's far end, not on the rungs.
-	if is_climbing():
+	# Mid-climb the stop lands at the ladder's far end, not on the rungs,
+	# unless the ladder itself is gone.
+	if is_climbing() and Ladder.in_use(_climb_ladder):
 		_after_climb = {}
 		_end_route_at_climb_end()
 		return
@@ -689,6 +762,10 @@ func carry_tween() -> Tween:
 	return _carrier
 
 
+func is_carried() -> bool:
+	return _carrier != null and _carrier.is_valid()
+
+
 func physics_process(delta: float) -> void:
 	_step(delta)
 	# Steering turns the unit during the step, and the tilt is relative to it.
@@ -705,7 +782,7 @@ func _step(delta: float) -> void:
 	if _moving and not _billed and _owner.in_combat():
 		stop_moving()
 	var clinging: bool = _update_crawl(delta, crawling)
-	if _carrier != null and _carrier.is_valid():
+	if is_carried():
 		_hold_height = NAN
 		return
 	if clinging:
@@ -1093,7 +1170,7 @@ func _finish_move(announce: bool = true) -> void:
 	# this move, so this one doesn't announce — unless it can't start.
 	var queued: Dictionary = _after_climb
 	_after_climb = {}
-	if not queued.is_empty() and move_to(queued.destination, queued.ignore):
+	if not queued.is_empty() and Space.meaning(queued.space, move_to.bind(queued.destination, queued.ignore)):
 		return
 
 	if announce:
@@ -1170,9 +1247,23 @@ func land(controlled: bool = false) -> void:
 		exclude.append(unit.get_rid())
 
 	var space_state := _owner.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(_owner.global_position, _owner.global_position + Vector3.DOWN * 200.0)
-	query.exclude = exclude
-	var result: Dictionary = space_state.intersect_ray(query)
+	var at: Vector3 = _owner.global_position
+	var goal := Space.of(_owner)
+	var hole := Space.pit(goal)
+	for mouth: Pit in _owner.get_tree().get_nodes_in_group(Pit.GROUP):
+		if goal == Space.WORLD and mouth.get_world_3d() == _owner.get_world_3d() and at.y > mouth.global_position.y - 0.5 and mouth.over_mouth(at, 200.0):
+			hole = mouth
+	var result: Dictionary = {}
+	if hole != null and goal == Space.WORLD:
+		# Over a mouth: down into the pit, unless something is in between.
+		var above: Dictionary = Space.ray(_owner.get_world_3d(), at, goal, Vector3(at.x, hole.global_position.y - 0.2, at.z), hole.get_instance_id(), 1, exclude)
+		if above.is_empty():
+			goal = hole.get_instance_id()
+			result = {"position": Vector3(at.x, hole.global_position.y - hole.depth, at.z)}
+	if result.is_empty():
+		var query := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 200.0, Space.mask_in(goal, 0xFFFFFFFF & ~Space.PITS))
+		query.exclude = exclude
+		result = space_state.intersect_ray(query)
 
 	if result.is_empty():
 		# Flew out over a genuine void with nothing below — left exactly
@@ -1192,7 +1283,10 @@ func land(controlled: bool = false) -> void:
 	var tween: Tween = carry_tween()
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(_owner, "global_position:y", result.position.y, duration)
+	tween.tween_method(func(y: float) -> void:
+		_owner.global_position.y = y
+		if goal != Space.of(_owner) and hole.over_mouth(_owner.global_position, 0.5):
+			Space.enter(_owner, goal), at.y, float(result.position.y), duration)
 	tween.finished.connect(func(): _owner.touched_down.emit(_owner))
 	tween.finished.connect(_owner.end_busy)
 	SystemLog.print("%s lands." % LogFormat.unit_name(_owner))

@@ -76,15 +76,16 @@ func label_for(_actor: Unit, _target) -> String:
 
 ## Whether actor stands close enough to target to run this verb: the gap
 ## between their bodies against a unit (Unit.edge_distance_to), the gap
-## from the actor's body to the thing's origin otherwise.
+## from the actor's body to the thing's origin otherwise. One in another
+## space (a pit) is reached only through the mouth (Space.hand_to).
 func in_reach(actor: Unit, target) -> bool:
 	if reach <= 0.0:
 		return true
 	if target is Unit:
-		return actor.edge_distance_to(target) <= reach
+		return actor.edge_distance_to(target) <= reach and Space.hand_to(actor, target, reach)
 	if target is Node3D:
 		var gap: Vector3 = (target as Node3D).global_position - actor.global_position
-		return Vector2(gap.x, gap.z).length() - actor.radius <= reach
+		return Vector2(gap.x, gap.z).length() - actor.radius <= reach and Space.hand_to(actor, target, reach)
 	return true
 
 

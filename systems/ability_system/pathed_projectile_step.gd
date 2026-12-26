@@ -30,6 +30,9 @@ extends VfxStep
 ## notify_impact() fires exactly when the visual actually arrives, not
 ## a moment before.
 
+## How far over a pit's mouth it goes in or out.
+const OVER_MOUTH := 1.4
+
 @export var projectile_scene: PackedScene
 ## Fixed flight time in seconds. If 0, speed is used instead, computed
 ## from the ACTUAL path length (not straight-line distance) — a
@@ -146,21 +149,37 @@ func route(caster: Unit, from: Vector3, target: Unit, to: Vector3, location: Hit
 	if target:
 		ignore.append(target)
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	var path: PackedVector3Array = NavigationGrid.find_path(tree, launch_point, end, self, flying, ignore)
+	var own := Space.of(caster)
+	var goal := Space.of(target) if target else (Space.of_point(end, caster) if caster else Space.WORLD)
+	# In and out of a pit by its mouth, each side in its own space.
+	var way := PackedVector3Array()
+	for hole: Pit in ([] if own == goal else [Space.pit(own), Space.pit(goal)]):
+		if hole == null:
+			continue
+		var over: Vector3 = hole.global_position + Vector3.UP * OVER_MOUTH
+		way.append_array(_leg(tree, launch_point, over, own if hole == Space.pit(own) else Space.WORLD, ignore, caster))
+		launch_point = over
+	way.append_array(_leg(tree, launch_point, end, goal, ignore, caster))
+	return way
+
+
+## One leg of the route, all of it in one space.
+func _leg(tree: SceneTree, launch_point: Vector3, end: Vector3, within: int, ignore: Array, caster: Unit) -> PackedVector3Array:
+	var path: PackedVector3Array = Space.as_if(self, within, NavigationGrid.find_path.bind(tree, launch_point, end, self, flying, ignore))
 	if path.size() < 2:
 		path = PackedVector3Array([launch_point, end])
 	elif path[-1].distance_to(end) > 0.05:
 		# find_path ends on the goal cell's centre, not the point.
 		path.append(end)
 	var space: PhysicsDirectSpaceState3D = caster.get_world_3d().direct_space_state if caster else null
-	var is_clear := func(a: Vector3, b: Vector3) -> bool: return space == null or _geometry_clear(space, a, b)
+	var is_clear := func(a: Vector3, b: Vector3) -> bool: return space == null or _geometry_clear(space, a, b, Space.solid(within))
 	return PathCornerRounding.round_corners(path, corner_round_radius, corner_round_segments, is_clear)
 
 
 ## No wall between a and b. Units share layer 1 with walls and are
 ## stepped past: the route already goes around them.
-static func _geometry_clear(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(a, b, 1)
+static func _geometry_clear(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mask: int) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(a, b, mask)
 	var exclude: Array[RID] = []
 	for _i in 8:
 		query.exclude = exclude

@@ -75,10 +75,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 	# suicide." Proposed alongside, never instead: a flyer with safe
 	# ground beneath it should just land, and will, because this candidate
 	# scores near zero when there's nothing to escape.
-	var hostiles: Array[Unit] = []
-	for other in UnitQuery.living_units_near(unit):
-		if unit.can_target_hostile(other):
-			hostiles.append(other)
+	var hostiles: Array[Unit] = AiScorer.hostiles(unit)
 	if hostiles.is_empty():
 		return plans
 

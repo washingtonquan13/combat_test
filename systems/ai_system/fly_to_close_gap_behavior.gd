@@ -34,7 +34,7 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 	if not flight_ability:
 		return []
 
-	var target: Unit = UnitQuery.nearest_hostile(unit.get_tree(), unit)
+	var target: Unit = AiScorer.nearest_hostile(unit)
 	if not target:
 		return []
 	var ability: Ability = unit.default_ability()

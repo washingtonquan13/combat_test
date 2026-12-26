@@ -34,8 +34,8 @@ func _propose_candidates(unit: Unit) -> Array[AiPlan]:
 		return []
 
 	var plans: Array[AiPlan] = []
-	for other in UnitQuery.living_units_near(unit):
-		if not unit.can_target_hostile(other) or not other.is_downed():
+	for other in AiScorer.hostiles(unit):
+		if not other.is_downed():
 			continue
 		var plan: AiPlan = attack_plan(unit, other, ability, bias)
 		plan.reason = "finish downed"

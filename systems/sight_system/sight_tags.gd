@@ -46,12 +46,13 @@ static func is_see_through(node: Node) -> bool:
 	return false
 
 
-## The boxes of every BLOCKS node in world, in world space.
+## The boxes of every BLOCKS node in world, in world space. What has
+## fallen into a pit hides nothing out here.
 static func blocker_boxes(tree: SceneTree, world: World3D) -> Array[AABB]:
 	var boxes: Array[AABB] = []
 	for node in tree.get_nodes_in_group(BLOCKS):
 		var spatial := node as Node3D
-		if spatial == null or not spatial.is_inside_tree() or spatial.get_world_3d() != world:
+		if spatial == null or not spatial.is_inside_tree() or spatial.get_world_3d() != world or Space.of(spatial) != Space.WORLD:
 			continue
 		var box := _drawn_box(spatial)
 		if box.size == Vector3.ZERO:

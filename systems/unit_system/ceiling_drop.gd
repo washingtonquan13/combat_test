@@ -57,19 +57,29 @@ func drop() -> bool:
 	var tween: Tween = _unit.carry_tween()
 	tween.tween_property(_unit, ^"global_position", to, time) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(Space.enter.bind(_unit, _space_below(to)))
 	tween.tween_callback(_unit.end_busy)
 	SystemLog.print("%s drops from the ceiling." % LogFormat.unit_name(_unit))
 	return true
 
 
 func _floor_below(from: Vector3) -> Variant:
-	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 60.0, FLOOR_MASK)
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 60.0, Space.mask_in(Space.of(_unit), FLOOR_MASK))
 	query.exclude = [_unit.get_rid()]
 	query.hit_back_faces = false
 	var hit: Dictionary = _unit.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and _space_below(hit.position) != Space.of(_unit):
+		# The mouth of a pit: on through it.
+		query.collision_mask = Space.mask_in(_space_below(hit.position), FLOOR_MASK)
+		hit = _unit.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or hit.normal.y < 0.5:
 		return null
 	return hit.position
+
+
+## The space of what is at or just under a point of the floor.
+func _space_below(at: Vector3) -> int:
+	return Space.of_point(at + Vector3.DOWN * 0.1, _unit)
 
 
 ## Doesn't land on anyone: tries the spot under it, then rings around it.
@@ -88,7 +98,8 @@ func _clear_of_units(spot: Vector3) -> Vector3:
 func _free(at: Vector3) -> bool:
 	for node in _unit.get_tree().get_nodes_in_group(&"units"):
 		var other := node as Unit
-		if other == null or other == _unit or other.get_world_3d() != _unit.get_world_3d():
+		if other == null or other == _unit or other.get_world_3d() != _unit.get_world_3d() \
+				or Space.of(other) != _space_below(at):
 			continue
 		var gap := Vector2(other.global_position.x - at.x, other.global_position.z - at.z)
 		if gap.length() < other.radius + _unit.radius and absf(other.global_position.y - at.y) < 2.0:

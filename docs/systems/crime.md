@@ -55,6 +55,7 @@ PartyManager.everyone() (party ids), PartyManager.inventory (give back), Convers
 - An item's owner is cleared and `stolen_from` set when it is taken (`CrimeManager.mark_stolen`), seen or not.
 - Only the party commits crimes; NPCs moving NPCs' things is not tracked.
 - A witness must be able to see the criminal now. Done unseen, only a theft in the open is noticed later, and only by the owner; it costs the party nothing unless the owner spots them still holding the goods.
+- A pit is part of the place its mouth is in (`Space.outside`, pits.md): one in a pit inside a TrespassArea trespasses, one whose pit reaches down into it from the floor above does not; the nearest guard is looked for from the mouth. Hands reach a thing in a pit only through the mouth (interaction.md).
 
 ## Lifecycle
 Authored in the inspector (add an Owned child, set owner_id). Saved with the area; new game resets with the area scenes.

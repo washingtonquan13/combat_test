@@ -14,6 +14,12 @@ extends Node
 ## asks the context of the unit or point it is about — never the focused
 ## world, which is only the one on screen.
 ##
+## AND TO A SPACE of it (Space). A pit has grids of its own, so what lies in
+## one and what lies in a room at the same place never meet. What makes or
+## keeps a surface is told which by `parent`, the node its visual hangs from:
+## the Pit itself for one in a pit, the world for any other. What crosses a
+## mouth (a blast, a breath, a gas) is worked out once per space it reaches.
+##
 ## GROUND SURFACES are BG3's grid. A cast spills over the floor cell by
 ## cell from where it lands (_spill()), through the navigation grid's
 ## walkable cells, so it covers exactly the floor a unit could walk to from
@@ -81,12 +87,18 @@ var cloud_grid: CloudGrid:
 var _detached_clouds := CloudGrid.new()
 var _detached_grid := SurfaceGrid.new()
 
+## A pit's space -> [SurfaceGrid, CloudGrid], from its first surface until
+## the pit is gone.
+var _in_pits: Dictionary = {}
+
 ## Unit -> the surfaces holding it last frame (underfoot or around it).
 var _inside: Dictionary = {}
 
 ## ignored_props for the frame it was gathered in (_props_frame).
 var _props: Dictionary = {}
 var _props_frame: int = -1
+## The space of each of them.
+var _prop_spaces: Dictionary = {}
 
 
 func _ready() -> void:
@@ -109,7 +121,7 @@ func _ready() -> void:
 ## pulse), setting off front_delay seconds from now. A cloud takes none.
 func spawn(surface: Surface, position: Vector3, radius: float, caster: Node = null, front_seconds: float = 0.0, front_delay: float = 0.0) -> RefCounted:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
-	var parent: Node = _parent_for(context, caster)
+	var parent: Node = _parent_for(context, caster, position)
 	_play_spawn_fx(surface, parent, position)
 	if surface.shape == Surface.Shape.DISC:
 		return _spill(surface, position, radius, context, parent, front_seconds, front_delay)
@@ -130,7 +142,7 @@ func spawn(surface: Surface, position: Vector3, radius: float, caster: Node = nu
 ## CloudPatch.
 func spawn_wall(surface: Surface, from: Vector3, to: Vector3, caster: Node = null) -> CloudPatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
-	var parent: Node = _parent_for(context, caster)
+	var parent: Node = _parent_for(context, caster, from)
 	var middle: Vector3 = from.lerp(to, 0.5)
 	_play_spawn_fx(surface, parent, middle)
 	var seeds: Dictionary[Vector3i, Vector3] = {}
@@ -165,6 +177,8 @@ func maintained_by(unit: Unit) -> Array[CloudPatch]:
 	var grids: Array[CloudGrid] = [_detached_clouds]
 	for context in WorldManager.all_contexts():
 		grids.append(context.cloud_grid)
+	for grids_there: Array in _in_pits.values():
+		grids.append(grids_there[1])
 	for grid in grids:
 		for patch in grid.patches:
 			if patch.maintained() and patch.caster == unit and not patch.cells.is_empty():
@@ -179,7 +193,11 @@ func maintained_by(unit: Unit) -> Array[CloudPatch]:
 func end_maintained(patch: CloudPatch) -> void:
 	patch.caster = null
 	if not patch.cells.is_empty():
-		expire_cloud_cells(_clouds_for(patch.context), patch, patch.cells.duplicate())
+		expire_cloud_cells(_clouds_for(patch.context, patch.space), patch, patch.cells.duplicate())
+	for grid in _all_clouds(patch.context):
+		for other in grid.patches.duplicate():
+			if other.part_of == patch and not other.cells.is_empty():
+				expire_cloud_cells(grid, other, other.cells.duplicate())
 
 
 ## Lays a ground surface (Fire Breath's burning ground) wherever cone
@@ -191,14 +209,18 @@ func end_maintained(patch: CloudPatch) -> void:
 ## touches no floor (breathed into the air).
 func spawn_cone(surface: Surface, cone: ConeShape, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
-	var parent: Node = _parent_for(context, caster)
-	var reached: Dictionary = _cone_cells(_space_of(parent), cone, caster as Unit, parent, context)
-	if reached.is_empty():
-		return null
-	if front_seconds > 0.0:
-		return _land(surface, reached, context, parent, cone.top, cone.reach(), 0, front_seconds)
-	var ground_apex := Vector3(cone.top.x, reached.values().min(), cone.top.z)
-	return _land(surface, reached, context, parent, ground_apex, cone.reach())
+	var from_space: int = Space.of(caster)
+	var first: SurfacePatch = null
+	for parent in _reached_from(context, _parent_in(context, from_space, caster), cone.top, cone.reach()):
+		var reached: Dictionary = _cone_cells(_space_of(parent), cone, caster as Unit, parent, context, from_space)
+		if reached.is_empty():
+			continue
+		var apex: Vector3 = cone.top
+		if front_seconds <= 0.0:
+			apex.y = reached.values().min()
+		var patch: SurfacePatch = _land(surface, reached, context, parent, apex, cone.reach(), 0, front_seconds)
+		first = first if first else patch
+	return first
 
 
 ## An attack of element landing without leaving a surface of its own
@@ -220,12 +242,41 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target, s
 		target = target.ground_point()
 	var from: Node = attacker if attacker else source
 	var context: WorldContext = WorldManager.context_for(from) if from else WorldManager.context()
-	var parent: Node = _parent_for(context, from)
-	var space: PhysicsDirectSpaceState3D = _space_of(parent)
+	var cone := ability.targeting as ConeTargeting if ability else null
+	var area := ability.targeting as AreaTargeting if ability else null
+	# Where it comes from, and every space it gets to: a cone or a blast
+	# through a mouth, a shot from the attacker's to its target's.
+	var at: Vector3 = target.global_position if target is Unit else (target if target is Vector3 else Vector3.ZERO)
+	var own: int = Space.of(target) if target is Unit else _space_at(at, from)
+	var places: Array[Node] = []
+	if cone and attacker:
+		own = Space.of(attacker)
+		var volume: ConeShape = cone.shape(attacker, at)
+		places = _reached_from(context, _parent_in(context, own, from), volume.top, volume.reach())
+	elif area:
+		places = _reached_from(context, _parent_in(context, own, from), at, area.radius)
+	else:
+		places = [_parent_in(context, own, from)]
+		if attacker and Space.of(attacker) != own:
+			places.append(_parent_in(context, Space.of(attacker), from))
 	# The air first, so a cloud the ground gives off now (steam off water
 	# under fire) isn't touched by the same attack.
-	_touch_clouds(element, ability, attacker, target, context, parent, space)
-	var grid: SurfaceGrid = _grid_for(context)
+	for parent in places:
+		_touch_clouds(element, ability, attacker, target, context, parent, _space_of(parent), own)
+	for parent in places:
+		# One thing struck is in one space; only a cone or a blast is in more.
+		if target is Unit and Space.of(parent) != Space.of(target):
+			continue
+		if not cone and not area and Space.of(parent) != own:
+			continue
+		_touch_ground(element, ability, attacker, target, context, parent, own)
+
+
+## touch() on the ground of one space, parent's. from_space is where the
+## cone or blast starts.
+func _touch_ground(element: Surface.Element, ability: Ability, attacker: Unit, target, context: WorldContext, parent: Node, from_space: int) -> void:
+	var space: PhysicsDirectSpaceState3D = _space_of(parent)
+	var grid: SurfaceGrid = _grid_for(context, Space.of(parent))
 	if grid.is_empty():
 		return
 	var reached: Dictionary = {}
@@ -243,10 +294,12 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target, s
 			var volume: ConeShape = cone.shape(attacker, target)
 			position = volume.top
 			radius = volume.reach()
-			reached = _cone_cells(space, volume, attacker, parent, context)
+			reached = _cone_cells(space, volume, attacker, parent, context, from_space)
 		elif area is AerialAreaTargeting:
 			radius = area.radius
-			reached = _burst_cells(space, parent, context, position, radius)
+			reached = _burst_cells(space, parent, context, position, radius, from_space)
+		elif area and Space.of(parent) != from_space:
+			return # a spill stays where it is poured
 		elif area:
 			radius = area.radius
 			reached = _spill_cells(parent, context, position, radius)
@@ -268,11 +321,11 @@ func touch(element: Surface.Element, ability: Ability, attacker: Unit, target, s
 ## TAKEN to land), and with spreads it runs through every touching cube
 ## of that cloud, so one cube reached is enough. What a cloud becomes is
 ## another cloud in its cubes, or nothing (cleared).
-func _touch_clouds(element: Surface.Element, ability: Ability, attacker: Unit, target, context: WorldContext, parent: Node, space: PhysicsDirectSpaceState3D) -> void:
-	var grid: CloudGrid = _clouds_for(context)
+func _touch_clouds(element: Surface.Element, ability: Ability, attacker: Unit, target, context: WorldContext, parent: Node, space: PhysicsDirectSpaceState3D, from_space: int) -> void:
+	var grid: CloudGrid = _clouds_for(context, Space.of(parent))
 	if grid.is_empty():
 		return
-	var reach: Dictionary = _cloud_reach(grid, ability, attacker, target)
+	var reach: Dictionary = _cloud_reach(grid, ability, attacker, target, Space.of(parent), from_space)
 	var exclude: Array[RID] = []
 	if space and reach.sight_from != null:
 		exclude = _see_past()
@@ -284,8 +337,7 @@ func _touch_clouds(element: Surface.Element, ability: Ability, attacker: Unit, t
 		if reaction == null or reaction.outcome != SurfaceReaction.Outcome.BECOMES:
 			continue
 		if space and reach.sight_from != null:
-			var ray := PhysicsRayQueryParameters3D.create(reach.sight_from, cell.centre(), 1, exclude)
-			if not space.intersect_ray(ray).is_empty():
+			if not _way_clear(parent, reach.sight_from, from_space, cell.centre(), exclude):
 				continue
 		var cubes: Array[CloudCell] = [cell]
 		# A wall's line, for a section-by-section reaction and to hand on
@@ -345,8 +397,9 @@ func _same_section(cubes: Array[CloudCell], struck: CloudCell, line_from: Vector
 ## cubes along the shot, from the attacker's eye to where it landed — a
 ## bolt fired through steam reaches it with its target outside — and
 ## those round the target's body. The shot's own line is clear by
-## construction, so it needs no sight test.
-func _cloud_reach(grid: CloudGrid, ability: Ability, attacker: Unit, target) -> Dictionary:
+## construction, so it needs no sight test. grid is the clouds of the space
+## `here`; `own` is the space of what was struck.
+func _cloud_reach(grid: CloudGrid, ability: Ability, attacker: Unit, target, here: int, own: int) -> Dictionary:
 	var cells: Array[CloudCell] = []
 	var cone := ability.targeting as ConeTargeting if ability else null
 	var area := ability.targeting as AreaTargeting if ability else null
@@ -366,7 +419,11 @@ func _cloud_reach(grid: CloudGrid, ability: Ability, attacker: Unit, target) -> 
 				cells.append(cell)
 		return {cells = cells, sight_from = centre}
 	if attacker and (target is Unit or target is Vector3):
-		cells.append_array(grid.cells_along(LineOfSight.shot_from(attacker), LineOfSight.shot_to(target, attacker)))
+		for piece: Array in Space.pieces(LineOfSight.shot_from(attacker), Space.of(attacker), LineOfSight.shot_to(target, attacker), own):
+			if piece[2] == here:
+				cells.append_array(grid.cells_along(piece[0], piece[1]))
+	if here != own:
+		return {cells = cells, sight_from = null}
 	if target is Unit:
 		for part in target.body_shape().segments():
 			cells.append_array(grid.cells_touching(part[0], part[1], part[2]))
@@ -442,14 +499,14 @@ func _body_cells(grid: SurfaceGrid, unit: Unit) -> Dictionary:
 ## starts at its feet but is not laid under them. The floor in each column
 ## is the highest walkable one under the cone (_floors_in_column). Empty
 ## with no physics space.
-func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit = null, parent: Node = null, context: WorldContext = null) -> Dictionary:
+func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit = null, parent: Node = null, context: WorldContext = null, from_space: int = Space.WORLD) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
 	var exclude: Array[RID] = _see_past()
 	# From the highest the cone reaches, so a floor under any of it is
 	# found from above and a ceiling over it is not mistaken for one.
-	var body: UnitBody = caster.body_shape() if is_instance_valid(caster) else null
+	var body: UnitBody = caster.body_shape() if is_instance_valid(caster) and Space.of(caster) == Space.of(parent) else null
 	var box: AABB = cone.bounds()
 	var top: float = box.end.y + 0.1
 	var low: Vector2i = SurfaceGrid.key_of(box.position)
@@ -465,8 +522,7 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit
 			var floor_point: Vector3 = SurfaceGrid.centre_of(key, floors[0] + 0.05)
 			if not cone.contains(floor_point):
 				continue
-			var sight := PhysicsRayQueryParameters3D.create(cone.top, floor_point, 1, exclude)
-			if not space.intersect_ray(sight).is_empty():
+			if not _way_clear(parent, cone.top, from_space, floor_point, exclude):
 				continue
 			reached[key] = floors[0]
 	return reached
@@ -482,11 +538,15 @@ func _cone_cells(space: PhysicsDirectSpaceState3D, cone: ConeShape, caster: Unit
 ## SurfacePatch, or null if the blast touches no floor.
 func spawn_burst(surface: Surface, centre: Vector3, radius: float, caster: Node = null, front_seconds: float = 0.0) -> SurfacePatch:
 	var context: WorldContext = WorldManager.context_for(caster) if caster else WorldManager.context()
-	var parent: Node = _parent_for(context, caster)
-	var reached: Dictionary = _burst_cells(_space_of(parent), parent, context, centre, radius)
-	if reached.is_empty():
-		return null
-	return _land(surface, reached, context, parent, centre, radius, 0, front_seconds)
+	var own: Node = _parent_for(context, caster, centre)
+	var first: SurfacePatch = null
+	for parent in _reached_from(context, own, centre, radius):
+		var reached: Dictionary = _burst_cells(_space_of(parent), parent, context, centre, radius, Space.of(own))
+		if reached.is_empty():
+			continue
+		var patch: SurfacePatch = _land(surface, reached, context, parent, centre, radius, 0, front_seconds)
+		first = first if first else patch
+	return first
 
 
 ## The floor cells (SurfaceGrid key -> floor y) a blast round centre
@@ -496,7 +556,7 @@ func spawn_burst(surface: Surface, centre: Vector3, radius: float, caster: Node 
 ## between leaves the floor behind it dry; props are not there to it
 ## (ignored_props), so the ground under a barrel burns and a crate casts
 ## no dry shadow. Empty with no physics space or no nav grid.
-func _burst_cells(space: PhysicsDirectSpaceState3D, parent: Node, context: WorldContext, centre: Vector3, radius: float) -> Dictionary:
+func _burst_cells(space: PhysicsDirectSpaceState3D, parent: Node, context: WorldContext, centre: Vector3, radius: float, from_space: int = Space.WORLD) -> Dictionary:
 	var reached: Dictionary = {}
 	if not space:
 		return reached
@@ -519,8 +579,7 @@ func _burst_cells(space: PhysicsDirectSpaceState3D, parent: Node, context: World
 				var floor_point := Vector3(column.x, y + 0.05, column.z)
 				if floor_point.distance_to(centre) > radius:
 					continue
-				var sight := PhysicsRayQueryParameters3D.create(eye, floor_point, 1, exclude)
-				if space.intersect_ray(sight).is_empty():
+				if _way_clear(parent, eye, from_space, floor_point, exclude):
 					reached[key] = y
 					break
 	return reached
@@ -555,15 +614,90 @@ func _along(point: Vector3, from: Vector3, to: Vector3) -> float:
 	return clampf((Vector2(point.x, point.z) - Vector2(from.x, from.z)).dot(along) / along.length_squared(), 0.0, 1.0)
 
 
-## The caster's world; failing that, wherever the caster stands (a bare
-## test scene has no world and no scene root).
-func _parent_for(context: WorldContext, caster: Node) -> Node:
+## The space `point` is in for `by` (Space.of_point): who asks, or a thing
+## in the space meant. The ordinary world for nobody.
+func _space_at(point: Vector3, by: Node) -> int:
+	var seen_by: Node3D = (by as Breakable).prop() if by is Breakable else by as Node3D
+	return Space.of_point(point, seen_by) if seen_by and seen_by.is_inside_tree() else Space.WORLD
+
+
+## Whether nothing solid is between `from`, in from_space, and `to`, in
+## parent's: a straight line, through a mouth if they differ.
+func _way_clear(parent: Node, from: Vector3, from_space: int, to: Vector3, exclude: Array[RID]) -> bool:
+	var there := parent as Node3D
+	var world: World3D = there.get_world_3d() if there else parent.get_viewport().find_world_3d()
+	return Space.ray(world, from, from_space, to, Space.of(parent), 1, exclude).is_empty()
+
+
+## own and what else something reaching radius round centre could get to
+## through a mouth, each as the parent of what lies there.
+func _reached_from(context: WorldContext, own: Node, centre: Vector3, radius: float) -> Array[Node]:
+	var out: Array[Node] = [own]
+	var inside := own as Pit
+	if inside:
+		if centre.y + radius > inside.global_position.y:
+			out.append(_parent_in(context, Space.WORLD, inside))
+		return out
+	for pit in _pits_beside(own):
+		var from: Vector3 = centre - pit.global_position
+		if from.y > -1.0 and from.y < radius + 1.0 and Vector2(from.x, from.z).length() < radius + Pit.RADIUS * 1.1:
+			out.append(pit)
+	return out
+
+
+## The pits in node's World3D.
+func _pits_beside(node: Node) -> Array[Pit]:
+	var out: Array[Pit] = []
+	var there := node as Node3D
+	if there and there.is_inside_tree():
+		for pit: Pit in get_tree().get_nodes_in_group(Pit.GROUP):
+			if pit.get_world_3d() == there.get_world_3d():
+				out.append(pit)
+	return out
+
+
+## The pits whose mouths are gaps in the floor of parent's space. (To the nav
+## grid a mouth is a block standing on the floor, which has a top.)
+func _mouths_in(parent: Node) -> Array[Pit]:
+	return ([] as Array[Pit]) if parent is Pit else _pits_beside(parent)
+
+
+## Whether a floor of the ordinary world's is no floor, but an open mouth.
+func _over_a_mouth(mouths: Array[Pit], point: Vector3) -> bool:
+	for pit in mouths:
+		if point.y > pit.global_position.y - 0.5 and pit.over_mouth(point, Pit.PLUG + SurfaceGrid.CELL):
+			return true
+	return false
+
+
+## Where a surface cast at `at` hangs from: the pit that point is in, else
+## _parent_in the ordinary world.
+func _parent_for(context: WorldContext, caster: Node, at: Vector3) -> Node:
+	return _parent_in(context, _space_at(at, caster), caster)
+
+
+## The pit, for a pit's space. Else the caster's world; failing that,
+## wherever the caster stands (a bare test scene has no world and no scene
+## root).
+func _parent_in(context: WorldContext, space: int, caster: Node) -> Node:
+	var pit: Pit = Space.pit(space)
+	if pit:
+		return pit
 	var parent: Node = WorldManager.spawn_parent()
 	if context and is_instance_valid(context.world_root):
 		parent = context.world_root
 	elif parent == null and caster and caster.is_inside_tree():
 		parent = caster.get_parent()
 	return parent
+
+
+## Where what comes of a patch (what it leaves behind, its last effects)
+## hangs from: beside its visual, or in its space when it has none.
+func _parent_of(visual: Node3D, space: int) -> Node:
+	if visual != null and is_instance_valid(visual) and visual.is_inside_tree():
+		return visual.get_parent()
+	var pit: Pit = Space.pit(space)
+	return pit if pit else WorldManager.spawn_parent()
 
 
 func _play_spawn_fx(surface: Surface, parent: Node, position: Vector3) -> void:
@@ -605,8 +739,20 @@ func _fill_point(key: Vector3i, point_of: Callable) -> Vector3:
 ##
 ## line_from/line_to: a WALL's line, kept on the patch (CloudPatch) and
 ## given to a visual that asks for it (set_line) before its cubes.
-func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Callable, position: Vector3, context: WorldContext, parent: Node, point_of: Callable = Callable(), may_take_solid: bool = false, line_from := Vector3.ZERO, line_to := Vector3.ZERO) -> CloudPatch:
-	var grid: CloudGrid = _clouds_for(context)
+##
+## It fills parent's space. A gas that comes to a pit's mouth goes on in the
+## space beyond (may_cross) as a patch of its own there, part_of this one; a
+## wall ends at the mouth.
+func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Callable, position: Vector3, context: WorldContext, parent: Node, point_of: Callable = Callable(), may_take_solid: bool = false, line_from := Vector3.ZERO, line_to := Vector3.ZERO, may_cross: bool = true) -> CloudPatch:
+	var here: int = Space.of(parent)
+	var solid_layer: int = Space.solid(here)
+	var grid: CloudGrid = _clouds_for(context, here)
+	var mouths: Array[Pit] = []
+	if parent is Pit:
+		mouths.append(parent)
+	else:
+		mouths = _pits_beside(parent)
+	var beyond: Dictionary = {}  # space -> the seeds that got there
 	var space: PhysicsDirectSpaceState3D = _space_of(parent)
 	var exclude: Array[RID] = _see_past()
 	var solid := func(key: Vector3i) -> bool:
@@ -652,14 +798,28 @@ func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Calla
 			if not inside.call(CloudGrid.centre_of(next)) or solid.call(next):
 				continue
 			var to: Vector3 = _fill_point(next, point_of)
+			var through: Pit = null
+			if step.y != 0:
+				for pit in mouths:
+					if pit.crossing(from, to) != null:
+						through = pit
+			if through:
+				if not may_cross or may_take_solid or not line_from.is_equal_approx(line_to):
+					continue
+				var other: int = Space.WORLD if here != Space.WORLD else Space.of(through)
+				if not beyond.has(other):
+					beyond[other] = {} as Dictionary[Vector3i, Vector3]
+				beyond[other][next] = to
+				continue
 			if space:
-				var ray := PhysicsRayQueryParameters3D.create(from, to, 1, exclude)
+				var ray := PhysicsRayQueryParameters3D.create(from, to, solid_layer, exclude)
 				if not space.intersect_ray(ray).is_empty():
 					continue
 			reached[next] = true
 			frontier.append(next)
 
 	var patch := CloudPatch.new(surface, context)
+	patch.space = here
 	patch.line_from = line_from
 	patch.line_to = line_to
 	var robbed: Array[CloudPatch] = []
@@ -698,6 +858,11 @@ func _fill(surface: Surface, seeds: Dictionary[Vector3i, Vector3], inside: Calla
 				other.visual.queue_free()
 		else:
 			_recede(other, taken[other])
+
+	for other: int in beyond:
+		var part: CloudPatch = _fill(surface, beyond[other], inside, position, context, _parent_in(context, other, parent), point_of, false, line_from, line_to, false)
+		if part and part.caster == null and part.part_of == null:
+			part.part_of = start_patch if patch.cells.is_empty() else patch
 
 	if patch.cells.is_empty():
 		return start_patch
@@ -743,11 +908,13 @@ func _spill_cells(parent: Node, context: WorldContext, position: Vector3, radius
 		return reached
 	# Nearest first: where a column is reached at two floors (a ramp up
 	# onto a deck over the spill), the nearer one is kept.
+	var here: int = Space.of(parent)
+	var mouths: Array[Pit] = _mouths_in(parent)
 	for point: Vector3 in NavigationGrid.spill_cells(get_tree(), position, radius, SPILL_BODY_RADIUS, SPILL_BODY_HEIGHT, parent):
 		var key: Vector2i = SurfaceGrid.key_of(point)
-		if not reached.has(key) and not _on_a_prop(_props_over(point), point.y):
-			reached[key] = _exact_floor(space, point, exclude)
-	_run_under_props(space, reached, position, radius, exclude)
+		if not reached.has(key) and not _on_a_prop(_props_over(point, here), point.y) and not _over_a_mouth(mouths, point):
+			reached[key] = _exact_floor(space, point, exclude, here)
+	_run_under_props(space, reached, position, radius, exclude, here)
 	return reached
 
 
@@ -756,12 +923,12 @@ func _spill_cells(parent: Node, context: WorldContext, position: Vector3, radius
 ## its spill parts round it. A cell under a prop's footprint within radius
 ## joins where a reached side neighbour's floor is within a step of the
 ## floor under the prop there, a cell at a time.
-func _run_under_props(space: PhysicsDirectSpaceState3D, reached: Dictionary, position: Vector3, radius: float, exclude: Array[RID]) -> void:
+func _run_under_props(space: PhysicsDirectSpaceState3D, reached: Dictionary, position: Vector3, radius: float, exclude: Array[RID], here: int) -> void:
 	if space == null or reached.is_empty():
 		return
 	const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var under: Dictionary = {}  # key -> the prop box over it
-	for box: AABB in ignored_props().values():
+	for box: AABB in _props_in(here):
 		var grown: AABB = box.grow(SurfaceGrid.CELL)
 		var low: Vector2i = SurfaceGrid.key_of(grown.position)
 		var high: Vector2i = SurfaceGrid.key_of(grown.end)
@@ -780,7 +947,7 @@ func _run_under_props(space: PhysicsDirectSpaceState3D, reached: Dictionary, pos
 					continue
 				var beside: float = reached[key + side]
 				var box: AABB = under[key]
-				var y: float = _floor_under_props(space, SurfaceGrid.centre_of(key, 0.0), minf(box.end.y, beside + 0.5), beside - 0.5, exclude)
+				var y: float = _floor_under_props(space, SurfaceGrid.centre_of(key, 0.0), minf(box.end.y, beside + 0.5), beside - 0.5, exclude, here)
 				if not is_nan(y) and absf(y - beside) <= SurfaceGrid.CELL:
 					reached[key] = y
 					under.erase(key)
@@ -804,10 +971,10 @@ func _has_nav_grid(context: WorldContext) -> bool:
 
 ## A nav-grid floor (a walkable cell's bottom, at its centre) made exact:
 ## the floor a ray finds within that cell, or the cell's bottom if none.
-func _exact_floor(space: PhysicsDirectSpaceState3D, point: Vector3, exclude: Array[RID]) -> float:
+func _exact_floor(space: PhysicsDirectSpaceState3D, point: Vector3, exclude: Array[RID], here: int) -> float:
 	if space == null:
 		return point.y
-	var down := PhysicsRayQueryParameters3D.create(point + Vector3.UP * (SurfaceGrid.CELL + 0.05), point + Vector3.DOWN * (SurfaceGrid.CELL + 0.05), 1, exclude)
+	var down := PhysicsRayQueryParameters3D.create(point + Vector3.UP * (SurfaceGrid.CELL + 0.05), point + Vector3.DOWN * (SurfaceGrid.CELL + 0.05), Space.solid(here), exclude)
 	var hit: Dictionary = space.intersect_ray(down)
 	return point.y if hit.is_empty() else hit.position.y
 
@@ -823,14 +990,16 @@ func _floors_in_column(space: PhysicsDirectSpaceState3D, parent: Node, context: 
 	var column: Vector3 = SurfaceGrid.centre_of(key, top)
 	if not _has_nav_grid(context):
 		return floors
-	var over: Array[AABB] = _props_over(column)
+	var here: int = Space.of(parent)
+	var over: Array[AABB] = _props_over(column, here)
+	var mouths: Array[Pit] = _mouths_in(parent)
 	for y: float in NavigationGrid.walkable_floors(get_tree(), column, top, bottom, parent):
-		if not _on_a_prop(over, y):
-			floors.append(_exact_floor(space, Vector3(column.x, y, column.z), exclude))
+		if not _on_a_prop(over, y) and not _over_a_mouth(mouths, Vector3(column.x, y, column.z)):
+			floors.append(_exact_floor(space, Vector3(column.x, y, column.z), exclude, here))
 	if over.is_empty() or space == null:
 		return floors
 	for box: AABB in over:
-		var y: float = _floor_under_props(space, column, minf(top, box.end.y), bottom, exclude)
+		var y: float = _floor_under_props(space, column, minf(top, box.end.y), bottom, exclude, here)
 		if is_nan(y) or y > top or y < bottom:
 			continue
 		var known := false
@@ -868,6 +1037,7 @@ func ignored_props() -> Dictionary:
 		return _props
 	_props_frame = frame
 	_props = {}
+	_prop_spaces = {}
 	# A prop is in one or more of these (a scene's own groups can stand in
 	# for the one InteractableProp tags itself with), so all are read.
 	var found: Dictionary = {}
@@ -900,13 +1070,24 @@ func _add_prop(body: CollisionObject3D) -> void:
 		any = true
 	if any:
 		_props[body.get_rid()] = box
+		_prop_spaces[body.get_rid()] = Space.of(body)
 
 
-## The ignored props whose footprint, grown by a cell (the nav grid rounds
-## a prop out to whole cells), holds column's XZ.
-func _props_over(column: Vector3) -> Array[AABB]:
+## The boxes of the ignored props in one space.
+func _props_in(space: int) -> Array[AABB]:
 	var out: Array[AABB] = []
-	for box: AABB in ignored_props().values():
+	var props: Dictionary = ignored_props()
+	for rid: RID in props:
+		if _prop_spaces[rid] == space:
+			out.append(props[rid])
+	return out
+
+
+## The ignored props of a space whose footprint, grown by a cell (the nav grid rounds
+## a prop out to whole cells), holds column's XZ.
+func _props_over(column: Vector3, here: int) -> Array[AABB]:
+	var out: Array[AABB] = []
+	for box: AABB in _props_in(here):
 		var grown: AABB = box.grow(SurfaceGrid.CELL)
 		if column.x >= grown.position.x and column.x <= grown.end.x and column.z >= grown.position.z and column.z <= grown.end.z:
 			out.append(box)
@@ -925,8 +1106,8 @@ func _on_a_prop(over: Array[AABB], y: float) -> bool:
 
 ## The first upward face below from in column, down to bottom, through
 ## props and units (exclude): the floor a prop stands on. NAN if none.
-func _floor_under_props(space: PhysicsDirectSpaceState3D, column: Vector3, from: float, bottom: float, exclude: Array[RID]) -> float:
-	var ray := PhysicsRayQueryParameters3D.create(Vector3(column.x, from + 0.05, column.z), Vector3(column.x, bottom - 0.05, column.z), 1, exclude)
+func _floor_under_props(space: PhysicsDirectSpaceState3D, column: Vector3, from: float, bottom: float, exclude: Array[RID], here: int) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(column.x, from + 0.05, column.z), Vector3(column.x, bottom - 0.05, column.z), Space.solid(here), exclude)
 	var hit: Dictionary = space.intersect_ray(ray)
 	if hit.is_empty() or hit.normal.y < 0.7:
 		return NAN
@@ -945,7 +1126,7 @@ func _floor_under_props(space: PhysicsDirectSpaceState3D, column: Vector3, from:
 ## turns to water, water it touches won't take it. Returns null if
 ## nothing of surface landed (fire poured wholly on water).
 func _land(surface: Surface, reached: Dictionary, context: WorldContext, parent: Node, position: Vector3, radius: float, extra_rounds: int = 0, front_seconds: float = 0.0, front_delay: float = 0.0) -> SurfacePatch:
-	var grid: SurfaceGrid = _grid_for(context)
+	var grid: SurfaceGrid = _grid_for(context, Space.of(parent))
 	for key: Vector2i in reached.keys():
 		var held: SurfaceCell = grid.cell_at(key, reached[key])
 		if held and held.surface.fixed and held.surface != surface:
@@ -995,6 +1176,7 @@ func _land(surface: Surface, reached: Dictionary, context: WorldContext, parent:
 			patch = other
 	if patch == null:
 		patch = SurfacePatch.new(surface, context)
+		patch.space = Space.of(parent)
 		grid.patches.append(patch)
 		if surface.ambient_scene:
 			patch.visual = surface.ambient_scene.instantiate()
@@ -1226,6 +1408,9 @@ func _no_surfaces() -> bool:
 	for context in WorldManager.all_contexts():
 		if not context.surface_grid.is_empty() or not context.cloud_grid.is_empty():
 			return false
+	for there: Array in _in_pits.values():
+		if not there[0].is_empty() or not there[1].is_empty():
+			return false
 	return true
 
 
@@ -1242,16 +1427,24 @@ func _holding(unit: Unit) -> Array[Surface]:
 ## The clouds around any part of unit's body (UnitBody: its column feet
 ## to top, and any hit capsule) — a cloud hanging at head height covers a
 ## unit whose feet are below it, and one a dragon's tail lies in covers
-## the dragon.
+## the dragon. One in a pit with its head out of the mouth is held by the
+## clouds above it too.
 func _clouds_holding(unit: Unit) -> Array[Surface]:
 	var found: Array[Surface] = []
-	var grid: CloudGrid = _clouds_for(WorldManager.context_for(unit))
-	if grid.is_empty():
-		return found
-	for part in unit.body_shape().segments():
-		for cell in grid.cells_touching(part[0], part[1], part[2]):
-			if not found.has(cell.surface):
-				found.append(cell.surface)
+	var context: WorldContext = WorldManager.context_for(unit)
+	var pit: Pit = Space.pit(Space.of(unit))
+	var grids: Array[CloudGrid] = [_clouds_for(context, Space.of(unit))]
+	if pit:
+		grids.append(_clouds_for(context))
+	for i in grids.size():
+		if grids[i].is_empty():
+			continue
+		for part in unit.body_shape().segments():
+			for cell in grids[i].cells_touching(part[0], part[1], part[2]):
+				if i == 1 and cell.centre().y < pit.global_position.y:
+					continue
+				if not found.has(cell.surface):
+					found.append(cell.surface)
 	return found
 
 
@@ -1259,7 +1452,7 @@ func _clouds_holding(unit: Unit) -> Array[Surface]:
 ## column's disc and its hit capsules' shadow), in its world.
 func surfaces_under(unit: Unit) -> Array[Surface]:
 	var found: Array[Surface] = []
-	var grid: SurfaceGrid = _grid_for(WorldManager.context_for(unit))
+	var grid: SurfaceGrid = _grid_for(WorldManager.context_for(unit), Space.of(unit))
 	if grid.is_empty():
 		return found
 	for key: Vector2i in _body_cells(grid, unit):
@@ -1269,18 +1462,27 @@ func surfaces_under(unit: Unit) -> Array[Surface]:
 	return found
 
 
-## The ground surface on the floor at point in context, or null.
-func surface_at(point: Vector3, context: WorldContext) -> Surface:
-	var cell: SurfaceCell = _grid_for(context).cell_under(point)
+## The ground surface on the floor at point in context, or null. seen_by, here
+## and in the questions below, is who asks (Space.of_point): without one, a
+## point is in the ordinary world, never in a pit.
+func surface_at(point: Vector3, context: WorldContext, seen_by: Node = null) -> Surface:
+	var cell: SurfaceCell = _grid_for(context, _space_at(point, seen_by)).cell_under(point)
 	return cell.surface if cell else null
 
 
 ## The film (a DecalSurface with a distance field) of the ground patch
 ## at point in context, or null: what GroundOutline clips VFX to. Looks
 ## half a meter round point too, for a target on a cell nothing covers
-## (a pillar's foot).
+## (a pillar's foot), and down any pit there.
 func film_at(point: Vector3, context: WorldContext) -> Node:
-	var grid: SurfaceGrid = _grid_for(context)
+	var film: Node = _film_in(_grid_for(context), point)
+	for space: int in _in_pits:
+		if film == null and Space.pit(space) and Space.pit(space).holds(point):
+			film = _film_in(_grid_for(context, space), point)
+	return film
+
+
+func _film_in(grid: SurfaceGrid, point: Vector3) -> Node:
 	for offset: Vector3 in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
 		var cell: SurfaceCell = grid.cell_under(point + offset)
 		if cell and cell.patch and is_instance_valid(cell.patch.visual) and cell.patch.visual.has_method("outline"):
@@ -1290,11 +1492,12 @@ func film_at(point: Vector3, context: WorldContext) -> Node:
 
 ## Whether point in context is on element: a ground patch of it, or for
 ## SHADOW, shade (Shadows). The question a step between surfaces asks.
-## `ignore` casts no shadow for the question (the unit stepping).
+## `ignore` casts no shadow for the question (the unit stepping), and is who
+## asks.
 func element_at(element: Surface.Element, point: Vector3, context: WorldContext, ignore: Unit = null) -> bool:
 	if element == Surface.Element.SHADOW:
 		return Shadows.is_shadowed(point, context, ignore)
-	var surface: Surface = surface_at(point, context)
+	var surface: Surface = surface_at(point, context, ignore)
 	return surface != null and surface.element == element
 
 
@@ -1328,7 +1531,7 @@ func _release(unit: Unit, surface: Surface, still: Array[Surface]) -> void:
 ## counts: that is BG3's "blocks ranged attacks in, out and across". Read
 ## by LineOfSight after its wall raycast.
 func blocks_sight(viewer: Node, from: Vector3, to: Vector3) -> bool:
-	for cell in clouds_of(viewer).cells_along(from, to):
+	for cell in _cubes_along(viewer, from, to):
 		if cell.surface.blocks_sight and not _sees_through(viewer, cell.surface):
 			return true
 	return false
@@ -1341,16 +1544,28 @@ func blocks_sight(viewer: Node, from: Vector3, to: Vector3) -> bool:
 ## surface with ranged_penalty_weapons_only counts only against those.
 func ranged_penalty_between(viewer: Node, from: Vector3, to: Vector3, weapon: bool = true) -> int:
 	var worst: int = 0
-	for cell in _clouds_for(WorldManager.context_for(viewer)).cells_along(from, to):
+	for cell in _cubes_along(viewer, from, to):
 		if cell.surface.ranged_penalty_weapons_only and not weapon:
 			continue
 		worst = mini(worst, cell.surface.ranged_penalty)
 	return worst
 
 
+## The cloud cubes on viewer's line from from to to, in each space it runs
+## through.
+func _cubes_along(viewer: Node, from: Vector3, to: Vector3) -> Array[CloudCell]:
+	var context: WorldContext = WorldManager.context_for(viewer)
+	if _in_pits.is_empty() and _clouds_for(context).is_empty():
+		return []
+	var found: Array[CloudCell] = []
+	for piece: Array in Space.pieces(from, Space.of(viewer), to, _space_at(to, viewer)):
+		found.append_array(_clouds_for(context, piece[2]).cells_along(piece[0], piece[1]))
+	return found
+
+
 ## The cloud in the cube at point in context, or null.
-func cloud_at(point: Vector3, context: WorldContext) -> Surface:
-	var cell: CloudCell = _clouds_for(context).cell_at(point)
+func cloud_at(point: Vector3, context: WorldContext, seen_by: Node = null) -> Surface:
+	var cell: CloudCell = _clouds_for(context, _space_at(point, seen_by)).cell_at(point)
 	return cell.surface if cell else null
 
 
@@ -1360,21 +1575,23 @@ func _sees_through(viewer: Node, surface: Surface) -> bool:
 
 
 ## The terrain-cost sampler for a route planned by mover — RoutePlanner.
-## plan's cost_sampler, reading only the surfaces in mover's own world.
+## plan's cost_sampler, reading only the surfaces in mover's own world, each
+## point's in its own space (down a pit it climbs into, or not).
 func cost_sampler(mover: Node) -> Callable:
-	return movement_cost_multiplier_at.bind(WorldManager.context_for(mover))
+	return movement_cost_multiplier_at.bind(WorldManager.context_for(mover), mover)
 
 
 ## point is a bare sample point along a simulated path, not a unit. The
 ## higher multiplier of the cell under it and the cube around it wins.
 ## 1.0 (no effect) if nothing covers it. Call through cost_sampler(),
 ## which supplies the context.
-func movement_cost_multiplier_at(point: Vector3, context: WorldContext) -> float:
+func movement_cost_multiplier_at(point: Vector3, context: WorldContext, seen_by: Node = null) -> float:
 	var multiplier: float = 1.0
-	var cell: SurfaceCell = _grid_for(context).cell_under(point)
+	var space: int = _space_at(point, seen_by)
+	var cell: SurfaceCell = _grid_for(context, space).cell_under(point)
 	if cell:
 		multiplier = cell.surface.movement_cost_multiplier
-	var clouds: CloudGrid = _clouds_for(context)
+	var clouds: CloudGrid = _clouds_for(context, space)
 	var cube: CloudCell = clouds.cell_at(point)
 	if cube:
 		multiplier = maxf(multiplier, cube.surface.movement_cost_multiplier)
@@ -1398,7 +1615,7 @@ func _on_round_started_in(encounter: Encounter, _round_number: int) -> void:
 	for fight in fights:
 		if is_instance_valid(fight) and fight.is_running:
 			if fight == encounter:
-				_age(_clouds_for(context), _grid_for(context))
+				_age_world(context)
 			return
 
 
@@ -1407,12 +1624,20 @@ func _on_round_started_in(encounter: Encounter, _round_number: int) -> void:
 func _on_quiet_round(context: WorldContext) -> void:
 	if context:
 		if not _fighting(context.encounters):
-			_age(context.cloud_grid, context.surface_grid)
+			_age_world(context)
 	elif not _fighting(CombatManager.encounters):
-		_age(_detached_clouds, _detached_grid)
+		_age_world(null)
 
 
-## One round off a world's surfaces. The ground goes first: ground a cloud
+## One round off a world's surfaces, and off those in its pits.
+func _age_world(context: WorldContext) -> void:
+	_age(_clouds_for(context), _grid_for(context))
+	for space: int in _in_pits.keys():
+		if Space.pit(space) and WorldManager.context_for(Space.pit(space)) == context:
+			_age(_clouds_for(context, space), _grid_for(context, space))
+
+
+## One round off one space's. The ground goes first: ground a cloud
 ## leaves behind as it runs out (leaves_behind) then lands after this
 ## round's aging, and keeps its whole duration.
 func _age(clouds: CloudGrid, ground: SurfaceGrid) -> void:
@@ -1437,7 +1662,7 @@ func _burn_breakables(ground: SurfaceGrid) -> void:
 		var prop := node as Breakable
 		if prop == null or not prop.is_alive():
 			continue
-		if _grid_for(WorldManager.context_for(prop)) != ground:
+		if _grid_for(WorldManager.context_for(prop), Space.of(prop.prop())) != ground:
 			continue
 		var cell: SurfaceCell = ground.cell_under(prop.ground_point())
 		if cell != null and cell.surface != null:
@@ -1465,7 +1690,8 @@ func _burn_breakables(ground: SurfaceGrid) -> void:
 func _age_clouds(grid: CloudGrid) -> void:
 	for patch in grid.patches.duplicate():
 		if patch.maintained():
-			_maintain(patch)
+			if patch.part_of == null: # one is paid for as a whole
+				_maintain(patch)
 			continue
 		var ran_out: Array[CloudCell] = []
 		for cell in patch.cells:
@@ -1494,9 +1720,7 @@ func _maintain(patch: CloudPatch) -> void:
 		return
 	var held: int = int(patch.tally.get(FpDrainBehavior.COUNT, 0))
 	if held % maxi(surface.duration_rounds, 1) == 0:
-		var alive: bool = patch.visual != null and is_instance_valid(patch.visual)
-		var parent: Node = patch.visual.get_parent() if alive else WorldManager.spawn_parent()
-		_leave_behind(patch, patch.cells, parent, surface.duration_rounds)
+		_leave_behind(patch, patch.cells, _parent_of(patch.visual, patch.space), surface.duration_rounds)
 
 
 ## Takes cubes off the grid and out of patch's visual. Whoever was inside
@@ -1508,8 +1732,7 @@ func expire_cloud_cells(grid: CloudGrid, patch: CloudPatch, cells: Array[CloudCe
 		patch.cells.erase(cell)
 	if patch.cells.is_empty():
 		grid.patches.erase(patch)
-	var alive: bool = patch.visual != null and is_instance_valid(patch.visual)
-	var parent: Node = patch.visual.get_parent() if alive else WorldManager.spawn_parent()
+	var parent: Node = _parent_of(patch.visual, patch.space)
 	if patch.surface.expire_vfx:
 		patch.surface.expire_vfx.play(parent, at, at)
 	if patch.surface.expire_sfx:
@@ -1571,9 +1794,55 @@ func _leave_behind(patch: CloudPatch, cells: Array[CloudCell], parent: Node, ext
 
 ## Runs every cloud in context out at once.
 func expire_all_clouds(context: WorldContext) -> void:
-	var grid: CloudGrid = _clouds_for(context)
+	for grid in _all_clouds(context):
+		_expire_clouds(grid)
+
+
+func _expire_clouds(grid: CloudGrid) -> void:
 	for patch in grid.patches.duplicate():
 		expire_cloud_cells(grid, patch, patch.cells.duplicate())
+
+
+## context's clouds, and those of its pits.
+func _all_clouds(context: WorldContext) -> Array[CloudGrid]:
+	var out: Array[CloudGrid] = [_clouds_for(context)]
+	for space: int in _in_pits:
+		if Space.pit(space) and WorldManager.context_for(Space.pit(space)) == context:
+			out.append(_clouds_for(context, space))
+	return out
+
+
+## A pit has opened: what lay on the ground where its mouth is goes, but for
+## the level's own water. The room below, at the same place, keeps its own.
+func pit_opened(pit: Pit) -> void:
+	var grid: SurfaceGrid = _grid_for(WorldManager.context_for(pit))
+	var gone: Dictionary = {}  # SurfacePatch -> Array[SurfaceCell]
+	var reach := Vector3(1.0, 0.0, 1.0) * (Pit.RADIUS * 1.1 + SurfaceGrid.CELL)
+	var low: Vector2i = SurfaceGrid.key_of(pit.global_position - reach)
+	var high: Vector2i = SurfaceGrid.key_of(pit.global_position + reach)
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			var cell: SurfaceCell = grid.cell_at(Vector2i(x, z), pit.global_position.y)
+			if cell == null or cell.surface.fixed:
+				continue
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+				if pit.over_mouth(Vector3((x + corner.x) * SurfaceGrid.CELL, cell.y, (z + corner.y) * SurfaceGrid.CELL), SurfaceGrid.SAME_FLOOR):
+					if not gone.has(cell.patch):
+						gone[cell.patch] = [] as Array[SurfaceCell]
+					gone[cell.patch].append(cell)
+					break
+	for patch: SurfacePatch in gone:
+		expire_cells(grid, patch, gone[patch])
+
+
+## A pit is closing: its surfaces go, the clouds first, for the ground they
+## leave behind to go with the rest.
+func pit_closing(pit: Pit) -> void:
+	var there: Array = _in_pits.get(Space.of(pit), [])
+	if there.is_empty():
+		return
+	_expire_clouds(there[1])
+	_expire_ground(there[0])
 
 
 ## patch's visual lets go of cells it no longer holds: all of them thins
@@ -1638,7 +1907,9 @@ func _sync_barrier(patch: CloudPatch, parent: Node) -> void:
 			body.add_child(shape)
 		if breakable:
 			# Something to click and shoot (layer 1), as any prop is.
-			body.collision_layer |= 1
+			body.collision_layer |= Space.solid(patch.space)
+		if patch.space != Space.WORLD:
+			body.set_meta(Space.KEY, patch.space)
 		parent.add_child(body)
 		body.global_transform = Transform3D(Basis.IDENTITY, origin)
 		patch.barrier = body
@@ -1646,7 +1917,7 @@ func _sync_barrier(patch: CloudPatch, parent: Node) -> void:
 		region = region.merge(box) if changed else box
 		changed = true
 	if changed:
-		var root: Node = patch.context.world_root if patch.context and patch.context.world_root else parent
+		var root: Node = Space.pit(patch.space) if Space.pit(patch.space) else patch.context.world_root if patch.context and patch.context.world_root else parent
 		NavigationGrid.invalidate_region(root, region)
 	if patch.barrier:
 		_put_out(patch)
@@ -1686,7 +1957,7 @@ func _on_barrier_broken(patch: CloudPatch) -> void:
 	patch.barrier_hp_left = 0
 	if patch.cells.is_empty():
 		return
-	expire_cloud_cells(_clouds_for(patch.context), patch, patch.cells.duplicate())
+	expire_cloud_cells(_clouds_for(patch.context, patch.space), patch, patch.cells.duplicate())
 
 
 ## Moves every walker whose footprint is in patch's barrier (a wave freezing
@@ -1696,7 +1967,7 @@ func _on_barrier_broken(patch: CloudPatch) -> void:
 func _put_out(patch: CloudPatch) -> void:
 	var body: StaticBody3D = patch.barrier
 	for unit in UnitQuery.all_units(get_tree()):
-		if unit.is_flying() or (patch.context and not patch.context.contains(unit)):
+		if unit.is_flying() or Space.of(unit) != patch.space or (patch.context and not patch.context.contains(unit)):
 			continue
 		var feet: Vector3 = unit.global_position
 		var caught: bool = false
@@ -1761,7 +2032,7 @@ func _settle(patch: SurfacePatch, cells: Array[SurfaceCell]) -> void:
 	var radius: float = 0.0
 	for cell in cells:
 		radius = maxf(radius, cell.centre().distance_to(middle))
-	_land(patch.surface.leaves_behind, reached, patch.context, _parent_for(patch.context, null), middle, radius + SurfaceGrid.CELL)
+	_land(patch.surface.leaves_behind, reached, patch.context, _parent_in(patch.context, patch.space, null), middle, radius + SurfaceGrid.CELL)
 
 
 ## Takes cells off the grid and out of patch's film. Whoever stood on
@@ -1774,7 +2045,7 @@ func expire_cells(grid: SurfaceGrid, patch: SurfacePatch, cells: Array[SurfaceCe
 	if patch.cells.is_empty():
 		grid.patches.erase(patch)
 	var alive: bool = patch.visual != null and is_instance_valid(patch.visual)
-	var parent: Node = patch.visual.get_parent() if alive else WorldManager.spawn_parent()
+	var parent: Node = _parent_of(patch.visual, patch.space)
 	if patch.surface.expire_vfx:
 		patch.surface.expire_vfx.play(parent, at, at)
 	if patch.surface.expire_sfx:
@@ -1792,7 +2063,13 @@ func expire_cells(grid: SurfaceGrid, patch: SurfacePatch, cells: Array[SurfaceCe
 ## Runs every ground patch in context out at once, bar the level's own
 ## fixed water.
 func expire_all_ground(context: WorldContext) -> void:
-	var grid: SurfaceGrid = _grid_for(context)
+	_expire_ground(_grid_for(context))
+	for space: int in _in_pits:
+		if Space.pit(space) and WorldManager.context_for(Space.pit(space)) == context:
+			_expire_ground(_grid_for(context, space))
+
+
+func _expire_ground(grid: SurfaceGrid) -> void:
 	for patch in grid.patches.duplicate():
 		if patch.surface.fixed:
 			continue
@@ -1838,19 +2115,35 @@ func _statuses(surfaces: Array[Surface], unit: Unit) -> Array[StatusEffect]:
 	return found
 
 
-## The clouds of node's world: the grid blocks_sight reads, so a display
+## The clouds of node's world and space: the grid blocks_sight reads, so a display
 ## of what blocks sight (VisionCones) shows the same cubes.
 func clouds_of(node: Node) -> CloudGrid:
-	return _clouds_for(WorldManager.context_for(node))
+	return _clouds_for(WorldManager.context_for(node), Space.of(node))
 
 
-## context's own clouds; the detached ones for no world.
-func _clouds_for(context: WorldContext) -> CloudGrid:
+## context's own clouds, or those of a pit in it; the detached ones for no
+## world.
+func _clouds_for(context: WorldContext, space: int = Space.WORLD) -> CloudGrid:
+	if space != Space.WORLD:
+		return _pit_grids(space)[1]
 	return context.cloud_grid if context else _detached_clouds
 
 
-func _grid_for(context: WorldContext) -> SurfaceGrid:
+func _grid_for(context: WorldContext, space: int = Space.WORLD) -> SurfaceGrid:
+	if space != Space.WORLD:
+		return _pit_grids(space)[0]
 	return context.surface_grid if context else _detached_grid
+
+
+## A pit's own grids, forgotten with it.
+func _pit_grids(space: int) -> Array:
+	if not _in_pits.has(space):
+		var pit: Pit = Space.pit(space)
+		if pit == null:
+			return [SurfaceGrid.new(), CloudGrid.new()]
+		_in_pits[space] = [SurfaceGrid.new(), CloudGrid.new()]
+		pit.tree_exiting.connect(func() -> void: _in_pits.erase(space), CONNECT_ONE_SHOT)
+	return _in_pits[space]
 
 
 func _context_of(encounter: Encounter) -> WorldContext:

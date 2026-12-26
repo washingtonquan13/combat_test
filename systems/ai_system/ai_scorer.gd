@@ -65,11 +65,7 @@ extends RefCounted
 ## movement that's hard to review, and it isn't needed for any current
 ## content.
 ##
-## Known simplifications, not bugs: line of sight is ignored when
-## checking whether a standoff point would land a ranged ability in
-## range (an approximation of RangedEnemyTargeting's real LoS raycast —
-## good enough to rank candidates, not to guarantee the final shot
-## connects); this file's own BASELINE enumeration still covers only
+## Known simplifications, not bugs: this file's own BASELINE enumeration still covers only
 ## unit-targeted melee/ranged abilities, so ground/area-targeted ones
 ## (Fireball, Grease) reach the pool solely through AreaTargetBehavior,
 ## which supplies the candidate POINTS a blanket enumeration has no way
@@ -116,6 +112,8 @@ const FP_CONSERVE_PENALTY: float = 3.0
 ## does; exists so float noise never masquerades as a genuine score
 ## difference.
 const SCORE_EPSILON: float = 0.0001
+## Every layer in Space.LAYERS, and Space.NAV_LAYER.
+const PIT_LAYERS: int = 127 << 23
 
 ## score_position() memoized WITHIN a single best_plan() pass only —
 ## many candidates share a destination (every attack against the same
@@ -133,6 +131,9 @@ static var _position_cache: Dictionary = {}
 ## full find_path().
 static var _route_cache: Dictionary = {}
 
+## _way_to() memoized the same way.
+static var _way_cache: Dictionary = {}
+
 
 ## unit.plan_route(goal, budget) through this pass's route cache. The key
 ## is everything the answer reads: the unit and where it stands, the goal,
@@ -141,14 +142,82 @@ static var _route_cache: Dictionary = {}
 ## that moves anything never reuses a stale route.
 static func route(unit: Unit, goal: Vector3, budget: float = INF) -> Dictionary:
 	var key: Array = [unit.get_instance_id(), unit.global_position, goal, budget,
-		unit.is_flying(), unit.flight_target_altitude,
-		NavigationGrid.occupancy_version(unit.get_tree())]
+		unit.is_flying(), unit.flight_target_altitude, Space.of(unit),
+		NavigationGrid.occupancy_version(unit.get_tree(), unit)]
 	var cached: Variant = _route_cache.get(key)
 	if cached != null:
 		return cached
 	var planned: Dictionary = unit.plan_route(goal, budget)
 	_route_cache[key] = planned
 	return planned
+
+
+## Runs `what` with unit standing at position, in the space that point is in
+## for it (Space.of_point), then puts it back. The one way a question about
+## somewhere the unit is not yet gets asked here.
+static func _standing_at(unit: Unit, position: Vector3, what: Callable) -> Variant:
+	var space: int = Space.of_point(position, unit)
+	var previous_position: Vector3 = unit.global_position
+	unit.global_position = position
+	var answer: Variant = Space.as_if(unit, space, what)
+	unit.global_position = previous_position
+	return answer
+
+
+## Whether two units can have anything to do with each other: always in one
+## space, and across a pit's mouth when the one outside is on the ground the
+## mouth is in, or can walk up to it. One in the room under a pit is neither.
+static func can_meet(a: Unit, b: Unit) -> bool:
+	return Space.of(a) == Space.of(b) or (_gets_to_mouth(a, Space.pit(Space.of(b))) and _gets_to_mouth(b, Space.pit(Space.of(a))))
+
+
+static func _gets_to_mouth(unit: Unit, hole: Pit) -> bool:
+	if hole == null:
+		return true
+	var own: Pit = Space.pit(Space.of(unit))
+	if (own if own else unit).global_position.y > hole.global_position.y - 1.0:
+		return true
+	if own:
+		return false
+	var rim: Vector3 = _ring(hole, unit, false)[0]
+	var path: PackedVector3Array = route(unit, rim).path
+	return path.size() >= 2 and path[path.size() - 1].distance_to(rim) < 1.0
+
+
+## Everyone unit could fight: hostile, noticed, and not under or over it with
+## no way between (can_meet).
+static func hostiles(unit: Unit) -> Array[Unit]:
+	var found: Array[Unit] = []
+	for other in UnitQuery.living_units_near(unit):
+		if unit.can_target_hostile(other) and can_meet(unit, other):
+			found.append(other)
+	return found
+
+
+## UnitQuery.nearest_hostile, among hostiles().
+static func nearest_hostile(unit: Unit) -> Unit:
+	var nearest: Unit = UnitQuery.nearest_hostile(unit.get_tree(), unit)
+	if nearest == null or can_meet(unit, nearest):
+		return nearest
+	nearest = null
+	for other in hostiles(unit):
+		if nearest == null or (nearest.is_downed() and not other.is_downed()) \
+				or (nearest.is_downed() == other.is_downed() and unit.distance_to(other) < unit.distance_to(nearest)):
+			nearest = other
+	return nearest
+
+
+## Eight places at a pit's edge for unit to stand, nearest first: on its floor
+## by the wall, or on the ground round the mouth.
+static func _ring(hole: Pit, unit: Unit, inside: bool) -> Array[Vector3]:
+	var out: float = Pit.RADIUS + (-1.0 if inside else 1.0) * (unit.radius + 0.35)
+	var spots: Array[Vector3] = []
+	for i in 8:
+		var a: float = TAU * i / 8
+		spots.append(hole.global_position + Vector3(cos(a) * out, -hole.depth if inside else 0.0, sin(a) * out))
+	spots.sort_custom(func(p: Vector3, q: Vector3) -> bool:
+		return p.distance_squared_to(unit.global_position) < q.distance_squared_to(unit.global_position))
+	return spots
 
 
 ## The single best AiPlan for unit to act on right now, or null if it has
@@ -164,9 +233,9 @@ static func best_plan(unit: Unit) -> AiPlan:
 
 	_position_cache.clear()
 	_route_cache.clear()
+	_way_cache.clear()
 
-	var tree: SceneTree = unit.get_tree()
-	var candidates: Array[AiPlan] = _enumerate_baseline_candidates(unit, tree)
+	var candidates: Array[AiPlan] = _enumerate_baseline_candidates(unit)
 	for behavior in unit.ai_behaviors:
 		# BEHAVIOR_SOURCE_PRIORITY stamped here, not by each behavior,
 		# so a behavior never has to remember to — a behavior expressing
@@ -187,7 +256,7 @@ static func best_plan(unit: Unit) -> AiPlan:
 			feasible.append(plan)
 
 	if feasible.is_empty():
-		return _fallback_plan(unit, tree)
+		return _fallback_plan(unit)
 
 	var best: AiPlan = feasible[0]
 	for plan in feasible:
@@ -212,9 +281,9 @@ const BEHAVIOR_SOURCE_PRIORITY: int = 10
 static func describe_candidates(unit: Unit) -> String:
 	_position_cache.clear()
 	_route_cache.clear()
+	_way_cache.clear()
 
-	var tree: SceneTree = unit.get_tree()
-	var candidates: Array[AiPlan] = _enumerate_baseline_candidates(unit, tree)
+	var candidates: Array[AiPlan] = _enumerate_baseline_candidates(unit)
 	for behavior in unit.ai_behaviors:
 		var proposed: Array[AiPlan] = behavior.propose(unit)
 		for plan in proposed:
@@ -262,7 +331,7 @@ static func _is_better(a: AiPlan, b: AiPlan) -> bool:
 ## scored pipeline" specifically so it can never silently drift from the
 ## literal old behavior as the scored path evolves.
 static func _feral_plan(unit: Unit) -> AiPlan:
-	var target: Unit = UnitQuery.nearest_hostile(unit.get_tree(), unit)
+	var target: Unit = nearest_hostile(unit)
 	if not target:
 		return null
 	var ability: Ability = unit.default_ability()
@@ -280,18 +349,15 @@ static func _feral_plan(unit: Unit) -> AiPlan:
 ## unit that should use it is an authored AiBehavior's job (see
 ## HealWoundedAllyBehavior), not something this blanket enumeration
 ## should guess at.
-static func _enumerate_baseline_candidates(unit: Unit, tree: SceneTree) -> Array[AiPlan]:
+static func _enumerate_baseline_candidates(unit: Unit, _tree: SceneTree = null) -> Array[AiPlan]:
 	var candidates: Array[AiPlan] = []
 
-	var hostiles: Array[Unit] = []
-	for other in UnitQuery.living_units_near(unit):
-		if unit.can_target_hostile(other):
-			hostiles.append(other)
-	if hostiles.is_empty():
+	var targets: Array[Unit] = hostiles(unit)
+	if targets.is_empty():
 		return candidates
 
 	for ability in _damaging_abilities(unit):
-		for target in hostiles:
+		for target in targets:
 			candidates.append(AiPlan.new(ability, target))
 
 	return candidates
@@ -346,11 +412,10 @@ static func threat_output(unit: Unit, position = null) -> float:
 ## threat_output regardless of being Downed: what this unit would do once
 ## back on its feet. The stake in finishing a Downed unit off.
 static func latent_threat_output(unit: Unit, position = null) -> float:
-	var previous_position: Vector3 = unit.global_position
 	if position != null:
-		unit.global_position = position
+		return _standing_at(unit, position, latent_threat_output.bind(unit))
 
-	var representative: Unit = UnitQuery.nearest_hostile(unit.get_tree(), unit)
+	var representative: Unit = nearest_hostile(unit)
 	var best: float = 0.0
 	for ability in _damaging_abilities(unit):
 		var total_damage: float = 0.0
@@ -360,9 +425,6 @@ static func latent_threat_output(unit: Unit, position = null) -> float:
 		if ability.requires_to_hit and representative:
 			chance = _chance_to_hit(unit, representative, ability)
 		best = max(best, total_damage * chance)
-
-	if position != null:
-		unit.global_position = previous_position
 	return best
 
 
@@ -610,10 +672,15 @@ static func _resolve_reach_at_current_altitude(unit: Unit, plan: AiPlan) -> bool
 		plan.has_destination = false
 
 	if plan.has_destination:
+		_put_on_ground(unit, plan)
 		if unit.global_position.distance_to(plan.destination) <= unit.arrival_tolerance:
 			return true
 		var moving_plan: Dictionary = AiScorer.route(unit, plan.destination, budget)
-		return moving_plan.path.size() >= 2
+		if moving_plan.path.size() < 2:
+			return false
+		# An attack from a place the target can't be seen from is none.
+		return plan.pure_reposition or not plan.target is Unit or not plan.ability.targeting \
+			or not _is_blocked_at(moving_plan.path[moving_plan.path.size() - 1], unit, plan.target, plan.ability)
 
 	if not plan.ability:
 		return false
@@ -640,24 +707,91 @@ static func _resolve_reach_at_current_altitude(unit: Unit, plan: AiPlan) -> bool
 		if point_route.path.size() < 2:
 			return false
 		var landed: Vector3 = point_route.path[point_route.path.size() - 1]
-		if landed.distance_to(point) > approach + 0.05:
+		if landed.distance_to(point) > approach + 0.05 or _is_blocked_at(landed, unit, point, plan.ability):
 			return false
 		plan.destination = point_goal
 		plan.has_destination = true
 		return true
 
-	var goal: Vector3 = AiScorer.standoff_goal(unit, plan.target, plan.ability)
-	var planned: Dictionary = AiScorer.route(unit, goal, budget)
-	if planned.path.size() < 2:
+	var stand: Variant = _stand_to_act(unit, plan.target, plan.ability, budget)
+	if stand == null:
 		return false
-
-	var arrival: Vector3 = planned.path[planned.path.size() - 1]
-	if not _would_be_in_range(arrival, unit, plan.target, plan.ability):
-		return false
-
-	plan.destination = goal
+	plan.destination = stand
 	plan.has_destination = true
 	return true
+
+
+## Where unit can walk to within budget and use ability on target from, or
+## null: straight up to it (standoff_goal), else the first place on the way
+## round to it, else, across a pit's mouth, beside the target or at the edge.
+static func _stand_to_act(unit: Unit, target: Unit, ability: Ability, budget: float) -> Variant:
+	var goal: Vector3 = AiScorer.standoff_goal(unit, target, ability)
+	if _acts_at_end(unit, goal, target, ability, budget):
+		return goal
+	var approach: float = ability.targeting.approach_range() if ability.targeting else 0.0
+	var flat: Vector3 = target.global_position - unit.global_position
+	flat.y = 0.0
+	if unit.is_flying() or flat.length() - unit.radius - target.radius - approach > budget \
+			or Space.of_point(target.global_position, unit) != Space.of(target):
+		return null
+
+	if Space.of(unit) == Space.of(target):
+		if LineOfSight.has_clear_shot(unit, target):
+			return null # only too far, or no way there
+		var planned: Dictionary = AiScorer.route(unit, target.global_position, budget)
+		for i in range(1, planned.path.size()):
+			if i >= planned.get("climb_first", INF) and i < planned.climb_last:
+				continue
+			if _acts_from(planned.path[i], unit, target, ability):
+				return planned.path[i]
+		return null
+
+	var spots: Array[Vector3] = []
+	var into: Pit = Space.pit(Space.of(target))
+	var standoff: float = goal.distance_to(target.global_position)
+	if standoff > Pit.RADIUS * 2.0:
+		spots = _ring(into, unit, false) if into else _ring(Space.pit(Space.of(unit)), unit, true)
+	else:
+		for i in 8:
+			spots.append(target.global_position + Vector3(cos(TAU * i / 8), 0.0, sin(TAU * i / 8)) * standoff)
+		spots.sort_custom(func(p: Vector3, q: Vector3) -> bool:
+			return p.distance_squared_to(unit.global_position) < q.distance_squared_to(unit.global_position))
+	for spot in spots:
+		# Asked of the place first: a route costs far more than a look.
+		if _acts_from(spot, unit, target, ability) and _acts_at_end(unit, spot, target, ability, budget):
+			return spot
+	return null
+
+
+static func _acts_at_end(unit: Unit, goal: Vector3, target: Unit, ability: Ability, budget: float) -> bool:
+	var path: PackedVector3Array = AiScorer.route(unit, goal, budget).path
+	return path.size() >= 2 and _acts_from(path[path.size() - 1], unit, target, ability)
+
+
+## Whether ability would get to target from a place unit is not at yet.
+static func _acts_from(position: Vector3, unit: Unit, target: Unit, ability: Ability) -> bool:
+	return _would_be_in_range(position, unit, target, ability) and not _is_blocked_at(position, unit, target, ability)
+
+
+## Whether something solid would be between unit at position and target (a
+## Unit or a point).
+static func _is_blocked_at(position: Vector3, unit: Unit, target, ability: Ability) -> bool:
+	return ability.targeting != null and _standing_at(unit, position, ability.targeting.check.bind(unit, target)) == AbilityTargeting.Reach.BLOCKED
+
+
+## A place worked out from where the unit or its target stands down in a pit
+## (away from it, some metres from it) is on the ground above once it is
+## past the pit's wall, not at the depth of the pit's floor.
+static func _put_on_ground(unit: Unit, plan: AiPlan) -> void:
+	if unit.is_flying():
+		return
+	var hole: Pit = Space.pit(Space.of(unit))
+	if hole == null and plan.target is Unit:
+		hole = Space.pit(Space.of(plan.target))
+	if hole == null or plan.destination.y > hole.global_position.y - 1.0 or Space.of_point(plan.destination, unit) != Space.WORLD:
+		return
+	var from := Vector3(plan.destination.x, hole.global_position.y + 2.0, plan.destination.z)
+	plan.destination.y = _ground_y_at(unit, from)
 
 
 ## Approximates ability.is_in_range() from a HYPOTHETICAL position unit
@@ -665,9 +799,8 @@ static func _resolve_reach_at_current_altitude(unit: Unit, plan: AiPlan) -> bool
 ## unit's true current global_position, which is no use for asking "if
 ## I finish this planned route, will I actually be close enough." Edge-
 ## to-edge, matching every real targeting subclass's own convention
-## (Unit.edge_distance_to); ignores RangedEnemyTargeting's line-of-sight
-## raycast entirely — see this file's header for why that's an accepted
-## approximation here.
+## (Unit.edge_distance_to). Whether anything is in the way is
+## _is_blocked_at's question.
 static func _would_be_in_range(position: Vector3, unit: Unit, target: Unit, ability: Ability) -> bool:
 	var approach: float = ability.targeting.approach_range() if ability.targeting else 0.0
 	# Where unit already stands its whole body counts, as it does for the
@@ -767,10 +900,9 @@ static func _action_value(unit: Unit, plan: AiPlan, expected_heal: float, locati
 		# still and shooting from here. Position scoring
 		# (_apply_positional_value) deliberately covers only safety, so
 		# offense-from-position has to be priced here or nowhere.
-		var previous_position: Vector3 = unit.global_position
-		unit.global_position = _plan_end_position(unit, plan)
-		var chance: float = _chance_to_hit(unit, plan.target, plan.ability) if plan.ability.requires_to_hit else 1.0
-		unit.global_position = previous_position
+		var chance: float = 1.0
+		if plan.ability.requires_to_hit:
+			chance = _standing_at(unit, _plan_end_position(unit, plan), _chance_to_hit.bind(unit, plan.target, plan.ability))
 
 		var hit_value: float = expected_damage * chance
 		if tier >= 2 and plan.target.is_downed():
@@ -836,8 +968,8 @@ static func _downed_hit_value(target: Unit, hit_value: float, chance: float) -> 
 ## candidate would have used) so CombatAI never mistakes this for an
 ## actionable ability — see that file's is_in_range branch, which this
 ## plan's has_destination deliberately routes around.
-static func _fallback_plan(unit: Unit, tree: SceneTree) -> AiPlan:
-	var target: Unit = UnitQuery.nearest_hostile(tree, unit)
+static func _fallback_plan(unit: Unit) -> AiPlan:
+	var target: Unit = nearest_hostile(unit)
 	if not target:
 		return null
 	var ability: Ability = unit.default_ability()
@@ -845,7 +977,10 @@ static func _fallback_plan(unit: Unit, tree: SceneTree) -> AiPlan:
 		return null
 
 	var plan := AiPlan.new(ability, target)
-	plan.with_destination(AiScorer.standoff_goal(unit, target, ability))
+	var stand: Variant = _stand_to_act(unit, target, ability, INF)
+	if stand == null and Space.of_point(target.global_position, unit) != Space.of(target):
+		stand = _ring(Space.pit(Space.of(target)), unit, false)[0] # up to the mouth first
+	plan.with_destination(stand if stand != null else AiScorer.standoff_goal(unit, target, ability))
 	return plan
 
 
@@ -859,28 +994,18 @@ static func _fallback_plan(unit: Unit, tree: SceneTree) -> AiPlan:
 ## position, and only counts it if the hostile could plausibly reach
 ## position this turn.
 ##
-## Two deliberate approximations, same spirit as this file's other
-## documented shortcuts:
-## - Reach is a straight-line distance check (hostile's move_remaining +
-##   the ability's approach_range vs edge distance to position), not a
-##   real NavigationGrid.find_path — an A* search per hostile per ability
-##   per candidate position is real cost for a number that only needs to
-##   RANK candidates, not guarantee anything.
-## - _chance_to_hit is evaluated with unit hypothetically AT position,
-##   which needs the same temporary-adopt-and-restore _resolve_reach
-##   already uses for flight_altitude: unit's real global_position is
-##   swapped in, queried, and swapped back, so scoring one candidate can
-##   never leak a hypothetical position into another candidate scored in
-##   the same pass.
+## How far a hostile must walk first is _walk_to_reach's answer. _chance_to_hit
+## is evaluated with unit hypothetically AT position (_standing_at), so
+## scoring one candidate can never leak a hypothetical position into another
+## candidate scored in the same pass.
 static func incoming_threat(unit: Unit, position: Vector3) -> float:
-	var previous_position: Vector3 = unit.global_position
-	unit.global_position = position
+	return _standing_at(unit, position, _threat_this_turn.bind(unit, _ways_to(unit, position)))
 
+
+static func _threat_this_turn(unit: Unit, ways: Dictionary) -> float:
 	var threat: float = 0.0
-	for hostile in UnitQuery.living_units_near(unit):
-		# A Downed hostile can't attack anyone.
-		if not unit.can_target_hostile(hostile) or hostile.is_downed():
-			continue
+	for hostile: Unit in ways:
+		var way: Dictionary = ways[hostile]
 
 		var best_hit_value: float = 0.0
 		for ability in _damaging_abilities(hostile):
@@ -888,9 +1013,7 @@ static func incoming_threat(unit: Unit, position: Vector3) -> float:
 			for effect in ability.effects:
 				total_damage += effect.expected_damage(hostile, unit)
 
-			var reach: float = hostile.move_remaining + ability.targeting.approach_range()
-			var edge_distance: float = hostile.global_position.distance_to(position) - hostile.radius - unit.radius
-			if edge_distance > reach:
+			if _walk_to_reach(way, ability) > hostile.move_remaining:
 				continue
 
 			var chance: float = _chance_to_hit(hostile, unit, ability) if ability.requires_to_hit else 1.0
@@ -898,7 +1021,6 @@ static func incoming_threat(unit: Unit, position: Vector3) -> float:
 
 		threat += best_hit_value
 
-	unit.global_position = previous_position
 	return threat
 
 
@@ -918,23 +1040,20 @@ static func incoming_threat(unit: Unit, position: Vector3) -> float:
 ## contributes nothing, forever. That distinction is what makes altitude
 ## categorically different from distance instead of just more of it.
 ##
-## Same two documented approximations as incoming_threat (straight-line
-## reach rather than a real NavigationGrid.find_path, and _chance_to_hit
-## evaluated with unit hypothetically adopted at position), for the same
-## reason: this ranks candidates, it doesn't guarantee anything.
+## Reach is _walk_to_reach's, as in incoming_threat.
 static func sustained_incoming_threat(unit: Unit, position: Vector3) -> float:
-	var previous_position: Vector3 = unit.global_position
-	unit.global_position = position
+	return _standing_at(unit, position, _threat_over_horizon.bind(unit, position, _ways_to(unit, position)))
 
+
+static func _threat_over_horizon(unit: Unit, position: Vector3, ways: Dictionary) -> float:
 	var threat: float = 0.0
-	for hostile in UnitQuery.living_units_near(unit):
-		# A Downed hostile can't attack anyone.
-		if not unit.can_target_hostile(hostile) or hostile.is_downed():
-			continue
+	for hostile: Unit in ways:
+		var way: Dictionary = ways[hostile]
 
 		var best_hit_value: float = 0.0
 		for ability in _damaging_abilities(hostile):
-			if not _can_ever_reach(hostile, position, ability):
+			var walk: float = _walk_to_reach(way, ability)
+			if walk == INF or (not way.routed and not _can_ever_reach(hostile, position, ability)):
 				continue
 
 			var total_damage: float = 0.0
@@ -948,9 +1067,7 @@ static func sustained_incoming_threat(unit: Unit, position: Vector3) -> float:
 			# already in range still counts (it attacks from where it
 			# stands) instead of dividing by zero.
 			var move_per_turn: float = maxf(hostile.move_per_turn(), 1.0)
-			var approach: float = ability.targeting.approach_range()
-			var edge_distance: float = hostile.global_position.distance_to(position) - hostile.radius - unit.radius
-			var turns_to_reach: float = ceilf(maxf(0.0, edge_distance - approach) / move_per_turn)
+			var turns_to_reach: float = ceilf(walk / move_per_turn)
 			var turns_attacking: float = maxf(0.0, KILL_HORIZON_TURNS - turns_to_reach)
 			if turns_attacking <= 0.0:
 				# Reachable, just not soon — everything that CAN'T reach
@@ -967,8 +1084,73 @@ static func sustained_incoming_threat(unit: Unit, position: Vector3) -> float:
 
 		threat += best_hit_value
 
-	unit.global_position = previous_position
 	return threat
+
+
+## _way_to for every hostile on its feet: a Downed one can't attack anyone.
+static func _ways_to(unit: Unit, position: Vector3) -> Dictionary:
+	var ways: Dictionary = {}
+	for hostile in hostiles(unit):
+		if not hostile.is_downed():
+			ways[hostile] = _way_to(hostile, unit, position)
+	return ways
+
+
+## How hostile gets at unit standing at position. With nothing solid between
+## them in one space the way is the straight line, as it is up to a flier;
+## round a wall, or into or out of a pit, it is the route the hostile would
+## walk. {gap: straight-line metres between their edges, clear: nothing
+## between them, routed: whether the walk is `spots`: [metres walked, gap
+## left, clear] along that route}.
+static func _way_to(hostile: Unit, unit: Unit, position: Vector3) -> Dictionary:
+	var key: Array = [hostile.get_instance_id(), hostile.global_position, Space.of(hostile),
+		unit.get_instance_id(), position, unit.is_flying()]
+	if _way_cache.has(key):
+		return _way_cache[key]
+	var space: int = Space.of_point(position, unit)
+	var edges: float = hostile.radius + unit.radius
+	var skip: Array[RID] = []
+	for other in UnitQuery.all_units_near(unit):
+		skip.append(other.get_rid())
+	var sees := func(from: Vector3, from_space: int) -> bool:
+		return Space.ray(unit.get_world_3d(), from + Vector3.UP * hostile.height * 0.75, from_space,
+			position + Vector3.UP * unit.height * 0.75, space, 1, skip).is_empty()
+	var way := {
+		"gap": hostile.global_position.distance_to(position) - edges,
+		"clear": sees.call(hostile.global_position, Space.of(hostile)),
+		"spots": [],
+	}
+	way.routed = not (hostile.is_flying() or unit.is_flying()) and not (way.clear and space == Space.of(hostile))
+	if way.routed and Space.of_point(position, hostile) == space:
+		var planned: Dictionary = hostile.plan_route(position, INF, [unit])
+		var last: float = 0.0
+		for i in range(1, planned.path.size()):
+			if i >= planned.get("climb_first", INF) and i < planned.climb_last:
+				continue # nobody fights from the rungs
+			var at: Vector3 = planned.path[i]
+			var gap: float = at.distance_to(position) - edges
+			var ends: bool = i == planned.path.size() - 1
+			if ends and gap < 1.0:
+				gap = 0.0 # as near as the grid lets it stand
+			if ends or planned.cumulative_cost[i] - last >= 1.0:
+				last = planned.cumulative_cost[i]
+				way.spots.append([last, gap, sees.call(at, Space.of_point(at, hostile))])
+	_way_cache[key] = way
+	return way
+
+
+## Metres a hostile walks before ability gets to the position its _way_to is
+## for; INF when it never does.
+static func _walk_to_reach(way: Dictionary, ability: Ability) -> float:
+	var approach: float = ability.targeting.approach_range()
+	if way.clear and way.gap <= approach:
+		return 0.0
+	if not way.routed:
+		return maxf(0.0, way.gap - approach)
+	for spot: Array in way.spots:
+		if spot[2] and spot[1] <= approach:
+			return spot[0]
+	return INF
 
 
 ## Whether hostile could EVER bring ability to bear on position, as
@@ -1160,6 +1342,9 @@ static func _ground_y_at(unit: Unit, position: Vector3) -> float:
 	var space_state := unit.get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(position, position + Vector3.DOWN * 200.0)
 	query.exclude = exclude
+	# Its own space's floor: the pits' layers mean nothing outside them.
+	var space: int = Space.of_point(position, unit)
+	query.collision_mask = Space.solid(space) if space != Space.WORLD else 0xFFFFFFFF & ~PIT_LAYERS
 	var result: Dictionary = space_state.intersect_ray(query)
 	if result.is_empty():
 		return position.y
@@ -1201,6 +1386,8 @@ static func _chance_to_hit(unit: Unit, target, ability: Ability) -> float:
 ## error the first time this lived on CombatAI instead.
 static func standoff_goal(unit: Unit, target: Unit, ability: Ability) -> Vector3:
 	var to_target: Vector3 = target.global_position - unit.global_position
+	if Space.of(unit) != Space.of(target) and not unit.is_flying():
+		to_target.y = 0.0 # beside the target on its own ground, not on the slant through the wall
 	var distance: float = to_target.length()
 	if distance <= 0.001:
 		return unit.global_position

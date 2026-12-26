@@ -57,6 +57,9 @@ var collision_mask: int = 1
 ## Where a drop would land, or null while the cursor is on nothing.
 var point = null
 var valid: bool = false
+## The space (Space) that spot is in.
+var at_space: int = Space.WORLD
+var _flight_space: int = Space.WORLD
 
 ## The world axes the wheel turns it about, in the order next_axis()
 ## steps through them. The first is the vertical.
@@ -123,15 +126,17 @@ func _ready() -> void:
 	visible = false
 
 
-## This frame's surface point under the cursor (Cursor.ground).
-func follow(ground) -> void:
+## This frame's surface point under the cursor (Cursor.ground) and the space
+## it is in (Cursor.space).
+func follow(ground, in_space: int = Space.WORLD) -> void:
 	point = ground
+	at_space = in_space
 	if point == null or not is_instance_valid(prop):
 		visible = false
 		valid = false
 		return
 	global_transform = prop.resting_transform(point, turned_basis())
-	valid = mover != null and prop.in_reach(mover, point) and fits(point)
+	valid = mover != null and prop.in_reach(mover, point) and fits(point) and _gets_there()
 	# Outlined on the screen (UnitOutline, ScreenOutlines) with the solid
 	# pass: the see-through ghost writes no depth for the body pass to match.
 	for ghost in _ghosts:
@@ -141,12 +146,28 @@ func follow(ground) -> void:
 	visible = true
 
 
+## Into or out of a pit only by the mouth: the flight has to pass it.
+func _gets_there() -> bool:
+	if Space.of(prop) == at_space:
+		return true
+	var middle: Vector3 = prop.global_basis * _local_middle()
+	var at: Vector3 = prop.global_position + middle
+	_flight_space = Space.of(prop)
+	for i in ARC_SEGMENTS:
+		var next: Vector3 = MovableProp.arc_point(prop.global_position, global_position, float(i + 1) / ARC_SEGMENTS) + middle
+		if _blocked_at(at, next) != null:
+			return false
+		at = next
+	return _flight_space == at_space
+
+
 ## The flight path, through the prop's middle rather than its origin.
 func _draw_arc() -> void:
 	var from: Vector3 = prop.global_position
 	var to: Vector3 = global_position
 	var middle: Vector3 = prop.global_basis * _local_middle()
 	var points := PackedVector3Array()
+	_flight_space = Space.of(prop)
 	for i in range(ARC_SEGMENTS + 1):
 		var next: Vector3 = MovableProp.arc_point(from, to, float(i) / ARC_SEGMENTS) + middle
 		if i > 0:
@@ -159,16 +180,17 @@ func _draw_arc() -> void:
 
 
 ## Where the straight piece a..b of the flight first meets something
-## solid other than the prop and its mover, or null when it is clear.
+## solid other than the prop and its mover, or null when it is clear. The
+## space the flight is in by then is kept for the next piece.
 func _blocked_at(a: Vector3, b: Vector3):
-	var query := PhysicsRayQueryParameters3D.create(a, b, collision_mask)
 	var exclude: Array[RID] = []
 	if prop is CollisionObject3D:
 		exclude.append((prop as CollisionObject3D).get_rid())
 	if is_instance_valid(mover):
 		exclude.append(mover.get_rid())
-	query.exclude = exclude
-	var hit: Dictionary = prop.get_world_3d().direct_space_state.intersect_ray(query)
+	var world: World3D = prop.get_world_3d()
+	var hit: Dictionary = Space.pick(world, a, b, collision_mask, exclude, false, _flight_space)
+	_flight_space = Space.through(world, a, b, _flight_space)[-1][2]
 	return hit.position if not hit.is_empty() else null
 
 
@@ -188,7 +210,7 @@ func fits(at: Vector3) -> bool:
 		var query := PhysicsShapeQueryParameters3D.new()
 		query.shape = cs.shape
 		query.transform = resting * cs.transform
-		query.collision_mask = collision_mask
+		query.collision_mask = Space.mask_in(at_space, collision_mask)
 		query.exclude = [(prop as CollisionObject3D).get_rid()] if prop is CollisionObject3D else []
 		if not space.intersect_shape(query, 1).is_empty():
 			return false

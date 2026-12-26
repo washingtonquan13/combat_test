@@ -216,12 +216,20 @@ func _physics_process(_delta: float) -> void:
 		_normal_want[i] = hit.normal
 
 
+## The unit this body is worn by, whose space its ground is in.
+func _unit() -> Unit:
+	var node: Node = get_parent()
+	while node != null and not node is Unit:
+		node = node.get_parent()
+	return node
+
+
 ## The first ground (not a unit) between `from` and `to`.
 func _ground_ray(from: Vector3, to: Vector3) -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from, to, GROUND_MASK)
+	var query := PhysicsRayQueryParameters3D.create(from, to, Space.mask_in(Space.of(_unit()), GROUND_MASK))
 	var exclude: Array[RID] = []
 	for _try in 4:
 		query.exclude = exclude

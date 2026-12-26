@@ -97,8 +97,17 @@ func _land(target: Unit, point: Vector3) -> Vector3:
 	if target.is_flying():
 		return Vector3(point.x, to.y, point.z)
 	var tree: SceneTree = target.get_tree()
-	point.y = NavigationGrid.ground_height_at(tree, point, target)
 	var clearance: float = target.radius + target.avoidance_margin
+	# Off the edge of a pit it comes down on the pit's floor.
+	var hole := Space.pit(Space.of_point(point + Vector3.DOWN * 0.5, target))
+	if hole == null:
+		hole = Space.pit(Space.of(target)) # in one already, its wall stops it
+	if hole != null:
+		point = hole.keep_in(Vector3(point.x, hole.global_position.y - hole.depth, point.z))
+		var down: Dictionary = Space.as_if(target, hole.get_instance_id(),
+				NavigationGrid.nearest_valid_point.bind(tree, point, clearance, false, target))
+		return down.point if down.found else to
+	point.y = NavigationGrid.ground_height_at(tree, point, target)
 	var snap: Dictionary = NavigationGrid.nearest_valid_point(tree, point, clearance, false, target)
 	return snap.point if snap.found else to
 

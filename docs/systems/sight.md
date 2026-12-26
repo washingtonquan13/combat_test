@@ -68,6 +68,7 @@ It is NOT responsible for:
 - The state is 8 bits a channel, so the fade step is at least 2/255 a frame; above ~250 fps the fade gets shorter than `FADE`.
 - At most 8 members are considered (`MAX_MEMBERS`).
 - Units and the floor answer to different rules (LineOfSight vs the grid); they agree for walls and doors at eye height and can differ at low cover.
+- **Pits (pits.md):** a member in a pit counts at its mouth, on the floor the mouth is in, and lights only the mouth. Units in and out of a pit see each other through the mouth, by `LineOfSight.can_see`. The bake leaves out pits' walls, and a `sight_blocks` prop that is in a pit hides nothing outside. An NPC in a pit has no sneak cone.
 
 ## Sneak cones (vision_cones.gd)
 BG3's "Show Sneak Cones": while the player holds `show_sneak_cones` (Z; BG3 uses Shift, but Shift is Add to selection here; rebindable under Party in settings), or while a selected unit in this world sneaks (BG3 shows them then too, `_selected_sneaking`), the floor where a nearby NPC would see a body turns red, all NPCs merged into one contiguous area, cut by real geometry and by sight-blocking clouds. The node is `Indicators/VisionCones` in MainRoot, so it rides into whichever world is on screen.

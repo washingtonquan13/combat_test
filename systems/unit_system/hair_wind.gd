@@ -69,7 +69,10 @@ func _physics_process(delta: float) -> void:
 		if _ask <= 0.0:
 			_ask = FIRE_EVERY
 			var feet := body.global_position
-			_fire = Wind.fire_at(WorldManager.context_for(body), feet, head.y - feet.y)
+			var wearer: Node = body
+			while wearer and not wearer is Unit:
+				wearer = wearer.get_parent()
+			_fire = Wind.fire_at(WorldManager.context_for(body), feet, head.y - feet.y, wearer as Unit)
 		_fire_felt = _fire_felt.move_toward(_fire, delta * 14.0)
 		wind = Wind.at(body.get_world_3d(), head) + _fire_felt
 	feel(delta)

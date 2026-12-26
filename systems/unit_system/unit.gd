@@ -1791,6 +1791,11 @@ func land(controlled: bool = false) -> void:
 	_movement.land(controlled)
 
 
+## Whether it is in the air on a tween: a jump, a fall, a shove, a lift.
+func is_carried() -> bool:
+	return _movement.is_carried()
+
+
 func carry_tween() -> Tween:
 	return _movement.carry_tween()
 
@@ -2639,8 +2644,9 @@ func add_skill(skill_instance: SkillInstance) -> void:
 	_skills.add_skill(skill_instance)
 
 
+## By way of the mouth, when one of them is down a pit (Space.distance).
 func distance_to(other: Unit) -> float:
-	return global_position.distance_to(other.global_position)
+	return Space.distance(self, other)
 
 
 ## How far other's body is from this unit's (UnitBody.gap_to): every

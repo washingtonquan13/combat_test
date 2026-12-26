@@ -328,7 +328,7 @@ func _settle_feet() -> void:
 func _ground_y(local: Vector3, fallback: float) -> float:
 	var space := get_world_3d().direct_space_state
 	var from: Vector3 = to_global(local + Vector3.UP * 0.5)
-	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.0, 1)
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.0, Space.solid(Space.of(get_parent())))
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
 		return fallback

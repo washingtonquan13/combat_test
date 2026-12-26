@@ -55,6 +55,8 @@ extends Node3D
 ## The climb also costs at least this share of the climber's own Move for a
 ## turn, so a slow unit can always make it (a Pit's way out).
 @export var turn_share: float = 0.0
+## The space its foot is in (Space); its top is in the ordinary world.
+var base_space: int = 0
 
 ## How much faster than the takes' own pace a ladder is climbed. The
 ## Mixamo takes climb as a careful person does (~0.64 m/s on the rungs,
@@ -397,10 +399,14 @@ static var _cache_route: Dictionary = {}
 ## asks every frame and the mouse sitting still is the common case.
 static func find_route(unit: Unit, destination: Vector3, ignore: Array = []) -> Dictionary:
 	var candidates: Array = []
+	var goal := Space.of_point(destination, unit)
 	for end in _climbable_ends(unit):
+		if goal != (Space.WORLD if end[3] else (end[0] as Ladder).base_space):
+			continue
 		var near: Vector3 = end[1]
 		var far: Vector3 = end[2]
-		if absf(destination.y - far.y) >= absf(destination.y - near.y):
+		# Out of a pit or into it is told by the space, whatever the heights.
+		if (end[0] as Ladder).base_space == Space.WORLD and absf(destination.y - far.y) >= absf(destination.y - near.y):
 			continue
 		candidates.append(end)
 	if candidates.is_empty():
@@ -413,8 +419,9 @@ static func find_route(unit: Unit, destination: Vector3, ignore: Array = []) -> 
 		NavigationGrid.world_to_cell(destination, unit),
 		NavigationGrid.occupancy_version(tree, unit),
 		ignore.hash(),
+		Space.of(unit), goal,
 	]
-	if key == _cache_key:
+	if key == _cache_key and (_cache_route.is_empty() or in_use(_cache_route.ladder)):
 		return _cache_route
 	var route: Dictionary = _best_route(unit, destination, ignore, candidates)
 	_cache_key = key
@@ -428,6 +435,11 @@ static func find_route(unit: Unit, destination: Vector3, ignore: Array = []) -> 
 ## filter, and the AI's question of what heights a grounded unit can ever
 ## get to (see AiScorer._can_ever_reach) — one copy, so the AI never
 ## counts a climb the move wouldn't consider.
+## Whether a ladder can be climbed: there, and not one of a closing Pit's.
+static func in_use(ladder: Variant) -> bool:
+	return is_instance_valid(ladder) and (ladder as Ladder).is_in_group("ladders")
+
+
 static func _climbable_ends(unit: Unit) -> Array:
 	var ends: Array = []
 	# "ladders" is one global group with no world in it, and every area is
@@ -444,7 +456,9 @@ static func _climbable_ends(unit: Unit) -> Array:
 		for going_up in [true, false]:
 			var near: Vector3 = base if going_up else top
 			var far: Vector3 = top if going_up else base
-			if absf(unit.global_position.y - near.y) >= absf(unit.global_position.y - far.y):
+			if ladder.base_space == Space.WORLD and absf(unit.global_position.y - near.y) >= absf(unit.global_position.y - far.y):
+				continue
+			if Space.of(unit) != (ladder.base_space if going_up else Space.WORLD):
 				continue
 			ends.append([ladder, near, far, going_up])
 	return ends
@@ -463,7 +477,8 @@ static func climbable_heights(unit: Unit) -> PackedFloat32Array:
 static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candidates: Array) -> Dictionary:
 	var sampler: Callable = SurfaceManager.cost_sampler(unit)
 	var best_cost: float = INF
-	var direct: Dictionary = _plan_leg(unit, unit.global_position, destination, ignore, sampler)
+	var direct: Dictionary = {} if Space.of_point(destination, unit) != Space.of(unit) \
+			else _plan_leg(unit, unit.global_position, destination, ignore, sampler)
 	if not direct.is_empty():
 		best_cost = _end_cost(direct)
 
@@ -481,8 +496,8 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		# A misplaced ladder whose climb would cut through geometry
 		# declines to engage rather than animate through it (see
 		# climb_waypoints for the reproduced corner-clip).
-		var points: PackedVector3Array = ladder.waypoints(unit)
-		if not _climb_path_is_clear(unit, points, going_up):
+		var points: PackedVector3Array = Space.as_if(unit, ladder.base_space, ladder.waypoints.bind(unit))
+		if not Space.as_if(unit, ladder.base_space, _climb_path_is_clear.bind(unit, points, going_up)):
 			continue
 		# The mount's ends: the walk up comes in to its approach, and the
 		# walk on from the bottom leaves from its start.
@@ -492,7 +507,8 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		var near_planned: Dictionary = _plan_leg(unit, unit.global_position, approach, ignore, sampler)
 		if near_planned.is_empty():
 			continue
-		var tail: Dictionary = _plan_leg(unit, far, destination, ignore, sampler)
+		var tail: Dictionary = Space.as_if(unit, Space.WORLD if going_up else ladder.base_space, \
+				_plan_leg.bind(unit, far, destination, ignore, sampler))
 		if tail.is_empty():
 			continue
 		var total: float = _end_cost(near_planned) + ladder.move_cost(unit) + _end_cost(tail)

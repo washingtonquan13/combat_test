@@ -31,36 +31,36 @@ const MASK: int = 1
 static var _suns: Dictionary = {}
 
 
-## Whether point (on the floor) is in shadow in context.
+## Whether point (on the floor) is in shadow in context. Down a pit (`ignore`
+## says whose point it is, Space.of_point), the sun comes in by the mouth.
 static func is_shadowed(point: Vector3, context: WorldContext, ignore: Unit = null) -> bool:
 	if context == null:
 		return false
 	var sun: DirectionalLight3D = _sun_of(context)
 	var lifted: Vector3 = point + Vector3.UP * LIFT
 	var toward: Vector3 = sun.global_basis.z.normalized() if sun else Vector3.UP
-	if _darkness_along(context, lifted, lifted + toward * 4.0):
+	var space: int = SurfaceManager._space_at(point, ignore)
+	if _darkness_along(context, lifted, lifted + toward * 4.0, space):
 		return true
-	return sun != null and _sun_blocked(context, lifted, toward, ignore)
+	return sun != null and _sun_blocked(context, lifted, toward, ignore, space)
 
 
-static func _darkness_along(context: WorldContext, from: Vector3, to: Vector3) -> bool:
-	for cell in context.cloud_grid.cells_along(from, to):
-		if cell.surface.is_darkness():
-			return true
+static func _darkness_along(context: WorldContext, from: Vector3, to: Vector3, own: int) -> bool:
+	for piece: Array in Space.pieces(from, own, to, Space.WORLD):
+		for cell in SurfaceManager._clouds_for(context, piece[2]).cells_along(piece[0], piece[1]):
+			if cell.surface.is_darkness():
+				return true
 	return false
 
 
-static func _sun_blocked(context: WorldContext, from: Vector3, toward: Vector3, ignore: Unit) -> bool:
+static func _sun_blocked(context: WorldContext, from: Vector3, toward: Vector3, ignore: Unit, own: int) -> bool:
 	var root: Node3D = context.world_root
 	if root == null or not root.is_inside_tree():
 		return false
-	var space: PhysicsDirectSpaceState3D = root.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from, from + toward * SUN_REACH, MASK)
 	var exclude: Array[RID] = []
 	# Step past units that cast no shadow and look again behind them.
 	for i in 8:
-		query.exclude = exclude
-		var hit: Dictionary = space.intersect_ray(query)
+		var hit: Dictionary = Space.ray(root.get_world_3d(), from, own, from + toward * SUN_REACH, Space.WORLD, MASK, exclude)
 		if hit.is_empty():
 			return false
 		if not hit.collider is Unit or _casts_shadow(hit.collider, ignore):

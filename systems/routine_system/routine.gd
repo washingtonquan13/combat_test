@@ -244,7 +244,8 @@ func _glance() -> void:
 	var leader: Unit = PartyManager.leader
 	var near: bool = glance_radius > 0.0 and not unit.is_moving() and is_instance_valid(leader) \
 			and leader.is_inside_tree() and leader.get_world_3d() == unit.get_world_3d() \
-			and leader.global_position.distance_to(unit.global_position) <= glance_radius
+			and leader.global_position.distance_to(unit.global_position) <= glance_radius \
+			and Space.joined(leader, unit)
 	if near and _glancing != leader:
 		_stop_glancing()
 		var eyes: Node3D = leader.gaze_point()

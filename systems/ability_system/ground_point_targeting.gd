@@ -71,7 +71,7 @@ func check(attacker: Unit, target) -> Reach:
 	var destination: Vector3 = target
 	if attacker.global_position.distance_to(destination) > range_for(attacker):
 		return Reach.OUT_OF_RANGE
-	if not _can_stand_at(attacker, destination):
+	if not Space.as_if(attacker, Space.of_point(destination, attacker), _can_stand_at.bind(attacker, destination)):
 		return Reach.INVALID
 	if flight_arc_height > 0.0 and ArcFlight.clear_fraction(attacker, attacker.global_position, destination, chosen_arc(attacker, destination)) < 1.0:
 		return Reach.PATH_BLOCKED
@@ -97,7 +97,12 @@ func _can_stand_at(attacker: Unit, destination: Vector3) -> bool:
 	# each obstacle's own bare radius — the true no-overlap boundary,
 	# stricter than the softer avoidance_margin-padded clearance the
 	# snap above already applied.
-	var obstacles: Dictionary = PathAvoidance.gather_obstacles(attacker.get_tree(), [attacker])
+	# One in another space is not in the way, however near.
+	var ignored: Array = [attacker]
+	for unit: Node in attacker.get_tree().get_nodes_in_group("units"):
+		if unit != attacker and Space.of(unit) != Space.of(attacker):
+			ignored.append(unit)
+	var obstacles: Dictionary = PathAvoidance.gather_obstacles(attacker.get_tree(), ignored)
 	for i in obstacles.positions.size():
 		var required: float = obstacles.radii[i] + attacker.radius
 		if destination.distance_to(obstacles.positions[i]) < required:
