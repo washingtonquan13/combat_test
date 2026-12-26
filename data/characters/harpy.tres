@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="CharacterPreset" format=3]
+
+[ext_resource type="Script" path="res://systems/unit_system/character_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+body_scene = "res://scenes/character_models/vitruvian_harpy_model.tscn"
+portrait = "res://assets/characters/vitruvian/harpy/portrait.res"

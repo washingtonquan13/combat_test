@@ -43,7 +43,7 @@ const BRAID_RADIUS := 0.0059
 ## Everything a hairstyle's files may say. Any other word stops the bake, because one passed over in silence shows only as
 ## hair of the wrong colour. "hair" and "tint" are two names for the colour of the loose hair, a plain picture colour.
 const HAIR_KEYS := ["brows", "brows_light", "lashes", "lashes_light", "shade", "hair", "tint", "hair_look", "strand_look"]
-const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius", "wind", "differs", "momentum", "drags"]
+const SWING_KEYS := ["stiffness", "tip_softness", "drag", "radius", "wind", "differs", "momentum", "drags", "groomed"]
 ## Metres from the camera at which a hairstyle with a hair_far.glb changes to it, and how far past that line before it
 ## changes back. At 1080 lines and a 50 degree lens a head is then about 60 lines high.
 const HAIR_FAR := 5.0
@@ -68,6 +68,8 @@ const MOVES := 0.00001
 const BABY_HAIR_MOVES := 0.002 # a quarter of a million points, so only the shapes that visibly shift the hairline
 ## CharacterModel.SURFACE_REACH, written out: naming that class here would load the whole game, without its autoloads.
 const SHEATH_REACH := 0.05
+## Nothing this far out is a hip or a back: it is a hand, or a claw.
+const SHEATH_FARTHEST := 0.3
 ## Words UnitOutline leaves out of the outline: parts inside or flat on the head.
 const NAMES := {"brows": "eyebrow", "brow_shade": "eyebrow_shade", "lashes": "eyelash", "mouth": "teeth_and_tongue",
 		"baby_hair": "groom_baby_hair", "hair_cap": "groom_cap", "scalp": "groom_scalp"}
@@ -212,6 +214,8 @@ func _bake() -> bool:
 	behaviour.hair_swing = springs
 	if springs and _json(_staged("hair_swing.json")).has("momentum"):
 		springs.set_meta(&"momentum", _json(_staged("hair_swing.json")).momentum)
+	if springs and _json(_staged("hair_swing.json")).get("groomed", false):
+		springs.set_meta(&"groomed", true)
 	behaviour.hair_catches = _json(_staged("hair_swing.json")).get("wind", 1.0)
 	behaviour.slots = slots
 	_sheaths(bones)
@@ -985,7 +989,7 @@ func _sheaths(bones: Skeleton3D) -> void:
 		var far := 0.0
 		for v in body:
 			var along := (v - wanted.origin).dot(outward)
-			if along > far and (v - wanted.origin - outward * along).length() < SHEATH_REACH:
+			if along > far and along < SHEATH_FARTHEST and (v - wanted.origin - outward * along).length() < SHEATH_REACH:
 				far = along
 		wanted.origin += outward * far
 		print("  %s: %.1f cm out from its bone" % [spec.socket, far * 100.0])

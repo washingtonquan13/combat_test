@@ -23,12 +23,16 @@ extends Node3D
 @export var span: float = 1.0
 ## Replaces the imported mesh's material on every surface.
 @export var membrane: Material
+## Thin membranes cast none; feathered wings do.
+@export var casts_shadow: bool = false
 
 @export_group("Clips")
 @export var folded_clip: StringName = &"Folded"
 @export var unfold_clip: StringName = &"Unfold"
 @export var flutter_clip: StringName = &"Flutter"
 @export var fold_clip: StringName = &"Fold"
+## Falls open on a corpse; wings without it stay folded.
+@export var limp_clip: StringName = &"Limp"
 ## Speeds the flutter up or down; the clip is authored at three beats a
 ## second.
 @export var flutter_speed: float = 1.0
@@ -36,12 +40,14 @@ extends Node3D
 
 var _model: CharacterModel = null
 var _player: AnimationPlayer = null
+var _limp := false
 
 
 func _ready() -> void:
 	_player = _find_player(self)
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not casts_shadow:
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if membrane:
 			mesh.material_override = membrane
 	_model = _find_model()
@@ -87,12 +93,31 @@ func pose_at(clip: StringName, time: float) -> void:
 	_player.pause()
 
 
+## How far into the flutter the wings are, in seconds, or -1 when they are not beating.
+func beat_time() -> float:
+	if _player == null or _player.current_animation != flutter_clip:
+		return -1.0
+	return _player.current_animation_position
+
+
+## The wings of the dead: they fall open and stay so. `at_once` skips the fall, for a corpse read from a save.
+func go_limp(at_once: bool = false) -> void:
+	if _player == null or not _player.has_animation(limp_clip):
+		return
+	_limp = true
+	_player.clear_queue()
+	_player.speed_scale = 1.0
+	_player.play(limp_clip, 0.0 if at_once else blend)
+	if at_once:
+		_player.seek(_player.get_animation(limp_clip).length, true)
+
+
 func _on_aloft_changed(aloft: bool) -> void:
 	_show(aloft, true)
 
 
 func _show(aloft: bool, animate: bool) -> void:
-	if _player == null:
+	if _player == null or _limp:
 		return
 	_player.clear_queue()
 	var settle: StringName = flutter_clip if aloft else folded_clip

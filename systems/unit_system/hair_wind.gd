@@ -27,6 +27,8 @@ var springs: SpringBoneSimulator3D
 var body: Skeleton3D
 ## 1 for loose hair, less for heavy twists.
 var catches := 1.0
+## Hair whose bones run along its locks was shaped hanging: its own weight is in the shape already, and only what comes on top bends it.
+var groomed := false
 
 var _noise := FastNoiseLite.new()
 var _still := true
@@ -163,8 +165,10 @@ func _calm() -> bool:
 
 ## Turns a lock's pull, given in times its weight.
 func _pull(lock: int, pull: Vector3) -> void:
+	if groomed:
+		pull -= Vector3.DOWN
 	var hard := pull.length()
-	if hard < 0.001:
+	if hard < 0.001 and not groomed:
 		return
 	if _momentum > 0.0 and _own_joints: # what lies farther out is thrown harder
 		for joint in springs.get_joint_count(lock):
@@ -175,7 +179,7 @@ func _pull(lock: int, pull: Vector3) -> void:
 		return
 	for joint in springs.get_joint_count(lock):
 		springs.set_joint_gravity(lock, joint, hard * WEIGHT / Engine.physics_ticks_per_second)
-		springs.set_joint_gravity_direction(lock, joint, pull / hard)
+		springs.set_joint_gravity_direction(lock, joint, pull / hard if hard >= 0.001 else Vector3.DOWN)
 
 
 ## Where every lock grows and hangs.

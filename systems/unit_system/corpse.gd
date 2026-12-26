@@ -395,6 +395,7 @@ func _take_body(unit: Unit, body: Node3D) -> void:
 		solid.collision_mask = 0
 	if body is CharacterModel:
 		(body as CharacterModel).stop_gazing(0.0)
+	_drop_wings(body, false)
 	# What is still telling the body what to do. The unit is going.
 	var animator: Node = unit.animator()
 	if animator:
@@ -555,6 +556,13 @@ func _pose_record() -> Dictionary:
 	return pose
 
 
+## Folded wings would stand up off a body on its face.
+static func _drop_wings(body: Node3D, at_once: bool) -> void:
+	for node: Node in body.find_children("*", "Node3D", true, false):
+		if node is WingRig:
+			(node as WingRig).go_limp(at_once)
+
+
 func _rebuild(entry: Dictionary) -> void:
 	display_name = String(entry.get("name", ""))
 	_unit_scene = String(entry.get("scene", ""))
@@ -571,6 +579,7 @@ func _rebuild(entry: Dictionary) -> void:
 		add_child(body)
 		body.transform = entry["body"]
 		_dress(body)
+		_drop_wings(body, true)
 		_lay_out(body, entry.get("pose", {}))
 	var state: Variant = entry.get("stash")
 	if state is Dictionary:

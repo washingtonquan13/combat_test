@@ -31,6 +31,10 @@ SurfaceManager (fire cells), WorldManager (which world a body is in), SkyPaintin
 - The clock is physics ticks, so gusts are the same at any frame rate.
 - What spawns an explosion places it after adding it, so the blast is told at the end of the frame.
 
+## Feathers and groomed hair (2026-12-26)
+- `feather_air.gd` sits under a feathered skeleton and tells `feathers.gdshader` / `wing_feathers.gdshader` the wind at the body and how fast each part under the feathers moves.
+- Hair marked `groomed` in `hair_swing.json` was shaped hanging: `hair_wind.gd` leaves its own weight out, and only wind and movement bend it.
+
 ## Lifecycle
 Nothing to save or reset.
 
@@ -39,7 +43,7 @@ Nothing to save or reset.
 |---|---|---|---|
 | WIND-1 | Nothing raises the wind when a storm comes; there is no weather yet | `wind_zone.gd` | OPEN |
 | WIND-2 | Only the fireball pushes air. Lightning, thrown bodies, fast projectiles do not | `fireball_blast.gd` | OPEN |
-| WIND-3 | Grass, cloth and smoke do not listen | — | OPEN |
+| WIND-3 | Grass, cloth and smoke do not listen (feathers do: `feather_air.gd`) | — | OPEN |
 
 ## Tests
 `tests/project/test_wind_moves_hair.gd`: still air, a blast's arrival and end, hair blowing downwind whichever way the head faces, and hanging again after.

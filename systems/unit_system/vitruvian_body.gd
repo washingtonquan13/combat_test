@@ -52,7 +52,7 @@ func _ready() -> void:
 	if hair_swing:
 		# The springs add their gravity once a tick, so it is metres a second for one tick.
 		for i in hair_swing.setting_count:
-			hair_swing.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
+			hair_swing.set_gravity(i, 0.0 if hair_swing.get_meta(&"groomed", false) else 9.8 / Engine.physics_ticks_per_second)
 			# Measured against the body, so hair swings with steps and nods. Measured against the world, the springs' drag,
 			# far stronger than air, blows it straight back at a walk. "From a bone" with no bone named is the skeleton itself,
 			# and unlike naming the node it asks for no place in the world, which a body still being copied does not have.
@@ -62,6 +62,7 @@ func _ready() -> void:
 		wind.springs = hair_swing
 		wind.body = get_skeleton()
 		wind.catches = hair_catches
+		wind.groomed = hair_swing.get_meta(&"groomed", false)
 		add_child(wind)
 	for slot: String in slots:
 		worn |= int(slots[slot])

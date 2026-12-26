@@ -1,6 +1,6 @@
 # The harpy: our first creature
 
-Part of [Making characters](README.md). Paths are from `reports/body_lab/` unless they start with `tools/` or `systems/`. **She is not in the game yet.**
+Part of [Making characters](README.md). Paths are from `reports/body_lab/` unless they start with `tools/` or `systems/`. She is the game's harpy since 2026-12-26 (`data/characters/harpy.tres`). Into the game: `tools/body_lab/godot/bake_harpy.gd` (`-- --only=body` or `wings`) bakes her body and wings, `make_harpy_clips.gd` her stand and walk. The baked files stay out of git; without them the game shows the old model.
 
 The one to use is `harpy_body/versions/unfitted`: rust feathers, vampire fangs, long bird legs, clawed hands, long pointed ears, wings. `versions/chosen` is a second body, kept as a fallback.
 
@@ -73,4 +73,4 @@ These scripts still use a graphics queue script in a temporary folder.
 ## Open
 - The walk is still human. It should start from the crouch.
 - Feathers are greyer at the knees and ragged on the back; a talon comes near the other leg in the walk.
-- For the game: her own bake, wings and feathers on the unit's body, attack clips, wing contact in fights.
+- For the game: a walk of her own (hers is still the people's), attack clips, wing contact in fights. Not yet watched: flying forward and landing.
