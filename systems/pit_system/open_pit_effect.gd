@@ -9,8 +9,22 @@ extends AbilityEffect
 ## caster, whose EndSummonedObjectBehavior dismisses the pit; one per
 ## caster, so a recast closes the old one first.
 
+## The least a caster manages, in metres.
 @export var depth := 3.0
+@export var skill_name: String = "Spellcasting"
+## Every this many levels of the skill above DEEPENS_ABOVE are a metre more,
+## up to deepest.
+@export var levels_per_metre := 2
+@export var deepest := 6.0
 @export var maintained_by: StatusEffect
+
+const DEEPENS_ABOVE := 12
+
+
+## How deep a pit caster opens, by their skill.
+func depth_for(caster: Unit) -> float:
+	var skill := SkillCalculator.get_skill_level(caster.character, skill_name).skill_level
+	return clampf(depth + floori(float(skill - DEEPENS_ABOVE) / levels_per_metre), depth, deepest)
 
 
 func apply(attacker: Unit, target, ability: Ability, is_critical: bool) -> Dictionary:
@@ -36,12 +50,12 @@ func commit(attacker: Unit, target, _ability: Ability, _is_critical: bool, plan:
 		attacker.remove_status(maintained_by)
 	var pit := Pit.new()
 	pit.name = "Pit"
-	pit.depth = depth
+	pit.depth = depth_for(attacker)
 	pit.caster = attacker
 	pit.upkeep_status = maintained_by
 	attacker.get_parent().add_child(pit)
 	pit.global_position = target
-	SystemLog.print("%s opens a pit." % LogFormat.unit_name(attacker))
+	SystemLog.print("%s opens a pit, %.0f m deep." % [LogFormat.unit_name(attacker), pit.depth])
 	var dodged: Array[Unit] = []
 	for unit in Pit.over(pit, target):
 		# One who walked in since the cast began rolls now.
@@ -61,4 +75,4 @@ func commit(attacker: Unit, target, _ability: Ability, _is_critical: bool, plan:
 
 
 func describe() -> String:
-	return "Opens a pit %.0f m deep. Those on it dodge or fall in" % depth
+	return "Opens a pit %.0f to %.0f m deep, by %s. Those on it dodge or fall in" % [depth, deepest, skill_name]

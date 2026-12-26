@@ -8,11 +8,20 @@ A hole opened in the ground while the game runs. Units on it fall in, stand on i
 
 ## Create Pit (`data/abilities/create_pit.tres`, Tiefling Wizard)
 Pathfinder's spell with GURPS-style numbers.
-- **Cast:** 15 m, attack action, 3 FP; 3 m wide and 3 m deep. Aimed only where `Pit.fits`: height map ground, at most 0.8 m of slope across the mouth, nothing fixed standing there, no other pit.
-- **Falling in:** everyone on the mouth, any side, rolls Dodge (decided with the cast, `OpenPitEffect.resolve`). Made it: they leap to the nearest free ground beside it; none free, or cannot dodge (asleep, Downed): they fall. Fliers and those hanging on something are left alone. 3 m does not hurt (`ArcFlight.SAFE_FALL` 4 m).
+- **Cast:** 15 m, attack action, 3 FP; 3 m wide. Aimed only where `Pit.fits`: height map ground, at most 0.8 m of slope across the mouth, nothing fixed standing there, no other pit.
+- **Depth** comes from the caster's Spellcasting skill (`OpenPitEffect.depth_for`; untrained is plain IQ), the first spell to read it: 3 m, and one more for every two levels above 12, up to 6 m. FP cost is the same at every depth.
+
+| Spellcasting | Depth | ST to jump out (measured in the quarry) | Fall, at 10 HP |
+|---|---|---|---|
+| to 13 | 3 m | 6 by the wall, 8 anywhere | none |
+| 14-15 | 4 m | 9 | 1d6 |
+| 16-17 | 5 m | 13 | 1d6 |
+| 18 up | 6 m | 16 | 1d6 |
+
+- **Falling in:** everyone on the mouth, any side, rolls Dodge (decided with the cast, `OpenPitEffect.resolve`). Made it: they leap to the nearest free ground beside it; none free, or cannot dodge (asleep, Downed): they fall. Fliers and those hanging on something are left alone. The fall hurts from 4 m (`ArcFlight.SAFE_FALL`).
 - **Props and the dead** on the mouth fall in by their own physics (`MovableProp.let_go`, `Corpse.fall_again`).
 - **Climbing out** costs three quarters of the climber's own Move for a turn (`Ladder.turn_share`), so a slow unit can always do it.
-- **Jumping out** is the ordinary Jump. A jump now goes up at most half as far as it goes across (`GroundPointTargeting.rise_for`, for every jump in the game): 2.25 m at ST 10, 3 m at ST 15.
+- **Jumping out** is the ordinary Jump, unchanged: as in BG3 there is no jump height of its own, only the range by ST (measured straight, up included) and an arc that must clear the rim. Depth is what makes it hard.
 - **Ending:** kept up for 2 FP a minute (`data/statuses/create_pit.tres`), one per caster. When it ends, or the caster dies, the floor rises and lifts everything out.
 
 ## How it works

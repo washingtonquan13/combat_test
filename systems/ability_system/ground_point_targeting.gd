@@ -51,8 +51,6 @@ extends AbilityTargeting
 ## this false in their .tres.
 @export var validate_as_caster_flying: bool = true
 
-const JUMP_RISE: float = 0.5
-
 ## How far the curve may rise over its usual height (arc_height_for), for
 ## clearing something on its own or by the player's Ctrl.
 const ARC_RAISE: float = 2.0
@@ -72,8 +70,6 @@ func check(attacker: Unit, target) -> Reach:
 		return Reach.INVALID
 	var destination: Vector3 = target
 	if attacker.global_position.distance_to(destination) > range_for(attacker):
-		return Reach.OUT_OF_RANGE
-	if range_from_strength and not attacker.is_flying() and destination.y - attacker.global_position.y > rise_for(attacker):
 		return Reach.OUT_OF_RANGE
 	if not _can_stand_at(attacker, destination):
 		return Reach.INVALID
@@ -140,12 +136,6 @@ func range_for(attacker: Unit) -> float:
 	if not range_from_strength:
 		return max_range
 	return _strength_range(attacker) * jump_multiplier(attacker)
-
-
-## How far up a jump gets: half as far as it goes across. 2.25 m at ST 10,
-## 3 m (out of a Pit) at ST 15, and Super Jump multiplies it alike.
-func rise_for(attacker: Unit) -> float:
-	return range_for(attacker) * JUMP_RISE
 
 
 func _strength_range(attacker: Unit) -> float:
