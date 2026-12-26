@@ -1,5 +1,5 @@
 extends Node
-## Eyes that give off light, for demons. They glow steadily and now and then swell and fade; how often says what the demon
+## Eyes that give off light, for demons. They glow steadily and now and then swell, hold and fade; how often says what the demon
 ## is doing: rarely when idle, more often in talk, without a rest in a fight, and held bright while it works a power.
 ## Only the iris glows, in its own colour; the pupil and the white stay as they are.
 ## Works on any eye material with the paid eye shader's glow settings that belongs to this body alone (vitruvian_body.gd).
@@ -18,6 +18,8 @@ var strong := 8.0
 ## Held while a power is being worked.
 var exert := 12.0
 var rise := Vector2(0.6, 0.8)
+## Kept at its brightest before it fades.
+var hold := Vector2(0.6, 1.0)
 var fall := Vector2(0.9, 1.2)
 ## How much of `strong` a swell reaches.
 var peak := Vector2(0.9, 1.0)
@@ -31,9 +33,10 @@ var materials: Array[ShaderMaterial] = []
 var unit: Unit
 var state := State.CALM
 
-## The swell under way: seconds into it (below 0 while resting), and its own rise, fall and peak.
+## The swell under way: seconds into it (below 0 while resting), and its own rise, hold, fall and peak.
 var _at := 0.0
 var _rise := 1.0
+var _hold := 1.0
 var _fall := 1.0
 var _peak := 1.0
 var _exerting := 0.0
@@ -80,7 +83,7 @@ func advance(delta: float) -> void:
 	_at += delta
 	# Stirred while resting: the rest left is no longer than the new state would give.
 	_at = maxf(_at, -_rest().y)
-	if _at >= _rise + _fall:
+	if _at >= _rise + _hold + _fall:
 		_next_swell()
 	var exerting := state == State.EXERTING
 	_exerting = move_toward(_exerting, 1.0 if exerting else 0.0, delta / (SURGE.x if exerting else SURGE.y))
@@ -112,13 +115,15 @@ func _next_swell() -> void:
 	var rest := _rest()
 	_at = -randf_range(rest.x, rest.y)
 	_rise = randf_range(rise.x, rise.y)
+	_hold = randf_range(hold.x, hold.y)
 	_fall = randf_range(fall.x, fall.y)
 	_peak = randf_range(peak.x, peak.y)
 
 
 ## Mixed as ratios, not amounts: the eye sees brightness that way, and the fade would otherwise seem to hang near strong.
 func _level() -> float:
-	var swell := smoothstep(0.0, _rise, _at) if _at < _rise else 1.0 - smoothstep(_rise, _rise + _fall, _at)
+	var fading := _rise + _hold
+	var swell := smoothstep(0.0, _rise, _at) * (1.0 - smoothstep(fading, fading + _fall, _at))
 	var level := calm * pow(strong * _peak / calm, swell)
 	return level * pow(exert / level, smoothstep(0.0, 1.0, _exerting)) * _lit
 

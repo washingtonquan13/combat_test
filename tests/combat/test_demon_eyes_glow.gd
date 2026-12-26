@@ -19,22 +19,23 @@ func run() -> void:
 	_a_body_lights_its_own(foe)
 
 	var idle := _watch(glow)
-	check("idle: a swell every 1.5 to 5 seconds or so", idle.swells >= 12 and idle.swells <= 24, str(idle.swells))
+	check("idle: long rests between the swells", idle.swells >= 10 and idle.swells <= 16, str(idle.swells))
 	var fight: Encounter = CombatManager.start_combat([foe, hero] as Array[Unit])
 	check("the fight runs", foe.in_combat())
 	var fighting := _watch(glow)
-	check("a fight: one after another", fighting.swells >= 29 and fighting.swells <= 41, str(fighting.swells))
+	check("a fight: one after another", fighting.swells >= 21 and fighting.swells <= 29, str(fighting.swells))
 
 	var talk := Conversation.new(null, {"demon": foe, "player": hero})
 	Conversations.current = talk
 	var talking := _watch(glow)
 	Conversations.current = null
-	check("talk, even in a fight: between the two", talking.swells > idle.swells and talking.swells < 29, str(talking.swells))
+	check("talk, even in a fight: between the two", talking.swells > idle.swells and talking.swells < 21, str(talking.swells))
 
 	for seen: Dictionary in [idle, fighting, talking]:
 		check("never under the calm glow, up to nearly all of the strong", absf(seen.low - LOOK.calm) < 0.05
 			and seen.high <= LOOK.strong + 0.01 and seen.high > LOOK.strong * 0.9, "%s %s" % [seen.low, seen.high])
 		check("without a jump", seen.jump < 1.15, str(seen.jump))
+	check("held at its brightest before it fades", fighting.held / 60.0 / fighting.swells > 0.6, str(fighting.held))
 	check("slower to fade than to rise", fighting.falling > fighting.rising * 1.2, "%s %s" % [fighting.falling, fighting.rising])
 
 	var power := Ability.new()
@@ -70,7 +71,7 @@ func _watch(glow: Glow) -> Dictionary:
 	glow.advance(0.0)
 	while _level(glow) > LOOK.calm + 0.001: # let the one under way end
 		glow.advance(1.0 / 60.0)
-	var seen := {swells = 0, low = INF, high = 0.0, jump = 0.0, rising = 0, falling = 0}
+	var seen := {swells = 0, low = INF, high = 0.0, jump = 0.0, rising = 0, falling = 0, held = 0}
 	var was := _level(glow)
 	for i in 60 * 60:
 		glow.advance(1.0 / 60.0)
@@ -80,6 +81,7 @@ func _watch(glow: Glow) -> Dictionary:
 		seen.jump = maxf(seen.jump, maxf(now / was, was / now))
 		seen.low = minf(seen.low, now)
 		seen.high = maxf(seen.high, now)
+		seen.held += int(now == was and now > LOOK.strong * 0.89)
 		seen.rising += int(now > was)
 		seen.falling += int(now < was)
 		was = now
