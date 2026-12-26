@@ -67,6 +67,10 @@ const MOUNT_PACE: float = 2.0
 ## RUNG_PACE, ~1.6 m/s. The clip's rate follows whatever this is.
 @export var climb_speed: float = 0.0
 
+## Off: no rails or rungs are drawn. The climb is the same: the heights hands
+## and feet hold (rung_heights) come from the markers. A Pit's way out.
+@export var shown: bool = true
+
 ## Who is on the rungs: instance id -> whether it climbs up. Several may
 ## be, all going the same way, each FOLLOW_DISTANCE behind the one before
 ## (is_busy_for). Never released explicitly — a holder that has stepped
@@ -268,6 +272,8 @@ func _build() -> void:
 	if key == _built_key:
 		return
 	_built_key = key
+	if not shown:
+		return
 	var visual := get_node_or_null("Rungs") as MeshInstance3D
 	if not visual:
 		visual = MeshInstance3D.new()
