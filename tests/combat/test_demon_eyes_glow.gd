@@ -1,9 +1,10 @@
 extends AiTestCase
-## Glowing eyes: steady in peace, swelling and fading in a fight without a
-## jump, and out when their owner is down, dead or a corpse. A body's glow is its own.
+## Glowing eyes: they swell now and then in peace, more often in talk, without
+## a rest in a fight, stay bright while a power is worked, and go out when
+## their owner is down, dead or a corpse. A body's glow is its own.
 
 const Glow := preload("res://systems/unit_system/eye_glow.gd")
-const LOOK := {"calm": 1.5, "weak": 1.0, "strong": 9.0}
+const LOOK := {"calm": 1.5, "strong": 9.0, "exert": 14.0}
 
 
 func wants_world() -> bool:
@@ -15,35 +16,40 @@ func run() -> void:
 	var hero: Unit = spawn_unit(&"player", 10, 10, 10, [melee()], Vector3(3, 0, 0))
 	var glow := _on(foe)
 	var other := _on(hero)
-	glow.advance(0.1)
-	check("steady in peace", _level(glow) == LOOK.calm)
-
 	_a_body_lights_its_own(foe)
 
+	var idle := _watch(glow)
+	check("idle: a swell every 1.5 to 5 seconds or so", idle.swells >= 12 and idle.swells <= 24, str(idle.swells))
 	var fight: Encounter = CombatManager.start_combat([foe, hero] as Array[Unit])
 	check("the fight runs", foe.in_combat())
-	var swells := 0
-	var jump := 0.0
-	var low := INF
-	var high := 0.0
-	var was := _level(glow)
-	for i in 60 * 30:
-		glow.advance(1.0 / 60.0)
-		var now := _level(glow)
-		if now > 4.0 and was <= 4.0:
-			swells += 1
-		jump = maxf(jump, maxf(now / was, was / now))
-		low = minf(low, now)
-		high = maxf(high, now)
-		was = now
-	check("it swells and fades all through a fight", swells >= 13 and swells <= 21, str(swells))
-	check("from weak to strong", absf(low - LOOK.weak) < 0.05 and absf(high - LOOK.strong) < 0.1, "%s %s" % [low, high])
-	check("without a jump", jump < 1.15, str(jump))
-	check("another body's eyes are not touched", _level(other) == LOOK.calm)
+	var fighting := _watch(glow)
+	check("a fight: one after another", fighting.swells >= 29 and fighting.swells <= 41, str(fighting.swells))
 
-	CombatManager.end_combat(&"", fight)
+	var talk := Conversation.new(null, {"demon": foe, "player": hero})
+	Conversations.current = talk
+	var talking := _watch(glow)
+	Conversations.current = null
+	check("talk, even in a fight: between the two", talking.swells > idle.swells and talking.swells < 29, str(talking.swells))
+
+	for seen: Dictionary in [idle, fighting, talking]:
+		check("never under the calm glow, up to nearly all of the strong", absf(seen.low - LOOK.calm) < 0.05
+			and seen.high <= LOOK.strong + 0.01 and seen.high > LOOK.strong * 0.9, "%s %s" % [seen.low, seen.high])
+		check("without a jump", seen.jump < 1.15, str(seen.jump))
+	check("slower to fade than to rise", fighting.falling > fighting.rising * 1.2, "%s %s" % [fighting.falling, fighting.rising])
+
+	var power := Ability.new()
+	foe.current_action = AbilityAction.new(foe, hero, power, {})
+	check("the power is no attack", not power.is_attack())
 	glow.advance(1.0)
-	check("steady again after it", _level(glow) == LOOK.calm)
+	var held := _level(glow)
+	glow.advance(1.0)
+	check("bright and steady while a power is worked", is_equal_approx(held, LOOK.exert) and is_equal_approx(_level(glow), held), str(held))
+	foe.current_action = AbilityAction.new(foe, hero, melee(), {})
+	glow.advance(1.0)
+	check("a blow with a weapon is not that", _level(glow) <= LOOK.strong + 0.01)
+	foe.current_action = null
+	check("another body's eyes are not touched", _level(other) == LOOK.calm)
+	CombatManager.end_combat(&"", fight)
 
 	hero.set_pool(StatIds.HP, -3)
 	hero.apply_status(UnitCombat.downed_status())
@@ -57,6 +63,27 @@ func run() -> void:
 	check("out on a corpse", _level(glow) == 0.0)
 	corpse.queue_free()
 	free_spawned()
+
+
+## A minute of it.
+func _watch(glow: Glow) -> Dictionary:
+	glow.advance(0.0)
+	while _level(glow) > LOOK.calm + 0.001: # let the one under way end
+		glow.advance(1.0 / 60.0)
+	var seen := {swells = 0, low = INF, high = 0.0, jump = 0.0, rising = 0, falling = 0}
+	var was := _level(glow)
+	for i in 60 * 60:
+		glow.advance(1.0 / 60.0)
+		var now := _level(glow)
+		if now > 4.0 and was <= 4.0:
+			seen.swells += 1
+		seen.jump = maxf(seen.jump, maxf(now / was, was / now))
+		seen.low = minf(seen.low, now)
+		seen.high = maxf(seen.high, now)
+		seen.rising += int(now > was)
+		seen.falling += int(now < was)
+		was = now
+	return seen
 
 
 ## The whole way in the game: a baked body whose person has the setting.

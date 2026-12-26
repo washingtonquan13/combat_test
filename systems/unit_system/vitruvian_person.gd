@@ -10,7 +10,7 @@ extends Resource
 @export var fixes: Array[Dictionary] = []
 ## Settings laid over the paid eye material, where that is installed.
 @export var eye_settings := {}
-## How strongly the irises glow, for eyes that do: calm, weak, strong (eye_glow.gd). Empty for ordinary eyes.
+## How strongly the irises glow, for eyes that do: the settings under "Look" in eye_glow.gd. Empty for ordinary eyes.
 @export var eye_glow := {}
 ## Shading of the lids on each eyeball, Left and Right.
 @export var lid_shade := {}

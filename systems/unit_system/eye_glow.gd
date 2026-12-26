@@ -1,44 +1,56 @@
 extends Node
-## Eyes that give off light: a steady glow, and in a fight one that swells and fades between strong and weak, like the
-## glowing eyes of an old demon sprite. Only the iris glows; the pupil and the white stay as they are.
-## Works through the paid eye shader's own `glow`, on eye materials that belong to this body alone (vitruvian_body.gd).
+## Eyes that give off light, for demons. They glow steadily and now and then swell and fade; how often says what the demon
+## is doing: rarely when idle, more often in talk, without a rest in a fight, and held bright while it works a power.
+## Only the iris glows, in its own colour; the pupil and the white stay as they are.
+## Works on any eye material with the paid eye shader's glow settings that belongs to this body alone (vitruvian_body.gd).
+## Every number under "Look" can be set for a species or a person (vitruvian_person.gd `eye_glow`).
 
-enum State { CALM, FIGHTING, OUT }
+enum State { CALM, TALKING, FIGHTING, EXERTING, OUT }
 
-## Seconds from one strong glow to the next. Each body has its own, so a group drifts apart instead of pulsing as one.
-const PULSE := Vector2(1.5, 2.1)
-## Seconds to go from the calm glow to the pulse, or back.
-const TURN := 0.5
 ## Seconds for the light to leave the eyes of somebody who goes down.
 const FADE := 0.8
+## Seconds to rise to the exerting glow, and to fall back from it.
+const SURGE := Vector2(0.3, 0.9)
 
-## Strength of the glow, as multiples of the iris colour.
+# --- Look. Strengths are multiples of the iris colour, times are ranges in seconds.
 var calm := 1.5
-var weak := 1.0
 var strong := 8.0
+## Held while a power is being worked.
+var exert := 12.0
+var rise := Vector2(0.6, 0.8)
+var fall := Vector2(0.9, 1.2)
+## How much of `strong` a swell reaches.
+var peak := Vector2(0.9, 1.0)
+## Rest between two swells, by what the demon is doing.
+var rest_calm := Vector2(1.0, 3.0)
+var rest_talking := Vector2(0.4, 1.2)
+var rest_fighting := Vector2.ZERO
+
 var materials: Array[ShaderMaterial] = []
-## Whose fight it is. Null in a portrait, a preview or a film: `state` is then set by hand.
+## Whose eyes they are. Null in a portrait, a preview or a film: `state` is then set by hand.
 var unit: Unit
 var state := State.CALM
 
-var _pulse := randf_range(PULSE.x, PULSE.y)
-## Where in the pulse it is, 0 to 1, weakest at 0.
+## The swell under way: seconds into it (below 0 while resting), and its own rise, fall and peak.
 var _at := 0.0
-## How far it has gone from calm to pulsing, and how much light is left in the eyes.
-var _stirred := 0.0
+var _rise := 1.0
+var _fall := 1.0
+var _peak := 1.0
+var _exerting := 0.0
 var _lit := 1.0
 var _shown := -1.0
 
 
 func setup(settings: Dictionary, on: Array[ShaderMaterial]) -> void:
-	calm = settings.get("calm", calm)
-	weak = settings.get("weak", weak)
-	strong = settings.get("strong", strong)
+	for setting: String in settings:
+		var value: Variant = settings[setting]
+		set(setting, Vector2(value[0], value[1]) if value is Array else value)
 	materials = on
 	for m in materials:
 		m.set_shader_parameter("glow_sclera", false)
 		m.set_shader_parameter("glow_iris", true)
 		m.set_shader_parameter("glow_pupil", false)
+	_next_swell()
 	_show(_level())
 
 
@@ -64,20 +76,51 @@ func _process(delta: float) -> void:
 
 func advance(delta: float) -> void:
 	if unit:
-		state = State.OUT if not unit.is_alive() or unit.is_downed() else State.FIGHTING if unit.in_combat() else State.CALM
-	if state == State.FIGHTING and _stirred == 0.0:
-		_at = 0.0 # a fight begins with the glow swelling
-	_at = fposmod(_at + delta / _pulse, 1.0)
-	_stirred = move_toward(_stirred, 1.0 if state == State.FIGHTING else 0.0, delta / TURN)
+		state = _state_of(unit)
+	_at += delta
+	# Stirred while resting: the rest left is no longer than the new state would give.
+	_at = maxf(_at, -_rest().y)
+	if _at >= _rise + _fall:
+		_next_swell()
+	var exerting := state == State.EXERTING
+	_exerting = move_toward(_exerting, 1.0 if exerting else 0.0, delta / (SURGE.x if exerting else SURGE.y))
 	_lit = move_toward(_lit, 0.0 if state == State.OUT else 1.0, delta / FADE)
 	_show(_level())
 
 
+## Talking comes before fighting: a demon is negotiated with in the middle of a fight.
+static func _state_of(whose: Unit) -> State:
+	if not whose.is_alive() or whose.is_downed():
+		return State.OUT
+	if whose.current_action and not whose.current_action.ability.is_attack():
+		return State.EXERTING
+	if Conversations.current and whose in Conversations.current.cast.values():
+		return State.TALKING
+	return State.FIGHTING if whose.in_combat() else State.CALM
+
+
+func _rest() -> Vector2:
+	match state:
+		State.TALKING:
+			return rest_talking
+		State.FIGHTING, State.EXERTING:
+			return rest_fighting
+	return rest_calm
+
+
+func _next_swell() -> void:
+	var rest := _rest()
+	_at = -randf_range(rest.x, rest.y)
+	_rise = randf_range(rise.x, rise.y)
+	_fall = randf_range(fall.x, fall.y)
+	_peak = randf_range(peak.x, peak.y)
+
+
 ## Mixed as ratios, not amounts: the eye sees brightness that way, and the fade would otherwise seem to hang near strong.
 func _level() -> float:
-	var swell := 0.5 - 0.5 * cos(_at * TAU)
-	var pulsing := weak * pow(strong / weak, swell)
-	return calm * pow(pulsing / calm, _stirred) * _lit
+	var swell := smoothstep(0.0, _rise, _at) if _at < _rise else 1.0 - smoothstep(_rise, _rise + _fall, _at)
+	var level := calm * pow(strong * _peak / calm, swell)
+	return level * pow(exert / level, smoothstep(0.0, 1.0, _exerting)) * _lit
 
 
 func _show(level: float) -> void:
