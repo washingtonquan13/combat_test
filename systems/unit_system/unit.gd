@@ -2791,7 +2791,7 @@ func save_state() -> Dictionary:
 	var state: Dictionary = {
 		"stats": stats_to_dict(),
 		"advantages": advantages_to_dict(),
-		"transform": global_transform,
+		"transform": Pit.out_of(self, global_transform),
 		"flight_altitude": flight_target_altitude,
 		"move_remaining": move_remaining,
 		"has_attacked": has_attacked,

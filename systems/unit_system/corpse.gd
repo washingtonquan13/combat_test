@@ -510,7 +510,7 @@ func carry_record() -> Dictionary:
 func _record(world: Node) -> Dictionary:
 	if not _pending.is_empty():
 		return _pending
-	var lying: Transform3D = global_transform
+	var lying: Transform3D = Pit.out_of(self, global_transform)
 	if in_flight:
 		# Saved in the air, it is where it will land.
 		lying.origin = _landing

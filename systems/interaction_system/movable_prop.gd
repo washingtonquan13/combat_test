@@ -586,7 +586,7 @@ func save_state() -> Dictionary:
 	if _arcing:
 		var parent := get_parent() as Node3D
 		t = parent.global_transform.affine_inverse() * _landing if parent else _landing
-	var state := {"transform": t}
+	var state := {"transform": Pit.out_of(self, t)}
 	if _tumble and not _arcing:
 		state["moving"] = [_tumble.linear_velocity, _tumble.angular_velocity]
 	# WorldManager saves only the node's own save_state when it has one, so

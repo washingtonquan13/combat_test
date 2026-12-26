@@ -52,6 +52,10 @@ extends Node3D
 ## like a real commitment.
 @export var required_move: float = 0.0
 
+## The climb also costs at least this share of the climber's own Move for a
+## turn, so a slow unit can always make it (a Pit's way out).
+@export var turn_share: float = 0.0
+
 ## How much faster than the takes' own pace a ladder is climbed. The
 ## Mixamo takes climb as a careful person does (~0.64 m/s on the rungs,
 ## 4 s over the top): a game pace is these times that. The clips' rates
@@ -111,6 +115,11 @@ const OVER_RUNGS: float = 3.0
 const OVER_REACH: float = 1.0
 
 var _built_key: Array = []
+
+
+## Move unit spends on the climb.
+func move_cost(unit: Unit) -> float:
+	return maxf(required_move, turn_share * unit.move_per_turn())
 
 
 func _ready() -> void:
@@ -466,7 +475,7 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		var going_up: bool = candidate[3]
 		# Straight-line floor first: most ladders lose to the plain walk
 		# without a single path query.
-		var floor_cost: float = _flat(unit.global_position, near) + ladder.required_move + _flat(far, destination)
+		var floor_cost: float = _flat(unit.global_position, near) + ladder.move_cost(unit) + _flat(far, destination)
 		if floor_cost >= best_cost:
 			continue
 		# A misplaced ladder whose climb would cut through geometry
@@ -486,7 +495,7 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		var tail: Dictionary = _plan_leg(unit, far, destination, ignore, sampler)
 		if tail.is_empty():
 			continue
-		var total: float = _end_cost(near_planned) + ladder.required_move + _end_cost(tail)
+		var total: float = _end_cost(near_planned) + ladder.move_cost(unit) + _end_cost(tail)
 		if total >= best_cost:
 			continue
 		best_cost = total

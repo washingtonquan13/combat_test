@@ -23,7 +23,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Time of day (GameClock) | [time.md](time.md) | 1 (12-11) | — |
 | | AI (CombatAi, scorer, archetypes) | [ai.md](ai.md) | 12 | 7 |
 | | Surfaces | [surfaces.md](surfaces.md) | 7 | 22 |
-| | Pits (holes opened in the ground) | [pits.md](pits.md) | 7 (12-26) | — |
+| | Pits (holes opened in the ground) | [pits.md](pits.md) | 8 (12-26) | — |
 | | Wind (areas, blasts, fire; hair) | [wind.md](wind.md) | 3 (12-24) | — |
 | | Detection (notice, join, flee) | [detection.md](detection.md) | 7 | 2 |
 | | Routines (patrols, posts, wander, banter) | [routines.md](routines.md) | 2 (12-05) | — |

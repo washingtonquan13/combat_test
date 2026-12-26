@@ -407,14 +407,14 @@ func _find_path(destination: Vector3, flying: bool, ignore: Array, avoid: Array)
 
 
 ## What a ladder journey has cost by the time the unit stands at the far
-## end: the walk to the near end plus the ladder's required_move.
-static func _climb_end_cost(route: Dictionary) -> float:
-	return _route_end_cost(route.near_planned) + route.ladder.required_move
+## end: the walk to the near end plus the climb's own (Ladder.move_cost).
+func _climb_end_cost(route: Dictionary) -> float:
+	return _route_end_cost(route.near_planned) + route.ladder.move_cost(_owner)
 
 
 ## Whether budget covers getting up (or down) the whole ladder — one hard
 ## precondition, never clamped into a climb that stops on the rungs.
-static func _climb_affordable(route: Dictionary, budget: float) -> bool:
+func _climb_affordable(route: Dictionary, budget: float) -> bool:
 	return budget >= _climb_end_cost(route)
 
 
@@ -557,7 +557,7 @@ func _preview_ladder_route(route: Dictionary, ignore: Array) -> Dictionary:
 ## mount's start, which the walk comes on to from its approach), so the
 ## unit settles onto it exactly before climbing rather than from wherever
 ## the walk's arrival_tolerance let it stop. It adds no cost but the
-## ladder's required_move, charged at the far end.
+## ladder's move_cost, charged at the far end.
 func _ladder_route(route: Dictionary, tail_budget: float) -> Dictionary:
 	var ladder: Ladder = route.ladder
 	var path: PackedVector3Array = route.near_planned.path.duplicate()
@@ -580,7 +580,7 @@ func _ladder_route(route: Dictionary, tail_budget: float) -> Dictionary:
 	var climb_first: int = path.size()
 	for i in climb_points.size():
 		path.append(climb_points[i])
-		cost.append(walk_cost + (ladder.required_move if i == climb_points.size() - 1 else 0.0))
+		cost.append(walk_cost + (ladder.move_cost(_owner) if i == climb_points.size() - 1 else 0.0))
 	var climb_last: int = path.size() - 1
 	var climbed_cost: float = cost[climb_last]
 

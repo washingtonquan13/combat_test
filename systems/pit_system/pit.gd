@@ -1,7 +1,9 @@
 class_name Pit
 extends Node3D
 ## A hole opened in the ground while the game runs, that units fall into and
-## get out of. The game's own rules see an ordinary floor and walls:
+## get out of: the Create Pit spell (OpenPitEffect), kept up like any
+## summoned object (SummonObjectEffect: caster, upkeep_status, dismiss).
+## The game's own rules see an ordinary floor and walls:
 ##
 ## THE GROUND is a height map (HeightMapShape3D) in a StaticBody3D, as the
 ## quarry's is. open() gives each tile the pit lies on a copy with a gap (NaN:
@@ -19,7 +21,7 @@ extends Node3D
 ## shell round the shaft hides it from every side but the mouth.
 
 const RADIUS := 1.5
-const LADDERS := 4
+const LADDERS := 8
 ## Pieces the outline is made of.
 const SIDES := 96
 ## The gap in the ground goes this far past the mouth, and the collar that
@@ -36,63 +38,162 @@ const LANDING_ROOM := 0.7
 ## past its bumps and the stones and tufts on it.
 const SLAB := 0.3
 
+## Steeper ground than this across the mouth, in metres, can't be opened.
+const MAX_SLOPE := 0.8
+const OPENS_IN := 0.25
+const CLOSES_IN := 1.5
+const GROUP: StringName = &"pits"
+
 @export var depth := 3.0
-## Move spent on climbing out.
-@export var climb_cost := 0.0
+## Climbing out takes this share of the climber's turn.
+@export var climb_share := 0.75
+
+var caster: Unit
+var upkeep_status: StatusEffect
 
 var _ground := PackedFloat32Array() # height of the ground at the mouth, per side
-var _carved := {} # CollisionShape3D -> the shape it had
+var _closing := false
+var _wide := 1.0 # how much of the mouth is open
+var _skip: Array[RID] = []
 var _solid: StaticBody3D
 var _ladders: Array[Ladder] = []
-var _late: Array[Unit] = []
+var _late: Array[Node3D] = []
 var _slab := PackedVector3Array()
 
 const CutoutEffect := preload("cutout_effect.gd")
 
 static var _cutout: CutoutEffect
+static var _tiles_cut := {} # CollisionShape3D -> {shape: the one it had, pits: those open in it}
+
+
+## Whether a pit can be opened at a point: height map ground, level enough,
+## with nothing fixed standing on it and no other pit there.
+static func fits(world: Node3D, point: Vector3) -> bool:
+	for pit: Pit in world.get_tree().get_nodes_in_group(GROUP):
+		if pit.get_world_3d() == world.get_world_3d() \
+				and Vector2(pit.global_position.x - point.x, pit.global_position.z - point.z).length() < (RADIUS + COLLAR) * 2.0:
+			return false
+	var skip := _unit_rids(world)
+	var low := INF
+	var high := -INF
+	for i in 9:
+		var at := point + (Vector3(cos(TAU * i / 8), 0.0, sin(TAU * i / 8)) * RADIUS if i < 8 else Vector3.ZERO)
+		var ground := _ground_under(world, at, skip)
+		if ground.is_empty():
+			return false
+		low = minf(low, ground.position.y)
+		high = maxf(high, ground.position.y)
+	if high - low > MAX_SLOPE:
+		return false
+	var room := CylinderShape3D.new()
+	room.radius = RADIUS
+	room.height = 1.0
+	return _touching(world, room, point + Vector3.UP * (0.6 + high - point.y), skip).all(func(body: Node) -> bool:
+		return _is_ground(body) or body is MovableProp or body.is_in_group(MovableProp.MOVING_GROUP))
+
+
+## Whoever stands where the mouth would be, and would fall. Not a flier,
+## nor one hanging on a wall or a ceiling.
+static func over(world: Node3D, point: Vector3) -> Array[Unit]:
+	var here: Array[Unit] = []
+	for unit: Unit in world.get_tree().get_nodes_in_group("units"):
+		if unit.get_world_3d() != world.get_world_3d() or unit.is_flying() or unit.held_surface_normal().y < -0.1:
+			continue
+		var from := unit.global_position - point
+		if absf(from.y) <= 1.0 and Vector2(from.x, from.z).length() < RADIUS * _wave(atan2(from.z, from.x)):
+			here.append(unit)
+	return here
 
 
 ## Opens it here. False, and nothing changed, if the ground can't be opened.
-func open() -> bool:
+## Those in `dodged` leap clear if there is anywhere to land.
+func open(dodged: Array[Unit] = []) -> bool:
+	_skip = _unit_rids(self)
 	var tiles := _tiles()
 	if tiles.is_empty():
 		push_warning("Pit: the ground at %s is not a height map" % global_position)
 		return false
+	add_to_group(GROUP)
 	global_position.y = _ground_at(global_position)
 	for i in SIDES:
 		_ground.append(_ground_at(global_position + _rim(TAU * i / SIDES, 0.0)) - global_position.y)
+	var falling := over(self, global_position)
 	_build_solid()
 	_build_picture()
 	for tile: CollisionShape3D in tiles:
-		_carved[tile] = tile.shape
+		if not _tiles_cut.has(tile):
+			_tiles_cut[tile] = {shape = tile.shape, pits = [] as Array[Pit]}
+		_tiles_cut[tile].pits.append(self)
 		tile.shape = _with_gap(tile)
 	add_child(_solid)
 	_place_ladders()
 	NavigationGrid.invalidate_region(_world_root(), _box())
-	_drop_units()
+	_drop_units(falling, dodged)
+	for thing in _things():
+		var from := thing.global_position - global_position
+		if absf(from.y) < 1.0 and Vector2(from.x, from.z).length() < _reach(atan2(from.z, from.x)):
+			if thing is MovableProp:
+				thing.let_go()
+			else:
+				(thing as Corpse).fall_again()
+	if is_instance_valid(caster):
+		caster.died.connect(func(_unit: Unit) -> void: dismiss(), CONNECT_ONE_SHOT)
+		caster.tree_exiting.connect(dismiss, CONNECT_ONE_SHOT)
+	_widen(0.05)
+	create_tween().tween_method(_widen, 0.05, 1.0, OPENS_IN)
 	return true
 
 
-## Closes it: the floor comes up, bringing whoever is down there.
-func close(seconds := 1.5) -> void:
+## Ends it, once (EndSummonedObjectBehavior, the caster's death).
+func dismiss() -> void:
+	if _closing or not is_inside_tree():
+		return
+	# Forgotten first: taking the status off dismisses whatever it keeps up.
+	var kept := upkeep_status
+	upkeep_status = null
+	if kept and is_instance_valid(caster) and caster.has_status(kept):
+		caster.remove_status(kept)
+	close()
+
+
+## Closes it: the floor comes up, bringing whoever and whatever is down there.
+func close(seconds := CLOSES_IN) -> void:
+	_closing = true
 	for ladder in _ladders:
 		ladder.remove_from_group(&"ladders")
 	var rise := create_tween().set_parallel()
-	for unit: Unit in _units_inside():
+	for unit: Unit in _units():
+		if not holds(unit.global_position) and not _ladders.has(unit.climbing_ladder()):
+			continue
 		unit.stop_moving()
 		unit.begin_busy()
 		var up := unit.carry_tween()
 		up.tween_property(unit, "global_position:y", _ground_at_mouth(unit.global_position), seconds)
 		up.tween_callback(unit.end_busy)
+	for thing in _things():
+		if holds(thing.global_position):
+			if thing is MovableProp:
+				thing._end_tumble()
+			rise.tween_property(thing, "global_position:y", thing.global_position.y + depth, seconds)
 	rise.tween_property($Shaft, "scale:y", 0.01, seconds) # hung from the mouth, so its floor comes up
 	await rise.finished
-	for tile: CollisionShape3D in _carved:
-		if is_instance_valid(tile):
-			tile.shape = _carved[tile]
-	_carved.clear()
+	_restore_ground()
 	_solid.free()
 	NavigationGrid.invalidate_region(_world_root(), _box())
+	var shut := create_tween()
+	shut.tween_method(_widen, 1.0, 0.02, OPENS_IN)
+	await shut.finished
 	queue_free()
+
+
+## Where a thing saved at `at` should come back: pits are not saved, so
+## from inside one, on the ground over it.
+static func out_of(thing: Node3D, at: Transform3D) -> Transform3D:
+	if thing.is_inside_tree():
+		for pit: Pit in thing.get_tree().get_nodes_in_group(GROUP):
+			if pit.get_world_3d() == thing.get_world_3d() and pit.holds(thing.global_position):
+				at.origin.y += pit._ground_at_mouth(thing.global_position) - thing.global_position.y
+	return at
 
 
 ## Whether a point is down in the pit.
@@ -103,14 +204,29 @@ func holds(point: Vector3) -> bool:
 
 
 func _exit_tree() -> void:
-	for tile: CollisionShape3D in _carved:
-		if is_instance_valid(tile):
-			tile.shape = _carved[tile]
+	_restore_ground()
 	_show_hole(false)
-	for unit in _late:
-		if is_instance_valid(unit):
-			_draw_late(unit, false)
+	for body: Variant in _late:
+		if is_instance_valid(body):
+			_draw_late(body, false)
 	_late.clear()
+
+
+## Fills this pit's gap, leaving those of other pits in the same tile.
+func _restore_ground() -> void:
+	for tile: Variant in _tiles_cut.keys():
+		if not is_instance_valid(tile):
+			_tiles_cut.erase(tile)
+			continue
+		var cut: Dictionary = _tiles_cut[tile]
+		if not self in cut.pits:
+			continue
+		cut.pits.erase(self)
+		tile.shape = cut.shape
+		for pit: Pit in cut.pits:
+			tile.shape = pit._with_gap(tile)
+		if cut.pits.is_empty():
+			_tiles_cut.erase(tile)
 
 
 # --- Its shape ----------------------------------------------------------
@@ -118,7 +234,11 @@ func _exit_tree() -> void:
 
 ## The mouth's radius in a direction.
 func _reach(a: float) -> float:
-	return RADIUS * (1.0 + 0.05 * sin(a * 3.0 + 1.0) + 0.03 * sin(a * 7.0) + 0.015 * sin(a * 13.0 + 2.0))
+	return RADIUS * _wave(a)
+
+
+static func _wave(a: float) -> float:
+	return (1.0 + 0.05 * sin(a * 3.0 + 1.0) + 0.03 * sin(a * 7.0) + 0.015 * sin(a * 13.0 + 2.0))
 
 
 ## A point `out` metres outside the mouth's edge, level with the pit.
@@ -169,14 +289,19 @@ func _world_root() -> Node:
 ## The height maps the pit lies on.
 func _tiles() -> Array[CollisionShape3D]:
 	var found: Array[CollisionShape3D] = []
-	for tile: CollisionShape3D in _world_root().find_children("*", "CollisionShape3D", true, false):
-		var map := tile.shape as HeightMapShape3D
-		if map == null or tile.disabled or not tile.get_parent() is StaticBody3D or tile.get_parent().collision_layer == 0:
+	for i in 9:
+		var at := global_position + (_rim(TAU * i / 8, COLLAR) if i < 8 else Vector3.ZERO)
+		var hit := _ground_under(self, at, _skip)
+		if hit.is_empty():
 			continue
-		var at := tile.global_transform.affine_inverse() * global_position
-		var wide := (RADIUS * 1.1 + COLLAR) / tile.global_basis.x.length()
-		if absf(at.x) < map.map_width * 0.5 + wide and absf(at.z) < map.map_depth * 0.5 + wide:
-			found.append(tile)
+		for tile: CollisionShape3D in hit.collider.find_children("*", "CollisionShape3D", false, false):
+			var map := tile.shape as HeightMapShape3D
+			if map == null or tile.disabled or tile in found:
+				continue
+			var from := tile.global_transform.affine_inverse() * global_position
+			var wide := (RADIUS * 1.1 + COLLAR) / tile.global_basis.x.length()
+			if absf(from.x) < map.map_width * 0.5 + wide and absf(from.z) < map.map_depth * 0.5 + wide:
+				found.append(tile)
 	return found
 
 
@@ -199,20 +324,43 @@ func _with_gap(tile: CollisionShape3D) -> HeightMapShape3D:
 
 
 func _ground_at(point: Vector3) -> float:
-	var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 2.0, point + Vector3.DOWN * 4.0, 1)
-	for unit: Node in get_tree().get_nodes_in_group("units"):
+	var hit := _ground_under(self, point, _skip)
+	return point.y if hit.is_empty() else hit.position.y
+
+
+static func _is_ground(body: Node) -> bool:
+	return body is StaticBody3D and body.get_children().any(func(piece: Node) -> bool:
+		return piece is CollisionShape3D and piece.shape is HeightMapShape3D)
+
+
+static func _unit_rids(world: Node3D) -> Array[RID]:
+	var rids: Array[RID] = []
+	for unit: Node in world.get_tree().get_nodes_in_group("units"):
 		if unit is CollisionObject3D:
-			query.exclude += [unit.get_rid()]
-	# What stands on the ground (a crate) is not the ground.
+			rids.append(unit.get_rid())
+	return rids
+
+
+## The ray hit on the ground at a point, or {}. What stands on the ground (a
+## crate) is not the ground; it is passed over and added to `skip`.
+static func _ground_under(world: Node3D, point: Vector3, skip: Array[RID]) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 2.0, point + Vector3.DOWN * 4.0, 1, skip)
 	for i in 8:
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
-		if hit.is_empty():
-			break
-		if hit.collider.get_children().any(func(piece: Node) -> bool:
-				return piece is CollisionShape3D and piece.shape is HeightMapShape3D):
-			return hit.position.y
-		query.exclude += [hit.rid]
-	return point.y
+		var hit := world.get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty() or _is_ground(hit.collider):
+			return hit
+		skip.append(hit.rid)
+		query.exclude = skip
+	return {}
+
+
+static func _touching(world: Node3D, shape: Shape3D, at: Vector3, skip: Array[RID]) -> Array:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform.origin = at
+	query.collision_mask = 1
+	query.exclude = skip.slice(0)
+	return world.get_world_3d().direct_space_state.intersect_shape(query).map(func(hit: Dictionary) -> Node: return hit.collider)
 
 
 func _build_solid() -> void:
@@ -247,7 +395,7 @@ func _place_ladders() -> void:
 			continue
 		var ladder: Ladder = preload("res://world/ladder.tscn").instantiate()
 		ladder.shown = false
-		ladder.required_move = climb_cost
+		ladder.turn_share = climb_share
 		add_child(ladder)
 		ladder.global_transform = Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), base)
 		(ladder.get_node(ladder.top_marker) as Node3D).global_position = top
@@ -265,26 +413,58 @@ func _units() -> Array[Unit]:
 	return here
 
 
-func _units_inside() -> Array[Unit]:
-	return _units().filter(func(unit: Unit) -> bool: return holds(unit.global_position))
+## The props and the dead that could be in it.
+func _things() -> Array[Node3D]:
+	var here: Array[Node3D] = []
+	for node: Node in get_tree().get_nodes_in_group(MovableProp.GROUP) + get_tree().get_nodes_in_group(InteractableHighlight.GROUP):
+		if (node is MovableProp or node is Corpse) and not node in here and node.get_world_3d() == get_world_3d():
+			here.append(node)
+	return here
 
 
-## Whoever stands on the mouth falls, landing off the wall and off each other.
-func _drop_units() -> void:
+## Those who stood on the mouth fall, landing off the wall and off each
+## other. One who dodged leaps to the nearest ground beside it instead.
+func _drop_units(falling: Array[Unit], dodged: Array[Unit]) -> void:
 	var taken: Array[Vector3] = []
-	for unit in _units():
+	var landed: Array[Vector3] = []
+	for unit in falling:
+		unit.stop_moving()
+		if unit in dodged:
+			var beside: Variant = _beside(unit, landed)
+			if beside != null:
+				landed.append(beside)
+				ArcFlight.fly(unit, beside, 0.4)
+				continue
+			SystemLog.print("%s has nowhere to leap to." % LogFormat.unit_name(unit))
 		var from := unit.global_position - global_position
 		var a := atan2(from.z, from.x)
-		if unit.is_flying() or absf(from.y) > 1.0 or Vector2(from.x, from.z).length() > _reach(a):
-			continue
 		var level := Vector3(from.x, 0.0, from.z).limit_length(_reach(a) - LANDING_ROOM)
 		for turn in 12:
 			if taken.all(func(at: Vector3) -> bool: return at.distance_to(level) > 0.65):
 				break
 			level = Vector3(cos(a + turn * 0.6), 0.0, sin(a + turn * 0.6)) * (_reach(a) - LANDING_ROOM)
 		taken.append(level)
-		unit.stop_moving()
+		SystemLog.print("%s falls into the pit." % LogFormat.unit_name(unit))
 		ArcFlight.fly(unit, global_position + level + Vector3.DOWN * depth, 0.0)
+
+
+## The nearest free ground outside the mouth for unit to leap to, or null.
+func _beside(unit: Unit, landed: Array[Vector3]) -> Variant:
+	var from := unit.global_position - global_position
+	var facing := atan2(from.z, from.x)
+	var clearance := unit.radius + unit.avoidance_margin
+	for step in 12:
+		var a := facing + TAU / 12 * ceili(step * 0.5) * (1 if step % 2 else -1)
+		var at := global_position + _rim(a, COLLAR + clearance)
+		at.y = _ground_at(at)
+		var snap: Dictionary = NavigationGrid.nearest_valid_point(get_tree(), at, clearance, false, unit, 2)
+		if not snap.found or snap.point.distance_to(at) > 0.6 or holds(snap.point):
+			continue
+		if landed.any(func(other: Vector3) -> bool: return other.distance_to(snap.point) < clearance * 2.0):
+			continue
+		if ArcFlight.clear_fraction(unit, unit.global_position, snap.point, 0.4) >= 1.0:
+			return snap.point
+	return null
 
 
 # --- The picture --------------------------------------------------------
@@ -311,7 +491,7 @@ func _build_picture() -> void:
 	for ring: Array in [[0.3, -0.05], [0.18, 0.03], [0.08, 0.08], [0.0, 0.07], [0.0, -0.1]]:
 		lip.append(func(a: float, i: int) -> Vector3:
 			return _rim(a, ring[0] * (1.0 + 4.0 * rough.call(a, 1.0))) + Vector3.UP * (_ground[i] + ring[1] * (0.6 + 9.0 * rough.call(a, 2.0))))
-	_add_mesh(self, _skin(lip), "pit_lip")
+	_add_mesh(self, _skin(lip), "pit_lip").name = "Lip"
 	var shell := _add_mesh(shaft, _skin([
 		func(_a: float, _i: int) -> Vector3: return Vector3.DOWN * (depth + 0.15),
 		func(a: float, _i: int) -> Vector3: return _rim(a, 0.15) + Vector3.DOWN * (depth + 0.15),
@@ -348,8 +528,17 @@ func _show_hole(on: bool) -> void:
 		_cutout = CutoutEffect.new()
 	var holes: Array[Dictionary] = _cutout.holes.filter(func(hole: Dictionary) -> bool: return hole.pit != get_instance_id())
 	if on:
-		holes.append({points = _slab, at = global_transform, pit = get_instance_id()})
+		holes.append({points = _slab, at = global_transform * Transform3D(Basis.from_scale(Vector3(_wide, 1.0, _wide))), pit = get_instance_id()})
 	_cutout.holes = holes
+
+
+## Opens or shuts the mouth, for the eye only: 1 is all of it.
+func _widen(share: float) -> void:
+	_wide = share
+	for part: Node3D in [$Shaft, $Lip]:
+		part.scale.x = share
+		part.scale.z = share
+	_show_hole(true)
 
 
 func _process(_delta: float) -> void:
@@ -359,21 +548,23 @@ func _process(_delta: float) -> void:
 			camera.compositor = Compositor.new()
 		if not _cutout in camera.compositor.compositor_effects:
 			camera.compositor.compositor_effects += [_cutout]
-	for unit in _units():
-		var below := holds(unit.global_position) or _ladders.has(unit.climbing_ladder())
-		if below != _late.has(unit):
+	var bodies: Array[Node3D] = _things()
+	bodies.append_array(_units())
+	for body in bodies:
+		var below := holds(body.global_position) or (body is Unit and _ladders.has(body.climbing_ladder()))
+		if below != _late.has(body):
 			if below:
-				_late.append(unit)
+				_late.append(body)
 			else:
-				_late.erase(unit)
-			_draw_late(unit, below)
+				_late.erase(body)
+			_draw_late(body, below)
 
 
 ## A body down there has to be drawn after the hole is opened: a transparency
 ## too small to see puts it in the late pass, and its materials are made to
 ## hide what is behind them there too (which changes nothing in the early one).
-static func _draw_late(unit: Unit, on: bool) -> void:
-	for part: GeometryInstance3D in unit.find_children("*", "GeometryInstance3D", true, false):
+static func _draw_late(body: Node3D, on: bool) -> void:
+	for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
 		part.transparency = 0.002 if on else 0.0
 		if not on or not part is MeshInstance3D or part.mesh == null:
 			continue
