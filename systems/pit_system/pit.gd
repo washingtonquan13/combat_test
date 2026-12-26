@@ -32,6 +32,9 @@ const CLIMB_LINE := 0.2
 const CLIMB_OFF := 1.4
 ## How far from the wall a body lands.
 const LANDING_ROOM := 0.7
+## What is cleared from the picture reaches this far over and under the ground:
+## past its bumps and the stones and tufts on it.
+const SLAB := 0.3
 
 @export var depth := 3.0
 ## Move spent on climbing out.
@@ -42,7 +45,7 @@ var _carved := {} # CollisionShape3D -> the shape it had
 var _solid: StaticBody3D
 var _ladders: Array[Ladder] = []
 var _late: Array[Unit] = []
-var _outline := PackedVector3Array()
+var _slab := PackedVector3Array()
 
 const CutoutEffect := preload("cutout_effect.gd")
 
@@ -301,9 +304,11 @@ func _build_picture() -> void:
 			return _rim(a, rough.call(a, y)) + Vector3.UP * (y + _ground[i] * (1.0 - float(k) / steps)))
 	for share: float in [0.8, 0.5, 0.0]:
 		wall.append(func(a: float, _i: int) -> Vector3: return _rim(a, 0.0) * share + Vector3.DOWN * depth)
-	_add_mesh(shaft, _skin(wall), "pit_wall")
+	# Before the bodies in it: what is drawn late goes by distance, and the
+	# shaft's is measured to its mouth.
+	_add_mesh(shaft, _skin(wall), "pit_wall").material_override.render_priority = -9
 	var lip: Array[Callable] = []
-	for ring: Array in [[0.3, -0.05], [0.18, 0.03], [0.08, 0.08], [0.0, 0.07], [-0.03, -0.1]]:
+	for ring: Array in [[0.3, -0.05], [0.18, 0.03], [0.08, 0.08], [0.0, 0.07], [0.0, -0.1]]:
 		lip.append(func(a: float, i: int) -> Vector3:
 			return _rim(a, ring[0] * (1.0 + 4.0 * rough.call(a, 1.0))) + Vector3.UP * (_ground[i] + ring[1] * (0.6 + 9.0 * rough.call(a, 2.0))))
 	_add_mesh(self, _skin(lip), "pit_lip")
@@ -313,14 +318,11 @@ func _build_picture() -> void:
 		func(a: float, i: int) -> Vector3: return _rim(a, 0.15) + Vector3.UP * (_ground[i] - 0.1)]), "pit_shell")
 	shell.material_override.render_priority = -10
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Laid on the ground in rings, so a bump inside the mouth doesn't stand through it.
-	var laid: Array[Callable] = []
-	for share: float in [0.99, 0.75, 0.5, 0.25, 0.0]:
-		var heights := PackedFloat32Array()
-		for i in SIDES:
-			heights.append(_ground_at(global_position + _rim(TAU * i / SIDES, 0.0) * share) - global_position.y + 0.03)
-		laid.append(func(a: float, i: int) -> Vector3: return _rim(a, 0.0) * share + Vector3.UP * heights[i])
-	_outline = _skin(laid)
+	var slab: Array[Callable] = []
+	for ring: Array in [[0.0, SLAB], [0.99, SLAB], [0.99, -SLAB], [0.0, -SLAB]]:
+		slab.append(func(a: float, i: int) -> Vector3:
+			return _rim(a, 0.0) * ring[0] + Vector3.UP * (ring[1] + (_ground[i] if ring[0] > 0.0 else 0.0)))
+	_slab = _skin(slab)
 	_show_hole(true)
 
 
@@ -346,7 +348,7 @@ func _show_hole(on: bool) -> void:
 		_cutout = CutoutEffect.new()
 	var holes: Array[Dictionary] = _cutout.holes.filter(func(hole: Dictionary) -> bool: return hole.pit != get_instance_id())
 	if on:
-		holes.append({points = _outline, at = global_transform, pit = get_instance_id()})
+		holes.append({points = _slab, at = global_transform, pit = get_instance_id()})
 	_cutout.holes = holes
 
 
@@ -395,9 +397,9 @@ static func _keeps_depth(paint: Material) -> void:
 		return
 	if not _deep.has(shader):
 		_deep[shader] = null
-		if not shader.code.contains("depth_draw_"):
+		if not shader.code.contains("depth_draw_always") and not shader.code.contains("depth_draw_never"):
 			var copy := Shader.new()
-			var code := shader.code.replace('#include "', '#include "%s/' % shader.resource_path.get_base_dir()) \
+			var code := shader.code.replace("depth_draw_opaque, ", "").replace(", depth_draw_opaque", "").replace('#include "', '#include "%s/' % shader.resource_path.get_base_dir()) \
 				.replace(shader.resource_path.get_base_dir() + "/res://", "res://")
 			copy.code = code.replace("render_mode ", "render_mode depth_draw_always, ") if code.contains("render_mode ") \
 				else code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_draw_always;")

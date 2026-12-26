@@ -1,6 +1,7 @@
 extends CompositorEffect
-## Opens holes in whatever is already drawn. Each hole is a flat outline a hair over the ground.
-## 1. Where the outline is what the camera sees, mark the pixel (stencil).
+## Opens holes in whatever is already drawn. Each hole is a thin closed slab lying in the ground.
+## 1. Mark the pixels (stencil) whose surface lies inside the slab: more of its far faces than of its near ones are behind it.
+##    So a stone or a tuft on the ground goes with it, and what stands in front stays.
 ## 2. Set the depth of the marked pixels to infinitely far.
 ## What is drawn afterwards (the pit, in the transparent pass) then shows, however far under the ground.
 
@@ -12,7 +13,7 @@ void main() { gl_Position = p.clip * vec4(at, 1.0); }
 const MARK := "#version 450\nvoid main() {}"
 const FAR := "#version 450\nvoid main() { gl_FragDepth = 0.0; }"
 
-var holes: Array[Dictionary] = [] # {points: PackedVector3Array of triangles, at: Transform3D}
+var holes: Array[Dictionary] = [] # {points: PackedVector3Array of the slab's triangles, all wound one way, at: Transform3D}
 var _rd: RenderingDevice
 var _shader: Array[RID] = [RID(), RID()]
 var _pipe := {}
@@ -52,13 +53,14 @@ func _pipeline(step: int, screen: int) -> RID:
 		depth.depth_compare_operator = RenderingDevice.COMPARE_OP_GREATER_OR_EQUAL if step == 0 else RenderingDevice.COMPARE_OP_ALWAYS
 		depth.enable_depth_write = step == 1
 		for side: String in ["front", "back"]:
-			depth.set(side + "_op_compare", RenderingDevice.COMPARE_OP_ALWAYS if step == 0 else RenderingDevice.COMPARE_OP_EQUAL)
-			depth.set(side + "_op_pass", RenderingDevice.STENCIL_OP_REPLACE if step == 0 else RenderingDevice.STENCIL_OP_ZERO)
+			depth.set(side + "_op_compare", RenderingDevice.COMPARE_OP_ALWAYS if step == 0 else RenderingDevice.COMPARE_OP_NOT_EQUAL)
+			depth.set(side + "_op_pass", RenderingDevice.STENCIL_OP_KEEP if step == 0 else RenderingDevice.STENCIL_OP_ZERO)
 			depth.set(side + "_op_fail", RenderingDevice.STENCIL_OP_KEEP)
-			depth.set(side + "_op_depth_fail", RenderingDevice.STENCIL_OP_KEEP)
+			depth.set(side + "_op_depth_fail", RenderingDevice.STENCIL_OP_KEEP if step == 1 else \
+				(RenderingDevice.STENCIL_OP_INCREMENT_AND_WRAP if side == "front" else RenderingDevice.STENCIL_OP_DECREMENT_AND_WRAP))
 			depth.set(side + "_op_compare_mask", 255)
 			depth.set(side + "_op_write_mask", 255)
-			depth.set(side + "_op_reference", 1)
+			depth.set(side + "_op_reference", 0)
 		_pipe[key] = _rd.render_pipeline_create(_shader[step], screen, _format, RenderingDevice.RENDER_PRIMITIVE_TRIANGLES, raster, samples, depth, RDPipelineColorBlendState.new())
 	return _pipe[key]
 

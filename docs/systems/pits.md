@@ -10,7 +10,7 @@ A hole opened in the ground while the game runs. Units on it fall in, stand on i
 - **Ground:** `open()` gives each HeightMapShape3D tile it lies on a copy with a gap (NaN: no ground for Jolt and the navigation grid alike), adds a solid shaft (StaticBody3D) and calls `NavigationGrid.invalidate_region`. `close()` lifts whoever is inside and puts the tiles' own shapes back.
 - **Way out:** up to four `Ladder`s with `shown = false`, each only where the ground at its top is level with the pit. `climb_cost` is their `required_move`. Routes, preview, AI and clips are the ladder's own.
 - **Falling:** `ArcFlight.fly`, so its fall damage rule holds (none under 4 m).
-- **Picture:** `CutoutEffect`, a CompositorEffect before the transparent pass, resets the depth inside the mouth, so what is drawn later shows: the shaft and the units in it (`_draw_late`: transparency 0.002, and their shaders swapped behind the material's RID for copies that write depth). An unseen shell hides the shaft from every side but the mouth. About 0.1 ms in the lab scene.
+- **Picture:** `CutoutEffect`, a CompositorEffect before the transparent pass, resets the depth of whatever lies within 0.3 m of the ground inside the mouth (stones and tufts go too), so what is drawn later shows: the shaft and the units in it (`_draw_late`: transparency 0.002, and their shaders swapped behind the material's RID for copies that write depth). An unseen shell hides the shaft from every side but the mouth. About 0.1 ms in the lab scene.
 
 ## Known issues
 | # | Issue | Status |
