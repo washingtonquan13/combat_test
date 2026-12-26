@@ -943,8 +943,9 @@ func _lid_shade(arrays: Array) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-## eye.json holds settings of the paid eye shader. Two of its entries are for other materials: "lids" for lid_rim.gdshader
-## (_face_material) and "free_eye" for the eye drawn where the paid one is not installed.
+## eye.json holds settings of the paid eye shader. Three of its entries are for others: "glow" for
+## eye_glow.gd, "lids" for lid_rim.gdshader (_face_material) and "free_eye" for the eye drawn where the paid one is not
+## installed.
 func _eye_settings(person: Person) -> void:
 	var own := _json(_staged("eye.json"))
 	for setting: String in own:
@@ -956,6 +957,7 @@ func _eye_settings(person: Person) -> void:
 		elif value is String and value.begins_with("res://"):
 			value = _save(load(value).duplicate(true), _shared + value.get_file().get_basename() + ".res")
 		person.eye_settings[setting] = value
+	person.eye_glow = own.get("glow", {})
 	var pictures := "res://addons/human_shaders/Resources/Eye/"
 	person.plain_eye_material = _material("res://addons/human_shaders/eye_shader.gdshader", {
 		"sclera_albedo_texture": load(pictures + "eye_sclera_diff.png"), "iris_albedo_texture": load(pictures + "eye_iris_diff.png"),

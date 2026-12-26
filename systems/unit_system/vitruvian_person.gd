@@ -10,6 +10,8 @@ extends Resource
 @export var fixes: Array[Dictionary] = []
 ## Settings laid over the paid eye material, where that is installed.
 @export var eye_settings := {}
+## How strongly the irises glow, for eyes that do: calm, fight, flare (eye_glow.gd). Empty for ordinary eyes.
+@export var eye_glow := {}
 ## Shading of the lids on each eyeball, Left and Right.
 @export var lid_shade := {}
 ## The eyeball that the HumanShaders eye is drawn on where the paid one is not installed, Left and Right.

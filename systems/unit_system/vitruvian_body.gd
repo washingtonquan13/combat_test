@@ -13,6 +13,7 @@ extends SkeletonModifier3D
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
+const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
 const EYE_TURN := {"Left": 0.0, "Right": 0.37}
@@ -46,6 +47,8 @@ func _ready() -> void:
 	_read_joints()
 	_put_in_eye(eye_left, "Left")
 	_put_in_eye(eye_right, "Right")
+	if person.eye_glow and ResourceLoader.exists(ROUND_EYE): # the HumanShaders eye gives off no light
+		_light_eyes()
 	if hair_swing:
 		# The springs add their gravity once a tick, so it is metres a second for one tick.
 		for i in hair_swing.setting_count:
@@ -273,6 +276,13 @@ func _turn(skeleton: Skeleton3D, d: Dictionary) -> Basis:
 static func _twist(turn: Basis, axis: Vector3) -> float:
 	var q := turn.orthonormalized().get_rotation_quaternion()
 	return wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(axis), q.w), -PI, PI)
+
+
+func _light_eyes() -> void:
+	var glow: Node = load(EYE_GLOW).new()
+	var on: Array[ShaderMaterial] = [eye_left.material_override, eye_right.material_override]
+	glow.setup(person.eye_glow, on)
+	add_child(glow)
 
 
 func _put_in_eye(eye: MeshInstance3D, side: String) -> void:
