@@ -21,3 +21,5 @@ extends Resource
 @export_dir var folder: String = ""
 @export var piece: StringName
 @export var slot: StringName
+## How much of the soft movement of the body under it this lets through (soft_body.gd): 1 is thin cloth, 0 a plate.
+@export_range(0.0, 1.0) var give := 1.0

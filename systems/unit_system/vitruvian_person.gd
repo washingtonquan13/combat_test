@@ -8,6 +8,8 @@ extends Resource
 @export var helpers: Array[Dictionary] = []
 ## Correction shapes by limb: source, axis, dirs, inverse, shapes.
 @export var fixes: Array[Dictionary] = []
+## Soft areas that settle after the body (soft_body.gd): area, head, follow (bone -> share), amount. Written by rig/soft.py.
+@export var soft: Array[Dictionary] = []
 ## Settings laid over the paid eye material, where that is installed.
 @export var eye_settings := {}
 ## How strongly the irises glow, for eyes that do: the settings under "Look" in eye_glow.gd. Empty for ordinary eyes.

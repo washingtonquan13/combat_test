@@ -43,6 +43,16 @@ Settings in use: `bodyshape/settings/{f,m}_{slim,regular,athletic}.json`. `bodys
 ### Joint corrections
 `fixes.py` poses the limb in a set of directions, lets the flesh settle round the bones, and keeps the difference as a shape. In between, the shapes mix by how near the limb points to each direction; at rest they add nothing. They belong to one body shape: after a change of shape they are worked out again.
 
+### Soft areas
+Chest, belly, seat and outer thighs arrive a little after the body and settle. One setup for everybody, men and women; only the degree differs (2026-12-27).
+
+- **Where:** painted once, from what the library's own sliders move (`AREAS` in [`rig/soft.py`](../../tools/body_lab/rig/soft.py)). Every body has the same points in the same order, so it fits all of them.
+- **How much:** by one rule from the finished shape: how far the area stands out from the flat of its own edge, less what bone and muscle alone give, less again for `muscle` and `tone`. A `soft.json` in the person's `stage` changes one person: `{"amount": 1.2, "Belly": 0.5}`.
+- **How:** each area has twins of the bones it hangs on, and its share of their weights. The game shifts only the twins, so a still body is the same as without them, in every pose. A point then follows up to eight bones; with four, the soft shares came out uneven.
+- **Clothes** take the share of the skin under them (`soft.py` runs over `model.glb`, `worn.glb` and the outfit pieces), so cloth and skin stay together.
+- **Spring:** [`soft_body.gd`](../../systems/unit_system/soft_body.gd). 3.4 to 4.2 swings a second: at about 2 to 3 it ran in time with the steps and never settled. The most any area moves is 3 cm times its amount; Naomi's chest moves about 1.2 cm at a walk.
+- `shape_person.sh` runs `soft.py` at its end. For new numbers only, run `soft.py` over the finished files again (it first takes its own work out) and bake; nothing else needs rebuilding.
+
 ### The neckline
 Head and body are one mesh until they are saved as two files. **Whatever is done to one side of that line must be done to the other**, or they are no longer the same line.
 

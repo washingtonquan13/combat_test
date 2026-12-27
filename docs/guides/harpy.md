@@ -35,6 +35,8 @@ Run from `reports/body_lab/`. A full rebuild has not been run as one script; the
 4. **Arms clear of the hips:** `coat/arms.json` = `{"idle": 7.0, "walk": 4.0}`, degrees outward.
 5. **Wings**, from `wings/sculpt`: `AWAY=.010,.016,0 LIFT=0.10175 BACK=<version>/shape.npz TINT=<version>/tint.npz WOUT=<version>/wings.glb python build.py`. `BACK` is the back they lie on, `LIFT` how much taller than our body she stands.
 
+6. **Soft areas:** `python -I ../../tools/body_lab/rig/soft.py V/shape.npz humans/female_rig.npz - V/coat/model.json V/coat/model.glb V/build/model.glb`, with `V` her version's folder.
+
 If the head is rebuilt, the ears must be drawn out again: `ears/point.py` with `44 .62 .5 .6`.
 
 ### Skin where two pictures meet

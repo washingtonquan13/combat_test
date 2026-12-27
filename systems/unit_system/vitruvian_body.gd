@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 ## Joints: turns the helper bones (twist, half bend, elbow and knee points) and mixes the correction shapes of skin and
 ## clothes, after the animation and every other modifier have posed the 52 humanoid bones. Clips never need to know that
 ## these exist. Same maths as tools/body_lab/godot/body_helpers.gd.
+## Softness: chest, belly, seat and thighs arrive a little late and settle, by the same rule on everybody (soft_body.gd).
 ## Clothes: wear() puts an ordinary garment on or takes it off. A garment is a mesh tagged with its slot; skin and cloth that
 ## garments hide are meshes of their own, tagged with the outfits they show under, so nothing hidden is drawn and no gap is left.
 ## Worn items: dress() puts them on over or in place of the ordinary garments, from files made for this person
@@ -12,6 +13,7 @@ extends SkeletonModifier3D
 ## Eyes: brobpy's paid eye where it is installed (it is not in git), otherwise the HumanShaders eye.
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
+const SoftBody := preload("res://systems/unit_system/soft_body.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
@@ -41,6 +43,7 @@ var _items := {}
 static var _told := {}
 var _helpers: Array[Dictionary] = []
 var _fixes: Array[Dictionary] = []
+var _soft := SoftBody.new()
 
 
 func _ready() -> void:
@@ -98,6 +101,7 @@ func wear(slot: StringName, on: bool) -> void:
 func dress(items: Array[Wearable]) -> Array[Node]:
 	var who := person.resource_path.get_base_dir().get_file()
 	var filled := ORDINARY.duplicate()
+	_soft.give = 1.0
 	var made: Array[Wearable] = []
 	for item in items:
 		if not item.piece:
@@ -105,6 +109,7 @@ func dress(items: Array[Wearable]) -> Array[Node]:
 		var made_for := ResourceLoader.list_directory(item.folder.path_join(who))
 		if Array(made_for).any(func(file: String) -> bool: return file.begins_with(item.piece)):
 			made.append(item)
+			_soft.give = minf(_soft.give, item.give)
 			filled[item.slot] = item.piece
 		elif not _told.has(who):
 			_told[who] = true
@@ -188,6 +193,7 @@ func _read_joints() -> void:
 		var bone_name := skin.get_bind_name(i)
 		var bone := skeleton.find_bone(bone_name) if bone_name else skin.get_bind_bone(i)
 		bind[bone] = skin.get_bind_pose(i)
+	_soft.setup(skeleton, person.soft, bind)
 	_helpers.clear()
 	_fixes.clear()
 	for h in person.helpers:
@@ -240,6 +246,7 @@ func _process_modification() -> void:
 		var head: Vector3 = h.head
 		var moved := parent * Transform3D(r, head + r * (push - head))
 		skeleton.set_bone_pose(h.bone, skeleton.get_bone_global_pose(h.over).affine_inverse() * moved * (h.unbind as Transform3D))
+	_soft.pose(skeleton)
 	for f in _fixes:
 		var amounts := _shape_amounts(f, _turn(skeleton, f) * (f.axis as Vector3))
 		var last: PackedFloat64Array = f.last

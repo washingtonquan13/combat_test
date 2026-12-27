@@ -1044,6 +1044,10 @@ func _joints(person: Person, data: Dictionary) -> void:
 				twist = float(h.twist), axis = _v(h.axis), head = _v(h.head), push = _v(h.push)})
 	for f: Dictionary in data.fixes:
 		person.fixes.append({source = f.source, axis = _v(f.axis), dirs = f.dirs.map(_v), inverse = f.inverse, shapes = f.shapes})
+	var own := _json(_staged("soft.json")) # {"amount": 1.2, "Belly": 0.5}: this person against the rule, everywhere or in one area
+	for s: Dictionary in data.get("soft", []):
+		var much: float = float(own.get("amount", 1.0)) * float(own.get(String(s.area).trim_prefix("Left").trim_prefix("Right"), 1.0))
+		person.soft.append({area = s.area, head = _v(s.head), follow = s.follow, amount = float(s.amount) * much})
 
 
 func _material(shader: String, set_to: Dictionary) -> ShaderMaterial:

@@ -7,3 +7,4 @@ script = ExtResource("1_wear")
 folder = "res://assets/wearables/padded"
 piece = &"coat"
 slot = &"shirt"
+give = 0.3

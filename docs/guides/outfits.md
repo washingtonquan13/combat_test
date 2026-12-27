@@ -59,6 +59,8 @@ Quilted coat, sleeves, vambraces, wool trousers, belt, chest straps, long gauntl
 - `bake_outfit.gd -- --id=w6,w4` writes `assets/wearables/padded/ID/`. The person must be baked first, and the outfit again after the person is rebuilt, since it is cut from the person's own skin and shirt.
 - The coat's skirt is moved by [`skirt_swing.gd`](../../systems/unit_system/skirt_swing.gd), which works out from the thighs how far each flap must lift. Spring bones with capsules let the legs through.
 
+- **Soft areas:** the pieces carry the body's soft movement (guide to the body, "Soft areas"). After fitting a piece again, run `rig/soft.py` over it, then bake. `Wearable.give` says how much a piece lets through, 1 thin cloth, 0 a plate; the lowest among what is worn counts. The padded coat has 0.3.
+
 Each part has a README with its measurements and known faults: `padded/`, `padded/gambeson/`, `padded/gambeson_split/`, `padded/sleeve_full/`, `gauntlet_c/`, `boots_medieval/`. `gauntlet/` is the older short glove; its hand is still used. Painted wear on the gambeson was tried and rejected; the plain cloth stays.
 
 ## Materials
