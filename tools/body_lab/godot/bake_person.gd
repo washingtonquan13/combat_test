@@ -463,8 +463,11 @@ func _face_material(part: String) -> ShaderMaterial:
 		var rough := _staged("rough%s.png" % n)
 		if n == "0" and not FileAccess.file_exists(rough):
 			rough = ProjectSettings.globalize_path(LAB + "skin/female_0_rough.png")
-		return _skin(_picture(_staged("skin%s.png" % n), _out, true), _picture(_staged("norm%s.png" % n), _out, false),
+		var face := _skin(_picture(_staged("skin%s.png" % n), _out, true), _picture(_staged("norm%s.png" % n), _out, false),
 				_picture(rough, _out, false, Rect2i(), true) if FileAccess.file_exists(rough) else null, PORES[n])
+		if FileAccess.file_exists(_staged("thin%s.png" % n)): # the ears, from heads/thin_pass/thin.py
+			face.set_shader_parameter("texture_thin", _picture(_staged("thin%s.png" % n), _out, false, Rect2i(), true))
+		return face
 	match part:
 		"mouth":
 			var own := _json(_staged("mouth.json"))

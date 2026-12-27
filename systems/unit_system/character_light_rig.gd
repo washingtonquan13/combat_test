@@ -148,6 +148,8 @@ var _host: Node3D = null
 var _group: int = 0
 ## [SpotLight3D, aim height, authored colour].
 var _lights: Array = []
+## What wears our skin shader, told where the rim stands (_tell_skin).
+var _skin: Array[GeometryInstance3D] = []
 ## The size the lights are placed for now; 0 before the first fit.
 var _fitted: float = 0.0
 var _look: Look = Look.PLAY
@@ -200,13 +202,24 @@ func _light(light_name: String, color: Color, aim: float, angle: float,
 ## Makes everything visible under node part of what this rig lights. For the
 ## body, and for anything the unit comes to hold or wear afterwards.
 func adopt(node: Node) -> void:
-	if _group == 0:
-		return
 	var parts: Array[Node] = node.find_children("*", "GeometryInstance3D", true, false)
 	if node is GeometryInstance3D:
 		parts.append(node)
 	for part in parts:
-		part.set(&"light_group", _group)
+		if _group != 0:
+			part.set(&"light_group", _group)
+		if part is MeshInstance3D and part not in _skin and _has_thin_skin(part):
+			_skin.append(part)
+
+
+static func _has_thin_skin(part: MeshInstance3D) -> bool:
+	if part.mesh == null:
+		return false
+	for surface in part.mesh.get_surface_count():
+		var material := part.get_active_material(surface) as ShaderMaterial
+		if material and material.get_shader_parameter(&"texture_thin"):
+			return true
+	return false
 
 
 ## Places the spots for a body `size` times the one the constants describe.
@@ -292,6 +305,24 @@ func _shade(camera: Camera3D) -> void:
 			light.light_energy = energy
 		if light.light_color != color:
 			light.light_color = color
+		if light.name == &"Rim":
+			_tell_skin(light)
+
+
+## Tells thin skin (ears) where the rim stands and how bright it is, so it
+## glows with the light behind it. By hand, because an ear is in its own
+## shadow there, and for the rim alone: it lights this character only and
+## nothing stands between.
+func _tell_skin(rim: SpotLight3D) -> void:
+	var way := rim.global_basis.z
+	var light := Vector3(rim.light_color.r, rim.light_color.g, rim.light_color.b) * rim.light_energy
+	for i in range(_skin.size() - 1, -1, -1):
+		var part = _skin[i]
+		if not is_instance_valid(part):
+			_skin.remove_at(i)
+			continue
+		part.set_instance_shader_parameter(&"back_light_way", way)
+		part.set_instance_shader_parameter(&"back_light", light)
 
 
 ## The exposure `camera` renders with: the tonemap exposure of the camera's

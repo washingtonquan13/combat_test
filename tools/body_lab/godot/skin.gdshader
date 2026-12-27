@@ -9,8 +9,9 @@ This Shader is part of the Human Shaders collection by MatMADNESS
 and is built upon https://github.com/RustyRoboticsBV/GodotStandardLightShader
 
 Ours: a copy of addons/human_shaders/skin_shader.gdshader, so the addon stays
-as its author made it. One change so far, marked "Ours" below: a light's own
-shine setting (light_specular) counts, which the original ignores.
+as its author made it. Two changes, marked "Ours" below: a light's own shine
+setting (light_specular) counts, which the original ignores; and thin skin
+(ears) glows with the light behind the head.
 */
 
 shader_type spatial;
@@ -67,6 +68,17 @@ uniform bool translucency = false;
 uniform float translucency_strength : hint_range(0.0, 2.0, 0.01) = 0.75;
 uniform sampler2D texture_translucency : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D texture_translucency_color : source_color, filter_linear, repeat_disable;
+
+// Ours: light through thin skin. An ear shades itself from the very light that
+// shines through it, so light() cannot do this; the character's own rig tells
+// the skin where its back light stands (CharacterLightRig._shade).
+group_uniforms thin_skin;
+uniform sampler2D texture_thin : hint_default_black, filter_linear_mipmap;
+uniform vec3 thin_colour : source_color = vec3(1.0, 0.32, 0.18);
+uniform float thin_strength : hint_range(0.0, 2.0, 0.01) = 0.8;
+// Toward the back light, in world space, and its colour times its energy.
+instance uniform vec3 back_light_way = vec3(0.0);
+instance uniform vec3 back_light = vec3(0.0);
 
 group_uniforms u_v;
 uniform vec3 uv1_scale = vec3(1.);
@@ -176,6 +188,13 @@ void fragment() {
 	if (use_ambient_occlusion){
 		AO = ao * ao_strength + (1.-ao_strength);// * smoothstep(0.,1., micro_detail.z * 1.6);
 		AO_LIGHT_AFFECT = 0.0;
+	}
+
+	// Ours: the light behind an ear, reddened on its way through.
+	float thin = texture(texture_thin, base_uv).r * thin_strength;
+	if (thin > 0.0){
+		vec3 way = (VIEW_MATRIX * vec4(back_light_way, 0.0)).xyz;
+		EMISSION = final_albedo * thin_colour * back_light * thin * clamp(0.3 - 0.7 * dot(NORMAL, way), 0.0, 1.0);
 	}
 
 	// Subsurface Scattering: Enabled

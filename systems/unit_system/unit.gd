@@ -844,10 +844,13 @@ func light_as_body(node: Node) -> void:
 
 
 ## Stands this unit's light rig on `copy`, a copy of its body shown in its
-## place (a StandIn, a CutsceneRole's body), until the copy is freed.
+## place (a StandIn, a CutsceneRole's body), until the copy is freed or it
+## is handed back with null.
 func light_follows(copy: Node3D) -> void:
 	if _light_rig:
 		_light_rig.shown_as = copy
+		if copy:
+			_light_rig.adopt(copy)
 
 
 ## Puts node and everything visible under it on RENDER_LAYER alone.
