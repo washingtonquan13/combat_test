@@ -257,6 +257,7 @@ func _ready() -> void:
 		else:
 			locomotion = UnitLocomotion.new(unit, playback, _locomotion_set, animation_player.get_parent() as Node3D)
 		locomotion.rest = _rest_in_own
+		locomotion.rests_in_own = _rests_in_own
 	# Hands and feet held on the rungs while a climb clip shows.
 	if climb_animation != "" and animation_player.has_animation(climb_animation):
 		var skeletons: Array[Node] = animation_player.get_parent().find_children("*", "Skeleton3D", true, false)
@@ -387,12 +388,18 @@ func _carry_stance() -> void:
 ## the guard the upper body carries, else the stance's idle. Returns false
 ## for the locomotion set's own idle, which locomotion plays on its frame.
 func _rest_in_own(blend: float) -> bool:
+	return _rests_in_own() and _play(_own_rest(), blend)
+
+
+## Whether that is something other than the locomotion set's idle.
+func _rests_in_own() -> bool:
+	var clip: String = _own_rest()
+	return clip != "" and clip != locomotion.idle_clip()
+
+
+func _own_rest() -> String:
 	var clip: String = String(playback.upper_animation)
-	if clip == "" or clip != _armed_hold():
-		clip = _idle()
-	if clip == "" or clip == locomotion.idle_clip():
-		return false
-	return _play(clip, blend)
+	return clip if clip != "" and clip == _armed_hold() else _idle()
 
 
 ## The armed stance's held loop, or "" when nothing is armed.
@@ -805,8 +812,9 @@ func _on_stance_changed(stance: StringName) -> void:
 
 
 ## Sneaking on or off: locomotion takes its crouch set (or the standing
-## one), and a unit standing in its idle crouches into the other at once,
-## as a stance change shifts it.
+## one), and a unit standing in its idle goes down on its knee, or gets up
+## (LocomotionSet.enter, exit), at once; _on_animation_finished then rests it
+## in the new idle. An order cuts in on it.
 func _on_sneaking_changed(_u: Unit) -> void:
 	var was_idle: String = _idle()
 	if locomotion:
@@ -815,9 +823,12 @@ func _on_sneaking_changed(_u: Unit) -> void:
 		return
 	if _base_animation == was_idle:
 		_base_animation = _idle()
-	var showing_idle: bool = String(playback.current_animation) == was_idle
-	if showing_idle and was_idle != _idle() and not unit.is_moving() and _active_sequence == null:
-		_play(_idle(), LocomotionDriver.CROUCH_BLEND)
+	var showing: String = String(playback.current_animation)
+	var settling: bool = locomotion != null and locomotion.settling(showing)
+	if (showing == was_idle or settling) and was_idle != _idle() and not unit.is_moving() and _active_sequence == null:
+		var change: String = locomotion.crouch_change(unit.is_sneaking()) if locomotion else ""
+		if change == "" or not _play(change, LocomotionDriver.CROUCH_BLEND if settling else LocomotionDriver.CHANGE_BLEND):
+			_play(_idle(), LocomotionDriver.CROUCH_BLEND)
 
 
 ## What the ladder is showing: 1 climbing up, -1 down, 2 over the top
@@ -1087,6 +1098,8 @@ func _on_animation_finished(anim_name: StringName) -> void:
 			# is the only one of the three that's actually seamless.
 			return
 
+	if locomotion and locomotion.settling(anim_name):
+		blend = LocomotionDriver.CHANGE_BLEND
 	if not unit.is_moving():
 		_rest_on_base_animation(blend)
 

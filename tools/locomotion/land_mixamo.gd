@@ -9,10 +9,10 @@ extends SceneTree
 # clips are taken out of the library); the run start, jog and turning loops
 # stay author_gait.gd's and make_locomotion.gd's.
 #
-# It also lands sneaking's crouch (LocomotionSet.sneak, its own set with an
-# idle and a walk only) from tools/locomotion/takes/mixamo_crouch.glb (the
-# same script with CROUCH=1), as crouch_idle and crouch_walk. The reviewed
-# takes are picked by letter: CROUCH_IDLE=a|b, CROUCH_WALK=a|b|c (unset: b and a, the ones chosen).
+# Sneaking's crouch (LocomotionSet.sneak, the crouch_ clips) is not made
+# here since 2026-12-27: it is its own performance, landed from outside, and
+# this leaves its clips and its set as they are. (Mixamo's crouch was
+# tools/locomotion/takes/mixamo_crouch.glb.)
 #
 #   godot --headless --path . -s res://tools/locomotion/land_mixamo.gd
 #
@@ -57,9 +57,6 @@ const TAKES := "res://tools/locomotion/takes/mixamo.glb"
 const MakeIdle := preload("res://tools/locomotion/make_idle.gd")
 ## The body the idle is finished on.
 const IDLE_BODY := "res://assets/characters/vitruvian/m1/body.scn"
-## mixamo_retarget.py with CROUCH=1: the crouch takes for sneaking.
-const CROUCH_TAKES := "res://tools/locomotion/takes/mixamo_crouch.glb"
-const SetScript := preload("res://systems/unit_system/locomotion_set.gd")
 const MODEL := "res://tools/rig/humanoid_rig_model.tscn"
 const LIBRARY_PATH := "res://assets/locomotion_animations.tres"
 const SET_PATH := "res://data/locomotion/humanoid.tres"
@@ -151,19 +148,6 @@ func _land() -> void:
 	for n: String in RUN_STOPS:
 		run_stops.append(_bake(library, n, "run_stop"))
 	set.jog_stops.assign(run_stops)
-	print("\nCROUCH")
-	var crouch_takes: Node3D = (load(CROUCH_TAKES) as PackedScene).instantiate()
-	root.add_child(crouch_takes)
-	_use(crouch_takes)
-	if not _same_rest(hero):
-		quit(1)
-		return
-	# Which of the reviewed takes are the crouch's (CROUCH_IDLE, CROUCH_WALK: a, b, c).
-	var sneak: Resource = SetScript.new()
-	sneak.idle = _bake(library, "crouch_idle", "idle", _pick("CROUCH_IDLE", "crouch_idle_", "b"))
-	sneak.walk = _bake(library, "crouch_walk", "straight", _pick("CROUCH_WALK", "crouch_walk_"))
-	set.sneak = sneak
-
 	print("\nONTO THE IDLE")
 	var hero_player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
 	if hero_player.has_animation_library(LIBRARY):
@@ -176,11 +160,11 @@ func _land() -> void:
 		_reland(clip, idle_poses, hero_player, hero, clip in set.turns)
 	print("
 FOOT STRIKES")
-	for clip: Resource in [set.walk, set.run, set.sneak.walk]:
+	for clip: Resource in [set.walk, set.run]:
 		_mark_strikes(clip, hero_player, hero)
 	print("
 FOOT PLANTS")
-	for clip: Resource in [set.idle, set.walk, set.run, set.walk_start, set.sneak.idle, set.sneak.walk] + set.walk_stops + set.jog_stops + set.turns:
+	for clip: Resource in [set.idle, set.walk, set.run, set.walk_start] + set.walk_stops + set.jog_stops + set.turns:
 		_mark_plants(clip, hero_player, hero)
 
 	var err: Error = ResourceSaver.save(library, LIBRARY_PATH)
@@ -304,12 +288,6 @@ func _roots(g: PackedVector3Array, how: String) -> PackedVector3Array:
 
 func _xf(p: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, p.y), Vector3(p.x, 0.0, p.z))
-
-
-## The take named stem + the letter in environment variable `env` (the chosen one when unset).
-func _pick(env: String, stem: String, chosen: String = "a") -> String:
-	var letter: String = OS.get_environment(env).strip_edges().to_lower()
-	return stem + (letter if letter != "" else chosen)
 
 
 ## Take `take` (`name` unless given) baked in place over its roots, into the

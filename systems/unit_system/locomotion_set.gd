@@ -40,12 +40,18 @@ extends Resource
 @export var turn_loop_left: LocomotionClip
 @export var turn_loop_right_in: LocomotionClip
 @export var turn_loop_right: LocomotionClip
-## Sneaking's crouch (BG3's Sneak): a set of its own with an idle and a walk
-## only. No run, so a sneaker never breaks into one; no stops, so it brakes
-## onto its end; no turns in place, so it turns on the spot by UnitFacing
-## without standing up. Its walk's own speed is the sneaking speed.
-## UnitLocomotion swaps to it while the unit sneaks (Unit.sneaking).
+## Sneaking's crouch (BG3's Sneak): a set of its own. Its idle holds low on
+## one knee, its walk goes taller; between them its `walk_start` and
+## `walk_stops`, which SimpleLocomotion plays (here only), and `enter` and
+## `exit` from and to standing. No run, so a sneaker never breaks into one;
+## no turns in place, so it turns on the spot by UnitFacing without standing
+## up. Its walk's own speed is the sneaking speed. The driver swaps to it
+## while the unit sneaks (Unit.sneaking).
 @export var sneak: LocomotionSet
+## A crouch set's own: from the standing idle into this set's idle, and back
+## out of it. UnitAnimator plays them when a standing unit's sneaking changes.
+@export var enter: LocomotionClip
+@export var exit: LocomotionClip
 
 
 ## The stop off `loop` that comes up first after `seconds` into it, and how

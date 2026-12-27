@@ -1,6 +1,6 @@
 extends AiTestCase
 ## The game moves a unit along its facing, so a walk's planted feet only
-## stay put if the clip's root faces the way the take goes. The Mixamo
+## stay put if the clip's root faces the way the take goes. Mixamo's old
 ## crouch walk's hips are turned 45 deg off its way; a root faced by them
 ## skated every planted foot ~0.5 m sideways (land_mixamo.gd "straight").
 

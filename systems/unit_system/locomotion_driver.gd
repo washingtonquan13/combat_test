@@ -13,6 +13,8 @@ extends RefCounted
 ## under way in SimpleLocomotion; UnitLocomotion (unused by the humanoid)
 ## hands over at its own blends.
 const CROUCH_BLEND := 0.4
+## Into and out of the clips that crouch and stand (LocomotionSet.enter, exit).
+const CHANGE_BLEND := 0.15
 
 ## Held (ClickRouter's hold-to-move): the orders are steering, not
 ## destinations (ground_click_target.gd sets it while the button is down).
@@ -25,6 +27,10 @@ var held: bool = false:
 ## it plays the rest itself (a drawn weapon's guard) and returns true, or
 ## returns false for the set's idle (UnitAnimator sets it).
 var rest: Callable
+## Whether the unit would come to rest in something of its own (that guard)
+## rather than the set's idle: a stop that ends in the idle is not played
+## then (UnitAnimator sets it).
+var rests_in_own: Callable
 ## The planted feet held to the ground (null when the driver pins none).
 var foot_lock: BodyFootLock = null
 
@@ -47,6 +53,18 @@ func turn_loop(_left: bool) -> String:
 ## The unit began or stopped sneaking: on, the set's crouch is shown.
 func crouch(_on: bool) -> void:
 	pass
+
+
+## The clip a standing unit crouches with (on), or stands up with; "" for
+## none, the idles then blend.
+func crouch_change(_on: bool) -> String:
+	return ""
+
+
+## Whether `clip` is on its way to the idle, the unit standing: a crouch, a
+## rise, a stop's last frames.
+func settling(_clip: String) -> bool:
+	return false
 
 
 ## Whether a move is under way that this drives (UnitMovement asks travel()).
