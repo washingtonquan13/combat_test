@@ -4,20 +4,25 @@ extends Node3D
 ## Baldur's Gate 3: a soft key, a fill, a rim and an eye light that travel
 ## with the character, on top of the world's light.
 ##
+## TWO SETUPS, one for each way a character is looked at (LOOKS), as Larian
+## has them (reports/bg3_character_shaders/study.md); GameMode picks:
+## - TALK, in a conversation or a cutscene: the key stands well to the side,
+##   so half the face falls into soft shade and has a shape; a fill at about
+##   a quarter of it from the other side; a rim behind. The key takes
+##   the side the face is turned to (_side), so the shade is always on the
+##   side nearer the lens and a face is never lit from behind.
+## - PLAY, everywhere else: no key. The sun and the lamps are the key; a weak
+##   fill by the camera keeps the front readable, and the key's own light
+##   goes behind as a second rim, so the figure parts from the ground.
+##
 ## THE FOUR LIGHTS (all SpotLight3D, placed round the character relative to
-## the camera, see the *_PLACE constants):
-## - Key: about 35 degrees off the view axis on the camera's left and a
-##   little above, so the face is modelled, not flat; its shadow edges are
-##   blurred wide (shadow_blur) so the nose and brow throw soft shadows.
-## - Fill: on the camera's right, at about half the key, with a dim
-##   specular and blurrier shadows still, so the shadow side never goes
-##   black (dark skin included) and adds no second hot highlight.
-## - Rim: behind and above, to part the head and shoulders from the scene.
+## the camera): Key and Fill have wide, blurred shadow edges (shadow_blur),
+## and the fill a dim specular, so it adds no second hot highlight.
 ## - Eye: close to the lens, almost no diffuse light (light_energy) but a
 ##   strong specular (light_specular), so it puts a catchlight in the wet,
-##   glossy eyes and only a faint sheen on rougher skin. Its own light, not a
-##   tuned key: the key sits 35 degrees off axis, so its glint lands at the
-##   eye's edge, and a key bright enough to glint would flatten the face.
+##   glossy eyes and only a faint sheen on rougher skin (our skin shader
+##   takes no light's shine above 1). Its own light, not a tuned key: the key
+##   sits far off axis, so its glint lands at the eye's edge.
 ## Softness comes from shadow_blur, not light_size: on the patched 4.4.1 a
 ## SpotLight3D with a light_size draws its reflection in the eye's clear coat
 ## as a large blown-out white shape (reports/characters/light_rig_v2/), so
@@ -57,7 +62,7 @@ extends Node3D
 ## the lens. It is sized to the unit: the constants below are for a body 2 m
 ## tall and scale with Unit.height and Unit.radius.
 ##
-## EVERY CAMERA. The same rig lights the character in play, in a
+## EVERY CAMERA. One rig, in one of its two setups, lights the body in play, in a
 ## conversation and in a cutscene; whichever camera is on screen is the one
 ## it turns to and whose exposure it reads. While a copy of the body is shown
 ## somewhere else (a StandIn, a CutsceneRole's body) the rig goes with the
@@ -81,39 +86,47 @@ const SPOT_ANGLE: float = 20.0
 ## Cone of the eye light: the head and shoulders only.
 const EYE_SPOT_ANGLE: float = 8.0
 
-## Azimuth (degrees round the character, 0 = toward the camera, positive =
-## camera's right) and elevation of each light. The key's 30/20 put it
-## about 35 degrees off the view axis.
-const KEY_PLACE := Vector2(-30.0, 20.0)
-const FILL_PLACE := Vector2(55.0, 0.0)
-const RIM_PLACE := Vector2(155.0, 40.0)
-const EYE_PLACE := Vector2(6.0, 6.0)
+enum Look { PLAY, TALK }
+
+## Where each light stands, how bright it is and how much shine it leaves in
+## each setup: the azimuth (degrees round the character, 0 = toward the
+## camera, positive = camera's right) and the elevation; the energy at
+## exposure 1; Light3D.light_specular. The fill's shine is low so the shadow
+## side gets light but no second highlight. A rim grazes the skin, where a
+## full shine turns cheek and nose chalk white, so its shine is low too. The
+## eye light's is high against its tiny energy: a catchlight in the eyes, a
+## faint sheen on skin.
+const LOOKS := {
+	Look.TALK: {
+		"Key": [Vector2(-58.0, 22.0), 1.6, 1.0],
+		"Fill": [Vector2(32.0, 4.0), 0.42, 0.25],
+		"Rim": [Vector2(150.0, 35.0), 2.5, 0.1],
+		"Eye": [Vector2(6.0, 6.0), 0.06, 16.0],
+	},
+	Look.PLAY: {
+		"Key": [Vector2(-130.0, 38.0), 4.5, 0.3],
+		"Fill": [Vector2(-20.0, 25.0), 0.9, 0.25],
+		"Rim": [Vector2(130.0, 38.0), 4.5, 0.3],
+		"Eye": [Vector2(6.0, 6.0), 0.06, 16.0],
+	},
+}
+## A face turned less than this from the lens (degrees) leaves the key on
+## the side it was, so it does not jump from side to side.
+const SIDE_HOLD: float = 12.0
 
 ## Shadow edge blur of each light (SpotLight3D.shadow_blur): the key soft,
-## the fill softer, the rim and eye light crisp (the old rig's 1.0).
+## the fill softer, the eye light crisp. The rim is soft too: where it skims
+## a jaw or an ear a crisp edge breaks up into dots.
 const KEY_SHADOW_BLUR: float = 2.5
 const FILL_SHADOW_BLUR: float = 4.0
-const RIM_SHADOW_BLUR: float = 1.0
+const RIM_SHADOW_BLUR: float = 2.5
 const EYE_SHADOW_BLUR: float = 1.0
-
-## Specular multipliers (Light3D.light_specular). The fill's is low so the
-## shadow side gets light but no shine. The eye light's is high against its
-## tiny diffuse energy: a catchlight in the eyes, a faint sheen on skin.
-const KEY_SPECULAR: float = 1.0
-const FILL_SPECULAR: float = 0.25
-const RIM_SPECULAR: float = 1.0
-const EYE_SPECULAR: float = 16.0
 
 ## Share of the scene's main DirectionalLight3D colour the lights take (0 =
 ## the authored colours, 1 = the sun's or moon's own). Kept low so dusk and
 ## moonlight tint the face without staining it.
 const TIME_OF_DAY_SHARE: float = 0.3
 
-## Energies at exposure 1 (before the exposure is divided out).
-@export var key_energy: float = 1.1
-@export var fill_energy: float = 0.55
-@export var rim_energy: float = 1.4
-@export var eye_energy: float = 0.06
 @export var key_color := Color(1.0, 0.96, 0.9)
 @export var fill_color := Color(0.85, 0.9, 1.0)
 @export var rim_color := Color(1.0, 0.97, 0.92)
@@ -133,10 +146,13 @@ static var _watched: SceneTree = null
 var _host: Node3D = null
 ## This rig's light group; 0 on an engine without light groups.
 var _group: int = 0
-## [SpotLight3D, place, aim height, authored energy, authored colour].
+## [SpotLight3D, aim height, authored colour].
 var _lights: Array = []
 ## The size the lights are placed for now; 0 before the first fit.
 var _fitted: float = 0.0
+var _look: Look = Look.PLAY
+## -1 with the key on the camera's left, as authored; 1 with all mirrored.
+var _side: float = -1.0
 
 
 # In _init, not _ready: a unit hands over its body (adopt) while it is still
@@ -150,25 +166,23 @@ func _init() -> void:
 func _ready() -> void:
 	_host = get_parent() as Node3D
 	top_level = true
-	_light("Key", key_color, key_energy, KEY_PLACE, AIM_HEIGHT, SPOT_ANGLE, KEY_SHADOW_BLUR, KEY_SPECULAR)
-	_light("Fill", fill_color, fill_energy, FILL_PLACE, AIM_HEIGHT, SPOT_ANGLE, FILL_SHADOW_BLUR, FILL_SPECULAR)
-	_light("Rim", rim_color, rim_energy, RIM_PLACE, AIM_HEIGHT, SPOT_ANGLE, RIM_SHADOW_BLUR, RIM_SPECULAR)
-	_light("Eye", eye_color, eye_energy, EYE_PLACE, EYE_HEIGHT, EYE_SPOT_ANGLE, EYE_SHADOW_BLUR, EYE_SPECULAR)
+	_light("Key", key_color, AIM_HEIGHT, SPOT_ANGLE, KEY_SHADOW_BLUR)
+	_light("Fill", fill_color, AIM_HEIGHT, SPOT_ANGLE, FILL_SHADOW_BLUR)
+	_light("Rim", rim_color, AIM_HEIGHT, SPOT_ANGLE, RIM_SHADOW_BLUR)
+	_light("Eye", eye_color, EYE_HEIGHT, EYE_SPOT_ANGLE, EYE_SHADOW_BLUR)
 	_follow()
 
 
-func _light(light_name: String, color: Color, energy: float, place: Vector2,
-		aim: float, angle: float, blur: float, specular: float) -> void:
+func _light(light_name: String, color: Color, aim: float, angle: float,
+		blur: float) -> void:
 	var light := SpotLight3D.new()
 	light.name = light_name
 	light.light_color = color
-	light.light_energy = energy
 	light.spot_angle = angle
 	light.spot_angle_attenuation = 0.6
 	# No fall-off with distance inside the reach: the spot stands off the
 	# character only so its cone covers the body.
 	light.spot_attenuation = 0.0
-	light.light_specular = specular
 	light.light_cull_mask = 1 << (Unit.RENDER_LAYER - 1)
 	light.shadow_enabled = shadows
 	light.shadow_caster_mask = 1 << (Unit.RENDER_LAYER - 1)
@@ -180,7 +194,7 @@ func _light(light_name: String, color: Color, energy: float, place: Vector2,
 	# The rig is for the character, not the air round them.
 	light.light_volumetric_fog_energy = 0.0
 	add_child(light)
-	_lights.append([light, place, aim, energy, color])
+	_lights.append([light, aim, color])
 
 
 ## Makes everything visible under node part of what this rig lights. For the
@@ -200,11 +214,12 @@ func _fit(size: float) -> void:
 	_fitted = size
 	for entry in _lights:
 		var light: SpotLight3D = entry[0]
-		var place: Vector2 = entry[1]
-		var aim: float = entry[2]
-		var azimuth := deg_to_rad(place.x)
+		var aim: float = entry[1]
+		var place: Vector2 = LOOKS[_look][String(light.name)][0]
+		var azimuth := deg_to_rad(-place.x * _side)
 		var elevation := deg_to_rad(place.y)
 		var offset := Vector3(sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation)) * DISTANCE * size
+		light.light_specular = LOOKS[_look][String(light.name)][2]
 		light.spot_range = (DISTANCE + REACH_PAST) * size
 		light.position = Vector3(0.0, aim * size, 0.0) + offset
 		light.basis = Basis.looking_at(-offset.normalized())
@@ -225,12 +240,39 @@ func _follow() -> void:
 	if _host is Unit:
 		var unit := _host as Unit
 		size = maxf(unit.height / FIT_HEIGHT, unit.radius / FIT_RADIUS)
-	if not is_equal_approx(size, _fitted):
-		_fit(size)
 	var yaw := camera.global_rotation.y
 	var seen: Node3D = shown_as if is_instance_valid(shown_as) and shown_as.is_inside_tree() else _host
+	var look := look_now()
+	var side := _side_for(seen, yaw) if look == Look.TALK else -1.0
+	if look != _look or side != _side or not is_equal_approx(size, _fitted):
+		_look = look
+		_side = side
+		_fit(size)
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), seen.global_position)
 	_shade(camera)
+
+
+## The setup the screen calls for now.
+static func look_now() -> Look:
+	match GameMode.current_mode():
+		GameMode.Mode.DIALOGUE, GameMode.Mode.NEGOTIATION, GameMode.Mode.CUTSCENE:
+			return Look.TALK
+	return Look.PLAY
+
+
+## Which side the key takes: the one the body shown faces, seen from the
+## camera (a bare model faces its own +Z). Unchanged while it looks nearly at
+## the lens or away from it.
+func _side_for(seen: Node3D, yaw: float) -> float:
+	# A unit entering the tree readies its children first: it cannot say yet.
+	if not seen.is_node_ready():
+		return _side
+	var front: Vector3 = seen.visual_forward() if seen.has_method(&"visual_forward") else seen.global_basis.z
+	var to_lens := Basis(Vector3.UP, yaw)
+	var turned := rad_to_deg(atan2(front.dot(to_lens.x), front.dot(to_lens.z)))
+	if absf(turned) < SIDE_HOLD or absf(turned) > 180.0 - SIDE_HOLD:
+		return _side
+	return signf(turned)
 
 
 ## Sets each light's energy and colour for what the camera shows now: the
@@ -242,8 +284,8 @@ func _shade(camera: Camera3D) -> void:
 	var sun := _main_light(get_viewport())
 	for entry in _lights:
 		var light: SpotLight3D = entry[0]
-		var energy: float = entry[3] / exposure
-		var color: Color = entry[4]
+		var energy: float = LOOKS[_look][String(light.name)][1] / exposure
+		var color: Color = entry[2]
 		if sun:
 			color = color.lerp(sun.light_color, TIME_OF_DAY_SHARE)
 		if light.light_energy != energy:

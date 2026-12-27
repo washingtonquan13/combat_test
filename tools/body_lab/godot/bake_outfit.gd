@@ -208,7 +208,7 @@ func _item(piece: Dictionary, material: Material, seen := 0.0, index := PackedIn
 	if (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 < REMNANT:
 		return null
 	var own := material.resource_name # _part names it after the piece, which a shared one is not
-	var cloth := material is ShaderMaterial and (material as ShaderMaterial).shader.resource_path.get_file() != "skin_shader.gdshader"
+	var cloth := material is ShaderMaterial and (material as ShaderMaterial).shader.resource_path.get_file() not in ["skin.gdshader", "skin_shader.gdshader"]
 	var made := _part(piece.mesh, piece.surface, arrays, named if named else String(piece.mesh.name) + ("Metal" if piece.surface else ""), material, true, cloth)
 	if own:
 		material.resource_name = own

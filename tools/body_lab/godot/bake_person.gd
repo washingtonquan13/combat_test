@@ -410,7 +410,7 @@ func _pick(arrays: Array, keep: Dictionary) -> Array:
 
 func _skin(albedo: Texture2D, normal: Texture2D, rough: Texture2D, pores: float) -> ShaderMaterial:
 	var white := _white()
-	var m := _material("res://addons/human_shaders/skin_shader.gdshader", {
+	var m := _material("res://tools/body_lab/godot/skin.gdshader", {
 		"texture_albedo": albedo, "texture_normal": normal,
 		"texture_roughness": rough if rough else white, "roughness": 1.0 if rough else 0.616, "specular": 0.5,
 		"texture_metallic": white, "ambient_occlusion_texture": white, "texture_translucency": white,
