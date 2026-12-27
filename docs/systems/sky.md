@@ -177,14 +177,14 @@ Plan step 10 (2026-12-11, day/night rig, `reports/sky/step10/bench.gd`, logs bes
 Why the old one jarred: its brightness terms ran on separate schedules. The sun's fixed ground fade (2° to -1°), the moon's ramp, ambient, exposure and the sky's stops each had their own, so the evening sky dimmed, brightened again until -5° and dimmed again, the ground fell to almost nothing at -2°, and strong purple and pink were painted on top.
 
 - **`light_in_keys`** (`SkyTimeProfile`): the keys hold the whole of the ground light. SkyDriver's own ramps (`sun_fade_*`, `moon_ramp_deg`, `sky_moon_below_deg`, `sky_moon_blend_deg`) are not used.
-- **Sunlight** is worked out: air mass by sun height (Kasten and Young 1989) and an optical depth per colour. `SEEN_DIM` (0.6) and `SEEN_RED` (0.42) are the shares of the dimming and the reddening that are shown, for the eye getting used to them. The day key is the approved day look.
+- **Sunlight** is worked out: air mass by sun height (Kasten and Young 1989) and an optical depth per colour. `SEEN_DIM` (0.45) and `SEEN_RED` (0.52) are the shares of the dimming and the reddening that are shown, for the eye getting used to them. The day key is the approved day look.
 - **The sky gets the sun as it is above the air** (`sky_sun_color`, `sky_sun_energy`): the atmosphere dims and reddens it itself. Given the ground light it did so twice, and went black at sunset.
 - **Sun to moon in the sky** runs from 0° to -13° (`sky_moon_from_deg`, `sky_moon_to_deg`), so the moon's sky is up before the sun's is gone, on the side away from the sun too.
-- **The blue floor colour** comes in from 8° and holds the ground up through twilight; night ground is about four times the old on screen.
-- 18 keys, blended linearly, set close enough that the curves they sample stay smooth.
-- **Dusk (3°) differs from the approved dusk look:** soft gold instead of purple and pink. User took it 12-26 with both pictures side by side.
-- **Measured** (quarry, Emberlight LOW, wide view, 16:30 to 20:00 and 04:00 to 07:30): ups and downs of the evening sky beyond its net change 80 -> 13 of 255, ground at its darkest 3 -> 13. At the real clock rate through sunset the ground changes at most 0.13 of 255 from one frame to the next.
-- **Left:** clouds catch the first red light quickly at dawn, about 1.5° before sunrise (3.9 of 255 a frame in a 12 s time-lapse of 3.5 hours).
+- **The blue floor colour** (`FLOOR`, `SKY_SHARE`, `AMBIENT`) comes in from 12° and is strongest between 0° and -4°: the land is readable in blue light before the sun is up and after it is down. The first version kept the ground at night level until just before sunrise, which the user called unrealistic (12-26).
+- **The painted colours of the old dusk** (violet overhead, orange round the sun, rose away from it: `ZENITH`, `HORIZON`, `AWAY`, `TOWARD_SUN`, `SKY_SATURATION`, `GRADE`) build from 20° and are gone by -13°. The user missed them in the first version and chose this one from a film of old, new and combined.
+- 19 keys, blended linearly, set close enough that the curves they sample stay smooth.
+- **Measured** (quarry, Emberlight LOW, screen brightness of 255): sunset, wide view looking west, 16:30 to 20:00: ups and downs of the sky beyond its net change 80 -> 18, darkest ground 3 -> 15. Sunrise, looking east, 04:00 to 07:30: 75 -> 7. At the real clock rate the first version's ground changed at most 0.13 from one frame to the next.
+- **Left:** clouds go pink quickly about 1.5° before sunrise. At 0° the land is calmer than the old fiery red.
 
 ## Night and twilight, `temperate.tres` (plan step 9, 2026-12-11; replaced in the quarry 12-26)
 
