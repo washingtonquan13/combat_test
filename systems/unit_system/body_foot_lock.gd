@@ -42,6 +42,17 @@ extends SkeletonModifier3D
 ## off, or steeper than GROUND_STEEPEST, is not stood on and counts as flat.
 ## Like the plants, the ground goes stale: unfed, the drops ease back to 0.
 ##
+## A KNEE ON THE GROUND (sneaking's kneel). A knee this near the floor
+## (KNEE_DOWN, clear of it by KNEE_UP) bears the body: the hips go up or
+## down by the ground under that knee, which brings the knee onto it with
+## the thigh as animated, and the shin turns about the knee until its foot
+## is on the ground behind. The other leg bends as ever. Read off the pose
+## the clip shows, so no clip is marked for it.
+##
+## HELD OR NOT. With `holds` off the feet are carried to the ground and
+## tilted as their plants say but not pinned in place: a unit at rest may
+## be turned on the spot, and its feet go round with it.
+##
 ## WHERE IT RUNS. After BodyInertia and BodyFlinch, before BodyTurnLead and
 ## the gaze: it pins the pose the body is actually showing, inertia and all,
 ## and nothing after it moves the legs.
@@ -84,6 +95,10 @@ const HIPS_DROP := 0.3
 const TILT_MOST := deg_to_rad(30.0)
 const GROUND_RATE := 18.0
 const HIPS_RATE := 6.0
+## How high a knee is off the unit's ground (m) when it bears the body in
+## full, and when not at all.
+const KNEE_DOWN := 0.06
+const KNEE_UP := 0.2
 ## The layer the ground is on (CrawlPose's surfaces).
 const GROUND_MASK: int = CrawlPose.SURFACE_COLLISION_MASK
 
@@ -104,6 +119,8 @@ var _fed: int = -1
 var stride: float = 1.0
 var forward: Vector3 = Vector3.FORWARD
 var _stride: float = 1.0
+## Whether a planted foot is pinned where it is (see HELD OR NOT).
+var holds: bool = true
 ## The height (world) of the ground the unit stands on, fed with the plants.
 var ground_y: float = NAN
 ## Per leg: where the ankle was shown last frame (world; where the next ray
@@ -114,8 +131,13 @@ var _ground_want := [0.0, 0.0]
 var _normal_want := [Vector3.UP, Vector3.UP]
 var _ground := [0.0, 0.0]
 var _normal := [Vector3.UP, Vector3.UP]
-## How far the hips are brought down (m, <= 0), eased.
+## How far the hips are brought down (m; up only onto a knee), eased.
 var _drop: float = 0.0
+## Per leg: how much the knee bears the body (0..1, by the pose), where it
+## was shown last frame (world), and the ground there over ground_y.
+var _kneel := [0.0, 0.0]
+var _knee_at := [Vector3.INF, Vector3.INF]
+var _knee_ground := [0.0, 0.0]
 var _hips: int = -1
 ## Per leg: [upper, lower, foot] bone indices (empty on a rig lacking one).
 var _legs: Array = []
@@ -179,6 +201,8 @@ func release() -> void:
 	_normal = [Vector3.UP, Vector3.UP]
 	_normal_want = [Vector3.UP, Vector3.UP]
 	_drop = 0.0
+	_kneel = [0.0, 0.0]
+	_knee_ground = [0.0, 0.0]
 
 
 func _process(delta: float) -> void:
@@ -196,7 +220,9 @@ func _process(delta: float) -> void:
 		_ground[i] = lerpf(_ground[i], _ground_want[i] if fresh else 0.0, g)
 		_normal[i] = (_normal[i] as Vector3).lerp(_normal_want[i] if fresh else Vector3.UP, g).normalized()
 	var lowest: float = clampf(minf(minf(_ground[0], _ground[1]), 0.0), -HIPS_DROP, 0.0)
-	_drop = lerpf(_drop, lowest, 1.0 - exp(-HIPS_RATE * delta))
+	var knee: int = 0 if _kneel[0] >= _kneel[1] else 1
+	var onto: float = clampf(_knee_ground[knee], -HIPS_DROP, HIPS_DROP) if fresh else 0.0
+	_drop = lerpf(_drop, lerpf(lowest, onto, _kneel[knee]), 1.0 - exp(-HIPS_RATE * delta))
 
 
 ## The ground under each foot, looked for where it was shown last frame.
@@ -205,15 +231,26 @@ func _physics_process(_delta: float) -> void:
 	for i in 2:
 		_ground_want[i] = 0.0
 		_normal_want[i] = Vector3.UP
-		if not fresh or is_nan(ground_y) or not (_ankle_at[i] as Vector3).is_finite():
+		_knee_ground[i] = 0.0
+		if not fresh or is_nan(ground_y):
 			continue
-		var at: Vector3 = _ankle_at[i]
-		var hit: Dictionary = _ground_ray(Vector3(at.x, ground_y + STEP_MOST, at.z),
-				Vector3(at.x, ground_y - STEP_MOST, at.z))
-		if hit.is_empty() or (hit.normal as Vector3).y < GROUND_STEEPEST:
-			continue
-		_ground_want[i] = (hit.position as Vector3).y - ground_y
-		_normal_want[i] = hit.normal
+		var hit: Dictionary = _ground_at(_ankle_at[i])
+		if not hit.is_empty():
+			_ground_want[i] = (hit.position as Vector3).y - ground_y
+			_normal_want[i] = hit.normal
+		if _kneel[i] > 0.0:
+			hit = _ground_at(_knee_at[i])
+			if not hit.is_empty():
+				_knee_ground[i] = (hit.position as Vector3).y - ground_y
+
+
+## The ground under or over `at` that can be stood on; empty for none.
+func _ground_at(at: Vector3) -> Dictionary:
+	if not at.is_finite():
+		return {}
+	var hit: Dictionary = _ground_ray(Vector3(at.x, ground_y + STEP_MOST, at.z),
+			Vector3(at.x, ground_y - STEP_MOST, at.z))
+	return hit if not hit.is_empty() and (hit.normal as Vector3).y >= GROUND_STEEPEST else {}
 
 
 ## The unit this body is worn by, whose space its ground is in.
@@ -244,6 +281,7 @@ func _process_modification() -> void:
 	var skeleton: Skeleton3D = get_skeleton()
 	if skeleton == null or not skeleton.is_inside_tree():
 		return
+	_read_knees(skeleton)
 	_lower_hips(skeleton)
 	for i in 2:
 		pull[i] = 0.0
@@ -251,6 +289,17 @@ func _process_modification() -> void:
 		if _legs.size() <= i or (_legs[i] as Array).is_empty():
 			continue
 		_lock(skeleton, i)
+
+
+## How much each knee bears the body, by how near the floor the clip has it.
+func _read_knees(skeleton: Skeleton3D) -> void:
+	for i in 2:
+		_kneel[i] = 0.0
+		if _legs.size() <= i or (_legs[i] as Array).is_empty():
+			continue
+		var knee: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(_legs[i][1]).origin
+		_knee_at[i] = knee
+		_kneel[i] = 1.0 - smoothstep(KNEE_DOWN, KNEE_UP, knee.y - skeleton.global_position.y)
 
 
 ## The hips brought down by _drop, world up.
@@ -277,6 +326,12 @@ func _lock(skeleton: Skeleton3D, i: int) -> void:
 	if w < LET_GO:
 		_pinned[i] = false
 		_held_off[i] = false
+	elif not holds:
+		if _pinned[i]:
+			# Eased off its pin, as one left behind is.
+			_break_off[i] = ((_pin[i] as Vector3) - ankle_world) * w
+			_break_left[i] = 1.0 if (_break_off[i] as Vector3).length() < SNAP_FROM else 0.0
+		_pinned[i] = false
 	elif not _pinned[i] and not _held_off[i] and w >= PIN_AT:
 		_pinned[i] = true
 		_pin[i] = ankle_world
@@ -297,7 +352,12 @@ func _lock(skeleton: Skeleton3D, i: int) -> void:
 		_ankle_at[i] = ankle_world
 		return
 	var target: Vector3 = to_world.affine_inverse() * held
-	solve(skeleton, bones, target)
+	if _kneel[i] > 0.0:
+		# The hips have brought the knee down: the shin alone finds the foot.
+		solve(skeleton, bones, skeleton.get_bone_global_pose(bones[2]).origin.lerp(target, 1.0 - _kneel[i]))
+		_aim_shin(skeleton, bones, target, _kneel[i])
+	else:
+		solve(skeleton, bones, target)
 	_tilt(skeleton, bones, i, w)
 	var shown: Vector3 = to_world * skeleton.get_bone_global_pose(bones[2]).origin
 	_ankle_at[i] = shown
@@ -312,6 +372,22 @@ func _lock(skeleton: Skeleton3D, i: int) -> void:
 		_break_left[i] = 1.0 if off.length() < SNAP_FROM else 0.0
 		_break_off[i] = off
 	pull[i] = Vector2(shown.x - ankle_world.x, shown.z - ankle_world.z).length()
+
+
+## The shin turned about its knee by `w` of the way to `target` (skeleton
+## space), the foot keeping its way.
+func _aim_shin(skeleton: Skeleton3D, bones: Array, target: Vector3, w: float) -> void:
+	var knee: Transform3D = skeleton.get_bone_global_pose(bones[1])
+	var foot: Transform3D = skeleton.get_bone_global_pose(bones[2])
+	var now: Vector3 = foot.origin - knee.origin
+	var want: Vector3 = target - knee.origin
+	if now.length() < 1e-4 or want.length() < 1e-4:
+		return
+	var turn := Quaternion.IDENTITY.slerp(Quaternion(now.normalized(), want.normalized()), w)
+	var shin: Basis = Basis(turn) * knee.basis.orthonormalized()
+	var thigh: Basis = skeleton.get_bone_global_pose(bones[0]).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(bones[1], (thigh.inverse() * shin).get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(bones[2], (shin.inverse() * foot.basis.orthonormalized()).get_rotation_quaternion())
 
 
 ## The foot `bones[2]` tilted onto the ground's normal by `w` (how planted

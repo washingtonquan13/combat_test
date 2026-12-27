@@ -363,9 +363,10 @@ func _plant_feet() -> void:
 	_plant(clip, at, (_v / shown if shown > 0.01 else 1.0) * _stretch)
 
 
-func _plant(clip: LocomotionClip, at: float, stride: float) -> void:
+func _plant(clip: LocomotionClip, at: float, stride: float, holds: bool = true) -> void:
 	if foot_lock == null:
 		return
+	foot_lock.holds = holds
 	foot_lock.ground_y = _unit.global_position.y
 	var way: Vector3 = _unit.first_leg()
 	way.y = 0.0
@@ -385,6 +386,19 @@ func tick(_delta: float) -> void:
 	# word (Unit.force_stop_movement).
 	if _moving:
 		finish()
+	_settle_feet()
+
+
+## Down on a knee (or going down, or getting up) the feet and that knee keep
+## to the ground too, not pinned: it may be turned on the spot.
+func _settle_feet() -> void:
+	var sneak: LocomotionSet = _standing.sneak
+	if foot_lock == null or sneak == null:
+		return
+	for clip: LocomotionClip in [sneak.idle, sneak.enter, sneak.exit] + sneak.walk_stops:
+		if clip and _playback.current_animation == clip.clip:
+			_plant(clip, _playback.current_animation_position, 1.0, false)
+			return
 
 
 func finish() -> bool:
