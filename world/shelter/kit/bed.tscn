@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/bed.res" id="1_r"]
+
+[sub_resource type="BoxShape3D" id="b0"]
+size = Vector3(1.5, 0.55, 2.1)
+
+[sub_resource type="BoxShape3D" id="b1"]
+size = Vector3(1.5, 0.4, 0.12)
+
+[node name="Bed" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_r")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.275, 1.05)
+shape = SubResource("b0")
+
+[node name="Shape2" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.75, 0.06)
+shape = SubResource("b1")

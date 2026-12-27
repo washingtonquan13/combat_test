@@ -105,7 +105,7 @@ var start_area: StringName = &"shelter_b7"
 
 ## The debug START IN picker's choices: area id -> label. Picking one sets
 ## start_area, so BEGIN ADVENTURE / QUICK CREATE land the new game there.
-const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin_quarry": "START: QUARRY"}
+const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin_quarry": "START: QUARRY", &"shelter_kit_test": "START: SHELTER KIT"}
 
 @onready var _tabs: TabContainer = %Tabs
 @onready var _name_edit: LineEdit = %NameEdit

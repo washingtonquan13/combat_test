@@ -16,6 +16,10 @@ extends Node3D
 ## and goes back up if anyone steps in; there is no crush. A moving door
 ## takes no orders from its panels until it stops.
 ##
+## A door may slide another way: lower_travel and upper_travel say how far
+## each leaf goes to open, and a door of one leaf has no UpperLeaf (the
+## shelter kit's doors go sideways into their wall, world/shelter/kit/).
+##
 ## Placed with its origin on the floor at the middle of the opening, -Z/+Z
 ## the two sides of the wall. persistent_id saves it open or shut.
 
@@ -30,22 +34,26 @@ signal closed
 @export var seconds: float = 1.2
 
 ## The opening the leaves fill (width, height), as the scene is built.
-const OPENING := Vector2(1.4, 2.2)
+@export var opening := Vector2(1.4, 2.2)
+## Where each leaf goes from shut to open.
+@export var lower_travel := Vector3(0, 2.2, 0)
+@export var upper_travel := Vector3(0, 1.1, 0)
 const LIT_OPEN := Color(0.25, 1.0, 0.45)
 const LIT_SHUT := Color(1.0, 0.3, 0.2)
 
 @onready var _lower: StaticBody3D = $LowerLeaf
-@onready var _upper: StaticBody3D = $UpperLeaf
-var _lower_shut_y: float
-var _upper_shut_y: float
+@onready var _upper: StaticBody3D = get_node_or_null("UpperLeaf")
+var _lower_shut: Vector3
+var _upper_shut: Vector3
 var _lights: Array[StandardMaterial3D] = []
 var _tween: Tween
 
 
 func _ready() -> void:
 	set_physics_process(false)
-	_lower_shut_y = _lower.position.y
-	_upper_shut_y = _upper.position.y
+	_lower_shut = _lower.position
+	if _upper:
+		_upper_shut = _upper.position
 	for panel in [$PanelFront, $PanelBack]:
 		var light: MeshInstance3D = panel.get_node("Light")
 		var material := StandardMaterial3D.new()
@@ -72,9 +80,10 @@ func set_open(value: bool) -> bool:
 	_show_lights()
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# Full travel takes `seconds`; a reversed close only goes back the way it came.
-	var time: float = maxf(seconds * absf(_lower_y() - _lower.position.y) / OPENING.y, 0.05)
-	_tween.tween_property(_lower, "position:y", _lower_y(), time)
-	_tween.tween_property(_upper, "position:y", _upper_y(), time)
+	var time: float = maxf(seconds * _lower_goal().distance_to(_lower.position) / lower_travel.length(), 0.05)
+	_tween.tween_property(_lower, "position", _lower_goal(), time)
+	if _upper:
+		_tween.tween_property(_upper, "position", _upper_goal(), time)
 	_tween.chain().tween_callback(_stopped)
 	# Closing, watch the doorway every frame and go back up if someone steps in.
 	set_physics_process(not value)
@@ -120,17 +129,18 @@ func load_state(state: Dictionary) -> void:
 
 
 func _snap() -> void:
-	_lower.position.y = _lower_y()
-	_upper.position.y = _upper_y()
+	_lower.position = _lower_goal()
+	if _upper:
+		_upper.position = _upper_goal()
 	_show_lights()
 
 
-func _lower_y() -> float:
-	return _lower_shut_y + (OPENING.y if is_open else 0.0)
+func _lower_goal() -> Vector3:
+	return _lower_shut + (lower_travel if is_open else Vector3.ZERO)
 
 
-func _upper_y() -> float:
-	return _upper_shut_y + (OPENING.y * 0.5 if is_open else 0.0)
+func _upper_goal() -> Vector3:
+	return _upper_shut + (upper_travel if is_open else Vector3.ZERO)
 
 
 func _show_lights() -> void:
@@ -143,11 +153,11 @@ func _show_lights() -> void:
 ## A unit or a movable prop standing where the leaves come down.
 func _someone_in_the_way() -> bool:
 	var box := BoxShape3D.new()
-	box.size = Vector3(OPENING.x - 0.1, OPENING.y, 0.6)
+	box.size = Vector3(opening.x - 0.1, opening.y, 0.6)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
-	query.transform = global_transform.translated_local(Vector3(0, OPENING.y * 0.5, 0))
-	query.exclude = [_lower.get_rid(), _upper.get_rid()]
+	query.transform = global_transform.translated_local(Vector3(0, opening.y * 0.5, 0))
+	query.exclude = [_lower.get_rid(), _upper.get_rid()] if _upper else [_lower.get_rid()]
 	# Not who is in a pit that reaches down to here.
 	query.collision_mask &= ~Space.PITS
 	for hit in get_world_3d().direct_space_state.intersect_shape(query, 16):
@@ -157,7 +167,7 @@ func _someone_in_the_way() -> bool:
 
 
 func _rebake() -> void:
-	var size := Vector3(OPENING.x, OPENING.y * 2.0, 0.4)
+	var size := Vector3(opening.x, opening.y * 2.0, 0.4)
 	var box := AABB(-size * 0.5 + Vector3(0, size.y * 0.5, 0), size)
 	NavigationGrid.invalidate_region(_world_root(), (global_transform * box).grow(0.5))
 

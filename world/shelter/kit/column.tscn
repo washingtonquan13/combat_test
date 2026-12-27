@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/hall_column.res" id="1_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/cut.tres" id="2_r"]
+
+[sub_resource type="BoxMesh" id="foot"]
+size = Vector3(1.2, 0.006, 1.2)
+
+[sub_resource type="BoxShape3D" id="b1"]
+size = Vector3(1.2, 8, 1.2)
+
+[node name="Column" type="Node3D"]
+
+[node name="Body" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("1_r")
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 4, 0)
+shape = SubResource("b1")
+
+[node name="Footprint" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.003, 0)
+material_override = ExtResource("2_r")
+cast_shadow = 0
+mesh = SubResource("foot")

@@ -1,0 +1,294 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/shelter/shelter_floor.gd" id="1_r"]
+[ext_resource type="Script" path="res://world/shelter/kit/shelter_wall.gd" id="2_r"]
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="3_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/floor.tres" id="4_r"]
+[ext_resource type="PackedScene" path="res://world/ceiling.tscn" id="5_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/ceiling.tres" id="6_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/door_home.tscn" id="7_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/door_section.tscn" id="8_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/column.tscn" id="9_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bench.tscn" id="10_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bed.tscn" id="11_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/desk.tscn" id="12_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/stool.tscn" id="13_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_home.res" id="14_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_big.res" id="15_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_hall.res" id="16_r"]
+[ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="17_r"]
+[ext_resource type="Environment" path="res://world/combat_environment.tres" id="18_r"]
+
+[node name="ShelterKitTest" type="Node3D"]
+script = ExtResource("1_r")
+
+[node name="LevelGeometry" type="Node3D" parent="."]
+
+[node name="HomeFloor" parent="LevelGeometry" instance=ExtResource("3_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, -0.5, -3)
+size = Vector3(6, 1, 6)
+
+[node name="MeshInstance3D" parent="LevelGeometry/HomeFloor" index="0"]
+material_override = ExtResource("4_r")
+
+[node name="HomeCeiling" parent="LevelGeometry" instance=ExtResource("5_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 3.12, -3)
+size = Vector3(6, 0.2, 6)
+
+[node name="MeshInstance3D" parent="LevelGeometry/HomeCeiling" index="0"]
+material_override = ExtResource("6_r")
+
+[node name="HomeNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, 0, -6)
+script = ExtResource("2_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="HomeEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 9, 0, -6)
+script = ExtResource("2_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="HomeSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 9, 0, 0)
+script = ExtResource("2_r")
+style = "home"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+
+[node name="HomeWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3, 0, 0)
+script = ExtResource("2_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="HallFloor" parent="LevelGeometry" instance=ExtResource("3_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8, -0.5, 6)
+size = Vector3(16, 1, 12)
+
+[node name="MeshInstance3D" parent="LevelGeometry/HallFloor" index="0"]
+material_override = ExtResource("4_r")
+
+[node name="HallCeiling" parent="LevelGeometry" instance=ExtResource("5_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8, 8.12, 6)
+size = Vector3(16, 0.2, 12)
+
+[node name="MeshInstance3D" parent="LevelGeometry/HallCeiling" index="0"]
+material_override = ExtResource("6_r")
+
+[node name="HallNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
+script = ExtResource("2_r")
+style = "hall"
+bays = 4
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+backed = true
+
+[node name="HallEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 0, 0)
+script = ExtResource("2_r")
+style = "hall"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"section_door"
+})
+backed = true
+
+[node name="HallSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 16, 0, 12)
+script = ExtResource("2_r")
+style = "hall"
+bays = 4
+backed = true
+
+[node name="HallWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 12)
+script = ExtResource("2_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="NextFloor" parent="LevelGeometry" instance=ExtResource("3_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 18, -0.5, 6)
+size = Vector3(4, 1, 4)
+
+[node name="MeshInstance3D" parent="LevelGeometry/NextFloor" index="0"]
+material_override = ExtResource("4_r")
+
+[node name="NextCeiling" parent="LevelGeometry" instance=ExtResource("5_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 18, 8.12, 6)
+size = Vector3(4, 0.2, 4)
+
+[node name="MeshInstance3D" parent="LevelGeometry/NextCeiling" index="0"]
+material_override = ExtResource("6_r")
+
+[node name="NextNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 4)
+script = ExtResource("2_r")
+style = "hall"
+bays = 1
+backed = true
+
+[node name="NextEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 0, 4)
+script = ExtResource("2_r")
+style = "hall"
+bays = 1
+backed = true
+
+[node name="NextSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 20, 0, 8)
+script = ExtResource("2_r")
+style = "hall"
+bays = 1
+backed = true
+
+[node name="NextWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, 8)
+script = ExtResource("2_r")
+style = "hall"
+bays = 1
+doorways = Dictionary[int, StringName]({
+0: &"section_door"
+})
+
+[node name="HomeDoor" parent="." instance=ExtResource("7_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0, 0)
+persistent_id = &"kit_home_door"
+
+[node name="SectionDoor" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, 6)
+persistent_id = &"kit_section_door"
+
+[node name="Column" parent="." instance=ExtResource("9_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12, 0, 8)
+
+[node name="Bench1" parent="." instance=ExtResource("10_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0, 5)
+
+[node name="Bench2" parent="." instance=ExtResource("10_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0, 9)
+
+[node name="Bench3" parent="." instance=ExtResource("10_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.6, 0, 7)
+
+[node name="Bench4" parent="." instance=ExtResource("10_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8.4, 0, 7)
+
+[node name="Bed" parent="." instance=ExtResource("11_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.17, 0, -5.58)
+
+[node name="Desk" parent="." instance=ExtResource("12_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.42, 0, -2)
+
+[node name="Stool" parent="." instance=ExtResource("13_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4.45, 0, -2)
+
+[node name="LampBed" type="MeshInstance3D" parent="LevelGeometry/HomeCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -1, -0.14, -1.2)
+mesh = ExtResource("14_r")
+
+[node name="LampBedLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5, 2.75, -4.2)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.0
+light_size = 0.2
+omni_range = 7.0
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampDesk" type="MeshInstance3D" parent="LevelGeometry/HomeCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -1.4, -0.14, 1.3)
+mesh = ExtResource("14_r")
+
+[node name="LampDeskLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.6, 2.75, -1.7)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.0
+light_size = 0.2
+omni_range = 7.0
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampDoor" type="MeshInstance3D" parent="LevelGeometry/HomeCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.4, -0.14, 1.1)
+mesh = ExtResource("14_r")
+
+[node name="LampDoorLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.4, 2.75, -1.9)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 0.8
+light_size = 0.2
+omni_range = 7.0
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampBig" type="MeshInstance3D" parent="LevelGeometry/HallCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, -0.14, 1)
+mesh = ExtResource("15_r")
+
+[node name="LampBigLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 7.75, 7)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 3.0
+light_size = 0.8
+omni_range = 17
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampHome" type="MeshInstance3D" parent="LevelGeometry/HallCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -2, -0.14, -4.2)
+mesh = ExtResource("16_r")
+
+[node name="LampHomeLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 7.75, 1.8)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.4
+light_size = 0.4
+omni_range = 13
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampSection" type="MeshInstance3D" parent="LevelGeometry/HallCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.2, -0.14, 0)
+mesh = ExtResource("16_r")
+
+[node name="LampSectionLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.2, 7.75, 6)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.6
+light_size = 0.4
+omni_range = 13
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampNext" type="MeshInstance3D" parent="LevelGeometry/NextCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("16_r")
+
+[node name="LampNextLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 18, 7.75, 6)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.4
+light_size = 0.4
+omni_range = 11
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="PartySpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0, -2)
+
+[node name="CRPGCamera" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 6, 10, 8)
+max_pan_radius = 14
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("18_r")
