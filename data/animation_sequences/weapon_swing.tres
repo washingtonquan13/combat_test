@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_attack"]
 script = ExtResource("2_phase")
-animation_name = "Weapon/Swing"
+animation_name = "Attack/Slash"
 advance_trigger = 0
 duration = 0.3
 

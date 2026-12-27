@@ -7,6 +7,7 @@ How our people, clothes and creatures are made, from the first picture to the ga
 | [Vitruvian body](vitruvian_body.md) | The shared body, and everything we changed on it |
 | [Outfits](outfits.md) | From a blank to clothes that move with the body |
 | [Harpy](harpy.md) | The first creature: feathers, bird legs, wings, eyes |
+| [Combat animation](combat_animation.md) | What an attack must look and feel like: beats, timing, poses, space, checks |
 | Heads | `reports/body_lab/heads/README.md` (steps, commands, traps) |
 | Hair | `reports/body_lab/cast/hair/ROLLOUT.md`, and a README for each hairstyle |
 

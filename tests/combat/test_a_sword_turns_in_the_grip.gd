@@ -6,8 +6,10 @@ extends AiTestCase
 ## 2. Cut off halfway, the next clip brings the sword back to its rest hold.
 ## 3. The other hand's thrust (ClipMirror) turns the other hand's sword.
 ## 4. Every one-handed sword stance holds as it always did.
+## 5. The slash crosses straight ahead, in reach, on its hit key.
 
 const THRUST: StringName = &"Attack/Thrust"
+const SLASH: StringName = &"Attack/Slash"
 const BLADE: float = 0.823
 const BODIES: Array[String] = ["cc_male_model", "vitruvian_harpy_model", "vitruvian_m1_model", "vitruvian_w5_model"]
 
@@ -62,6 +64,11 @@ func _check(label: String, model: CharacterModel) -> void:
 	for i in 40:
 		await get_tree().process_frame
 	check("%s: cut off, the sword goes back to its hold" % label, _turn(skeleton, right) < 0.1, "%.1f deg" % _turn(skeleton, right))
+
+	tree.play(SLASH, 0.0)
+	tree.seek(_moment(player.get_animation(SLASH)), true)
+	var cut: Vector3 = _tip(model, model.main_hand_grip)
+	check("%s: the slash crosses straight ahead, in reach" % label, absf(cut.x) < 0.3 and cut.z > 1.3 and cut.z < 2.0, str(cut))
 
 	tree.play(&"Mirror/Thrust", 0.0)
 	tree.seek(hit, true)

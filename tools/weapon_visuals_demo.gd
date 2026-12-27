@@ -51,7 +51,7 @@ func _sword_hits_on_its_key() -> void:
 	await _wait(2.0)
 	_check("the sword is in the hero's hand", _weapons(_hero).held_model(MAIN) != null)
 	var t: Dictionary = await _timed(_attack("Swing"), near)
-	_check("the clip played (%s)" % t.clip, t.clip == "Weapon/Swing")
+	_check("the clip played (%s)" % t.clip, t.clip == "Attack/Slash")
 	_check("the hit landed on the clip's key (%.2f s in), not at the start" % t.impact, t.impact >= 0.2)
 	_check("damage came with the impact (%.2f s)" % t.damage, t.damage >= t.impact and t.damage < t.impact + 0.05)
 	_check("the hero held the turn through recovery and the gap (idle %.2f s after the clip)" % (t.done - t.impact),
