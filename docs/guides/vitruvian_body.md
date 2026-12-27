@@ -23,6 +23,8 @@ Part of [Making characters](README.md). Paths are from `reports/body_lab/` unles
 | Neckline shares its points | Thin gaps showed between head and body | `bodyshape/neckline.py`, `heads/scripts/subd.py` |
 | Finer skin on head, torso and arms | Smooth outlines close up | `heads/scripts/subd.py` |
 | Body skin eased to the face's colour | The face comes from a scan, the body from the library | `man_tone.py`, `tone_woman.py` |
+| Finer face skin: pores and creases a little darker and duller, faint variation in blood and pigment | The colour pictures were smooth as plastic close up | `heads/skin_detail/all.sh` |
+| Ears that glow with the light behind the head | Thin skin lets light through | `heads/thin_pass/thin.py`, `tools/body_lab/godot/skin.gdshader` |
 
 ### Shape sliders
 `python -I bodyshape/shape.py female|male SETTINGS.json OUT.npz`
@@ -58,6 +60,11 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 - **Clips are finished on this skeleton**, with every bone used, hands included. Mixamo's hands are stiff.
 - **Do not rest the collarbones "as made".** It was tried and the shoulders drooped.
 - **Measure the baked `body.scn`**, not only the working file. An old picture in a hair folder once kept overriding newer work.
+
+### Finer skin
+- It is made from each face's own bump picture. The average colour stays exactly the same.
+- Dark skin takes it at full strength. Light skin takes half, with most of the large creases left out: at full strength they read as old age.
+- It always starts from the originals in `heads/skin_detail/before/`, so running it twice does not apply it twice. A new skin or shine picture has to be put there first.
 
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.
