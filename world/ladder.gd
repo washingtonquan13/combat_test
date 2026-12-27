@@ -58,19 +58,10 @@ extends Node3D
 ## The space its foot is in (Space); its top is in the ordinary world.
 var base_space: int = 0
 
-## How much faster than the takes' own pace a ladder is climbed. The
-## Mixamo takes climb as a careful person does (~0.64 m/s on the rungs,
-## 4 s over the top): a game pace is these times that. The clips' rates
-## follow (UnitAnimator), so hands and feet stay in step; LadderGrip
-## holds them on the rungs. Tuned by eye, three numbers, here only.
-const RUNG_PACE: float = 2.5
-const OVER_PACE: float = 3.0
-const MOUNT_PACE: float = 2.0
-
 ## Climbing speed in m/s, along UnitMovement's route (the climb is part
-## of the move, see _ladder_route there). 0, the default, is the game
-## pace: the climb clip's own (natural_climb_speed, ~0.64 m/s) times
-## RUNG_PACE, ~1.6 m/s. The clip's rate follows whatever this is.
+## of the move, see _ladder_route there). 0, the default, is the climb
+## clips' own pace (natural_climb_speed: ~1.6 m/s up, ~1.4 down). The
+## clip's rate follows whatever this is.
 @export var climb_speed: float = 0.0
 
 ## Off: no rails or rungs are drawn. The climb is the same: the heights hands
@@ -94,8 +85,8 @@ const FOLLOW_DISTANCE: float = 2.0
 
 
 ## How far in front of the climb line (the base marker's XZ, where the
-## unit's origin travels) the rungs sit: where the climb clips' toes stand
-## (tools/locomotion/land_ladder.gd bakes them this far ahead of the root).
+## unit's origin travels) the rungs sit: where the climb clips' toes
+## stand, this far ahead of the root.
 const RUNG_OFFSET: float = 0.15
 ## Half the ladder's width: the clip's trailing hand grips a rail ~0.4
 ## out from the climb line (the captured ladder was wide).
@@ -106,9 +97,8 @@ const RAIL_HALF_SPAN: float = 0.38
 const RAIL_ABOVE_TOP: float = 0.0
 ## The rungs end this many below the landing: from there the climb-over
 ## (Climb_Over_Top) takes the climber up and onto it. The fallback for a
-## clip without its "over_rungs" metadata (over_rungs()); the Mixamo one
-## (tools/locomotion/land_ladder.gd) climbs 6. tools/anim_lab's blocking
-## still reads this one.
+## clip without its "over_rungs" metadata (over_rungs()); the game's
+## climbs 8. tools/anim_lab's blocking still reads this one.
 const OVER_RUNGS: float = 3.0
 ## How far onto the landing, from the climb line, the climb-over ends
 ## standing — the clip's root motion runs stop -> elbow -> off
@@ -145,10 +135,8 @@ func facing() -> Vector3:
 	return forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
 
 
-## Rung spacing is the climb clip's own: its "rung" metadata, half a
-## cycle's rise (a step of each foot), or a whole rise for a clip that
-## climbs a rung a cycle and says only that. UnitAnimator plays it to the
-## rise, so the feet land on rungs at any climb speed.
+## Rung spacing is the climb clip's own: its "rung" metadata, or a whole
+## rise for a clip that climbs a rung a cycle and says only that.
 static func rung_spacing() -> float:
 	var clip: Animation = _clip("Climb_Up")
 	if clip == null:
@@ -156,38 +144,73 @@ static func rung_spacing() -> float:
 	return float(clip.get_meta("rung", clip.get_meta("rise", 0.28)))
 
 
-## How many rungs below the landing the climb over the top starts.
-static func over_rungs() -> float:
-	var clip: Animation = _clip("Climb_Over_Top")
+## The clip over the top edge, going `up` or getting on there.
+static func _over_clip(up: bool) -> Animation:
+	return _clip("Climb_Over_Top" if up else "Climb_On_Top")
+
+
+## The clip at the foot, getting on going `up` or off going down.
+static func _mount_clip(up: bool) -> Animation:
+	return _clip("Climb_Mount" if up else "Climb_Dismount")
+
+
+## How many rungs below the landing the climb over the top starts (going
+## down: getting on there ends).
+static func over_rungs(up := true) -> float:
+	var clip: Animation = _over_clip(up)
 	return float(clip.get_meta("over_rungs", OVER_RUNGS)) if clip else OVER_RUNGS
 
 
-## How far onto the landing the climb over the top ends standing.
-static func over_reach() -> float:
-	var clip: Animation = _clip("Climb_Over_Top")
+## How far onto the landing the climb over the top ends standing (going
+## down: getting on there starts).
+static func over_reach(up := true) -> float:
+	var clip: Animation = _over_clip(up)
 	return float(clip.get_meta("over_reach", OVER_REACH)) if clip else OVER_REACH
 
 
-## How long the climb over the top takes (s): its clip's length at
-## OVER_PACE. UnitMovement takes its two legs in this and UnitAnimator
-## plays the clip to it.
-static func over_seconds() -> float:
-	var clip: Animation = _clip("Climb_Over_Top")
-	return clip.length / OVER_PACE if clip else 0.0
+## How long the climb over the top takes (s): its clip's length.
+## UnitMovement takes its two legs in this and UnitAnimator plays the
+## clip to it.
+static func over_seconds(up := true) -> float:
+	var clip: Animation = _over_clip(up)
+	return clip.length if clip else 0.0
 
 
 ## The climb clip's own pace (m/s): a cycle's rise in a cycle.
-static func natural_climb_speed() -> float:
-	var clip: Animation = _clip("Climb_Up")
+static func natural_climb_speed(up := true) -> float:
+	var clip: Animation = _clip("Climb_Up" if up else "Climb_Down")
 	if clip == null or clip.length <= 0.0:
 		return 0.75
 	return float(clip.get_meta("rise", 0.3)) / clip.length
 
 
-## The speed this ladder is climbed at (m/s): climb_speed, or the game
-## pace (the clip's own times RUNG_PACE) when that is 0.
-func speed() -> float:
-	return climb_speed if climb_speed > 0.0 else natural_climb_speed() * RUNG_PACE
+## The speed this ladder is climbed at (m/s): climb_speed, or the clip's
+## own pace when that is 0; slower by as much as the cycle is shortened to
+## fit the ladder's height (loop_rise), so the limbs keep their pace.
+func speed(up := true, points := PackedVector3Array()) -> float:
+	var own: float = climb_speed if climb_speed > 0.0 else natural_climb_speed(up)
+	if points.size() != 6:
+		return own
+	var clip: Animation = _clip("Climb_Up" if up else "Climb_Down")
+	var rise: float = float(clip.get_meta("rise", 0.0)) if clip else 0.0
+	return own * loop_rise(points, up) / rise if rise > 0.0 else own
+
+
+## A cycle may be stretched this share over its own rise before the climb
+## takes one more, shorter, instead: legs give a little, never a rung.
+const LOOP_GIVE: float = 0.08
+
+
+## How far one cycle of the climb takes the body on this climb (`points`,
+## climb_waypoints): the rungs between the mount and the stop in a whole
+## number of cycles, so the loop starts and ends on its first frame at any
+## height. Each limb still holds a real rung (LadderGrip): on a height
+## that is not the clip's, some steps are a rung shorter.
+static func loop_rise(points: PackedVector3Array, up: bool) -> float:
+	var clip: Animation = _clip("Climb_Up" if up else "Climb_Down")
+	var rise: float = float(clip.get_meta("rise", 0.3)) if clip else 0.3
+	var span: float = points[2].y - points[1].y
+	return span / maxi(1, ceili(span / rise - LOOP_GIVE)) if span > 0.01 else rise
 
 
 ## The world heights of the rungs, top first, as _build lays them.
@@ -204,12 +227,25 @@ func rung_heights() -> PackedFloat32Array:
 	return out
 
 
-## How long the mount takes (s): its clip's length at MOUNT_PACE.
+## How long the mount (or dismount) takes (s): its clip's length.
 ## UnitMovement walks its leg in this and UnitAnimator plays the clip to
-## it. 0 with no mount clip.
-static func mount_seconds() -> float:
-	var clip: Animation = _clip("Climb_Mount")
-	return clip.length / MOUNT_PACE if clip else 0.0
+## it. 0 with no clip.
+static func mount_seconds(up := true) -> float:
+	var clip: Animation = _mount_clip(up)
+	return clip.length if clip else 0.0
+
+
+## How far the unit itself is turned from the ladder's facing (radians
+## about Y) `share` of the way through a clip that turns it round: getting
+## on at the top it comes facing the edge, off at the foot it leaves facing
+## away. The clip's "turn" metadata, 0 throughout for one without.
+static func turn_at(clip: Animation, share: float) -> float:
+	var curve: PackedFloat32Array = clip.get_meta("turn", PackedFloat32Array()) if clip else PackedFloat32Array()
+	if curve.is_empty():
+		return 0.0
+	var f: float = clampf(share, 0.0, 1.0) * (curve.size() - 1)
+	var i: int = mini(floori(f), curve.size() - 1)
+	return lerpf(curve[i], curve[mini(i + 1, curve.size() - 1)], f - i)
 
 
 ## How far short of the mount's start the walk comes in along its heading
@@ -226,14 +262,15 @@ const MOUNT_STAND_ACROSS: float = 0.4
 const MOUNT_STAND_UP: float = 0.25
 
 
-## This ladder's climb for `unit`, base to top (climb_waypoints): with the
-## mount when its start is ground the unit can stand on, else without.
-func waypoints(unit: Unit) -> PackedVector3Array:
+## This ladder's climb for `unit` going `up` or down, base to top either
+## way (climb_waypoints): with the mount when its start is ground the unit
+## can stand on, else without.
+func waypoints(unit: Unit, up := true) -> PackedVector3Array:
 	var base: Vector3 = base_position()
 	var top: Vector3 = top_position()
-	var points: PackedVector3Array = climb_waypoints(base, top, facing())
+	var points: PackedVector3Array = climb_waypoints(base, top, facing(), up)
 	if points[0] != base and not _can_stand(unit, points[0]):
-		return climb_waypoints(base, top)
+		return climb_waypoints(base, top, Vector3.ZERO, up)
 	return points
 
 
@@ -496,7 +533,7 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		# A misplaced ladder whose climb would cut through geometry
 		# declines to engage rather than animate through it (see
 		# climb_waypoints for the reproduced corner-clip).
-		var points: PackedVector3Array = Space.as_if(unit, ladder.base_space, ladder.waypoints.bind(unit))
+		var points: PackedVector3Array = Space.as_if(unit, ladder.base_space, ladder.waypoints.bind(unit, going_up))
 		if not Space.as_if(unit, ladder.base_space, _climb_path_is_clear.bind(unit, points, going_up)):
 			continue
 		# The mount's ends: the walk up comes in to its approach, and the
@@ -587,36 +624,33 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 ## close to the climb line collapses some legs to zero length; they are
 ## kept, so the indices hold, and reached at once.
 ##
-## THE MOUNT. Given the ladder's `facing`, and a Climb_Mount clip, on is
-## the clip's mount_from turned onto the facing (beside the ladder and
-## back from it), at base's height; mount is a whole number of the loop's
-## cycles below stop, the one nearest the clip's own rise, so the climbing
-## loop (phased from stop) picks up on its first frame where the mount
-## ends. With no facing, no clip, or a ladder too short to fit the mount
-## under stop, on and mount are base: the climb starts at the foot.
-static func climb_waypoints(base: Vector3, top: Vector3, facing := Vector3.ZERO) -> PackedVector3Array:
+## The clips up and down are not each other's reverse, so on, mount, stop and
+## off are where the ones for this way (`up`) have them.
+##
+## THE MOUNT. Given the ladder's `facing`, and a Climb_Mount (going down,
+## Climb_Dismount) clip, on is the clip's mount_from turned onto the facing
+## (back from the ladder), at base's height; mount is the rung nearest the
+## clip's own rise. The rungs are counted from the landing, so a height
+## that is not a whole number of them comes out in this leg, half a rung at
+## most. The loop fits itself between mount and stop (loop_rise). With no
+## facing, no clip, or a ladder too short to have a rung under stop, on and
+## mount are base: the climb starts at the foot.
+static func climb_waypoints(base: Vector3, top: Vector3, facing := Vector3.ZERO, up := true) -> PackedVector3Array:
 	var elbow := Vector3(base.x, top.y, base.z)
-	var stop := Vector3(base.x, maxf(base.y, top.y - over_rungs() * rung_spacing()), base.z)
+	var stop := Vector3(base.x, maxf(base.y, top.y - over_rungs(up) * rung_spacing()), base.z)
 	var ahead := Vector3(top.x - base.x, 0.0, top.z - base.z)
-	var off: Vector3 = elbow + ahead.limit_length(over_reach())
+	var off: Vector3 = elbow + ahead.limit_length(over_reach(up))
 	var on: Vector3 = base
 	var mount: Vector3 = base
-	var clip: Animation = _clip("Climb_Mount") if facing != Vector3.ZERO else null
-	var loop: Animation = _clip("Climb_Up")
-	if clip and loop:
+	var clip: Animation = _mount_clip(up) if facing != Vector3.ZERO else null
+	if clip:
 		var from: Vector3 = clip.get_meta("mount_from", Vector3.ZERO)
-		var rise: float = float(loop.get_meta("rise", 0.0))
-		var lift: float = -from.y
-		if rise > 0.0 and lift > 0.0:
-			var cycles: int = roundi((stop.y - base.y - lift) / rise)
-			var height: float = stop.y - cycles * rise
-			if height < base.y + lift - rise * 0.5:
-				cycles -= 1
-				height += rise
-			if cycles >= 0 and height <= stop.y:
-				mount = Vector3(base.x, height, base.z)
-				var turn := Basis(Vector3.UP, atan2(facing.x, facing.z))
-				on = base + turn * Vector3(from.x, 0.0, from.z)
+		var rung: float = rung_spacing()
+		if from.y < 0.0 and stop.y - base.y >= rung * 0.5:
+			var rungs: int = maxi(0, roundi((stop.y - base.y + from.y) / rung))
+			mount = Vector3(base.x, stop.y - rungs * rung, base.z)
+			var turn := Basis(Vector3.UP, atan2(facing.x, facing.z))
+			on = base + turn * Vector3(from.x, 0.0, from.z)
 	return PackedVector3Array([on, mount, stop, elbow, off, top])
 
 

@@ -1,30 +1,28 @@
 class_name LadderGrip
 extends SkeletonModifier3D
-## On a ladder, a holding hand or a standing foot holds its rung: the limb's
-## world position is pinned while the climb clip marks it planted, put on
-## the nearest rung of the ladder being climbed, and a two-bone IK
+## On a ladder, a holding hand or a standing foot holds its place: the spot
+## the limb holds with (the palm, the ball of the foot) is pinned in the
+## world while the climb clip marks it planted, put on the nearest rung of
+## the ladder being climbed when it is a rung it holds, and a two-bone IK
 ## (BodyFootLock.solve: upper arm or leg, lower, hand or foot) bends the limb
 ## to keep it there while the body goes on up or down.
 ##
-## WHY. The climb clips (tools/locomotion/land_ladder.gd) are Mixamo takes
-## baked in place over the unit's climb, so their hands and feet land on our
-## rungs only as closely as the take matches its own ladder (1-2 cm), and a
-## holding limb still slides 0.1-0.3 m/s in the take. The unit's climb speed
-## is the ladder's (Ladder.speed), the climb over the top is fitted to its
-## legs, and its landing height is ramped onto a whole number of rungs. The
-## grip takes all of that up in the limbs: what is planted stays put, on a
-## rung.
+## WHY. The climb clips are in place over the unit's climb and hold our rungs
+## to the centimetre on a ladder of their own height. On another the loop's
+## cycle is shortened to fit (Ladder.loop_rise) and the leg at the foot takes
+## up half a rung, and a body of another size comes out elsewhere. The grip
+## takes all of that up in the limbs: what is planted stays put, on a rung.
 ##
 ## WHAT. UnitAnimator feeds it every physics frame it shows a climb
 ## (feed): the clip, how far into it, and the rungs. Each clip's "plants"
-## metadata is a weight per frame per limb (how still the limb is in the
-## take), "contact" how high the limb's bone sits over a rung it holds. As a
-## limb's weight comes up past PIN_AT its bone's world position is taken,
-## put at the nearest rung's height plus its contact (when one is within
-## SNAP of it: the hands flat on the landing are held where they are, and
-## a body not the take's still holds the rungs), and
-## the limb is drawn to it by the weight; as the weight falls the pull eases
-## off with it. A pin the body has left further than BREAK_AT behind lets
+## metadata is a weight per frame per limb, "on_rung" whether what it holds
+## then is a rung (not the ground, the landing, or a side rail: a hand on a
+## rail is held at whatever height it took it), "tips" the spot it holds
+## with, in its bone's space, and "contact" how high that spot is over the
+## rung's middle. As a limb's weight comes up past PIN_AT its spot's world
+## position is taken, put at the nearest rung's height plus its contact, and
+## the limb is drawn to it by the weight, the hand or foot turning about it
+## as the clip turns it; as the weight falls the pull eases off with it. A pin the body has left further than BREAK_AT behind lets
 ## go.
 ##
 ## Unfed, it goes stale: the weights ease to 0 by themselves, so a pin is
@@ -64,6 +62,10 @@ var _weight := [0.0, 0.0, 0.0, 0.0]
 var _pinned := [false, false, false, false]
 var _pin := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _contact := [0.0, 0.0, 0.0, 0.0]
+var _tip := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## Whether the limb's plant is on a rung, as fed, and as it was pinned.
+var _rung_now := [false, false, false, false]
+var _on_a_rung := [false, false, false, false]
 var _rungs := PackedFloat32Array()
 var _spacing: float = 0.25
 var _fed: int = -1
@@ -107,7 +109,12 @@ func feed(clip: Animation, at: float, rungs: PackedFloat32Array, spacing: float)
 	_spacing = spacing
 	var plants: Dictionary = clip.get_meta("plants", {}) if clip else {}
 	var contact: Dictionary = clip.get_meta("contact", {}) if clip else {}
+	var tips: Dictionary = clip.get_meta("tips", {}) if clip else {}
+	var on_rung: Dictionary = clip.get_meta("on_rung", {}) if clip else {}
 	for i in 4:
+		_tip[i] = tips.get(NAMES[i], Vector3.ZERO)
+		var kinds: PackedByteArray = on_rung.get(NAMES[i], PackedByteArray())
+		_rung_now[i] = kinds.is_empty() or kinds[clampi(roundi(at * FPS), 0, kinds.size() - 1)] != 0
 		_want[i] = _plant_at(plants.get(NAMES[i], PackedFloat32Array()), at)
 		_contact[i] = float(contact.get(NAMES[i], 0.0))
 
@@ -142,21 +149,24 @@ func _process_modification() -> void:
 			continue
 		var bones: Array = _limbs[i]
 		var w: float = _weight[i]
-		var shown: Vector3 = to_world * skeleton.get_bone_global_pose(bones[2]).origin
+		var bone: Transform3D = skeleton.get_bone_global_pose(bones[2])
+		var spot: Vector3 = bone.basis.orthonormalized() * (_tip[i] as Vector3)
+		var shown: Vector3 = to_world * (bone.origin + spot)
 		if w < LET_GO:
 			_pinned[i] = false
 			continue
 		if not _pinned[i] and w >= PIN_AT:
 			_pinned[i] = true
-			_pin[i] = _on_rung(shown, _contact[i])
+			_on_a_rung[i] = _rung_now[i]
+			_pin[i] = _on_rung(shown, _contact[i]) if _rung_now[i] else shown
 		if not _pinned[i]:
 			continue
 		if (_pin[i] as Vector3).distance_to(shown) > BREAK_AT:
 			_pinned[i] = false
 			continue
 		var held: Vector3 = shown.lerp(_pin[i], w)
-		BodyFootLock.solve(skeleton, bones, to_world.affine_inverse() * held)
-		miss[i] = (to_world * skeleton.get_bone_global_pose(bones[2]).origin).distance_to(held)
+		BodyFootLock.solve(skeleton, bones, to_world.affine_inverse() * held - spot)
+		miss[i] = (to_world * (skeleton.get_bone_global_pose(bones[2]).origin + spot)).distance_to(held)
 
 
 ## `at` brought to the height of the rung nearest it plus `contact`, when

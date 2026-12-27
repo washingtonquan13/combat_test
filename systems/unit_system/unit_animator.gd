@@ -105,6 +105,7 @@ var _locomotion_set: LocomotionSet = null
 @export_group("Ladder Animation")
 ## See CharacterModel's own Ladder Animation group.
 @export var climb_animation: String = ""
+@export var climb_down_animation: String = ""
 @export var climb_off_animation: String = ""
 @export var climb_on_animation: String = ""
 @export var climb_mount_animation: String = ""
@@ -234,6 +235,7 @@ func adopt_model(model: CharacterModel) -> void:
 	takeoff_animation = model.takeoff_animation
 	land_animation = model.land_animation
 	climb_animation = model.climb_animation
+	climb_down_animation = model.climb_down_animation
 	climb_off_animation = model.climb_off_animation
 	climb_on_animation = model.climb_on_animation
 	climb_mount_animation = model.climb_mount_animation
@@ -912,14 +914,16 @@ func _physics_process(delta: float) -> void:
 		return
 	if climb_animation == "" or not animation_player.has_animation(climb_animation):
 		return
-	# One cycle climbs `rise`, so this rate keeps the hands and feet on
-	# the rungs at the unit's own climb speed; phased from the stop at the
+	# One cycle climbs climb_rise(), so this rate keeps the hands and feet
+	# in step with the unit's own climb speed; phased from the stop at the
 	# top so a cycle ends exactly where the clip over the edge begins.
-	var clip: Animation = animation_player.get_animation(climb_animation)
-	var rise: float = clip.get_meta("rise", 0.3)
-	var rate: float = unit.climb_speed() * clip.length / rise
-	var phase: float = fposmod((unit.global_position.y - unit.climb_stop_height()) / rise, 1.0)
-	playback.play(climb_animation, 0.15, rate * shown)
+	# With no clip of its own the way down is the way up backwards.
+	var own: bool = shown < 0 and climb_down_animation != "" and animation_player.has_animation(climb_down_animation)
+	var climb: String = climb_down_animation if own else climb_animation
+	var clip: Animation = animation_player.get_animation(climb)
+	var rate: float = unit.climb_speed() * clip.length / unit.climb_rise()
+	var phase: float = fposmod((unit.global_position.y - unit.climb_stop_height()) / unit.climb_rise() * (-1.0 if own else 1.0), 1.0)
+	playback.play(climb, 0.15, rate if own else rate * shown)
 	playback.seek(phase * clip.length, true)
 
 

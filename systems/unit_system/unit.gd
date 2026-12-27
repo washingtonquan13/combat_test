@@ -1499,6 +1499,10 @@ func climb_speed() -> float:
 	return _movement.climb_speed()
 
 
+func climb_rise() -> float:
+	return _movement.climb_rise()
+
+
 ## 1 climbing over the top edge, -1 getting on there, 0 otherwise (see
 ## UnitMovement.climbing_over).
 func climbing_over() -> int:

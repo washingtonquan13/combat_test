@@ -94,22 +94,22 @@ func walking_clip() -> String:
 
 @export_group("Ladder Animation")
 ## A climbing loop, in place, with the height a cycle climbs in its
-## "rise" metadata and its rung spacing in "rung"
-## (tools/locomotion/land_ladder.gd); played forwards up a ladder and
-## backwards down one, the hands and feet held on the rungs by LadderGrip.
-## Empty means walking on the rungs.
+## "rise" metadata and its rung spacing in "rung"; the hands and feet are
+## held on the rungs by LadderGrip. Empty means walking on the rungs.
 @export var climb_animation: String = ""
-## Off the top onto the landing, and on from it (the same motion run
-## backwards), in place over the last Ladder.over_rungs() rungs and the
-## step off; played at Ladder.OVER_PACE, the unit going over the
+## The same down a ladder. A body without the clip climbs down with
+## climb_animation backwards. Every body shares the Ladder library's, so
+## this names it by default.
+@export var climb_down_animation: String = "Ladder/Climb_Down"
+## Off the top onto the landing, and on from it, in place over the last
+## Ladder.over_rungs() rungs and the step off, the unit going over the
 ## edge in UnitMovement.climb_over_seconds. Empty means
 ## the climbing loop and the walk there instead.
 @export var climb_off_animation: String = ""
 @export var climb_on_animation: String = ""
 ## On at the foot, from the ground beside the ladder up onto its rungs,
-## and off there (the same motion run backwards), in place over the
-## mount's leg (Ladder.climb_waypoints); played at Ladder.MOUNT_PACE, the unit taking
-## UnitMovement.climb_mount_seconds over it. A body
+## and off there, in place over the mount's leg
+## (Ladder.climb_waypoints), the unit taking UnitMovement.climb_mount_seconds over it. A body
 ## without the clip climbs from the foot. Every body shares the Ladder
 ## library's, so these name it by default.
 @export var climb_mount_animation: String = "Ladder/Climb_Mount"

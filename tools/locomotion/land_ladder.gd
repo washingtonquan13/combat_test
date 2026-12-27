@@ -1,5 +1,9 @@
 extends SceneTree
 
+# SUPERSEDED 2026-12-27: the ladder clips are now performances made for this
+# game's own body, a clip for each way (docs/systems/unit.md, Ladders).
+# Running this would put the Mixamo ones back.
+
 # Lands the Mixamo ladder takes (tools/locomotion/takes/mixamo_ladder.glb,
 # made by tools/locomotion/mixamo_retarget.py with LADDER=1) in
 # assets/ladder_animations.tres as Climb_Up, Climb_Over_Top, Climb_On_Top,

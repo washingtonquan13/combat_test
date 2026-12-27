@@ -80,6 +80,11 @@ var _last_progress_position: Vector3 = Vector3.ZERO
 var _climb_first: int = -1
 var _climb_last: int = -1
 var _climb_speed: float = 0.75
+var _climb_rise: float = 0.3
+## How far off its clip's own facing the unit came into the clip that turns
+## it (_climb_turn), and which point of the route that clip began at.
+var _climb_swing: float = 0.0
+var _climb_swing_at: int = -1
 ## The ladder's own facing (Ladder.facing) — toward the rungs, both ways
 ## (a unit climbs down facing them too), and defined for a purely
 ## vertical ladder whose ends share an XZ.
@@ -101,6 +106,9 @@ var _climb_up: bool = true
 ## The tolerance a climb point is reached within — tight, because the
 ## points are the corner of the landing, and arriving early cuts it.
 const CLIMB_ARRIVAL: float = 0.01
+## The share of a turning climb clip a unit that came in facing another way
+## takes to swing onto it (_climb_turn).
+const CLIMB_SWING: float = 0.3
 ## The tolerance the end is reached within while a stop lands the unit on
 ## it (UnitLocomotion.lands): the stop's own last step puts it there.
 const LANDED: float = 0.005
@@ -231,7 +239,7 @@ func climbing_on() -> int:
 func climb_mount_seconds() -> float:
 	if _climb_first < 0:
 		return 0.0
-	var own: float = Ladder.mount_seconds()
+	var own: float = Ladder.mount_seconds(_climb_up)
 	return own if own > 0.0 else _climb_mount_length() / _climb_speed
 
 
@@ -246,7 +254,7 @@ func _climb_mount_length() -> float:
 func climb_over_seconds() -> float:
 	if _climb_first < 0:
 		return 0.0
-	var own: float = Ladder.over_seconds()
+	var own: float = Ladder.over_seconds(_climb_up)
 	return own if own > 0.0 else _climb_over_length() / _climb_speed
 
 
@@ -254,6 +262,12 @@ func _climb_over_length() -> float:
 	var p: PackedVector3Array = _current_path
 	var o: int = _climb_first + (2 if _climb_up else 1)
 	return p[o].distance_to(p[o + 1]) + p[o + 1].distance_to(p[o + 2])
+
+
+## How far a cycle of the climbing loop takes the body on this climb
+## (Ladder.loop_rise): the clip is played to it.
+func climb_rise() -> float:
+	return _climb_rise
 
 
 ## The height the rungs climb end at (Ladder.climb_waypoints' stop):
@@ -638,8 +652,10 @@ func _ladder_route(route: Dictionary, tail_budget: float) -> Dictionary:
 
 	var climb_points: PackedVector3Array = route.get("points", PackedVector3Array())
 	if climb_points.size() != 6:
-		climb_points = ladder.waypoints(_owner)
+		climb_points = ladder.waypoints(_owner, route.going_up)
 	climb_points = climb_points.duplicate()
+	var climb_speed: float = ladder.speed(route.going_up, climb_points)
+	var climb_rise: float = Ladder.loop_rise(climb_points, route.going_up)
 	if not route.going_up:
 		climb_points.reverse()
 	# Going up the walk ends at the mount's approach: its last step, onto
@@ -671,7 +687,8 @@ func _ladder_route(route: Dictionary, tail_budget: float) -> Dictionary:
 		"cumulative_cost": cost,
 		"climb_first": climb_first,
 		"climb_last": climb_last,
-		"climb_speed": ladder.speed(),
+		"climb_speed": climb_speed,
+		"climb_rise": climb_rise,
 		"climb_facing": ladder.facing(),
 		"climb_up": route.going_up,
 		"ladder": ladder,
@@ -700,6 +717,8 @@ func _begin_route(planned: Dictionary) -> bool:
 	_climb_first = planned.get("climb_first", -1)
 	_climb_last = planned.get("climb_last", -1)
 	_climb_speed = planned.get("climb_speed", _climb_speed)
+	_climb_rise = planned.get("climb_rise", _climb_rise)
+	_climb_swing_at = -1
 	_climb_facing = planned.get("climb_facing", Vector3.ZERO)
 	_climb_ladder = planned.get("ladder", null)
 	_climb_up = planned.get("climb_up", true)
@@ -1108,9 +1127,8 @@ func _climb_step(delta: float) -> void:
 	var step: float = speed * delta
 	_owner.velocity = Vector3.ZERO
 	# The level step between the landing's edge and the top is walked
-	# facing the way it goes; the rest faces the ladder.
-	# The mount's clip turns the body itself (onto the ladder from the way
-	# it walks in), so the unit faces the ladder outright from its start.
+	# facing the way it goes; the clips at the foot and over the edge say how
+	# the unit is turned through them (_climb_turn); the rungs are faced.
 	var landing_leg: bool = _path_index == _climb_first + (5 if _climb_up else 1)
 	# Off the top going up, the locomotion set walks the step (UnitAnimator
 	# begins it as the clip over the edge ends): its own speed, not the
@@ -1122,8 +1140,8 @@ func _climb_step(delta: float) -> void:
 	var level := Vector3(to_target.x, 0.0, to_target.z)
 	if landing_leg and level.length() > 0.01:
 		_owner.face_direction(level, delta)
-	elif on != 0 and _climb_facing != Vector3.ZERO:
-		_owner.snap_face_direction(_climb_facing)
+	elif (on != 0 or climbing_over() != 0) and _climb_facing != Vector3.ZERO:
+		_climb_turn(to_target.length())
 	elif _climb_facing != Vector3.ZERO:
 		_owner.face_direction(_climb_facing, delta)
 	if to_target.length() <= step:
@@ -1132,6 +1150,28 @@ func _climb_step(delta: float) -> void:
 		_owner.global_position += to_target.normalized() * step
 	_stuck_timer = 0.0
 	_last_progress_position = _owner.global_position
+
+
+## Turns the unit as the clip at the foot or over the edge does
+## (Ladder.turn_at), by how far through its legs it is; `left` is what
+## remains of this leg. A unit that comes into the clip facing another way
+## (ordered down from a stand beside the edge) swings onto it over its
+## first part.
+func _climb_turn(left: float) -> void:
+	var over: bool = climbing_over() != 0
+	var first: int = _climb_first + ((3 if _climb_up else 2) if over else (1 if _climb_up else 5))
+	var total: float = _climb_over_length() if over else _climb_mount_length()
+	if over and _path_index == first:
+		left += _current_path[first].distance_to(_current_path[first + 1])
+	var share: float = clampf(1.0 - left / maxf(total, 0.01), 0.0, 1.0)
+	var clip: Animation = Ladder._over_clip(_climb_up) if over else Ladder._mount_clip(_climb_up)
+	var yaw: float = atan2(_climb_facing.x, _climb_facing.z) + Ladder.turn_at(clip, share)
+	if _climb_swing_at != first:
+		_climb_swing_at = first
+		var facing: Vector3 = _owner.visual_forward()
+		_climb_swing = wrapf(atan2(facing.x, facing.z) - yaw, -PI, PI)
+	yaw += _climb_swing * (1.0 - smoothstep(0.0, CLIMB_SWING, share))
+	_owner.snap_face_direction(Vector3(sin(yaw), 0.0, cos(yaw)))
 
 
 ## announce = false ends the move without emitting movement_finished:
