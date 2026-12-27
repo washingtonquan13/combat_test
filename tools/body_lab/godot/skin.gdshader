@@ -9,9 +9,9 @@ This Shader is part of the Human Shaders collection by MatMADNESS
 and is built upon https://github.com/RustyRoboticsBV/GodotStandardLightShader
 
 Ours: a copy of addons/human_shaders/skin_shader.gdshader, so the addon stays
-as its author made it. Two changes, marked "Ours" below: a light's own shine
-setting (light_specular) counts, which the original ignores; and thin skin
-(ears) glows with the light behind the head.
+as its author made it. Three changes, marked "Ours" below: a light's own shine
+setting (light_specular) counts, which the original ignores; thin skin (ears)
+glows with the light behind the head; and a face creases with its expression.
 */
 
 shader_type spatial;
@@ -80,6 +80,15 @@ uniform float thin_strength : hint_range(0.0, 2.0, 0.01) = 0.8;
 instance uniform vec3 back_light_way = vec3(0.0);
 instance uniform vec3 back_light = vec3(0.0);
 
+// Ours: the creases an expression makes. Each channel is the height of one
+// group (forehead, between the brows, round the eye, smile fold; 0.5 is flat),
+// and FaceDriver says how far each is drawn, for either side of the face.
+group_uniforms wrinkles;
+uniform sampler2D texture_wrinkles : filter_linear_mipmap, repeat_disable;
+uniform vec4 wrinkle_strength = vec4(3.0); // of each group
+instance uniform vec4 wrinkles_left = vec4(0.0);
+instance uniform vec4 wrinkles_right = vec4(0.0);
+
 group_uniforms u_v;
 uniform vec3 uv1_scale = vec3(1.);
 uniform vec3 uv1_offset = vec3(0.);
@@ -94,6 +103,7 @@ varying float ao;
 varying float linear_depth;
 varying float smooth_depth;
 varying float sss_tex;
+varying vec2 crease; // the slope the creases add to the normal map
 
 void vertex() {
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
@@ -156,6 +166,17 @@ void fragment() {
 
 	final_albedo = albedo.rgb * albedo_tex.rgb;
 
+	// Ours: creases, drawn as far as the expression goes.
+	crease = vec2(0.0);
+	vec4 drawn = mix(wrinkles_right, wrinkles_left, smoothstep(0.48, 0.52, base_uv.x)) * wrinkle_strength;
+	if (dot(drawn, vec4(1.0)) > 0.001){
+		vec2 texel = 1.0 / vec2(textureSize(texture_wrinkles, 0));
+		float here = dot(texture(texture_wrinkles, base_uv) - 0.5, drawn);
+		crease = vec2(here - dot(texture(texture_wrinkles, base_uv + vec2(texel.x, 0.0)) - 0.5, drawn),
+				dot(texture(texture_wrinkles, base_uv + vec2(0.0, texel.y)) - 0.5, drawn) - here);
+		final_albedo *= 1.0 + vec3(0.35, 0.5, 0.55) * clamp(here, -0.6, 0.0);
+	}
+
 	float metallic_tex = dot(texture(texture_metallic, base_uv), metallic_texture_channel);
 	final_metallic = metallic_tex * metallic;
 	ALBEDO = final_albedo * (1.0 - final_metallic);
@@ -181,6 +202,7 @@ void fragment() {
 	//Normal Map (For Specular):
 	vec3 normal_final = texture(texture_normal, base_uv).rgb;
 	normal_final = normal_blending(normal_final, micro_normal);
+	normal_final.xy += crease;
 	NORMAL_MAP = normal_final;
 	NORMAL_MAP_DEPTH = normal_strength;
 
@@ -270,6 +292,11 @@ void light()
 		vec3 dn_g = custom_normal(textureLod(texture_normal, UV, (0.8*s) * normal_depth).rgb);
 		vec3 dn_b = custom_normal(textureLod(texture_normal, UV, (0.7*s) * normal_depth).rgb);
 		
+		// Ours: red light spreads furthest under the skin, so it softens a crease most.
+		dn_r = normalize(dn_r + TBN * vec3(crease.x, -crease.y, 0.0) * 0.6);
+		dn_g = normalize(dn_g + TBN * vec3(crease.x, -crease.y, 0.0) * 1.2);
+		dn_b = normalize(dn_b + TBN * vec3(crease.x, -crease.y, 0.0) * 1.4);
+
 		//Include micro normals in the mix:
 		vec3 m_normal = texture(texture_micro_detail, UV * micro_detail_scale).rgb;
 		m_normal = mix(vec3(.5,.5,1.), vec3(m_normal.xy, 1.), micro_normal_strength);

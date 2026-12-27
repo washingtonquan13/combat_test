@@ -467,6 +467,11 @@ func _face_material(part: String) -> ShaderMaterial:
 				_picture(rough, _out, false, Rect2i(), true) if FileAccess.file_exists(rough) else null, PORES[n])
 		if FileAccess.file_exists(_staged("thin%s.png" % n)): # the ears, from heads/thin_pass/thin.py
 			face.set_shader_parameter("texture_thin", _picture(_staged("thin%s.png" % n), _out, false, Rect2i(), true))
+		var own := _json(_staged("skin.json"))
+		if n == "0" and own.has("wrinkles"): # from heads/wrinkles/draw.py: one picture for everyone, each face its own strengths
+			face.set_shader_parameter("texture_wrinkles", _picture(ProjectSettings.globalize_path(LAB + "heads/wrinkles/wrinkles.png"),
+					_shared, false, Rect2i(), false, "face"))
+			face.set_shader_parameter("wrinkle_strength", Vector4(own.wrinkles[0], own.wrinkles[1], own.wrinkles[2], own.wrinkles[3]))
 		return face
 	match part:
 		"mouth":

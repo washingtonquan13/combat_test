@@ -55,11 +55,27 @@ const BLINK_SECONDS: float = 0.16
 const ROUNDED: Array[String] = ["viseme_U", "viseme_O", "viseme_CH", "viseme_RR"]
 const ROUNDING_TAKES: float = 0.7
 ## Where on the body a voice comes from, in metres above its feet.
+## The creases each shape draws in the skin, as the four groups of the skin
+## shader's wrinkle picture: forehead, between the brows, round the eye, smile
+## fold. A shape without a side counts for both.
+const CREASES: Dictionary = {
+	"browInnerUp": Vector4(0.6, 0.0, 0.0, 0.0),
+	"browOuterUp": Vector4(0.6, 0.0, 0.0, 0.0),
+	"browDown": Vector4(0.0, 0.9, 0.15, 0.0),
+	"noseSneer": Vector4(0.0, 0.35, 0.1, 0.5),
+	"eyeSquint": Vector4(0.0, 0.0, 0.7, 0.0),
+	"cheekSquint": Vector4(0.0, 0.0, 0.7, 0.2),
+	"mouthSmile": Vector4(0.0, 0.0, 0.2, 0.9),
+	"mouthFrown": Vector4(0.0, 0.0, 0.0, 0.3),
+}
+
 const VOICE_HEIGHT: float = 1.6
 
 ## mesh -> {shape name: index}
 var _shape_index: Dictionary = {}
 var _current: Dictionary = {}
+## The meshes whose skin has a wrinkle picture.
+var _creased: Array[MeshInstance3D] = []
 var _expression: Dictionary = {}
 var _expression_from: Dictionary = {}
 var _expression_fade: float = 0.0
@@ -75,6 +91,8 @@ var _voice: AudioStreamPlayer3D = null
 var _saying: String = ""
 var _blink_in: float = 0.0
 var _blink_elapsed: float = -1.0
+## True while a captured performance sets the face (perform).
+var _performing: bool = false
 ## How far shut the blink now holds the lids, 0 to 1.
 var _lid: float = 0.0
 ## Turns the jaw bone for a rig whose shapes carry a jaw turn; null for one
@@ -112,6 +130,8 @@ func _ready() -> void:
 				if not indices.is_empty():
 					shapes[name] = indices
 		_shape_index[instance] = shapes
+		if _creases(instance):
+			_creased.append(instance)
 	if shape_names and not shape_names.jaw_degrees.is_empty():
 		for skeleton: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
 			if skeleton.find_bone(shape_names.jaw_bone) != -1:
@@ -162,7 +182,29 @@ func express(expression: StringName, weight: float = 1.0, fade_seconds: float = 
 	_expression_elapsed = 0.0
 
 
+## Shows exactly these face shapes, as a captured performance gives them for
+## this moment, and leaves the face there: no blink, expression or line of its
+## own until end_performance.
+func perform(shapes: Dictionary) -> void:
+	_performing = true
+	_lid = maxf(shapes.get("eyeBlinkLeft", 0.0), shapes.get("eyeBlinkRight", 0.0))
+	for shape: String in _current:
+		if not shapes.has(shape):
+			_apply(shape, 0.0)
+	_current = shapes.duplicate()
+	for shape: String in _current:
+		_apply(shape, _current[shape])
+	_settle()
+
+
+## Gives the face back to its own expression, which it eases into.
+func end_performance() -> void:
+	_performing = false
+
+
 func _process(delta: float) -> void:
+	if _performing:
+		return
 	var target: Dictionary = _expression_now()
 	_expression_elapsed += delta
 
@@ -204,8 +246,43 @@ func _process(delta: float) -> void:
 		else:
 			_current[shape] = now
 		_apply(shape, now)
+	_settle()
+
+
+## What follows from the shapes now showing, whoever set them.
+func _settle() -> void:
 	if _jaw:
 		_jaw.degrees = _jaw_degrees()
+	_crease()
+
+
+## Tells the skin how far each group of creases is drawn on either side.
+func _crease() -> void:
+	var left := Vector4.ZERO
+	var right := Vector4.ZERO
+	for shape: String in _current:
+		var weight: float = _current[shape]
+		if shape.ends_with("Left"):
+			left += CREASES.get(shape.trim_suffix("Left"), Vector4.ZERO) * weight
+		elif shape.ends_with("Right"):
+			right += CREASES.get(shape.trim_suffix("Right"), Vector4.ZERO) * weight
+		elif CREASES.has(shape):
+			left += CREASES[shape] * weight
+			right += CREASES[shape] * weight
+	left = left.clamp(Vector4.ZERO, Vector4.ONE)
+	right = right.clamp(Vector4.ZERO, Vector4.ONE)
+	for mesh: MeshInstance3D in _creased:
+		if is_instance_valid(mesh):
+			mesh.set_instance_shader_parameter(&"wrinkles_left", left)
+			mesh.set_instance_shader_parameter(&"wrinkles_right", right)
+
+
+static func _creases(mesh: MeshInstance3D) -> bool:
+	for surface in mesh.mesh.get_surface_count():
+		var material := mesh.get_active_material(surface) as ShaderMaterial
+		if material and material.get_shader_parameter(&"texture_wrinkles"):
+			return true
+	return false
 
 
 func _apply(shape: String, weight: float) -> void:
