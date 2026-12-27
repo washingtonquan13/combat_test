@@ -52,6 +52,8 @@ This is a rule for making clothes. The game does not know it; it only shows and 
 ## The padded outfit
 Quilted coat, sleeves, vambraces, wool trousers, belt, chest straps, long gauntlets, medieval boots.
 
+- **Sleeves follow the arm.** Only the part inside the padding hangs from the armhole's edge; from 6 to 40 mm outside it the sleeve goes over to the arm's own bones (`LEAVES` in `padded/sleeve_full/scripts/skin_s.py`). Counted in rows, the chest held on 12 cm down the arm and a raised arm sagged at the shoulder.
+- **After a body is rebuilt, rebuild its hidden-skin lists** (`hide_split.py`, `wear_c.py`, `hide_s.py`, `wear_s.py`), then bake. They count the body's points: the neckline of 2026-12-25 added some, and the bake then said "Out of bounds get index".
 - `bash padded/sleeve_full/scripts/fit_person.sh ID [FROM]` fits everything but the gauntlets on one person from the finished moulds. `FROM` is `blank`, `gambeson`, `split`, `sleeve` or `boots`.
 - `bash gauntlet_c/scripts/person.sh ID` fits the gauntlets.
 - `bake_outfit.gd -- --id=w6,w4` writes `assets/wearables/padded/ID/`. The person must be baked first, and the outfit again after the person is rebuilt, since it is cut from the person's own skin and shirt.
