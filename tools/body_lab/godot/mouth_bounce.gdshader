@@ -29,6 +29,8 @@ uniform vec3 flesh_tint : source_color = vec3(1.0);
 uniform vec3 mouth_walls : source_color = vec3(0.88, 0.62, 0.55);
 /// How much of the view out of the mouth is open at the front teeth.
 uniform float mouth_open : hint_range(0.0, 1.0) = 0.4;
+/// How much rougher the shine gets where the surface turns faster than the screen can show, so it does not sparkle.
+uniform float calm_shine : hint_range(0.0, 4.0) = 0.0;
 
 varying vec3 bounce;
 
@@ -67,7 +69,13 @@ void fragment() {
 	vec3 r1 = cross(up, NORMAL);
 	vec3 r2 = cross(NORMAL, across);
 	float area = dot(across, r1);
+	vec3 smooth_normal = NORMAL;
 	NORMAL = normalize(abs(area) * NORMAL - sign(area) * (rise.x * r1 + rise.y * r2));
+	vec3 turn_x = dFdx(smooth_normal);
+	vec3 turn_y = dFdy(smooth_normal);
+	vec3 bent = NORMAL - smooth_normal;
+	float spread = min(calm_shine * (dot(turn_x, turn_x) + dot(turn_y, turn_y) + dot(bent, bent)), 0.35);
+	ROUGHNESS = sqrt(sqrt(clamp(pow(ROUGHNESS, 4.0) + spread, 0.0, 1.0)));
 }
 
 // The engine's own light model (Lambert, GGX, backlight), with the bounce divided out of the diffuse part.

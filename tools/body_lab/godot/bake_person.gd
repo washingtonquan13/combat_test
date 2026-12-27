@@ -475,6 +475,9 @@ func _face_material(part: String) -> ShaderMaterial:
 				"height_picture": _picture(skin + "mouth_height.exr", _shared, false)})
 			if own.has("teeth_tint"):
 				m.set_shader_parameter("teeth_tint", _v(own.teeth_tint))
+			for setting: String in own.get("shade", {}):
+				var to: Variant = own.shade[setting]
+				m.set_shader_parameter(setting, Color(to[0], to[1], to[2]) if to is Array else to)
 			return m
 		"lids", "lid_edge":
 			var own: Dictionary = _json(_staged("eye.json")).get("lids", {})
