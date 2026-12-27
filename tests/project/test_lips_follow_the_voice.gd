@@ -56,6 +56,24 @@ func run() -> void:
 		"%s then %s" % [stretched, driver._current["mouthSmileLeft"]])
 	driver.free()
 
+	# The same for a face with smiles of its own, which it uses instead.
+	var ours := FaceDriver.new()
+	ours.blinks = false
+	ours._shape_index = {null: {"smileClosedLeft": [], "smileOpenLeft": []}}
+	for expression: Array in [[&"smile", "smileClosedLeft"], [&"happy", "smileOpenLeft"]]:
+		ours.hush()
+		ours.express(&"neutral", 1.0, 0.0)
+		ours._process(5.0)
+		ours.express(expression[0], 1.0, 0.0)
+		ours.talk("", line)
+		ours._process(0.6)
+		var wide: float = ours._current.get(expression[1], 0.0)
+		check("a face with a %s of its own uses it" % expression[0], wide > 0.9
+			and not ours._current.has("mouthSmileLeft"), str(ours._current))
+		ours._process(0.2)
+		check("and it gives way to rounded lips", ours._current[expression[1]] < wide * 0.6, str(ours._current))
+	ours.free()
+
 	var other := FaceDriver.new()
 	other.shape_names = load("res://data/face_shapes/character_creator.tres")
 	other.express(&"surprised", 1.0, 0.0)

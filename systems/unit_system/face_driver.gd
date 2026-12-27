@@ -20,8 +20,14 @@ extends Node
 ## replaces it; "neutral" is all of them at rest.
 const EXPRESSIONS: Dictionary = {
 	&"neutral": {},
-	&"smile": {"mouthSmileLeft": 0.8, "mouthSmileRight": 0.8,
-			"cheekSquintLeft": 0.7, "cheekSquintRight": 0.7},
+	# Lips shut.
+	&"smile": {"smileClosedLeft": 1.0, "smileClosedRight": 1.0,
+			"cheekSquintLeft": 0.85, "cheekSquintRight": 0.85,
+			"eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
+	# Teeth showing.
+	&"happy": {"smileOpenLeft": 1.0, "smileOpenRight": 1.0,
+			"cheekSquintLeft": 1.0, "cheekSquintRight": 1.0,
+			"eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
 	&"frown": {"mouthFrownLeft": 0.7, "mouthFrownRight": 0.7,
 			"browInnerUp": 0.5},
 	&"angry": {"browDownLeft": 1.0, "browDownRight": 1.0,
@@ -34,6 +40,15 @@ const EXPRESSIONS: Dictionary = {
 			"browDownLeft": 0.35, "browDownRight": 0.35,
 			"mouthPressLeft": 0.4, "mouthPressRight": 0.4},
 }
+
+## What a face without one of our own smiles shows for it: ARKit's one smile,
+## and how much of it.
+const PLAIN_SMILE: Dictionary = {
+	"smileClosedLeft": ["mouthSmileLeft", 0.6], "smileClosedRight": ["mouthSmileRight", 0.6],
+	"smileOpenLeft": ["mouthSmileLeft", 0.9], "smileOpenRight": ["mouthSmileRight", 0.9],
+}
+const SMILES: PackedStringArray = ["mouthSmileLeft", "mouthSmileRight",
+		"smileClosedLeft", "smileClosedRight", "smileOpenLeft", "smileOpenRight"]
 
 ## How far a viseme goes. Full strength reads as shouting.
 @export_range(0.0, 1.0, 0.05) var mouth_strength: float = 0.75
@@ -66,6 +81,8 @@ const CREASES: Dictionary = {
 	"eyeSquint": Vector4(0.0, 0.0, 0.7, 0.0),
 	"cheekSquint": Vector4(0.0, 0.0, 0.7, 0.2),
 	"mouthSmile": Vector4(0.0, 0.0, 0.2, 0.9),
+	"smileOpen": Vector4(0.0, 0.0, 0.2, 0.9),
+	"smileClosed": Vector4(0.0, 0.0, 0.0, 0.45),
 	"mouthFrown": Vector4(0.0, 0.0, 0.0, 0.3),
 }
 
@@ -176,8 +193,12 @@ func express(expression: StringName, weight: float = 1.0, fade_seconds: float = 
 		return
 	_expression_from = _expression_now()
 	_expression = {}
-	for shape in EXPRESSIONS[expression]:
-		_expression[shape] = EXPRESSIONS[expression][shape] * weight
+	for shape: String in EXPRESSIONS[expression]:
+		var amount: float = EXPRESSIONS[expression][shape] * weight
+		if PLAIN_SMILE.has(shape) and not _has_shape(shape):
+			amount *= PLAIN_SMILE[shape][1]
+			shape = PLAIN_SMILE[shape][0]
+		_expression[shape] = amount
 	_expression_fade = maxf(fade_seconds, 0.0)
 	_expression_elapsed = 0.0
 
@@ -221,9 +242,9 @@ func _process(delta: float) -> void:
 	if target.has("jawOpen"):
 		target["jawOpen"] *= 1.0 - minf(spoken, 1.0)
 	# Nor can stretched lips round.
-	for side: String in ["mouthSmileLeft", "mouthSmileRight"]:
-		if target.has(side):
-			target[side] *= 1.0 - ROUNDING_TAKES * minf(rounded, 1.0)
+	for smile: String in SMILES:
+		if target.has(smile):
+			target[smile] *= 1.0 - ROUNDING_TAKES * minf(rounded, 1.0)
 
 	_lid = _blink_now(delta)
 	if _lid > 0.0:
@@ -281,6 +302,13 @@ static func _creases(mesh: MeshInstance3D) -> bool:
 	for surface in mesh.mesh.get_surface_count():
 		var material := mesh.get_active_material(surface) as ShaderMaterial
 		if material and material.get_shader_parameter(&"texture_wrinkles"):
+			return true
+	return false
+
+
+func _has_shape(shape: String) -> bool:
+	for mesh in _shape_index:
+		if _shape_index[mesh].has(shape):
 			return true
 	return false
 

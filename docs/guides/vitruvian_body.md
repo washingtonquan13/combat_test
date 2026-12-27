@@ -71,6 +71,12 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 - `heads/wrinkles/squeeze.py` measures where each face shape squeezes the skin and which way a crease would run there. `draw.py` draws the creases along that, in one picture for every head.
 - Each person's four strengths (forehead, scowl, eyes, smile) are `wrinkles` in the stage's `skin.json`. Smile folds age a face soonest: the women and Kenji have about half of the hero's. Scowls bear nearly all of it.
 
+### Two smiles
+- ARKit has one smile, and at the strength a conversation wants it parts the lips just enough to show a dipping sliver of teeth. Our heads have two of their own: `smileClosed` (lips shut) and `smileOpen` (teeth), each with a left and a right.
+- Both are recipes over Vitruvian's own mouth shapes, in `heads/arkit_pass/recipes.py`. The big one is let down where the lip would rise above the gum.
+- `heads/smile_pass/add.sh ID HEADFOLDER` adds them to a finished head and changes nothing else.
+- The hero's and Tomas's rows of teeth sat to one side of the face; `teeth.py` centres them between nose, eyes and chin.
+
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.
 - The men show two short dark slits at the front of the shirt collar, where skin under the shirt is left out too close to its edge.
