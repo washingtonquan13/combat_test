@@ -131,6 +131,7 @@ var _lapsing := false
 ## [holder, hour] pairs from pin(); the last one wins.
 var _pins: Array = []
 var _step_due := true
+var _bounced := false # SDFGI at the last sky step
 var _since_step := 0.0
 var _step_shown := NAN
 var _mood: Mood
@@ -389,6 +390,10 @@ func _drive(delta: float) -> void:
 	# sky_step_seconds while the time moves.
 	_since_step += delta
 	var moved := absf(_shown - _step_shown) if not is_nan(_step_shown) else INF
+	# Who gets the ambient light depends on it, see _drive.
+	if _env and _env.sdfgi_enabled != _bounced:
+		_bounced = _env.sdfgi_enabled
+		_step_due = true
 	if not (_step_due or moved > sky_step_seconds
 			or (_since_step >= sky_step_seconds and moved > 0.0)):
 		return

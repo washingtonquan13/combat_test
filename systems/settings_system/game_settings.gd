@@ -60,10 +60,10 @@ var music_volume: float = 1.0
 var fullscreen: bool = false
 var vsync: bool = false
 ## Global illumination is Emberlight (systems/light_system): LOW is light that
-## comes back from walls, HIGH adds reflections. Off by default, and OFF means
-## it is not even loaded.
+## comes back from walls and the sky, in every area; HIGH adds reflections.
+## OFF means it is not even loaded.
 enum GlobalIllumination { OFF, LOW, HIGH }
-var global_illumination: GlobalIllumination = GlobalIllumination.OFF
+var global_illumination: GlobalIllumination = GlobalIllumination.LOW
 
 const EMBER_WORLD := "res://systems/light_system/ember_world.gd"
 var _ember_world: Node = null

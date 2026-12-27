@@ -1,6 +1,6 @@
 # Emberlight: bounced light for Godot 4.4
 
-> In the game it is off by default: Settings, Display, "Global illumination" (Low: bounced light, High: reflections too), for the shelter only. How the game uses it: `docs/systems/emberlight.md`. Needs `addons/emberlight_map`.
+> In the game it is on by default in every area: Settings, Display, "Global illumination" (Low: bounced light, High: reflections too). How the game uses it: `docs/systems/emberlight.md`. Needs `addons/emberlight_map`.
 > Copied 2026-12-24 from a separate test project. `test/` holds its room and measuring scripts (their paths still point at that project).
 > "project/", "ext/", "tools/" and "out/" below mean that project; the pictures and films are not kept here.
 
@@ -113,6 +113,8 @@ Moving the map also used to make the light jump, because the store's points were
     core.reflections.active = false                                       # off
 
 Materials take both results through one include, `emberlight.gdshaderinc`, and one call at the end of `fragment()`: `ember_light_and_mirror(SCREEN_UV, PROJECTION_MATRIX, VIEWPORT_SIZE, IRRADIANCE, RADIANCE)`. It takes the place of the lines under "What a game material needs". Not with SDFGI, VoxelGI or reflection probes.
+
+Two more in the include: `RADIANCE.a *= ember_rough_only(ROUGHNESS)` after the call when there are no reflections (rough surfaces mirror the bounced light, smooth ones Godot's sky), and `ember_clear(...)` in place of the call for water and glass. With the map, a ray that ends on the sky takes the handed-over sky, not the picture: the sun's disc in the picture would count a second time.
 
 Two things for games: `EmberlightEffect.pair(core, true)` keeps the picture before anything see-through is drawn (fog or darkness laid over the picture would count as dark walls), and `ember_floor` in the include leaves a little flat light where hardly any arrives. If the card runs out of memory `core.failed` becomes true and the passes stop; call `free_all()`.
 

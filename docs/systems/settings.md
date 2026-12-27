@@ -12,7 +12,7 @@ GameSettings owns the player's preferences: key bindings, master and music volum
 | Key bindings. The truth is Godot's `InputMap`; GameSettings writes it (`_set_events`, :209) and keeps the project.godot defaults it captured at startup in `_defaults` (:59) | game_settings.gd:83 `bind`, :113 `reset_bindings` | `[keys]` in settings.cfg: only actions that differ from the default |
 | `master_volume`, `music_volume` (0..1) | game_settings.gd:52-53 | `[audio]` |
 | `fullscreen`, `vsync` | game_settings.gd:54-55 | `[display]`, applied only when the file has them, so a missing file leaves project.godot's window settings alone |
-| `global_illumination` (OFF, LOW, HIGH; off by default): makes or frees the one node of emberlight.md (`_apply_global_illumination`), never headless | game_settings.gd | `[display]` |
+| `global_illumination` (OFF, LOW, HIGH; LOW by default): makes or frees the one node of emberlight.md (`_apply_global_illumination`), never headless | game_settings.gd | `[display]` |
 
 ## Derived / cached state
 - **Master volume** is bus 0's volume (`_apply_audio`, :193). **Music volume** is `Music.volume_db` (music.md), not a bus.

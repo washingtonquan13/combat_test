@@ -62,7 +62,11 @@ vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float
 		if (diff >= F.thickness) g_hidden = true;
 		prev_diff = diff; prev_s = s;
 	}
+#ifdef MAP // the sky as the map has it: the picture's has the sun's disc in it, which the lamps' side already counts
+	if (last && !lost && at_sky) return vec4(map_sky(dir), 0.0);
+#else
 	if (last && !lost && at_sky) { bool ok; vec3 c = lit_at(vec4(dir, 0.0), lod, ok); if (ok) return vec4(c, 0.0); }
+#endif
 	if (lost || last) { lost_share = 1.0; return LOST; }
 	return vec4(0.0, 0.0, 0.0, 1.0);
 }
