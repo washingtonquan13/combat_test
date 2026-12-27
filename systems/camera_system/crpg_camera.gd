@@ -50,31 +50,24 @@ class_name CRPGCamera
 ## any transition (see that property's own doc comment), gaining, losing,
 ## or switching focus_target at runtime never jumps the anchor's position.
 ##
-## Every frame the camera is placed, never eased, at its orbit: the eased
-## anchor (_eased_anchor) minus the view direction times the eased
-## distance. Only yaw, pitch, distance and the anchor ease, so the camera
-## always sits on its orbit and looks at its own centre; a fast turn
-## can't take it on a straight line through a hill. A new focus glides
-## the anchor itself, which rides up over a ridge in the way
-## (_keep_anchor_above_ground) rather than through it.
+## Every frame the camera is placed, never eased, round the eased anchor
+## (_eased_anchor) and looks at it. Only yaw, pitch, distance, the anchor
+## and the corrections below ease. No correction is ever written into
+## distance or anchor.
 ##
-## Two physics corrections sit on top, each an eased magnitude that never
-## writes into distance or anchor:
-##   - Ground (_ground_lift): the camera stays ground_clearance
-##     (character_ground_clearance in character mode) above the ground
-##     directly under ITSELF, lifted fast and let down slowly, never into
-##     a ceiling. Under open sky, terrain in the way of a camera looking
-##     DOWN raises it rather than pulling it in. Looking up, the camera
-##     sits below the anchor and lifting it would undo the pitch, so the
-##     ground pulls it in like a wall does.
-##   - Pull-in (_pull_in): a wall or ceiling between the anchor and the
-##     camera shortens the distance at once, and lets it back out slowly.
-##     Under a roof or cave ceiling over the anchor, rising ground pulls
-##     in too: there is no sky to lift into. Walls tagged for the
-##     cutaway (WallCutaway.GROUP) are left out of every sweep: they fade
-##     instead (WallCutaway, a child this camera creates, BG3's way). Any
-##     other level geometry that hides a unit is shown through by the
-##     x-ray silhouettes (XRaySilhouettes, also a child).
+## IN THE OPEN (_open_place), the normal view, NOTHING SOLID MOVES THE
+## CAMERA. Walls, houses and tall props between it and the party fade
+## (WallCutaway, BG3's way), and x-ray silhouettes show units behind the
+## rest. Only the ground does: the camera stays ground_clearance over the
+## ground round about, never climbing faster than lift_slope, and swings up
+## to look over a hill in the way, keeping its distance.
+##
+## CLOSE (_close_place), in character mode or with rock over the anchor (a
+## cave): walls, rock and rising ground draw it in (_pull_in), and it
+## stays under the ceiling (_ground_lift, _room_above).
+##
+## The view blends between the two (_closeness). Whatever the easing, it
+## never goes below the ground under it.
 ##
 ## Written for Godot 4.x
 
@@ -227,9 +220,18 @@ const GROUND_NORMAL_Y: float = 0.5
 @export var ground_clearance: float = 1.5
 
 @export_group("Collision Response")
-## How fast new ground under the camera lifts it: fast, so it never
-## shows the inside of a hill. A wall pulls the camera in at once.
-@export var response_in_speed: float = 20.0
+## How fast the rock of a cave draws the camera in. (In character mode
+## it goes in at once.)
+@export var pull_in_speed: float = 12.0
+## How fast higher ground raises the camera in the open. The rise is already
+## a gentle slope (lift_slope), so this only rounds its corners.
+@export var lift_in_speed: float = 14.0
+## Metres the camera may rise per metre it travels over the ground: it
+## starts climbing before a cliff, not at it.
+@export var lift_slope: float = 1.5
+## The steepest view (degrees down) the camera climbs to so as to see over
+## a hill between it and what it looks at. Past that the x-ray shows them.
+@export var lift_max_pitch: float = 78.0
 ## How fast it eases back once the obstruction is gone: slower, so it
 ## settles rather than snaps.
 @export var response_out_speed: float = 6.0
@@ -280,6 +282,11 @@ var _eased_anchor: Vector3 = Vector3.ZERO
 ## raised to keep ground_clearance over the ground under it.
 var _pull_in: float = 0.0
 var _ground_lift: float = 0.0
+
+## The rise in the open (_open_place), eased.
+var _open_lift: float = 0.0
+## 0 in the open, 1 close to a unit or under rock; eased between.
+var _closeness: float = 0.0
 
 ## Built once; the sweep and the ground ray reuse them every frame.
 var _sweep := PhysicsShapeQueryParameters3D.new()
@@ -587,7 +594,14 @@ func _physics_process(delta: float) -> void:
 	_ray.collision_mask = collision_mask
 	var was := _eased_anchor
 	_eased_anchor = _eased_anchor.lerp(_get_anchor_point(), 1.0 - exp(-follow_smoothing * delta))
-	_keep_anchor_above_ground(space, excluded, was)
+	if _ceiling_over(space, excluded, was) == INF:
+		# Eased, so a ledge between two units is a rise, not a step. The
+		# camera has a floor of its own.
+		var stand := _ground_height(space, excluded, _eased_anchor, _eased_anchor.y) + _pivot_offset(focus_target).y
+		if stand > _eased_anchor.y:
+			_eased_anchor.y = lerpf(_eased_anchor.y, stand, 1.0 - exp(-lift_in_speed * delta))
+	else:
+		_keep_anchor_above_ground(space, excluded, was)
 
 	var pitch_rad: float = deg_to_rad(current_pitch)
 	# Matches Godot's real forward convention (-Z at yaw 0, pitch 0).
@@ -597,26 +611,64 @@ func _physics_process(delta: float) -> void:
 		-cos(yaw_rad) * cos(pitch_rad)
 	)
 
+	# Two ways to stand clear of the world. In the open the view passes
+	# through whatever is in the way (walls and houses fade, WallCutaway)
+	# and hills raise it. Close to a unit, or with rock closed over the
+	# anchor (a cave), it is drawn in instead. The view blends from one to
+	# the other, so an overhang crossed for a frame moves nothing.
+	var under_rock := _ceiling_over(space, excluded, _eased_anchor) != INF
+	_closeness = lerpf(_closeness, 1.0 if character_mode or under_rock else 0.0, 1.0 - exp(-zoom_smoothing * delta))
+	if _closeness < 0.01:
+		_closeness = 0.0
+	elif _closeness > 0.99:
+		_closeness = 1.0
+	var at := Vector3.ZERO
+	if _closeness < 1.0:
+		at += _open_place(space, excluded, forward, delta) * (1.0 - _closeness)
+	else:
+		_open_lift = 0.0
+	if _closeness > 0.0:
+		at += _close_place(space, excluded, forward, delta) * _closeness
+	else:
+		_pull_in = 0.0
+		_ground_lift = 0.0
+	if not under_rock:
+		at.y = maxf(at.y, _ground_height(space, excluded, at, at.y) + collision_shape_radius)
+	global_position = at
+	look_at(_eased_anchor, Vector3.UP)
+
+
+## Where the camera stands in the open: on its orbit, raised over the
+## ground. Raised, it keeps the zoom the player chose: it swings up over
+## the anchor instead of flying off to the top of a cliff.
+func _open_place(space: PhysicsDirectSpaceState3D, excluded: Array[RID], forward: Vector3, delta: float) -> Vector3:
+	var orbit := _eased_anchor - forward * current_distance
+	var lift := _open_ground_lift(space, excluded, orbit)
+	var speed: float = lift_in_speed if lift > _open_lift else response_out_speed
+	_open_lift = lerpf(_open_lift, lift, 1.0 - exp(-speed * delta))
+	return _eased_anchor + (orbit + Vector3.UP * _open_lift - _eased_anchor).limit_length(current_distance)
+
+
+## Where it stands close to a unit or under rock: drawn in before whatever
+## solid is in the way.
+func _close_place(space: PhysicsDirectSpaceState3D, excluded: Array[RID], forward: Vector3, delta: float) -> Vector3:
 	var sweep := _required_pull_in(space, excluded, forward, current_distance)
-	# In at once, so the camera never sits behind a wall for a frame; out
-	# slowly, so it settles.
-	if sweep.pull_in >= _pull_in:
+	if character_mode and sweep.pull_in > _pull_in:
+		# Close up there is no room to ease: a frame late is a frame inside.
 		_pull_in = sweep.pull_in
 	else:
-		_pull_in = lerpf(_pull_in, sweep.pull_in, 1.0 - exp(-response_out_speed * delta))
-	var orbit: Vector3 = _eased_anchor - forward * maxf(current_distance - _pull_in, min_collision_distance)
-
+		var pull_speed: float = pull_in_speed if sweep.pull_in > _pull_in else response_out_speed
+		_pull_in = lerpf(_pull_in, sweep.pull_in, 1.0 - exp(-pull_speed * delta))
+	var orbit := _eased_anchor - forward * maxf(current_distance - _pull_in, min_collision_distance)
 	var lift := _required_ground_lift(space, excluded, orbit, sweep.terrain_between)
-	var lift_speed: float = response_in_speed if lift > _ground_lift else response_out_speed
+	var lift_speed: float = lift_in_speed if lift > _ground_lift else response_out_speed
 	_ground_lift = lerpf(_ground_lift, lift, 1.0 - exp(-lift_speed * delta))
 	# However slowly it eases, the camera never sinks into the ground: it
 	# keeps at least its own collision radius above it.
 	_ground_lift = maxf(_ground_lift, lift - (_ground_clearance() - collision_shape_radius))
 	if not sweep.terrain_between:
 		_ground_lift = _room_above(space, excluded, orbit, _ground_lift)
-
-	global_position = orbit + Vector3.UP * _ground_lift
-	look_at(_eased_anchor, Vector3.UP)
+	return orbit + Vector3.UP * _ground_lift
 
 
 ## Bound mode: anchor = focus_target + offset + leashed pan offset.
@@ -699,6 +751,53 @@ func _required_pull_in(space: PhysicsDirectSpaceState3D, excluded: Array[RID],
 		return clear
 	var safe: float = maxf(cast[0] * distance - collision_margin, min_collision_distance)
 	return {"pull_in": maxf(distance - safe, 0.0), "terrain_between": false}
+
+
+## In the open: how far `orbit` must be raised to clear the ground under it
+## and to see the anchor over the ground between. The ground round about
+## counts too, less the further it is (lift_slope), so turning or panning
+## towards a cliff climbs gradually: the answer never steps.
+func _open_ground_lift(space: PhysicsDirectSpaceState3D, excluded: Array[RID], orbit: Vector3) -> float:
+	var lift := _ground_height(space, excluded, orbit, orbit.y) + ground_clearance - orbit.y
+	for radius: float in [1.5, 3.0, 5.0, 8.0]:
+		for i in 8:
+			var at := orbit + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * radius
+			lift = maxf(lift, _ground_height(space, excluded, at, orbit.y)
+					+ ground_clearance - orbit.y - radius * lift_slope)
+	var out := orbit - _eased_anchor
+	var flat := Vector2(out.x, out.z).length()
+	var over := flat * tan(deg_to_rad(lift_max_pitch)) - out.y
+	for i in range(1, 8):
+		var t := i / 8.0
+		var on_line := _eased_anchor + out * t
+		var need := (_ground_height(space, excluded, on_line, on_line.y) + collision_shape_radius - on_line.y) / t
+		lift = maxf(lift, minf(need, over))
+	return maxf(lift, 0.0)
+
+
+## The height of the ground at `at`, or -INF: the terrain, else a floor no
+## higher than `below`, else the lowest bare collider. Houses, trees and
+## props standing on it are not ground.
+func _ground_height(space: PhysicsDirectSpaceState3D, excluded: Array[RID], at: Vector3, below: float) -> float:
+	var skip := excluded.duplicate()
+	var bare := -INF
+	_ray.from = Vector3(at.x, maxf(at.y, below) + ground_probe_range, at.z)
+	_ray.to = Vector3(at.x, at.y - ground_probe_range, at.z)
+	for i in 8:
+		_ray.exclude = skip
+		var hit := space.intersect_ray(_ray)
+		if hit.is_empty():
+			break
+		match WallCutaway.kind_of(hit.collider):
+			WallCutaway.Kind.TERRAIN:
+				return hit.position.y
+			WallCutaway.Kind.FLOOR:
+				if hit.position.y <= below + collision_shape_radius:
+					return hit.position.y
+			WallCutaway.Kind.BARE:
+				bare = hit.position.y
+		skip.append(hit.rid)
+	return bare
 
 
 ## How far `orbit` must be raised to sit ground_clearance above the
@@ -839,11 +938,9 @@ func _follow_ground() -> void:
 	var ceiling := space.intersect_ray(_ray)
 	if not ceiling.is_empty() and ceiling.normal.y < -GROUND_NORMAL_Y:
 		top = ceiling.position + Vector3.DOWN * 0.05
-	_ray.from = top
-	_ray.to = here + Vector3.DOWN * ground_probe_range
-	var ground := space.intersect_ray(_ray)
-	if not ground.is_empty():
-		target_anchor_offset.y = ground.position.y + focus_offset.y
+	var ground := _ground_height(space, _ray.exclude, Vector3(here.x, top.y - ground_probe_range, here.z), top.y - ground_probe_range)
+	if ground != -INF:
+		target_anchor_offset.y = ground + focus_offset.y
 
 
 ## Ground-plane forward/right for a given yaw, ignoring pitch. Signs match

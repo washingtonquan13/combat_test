@@ -7,10 +7,11 @@ extends Node
 ## every physics frame, so it holds at any yaw of a rotating camera; no
 ## wall is built short to face one fixed view.
 ##
-## Only nodes in GROUP fade (an area's walls, and its ceilings: a Ceiling
-## is an Area3D, so the box query takes areas too): terrain, cliffs and
-## props stay solid, and still hide a unit,
-## which the x-ray shows instead. A faded wall keeps its collision: it
+## What fades (is_cutaway): nodes in GROUP (an area's walls, and its
+## ceilings: a Ceiling is an Area3D, so the box query takes areas too), and
+## any static body with a picture of its own tall enough to hide a person
+## (HIDES_FROM). Terrain, rock, low props and a building the party walks
+## into stay solid, and still hide a unit, which the x-ray shows instead. A faded wall keeps its collision: it
 ## still stops units, paths and sight. It does not stop the mouse: while it
 ## is faded it is in SEE_THROUGH, and the click router casts past bodies in
 ## that group to the floor or unit behind. The camera's own sweeps ignore
@@ -73,9 +74,59 @@ func setup(camera: Camera3D, anchor: Callable = Callable()) -> void:
 	_query.collide_with_areas = true
 
 
-## True for a body this cutaway may fade (and the camera passes through).
+## What a solid body is to the camera. TERRAIN is the ground; a FLOOR is a
+## wide flat slab; BARE has no picture of its own (a rock's or a trunk's
+## collider beside its mesh); THING is everything built or placed: a wall,
+## a house, a crate.
+enum Kind { TERRAIN, FLOOR, BARE, THING }
+
+## A thing at least this tall can hide a person, so it may fade.
+const HIDES_FROM: float = 1.5
+## Meta on a body: its Kind and height, worked out once.
+const KIND_META: StringName = &"_camera_kind"
+
+
+## True for a body this cutaway may fade (and the camera passes through):
+## tagged by its area, or built and tall enough to hide a person. Never a
+## building the party walks into: that hides its own roof.
 static func is_cutaway(body: Object) -> bool:
-	return body is Node and (body as Node).is_in_group(GROUP)
+	if not body is Node:
+		return false
+	if (body as Node).is_in_group(GROUP):
+		return true
+	return body is StaticBody3D and not body is WalkInBuilding \
+			and kind_of(body) == Kind.THING and _height_of(body) >= HIDES_FROM
+
+
+static func kind_of(body: Object) -> Kind:
+	if not body is Node3D:
+		return Kind.BARE
+	return _measure(body)[0]
+
+
+static func _height_of(body: Node3D) -> float:
+	return _measure(body)[1]
+
+
+static func _measure(body: Node3D) -> Array:
+	if body.has_meta(KIND_META):
+		return body.get_meta(KIND_META)
+	var found := [Kind.BARE, 0.0]
+	if body.get_parent() and body.get_parent().is_class("Terrain3D") or body.is_class("Terrain3D"):
+		found[0] = Kind.TERRAIN
+	else:
+		var box := AABB()
+		var any := false
+		for mesh in _meshes_of(body):
+			var its: AABB = mesh.global_transform * mesh.get_aabb()
+			box = box.merge(its) if any else its
+			any = true
+		if any:
+			found[1] = box.size.y
+			var slab: bool = box.size.y < 0.6 and minf(box.size.x, box.size.z) > 3.0
+			found[0] = Kind.FLOOR if slab else Kind.THING
+	body.set_meta(KIND_META, found)
+	return found
 
 
 func _physics_process(delta: float) -> void:

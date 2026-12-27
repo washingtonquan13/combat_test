@@ -1,10 +1,10 @@
 extends AiTestCase
 ## The camera never dips into the ground: on a slope steeper than its own
 ## pitch, turned all the way round, it stays above the ground under it.
-## Under open sky the slope raises it, never pulls it in. A wall still
-## pulls it in, and so does rising ground under a roof. A new focus over
-## a ridge glides over it, not through it, and one indoors does not stop
-## on the roof.
+## Under open sky the slope raises it, never pulls it in, and a wall or a
+## pillar does not move it at all; rising ground under a roof still pulls
+## it in. A new focus over a ridge never takes it into the ridge, and one
+## indoors does not stop on the roof.
 ##
 ## In its own World3D, so nothing else in the run touches its physics.
 
@@ -46,12 +46,10 @@ func run() -> void:
 	await _frames(90)
 	var clearance := camera.global_position.y - _ground_under(space, camera.global_position)
 	check("settled uphill, it keeps ground_clearance over the ground under it",
-		absf(clearance - camera.ground_clearance) < 0.1, "%.2f m" % clearance)
-	var flat := Vector2(camera.global_position.x - camera._eased_anchor.x,
-		camera.global_position.z - camera._eased_anchor.z).length()
-	var full := camera.current_distance * cos(deg_to_rad(camera.current_pitch))
-	check("open ground rising behind it lifts it and never pulls it in",
-		absf(flat - full) < 0.1, "%.2f m out of %.2f" % [flat, full])
+		absf(clearance - camera.ground_clearance) < 0.3, "%.2f m" % clearance)
+	var away := camera.global_position.distance_to(camera._eased_anchor)
+	check("open ground rising behind it raises it and never draws it in",
+		away > camera.current_distance - 0.4, "%.2f m away of %.2f" % [away, camera.current_distance])
 
 	# The same slope under a roof over the anchor: no sky to lift into.
 	var roof := _box(viewport, Vector3(60, 1, 60), Vector3(0, 5.0, 0))
@@ -66,8 +64,19 @@ func run() -> void:
 	_box(viewport, Vector3(60, 20, 1), Vector3(0, 10, 3))
 	camera.target_distance = 15.0
 	await _frames(90)
-	check("a wall behind it pulls it in front of the wall", camera.global_position.z < 3.0 - 0.5,
-		"camera z %.2f, wall face 2.5" % camera.global_position.z)
+	check("a wall behind it does not move it", camera.global_position.distance_to(camera._eased_anchor) > 14.6,
+		"%.2f m away of 15" % camera.global_position.distance_to(camera._eased_anchor))
+
+	# Turned past a pillar it never jumps.
+	var pillar := _box(viewport, Vector3(0.6, 8, 0.6), Vector3(4, 4, 0))
+	var biggest := 0.0
+	for step in 240:
+		camera.target_yaw += 1.5
+		var was := camera.global_position
+		await get_tree().physics_frame
+		biggest = maxf(biggest, was.distance_to(camera.global_position))
+	check("turned past a pillar and a wall, it moves smoothly", biggest < 0.6, "biggest step %.2f m" % biggest)
+	pillar.queue_free()
 
 	# A ridge between two units: the new focus glides over it.
 	var ridge := _box(viewport, Vector3(6, 6, 60), Vector3(-10, 3, 0))
@@ -75,17 +84,12 @@ func run() -> void:
 	viewport.add_child(far)
 	far.position = Vector3(-20, 0, 0)
 	camera.focus_target = far
-	var lowest_anchor := INF
-	var samples := 0
+	var lowest_over := INF
 	for i in 90:
 		await get_tree().physics_frame
-		var p := camera._eased_anchor
-		if absf(p.x + 10.0) < 3.0:
-			lowest_anchor = minf(lowest_anchor, p.y)
-			samples += 1
-	check("a new focus over a ridge glides over it, not through it",
-		samples > 0 and lowest_anchor >= 6.0,
-		"lowest anchor over the ridge %.2f m in %d frames, top 6" % [lowest_anchor, samples])
+		lowest_over = minf(lowest_over, camera.global_position.y - _ground_under(space, camera.global_position))
+	check("a new focus over a ridge never takes the camera into it",
+		lowest_over >= camera.collision_shape_radius - 0.05, "lowest %.2f m over the ground" % lowest_over)
 	ridge.queue_free()
 
 	# A hut round a unit indoors: the glide meets its wall and must not
