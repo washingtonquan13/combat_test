@@ -194,6 +194,9 @@ func _attach(world: Node) -> void:
 		_core.reflections.set_sky(background)
 	_core.sky = _sky
 	_sky_key = []
+	_sky_from = Vector3.ZERO # nothing to glide from: another area's sky, or an old one
+	_sky_sides = []
+	_glide_left = 0
 	_feed(0.0)
 	_compositor = Compositor.new()
 	# Kept before anything see-through: SightMask's darkness is one, and must
@@ -439,6 +442,20 @@ func _hush() -> void:
 
 ## The sky is read back from the card when it has changed enough to show, and
 ## once more a little later: Godot draws its cubemap over several frames.
+## What is on show glides to the latest reading: at sunset a reading differs
+## from the last by an eighth, and all at once that is a visible step.
+const GLIDE_EVERY := 0.1
+const GLIDE_SHARE := 0.08
+## The sun further than this (degrees) from the last reading: a jump or a
+## time-lapse, not the clock running. Taken at once, and read again soon.
+const SKY_JUMP_DEG := 2.0
+var _sky_from := Vector3.ZERO
+## [on show, latest reading] of the cube's six sides and of the panorama.
+var _sky_sides: Array = []
+var _sky_around: Array = []
+var _open_to: float = 1.0
+var _glide_wait: float = 0.0
+var _glide_left: int = 0
 var _sky_key: Array = []
 var _sky_wait: float = -1.0
 var _sky_again: bool = false
@@ -459,6 +476,7 @@ func _feed_sky(delta: float) -> void:
 		_sky_again = true
 		if _sky_wait < 0.0:
 			_sky_wait = 0.4
+	_glide(delta)
 	if _sky_wait < 0.0:
 		return
 	_sky_wait -= delta
@@ -467,16 +485,64 @@ func _feed_sky(delta: float) -> void:
 	if _sky_again:
 		_sky_again = false
 		_sky_wait = 3.0 # the area's sky rig takes up to 2 to follow
+	var sun_now: Vector3 = _core.sun_dir
+	var jumped := _sky_from == Vector3.ZERO or rad_to_deg(sun_now.angle_to(_sky_from)) > SKY_JUMP_DEG
+	if jumped and _sky_wait >= 0.0:
+		_sky_wait = 0.4
+		_sky_again = true
+	_sky_from = sun_now
 	var background := _background()
-	var layers := _cube_layers(background)
+	var sides: Array[Image] = []
+	for data in _cube_layers(background):
+		sides.append(Image.create_from_data(CUBE, CUBE, false, Image.FORMAT_RGBAH, data))
+	_open_to = _open_light(background)
+	if jumped or _sky_sides.is_empty():
+		_sky_sides = [sides.map(_with_alpha.bind(1.0)), []]
+		_sky_around = [_with_alpha(background, 1.0), null]
+		_glide_left = 0
+		_open = _open_to
+		_show_sky()
+		return
+	_sky_sides[1] = sides.map(_with_alpha.bind(GLIDE_SHARE))
+	_sky_around[1] = _with_alpha(background, GLIDE_SHARE)
+	_glide_left = 60
+
+
+func _glide(delta: float) -> void:
+	if _glide_left <= 0:
+		return
+	_glide_wait -= delta
+	if _glide_wait > 0.0:
+		return
+	_glide_wait = GLIDE_EVERY
+	_glide_left -= 1
 	for i in 6:
-		RenderingServer.get_rendering_device().texture_update(_sky, i, layers[i])
-	_open = _open_light(background)
+		_sky_sides[0][i].blend_rect(_sky_sides[1][i], Rect2i(0, 0, CUBE, CUBE), Vector2i.ZERO)
+	_sky_around[0].blend_rect(_sky_around[1], Rect2i(Vector2i.ZERO, _sky_around[1].get_size()), Vector2i.ZERO)
+	_open = lerpf(_open, _open_to, GLIDE_SHARE)
+	_show_sky()
+
+
+func _show_sky() -> void:
+	for i in 6:
+		RenderingServer.get_rendering_device().texture_update(_sky, i, _sky_sides[0][i].get_data())
 	for rid: RID in _swapped:
-		if _swapped[rid][1].get_ref() != null:
+		if _swapped[rid][2] and _swapped[rid][1].get_ref() != null:
 			RenderingServer.material_set_param(rid, &"ember_open", _open)
 	if _core.reflections:
-		_core.reflections.set_sky(background)
+		_core.reflections.set_sky(_sky_around[0])
+
+
+## A copy whose every pixel has this alpha: the share a blend takes of it.
+static func _with_alpha(image: Image, alpha: float) -> Image:
+	var copy := image.duplicate() as Image
+	copy.convert(Image.FORMAT_RGBAF)
+	var data := copy.get_data().to_float32_array()
+	for i in range(3, data.size(), 4):
+		data[i] = alpha
+	copy = Image.create_from_data(copy.get_width(), copy.get_height(), false, Image.FORMAT_RGBAF, data.to_byte_array())
+	copy.convert(Image.FORMAT_RGBAH)
+	return copy
 
 
 func _environment() -> Environment:

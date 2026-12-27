@@ -360,8 +360,11 @@ func _drive(delta: float) -> void:
 		# overlap, and the light is their energy-weighted blend, so its
 		# direction, colour and energy are continuous through the hand-off
 		# (no switch at a fixed elevation).
-		var sun_e := _mood.light_energy * smoothstep(sun_fade_to_deg, sun_fade_from_deg, elev)
-		var moon_e := moon_energy * smoothstep(sun_fade_from_deg, sun_fade_to_deg - moon_ramp_deg, elev)
+		var sun_e := _mood.light_energy
+		var moon_e := moon_energy
+		if not profile.light_in_keys:
+			sun_e *= smoothstep(sun_fade_to_deg, sun_fade_from_deg, elev)
+			moon_e *= smoothstep(sun_fade_from_deg, sun_fade_to_deg - moon_ramp_deg, elev)
 		var w := moon_e / (sun_e + moon_e) if sun_e + moon_e > 0.0 else 1.0
 		_light_is_sun = w <= 0.0
 		var to_light := sun_dir
@@ -407,8 +410,9 @@ func _drive(delta: float) -> void:
 	_set_param_if_changed(mat, &"ambient_in_cubemap_floor", ambient_floor)
 	_set_param_if_changed(mat, &"sky_tod_sun_min_deg", sky_sun_min_deg)
 	_set_param_if_changed(mat, &"sky_tod_moon_min_deg", moon_light_min_elevation_deg)
-	var mw := 1.0 - smoothstep(sky_moon_below_deg - sky_moon_blend_deg,
-			sky_moon_below_deg + sky_moon_blend_deg, elev)
+	var mw := 1.0 - (smoothstep(profile.sky_moon_to_deg, profile.sky_moon_from_deg, elev)
+			if profile.light_in_keys
+			else smoothstep(sky_moon_below_deg - sky_moon_blend_deg, sky_moon_below_deg + sky_moon_blend_deg, elev))
 	var body_dir := _at_least(sun_dir, sky_sun_min_deg)
 	if sun and _light_is_sun:
 		# The light is the sun alone here: give the sky its exact direction
@@ -418,9 +422,11 @@ func _drive(delta: float) -> void:
 	_set_param_if_changed(mat, &"sky_tod", 1)
 	_set_param_if_changed(mat, &"sky_tod_body_dir", body_dir)
 	# Must match the ground light by day, or the sky and the scene drift.
-	_set_param_if_changed(mat, &"sky_tod_body_color", _mood.light_color)
+	_set_param_if_changed(mat, &"sky_tod_body_color",
+			profile.sky_sun_color if profile.light_in_keys else _mood.light_color)
 	_set_param_if_changed(mat, &"sky_tod_body_energy",
-			_mood.light_energy * pow(2.0, _mood.sun_sky_stops))
+			(profile.sky_sun_energy if profile.light_in_keys else _mood.light_energy)
+			* pow(2.0, _mood.sun_sky_stops))
 	_set_param_if_changed(mat, &"sky_tod_body_light_scale", pow(2.0, _mood.sun_light_stops))
 	# The moon's sky energy is its own key field: the sky hands over from the
 	# set sun's at the same brightness, which the ground light's needn't.

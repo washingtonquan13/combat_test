@@ -29,7 +29,7 @@ const RAID_STAGE: PackedScene = preload("res://cinematics/camp_raid.tscn")
 ## (or a load mid-raid: the clock is saved) does not jump a day further.
 const RAID_DUSK_FALLEN := "goblin_raid.dusk_fallen"
 const Celestial := preload("res://world/sky/celestial.gd")
-const SKY_PROFILE: Resource = preload("res://world/sky/profiles/temperate.tres")
+const SKY_PROFILE: Resource = preload("res://world/sky/profiles/natural.tres")
 const SKY_PAINTING := preload("res://world/sky/paintings/uneasy.tres")
 ## Where the party comes in, in the camp's own frame: on the slope beyond the
 ## south postern, where the stage's leader role starts.

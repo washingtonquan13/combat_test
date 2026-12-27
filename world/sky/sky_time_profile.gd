@@ -13,6 +13,21 @@ const Cel := preload("res://world/sky/celestial.gd")
 ## The keys, each at its own elevation_deg. Any order; sampled sorted.
 @export var keys: Array[Mood] = []
 
+## The keys say all there is to say about the ground light: light_energy goes
+## to 0 where the sun sets and moon_energy comes up where the moon takes over.
+## Off: SkyDriver's own ramps ("Sun to moon") are laid over them.
+@export var light_in_keys := false
+## With light_in_keys: the sun as it reaches the air. The sky dims and reddens
+## it itself, so it must not get the ground light, which has been through the
+## air already. Same as the day key's light, or sky and scene drift by day.
+@export var sky_sun_color := Color(1, 0.93, 0.8)
+@export var sky_sun_energy := 2.3
+## With light_in_keys: the sun elevations between which the sky hands over
+## from the sun's to the moon's, wide enough that one is up before the other
+## is gone (SkyDriver's sky_moon_below_deg and _blend_deg otherwise).
+@export var sky_moon_from_deg := 0.0
+@export var sky_moon_to_deg := -13.0
+
 @export_group("Paths")
 ## The visible celestial pole (see Celestial.DEFAULT_POLE).
 @export var pole := Cel.DEFAULT_POLE

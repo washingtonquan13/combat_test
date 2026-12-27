@@ -40,7 +40,7 @@ const GUARD_FIRE := Vector3(64.2, 3.0565, -8.6)
 const VIEWS := {"a": [30.0, 12.0], "c": [90.0, 4.0], "b": [60.0, 25.0], "char_up": [90.0, 45.0], "sun_near": [10.0, 38.0], "camp": [0.0, 0.0]}
 const CAMP_XZ := Vector2(66.0, -18.0)
 const Celestial := preload("res://world/sky/celestial.gd")
-const PROFILE := preload("res://world/sky/profiles/temperate.tres")
+const PROFILE := preload("res://world/sky/profiles/natural.tres")
 ## A day in 12 stills: night, dawn, day, dusk, night.
 const TIMELAPSE_HOURS: Array[float] = [0.0, 3.0, 5.5, 6.5, 8.0, 10.0, 12.0,
 		Celestial.DAY_HOUR, 15.5, Celestial.DUSK_HOUR, 18.5, 21.0]
