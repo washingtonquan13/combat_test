@@ -632,6 +632,10 @@ func _build_sockets(skeleton: Skeleton3D) -> void:
 		if placed.is_empty():
 			continue
 		var bone: int = placed["bone"]
+		# Read before a new bone is added: its own global rest is not worked out yet.
+		var rest: Transform3D = skeleton.get_bone_global_rest(bone)
+		if spec.own_bone != &"":
+			bone = _own_bone(skeleton, spec.own_bone, bone)
 		var wanted: Transform3D = placed["wanted"]
 		if spec.onto_surface:
 			wanted.origin = _onto_surface(skeleton, wanted)
@@ -642,8 +646,19 @@ func _build_sockets(skeleton: Skeleton3D) -> void:
 		var socket := Node3D.new()
 		socket.name = "Socket"
 		attachment.add_child(socket)
-		socket.transform = skeleton.get_bone_global_rest(bone).affine_inverse() * wanted
+		socket.transform = rest.affine_inverse() * wanted
 		set(spec.socket, socket)
+
+
+## The socket's own bone (SocketSpec.own_bone), resting on `under`.
+func _own_bone(skeleton: Skeleton3D, bone_name: StringName, under: int) -> int:
+	var bone: int = skeleton.find_bone(bone_name)
+	if bone == -1:
+		bone = skeleton.add_bone(bone_name)
+		skeleton.set_bone_parent(bone, under)
+		skeleton.set_bone_rest(bone, Transform3D.IDENTITY)
+		skeleton.reset_bone_pose(bone)
+	return bone
 
 
 ## Where the socket's outward line (+X) leaves the body's skin at rest: the

@@ -43,6 +43,11 @@ extends AnimationTree
 const NODE_NAME: StringName = &"BodyAnimationTree"
 ## The bone the upper body starts at, in Godot's humanoid profile.
 const UPPER_BODY_BONE: StringName = &"Spine"
+## The bones what is held rides (SocketSpec.own_bone). Few clips key them, and
+## the mixer, not being deterministic, would leave them where the last one
+## that did put them. So they go back to rest before every pose is applied,
+## and BodyInertia eases the change like any other bone's.
+const GRIP_BONES: Array[StringName] = [&"RightHandGrip", &"LeftHandGrip"]
 ## What a clip is asked to play on. FLINCH is the BodyFlinch beside it.
 enum Layer { BODY, UPPER, FLINCH }
 
@@ -87,6 +92,7 @@ var _upper_rate: float = 0.0
 var _upper_out: float = 0.0
 var _flinch: BodyFlinch = null
 var _inertia: BodyInertia = null
+var _skeleton: Skeleton3D = null
 
 
 ## Puts a tree beside `player` and makes it what shows the body's clips.
@@ -110,6 +116,7 @@ static func attach(player: AnimationPlayer, upper_body_bone: StringName = UPPER_
 	tree._physics = player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var skeleton: Skeleton3D = _skeleton_under(parent)
+	tree._skeleton = skeleton
 	tree._upper_bones = _bones_from(skeleton, upper_body_bone)
 	tree.tree_root = tree._layered() if not tree._upper_bones.is_empty() else tree._playback
 	tree._playback.finished.connect(tree._on_finished)
@@ -308,6 +315,7 @@ func _advance(delta: float) -> void:
 	_sync_player_settings()
 	if _upper:
 		_step_upper(delta)
+	_rest_grips()
 	advance(delta)
 	if _inertia:
 		_inertia.applied()
@@ -316,6 +324,15 @@ func _advance(delta: float) -> void:
 		_upper.post_process()
 		if _upper_weight == 0.0 and _upper_target == 0.0:
 			_upper.stop()
+
+
+func _rest_grips() -> void:
+	if not is_instance_valid(_skeleton):
+		return
+	for grip: StringName in GRIP_BONES:
+		var bone: int = _skeleton.find_bone(grip)
+		if bone != -1:
+			_skeleton.reset_bone_pose(bone)
 
 
 ## Moves the layer's weight toward its target, as far as `delta` goes.

@@ -20,6 +20,13 @@ extends Resource
 @export var socket: StringName
 ## The bone it rides, the first of these the skeleton has.
 @export var bones: Array[StringName] = []
+## A bone of the socket's own, added under the ridden one and resting exactly
+## on it, for the socket to ride instead: a clip that keys it turns or slides
+## what is held within the hand (a thrust keeps its point on the target
+## without the wrist breaking). A clip that does not leaves it at rest
+## (BodyAnimationTree). Empty: none. "Left"/"Right" in the name lets
+## ClipMirror swap it with the other hand's.
+@export var own_bone: StringName
 ## Whose rest origin the offset starts from. Empty: the ridden bone.
 @export var landmark: StringName
 ## Offset and axes in the landmark bone's rest axes, not the character's.

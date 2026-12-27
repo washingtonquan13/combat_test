@@ -8,6 +8,7 @@
 [ext_resource type="AnimationLibrary" path="res://assets/flight_animations.tres" id="5_flight"]
 [ext_resource type="AnimationLibrary" path="res://assets/fireball_animations.tres" id="6_fireball"]
 [ext_resource type="AnimationLibrary" path="res://assets/weapon_animations.tres" id="7_weapon"]
+[ext_resource type="AnimationLibrary" path="res://assets/attack_animations.tres" id="30_attack"]
 [ext_resource type="AnimationLibrary" path="res://assets/fight_animations.tres" id="22_fight"]
 [ext_resource type="AnimationLibrary" path="res://assets/exchange_animations.tres" id="23_exchange"]
 [ext_resource type="AnimationLibrary" path="res://assets/duel_animations.tres" id="24_duel"]
@@ -68,6 +69,7 @@ libraries = {
 &"Locomotion": ExtResource("20_loco_lib"),
 &"UAL2_Standard": ExtResource("4_ual2"),
 &"Unarmed": ExtResource("99_unarmed"),
+&"Attack": ExtResource("30_attack"),
 &"Weapon": ExtResource("7_weapon")
 }
 

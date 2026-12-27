@@ -10,7 +10,7 @@ extends AiTestCase
 ## 2. ONLY ITS KIND. A dragon has none of the humanoid bones and gets none.
 
 const RIDES := {
-	&"main_hand_grip": &"RightHand", &"off_hand_grip": &"LeftHand",
+	&"main_hand_grip": &"RightHandGrip", &"off_hand_grip": &"LeftHandGrip",
 	&"hand_anchor": &"RightMiddleProximal", &"head_anchor": &"Head",
 	&"back_sheath_a": &"UpperChest", &"back_sheath_b": &"UpperChest",
 	&"hip_sheath_main": &"Hips", &"hip_sheath_off": &"Hips",

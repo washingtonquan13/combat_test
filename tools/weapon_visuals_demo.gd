@@ -59,7 +59,7 @@ func _sword_hits_on_its_key() -> void:
 	_say("Thrust plays its own clip")
 	await _wait(1.5)
 	var thrust: Dictionary = await _timed(_attack("Thrust"), near)
-	_check("Thrust plays Weapon/Thrust (%s)" % thrust.clip, thrust.clip == "Weapon/Thrust")
+	_check("Thrust plays Attack/Thrust (%s)" % thrust.clip, thrust.clip == "Attack/Thrust")
 	await _wait(2.0)
 	near.queue_free()
 
