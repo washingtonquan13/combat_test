@@ -11,7 +11,7 @@ The one to use is `harpy_body/versions/unfitted`: rust feathers, vampire fangs, 
 | Torso, thighs, upper arms | Our plain female body ([Vitruvian body](vitruvian_body.md)) | `harpy_body/plain.py` |
 | Head, eyes, mouth, face shapes | Her own scan, same steps as the six people | `heads/head7` |
 | Ears | The shared head mesh, drawn out to a point | `cast/harpy/ears/point.py` |
-| Teeth | Vitruvian's own fantasy teeth | `cast/harpy/teeth/build.py` |
+| Teeth | Vitruvian's own teeth, unbent, with its fantasy fangs at 1.9 | `heads/teeth_pass/harpy.py` |
 | Hair | Traced from its own generated model | `cast/hair/h7/` |
 | Forearms, scaled hands, talons | Fitted to a generated upper body | `harpy_upper/` |
 | Shins and bird feet | Taken from her first generated model, joined under the thigh feathers | `harpy_body/coat_shape.py` |
@@ -31,7 +31,7 @@ Run from `reports/body_lab/`. A full rebuild has not been run as one script; the
 
 1. **Skin and feathers:** `bash harpy_body/coat.sh 123` bakes the skin pictures (1 torso, 2 arms, 3 legs), then lays the feathers. Name only the pictures that changed; with none it redoes just the feathers. Torso and arms together take about five minutes.
 2. **Her version:** `LOGS=DIR python harpy_body/variant.py NAME plain concept` writes `harpy_body/versions/NAME/{coat,build}`: own body, longer legs, rust colour, feet planned again for idle and walk. `DIR` holds `clog_idle.json` and `clog_walk.json`, the recorded clips. The neckline is closed at the end.
-3. **Fangs**, from the version's folder: `LAYERS=<body_lab>/humans/female_layers.npz python <body_lab>/cast/harpy/teeth/build.py OUT Fantasy_VampireTeeth.npz 1 BUILD_DIR`.
+3. **Mouth and fangs:** `python -I heads/teeth_pass/harpy.py OLD_STAGE NEW_STAGE build_plainteeth/model.glb Fantasy_VampireTeeth.npz OUT.glb`; steps in `heads/teeth_pass/README.md`. `FANGS` is their length.
 4. **Arms clear of the hips:** `coat/arms.json` = `{"idle": 7.0, "walk": 4.0}`, degrees outward.
 5. **Wings**, from `wings/sculpt`: `AWAY=.010,.016,0 LIFT=0.10175 BACK=<version>/shape.npz TINT=<version>/tint.npz WOUT=<version>/wings.glb python build.py`. `BACK` is the back they lie on, `LIFT` how much taller than our body she stands.
 

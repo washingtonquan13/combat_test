@@ -53,7 +53,7 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 `head_size.py STAGE 0.94` scales about the head joint and fades out over 6 cm of neck. Eyes, teeth, brows, face shapes and hair scale too. It runs late in the build, so hair made on an already smaller head must not be scaled again; `shape_person.sh` handles the `_v2` hairstyles. Look at the hair after every rebuild of a man.
 
 ## Lessons
-- **Open mouths show the lower teeth, as Vitruvian's own do.** Until 2026-12-26 our recipes for open jaw, "aa" and "O" also raised the lower lip (`Lips_Dn_Raised`, `Lips_Push_Up`), and the lip pass set the lower teeth 5 mm too low for a textbook bite. Compare any new face shape with the default head first.
+- **Open mouths show the lower teeth, as Vitruvian's own do.** Until 2026-12-26 our recipes for open jaw, "aa" and "O" also raised the lower lip (`Lips_Dn_Raised`, `Lips_Push_Up`), and the lip pass set the lower teeth 5 mm too low for a textbook bite. The teeth are Vitruvian's own set, put in whole and never bent by the face fit; only the lining stretches. Compare any new face shape with the default head first.
 - **Posture is fixed at its source**, in the skeleton's rest or in the clip, never by a correction while the game runs.
 - **Clips are finished on this skeleton**, with every bone used, hands included. Mixamo's hands are stiff.
 - **Do not rest the collarbones "as made".** It was tried and the shoulders drooped.
