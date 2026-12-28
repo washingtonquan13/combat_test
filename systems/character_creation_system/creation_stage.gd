@@ -17,6 +17,10 @@ extends SubViewportContainer
 ## standing there stays until the next is ready. Bodies seen during a visit
 ## are kept until the screen closes (clear()), so going back to one is quick.
 
+## The picture of the person as they are now, taken once they have stood
+## still in a new look for a moment (portrait_after).
+signal portrait_taken(picture: ImageTexture)
+
 ## How much of the height the picture shows, in metres.
 @export var overview_height: float = 2.5
 @export var close_height: float = 0.68
@@ -28,6 +32,13 @@ extends SubViewportContainer
 ## Turns for a drag across one pixel.
 @export var turn_per_pixel: float = 0.008
 @export var wheel_step: float = 0.2
+@export_group("Portrait")
+## Long enough for hair to come to rest.
+@export var portrait_after: float = 0.6
+## How much of the person the portrait shows, in metres, and how far below the face's middle it looks.
+@export var portrait_height: float = 0.5
+@export var portrait_below: float = 0.03
+@export var portrait_background := Color(0.13, 0.125, 0.12)
 
 @onready var _mount: Node3D = %Mount
 @onready var _camera: Camera3D = %Camera
@@ -55,6 +66,22 @@ var _colours: LookColours = null
 var _seen_hair: Dictionary[String, Resource] = {}
 var _seen: Dictionary[String, PackedScene] = {}
 var _head: Vector3 = Vector3(0.0, 1.6, 0.0)
+var _skeleton: Skeleton3D = null
+var _head_bone: int = -1
+## Null while the person looks different from it.
+var portrait: ImageTexture = null
+## Seconds since the look last changed; below 0 the picture is taken.
+var _still: float = -1.0
+
+
+func _ready() -> void:
+	var surroundings: Environment = (%Camera as Camera3D).get_world_3d().environment
+	if surroundings == null:
+		surroundings = ($View/Environment as WorldEnvironment).environment
+	surroundings = surroundings.duplicate()
+	surroundings.background_mode = Environment.BG_COLOR
+	surroundings.background_color = portrait_background
+	(%PortraitCamera as Camera3D).environment = surroundings
 
 
 ## Stands `preset`'s body on the set, once it has loaded.
@@ -85,6 +112,7 @@ func show_tone(tone: Color) -> void:
 	_tone = tone
 	if _body:
 		CharacterPreset.give_tone(_body, tone)
+		_looks_new()
 
 
 ## The colours of whoever stands there; null, or any part of it, is their own.
@@ -92,6 +120,7 @@ func show_colours(colours: LookColours) -> void:
 	_colours = colours.duplicate() if colours else null
 	if _body:
 		CharacterPreset.give_colours(_body, _colours)
+		_looks_new()
 
 
 func _ask_for(files: Array) -> void:
@@ -112,6 +141,9 @@ func clear() -> void:
 	_coming = null
 	_shown = null
 	_body = null
+	_skeleton = null
+	portrait = null
+	_still = -1.0
 	_beard = null
 	_wanted_beard = null
 	_hair = null
@@ -136,6 +168,11 @@ func _process(delta: float) -> void:
 		_grow_the_next()
 	if _body and _hair != _wanted_hair:
 		_cut_the_next()
+	if _still >= 0.0 and _coming == null and _beard == _wanted_beard and _hair == _wanted_hair:
+		_still += delta
+		if _still > portrait_after and _eyes_open():
+			_still = -1.0
+			_take_portrait()
 	# Most of the way in move_seconds, slowing down, whatever the frame rate.
 	var step: float = 1.0 - exp(-delta * 4.0 / move_seconds)
 	_close = lerpf(_close, _wanted_close, step)
@@ -171,6 +208,7 @@ func _grow_the_next() -> void:
 	_beard = _wanted_beard
 	CharacterPreset.give_beard(_body, _beard)
 	Unit.wear_render_layer(_body)
+	_looks_new()
 
 
 func _cut_the_next() -> void:
@@ -185,6 +223,7 @@ func _cut_the_next() -> void:
 	_hair = _wanted_hair
 	CharacterPreset.give_hair(_body, style)
 	Unit.wear_render_layer(_body)
+	_looks_new()
 
 
 func _take_up_the_next() -> void:
@@ -229,10 +268,58 @@ func _take_up_the_next() -> void:
 	if body.animation_player and body.animation_player.has_animation(idle):
 		body.animation_player.play(idle)
 		body.animation_player.advance(0.0)
-	var skeleton: Skeleton3D = body.find_children("*", "Skeleton3D", true, false).pop_front()
-	var bone: int = skeleton.find_bone("Head") if skeleton else -1
-	if bone >= 0:
-		_head = _mount.to_local(skeleton.to_global(skeleton.get_bone_global_pose(bone).origin))
+	_skeleton = body.find_children("*", "Skeleton3D", true, false).pop_front()
+	_head_bone = _skeleton.find_bone("Head") if _skeleton else -1
+	if _head_bone >= 0:
+		_head = _mount.to_local(_head_at())
+	_looks_new()
+
+
+func _head_at() -> Vector3:
+	return _skeleton.to_global(_skeleton.get_bone_global_pose(_head_bone).origin)
+
+
+func _looks_new() -> void:
+	portrait = null
+	_still = 0.0
+
+
+func _eyes_open() -> bool:
+	for part: MeshInstance3D in _skeleton.find_children("*", "MeshInstance3D", false, false) if _skeleton else []:
+		var shape: int = part.find_blend_shape_by_name("eyeBlinkLeft")
+		if shape >= 0:
+			return part.get_blend_shape_value(shape) < 0.05
+	return true
+
+
+## However the person has been turned, the portrait is taken from the front in the set's light. So the lights go round
+## to their front for one frame, in which the screen keeps the picture it has.
+func _take_portrait() -> void:
+	if _head_bone < 0:
+		return
+	var view := $View as SubViewport
+	var turn: Transform3D = Transform3D(Basis(Vector3.UP, _mount.rotation.y), Vector3.ZERO)
+	turn = Transform3D(Basis.IDENTITY, _mount.position) * turn * Transform3D(Basis.IDENTITY, -_mount.position)
+	var stood: Dictionary[Light3D, Transform3D] = {}
+	for light: Light3D in view.find_children("*", "Light3D", false):
+		stood[light] = light.transform
+		light.transform = turn * light.transform
+	var camera := %PortraitCamera as Camera3D
+	var aim: Vector3 = _head_at() + Vector3.UP * (face_above_bone - portrait_below)
+	camera.global_position = aim + _mount.global_basis.z * portrait_height * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
+	camera.look_at(aim)
+	var shown: SubViewport.UpdateMode = view.render_target_update_mode
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	(%Portrait as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	view.render_target_update_mode = shown
+	for light in stood:
+		light.transform = stood[light]
+	# Changed again, or the screen closed, before it was drawn.
+	if _still >= 0.0 or _body == null:
+		return
+	portrait = PartyMemberData.picture_of((%Portrait as SubViewport).get_texture().get_image())
+	portrait_taken.emit(portrait)
 
 
 func _place_camera() -> void:

@@ -58,7 +58,23 @@ fov = 28.0
 near = 0.05
 far = 60.0
 
+[node name="Portrait" type="SubViewport" parent="View"]
+unique_name_in_owner = true
+handle_input_locally = false
+msaa_3d = 2
+size = Vector2i(400, 500)
+render_target_update_mode = 0
+
+[node name="PortraitCamera" type="Camera3D" parent="View/Portrait"]
+unique_name_in_owner = true
+current = true
+cull_mask = 1073741826
+fov = 20.0
+near = 0.05
+far = 60.0
+
 [node name="Key" type="SpotLight3D" parent="View"]
+layers = 3
 transform = Transform3D(0.793606, 0.230825, -0.562947, 0, 0.925242, 0.379377, 0.608432, -0.301076, 0.734278, -2.3, 2.7, 3)
 light_color = Color(1, 0.965, 0.92, 1)
 light_energy = 6.0
@@ -71,6 +87,7 @@ spot_angle = 26
 spot_angle_attenuation = 0.8
 
 [node name="Fill" type="SpotLight3D" parent="View"]
+layers = 3
 transform = Transform3D(0.794358, -0.0774202, 0.602496, 0, 0.991845, 0.127451, -0.60745, -0.101242, 0.78788, 2.6, 1.6, 3.4)
 light_color = Color(0.86, 0.92, 1, 1)
 light_energy = 1.5
@@ -83,6 +100,7 @@ spot_angle = 26
 spot_angle_attenuation = 0.8
 
 [node name="Rim" type="SpotLight3D" parent="View"]
+layers = 3
 transform = Transform3D(-0.737154, -0.290461, 0.610112, 0, 0.9029, 0.429851, -0.675725, 0.316867, -0.665576, 2.2, 2.8, -2.4)
 light_color = Color(0.88, 0.94, 1, 1)
 light_energy = 4.5
@@ -95,6 +113,7 @@ spot_angle = 24
 spot_angle_attenuation = 0.8
 
 [node name="RimLeft" type="SpotLight3D" parent="View"]
+layers = 3
 transform = Transform3D(-0.675725, 0.28235, -0.680937, 0, 0.923737, 0.383027, 0.737154, 0.258821, -0.624192, -2.4, 2.6, -2.2)
 light_color = Color(1, 0.95, 0.88, 1)
 light_energy = 2.0
@@ -107,6 +126,7 @@ spot_angle = 24
 spot_angle_attenuation = 0.8
 
 [node name="Eyes" type="SpotLight3D" parent="View"]
+layers = 3
 transform = Transform3D(0.995037, 0.00494438, -0.0993808, 0, 0.998765, 0.0496904, 0.0995037, -0.0494438, 0.993808, -0.3, 1.75, 3)
 light_color = Color(1, 1, 1, 1)
 light_energy = 0.15

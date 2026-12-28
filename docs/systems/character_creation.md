@@ -17,7 +17,8 @@ The buttons between pages are bottom centre, with a line over them saying what i
 - **Who can be picked**: `male_looks` and `female_looks` on the screen, `CharacterPreset`s. The first male one is who a new character starts as.
 - **Beards**: `facial_hairs` on the screen, `BeardStyle`s (unit.md). The colour is the wearer's own. It travels as `PartyMemberData.facial_hair`, saved as `facial_hair_path`.
 - **Hair**: `hairs` on the screen, `HairStyle`s (unit.md), for every face. Until one is picked a face wears its own; a picked one stays when the face changes. It travels as `PartyMemberData.hair`, saved as `hair_path`.
-- **Colours**: `hair_colours` (for hair with its brows, and for beards) and `eye_colours` on the screen, swatches under the Hair, Facial Hair and General tabs. "Their own" goes back to the face's; a beard is the same as the hair until it has its own. They stay when the face changes and travel as `PartyMemberData.colours` (unit.md).
+- **Colours**: `hair_colours` (for hair, brows and beards, each its own choice) and `eye_colours` on the screen, swatches under the Hair, Facial Hair and General tabs. "Their own" goes back to the face's; brows and beard are the same as the hair until they have their own. They stay when the face changes and travel as `PartyMemberData.colours` (unit.md).
+- **Portrait**: `CreationStage` takes a picture of the person whenever they have stood still in a new look for a moment (`portrait_after`), from the front however they are turned: for one frame the lights go round to their front and the screen keeps its last picture. It is the first choice on the Portrait tab and the portrait unless another is picked. Being no file, it travels in the save as WebP (`PartyMemberData.picture_of`, saved as `portrait_picture`). The person's lights must stay on the unit layer, or the portrait camera does not have them.
 - **Skin tone**: hidden (`skin_tones` is empty). The choice, its way into the body and the save are there (`PartyMemberData.skin_tone`) for when skin can be recoloured (issue 9).
 - **The choice travels** as `PartyMemberData.look` to `Character.look`, saved by path (`look_path`). `Character.worn_look()` is what a body is made from: the chosen look, else the definition's. Corpses remember it (`Corpse._look`).
 - **The portrait** is the face's own unless a picture is picked from `assets/portraits/`; choosing another face drops the picked one.
@@ -75,7 +76,7 @@ The buttons between pages are bottom centre, with a line over them saying what i
 | 5 | Hard-coded definition and ability list for the PC. | character_creation.gd:643, :665-669 | NEW; review 11-15: still open, see DLG-26 |
 | 6 | Level-up wizard is a static mockup, not wired. | mockup/wizard_mockup.gd | NEW (scope note); review 11-15: obsolete, level-up now exists (character_creation.gd:51-62, :312-323, :697-741), opened from party_overview.gd:454 via `Progression.open_level_up`; the mockup is still unwired |
 | 7 | The people to pick from are the same ones the shelter's residents and crowds wear, so the player can meet their own face. | data/characters/ (`anyone`, `any_man`, `townsperson`) | OPEN: needs more heads |
-| 8 | The portrait is the face's own picture, which is shaven and has the face's own hair, whatever is chosen. | character_creation.gd `_portrait` | OPEN |
+| 8 | The portrait was the face's own picture, whatever was chosen. | creation_stage.gd `_take_portrait` | FIXED 2026-12-28 |
 | 9 | No choice of skin tone. Multiplying the colour was tried on 2026-12-28 and refused by the user: it tints lips, redness and pores along with the skin. Wanted, as a job of its own: natural skin tones that keep each scan's own texture. | vitruvian_body.gd `tone_skin` | OPEN |
 
 ### Review 2026-11-15 (HEAD 14cb4ad9)

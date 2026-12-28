@@ -98,3 +98,23 @@ extends Resource
 ## worn, sockets and runes included; Character.from_record() equips a
 ## fresh copy of each, so the record is never the live item.
 @export var equipment: Dictionary = {}
+
+
+## A portrait of somebody made in character creation is no file of the game's,
+## so it carries its own picture into the save.
+const PICTURE: StringName = &"picture"
+
+
+static func picture_of(image: Image) -> ImageTexture:
+	image.convert(Image.FORMAT_RGB8)
+	var written: PackedByteArray = image.save_webp_to_buffer(true, 0.92)
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	texture.set_meta(PICTURE, written)
+	return texture
+
+
+## Null when `written` is no picture.
+static func picture_from(written: PackedByteArray) -> ImageTexture:
+	var image := Image.new()
+	return picture_of(image) if not written.is_empty() and image.load_webp_from_buffer(written) == OK else null

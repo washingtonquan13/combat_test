@@ -168,7 +168,7 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 @export var skin_tones: Array[Color] = []
 ## Hairstyles, for everybody they fit. The colour is the wearer's own.
 @export var hairs: Array[HairStyle] = []
-## For hair and brows, and for beards.
+## For hair, for brows and for beards.
 @export var hair_colours: Array[HairColour] = []
 @export var eye_colours: Array[EyeColour] = []
 ## Beards and stubble, for the men. The colour is the wearer's own.
@@ -183,7 +183,7 @@ var _hair: HairStyle = null
 var _tone: Color = Color.WHITE
 var _colours := LookColours.new()
 ## The buttons of each part of LookColours: colour -> button, null being their own.
-var _colour_buttons: Dictionary[StringName, Dictionary] = {&"hair": {}, &"beard": {}, &"eyes": {}}
+var _colour_buttons: Dictionary[StringName, Dictionary] = {&"hair": {}, &"brows": {}, &"beard": {}, &"eyes": {}}
 var _tone_buttons: Dictionary[Color, Button] = {}
 var _hair_buttons: Dictionary[HairStyle, Button] = {}
 var _beard_buttons: Dictionary[BeardStyle, Button] = {}
@@ -251,7 +251,11 @@ func _ready() -> void:
 	_build_tones()
 	_build_hairs()
 	_build_beards()
+	_stage.portrait_taken.connect(func(_picture: ImageTexture) -> void:
+		if _level_up_member == null:
+			_refresh_portrait())
 	_build_colours(&"hair", hair_colours, %HairColours, %OwnHairColour)
+	_build_colours(&"brows", hair_colours, %BrowColours, %OwnBrowColour)
 	_build_colours(&"beard", hair_colours, %BeardColours, %OwnBeardColour)
 	_build_colours(&"eyes", eye_colours, %EyeColours, %OwnEyeColour)
 	_build_tab_column(_tabs, %TabColumn)
@@ -698,6 +702,12 @@ func _on_advantage_toggled(on: bool, advantage: Advantage) -> void:
 ## code change, same "theoretically infinite by scanning a folder"
 ## convention SkillDatabase/DemonDatabase already use.
 func _build_portrait_grid() -> void:
+	# First their own picture, which _refresh_portrait keeps up to date.
+	var own := _picture_button(null, PORTRAIT_GRID_CELL_SCALE)
+	own.tooltip_text = "As they look"
+	own.pressed.connect(_on_portrait_selected.bind(""))
+	_portrait_grid.add_child(own)
+	_portrait_buttons[""] = own
 	for file_name in DirAccess.get_files_at(PORTRAITS_DIR):
 		var extension: String = file_name.get_extension().to_lower()
 		if extension not in PORTRAIT_EXTENSIONS:
@@ -732,17 +742,24 @@ func _picture_button(texture: Texture2D, scale_of_frame: float) -> Button:
 
 
 func _on_portrait_selected(path: String) -> void:
-	# Pressing the picture already chosen goes back to the face's own.
+	# Pressing the picture already chosen goes back to their own.
 	_selected_portrait_path = "" if _selected_portrait_path == path else path
 	_refresh_portrait()
 	_update_confirm_state()
 
 
-## The picture this character goes by: one picked from the folder, else the
-## face's own.
+## The picture this character goes by: one picked from the folder, else their
+## own.
 func _portrait() -> Texture2D:
 	if _selected_portrait_path != "":
 		return load(_selected_portrait_path)
+	return _own_portrait()
+
+
+## Taken on the stage as they look now; until it is, the face's own.
+func _own_portrait() -> Texture2D:
+	if _stage.portrait:
+		return _stage.portrait
 	if _look and ResourceLoader.exists(_look.portrait):
 		return load(_look.portrait)
 	return null
@@ -751,6 +768,7 @@ func _portrait() -> Texture2D:
 func _refresh_portrait() -> void:
 	for path in _portrait_buttons:
 		_portrait_buttons[path].set_pressed_no_signal(path == _selected_portrait_path)
+	(_portrait_buttons[""].get_child(0) as TextureRect).texture = _own_portrait()
 	_preview_texture.texture = _portrait()
 
 

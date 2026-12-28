@@ -150,7 +150,9 @@ func _a_created_character_has_a_body() -> void:
 	record.skin_tone = CHOSEN_TONE
 	record.colours = LookColours.new()
 	record.colours.hair = load("res://data/characters/colours/hair/blond.tres")
+	record.colours.brows = load("res://data/characters/colours/hair/black.tres")
 	record.colours.eyes = load("res://data/characters/colours/eyes/green.tres")
+	record.portrait_texture = PartyMemberData.picture_of(Image.create(8, 10, false, Image.FORMAT_RGB8))
 	PartyManager.pending_leader = record
 
 	WorldManager.load_area(HOME)
@@ -174,9 +176,12 @@ func _a_created_character_has_a_body() -> void:
 	check("hair and skin tone too", written.hair == record.hair and written.skin_tone.is_equal_approx(record.skin_tone),
 		"%s, %s" % [written.hair, written.skin_tone])
 	check("and the colours", written.colours and written.colours.hair == record.colours.hair and written.colours.beard == null
+			and written.colours.brows == record.colours.brows
 			and written.colours.eyes == record.colours.eyes, str(LookColours.to_save(written.colours)))
-	check("and the brows have the hair's colour",
-		(made.find_child("Brows", true, false) as MeshInstance3D).get_active_material(0).get_shader_parameter(&"colour") == record.colours.hair.brows)
+	check("and the picture taken of them, though it is no file",
+		written.portrait_texture != null and written.portrait_texture.get_size() == Vector2(8, 10), str(written.portrait_texture))
+	check("and the brows have their own colour",
+		(made.find_child("Brows", true, false) as MeshInstance3D).get_active_material(0).get_shader_parameter(&"colour") == record.colours.brows.brows)
 	check("and the beard is on the face", made.find_child("Beard", true, false) != null)
 	check("and an animation library, like everyone else",
 		made.get_node_or_null("CharacterModel") != null

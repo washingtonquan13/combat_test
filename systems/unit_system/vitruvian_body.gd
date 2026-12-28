@@ -168,19 +168,19 @@ func wear_hair(style: HairStyle) -> void:
 ## Colours for hair, brows, beard and eyes; null is this person's own. The hair baked with a body keeps its colour.
 func wear_colours(colours: LookColours) -> void:
 	_colours = colours
-	var hair: HairColour = colours.hair if colours else null
 	if _hair:
-		_hair.wear_colour(hair)
+		_hair.wear_colour(colours.hair if colours else null)
 	if _beard:
 		_beard.wear_colour(_beard_colour(), load(BEARD_FACE % _who()))
+	var brow_colour: HairColour = colours.for_brows() if colours else null
 	for part: NodePath in [^"Brows", ^"BrowShade"]:
 		var brows := get_parent().get_node_or_null(part) as MeshInstance3D
 		if brows:
 			var material: ShaderMaterial = null
-			if hair:
+			if brow_colour:
 				material = brows.mesh.surface_get_material(0).duplicate()
-				material.set_shader_parameter(&"colour", hair.brows)
-				material.set_shader_parameter(&"light_colour", hair.brows_light)
+				material.set_shader_parameter(&"colour", brow_colour.brows)
+				material.set_shader_parameter(&"light_colour", brow_colour.brows_light)
 			brows.set_surface_override_material(0, material)
 	_dress_skin()
 	if is_node_ready() and not person.eye_glow:

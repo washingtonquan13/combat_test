@@ -360,6 +360,26 @@ columns = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 
+[node name="BrowColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+
+[node name="Label" type="Label" parent="AppearancePage/Panel/Box/Looks/General/BrowColoursHead"]
+size_flags_horizontal = 3
+theme_type_variation = &"AccentLabel"
+text = "BROW COLOUR"
+
+[node name="OwnBrowColour" type="Button" parent="AppearancePage/Panel/Box/Looks/General/BrowColoursHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 36)
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Same as hair"
+
+[node name="BrowColours" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+unique_name_in_owner = true
+columns = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
 [node name="EyeColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
 
 [node name="Label" type="Label" parent="AppearancePage/Panel/Box/Looks/General/EyeColoursHead"]
@@ -477,7 +497,7 @@ text = "PORTRAIT"
 [node name="PortraitNote" type="Label" parent="AppearancePage/Panel/Box/Looks/Portrait"]
 theme_type_variation = &"Dim"
 autowrap_mode = 3
-text = "Your own face, unless you pick a picture here. Press it again to go back to your face."
+text = "Your character as they look now, or one of these pictures."
 
 [node name="PortraitGridScroll" type="ScrollContainer" parent="AppearancePage/Panel/Box/Looks/Portrait"]
 size_flags_vertical = 3

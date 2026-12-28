@@ -732,6 +732,9 @@ func _save_one(record: PartyMemberData) -> Dictionary:
 		# The one unavoidable path-not-id exception — Texture2D has no id
 		# field and no database (see SaveManager's own header on this).
 		"portrait_path": record.portrait_texture.resource_path if record.portrait_texture else "",
+		# A picture taken in character creation is no file.
+		"portrait_picture": record.portrait_texture.get_meta(PartyMemberData.PICTURE, PackedByteArray()) \
+				if record.portrait_texture else PackedByteArray(),
 		# By path as well: a preset is a file of its own (data/characters/).
 		"look_path": record.look.resource_path if record.look else "",
 		"facial_hair_path": record.facial_hair.resource_path if record.facial_hair else "",
@@ -814,6 +817,8 @@ func _load_one(entry: Dictionary) -> PartyMemberData:
 	var portrait_path: String = entry.get("portrait_path", "")
 	if portrait_path != "":
 		record.portrait_texture = load(portrait_path) as Texture2D
+	else:
+		record.portrait_texture = PartyMemberData.picture_from(entry.get("portrait_picture", PackedByteArray()))
 	var look_path: String = entry.get("look_path", "")
 	if look_path != "" and ResourceLoader.exists(look_path):
 		record.look = load(look_path) as CharacterPreset
