@@ -1,27 +1,855 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://world/shelter/shelter_floor.tscn" id="1_base"]
-[ext_resource type="PackedScene" path="res://world/shelter/stairs_up.tscn" id="2_up"]
-[ext_resource type="PackedScene" path="res://world/shelter/stairs_down.tscn" id="3_down"]
-[ext_resource type="Script" path="res://systems/world_system/area_exit.gd" id="4_exit"]
+[ext_resource type="Script" path="res://world/shelter/shelter_floor.gd" id="1_r"]
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="2_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/floor.tres" id="3_r"]
+[ext_resource type="PackedScene" path="res://world/ceiling.tscn" id="4_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/ceiling.tres" id="5_r"]
+[ext_resource type="Script" path="res://world/shelter/kit/shelter_wall.gd" id="6_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/door_section.tscn" id="7_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/door_home.tscn" id="8_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/shaft_up.res" id="9_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/shaft_down.res" id="10_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/elevator.tscn" id="11_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/stairs_up.tscn" id="12_r"]
+[ext_resource type="Script" path="res://systems/world_system/area_exit.gd" id="13_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/stairs_down.tscn" id="14_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bench.tscn" id="15_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/desk.tscn" id="16_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/stool.tscn" id="17_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/table.tscn" id="18_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bed.tscn" id="19_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/chest.tscn" id="20_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/wardrobe.tscn" id="21_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/counter.tscn" id="22_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/shelf.tscn" id="23_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_big.res" id="24_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_hall.res" id="25_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_home.res" id="26_r"]
+[ext_resource type="Script" path="res://world/shelter/kit/buried_edge.gd" id="27_r"]
+[ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="28_r"]
+[ext_resource type="Environment" path="res://world/shelter/shelter_environment.tres" id="29_r"]
+[ext_resource type="Script" path="res://systems/sight_system/sight_mask.gd" id="30_r"]
 
-[node name="ShelterB5" instance=ExtResource("1_base")]
+[node name="ShelterB5" type="Node3D"]
+script = ExtResource("1_r")
 
-[node name="FloorSign" parent="." index="2"]
-text = "B5"
+[node name="LevelGeometry" type="Node3D" parent="."]
 
-[node name="StairsUp" parent="." instance=ExtResource("2_up")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.5, -4.9)
+[node name="ArrivalFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, -0.5, 4)
+size = Vector3(12, 1, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ArrivalFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="ArrivalCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 6.12, 4)
+size = Vector3(12, 0.2, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ArrivalCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="ArrivalNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 0)
+script = ExtResource("6_r")
+style = "cast"
+bays = 3
+doorways = Dictionary[int, StringName]({
+0: &"section_door",
+1: &"section_door",
+2: &"section_door"
+})
+backed = true
+
+[node name="ArrivalEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 0, 0)
+script = ExtResource("6_r")
+style = "cast"
+bays = 2
+backed = true
+
+[node name="ArrivalSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 28, 0, 8)
+script = ExtResource("6_r")
+style = "cast"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"section_door"
+})
+backed = true
+
+[node name="ArrivalWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, 8)
+script = ExtResource("6_r")
+style = "cast"
+bays = 2
+backed = true
+
+[node name="HallFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, -0.5, 16)
+size = Vector3(12, 1, 16)
+
+[node name="MeshInstance3D" parent="LevelGeometry/HallFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="HallCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 6.12, 16)
+size = Vector3(12, 0.2, 16)
+
+[node name="MeshInstance3D" parent="LevelGeometry/HallCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="HallNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 8)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"section_door"
+})
+backed = true
+
+[node name="HallEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 0, 8)
+script = ExtResource("6_r")
+style = "hall"
+bays = 4
+doorways = Dictionary[int, StringName]({
+0: &"home_door",
+3: &"home_door"
+})
+backed = true
+
+[node name="HallSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 28, 0, 24)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"section_door"
+})
+backed = true
+
+[node name="HallWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, 24)
+script = ExtResource("6_r")
+style = "hall"
+bays = 4
+doorways = Dictionary[int, StringName]({
+0: &"home_door",
+3: &"home_door"
+})
+backed = true
+
+[node name="ClassNorthFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, -0.5, 12)
+size = Vector3(12, 1, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ClassNorthFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="ClassNorthCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 6.12, 12)
+size = Vector3(12, 0.2, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ClassNorthCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="ClassNorthNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4, 0, 8)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="ClassNorthEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 0, 8)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+doorways = Dictionary[int, StringName]({
+0: &"home_door"
+})
+backed = true
+
+[node name="ClassNorthSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 16, 0, 16)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="ClassNorthWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 0, 16)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+backed = true
+
+[node name="ClassSouthFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, -0.5, 20)
+size = Vector3(12, 1, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ClassSouthFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="ClassSouthCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 6.12, 20)
+size = Vector3(12, 0.2, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ClassSouthCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="ClassSouthNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4, 0, 16)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="ClassSouthEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 0, 16)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+backed = true
+
+[node name="ClassSouthSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 16, 0, 24)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="ClassSouthWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 0, 24)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+backed = true
+
+[node name="WardFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 34, -0.5, 12)
+size = Vector3(12, 1, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/WardFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="WardCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 34, 6.12, 12)
+size = Vector3(12, 0.2, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/WardCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="WardNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 28, 0, 8)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="WardEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 40, 0, 8)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+backed = true
+
+[node name="WardSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 40, 0, 16)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="WardWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 28, 0, 16)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+backed = true
+
+[node name="ExamFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 31, -0.5, 20)
+size = Vector3(6, 1, 6)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ExamFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="ExamCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 31, 3.12, 20)
+size = Vector3(6, 0.2, 6)
+
+[node name="MeshInstance3D" parent="LevelGeometry/ExamCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="ExamNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 28, 0, 17)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="ExamEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 34, 0, 17)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+doorways = Dictionary[int, StringName]({
+0: &"home_door"
+})
+backed = true
+
+[node name="ExamSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 34, 0, 23)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="ExamWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 28, 0, 23)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+doorways = Dictionary[int, StringName]({
+0: &"home_door"
+})
+backed = true
+
+[node name="MedicineFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 37, -0.5, 20)
+size = Vector3(6, 1, 6)
+
+[node name="MeshInstance3D" parent="LevelGeometry/MedicineFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="MedicineCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 37, 3.12, 20)
+size = Vector3(6, 0.2, 6)
+
+[node name="MeshInstance3D" parent="LevelGeometry/MedicineCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="MedicineNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 34, 0, 17)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="MedicineEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 40, 0, 17)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="MedicineSouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 40, 0, 23)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="MedicineWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 34, 0, 23)
+script = ExtResource("6_r")
+style = "home"
+bays = 3
+doorways = Dictionary[int, StringName]({
+2: &"home_door"
+})
+backed = true
+
+[node name="LibraryFloor" parent="LevelGeometry" instance=ExtResource("2_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, -0.5, 28)
+size = Vector3(12, 1, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/LibraryFloor" index="0"]
+material_override = ExtResource("3_r")
+
+[node name="LibraryCeiling" parent="LevelGeometry" instance=ExtResource("4_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 6.12, 28)
+size = Vector3(12, 0.2, 8)
+
+[node name="MeshInstance3D" parent="LevelGeometry/LibraryCeiling" index="0"]
+material_override = ExtResource("5_r")
+
+[node name="LibraryNorth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 24)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"section_door"
+})
+backed = true
+
+[node name="LibraryEast" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 0, 24)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+backed = true
+
+[node name="LibrarySouth" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 28, 0, 32)
+script = ExtResource("6_r")
+style = "hall"
+bays = 3
+backed = true
+
+[node name="LibraryWest" type="Node3D" parent="LevelGeometry"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, 32)
+script = ExtResource("6_r")
+style = "hall"
+bays = 2
+backed = true
+
+[node name="ArrivalDoor" parent="." instance=ExtResource("7_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 0, 8)
+persistent_id = &"shelter_b5_arrival_door"
+
+[node name="LibraryDoor" parent="." instance=ExtResource("7_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 0, 24)
+persistent_id = &"shelter_b5_library_door"
+
+[node name="ClassNorthDoor" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 16, 0, 10)
+persistent_id = &"shelter_b5_class_north_door"
+
+[node name="ClassSouthDoor" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, 22)
+persistent_id = &"shelter_b5_class_south_door"
+
+[node name="WardDoor" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 28, 0, 10)
+persistent_id = &"shelter_b5_ward_door"
+
+[node name="ExamDoor" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 28, 0, 22)
+persistent_id = &"shelter_b5_exam_door"
+
+[node name="MedicineDoor" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 34, 0, 18)
+persistent_id = &"shelter_b5_medicine_door"
+
+[node name="ShaftUp" type="MeshInstance3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 0, 0)
+mesh = ExtResource("9_r")
+
+[node name="ShaftDown" type="MeshInstance3D" parent="LevelGeometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 26, 0, 0)
+mesh = ExtResource("10_r")
+
+[node name="Elevator" parent="." instance=ExtResource("11_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 18, 0, 0)
+
+[node name="StairsUp" parent="." instance=ExtResource("12_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 0, 0)
 
 [node name="AreaExit" type="Node" parent="StairsUp" node_paths=PackedStringArray("arrival_point")]
-script = ExtResource("4_exit")
+script = ExtResource("13_r")
 target_area = &"shelter_b4"
 arrival_point = NodePath("../ArrivalPoint")
 
-[node name="StairsDown" parent="." instance=ExtResource("3_down")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, -4.9)
+[node name="StairsDown" parent="." instance=ExtResource("14_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 26, 0, 0)
 
 [node name="AreaExit" type="Node" parent="StairsDown" node_paths=PackedStringArray("arrival_point")]
-script = ExtResource("4_exit")
+script = ExtResource("13_r")
 target_area = &"shelter_b6"
 arrival_point = NodePath("../ArrivalPoint")
+
+[node name="Bench1" parent="." instance=ExtResource("15_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.75, 0, 14)
+
+[node name="Bench2" parent="." instance=ExtResource("15_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.75, 0, 18)
+
+[node name="Bench3" parent="." instance=ExtResource("15_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 27.25, 0, 14)
+
+[node name="Bench4" parent="." instance=ExtResource("15_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 27.25, 0, 18)
+
+[node name="Desk1" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.4, 0, 12)
+
+[node name="Stool1" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.3, 0, 12)
+
+[node name="Desk2" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 0, 10.2)
+
+[node name="Stool2" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.1, 0, 10.2)
+
+[node name="Desk3" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9, 0, 13.8)
+
+[node name="Stool3" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.1, 0, 13.8)
+
+[node name="Desk4" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11, 0, 10.2)
+
+[node name="Stool4" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12.1, 0, 10.2)
+
+[node name="Desk5" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11, 0, 13.8)
+
+[node name="Stool5" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12.1, 0, 13.8)
+
+[node name="Desk6" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 0, 10.2)
+
+[node name="Stool6" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.1, 0, 10.2)
+
+[node name="Desk7" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13, 0, 13.8)
+
+[node name="Stool7" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.1, 0, 13.8)
+
+[node name="Desk8" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.4, 0, 20)
+
+[node name="Stool8" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.3, 0, 20)
+
+[node name="Table1" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.4, 0, 18.2)
+
+[node name="Stool9" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.1, 0, 17.8)
+
+[node name="Stool10" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.1, 0, 18.6)
+
+[node name="Table2" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.4, 0, 21.8)
+
+[node name="Stool11" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.1, 0, 21.4)
+
+[node name="Stool12" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10.1, 0, 22.2)
+
+[node name="Table3" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11.4, 0, 18.2)
+
+[node name="Stool13" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12.1, 0, 17.8)
+
+[node name="Stool14" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12.1, 0, 18.6)
+
+[node name="Table4" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11.4, 0, 21.8)
+
+[node name="Stool15" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12.1, 0, 21.4)
+
+[node name="Stool16" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 12.1, 0, 22.2)
+
+[node name="Table5" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13.4, 0, 18.2)
+
+[node name="Stool17" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.1, 0, 17.8)
+
+[node name="Stool18" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.1, 0, 18.6)
+
+[node name="Table6" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 13.4, 0, 21.8)
+
+[node name="Stool19" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.1, 0, 21.4)
+
+[node name="Stool20" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14.1, 0, 22.2)
+
+[node name="Bed1" parent="." instance=ExtResource("19_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 31.2, 0, 8.42)
+
+[node name="Bed2" parent="." instance=ExtResource("19_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 33.8, 0, 8.42)
+
+[node name="Bed3" parent="." instance=ExtResource("19_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 36.4, 0, 8.42)
+
+[node name="Bed4" parent="." instance=ExtResource("19_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 39, 0, 8.42)
+
+[node name="Chest1" parent="." instance=ExtResource("20_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 32.5, 0, 8.42)
+
+[node name="Chest2" parent="." instance=ExtResource("20_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 37.7, 0, 8.42)
+
+[node name="Wardrobe1" parent="." instance=ExtResource("21_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 37, 0, 15.58)
+
+[node name="Wardrobe2" parent="." instance=ExtResource("21_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 38.6, 0, 15.58)
+
+[node name="Desk9" parent="." instance=ExtResource("16_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 33, 0, 14.9)
+
+[node name="Stool21" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 33, 0, 13.8)
+
+[node name="Bed5" parent="." instance=ExtResource("19_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 30, 0, 17.42)
+
+[node name="Counter1" parent="." instance=ExtResource("22_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 31.8, 0, 22.58)
+
+[node name="Stool22" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 31.6, 0, 18.6)
+
+[node name="Shelf1" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 36.6, 0, 17.42)
+
+[node name="Shelf2" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 38.3, 0, 17.42)
+
+[node name="Shelf3" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 39.58, 0, 20)
+
+[node name="Shelf4" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 36, 0, 22.58)
+
+[node name="Shelf5" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 37.7, 0, 22.58)
+
+[node name="Table7" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 37, 0, 20)
+
+[node name="Shelf6" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 18, 0, 31.58)
+
+[node name="Shelf7" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 19.7, 0, 31.58)
+
+[node name="Shelf8" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 21.4, 0, 31.58)
+
+[node name="Shelf9" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 23.1, 0, 31.58)
+
+[node name="Shelf10" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 24.8, 0, 31.58)
+
+[node name="Shelf11" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 26.5, 0, 31.58)
+
+[node name="Shelf12" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.42, 0, 27.2)
+
+[node name="Shelf13" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.42, 0, 28.9)
+
+[node name="Shelf14" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 27.58, 0, 27.2)
+
+[node name="Shelf15" parent="." instance=ExtResource("23_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 27.58, 0, 28.9)
+
+[node name="Table8" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 19.6, 0, 28)
+
+[node name="Stool23" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 19.2, 0, 27.25)
+
+[node name="Stool24" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 20, 0, 27.25)
+
+[node name="Stool25" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 19.2, 0, 28.75)
+
+[node name="Stool26" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 20, 0, 28.75)
+
+[node name="Table9" parent="." instance=ExtResource("18_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 24.4, 0, 28)
+
+[node name="Stool27" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 24, 0, 27.25)
+
+[node name="Stool28" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 24.8, 0, 27.25)
+
+[node name="Stool29" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 24, 0, 28.75)
+
+[node name="Stool30" parent="." instance=ExtResource("17_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 24.8, 0, 28.75)
+
+[node name="LampHall1" type="MeshInstance3D" parent="LevelGeometry/HallCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("24_r")
+
+[node name="LampHall1Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 5.75, 16)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 3.2
+light_size = 0.8
+omni_range = 17
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampHall2" type="MeshInstance3D" parent="LevelGeometry/HallCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, -5.6)
+mesh = ExtResource("25_r")
+
+[node name="LampHall2Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 5.75, 10.4)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.2
+light_size = 0.4
+omni_range = 12
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampHall3" type="MeshInstance3D" parent="LevelGeometry/HallCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 5.6)
+mesh = ExtResource("25_r")
+
+[node name="LampHall3Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 5.75, 21.6)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.2
+light_size = 0.4
+omni_range = 12
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampClassNorth" type="MeshInstance3D" parent="LevelGeometry/ClassNorthCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("24_r")
+
+[node name="LampClassNorthLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 5.75, 12)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 2.8
+light_size = 0.8
+omni_range = 14
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampClassSouth" type="MeshInstance3D" parent="LevelGeometry/ClassSouthCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("24_r")
+
+[node name="LampClassSouthLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 5.75, 20)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 2.8
+light_size = 0.8
+omni_range = 14
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampWard" type="MeshInstance3D" parent="LevelGeometry/WardCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("24_r")
+
+[node name="LampWardLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 34, 5.75, 12)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 2.8
+light_size = 0.8
+omni_range = 14
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampLibrary" type="MeshInstance3D" parent="LevelGeometry/LibraryCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("24_r")
+
+[node name="LampLibraryLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 5.75, 28)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 2.8
+light_size = 0.8
+omni_range = 14
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampArrival" type="MeshInstance3D" parent="LevelGeometry/ArrivalCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0.4)
+mesh = ExtResource("24_r")
+
+[node name="LampArrivalLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 5.75, 4.4)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 2.8
+light_size = 0.8
+omni_range = 14
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampExam" type="MeshInstance3D" parent="LevelGeometry/ExamCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("26_r")
+
+[node name="LampExamLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 31, 2.75, 20)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.3
+light_size = 0.2
+omni_range = 8
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampMedicine" type="MeshInstance3D" parent="LevelGeometry/MedicineCeiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("26_r")
+
+[node name="LampMedicineLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 37, 2.75, 20)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.3
+light_size = 0.2
+omni_range = 8
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="PartySpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 22, 0, 5)
+
+[node name="BuriedEdge" type="Node3D" parent="."]
+script = ExtResource("27_r")
+shafts = Array[NodePath]([NodePath("../LevelGeometry/ShaftUp"), NodePath("../LevelGeometry/ShaftDown"), NodePath("../StairsUp/Mesh"), NodePath("../StairsDown/Mesh")])
+
+[node name="CRPGCamera" parent="." node_paths=PackedStringArray("keep_to") instance=ExtResource("28_r")]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 22, 10, 15)
+max_pan_radius = 31.0
+keep_to = NodePath("../BuriedEdge")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("29_r")
+
+[node name="SightMask" type="Node3D" parent="."]
+script = ExtResource("30_r")
+mode = 0
+darken_floor = false
+center = Vector2(22, 12)
+size = Vector2(46, 42)
+persistent_id = &"sight"
