@@ -26,6 +26,7 @@
 [ext_resource type="Resource" path="res://data/characters/hair/box_braids.tres" id="h_box_braids"]
 [ext_resource type="Resource" path="res://data/characters/hair/waves.tres" id="h_waves"]
 [ext_resource type="Resource" path="res://data/characters/hair/bob.tres" id="h_bob"]
+[ext_resource type="Resource" path="res://data/characters/hair/layers.tres" id="h_layers"]
 [ext_resource type="Resource" path="res://data/characters/hair/long_waves.tres" id="h_long_waves"]
 [ext_resource type="Script" path="res://systems/unit_system/hair_colour.gd" id="7_hc"]
 [ext_resource type="Script" path="res://systems/unit_system/eye_colour.gd" id="8_ec"]
@@ -86,7 +87,7 @@ theme = ExtResource("3_theme")
 script = ExtResource("1_charcreate")
 male_looks = Array[ExtResource("4_preset")]([ExtResource("10_m1"), ExtResource("11_m2"), ExtResource("12_m3")])
 female_looks = Array[ExtResource("4_preset")]([ExtResource("13_w6"), ExtResource("14_w4"), ExtResource("15_w5"), ExtResource("16_w7")])
-hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_waves"), ExtResource("h_box_braids"), ExtResource("h_bob"), ExtResource("h_long_waves"), ExtResource("h_shaved")])
+hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_waves"), ExtResource("h_box_braids"), ExtResource("h_bob"), ExtResource("h_layers"), ExtResource("h_long_waves"), ExtResource("h_shaved")])
 hair_colours = Array[ExtResource("7_hc")]([ExtResource("hc_black"), ExtResource("hc_dark_brown"), ExtResource("hc_brown"), ExtResource("hc_chestnut"), ExtResource("hc_auburn"), ExtResource("hc_copper"), ExtResource("hc_ash_brown"), ExtResource("hc_dark_blond"), ExtResource("hc_blond"), ExtResource("hc_platinum"), ExtResource("hc_grey"), ExtResource("hc_white"), ExtResource("hc_red"), ExtResource("hc_blue"), ExtResource("hc_green"), ExtResource("hc_violet")])
 eye_colours = Array[ExtResource("8_ec")]([ExtResource("ec_dark_brown"), ExtResource("ec_brown"), ExtResource("ec_amber"), ExtResource("ec_hazel"), ExtResource("ec_green"), ExtResource("ec_grey_green"), ExtResource("ec_blue"), ExtResource("ec_grey")])
 facial_hairs = Array[ExtResource("5_beard")]([ExtResource("b_stubble_coily"), ExtResource("b_stubble_wavy"), ExtResource("b_stubble_straight"), ExtResource("b_beard_coily"), ExtResource("b_beard_wavy"), ExtResource("b_beard_straight")])
