@@ -240,7 +240,7 @@ func _backed_by(at: Vector2, walls: Array[ShelterWall]) -> ShelterWall:
 			continue
 		var off := Vector2(here.x - clampf(here.x, 0.0, wall.length()), here.z).length()
 		# As near as another is not nearer: a tie goes to the first, always.
-		if off < least - 0.01:
+		if off < least - 0.0005:
 			least = off
 			best = wall
 	return best

@@ -84,7 +84,7 @@ style = "hall"
 bays = 4
 doorways = Dictionary[int, StringName]({
 1: &"home_door",
-2: &"home_door"
+3: &"home_door"
 })
 backed = true
 
@@ -118,7 +118,7 @@ script = ExtResource("6_r")
 style = "hall"
 bays = 3
 doorways = Dictionary[int, StringName]({
-0: &"home_door"
+1: &"home_door"
 })
 backed = true
 
@@ -290,7 +290,7 @@ target_area = &"shelter_b8"
 arrival_point = NodePath("../ArrivalPoint")
 
 [node name="HomeNorthWest" parent="." instance=ExtResource("14_r")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -1, 0, 8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, 0, 8)
 
 [node name="Door" parent="HomeNorthWest"]
 persistent_id = &"shelter_b7_home_nw_door"
@@ -331,12 +331,12 @@ persistent_id = &"shelter_b7_home_ne_parents_door"
 [node name="ChildrenDoor" parent="HomeNorthEast"]
 persistent_id = &"shelter_b7_home_ne_children_door"
 
-[node name="HomeSouthEast" parent="." instance=ExtResource("15_r")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 41, 0, 24)
+[node name="HomeSouthEast" parent="." instance=ExtResource("14_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 35, 0, 24)
 
 [node name="Door" parent="HomeSouthEast"]
 persistent_id = &"shelter_b7_home_se_door"
-transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 11, 0, 0)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 5, 0, 0)
 
 [node name="ParentsDoor" parent="HomeSouthEast"]
 persistent_id = &"shelter_b7_home_se_parents_door"
@@ -350,21 +350,27 @@ doorways = Dictionary[int, StringName]({
 })
 
 [node name="PlayerRoom" parent="." instance=ExtResource("16_r")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 19, 0, 24)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 17, 0, 24)
 
 [node name="NeighbourRoom" parent="." instance=ExtResource("16_r")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 27, 0, 24)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 23, 0, 24)
 
 [node name="Door" parent="PlayerRoom"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1, 0, 0)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 3, 0, 0)
 persistent_id = &"shelter_room_door"
 
 [node name="South" parent="PlayerRoom"]
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+
+[node name="South" parent="NeighbourRoom"]
 doorways = Dictionary[int, StringName]({
 2: &"home_door"
 })
 
 [node name="Door" parent="NeighbourRoom"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1, 0, 0)
 persistent_id = &"shelter_b7_neighbour_door"
 
 [node name="WakeUpMark" type="Marker3D" parent="PlayerRoom"]
@@ -494,14 +500,14 @@ omni_attenuation = 1.0
 shadow_enabled = true
 
 [node name="PartySpawnPoint" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 26.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 14, 0, 26.2)
 
 [node name="BuriedEdge" type="Node3D" parent="."]
 script = ExtResource("37_r")
 shafts = Array[NodePath]([NodePath("../LevelGeometry/ShaftUp"), NodePath("../LevelGeometry/ShaftDown"), NodePath("../StairsUp/Mesh"), NodePath("../StairsDown/Mesh")])
 
 [node name="CRPGCamera" parent="." node_paths=PackedStringArray("keep_to") instance=ExtResource("25_r")]
-transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 16, 10, 36)
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 14, 10, 36)
 max_pan_radius = 31.0
 keep_to = NodePath("../BuriedEdge")
 

@@ -11,6 +11,7 @@ Reusable pieces the shelter's floors are to be built from. Used by the test leve
 - A wall is one face. A wall between two rooms is two runs back to back, each in its own style. Between them is a hollow that door leaves slide into, so a doorway needs a wall bay (or a corner post) either side.
 - A run with no room behind it, over any part of its length, gets `backed`.
 - A new skin is a set of meshes named `<style>_wall`, `_pillar`, `_corner`, `_home_door`, `_section_door` and a line in `ShelterWall.STYLES`.
+- To pack rooms: a hall's door is at the middle of a 4 m bay and a home's of a 2 m bay, so a home stands an odd number of metres along the hall it opens off.
 - Doors are `SlidingDoor` scenes at the middle of the doorway: `door_home.tscn` (one leaf, 1.3 x 2.3 m) and `door_section.tscn` (two leaves, 2.4 x 3 m). Give each a `persistent_id`.
 
 ## Ready-made rooms
@@ -20,7 +21,7 @@ Reusable pieces the shelter's floors are to be built from. Used by the test leve
 - `bed.tscn`'s mattress is 0.34 m high because the wake-up scene's body lies on it. `WakeUpMark` takes the bed's box (`Bed/Shape`) and `Bed/Pillow`, and the head end must be on the left of the side the body gets off by.
 
 ## B7
-Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. Residents, routines and door ids are the old greybox floor's, moved; the stairwell door is gone and the section and bedroom doors are new.
+Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. Since 2026-12-28 the rooms are packed: they stand side by side or share a wall 1 m thick, with no blank strip between them (the player's room, B7-05 and the two southern homes are one row; the north-west home stands against the arrival room). A save made on B7 before then may load a unit into a wall or the room next door. Residents, routines and door ids are the old greybox floor's, moved; the stairwell door is gone and the section and bedroom doors are new.
 
 ## The edge of a floor
 An underground floor ends in black, with nothing to see past it, as BG3's interiors do.
