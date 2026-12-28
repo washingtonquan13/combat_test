@@ -65,6 +65,7 @@ Each part has a README with its measurements and known faults: `padded/`, `padde
 
 ## Materials
 - Cloth: [`cloth.gdshader`](../../tools/body_lab/godot/cloth.gdshader), with a small repeating weave at true thread size. Which weave, how wide and how fuzzy: `FABRICS` in `bake_person.gd`.
+- A value read from the mesh (its colour, a `varying`) is clamped to its real range before use. With MSAA, a pixel on the edge of a thin triangle is shaded beyond the triangle, where that value can be far out of range: the trousers flashed white and blue single pixels this way (up to 1000 times too bright, mended 2026-12-28 in [`fabric.gdshaderinc`](../../tools/body_lab/godot/fabric.gdshaderinc)), and Emberlight and glow spread them.
 - Darkened folds suit jeans and boots. On the pale shirt they read as dirt.
 
 ## Checking

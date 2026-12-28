@@ -22,8 +22,10 @@ vec3 leaned(vec3 normal, vec3 lean, vec3 point, vec2 uv) {
 }
 
 // Under 1 in a hollow, a little over 1 on a ridge.
+// With MSAA a pixel on the edge of a thin triangle is shaded at a point beyond it, where the mesh's colour is guessed onward
+// and can come out far outside 0 to 1. Unclamped, that one pixel shone hundreds of times too bright, and glow spread it.
 float fold_shade(float place) {
-	float hollow = place * 2.0 - 1.0;
+	float hollow = clamp(place, 0.0, 1.0) * 2.0 - 1.0;
 	return 1.0 - fold_depth * (hollow > 0.0 ? hollow : 0.25 * hollow);
 }
 
