@@ -1,9 +1,9 @@
 # Shelter kit
 
-**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_the_new_b7_holds_together.gd`. `world/shelter/b7_new.tscn` is the first floor built from it.
+**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`. `world/shelter/b7.tscn` is the first floor built from it.
 
 ## Purpose
-Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and by the new B7, `shelter_b7_new` (START: NEW B7). The new B7 is an area of its own until it is approved: the game still starts in the greybox `b7.tscn`, B6 and B8 still lead there, and the two save apart. The other floors are still greybox.
+Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and, since 2026-12-27, by B7, where the game starts. The other floors are still greybox. A save made on B7 before then keeps its old positions, which do not fit the new floor.
 
 ## How a room is made
 - A `ShelterWall` is a straight run: `style`, number of `bays`, and which bays hold a doorway. Its origin is the corner it starts from, it runs along +x and faces +z, into its room. Each run places the post of the corner it starts at, so go round a room with north at 0, east at -90, south at 180, west at 90 degrees.
@@ -15,12 +15,12 @@ Reusable pieces the shelter's floors are to be built from. Used by the test leve
 
 ## Ready-made rooms
 - `single_room.tscn` (6 x 6 m), `family_home.tscn` and `family_home_mirrored.tscn` (12 x 8 m: a living room and two bedrooms). Each has its floor, ceiling, walls, doors, lamps and furniture. The origin is on the front wall's line and the room runs to -z; turn it 180 degrees for a room on a hall's south side.
-- The level gives each door its `persistent_id`. To move a front door to another bay, override `doorways` on the front run and the door's transform (b7_new.tscn does both). Turn the door so its +x, the way the leaf slides, points away from a near corner.
+- The level gives each door its `persistent_id`. To move a front door to another bay, override `doorways` on the front run and the door's transform (b7.tscn does both). Turn the door so its +x, the way the leaf slides, points away from a near corner.
 - `stairs_up.tscn`, `stairs_down.tscn` and `elevator.tscn` stand in a section doorway that leads off the floor; the stairs need their `shaft_up` / `shaft_down` mesh behind them. The level adds each stair's AreaExit.
 - `bed.tscn`'s mattress is 0.34 m high because the wake-up scene's body lies on it. `WakeUpMark` takes the bed's box (`Bed/Shape`) and `Bed/Pillow`, and the head end must be on the left of the side the body gets off by.
 
-## B7 (new)
-Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. Residents, routines and door ids are the greybox floor's, moved.
+## B7
+Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. Residents, routines and door ids are the old greybox floor's, moved; the stairwell door is gone and the section and bedroom doors are new.
 
 ## Rules
 - `home` pillars and collision stand 0.33 m out, not 0.4: a doorway in the bay beside a corner is 0.35 m from it.
@@ -38,4 +38,4 @@ Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, b
 | KIT-3 | Cast metal walls for entrances and machinery rooms are not made. | kit | FIXED 12-27: style `cast` |
 | KIT-4 | The ceiling of the room next door can cover part of the view. It does not hide the party itself, so it does not fade. Open door leaves stand on their own the same way when the wall round them fades. | `WallCutaway` | FIXED 12-27: ceilings fade together, a wall takes the face and the open leaves behind it |
 | KIT-5 | A side wall of the room next door, end on to the view, still stands and covers a narrow strip of the hall. | `WallCutaway` | NEW |
-| KIT-6 | The new B7 has 22 lamps; Emberlight bounces the nearest 16. | b7_new | NEW |
+| KIT-6 | B7 has 22 lamps; Emberlight bounces the nearest 16. | b7.tscn | NEW |

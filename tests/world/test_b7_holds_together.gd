@@ -1,10 +1,10 @@
 extends AiTestCase
-## The B7 built from the shelter kit (b7_new.tscn): shut, every door closes
+## B7, built from the shelter kit: shut, every door closes
 ## its room off; open, the player's room reaches every room, the stairs and
 ## the elevator; the bed stands as high as the wake-up scene needs; and
 ## taking the stairs or the elevator has somewhere to land.
 
-const LEVEL := "res://world/shelter/b7_new.tscn"
+const LEVEL := "res://world/shelter/b7.tscn"
 const START := Vector3(16.0, 0.0, 26.0)
 const ROOMS := {
 	"main hall": Vector3(20, 0, 10.5), "west hall": Vector3(6, 0, 10), "east hall": Vector3(34, 0, 21),
