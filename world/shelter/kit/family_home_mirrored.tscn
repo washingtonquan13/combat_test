@@ -1,0 +1,209 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="1_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/floor.tres" id="2_r"]
+[ext_resource type="PackedScene" path="res://world/ceiling.tscn" id="3_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/ceiling.tres" id="4_r"]
+[ext_resource type="Script" path="res://world/shelter/kit/shelter_wall.gd" id="5_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/door_home.tscn" id="6_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/table.tscn" id="7_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/stool.tscn" id="8_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/counter.tscn" id="9_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/shelf.tscn" id="10_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bed_double.tscn" id="11_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/wardrobe.tscn" id="12_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bed_child.tscn" id="13_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/chest.tscn" id="14_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_home.res" id="15_r"]
+
+[node name="FamilyHomeMirrored" type="Node3D"]
+
+[node name="Floor" parent="." instance=ExtResource("1_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, -0.5, -4)
+size = Vector3(12, 1, 8)
+
+[node name="MeshInstance3D" parent="Floor" index="0"]
+material_override = ExtResource("2_r")
+
+[node name="Ceiling" parent="." instance=ExtResource("3_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 3.12, -4)
+size = Vector3(12, 0.2, 8)
+
+[node name="MeshInstance3D" parent="Ceiling" index="0"]
+material_override = ExtResource("4_r")
+
+[node name="LivingNorth" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 0, -8)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="LivingEast" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12, 0, -8)
+script = ExtResource("5_r")
+style = "home"
+bays = 4
+backed = true
+
+[node name="LivingSouth" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 12, 0, 0)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+backed = true
+
+[node name="LivingWest" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0, 0)
+script = ExtResource("5_r")
+style = "home"
+bays = 4
+doorways = Dictionary[int, StringName]({
+0: &"home_door",
+3: &"home_door"
+})
+
+[node name="ParentsNorth" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, -8)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="ParentsEast" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 0, -8)
+script = ExtResource("5_r")
+style = "home"
+bays = 2
+doorways = Dictionary[int, StringName]({
+0: &"home_door"
+})
+
+[node name="ParentsSouth" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 6, 0, -4)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+
+[node name="ParentsWest" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, -4)
+script = ExtResource("5_r")
+style = "home"
+bays = 2
+backed = true
+
+[node name="ChildrenNorth" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, -4)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+
+[node name="ChildrenEast" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 0, -4)
+script = ExtResource("5_r")
+style = "home"
+bays = 2
+doorways = Dictionary[int, StringName]({
+1: &"home_door"
+})
+
+[node name="ChildrenSouth" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 6, 0, 0)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="ChildrenWest" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)
+script = ExtResource("5_r")
+style = "home"
+bays = 2
+backed = true
+
+[node name="Door" parent="." instance=ExtResource("6_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 9, 0, 0)
+
+[node name="ParentsDoor" parent="." instance=ExtResource("6_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 0, -7)
+
+[node name="ChildrenDoor" parent="." instance=ExtResource("6_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0, -1)
+
+[node name="Table" parent="." instance=ExtResource("7_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9, 0, -4.2)
+
+[node name="Stool1" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9.4, 0, -4.95)
+
+[node name="Stool2" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8.6, 0, -4.95)
+
+[node name="Stool3" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9.4, 0, -3.45)
+
+[node name="Stool4" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 8.6, 0, -3.45)
+
+[node name="Counter" parent="." instance=ExtResource("9_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 10, 0, -7.58)
+
+[node name="Shelf" parent="." instance=ExtResource("10_r")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11.58, 0, -5)
+
+[node name="ParentsBed" parent="." instance=ExtResource("11_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.6, 0, -7.58)
+
+[node name="Wardrobe" parent="." instance=ExtResource("12_r")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.42, 0, -4.95)
+
+[node name="ChildBed1" parent="." instance=ExtResource("13_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.4, 0, -3.58)
+
+[node name="ChildBed2" parent="." instance=ExtResource("13_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.1, 0, -3.58)
+
+[node name="Chest" parent="." instance=ExtResource("14_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.25, 0, -3.58)
+
+[node name="LampLiving" type="MeshInstance3D" parent="Ceiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, -0.14, 0.8)
+mesh = ExtResource("15_r")
+
+[node name="LampLivingLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 9, 2.75, -3.2)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.4
+light_size = 0.2
+omni_range = 9
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampParents" type="MeshInstance3D" parent="Ceiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3, -0.14, -1.8)
+mesh = ExtResource("15_r")
+
+[node name="LampParentsLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, 2.75, -5.8)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1
+light_size = 0.2
+omni_range = 7
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="LampChildren" type="MeshInstance3D" parent="Ceiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -3, -0.14, 2.1)
+mesh = ExtResource("15_r")
+
+[node name="LampChildrenLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, 2.75, -1.9)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1
+light_size = 0.2
+omni_range = 7
+omni_attenuation = 1.0
+shadow_enabled = true

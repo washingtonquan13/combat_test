@@ -3,8 +3,8 @@ class_name Ceiling
 extends Area3D
 ## A greybox ceiling: one exported size drives the BoxMesh and the
 ## BoxShape3D, as ProtoBlock does for floors and walls. It is in
-## WallCutaway.GROUP, so it fades while it hides the party, which under a
-## ceiling is always.
+## WallCutaway.GROUP, and fades while the party is under it or under any other
+## ceiling of the area.
 ##
 ## It is an Area3D, not a StaticBody3D, on purpose:
 ## - NavigationGrid bakes static bodies only (navigation_grid.cpp), and it
@@ -37,6 +37,12 @@ const LAYER: int = 1 << 22
 
 func _ready() -> void:
 	_sync_shapes()
+
+
+## Whether a point is under this ceiling, however far down.
+func is_over(point: Vector3) -> bool:
+	var at := to_local(point)
+	return at.y < 0.0 and absf(at.x) <= size.x * 0.5 and absf(at.z) <= size.z * 0.5
 
 
 func _sync_shapes() -> void:

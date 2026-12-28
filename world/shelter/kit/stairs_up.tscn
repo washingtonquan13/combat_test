@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/interactable_prop.gd" id="1_r"]
+[ext_resource type="Script" path="res://systems/interaction_system/interaction_option.gd" id="2_r"]
+[ext_resource type="Resource" path="res://data/interactions/stairs_up.tres" id="3_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/stairs_up.res" id="4_r"]
+
+[sub_resource type="BoxShape3D" id="b0"]
+size = Vector3(2.9, 3.1, 0.6)
+
+[node name="StairsUp" type="StaticBody3D"]
+script = ExtResource("1_r")
+interactions = Array[ExtResource("2_r")]([ExtResource("3_r")])
+see_through = true
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0)
+mesh = ExtResource("4_r")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 1.55, -0.1)
+shape = SubResource("b0")
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 4.7, -3)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.4
+light_size = 0.2
+omni_range = 6.0
+omni_attenuation = 1.0
+shadow_enabled = true
+
+[node name="ArrivalPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 1.8)

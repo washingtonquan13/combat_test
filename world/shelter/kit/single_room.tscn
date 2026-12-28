@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/proto_block.tscn" id="1_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/floor.tres" id="2_r"]
+[ext_resource type="PackedScene" path="res://world/ceiling.tscn" id="3_r"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/ceiling.tres" id="4_r"]
+[ext_resource type="Script" path="res://world/shelter/kit/shelter_wall.gd" id="5_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/door_home.tscn" id="6_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/bed.tscn" id="7_r"]
+[ext_resource type="PackedScene" path="res://world/shelter/kit/stool.tscn" id="8_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_home.res" id="9_r"]
+
+[node name="SingleRoom" type="Node3D"]
+
+[node name="Floor" parent="." instance=ExtResource("1_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, -0.5, -3)
+size = Vector3(6, 1, 6)
+
+[node name="MeshInstance3D" parent="Floor" index="0"]
+material_override = ExtResource("2_r")
+
+[node name="Ceiling" parent="." instance=ExtResource("3_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, 3.12, -3)
+size = Vector3(6, 0.2, 6)
+
+[node name="MeshInstance3D" parent="Ceiling" index="0"]
+material_override = ExtResource("4_r")
+
+[node name="North" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, -6)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="East" type="Node3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6, 0, -6)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="South" type="Node3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 6, 0, 0)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+doorways = Dictionary[int, StringName]({
+0: &"home_door"
+})
+backed = true
+
+[node name="West" type="Node3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)
+script = ExtResource("5_r")
+style = "home"
+bays = 3
+backed = true
+
+[node name="Door" parent="." instance=ExtResource("6_r")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, -0, 0, -1, 5, 0, 0)
+
+[node name="Bed" parent="." instance=ExtResource("7_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.83, 0, -5.58)
+
+[node name="Stool" parent="." instance=ExtResource("8_r")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.75, 0, -4.3)
+
+[node name="LampRoom" type="MeshInstance3D" parent="Ceiling"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, -0.14, 0)
+mesh = ExtResource("9_r")
+
+[node name="LampRoomLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3, 2.75, -3)
+light_color = Color(1, 0.97, 0.93, 1)
+light_energy = 1.3
+light_size = 0.2
+omni_range = 8
+omni_attenuation = 1.0
+shadow_enabled = true

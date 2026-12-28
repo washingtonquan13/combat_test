@@ -23,15 +23,16 @@ extends Node3D
 const KIT := "res://assets/level/shelter_kit/meshes/%s.res"
 ## In metres. bay: length of one bay, high: the wall's height, pillar: how wide
 ## what stands between two bays is, corner: how far the corner post reaches
-## along the wall, deep: how far the wall itself stands out at the floor.
+## along the wall, deep: how far the wall itself stands out at the floor,
+## face: how far its pillars do, and so its collision. A home's is less, so
+## that a doorway in the bay beside a corner keeps its whole width.
 const STYLES := {
-	&"home": {"bay": 2.0, "high": 3.0, "pillar": 0.22, "corner": 0.4, "deep": 0.12},
-	&"hall": {"bay": 4.0, "high": 6.0, "pillar": 0.7, "corner": 0.55, "deep": 0.12},
-	&"cast": {"bay": 4.0, "high": 6.0, "pillar": 0.02, "corner": 0.4, "deep": 0.4},
+	&"home": {"bay": 2.0, "high": 3.0, "pillar": 0.22, "corner": 0.335, "deep": 0.12, "face": 0.33},
+	&"hall": {"bay": 4.0, "high": 6.0, "pillar": 0.7, "corner": 0.55, "deep": 0.12, "face": 0.4},
+	&"cast": {"bay": 4.0, "high": 6.0, "pillar": 0.02, "corner": 0.4, "deep": 0.4, "face": 0.4},
 }
 ## What each kind of doorway leaves free (width, height).
 const DOORWAYS := {&"home_door": Vector2(1.3, 2.3), &"section_door": Vector2(2.4, 3.0)}
-const FACE := 0.4
 ## How far a doorway's frame stands out from the grid line.
 const FRAME := 0.48
 const CUT := preload("res://assets/level/shelter_kit/cut.tres")
@@ -58,6 +59,11 @@ const CUT := preload("res://assets/level/shelter_kit/cut.tres")
 
 var _body: StaticBody3D
 var _footprint: Node3D
+## What stands on this run's grid line behind it, worked out once: the
+## faces of the rooms there, and the doors in it.
+var _behind: Array[ShelterWall] = []
+var _doors: Array[SlidingDoor] = []
+var _looked := false
 
 
 func _ready() -> void:
@@ -66,6 +72,39 @@ func _ready() -> void:
 
 func length() -> float:
 	return bays * STYLES[StringName(style)].bay
+
+
+## The bodies that fade with this run's own: the faces of the rooms behind
+## it, and the leaves of a door that stands open, which are inside the wall.
+## A shut leaf stays, and so do a door's panels: they are what the player
+## looks for and clicks.
+func goes_with() -> Array[Node3D]:
+	if not _looked:
+		_looked = true
+		for node in get_tree().get_nodes_in_group(WallCutaway.GROUP):
+			var other := node.get_parent() as Node3D
+			if other == self or other == null or other.get_world_3d() != get_world_3d():
+				continue
+			var at := to_local(other.global_position)
+			if absf(at.z) > 0.1 or absf(at.y) > 0.1:
+				continue
+			if other is ShelterWall and global_basis.z.dot(other.global_basis.z) < -0.99:
+				# It runs the other way: from at.x down.
+				if at.x > 0.1 and at.x - other.length() < length() - 0.1:
+					_behind.append(other)
+			elif other is SlidingDoor and at.x > 0.0 and at.x < length() and not _doors.has(other):
+				if absf(global_basis.z.dot(other.global_basis.z)) > 0.99:
+					_doors.append(other)
+	var bodies: Array[Node3D] = []
+	for wall in _behind:
+		if is_instance_valid(wall):
+			bodies.append(wall._body)
+	for door in _doors:
+		if is_instance_valid(door) and door.is_open:
+			for leaf in ["LowerLeaf", "UpperLeaf"]:
+				if door.has_node(leaf):
+					bodies.append(door.get_node(leaf))
+	return bodies
 
 
 func _build() -> void:
@@ -97,7 +136,7 @@ func _build() -> void:
 		_piece(doorways.get(i, &"wall"), middle)
 		if i > 0:
 			_piece("pillar", i * bay)
-			_foot(i * bay - pillar * 0.5, i * bay + pillar * 0.5, FACE)
+			_foot(i * bay - pillar * 0.5, i * bay + pillar * 0.5, sizes.face)
 		if doorways.has(i):
 			var free: Vector2 = DOORWAYS[doorways[i]]
 			_solid(solid_from, middle - free.x * 0.5, 0.0, high)
@@ -121,11 +160,12 @@ func _piece(piece: StringName, x: float) -> void:
 func _solid(x0: float, x1: float, y0: float, y1: float) -> void:
 	if x1 - x0 < 0.01:
 		return
+	var face: float = STYLES[StringName(style)].face
 	var box := BoxShape3D.new()
-	box.size = Vector3(x1 - x0, y1 - y0, FACE)
+	box.size = Vector3(x1 - x0, y1 - y0, face)
 	var shape := CollisionShape3D.new()
 	shape.shape = box
-	shape.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, FACE * 0.5)
+	shape.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, face * 0.5)
 	_body.add_child(shape)
 	if backed:
 		var mesh := BoxMesh.new()

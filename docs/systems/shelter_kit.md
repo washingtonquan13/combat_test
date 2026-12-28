@@ -1,9 +1,9 @@
 # Shelter kit
 
-**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`.
+**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_the_new_b7_holds_together.gd`. `world/shelter/b7_new.tscn` is the first floor built from it.
 
 ## Purpose
-Reusable pieces the shelter's floors are to be built from. So far they are used only by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT). The real floors are still greybox.
+Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and by the new B7, `shelter_b7_new` (START: NEW B7). The new B7 is an area of its own until it is approved: the game still starts in the greybox `b7.tscn`, B6 and B8 still lead there, and the two save apart. The other floors are still greybox.
 
 ## How a room is made
 - A `ShelterWall` is a straight run: `style`, number of `bays`, and which bays hold a doorway. Its origin is the corner it starts from, it runs along +x and faces +z, into its room. Each run places the post of the corner it starts at, so go round a room with north at 0, east at -90, south at 180, west at 90 degrees.
@@ -13,7 +13,19 @@ Reusable pieces the shelter's floors are to be built from. So far they are used 
 - A new skin is a set of meshes named `<style>_wall`, `_pillar`, `_corner`, `_home_door`, `_section_door` and a line in `ShelterWall.STYLES`.
 - Doors are `SlidingDoor` scenes at the middle of the doorway: `door_home.tscn` (one leaf, 1.3 x 2.3 m) and `door_section.tscn` (two leaves, 2.4 x 3 m). Give each a `persistent_id`.
 
+## Ready-made rooms
+- `single_room.tscn` (6 x 6 m), `family_home.tscn` and `family_home_mirrored.tscn` (12 x 8 m: a living room and two bedrooms). Each has its floor, ceiling, walls, doors, lamps and furniture. The origin is on the front wall's line and the room runs to -z; turn it 180 degrees for a room on a hall's south side.
+- The level gives each door its `persistent_id`. To move a front door to another bay, override `doorways` on the front run and the door's transform (b7_new.tscn does both). Turn the door so its +x, the way the leaf slides, points away from a near corner.
+- `stairs_up.tscn`, `stairs_down.tscn` and `elevator.tscn` stand in a section doorway that leads off the floor; the stairs need their `shaft_up` / `shaft_down` mesh behind them. The level adds each stair's AreaExit.
+- `bed.tscn`'s mattress is 0.34 m high because the wake-up scene's body lies on it. `WakeUpMark` takes the bed's box (`Bed/Shape`) and `Bed/Pillow`, and the head end must be on the left of the side the body gets off by.
+
+## B7 (new)
+Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. Residents, routines and door ids are the greybox floor's, moved.
+
 ## Rules
+- `home` pillars and collision stand 0.33 m out, not 0.4: a doorway in the bay beside a corner is 0.35 m from it.
+- A run fades together with what shares its grid line behind it: the faces of the rooms there and the leaves of a door that stands open (`ShelterWall.goes_with`). A shut leaf and the door's panels stay, so the player can still find and click them.
+- Every `Ceiling` in the area fades while the party is under any of them (`WallCutaway`).
 - Change shapes in `shelter_kit.py`, never in the `.res` meshes: run the two commands at the top of the tools. Materials already there are kept, so tune those in the editor.
 - A run is one body, so it fades whole (`WallCutaway`). Its `Footprint` is outside that body and stays on the floor.
 - A door leaf's collision is 0.3 m thick, more than the leaf: it stands on a grid line, and the nav grid steps over anything that covers no cell's centre.
@@ -22,6 +34,8 @@ Reusable pieces the shelter's floors are to be built from. So far they are used 
 | ID | Issue | Owner | Status |
 |---|---|---|---|
 | KIT-1 | Lamp shadows have ragged edges beside pillars; the shadow map is coarse. The same with Emberlight off. | lamps | NEW |
-| KIT-2 | A door's panel stays visible when the wall round it fades: it is a body of its own. | `WallCutaway` | NEW |
+| KIT-2 | A door's panel stays visible when the wall round it fades: it is a body of its own. | `WallCutaway` | INTENTIONAL 12-27: it is what the player clicks |
 | KIT-3 | Cast metal walls for entrances and machinery rooms are not made. | kit | FIXED 12-27: style `cast` |
-| KIT-4 | The ceiling of the room next door can cover part of the view. It does not hide the party itself, so it does not fade. Open door leaves stand on their own the same way when the wall round them fades. | `WallCutaway` | NEW |
+| KIT-4 | The ceiling of the room next door can cover part of the view. It does not hide the party itself, so it does not fade. Open door leaves stand on their own the same way when the wall round them fades. | `WallCutaway` | FIXED 12-27: ceilings fade together, a wall takes the face and the open leaves behind it |
+| KIT-5 | A side wall of the room next door, end on to the view, still stands and covers a narrow strip of the hall. | `WallCutaway` | NEW |
+| KIT-6 | The new B7 has 22 lamps; Emberlight bounces the nearest 16. | b7_new | NEW |

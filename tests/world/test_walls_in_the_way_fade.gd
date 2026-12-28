@@ -68,6 +68,35 @@ func run() -> void:
 		_drawn(behind) == 0.0 and _drawn(hugged) == WallCutaway.FADED,
 		"behind %s hugged %s" % [_drawn(behind), _drawn(hugged)])
 
+	# Under one roof of two, seen from so low that neither is in the way.
+	var over: Ceiling = _ceiling(Vector3(0, 6, 0))
+	var next_door: Ceiling = _ceiling(Vector3(0, 6, -12))
+	camera.global_position = Vector3(0, 1.5, 4)
+	await _settle()
+	check("under a roof, it and the roof next door fade",
+		_drawn(over) == WallCutaway.FADED and _drawn(next_door) == WallCutaway.FADED,
+		"over %s next door %s" % [_drawn(over), _drawn(next_door)])
+	over.free()
+	await _settle()
+	check("with no roof over the party, the one next door is solid", _drawn(next_door) == 0.0)
+
+	# Two rooms' faces back to back, the far one too low to be in the way.
+	var near_face := _face("hall", Vector3(4, 0, 3), 180, 2)
+	var far_face := _face("home", Vector3(-2, 0, 3), 0, 2)
+	var elsewhere := _face("home", Vector3(20, 0, 3), 0, 2)
+	var door: SlidingDoor = (load("res://world/shelter/kit/door_home.tscn") as PackedScene).instantiate()
+	_root.add_child(door)
+	door.global_position = Vector3(2.5, 0, 3) # clear of the view
+	camera.global_position = Vector3(0, 9, 6)
+	await _settle()
+	check("a wall takes the face of the room behind with it, and nothing further along",
+		_faded(near_face._body) and _faded(far_face._body) and not _faded(elsewhere._body))
+	check("a shut door stays", not _faded(door.get_node("LowerLeaf")))
+	door.load_state({"open": true})
+	await _settle()
+	check("an open door's leaf goes with the wall it is in, its panel stays",
+		_faded(door.get_node("LowerLeaf")) and not _faded(door.get_node("PanelFront")))
+
 	cutaway.queue_free()
 	await get_tree().process_frame
 	check("with the cutaway gone, a faded wall is solid and clickable again",
@@ -89,8 +118,30 @@ func _wall(at: Vector3, tagged: bool, width: float = 4.0, height: float = 3.0) -
 	return wall
 
 
+func _ceiling(at: Vector3) -> Ceiling:
+	var roof: Ceiling = (load("res://world/ceiling.tscn") as PackedScene).instantiate()
+	roof.size = Vector3(10, 0.2, 10)
+	_root.add_child(roof)
+	roof.global_position = at
+	return roof
+
+
+func _face(style: String, at: Vector3, yaw: float, bays: int) -> ShelterWall:
+	var face := ShelterWall.new()
+	face.style = style
+	face.bays = bays
+	_root.add_child(face)
+	face.global_position = at
+	face.rotation_degrees.y = yaw
+	return face
+
+
+func _faded(body: Node3D) -> bool:
+	return (body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).transparency == WallCutaway.FADED
+
+
 ## What the screen draws: the wall mesh's own transparency.
-func _drawn(wall: StaticBody3D) -> float:
+func _drawn(wall: Node3D) -> float:
 	return (wall.get_node("MeshInstance3D") as GeometryInstance3D).transparency
 
 

@@ -29,6 +29,12 @@ extends Node
 ## body's meshes, eased at fade_speed; a faded wall draws in the
 ## transparent pass, so it leaves the x-ray's level depth too.
 ##
+## Ceilings go together: while a party member or the anchor is under one,
+## every Ceiling in this world fades, whether or not it hides them. Seen from
+## above, the roof they are under covers the room round them, and the roof
+## next door covers it too. A ShelterWall takes with it what shares its line
+## (ShelterWall.goes_with): the room behind has a face of its own there.
+##
 ## Owned by CRPGCamera, which creates one as its child (_setup_cutaway).
 
 ## Bodies and Ceiling areas that fade when they hide the party.
@@ -146,7 +152,7 @@ func _physics_process(delta: float) -> void:
 	var step := FADE_SPEED * delta
 	for id in _fading.keys():
 		var entry: Dictionary = _fading[id]
-		var body: Node3D = entry.body
+		var body: Variant = entry.body # may be freed by now
 		if not is_instance_valid(body):
 			_fading.erase(id)
 			continue
@@ -170,7 +176,7 @@ func _physics_process(delta: float) -> void:
 ## once: nothing else would ever put it back.
 func _exit_tree() -> void:
 	for entry: Dictionary in _fading.values():
-		var body: Node3D = entry.body
+		var body: Variant = entry.body # may be freed by now
 		if not is_instance_valid(body):
 			continue
 		body.remove_from_group(SEE_THROUGH)
@@ -200,6 +206,21 @@ func _walls_hiding_view() -> Dictionary:
 	var found := {}
 	for aim in aims:
 		_add_walls_before(aim, world.direct_space_state, found)
+	for id: int in found.keys():
+		var wall := (instance_from_id(id) as Node).get_parent() as ShelterWall
+		if wall:
+			for body in wall.goes_with():
+				found[body.get_instance_id()] = true
+	var roofs: Array[Ceiling] = []
+	var indoors := false
+	for node in get_tree().get_nodes_in_group(GROUP):
+		var roof := node as Ceiling
+		if roof and roof.get_world_3d() == world:
+			roofs.append(roof)
+			indoors = indoors or aims.any(roof.is_over)
+	if indoors:
+		for roof in roofs:
+			found[roof.get_instance_id()] = true
 	return found
 
 

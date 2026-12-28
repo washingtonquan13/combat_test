@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/shelf.res" id="1_r"]
+
+[sub_resource type="BoxShape3D" id="b0"]
+size = Vector3(1.4, 1.5, 0.36)
+
+[node name="Shelf" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_r")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.75, 0.18)
+shape = SubResource("b0")

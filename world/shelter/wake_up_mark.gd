@@ -9,7 +9,8 @@ extends Marker3D
 const SCENE := preload("res://world/shelter/wake_up_scene.tscn")
 const FLAG := &"shelter.woke_up"
 
-## The bed: a block whose origin is its centre and `size` its extent.
+## The bed: a block whose origin is its centre and `size` its extent, or a
+## CollisionShape3D holding a box.
 @export var bed_path: NodePath = ^"../Bed"
 ## Which end the head goes.
 @export var pillow_path: NodePath = ^"../Pillow"
@@ -26,5 +27,5 @@ func _ready() -> void:
 		return
 	FlagManager.set_flag(FLAG)
 	CinematicDirector.play(SCENE, null, {
-		"side": global_position, "bed": bed.global_transform, "bed_size": bed.get("size"),
+		"side": global_position, "bed": bed.global_transform, "bed_size": (bed.shape as BoxShape3D).size if bed is CollisionShape3D else bed.get("size"),
 		"pillow": pillow.global_position, "unit": leader})

@@ -15,8 +15,9 @@ OUT = sys.argv[sys.argv.index("--") + 1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 PANEL = (0.08, 0.12)   # the flat panel, set back behind the pillars
 FACE = 0.40            # how far pillars stand out from the grid line
+HOME_FACE = 0.33       # the same in homes, where a doorway may be 0.35 from the corner
 STYLES = {             # bay length, height, pillar width, corner post
-    "home": (2.0, 3.0, 0.22, 0.40),
+    "home": (2.0, 3.0, 0.22, 0.335),   # the post stands clear of a doorway in the end bay
     "hall": (4.0, 6.0, 0.70, 0.55),
 }
 parts = []
@@ -73,7 +74,7 @@ def piece(name):
 
 
 def cap(length, height):
-    box(-length / 2, length / 2, height, height + 0.02, 0, FACE, "cut")
+    box(-length / 2, length / 2, height, height + 0.02, 0, HOME_FACE if height < 4 else FACE, "cut")
 
 
 def casting(length, h0, h1, rim, slope=0.24, deep=0.13):
@@ -108,7 +109,7 @@ piece("cast_corner")
 for style, (bay, high, wide, post) in STYLES.items():
     half = bay / 2
     box(-half, half, 0, high, *PANEL, "panel"); cap(bay, high); piece(style + "_wall")
-    box(-wide / 2, wide / 2, 0, high, 0, FACE, "trim", 0.025); piece(style + "_pillar")
+    box(-wide / 2, wide / 2, 0, high, 0, HOME_FACE if style == "home" else FACE, "trim", 0.025); piece(style + "_pillar")
     # stands in the corner itself: the walls either side start at its origin
     box(0, post, 0, high, 0, post, "trim", 0.025); piece(style + "_corner")
 
@@ -148,13 +149,53 @@ for n, s in (("lamp_home", 0.25), ("lamp_hall", 0.45), ("lamp_big", 1.4)):
     box(-s, s, -0.03, 0.02, -s, s, "trim", 0.008); box(-s + 0.03, s - 0.03, -0.034, -0.01, -s + 0.03, s - 0.03, "lamp"); piece(n)
 box(-1.75, 1.75, 0, 0.45, -0.3, 0.3, "metal", 0.03); piece("bench")
 # furniture: the back stands at z = 0
-box(-0.70, 0.70, 0, 0.10, 0.04, 2.02, "trim"); box(-0.75, 0.75, 0.10, 0.34, 0, 2.10, "metal", 0.02); box(-0.75, 0.75, 0.34, 0.95, 0, 0.12, "metal", 0.02)
-box(-0.70, 0.70, 0.34, 0.54, 0.13, 2.06, "sheet", 0.06); box(-0.715, 0.715, 0.345, 0.56, 0.80, 2.08, "blanket", 0.065); box(-0.36, 0.36, 0.52, 0.65, 0.18, 0.58, "sheet", 0.055); piece("bed")
+def bed(name, wide, pillows, half=0.34):
+    """The mattress top is BED high: the wake-up scene's body lies on it."""
+    a = wide / 2
+    box(-a + 0.05, a - 0.05, 0, 0.06, 0.04, 2.02, "trim"); box(-a, a, 0.06, 0.17, 0, 2.10, "metal", 0.02); box(-a, a, 0.17, 0.80, 0, 0.12, "metal", 0.02)
+    box(-a + 0.05, a - 0.05, 0.17, BED - 0.01, 0.13, 2.06, "sheet", 0.05); box(-a + 0.035, a - 0.035, 0.175, BED - 0.002, 0.85, 2.08, "blanket", 0.05)
+    for x in pillows: box(x - half, x + half, BED - 0.02, BED + 0.10, 0.18, 0.56, "sheet", 0.05)
+    piece(name)
+
+
+BED = 0.34
+bed("bed", 1.50, (0,), 0.58); bed("bed_double", 1.80, (-0.42, 0.42)); bed("bed_child", 1.00, (0,))
 box(-0.80, 0.80, 0.70, 0.75, 0, 0.75, "metal", 0.01)
 for x in (-0.80, 0.74): box(x, x + 0.06, 0, 0.70, 0.04, 0.72, "metal", 0.008)
 box(-0.22, 0.22, 0.75, 1.13, 0.10, 0.52, "beige", 0.03); box(-0.17, 0.17, 0.82, 1.07, 0.50, 0.525, "trim", 0.008); box(-0.22, 0.22, 0.75, 0.775, 0.56, 0.70, "beige", 0.005); piece("desk")
 box(-0.19, 0.19, 0.40, 0.45, -0.19, 0.19, "metal", 0.01)
 for x in (-0.15, 0.11): box(x, x + 0.04, 0, 0.40, -0.17, 0.17, "metal", 0.005)
 piece("stool")
+box(-0.80, 0.80, 0.70, 0.75, -0.45, 0.45, "metal", 0.01)
+for x in (-0.72, 0.60): box(x, x + 0.12, 0, 0.70, -0.32, 0.32, "metal", 0.01)
+piece("table")
+
+
+def cabinet(name, wide, high, deep, doors):
+    """A plain box on a dark foot, its front parted into doors by dark gaps."""
+    a = wide / 2; step = wide / doors
+    box(-a + 0.03, a - 0.03, 0, 0.08, 0.02, deep - 0.06, "cut"); box(-a, a, 0.08, high, 0, deep - 0.025, "metal", 0.01)
+    for i in range(doors): box(-a + i * step + 0.012, -a + (i + 1) * step - 0.012, 0.10, high - 0.03, deep - 0.03, deep, "frame", 0.006)
+    piece(name)
+
+
+cabinet("wardrobe", 1.0, 2.0, 0.60, 2); cabinet("chest", 0.9, 0.55, 0.45, 1); cabinet("counter", 2.4, 0.90, 0.60, 4)
+for x in (-0.70, 0.66): box(x, x + 0.04, 0, 1.50, 0, 0.36, "metal", 0.006)
+for h in (0.10, 0.55, 1.00, 1.46): box(-0.66, 0.66, h, h + 0.03, 0.01, 0.35, "metal", 0.004)
+piece("shelf")
+
+# Stairs behind a section doorway: the flight starts at the wall's line and
+# runs away from the room (-z), in a shaft of its own.
+RISE, TREAD, STEPS = 0.18, 0.28, 16
+for name, way in (("stairs_up", 1), ("stairs_down", -1)):
+    foot = 0.0 if way > 0 else -RISE * STEPS - 0.2
+    for i in range(STEPS):
+        top = RISE * (i + 1) * way; back = -TREAD * (i + 1)
+        box(-1.45, 1.45, min(foot, top - RISE), top, back - (0.02 if i < STEPS - 1 else 0), back + TREAD, "metal", 0.012)
+    piece(name)
+    far, low, tall = -TREAD * STEPS - 0.6, foot, (5.6 if way > 0 else 3.6)
+    for x in (-1.75, 1.45): box(x, x + 0.30, low, tall, far, 0, "cast")
+    box(-1.75, 1.75, low, tall, far - 0.1, far, "cast"); box(-1.75, 1.75, tall, tall + 0.05, far - 0.1, 0, "cut")
+    piece(name.replace("stairs", "shaft"))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=True, export_texcoords=False)
 print("KIT", sorted(o.name for o in bpy.data.objects))
