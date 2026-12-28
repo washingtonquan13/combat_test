@@ -72,7 +72,7 @@ func _cut(cards: String, strips: String, look: Dictionary) -> Resource:
 	cut.guides_weight = _guides(guides, 2)
 	cut.swing = look.swing
 	cut.cords = look.get("cords", false)
-	for setting: String in ["shine", "glow", "roughness", "scatter"]:
+	for setting: String in ["shine", "glow", "roughness", "scatter", "shadow_strength", "lone"]:
 		cut.set(setting, look.get(setting, cut.get(setting)))
 	return cut
 

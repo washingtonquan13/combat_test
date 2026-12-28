@@ -19,11 +19,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from heads impor
 small = lambda Q: smaller(Q, K['size'])
 
 
-z = np.load(SRC); TW = 'row' in z; P = z['P'].astype(float); P = P if TW else P[:, np.round(np.linspace(0, 47, 24)).astype(int)]; kind = z['kind'].astype(int); n, M = P.shape[:2]
+z = np.load(SRC); TW = 'row' in z; P = z['P'].astype(float); P = P if TW else P[:, np.round(np.linspace(0, 47, 24)).astype(int)]; kind = z['kind'].astype(int); n, M = P.shape[:2]; asis = z['asis'] if 'asis' in z else np.zeros(n, bool)   # hairs drawn for an edge: its rules below leave them alone
 P = small(P.reshape(-1, 3)[:, [0, 2, 1]] * [1, 1, -1] / 1000).reshape(n, M, 3) * 1000
 if K['twice'] and not TW:                                                                          # between two neighbours of a lock grows another
     c = np.flatnonzero(kind < 2); f = P[c][:, ::4].reshape(len(c), -1); j = cKDTree(f).query(f, k=5, workers=6)[1]; e = rng.choice(len(c), int(len(c) * K['twice']), False); o = j[e, rng.integers(1, 5, len(e))]; w = U(.25, .75, len(e))[:, None, None]
-    P = np.concatenate([P, P[c[e]] * (1 - w) + P[c[o]] * w]); kind = np.r_[kind, kind[c[e]]]; n = len(P)
+    P = np.concatenate([P, P[c[e]] * (1 - w) + P[c[o]] * w]); kind = np.r_[kind, kind[c[e]]]; asis = np.r_[asis, asis[c[e]]]; n = len(P)
 if TW: LINE = [small(z[f'line{i}'][:, [0, 2, 1]] * [1, 1, -1] / 1000) * 1000 for i in range(sum(k.startswith('line') for k in z.files))]; ROW = z['row'].astype(int)
 A = Head(FROM); own = os.path.abspath(FROM) == os.path.abspath(TO); B = A if own else Head(TO)
 # ---- the edges: a hairline thins out over some mm and is never a ruled line; fine hairs at the nape; none left lying alone over an ear
@@ -33,18 +33,18 @@ def bend(P, by): t = np.linspace(0, 1, M)[None, :, None]; return P + by[:, None]
 if not TW:
     root = P[:, 0]; grown = cKDTree(root[kind != 3]); bald = A.P[grown.query(A.P, workers=6)[0] > 3.]; fine = np.ones(n)
     edge, i = cKDTree(bald).query(root, workers=6); lump = rng.normal(size=400); seeds = root[rng.choice(n, 400)]; r, j = cKDTree(seeds).query(root, k=4, workers=6); w = 1 / (r + 2) ** 2; edge = np.maximum(edge - 2.5 + (lump[j] * w).sum(1) / w.sum(1) * 2., 0)
-    deep = np.clip(edge / K['soft'], 0, 1); deep = deep * deep * (3 - 2 * deep); face = np.clip((root[:, 2] - 5) / 25, 0, 1); keep = rng.random(n) < 1 - face * (1 - (.16 + .84 * deep)); fine *= 1 - face * .45 * (1 - deep)
-    c = np.flatnonzero((kind == 3) & (face > .3) & (edge < 3)); c = rng.choice(c, int(len(c) * min(K['vellus'] * .3, 1)), False); away = nz(bald[i[c]] - root[c]) * U(.5, 4.5, len(c))[:, None]; v = cut(P[c], U(.3, .8, len(c))) + away[:, None]; _, h, _ = A.at(v[:, 0]); v -= (A.at(v[:, 0])[0] * (h - .1)[:, None])[:, None]
+    deep = np.clip(edge / K['soft'], 0, 1); deep = deep * deep * (3 - 2 * deep); face = np.clip((root[:, 2] - 5) / 25, 0, 1); keep = rng.random(n) < 1 - face * (1 - (.16 + .84 * deep)); fine *= 1 - face * .45 * (1 - deep); keep |= asis; fine[asis] = 1
+    c = np.flatnonzero(~asis & (kind == 3) & (face > .3) & (edge < 3)); c = rng.choice(c, int(len(c) * min(K['vellus'] * .3, 1)), False); away = nz(bald[i[c]] - root[c]) * U(.5, 4.5, len(c))[:, None]; v = cut(P[c], U(.3, .8, len(c))) + away[:, None]; _, h, _ = A.at(v[:, 0]); v -= (A.at(v[:, 0])[0] * (h - .1)[:, None])[:, None]
     tips = P[:, -1]; low = np.flatnonzero((tips[:, 1] < np.percentile(tips[:, 1], 30)) & (tips[:, 2] < -25) & (kind < 2)); e = rng.choice(low, K['nape']); d = nz(P[e, -1] - P[e, -5]); y = P[e] + (np.linspace(0, 1, M) ** 3)[None, :, None] * (d * U(4, 20, len(e))[:, None] + rng.normal(0, 3.5, (len(e), 3)))[:, None]
-    P = np.concatenate([P[keep], v, y]); kind = np.r_[kind[keep], np.full(len(v), 3), np.full(len(y), 4)]; fine = np.r_[fine[keep], np.full(len(v), .6), np.full(len(y), .75)]; n = len(P)
+    P = np.concatenate([P[keep], v, y]); kind = np.r_[kind[keep], np.full(len(v), 3), np.full(len(y), 4)]; fine = np.r_[fine[keep], np.full(len(v), .6), np.full(len(y), .75)]; asis = np.r_[asis[keep], np.zeros(len(v) + len(y), bool)]; n = len(P)
     i = np.floor(P.reshape(-1, 3) / 3).astype(int); i -= i.min(0) - 2; d_ = i.max(0) + 3; full = gaussian_filter(np.bincount(np.ravel_multi_index(i.T, d_), minlength=np.prod(d_)).reshape(d_).astype(float), 1.)[tuple(i.T)].reshape(n, M)
-    ear = (np.abs(A.P[:, 0]) > 75) & (A.P[:, 1] > -28) & (A.P[:, 1] < 48) & (A.P[:, 2] < -14) & (A.P[:, 2] > -58); ears = cKDTree(A.P[ear]); by, _ = ears.query(P.reshape(-1, 3), distance_upper_bound=9, workers=6); over = np.isfinite(by).reshape(n, M) & (full < np.percentile(full, 25)); first = np.where(over.any(1), over.argmax(1), M - 1) / (M - 1)
-    ok = first > .25; say('hairs lying alone over an ear, cut short', int((first < 1).sum()), 'gone', int((~ok).sum())); P = cut(P[ok], np.maximum(first[ok] - U(0, .08, ok.sum()) * (first[ok] < 1), .2)); kind, fine = kind[ok], fine[ok]; n = len(P)
+    ear = (np.abs(A.P[:, 0]) > 75) & (A.P[:, 1] > -28) & (A.P[:, 1] < 48) & (A.P[:, 2] < -14) & (A.P[:, 2] > -58); ears = cKDTree(A.P[ear]); by, _ = ears.query(P.reshape(-1, 3), distance_upper_bound=9, workers=6); over = np.isfinite(by).reshape(n, M) & (full < np.percentile(full, 25)) & ~asis[:, None]; first = np.where(over.any(1), over.argmax(1), M - 1) / (M - 1)
+    ok = first > .25; say('hairs lying alone over an ear, cut short', int((first < 1).sum()), 'gone', int((~ok).sum())); P = cut(P[ok], np.maximum(first[ok] - U(0, .08, ok.sum()) * (first[ok] < 1), .2)); kind, fine, asis = kind[ok], fine[ok], asis[ok]; n = len(P)
     # hairs beneath the locks are drawn wide; those nothing covers must be as fine as any other, more of them, and of all lengths
     i = np.floor(P.reshape(-1, 3) / 3).astype(int); i -= i.min(0) - 2; d_ = i.max(0) + 3; full = gaussian_filter(np.bincount(np.ravel_multi_index(i.T, d_), minlength=np.prod(d_)).reshape(d_).astype(float), 1.5)
     full = full[tuple(i.T)].reshape(n, M)[:, M // 3:].mean(1); long_ = np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1); t = P[:, -1]
     alone = (kind == 0) & (full < np.percentile(full[kind == 1], K['bare'] * 100)); burn = (long_ < 70) & (np.abs(t[:, 0]) > 55) & (t[:, 1] > -45) & (t[:, 1] < 20) & (t[:, 2] > -24) & (t[:, 2] < 18); say('in front of the ears', int(burn.sum()), 'by kind', np.bincount(kind[burn], minlength=5))
-    c = np.flatnonzero(alone | burn); more = np.repeat(c, 2); v = bend(cut(P[more], U(.45, 1, len(more))) + rng.normal(0, 1., (len(more), 1, 3)), rng.normal(0, 1.6, (len(more), 3)))
+    c = np.flatnonzero((alone | burn) & ~asis); more = np.repeat(c, 2); v = bend(cut(P[more], U(.45, 1, len(more))) + rng.normal(0, 1., (len(more), 1, 3)), rng.normal(0, 1.6, (len(more), 3)))
     P[c] = bend(cut(P[c], U(.55, 1, len(c))), rng.normal(0, 1.5, (len(c), 3))); kind[c] = 3; fine[c] = np.where(burn[c], .8, 1); P = np.concatenate([P, v]); kind = np.r_[kind, np.full(len(v), 3)]; fine = np.r_[fine, fine[more]]; n = len(P); say('uncovered under-hairs', int(alone.sum()), 'hairs now', n)
 q = P.reshape(-1, 3); nn, h, r = A.at(q); P = (q + nn * (np.maximum(.15 - h, 0) * (r < 10))[:, None]).reshape(n, M, 3)
 

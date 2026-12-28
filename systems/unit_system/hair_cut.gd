@@ -28,3 +28,7 @@ extends Resource
 @export var roughness := 0.38
 ## How far the hairs differ in where they catch the light.
 @export var scatter := 0.22
+## How dark hair lies in the shade of other hair.
+@export var shadow_strength := 1.0
+## How much of the light handed from hair to hair the short loose ones get.
+@export var lone := 0.4

@@ -163,6 +163,7 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 @export var male_looks: Array[CharacterPreset] = []
 @export var female_looks: Array[CharacterPreset] = []
 ## Skin tones, each multiplying the colour of the face and body picked. White is their own.
+## Empty hides the choice, until skin can be recoloured properly (docs/systems/character_creation.md, 9).
 @export var skin_tones: Array[Color] = []
 ## Hairstyles, for everybody they fit. The colour is the wearer's own.
 @export var hairs: Array[HairStyle] = []
@@ -765,6 +766,8 @@ func _build_beards() -> void:
 
 ## The swatches show each tone on a middling skin.
 func _build_tones() -> void:
+	for part: Control in [%ToneLabel, _tone_row, %Gap2]:
+		part.visible = not skin_tones.is_empty()
 	for tone in skin_tones:
 		var button := _picture_button(null, 0.7)
 		button.tooltip_text = "Their own" if tone == Color.WHITE else ""

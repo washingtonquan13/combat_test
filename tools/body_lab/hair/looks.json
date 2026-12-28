@@ -57,6 +57,18 @@
     0.065,
     0.052
    ]
+  },
+  "w6": {
+   "tint": [
+    0.205,
+    0.115,
+    0.07
+   ],
+   "other": [
+    0.26,
+    0.145,
+    0.086
+   ]
   }
  },
  "cuts": {
@@ -94,6 +106,18 @@
     "differs": 0.4,
     "momentum": 0.75
    }
+  },
+  "long_waves": {
+   "shine": 0.45,
+   "glow": 0.3,
+   "swing": {
+    "stiffness": 0.25,
+    "tip_softness": 0.8,
+    "drag": 0.16,
+    "momentum": 0.75
+   },
+   "shadow_strength": 0.6,
+   "lone": 1.4
   }
  }
 }
