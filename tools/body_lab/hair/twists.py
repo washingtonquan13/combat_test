@@ -6,9 +6,9 @@ OUT: P n x 12 x 3; kind 5 hair in a twist, 6 frizz, 3 short hair on the scalp, 0
 twist (0 root, 1 tip) the hair begins and ends; out which way each place looks; dark how deep it lies in the groove."""
 import sys, json, struct, numpy as np
 from scipy.spatial import cKDTree
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 LINES, SCALP, HEAD, OUT = sys.argv[1:5]; M = 12
-K = dict(radius=5., turn=12., cover=1.3, long=[9., 15.], width=[.13, .2], curl=.4, frizz=16., scalp=4., feed=600, fade=1.2, buried=.3, fat=.46, apart=.57, seed=4)
+K = dict(radius=5., turn=12., cover=1.3, long=[9., 15.], width=[.13, .2], curl=.4, frizz=16., scalp=5., feed=600, fade=1.2, buried=.3, lower=15., stubble=.35, fat=.46, apart=.57, seed=4)
 K.update({a.split('=')[0]: json.loads(a.split('=')[1]) for a in sys.argv[5:]}); rng = np.random.default_rng(K['seed']); U = rng.uniform
 nz = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 z = np.load(LINES); LN = [[z[f'{k}{i}'] for k in 'ptuw'] for i in range(len(z.files) // 4)]
@@ -45,7 +45,7 @@ V, VN, T = zup(get(pr['attributes']['POSITION']), 1000), zup(get(pr['attributes'
 area = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1) / 2; SKIN = 400000; k = rng.choice(len(T), SKIN, p=area / area.sum()); f = rng.dirichlet((1, 1, 1), SKIN)[..., None]; S, SN = (V[T[k]] * f).sum(1), nz((VN[T[k]] * f).sum(1)); tree = cKDTree(S); ONE = area.sum() / SKIN
 Cn, AX = np.array([0, 8., 60.]), nz(np.array([0, .35, .94])); E1 = np.array([1., 0, 0]); E2 = np.cross(AX, E1)
 def flat(p): d = nz(p - Cn); r = np.arccos(np.clip(d @ AX, -1, 1)) / np.radians(132); x, y = d @ E1, d @ E2; h = np.maximum(np.hypot(x, y), 1e-9); return np.stack([.5 + .5 * r * x / h, .5 + .5 * r * y / h], -1)
-sc = np.load(SCALP); look = lambda F, p: map_coordinates(F, (flat(p) * 1024 - .5).T[::-1], order=1, mode='constant'); hair, top, bare = (np.clip(look(sc[k].astype(float), S), 0, 1) for k in ('hair', 'top', 'bare'))
+sc = np.load(SCALP); look = lambda F, p, beyond=0.: map_coordinates(F, (flat(p) * 1024 - .5).T[::-1], order=1, mode='constant', cval=beyond); hair, top, bare = (np.clip(look(sc[k].astype(float), S), 0, 1) for k in ('hair', 'top', 'bare'))
 def lie(p, v, l, up, curl, stray=.25):                                                             # a hair from p along v, kept on the skin and up mm above it (n x M)
     n = len(p); step = l / (M - 1); Q = [p]; a = rng.normal(0, stray, n); bend = rng.normal(0, .3, n)
     for j in range(M - 1):
@@ -58,9 +58,13 @@ home = np.where((np.sign(root[near[:, 0], 0]) != np.sign(S[:, 0])) & (np.sign(ro
 w = top * (bare < .25) * (d < 26); n = int(K['feed'] * len(LN)); c = rng.choice(SKIN, n, p=w / w.sum()); h = home[c]; to = root[h]; l = np.clip(d[c] * U(.75, 1.1, n), 3, 24); u_ = np.where(l / np.maximum(d[c], .1) > .9, 1, .45)
 x, nn = lie(S[c], lambda y: nz(to - y) * 1 + 1e-6, l, .12 + u_[:, None] * t_ ** 1.6 * U(.3, 2.4, (n, 1)), .16); add(x, 3, -1, 0, 0, nn, .12, U(.09, .15, n))
 # short hair everywhere: under the twists thick, then the fade: shorter and fewer down to the skin
+# the fade is clipped, not thinned: as many hairs, ever shorter, down to a finger's breadth over the ear and nape. The hairline in front stays sharp
+sd = look(gaussian_filter(sc['sd'].astype(float), 9), S, -999.) * .44; IN = sd > 0; r_, i_ = cKDTree(S[IN]).query(S, k=60, workers=6); dn = S - S[IN][i_].mean(1); r_ = np.linalg.norm(dn, axis=1); down = np.clip((-dn[:, 2] / np.maximum(r_, 1e-6) - .25) / .4, 0, 1); side = np.clip((np.abs(S[:, 0]) - 56) / 8, 0, 1); side = np.maximum(side, np.clip((S[:, 1] - 20) / 20, 0, 1))
+ear = (np.abs(S[:, 0]) > 80) & (np.abs(S[:, 1] - 38) < 28) & (np.abs(S[:, 2] - 8) < 44); depth = np.minimum(sd, 40); soft = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+clip = side * np.where(IN, 1, down) * ~ear * (top < .5);hair = hair * (1 - clip) + clip * soft(-K['lower'], -K['lower'] * .35, depth); g_ = np.where(clip > .5, soft(-K['lower'], 14, depth), hair)
 full = hair * (1 - np.clip(bare * 1.6, 0, 1)); w = np.clip(full, 0, 1) ** .9 * np.where(top > .5, 1, K['fade']); n = int(K['scalp'] * w.sum() * ONE); lay = cKDTree(np.concatenate([q[0] for q in LN])).query(S + SN * 2, workers=6)[0] < K['radius'] * .85; w = np.where(lay, w * K['buried'], w)  # few under a twist, where they are seen only when it lifts
-c = np.repeat(np.arange(SKIN), np.floor(w * K['scalp'] * ONE + rng.random(SKIN)).astype(int)); n = len(c); g = full[c]
+c = np.repeat(np.arange(SKIN), np.floor(w * K['scalp'] * ONE + rng.random(SKIN)).astype(int)); n = len(c); g = g_[c]
 D = sc['D']; vx, vy = look(D[..., 0].astype(float), S[c]), look(D[..., 1].astype(float), S[c]); eps = 1.; e = flat(S[c]); nn0 = SN[c]; a_ = nz(np.cross(nn0, AX)); b_ = np.cross(nn0, a_); ga, gb = flat(S[c] + a_ * eps) - e, flat(S[c] + b_ * eps) - e; v = nz(a_ * (ga[:, :1] * vx[:, None] + ga[:, 1:] * vy[:, None]) + b_ * (gb[:, :1] * vx[:, None] + gb[:, 1:] * vy[:, None]) + 1e-6)
-l = np.where(top[c] > .5, U(2.5, 6, n), 1. + 2.6 * g ** 1.5 * U(.6, 1.4, n)); at = S[c] + np.cross(SN[c], rng.normal(0, .35, (n, 3))); x, nn = lie(at, v, l, .04 + l[:, None] * .22 * np.sin(t_ * 2.2) * U(.4, 1.3, (n, 1)), .42, 1.3); add(x, 3, -1, 0, 0, nn, .1, np.where(top[c] > .5, U(.11, .17, n), U(.07, .11, n)))
+l = np.where(top[c] > .5, U(1.6, 4, n), K['stubble'] + 1.9 * g ** 1.4 * U(.6, 1.4, n)); at = S[c] + np.cross(SN[c], rng.normal(0, .8, (n, 3))); x, nn = lie(at, v, l, .04 + l[:, None] * .22 * np.sin(t_ * 2.2) * U(.4, 1.3, (n, 1)), .26, 1.3); add(x, 3, -1, 0, 0, nn, .1, np.where(top[c] > .5, U(.11, .17, n), U(.08, .12, n)))
 out = dict(P=np.concatenate(P).astype('f4'), kind=np.concatenate(KI).astype('i1'), row=np.concatenate(ROW).astype('i2'), at0=np.concatenate(A0).astype('f4'), at1=np.concatenate(A1).astype('f4'), out=np.concatenate(O).astype('f4'), dark=np.concatenate(DK).astype('f4'), wide=np.concatenate(WD).astype('f4'))
 np.savez(OUT, **out, **{f'line{i}': q[0].astype('f4') for i, q in enumerate(LN)}); print('hairs', len(out['P']), 'by kind', np.bincount(out['kind']))

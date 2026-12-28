@@ -111,6 +111,7 @@ big = gaussian_filter(G, 3.5); grad = -np.stack(np.gradient(big), -1)
 
 # ---- each hair gets as many corners as its length needs
 rows = np.array([4, 0, 0, 5, 0, 9, 6])[kind] if TW else np.clip(np.round(L / np.where(kind == 3, 4., np.where(kind == 0, K['deep_step'], K['step']))).astype(int) + 2, 4, K['most_rows']); rank = np.zeros(n); order = rng.permutation(n); rank[order] = (np.arange(n) + .5) / n
+soft = kind >= 3 if not TW else np.isin(kind, (3, 6)); order = order[np.argsort(soft[order], kind='stable')]            # short and loose hairs last: hair_soft.gdshader draws them
 start = np.r_[0, np.cumsum(rows[order])]; who = np.repeat(order, rows[order]); along = np.concatenate([np.linspace(0, 1, r_) for r_ in rows[order]]); x = along * (M - 1); a = np.minimum(x.astype(int), M - 2); f = (x - a)[:, None]
 way = nz(np.gradient(P, axis=1)); X = P[who, a] * (1 - f) + P[who, a + 1] * f; W = nz(way[who, a] * (1 - f) + way[who, a + 1] * f); say('hairs', n, 'corners', len(X) * 2)
 Xs, Ws = P[:, S8].reshape(-1, 3), way[:, S8].reshape(-1, 3)
@@ -157,10 +158,11 @@ F = follow[who]
 if TW: F[:, 1] = z['at0'][who] * (1 - along) + z['at1'][who] * along; F[ROW[who] < 0, 0] = 0
 C = np.c_[tone[who], rng.random(n)[who], np.minimum(kind[who], 4) / 4, wide[who] / .5]; own_ = np.arange(len(X)); last = np.zeros(len(X), bool); last[start[1:] - 1] = True; s_ = own_[~last] * 2; I = np.stack([s_, s_ + 1, s_ + 2, s_ + 1, s_ + 3, s_ + 2], 1); of = who[~last]
 # a hair is left out once a pixel is this many mm (hair_strips.gdshader: least_pixels 0.5, share 1): longest seen first, so a shorter list is all that is needed from afar
-gone = wide / (.5 * np.maximum(rank - 1 / 24, 1e-3)); o = np.argsort(-gone[of], kind='stable'); I, seen = I[o], gone[of][o]; lists = {str(px): int((seen > px).sum() * 6) for px in (.3, .4, .5, .6, .8, 1.2, 2., 3.5, 6., 12.)}
-cast = I[(rank[of][o] < K['cast']) & (kind[of][o] != 3)]                                 # shadows come from fewer, wider hairs
+def shorter(I, of, gone): o = np.argsort(-gone[of], kind='stable'); return I[o], of[o], {str(px): int((gone[of] > px).sum() * 6) for px in (.3, .4, .5, .6, .8, 1.2, 2., 3.5, 6., 12.)}
+r_ = np.maximum(rank - 1 / 24, 1e-3); s_ = soft[of]; I2, of2, lists2 = shorter(I[s_], of[s_], wide / (.25 * r_)); I, of, lists = shorter(I[~s_], of[~s_], wide / (.5 * r_)); first = int(start[(~soft).sum()]) * 2; I2 = I2 - first
+cast = I[rank[of] < K['cast']]                                 # shadows come from fewer, wider hairs
 with open(OUT + '/hair.bin', 'wb') as f:
     for v in (two(X / 1000), two(O), np.c_[two(W), side], two(four), np.c_[two(half) * side, two(rank[who]), two(along), two(h)], two(C), two(F)): f.write(np.ascontiguousarray(v, '<f4').tobytes())
-    f.write(I.astype('<i4').tobytes()); f.write(cast.astype('<i4').tobytes())
+    f.write(I.astype('<i4').tobytes()); f.write(I2.astype('<i4').tobytes()); f.write(cast.astype('<i4').tobytes())
 kids = {k: up.get(j) for k, j in enumerate(J)}; json.dump(dict(names=names, parents=[J.index(v) if v in J else -1 for v in kids.values()], at=(joints / 1000).round(5).tolist()), open(OUT + '/bones.json', 'w'))
-json.dump(dict(points=len(X) * 2, triangles=len(I) * 2, cast=len(cast) * 2, hairs=n, lists=lists), open(OUT + '/hair.json', 'w')); say(OUT, 'triangles', len(I) * 2, 'cast', len(cast) * 2, lists)
+json.dump(dict(points=len(X) * 2, triangles=len(I) * 2, soft=len(I2) * 2, soft_from=first, cast=len(cast) * 2, hairs=n, lists=lists, soft_lists=lists2), open(OUT + '/hair.json', 'w')); say(OUT, 'triangles', len(I) * 2, 'soft', len(I2) * 2, 'cast', len(cast) * 2, lists)

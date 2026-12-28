@@ -105,9 +105,9 @@ Not in the game yet; built to replace the hair sheets, so that any style fits an
 - `tools/body_lab/hair/twists.py LINES.npz SCALP.npz HEAD_STAGE OUT.npz` grooms two-strand twists for it, along lines traced from the generated model: short coily hairs lying round two strands, loose frizz, hair combed from the parting to each root, and short hair for the scalp and the fade. Short coily hair must point every way: lying alike, neighbours light up together as grey smudges. Every hair keeps its place on its twist and follows that twist's own guide, so a twist swings as one cord.
 - `tools/body_lab/skin/bare_scalp.py HEAD_STAGE SCALP.npz SIZE OUT.png` takes painted hair off a skin sheet: the scalp gets the colour of the bare skin round it and the forehead's fine grain. A head that wears hair of single cards needs this, or the old paint shows between the hairs.
 - `tools/body_lab/hair/body/body.sh WORK OUT_DIR BODY.scn` then makes what the hair stays out of, from that person's own skin and shirt. Run it again for other clothes.
-- `hair_strips.gdshader` draws it; fewer and wider hairs are drawn from afar. How it moves: `docs/systems/wind.md`.
-- Measured for one head at 1080p on an RX 5700 XT in a 10 m/s wind: about 3.2 ms at 1 m, 0.95 at 2.5 m, 0.33 at 6 m (the sheets: 1.56, 0.73, 0.26). The twists: 4.5, 1.7, 0.4.
-- Open: the files are about 350 MB a person until they are packed; braids still need their own way of building; the short scalp hair between twists and in the fade looks grainy, worst on light skin.
+- `hair_strips.gdshader` draws it; fewer and wider hairs are drawn from afar. Short and loose hairs lie on open skin and are drawn by `hair_soft.gdshader`, see-through: each only as strong as it covers a pixel, or it would stand there as a black speck. With light scattering in the skin the engine keeps one depth a pixel after the solid things are drawn, so this shader also smooths its own edges and looks at the pixels beside it before it counts as hidden. A shaved fade is made as clippers make it: as many hairs, ever shorter. How it moves: `docs/systems/wind.md`.
+- Measured for one head at 1080p on an RX 5700 XT in a 10 m/s wind: about 3.2 ms at 1 m, 0.95 at 2.5 m, 0.33 at 6 m (the sheets: 1.56, 0.73, 0.26). The twists: about 5.6 and 2.1 at 1 and 2.5 m (measured on a busy PC; to be measured again).
+- Open: the files are about 350 MB a person until they are packed; braids still need their own way of building.
 
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.

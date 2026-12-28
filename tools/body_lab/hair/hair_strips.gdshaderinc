@@ -1,0 +1,207 @@
+// Head hair as thin cards, one a hair (strips.py), each a ribbon that turns to the eye. No picture of hair anywhere.
+// From afar hairs are left out and the rest drawn wider, as in groom.gdshader, so the hair stays as dense and no hair is thinner than can be drawn.
+// NORMAL: out of the hair as a whole. TANGENT: root to tip, w which side. CUSTOM0: how much hair lies towards any light, blocked =
+// 1 / (1 + exp(-(a + b.L))), L in the head's axes. CUSTOM1: x half its width, mm, and side, y its rank, z root to tip, w height over the skin, mm.
+// COLOR: tone, chance, kind / 4, width / 0.5 mm. The light on a hair: Karis 2016 after Marschner 2003, as in hair_sheets_v2.gdshaderinc.
+// CUSTOM2: the two guide hairs it follows, how much it goes with the second, its length in metres. A hair in a twist (third number 2) goes with one guide,
+// at the place on it that the second number says, and as one with all others there. The guides are swung by hair_guides.gdshader.
+// With SOFT, for short and loose hairs on open skin: a hair is drawn only as strong as it covers each pixel. Left out or
+// drawn whole, as those within the hair are, they would stand on the skin as black specks.
+#ifdef SOFT
+render_mode cull_disabled, skip_vertex_transform, blend_mix, depth_draw_never;
+#else
+render_mode cull_disabled, skip_vertex_transform;
+#endif
+
+uniform sampler2D guides : repeat_disable, filter_linear; // how far every place of every guide has gone
+uniform float guides_on = 0.0;
+uniform float parts = 0.12; // hairs of a lock go apart by this share of the way it is swung
+uniform float lit_free = 0.85; // locks blown out of the hair lose the shade they had in it
+
+#ifdef SOFT
+uniform float least_pixels = 0.25; // hairs fainter than this begin to be left out instead
+uniform float nearer = 0.05; // see POSITION below
+uniform sampler2D seen : hint_depth_texture, repeat_disable, filter_nearest;
+varying flat float v_pixels; // how many it is wide
+varying float v_beside; // pixels from its middle
+#else
+uniform float least_pixels = 0.6;
+#endif
+uniform float width = 1.0;
+uniform float share = 1.0; // of the hairs
+uniform vec3 tint : source_color = vec3(0.055, 0.055, 0.058);
+uniform vec3 other : source_color = vec3(0.075, 0.068, 0.066); // what some of the hairs lean to
+uniform float differs = 1.0; // light and dark hairs
+uniform float shine = 0.75;
+uniform float roughness = 0.38;
+uniform float glow = 0.3;
+uniform float bounce = 0.95;
+uniform float scatter = 0.22; // how far the hairs differ in where they catch the light: at 0 the shine is one neat stripe
+uniform float lone = 0.4; // a hair by itself: how much of the light handed from hair to hair it still gets
+uniform float room = 1.2;
+uniform float shadow_strength = 1.0;
+uniform float under_dark = 0.7; // the hair beneath the locks
+uniform float far_from = 1.0; // hairs this much thinner than can be drawn begin to share one shade and one shine, or they glitter
+uniform float far_to = 3.5;
+uniform float calm = 0.45;
+uniform float shadow_out = 0.02; // others' shadows are looked up this far outside the hair, whose own are baked
+
+varying vec3 v_way;
+varying vec3 v_out;
+varying vec3 v_colour;
+varying vec4 v_block;
+varying float v_across;
+varying flat float v_differs;
+varying flat float v_far;
+varying float v_open;
+varying flat float v_shift;
+
+float blocked(vec4 b, vec3 l) {
+	return 1.0 / (1.0 + exp(-clamp(b.x + dot(b.yzw, l), -12.0, 12.0)));
+}
+
+vec4 gone(float place, vec4 mine) {
+	vec2 size = vec2(textureSize(guides, 0));
+	float x = (place * (size.x - 1.0) + 0.5) / size.x;
+	return mix(textureLod(guides, vec2(x, (mine.x + 0.5) / size.y), 0.0), textureLod(guides, vec2(x, (mine.y + 0.5) / size.y), 0.0), mine.z);
+}
+
+void vertex() {
+	vec4 block = CUSTOM0;
+	float lost = 0.0;
+	vec3 at = VERTEX;
+	vec3 along = TANGENT;
+	vec3 outward = NORMAL;
+	if (guides_on > 0.5 && CUSTOM2.w > 0.004) {
+		vec4 mine = CUSTOM2;
+		float tip = CUSTOM1.z;
+		bool twist = mine.z > 1.5;
+		if (twist) {
+			tip = mine.y;
+			mine.yz = vec2(mine.x, 0.0);
+		}
+		float other_ = tip > 0.5 ? tip - 0.07 : tip + 0.07;
+		vec4 went = gone(tip, mine);
+		vec3 bent = (went.xyz - gone(other_, mine).xyz) / ((tip - other_) * mine.w);
+		at += went.xyz + (vec3(COLOR.g, fract(COLOR.g * 7.3), fract(COLOR.g * 13.7)) - 0.5) * length(went.xyz) * (twist ? 0.0 : parts) * tip;
+		along = normalize(along + bent);
+		outward = normalize(outward - along * dot(outward, along) * 0.6 + vec3(1e-5));
+		float free_ = smoothstep(0.3, 1.0, length(bent)) * smoothstep(0.3, 1.0, tip) * smoothstep(0.02, 0.05, length(went.xyz)) * lit_free;
+		block = mix(block, vec4(min(block.x, 0.3), block.yzw * 0.4), free_);
+		lost = went.w;
+	}
+	vec3 eye_at = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
+	vec3 way = normalize((MODELVIEW_MATRIX * vec4(along, 0.0)).xyz);
+	bool flat_view = PROJECTION_MATRIX[3][3] > 0.5;
+	vec3 to_eye = flat_view ? vec3(0.0, 0.0, 1.0) : normalize(-eye_at);
+	float pixel = 2000.0 * (flat_view ? 1.0 : -eye_at.z) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); // mm
+	float own = COLOR.a * 0.5 * width;
+	float wider = max(1.0, least_pixels * pixel / own);
+	float few = share / wider;
+	float stays = clamp((few - CUSTOM1.y) * 12.0 + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.5, lost));
+#ifdef SOFT
+	// The engine smooths no edges once it has blurred the light in the skin, so a hair is drawn half a pixel wider each side and fades there.
+	v_pixels = own * wider / pixel;
+	float drawn = (v_pixels + 1.0) / max(v_pixels, 1e-4);
+	v_beside = CUSTOM1.x * width * wider * drawn / pixel;
+	eye_at += normalize(cross(to_eye, way)) * CUSTOM1.x * 0.001 * width * wider * drawn * stays;
+	// It also keeps one depth for each pixel, the nearest: beside other hair these would leave a rim of bare skin. So the engine's own test only throws
+	// out what lies far behind, and fragment() looks at the pixels beside it too.
+	POSITION = PROJECTION_MATRIX * vec4(eye_at, 1.0);
+	vec4 near = PROJECTION_MATRIX * vec4(eye_at + to_eye * nearer, 1.0);
+	POSITION.z = near.z / near.w * POSITION.w;
+#else
+	eye_at += normalize(cross(to_eye, way)) * CUSTOM1.x * 0.001 * width * wider * stays;
+#endif
+	VERTEX = eye_at;
+	v_out = normalize((MODELVIEW_MATRIX * vec4(outward, 0.0)).xyz);
+	NORMAL = v_out;
+	v_way = way;
+	v_across = sign(CUSTOM1.x);
+	v_far = smoothstep(far_from, far_to, wider);
+	v_differs = (COLOR.r - 0.5) * 2.0;
+	v_shift = (COLOR.g - 0.5) * 0.6 + v_differs * 0.7;
+	v_block = block;
+	float open = 1.0 - (blocked(block, vec3(0.0, 0.9, 0.0)) + blocked(block, vec3(0.8, 0.3, 0.0)) + blocked(block, vec3(-0.8, 0.3, 0.0))
+			+ blocked(block, vec3(0.0, 0.3, 0.8)) + blocked(block, vec3(0.0, 0.3, -0.8))) / 5.0;
+	v_open = open;
+	vec3 c = mix(tint, other, smoothstep(0.35, 1.0, COLOR.g) * 0.8);
+	c *= COLOR.b < 0.1 ? under_dark : 1.0;
+	v_colour = clamp(c * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)) * mix(0.9, 1.1, CUSTOM1.z), 0.002, 0.95);
+}
+
+// With MSAA a pixel's middle may lie outside a ribbon this thin, and what is handed over is then guessed beyond its ends: keep it in range.
+vec3 colour_of(vec3 c) { return clamp(c, 0.002, 0.95); }
+
+#ifdef SOFT
+float deep(vec2 at, mat4 back) {
+	vec4 p = back * vec4(at * 2.0 - 1.0, textureLod(seen, at, 0.0).r, 1.0);
+	return -p.z / p.w;
+}
+#endif
+
+void fragment() {
+#ifdef SOFT
+	vec2 one = 1.0 / VIEWPORT_SIZE;
+	float far_ = max(max(deep(SCREEN_UV + vec2(one.x, 0.0), INV_PROJECTION_MATRIX), deep(SCREEN_UV - vec2(one.x, 0.0), INV_PROJECTION_MATRIX)),
+			max(deep(SCREEN_UV + vec2(0.0, one.y), INV_PROJECTION_MATRIX), deep(SCREEN_UV - vec2(0.0, one.y), INV_PROJECTION_MATRIX)));
+	if (-VERTEX.z > far_ + 0.0005) {
+		discard;
+	}
+#endif
+	vec3 t = normalize(v_way);
+	vec3 n = normalize(v_out - t * dot(v_out, t) * 0.7);
+	NORMAL = normalize(n + cross(t, n) * clamp(v_across, -1.0, 1.0) * 0.35);
+	ALBEDO = min(colour_of(v_colour) * room, vec3(0.9));
+#ifdef SOFT
+	ALPHA = clamp(min(v_beside + 0.5, v_pixels * 0.5) - max(v_beside - 0.5, -v_pixels * 0.5), 0.0, 1.0); // of the pixel, what it covers
+#endif
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	AO = mix(0.12, 1.0, clamp(v_open * 1.4, 0.0, 1.0));
+	AO_LIGHT_AFFECT = 0.0;
+	LIGHT_VERTEX = VERTEX + v_out * shadow_out;
+}
+
+float bell(float x, float w) {
+	return exp(-0.5 * x * x / (w * w)) / (w * 2.5066);
+}
+
+void light() {
+	vec3 t = normalize(v_way);
+	vec3 local = normalize((vec4(LIGHT, 0.0) * (VIEW_MATRIX * MODEL_MATRIX)).xyz); // the head may be turned, never stretched
+	float shadow = pow(1.0 - blocked(v_block, local), shadow_strength);
+	float differ = clamp(v_differs, -1.0, 1.0);
+	float tl = dot(t, LIGHT);
+	float tv = dot(t, VIEW);
+	float half_theta = cos(0.5 * abs(asin(clamp(tv, -1.0, 1.0)) - asin(clamp(tl, -1.0, 1.0))));
+	vec3 lp = LIGHT - tl * t;
+	vec3 vp = VIEW - tv * t;
+	float cos_phi = dot(lp, vp) / sqrt(dot(lp, lp) * dot(vp, vp) + 1e-4);
+	float cos_half = sqrt(clamp(0.5 + 0.5 * cos_phi, 0.0, 1.0));
+	float a = 0.035 + clamp(v_shift, -1.0, 1.0) * scatter * (1.0 - v_far * calm);
+	float b = roughness * roughness + 0.08 * v_far;
+	float across = tl + tv;
+	vec3 c = colour_of(v_colour);
+	float f = 0.0466 + 0.9534 * pow(1.0 - sqrt(clamp(0.5 + 0.5 * dot(VIEW, LIGHT), 0.0, 1.0)), 5.0);
+	vec3 lobes = vec3((bell(across + 2.0 * a, b * 0.5 + 0.04 * v_far) * 0.11 + bell(across + 0.07 + clamp(v_shift, -1.0, 1.0) * scatter, b * 0.5 + 0.2) * 0.045 * exp(differ * 2.2 * (1.0 - v_far))) * cos_half * f * shine);
+	float thin = 1.0 / (1.19 / half_theta + 0.36 * half_theta);
+	float h = cos_half * (1.0 + thin * (0.6 - 0.8 * cos_phi));
+	float ft = 1.0 - (0.0466 + 0.9534 * pow(1.0 - clamp(half_theta * sqrt(clamp(1.0 - h * h, 0.0, 1.0)), 0.0, 1.0), 5.0));
+	lobes += bell(across - a, b * 0.5) * exp(-3.65 * cos_phi - 3.98) * ft * ft * pow(c, vec3(0.5 * sqrt(max(1.0 - h * h * thin * thin, 0.0)) / half_theta)) * glow;
+	float fi = 1.0 - (0.0466 + 0.9534 * pow(1.0 - half_theta * 0.5, 5.0));
+	lobes += bell(across - 4.0 * a, b * 2.0) * exp(17.0 * cos_phi - 16.78) * fi * fi * (1.0 - fi) * pow(c, vec3(0.8 / half_theta)) * shine;
+	lobes *= smoothstep(0.05, 0.5, clamp(v_open, 0.0, 1.0));
+	vec3 fake = normalize(mix(normalize(VIEW - t * tv), NORMAL, 0.6));
+	float wrap = clamp((dot(fake, LIGHT) + 1.0) * 0.25, 0.0, 1.0);
+	float lum = dot(c, vec3(0.3, 0.59, 0.11));
+	float dark = pow(min(lum / 0.03, 1.0), 0.48);
+	vec3 many = dark * 1.3 * pow(lum, 0.64) * (wrap / PI) * pow(c / lum, vec3(mix(1.34, 0.95, shadow))) * bounce;
+	// light is handed on only where there are other hairs, and short hair on skin has few
+#ifdef SOFT
+	many *= lone * 0.5;
+#else
+	many *= mix(1.0, lone, smoothstep(0.45, 0.9, v_open));
+#endif
+	SPECULAR_LIGHT += (lobes + many) * shadow * LIGHT_COLOR * ATTENUATION;
+}
