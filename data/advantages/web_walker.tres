@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Advantage" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://systems/ability_system/status_behavior.gd" id="1_base"]
+[ext_resource type="Script" path="res://systems/ability_system/status_effect.gd" id="2_status"]
+[ext_resource type="Script" path="res://systems/ability_system/ignore_status_behavior.gd" id="3_ignore"]
+[ext_resource type="Resource" path="res://data/statuses/webbed.tres" id="4_webbed"]
+[ext_resource type="Script" path="res://systems/advantage_system/advantage.gd" id="5_advantage"]
+
+[sub_resource type="Resource" id="Resource_ignore"]
+script = ExtResource("3_ignore")
+statuses = Array[ExtResource("2_status")]([ExtResource("4_webbed")])
+
+[resource]
+script = ExtResource("5_advantage")
+id = &"web_walker"
+advantage_name = "Web Walker"
+description = "Webs neither hold nor slow you."
+max_level = 1
+behaviors = Array[ExtResource("1_base")]([SubResource("Resource_ignore")])

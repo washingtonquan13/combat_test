@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
+
+[ext_resource type="Shader" path="res://world/spider_cave/cave_wall.gdshader" id="1_qy5oy"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/packed_earth_albedo_height.res" id="2_bkh8q"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/packed_earth_normal_rough.res" id="3_pcu3x"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_albedo_height.res" id="4_uaa63"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_normal_rough.res" id="5_6711r"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/loose_stones_albedo_height.res" id="6_6itbh"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/loose_stones_normal_rough.res" id="7_ojkpe"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qy5oy")
+shader_parameter/rock_albedo = ExtResource("4_uaa63")
+shader_parameter/rock_normal = ExtResource("5_6711r")
+shader_parameter/earth_albedo = ExtResource("2_bkh8q")
+shader_parameter/earth_normal = ExtResource("3_pcu3x")
+shader_parameter/stones_albedo = ExtResource("6_6itbh")
+shader_parameter/stones_normal = ExtResource("7_ojkpe")
+shader_parameter/rock_tile = 0.25
+shader_parameter/earth_tile = 0.333333
+shader_parameter/stones_tile = 0.333333
+shader_parameter/rock_tint = Vector3(0.969, 1.254, 1.634)
+shader_parameter/earth_tint = Vector3(0.546, 0.686, 0.896)
+shader_parameter/stones_tint = Vector3(0.84, 0.945, 1.12)
+shader_parameter/relief = null
+shader_parameter/loose = false

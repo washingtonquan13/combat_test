@@ -13,20 +13,23 @@
 [ext_resource type="Script" path="res://systems/interaction_system/interactable_prop.gd" id="exit_prop"]
 [ext_resource type="Script" path="res://systems/interaction_system/exit_opening.gd" id="exit_open"]
 
+[ext_resource type="PackedScene" path="res://world/spider_cave/ground/cave_ground.tscn" id="ground"]
+[ext_resource type="PackedScene" path="res://world/spider_cave/webs.tscn" id="webs"]
+
 [sub_resource type="Environment" id="Environment_cave"]
 background_mode = 1
 background_color = Color(0.01, 0.012, 0.015, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.32, 0.36, 0.42, 1)
-ambient_light_energy = 1.0
+ambient_light_energy = 1.6
 tonemap_mode = 2
-tonemap_exposure = 1.1
+tonemap_exposure = 1.5
 ssao_enabled = true
 glow_enabled = true
 glow_intensity = 0.6
 glow_bloom = 0.05
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.012
+volumetric_fog_density = 0.016
 volumetric_fog_albedo = Color(0.8, 0.82, 0.85, 1)
 volumetric_fog_length = 48.0
 
@@ -40,15 +43,19 @@ script = ExtResource("1_area")
 
 [node name="CaveRock" parent="LevelGeometry" instance=ExtResource("2_rock")]
 
+[node name="CaveGround" parent="LevelGeometry" instance=ExtResource("ground")]
+
+[node name="Webs" parent="LevelGeometry" instance=ExtResource("webs")]
+
 [node name="Lights" type="Node3D" parent="."]
 
 [node name="Skylight" type="SpotLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 6.6, 14.6, -13.6)
-light_color = Color(1, 0.94, 0.82, 1)
+transform = Transform3D(0.99552, -0.0104521, 0.0939671, -0.0945466, -0.110054, 0.989419, 0, -0.993871, -0.11055, -1.6, 14.9, -10.6)
+light_color = Color(1, 0.97, 0.9, 1)
 light_energy = 9.0
 light_volumetric_fog_energy = 1.0
 shadow_enabled = true
-spot_range = 22.0
+spot_range = 28.0
 spot_attenuation = 0.4
 spot_angle = 24.0
 spot_angle_attenuation = 0.6
@@ -62,36 +69,36 @@ shadow_enabled = true
 omni_range = 13.0
 omni_attenuation = 1.6
 
-[node name="FungusLedge" type="OmniLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.5, 4.4, -6)
+[node name="FungusShelf" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.2, -1, -7.5)
 light_color = Color(0.35, 1, 0.75, 1)
 light_energy = 1.6
 omni_range = 6.5
 omni_attenuation = 1.4
 
-[node name="FungusLobe" type="OmniLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 0.6, -22)
+[node name="FungusFloor" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, -5.2, -15.5)
 light_color = Color(0.35, 1, 0.75, 1)
 light_energy = 1.8
 omni_range = 7.0
 omni_attenuation = 1.4
 
-[node name="FungusGallery" type="OmniLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 3.2, 14)
+[node name="FungusGrotto" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, -5, 5.5)
 light_color = Color(0.35, 1, 0.75, 1)
 light_energy = 1.5
 omni_range = 5.5
 omni_attenuation = 1.4
 
-[node name="FungusSqueeze" type="OmniLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0.8, 7)
+[node name="FungusPassage" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.8, -1.4, 12.6)
 light_color = Color(0.35, 1, 0.75, 1)
 light_energy = 1.5
 omni_range = 5.5
 omni_attenuation = 1.4
 
-[node name="FungusChamber" type="OmniLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.6, -15)
+[node name="FungusNest" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.8, -28.5)
 light_color = Color(0.35, 1, 0.75, 1)
 light_energy = 1.6
 omni_range = 6.0
@@ -121,7 +128,7 @@ arrival_point = NodePath("../ArrivalPoint")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -3)
 
 [node name="SpiderA" parent="." instance=ExtResource("8_unit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.864, 9.381, -2.866)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.112803, 8.80365, -7.133538)
 definition = ExtResource("9_spider")
 persistent_id = &"spider_cave_spidera"
 hover_color = Color(1, 0, 0, 0.501961)
@@ -131,7 +138,7 @@ selected_color = Color(1, 0, 0, 0.627451)
 script = ExtResource("10_drop")
 
 [node name="SpiderB" parent="." instance=ExtResource("8_unit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.124, 10.341, -5.622)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.398922, 5.163322, -12.91159)
 definition = ExtResource("9_spider")
 persistent_id = &"spider_cave_spiderb"
 hover_color = Color(1, 0, 0, 0.501961)
@@ -141,7 +148,7 @@ selected_color = Color(1, 0, 0, 0.627451)
 script = ExtResource("10_drop")
 
 [node name="SpiderC" parent="." instance=ExtResource("8_unit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.418, 9.756, -11.854)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.367892, 7.585784, -5.619437)
 definition = ExtResource("9_spider")
 persistent_id = &"spider_cave_spiderc"
 hover_color = Color(1, 0, 0, 0.501961)
@@ -151,7 +158,7 @@ selected_color = Color(1, 0, 0, 0.627451)
 script = ExtResource("10_drop")
 
 [node name="SpiderD" parent="." instance=ExtResource("8_unit")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.884, 9.172, -8.431)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.107424, 4.163272, -24.86621)
 definition = ExtResource("9_spider")
 persistent_id = &"spider_cave_spiderd"
 hover_color = Color(1, 0, 0, 0.501961)

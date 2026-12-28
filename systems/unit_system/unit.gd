@@ -1689,10 +1689,15 @@ func status_countered_by(effect: StatusEffect) -> StatusEffect:
 ## put on — Downed, Flying, a summon's timer — which always land.
 ## Returns whether it landed.
 func inflict_status(effect: StatusEffect, source: Unit) -> bool:
-	if _combat.resists(effect, source):
+	if ignores_status(effect) or _combat.resists(effect, source):
 		return false
 	apply_status(effect, source)
 	return true
+
+
+## Whether effect never takes on this unit (StatusBehavior.ignores_status).
+func ignores_status(effect: StatusEffect) -> bool:
+	return _status_manager.ignores(effect)
 
 
 ## A surface's status just landed on this unit as they got into it

@@ -152,6 +152,12 @@ func soften_fall(_unit: Unit, damage: int) -> int:
 	return damage
 
 
+## Whether effect never takes on this unit, no roll made. Asked of anything
+## an ability or a surface inflicts; see Unit.inflict_status.
+func ignores_status(_effect: StatusEffect) -> bool:
+	return false
+
+
 ## Added to the HT roll a unit makes each turn while Downed, the roll that
 ## decides whether it dies. Summed across active statuses.
 func survival_roll_bonus() -> int:

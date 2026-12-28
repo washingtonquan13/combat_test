@@ -50,6 +50,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Music & audio | [music.md](music.md) | 5 | 1 |
 | | Emberlight (bounced light everywhere; reflections on High) | [emberlight.md](emberlight.md) | 8 (12-26) | — |
 | | Shelter kit (modular rooms) | [shelter_kit.md](shelter_kit.md) | 3 (12-27) | — |
+| | Spider cave (area, generator) | [spider_cave.md](spider_cave.md) | 3 (12-27) | — |
 | | Settings (key rebinding, volume, display) | [settings.md](settings.md) | 2 (12-04) | — |
 
 ## Dependency map

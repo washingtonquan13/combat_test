@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Terrain3DMaterial" path="res://world/spider_cave/ground/cave_t3d_material.tres" id="1_mat"]
+[ext_resource type="Terrain3DAssets" path="res://world/spider_cave/ground/cave_t3d_assets.tres" id="2_assets"]
+[ext_resource type="Script" path="res://world/spider_cave/ground/cave_ground.gd" id="3_ground"]
+
+[node name="CaveGround" type="Terrain3D"]
+data_directory = "res://world/spider_cave/ground"
+material = ExtResource("1_mat")
+assets = ExtResource("2_assets")
+collision_mode = 0
+tessellation_level = 4
+displacement_scale = 1.0
+free_editor_textures = false
+vertex_spacing = 0.25
+script = ExtResource("3_ground")
+
+[node name="GroundBody" type="StaticBody3D" parent="."]

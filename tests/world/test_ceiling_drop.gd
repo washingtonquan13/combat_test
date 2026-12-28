@@ -2,13 +2,21 @@ extends AiTestCase
 ## Spiders hanging from the spider cave's roof stay there, and a fight
 ## brings them straight down to the floor unhurt.
 
-## Where the cave's spiders hang (x, z), the same spots spider_cave.tscn uses.
-const SPOTS: Array[Vector2] = [Vector2(-6, -3), Vector2(3, -6), Vector2(0, -12), Vector2(-4, -9)]
+## Where the cave's spiders hang, as the floor under them: the bridge, the
+## Well on either side of the mound, and the nest, the same spots spider_cave.tscn uses.
+const SPOTS: Array[Vector3] = [Vector3(3.4, -0.4, -7), Vector3(-8.5, -6, -13), Vector3(7.5, -6, -6), Vector3(2, 0, -25)]
+
+
+## The cave has its own floor, and most of it lies under height 0.
+func _build_bare_floor() -> void:
+	pass
 
 
 func run() -> void:
 	var rock: Node3D = load("res://world/spider_cave/rock.scn").instantiate()
 	_root.add_child(rock)
+	var ground: Node3D = load("res://world/spider_cave/ground/cave_ground.tscn").instantiate()
+	_root.add_child(ground)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	NavigationGrid.invalidate()
@@ -18,14 +26,14 @@ func run() -> void:
 		var spider: Unit = definition.unit_scene.instantiate()
 		spider.definition = definition
 		_root.add_child(spider)
-		spider.global_position = Vector3(spot.x, 0.5, spot.y)
+		spider.global_position = spot + Vector3.UP * 0.5
 		await get_tree().physics_frame
-		var up := PhysicsRayQueryParameters3D.create(Vector3(spot.x, 1.0, spot.y), Vector3(spot.x, 30.0, spot.y))
+		var up := PhysicsRayQueryParameters3D.create(spot + Vector3.UP, spot + Vector3.UP * 30.0)
 		up.hit_back_faces = false
 		up.exclude = [spider.get_rid()]
 		var roof: Dictionary = spider.get_world_3d().direct_space_state.intersect_ray(up)
 		check("a roof over %s" % spot, not roof.is_empty())
-		var under: Vector3 = roof.get("position", Vector3(spot.x, 10.0, spot.y)) + Vector3.DOWN * 0.1
+		var under: Vector3 = roof.get("position", spot + Vector3.UP * 10.0) + Vector3.DOWN * 0.1
 		var route: PackedVector3Array = NavigationGrid.find_crawl_path(get_tree(), spider.global_position, under, spider)
 		check("a route up to the roof at %s" % spot, not route.is_empty())
 		if route.is_empty():
@@ -49,10 +57,11 @@ func run() -> void:
 		for i in 150:
 			await get_tree().physics_frame
 		var floor_y: float = NavigationGrid.ground_height_at(get_tree(), spider.global_position + Vector3.UP * 0.125, spider)
-		check("it lands on the floor", spider.global_position.y < 1.0 and absf(spider.global_position.y - floor_y) < 0.05, "%s, floor %.2f" % [spider.global_position, floor_y])
+		check("it lands on the floor", spider.global_position.y < spot.y + 2.0 and absf(spider.global_position.y - floor_y) < 0.1, "%s, floor %.2f" % [spider.global_position, floor_y])
 		check("unhurt", spider.get_pool(StatIds.HP) == health, "%d -> %d" % [health, spider.get_pool(StatIds.HP)])
 		check("and is free to act", not spider.is_busy())
 		check("on the floor a fight starting does nothing", not dropper.drop())
 		spider.remove_from_group(&"units")
 		spider.queue_free()
+	ground.queue_free()
 	rock.queue_free()

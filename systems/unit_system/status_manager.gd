@@ -428,6 +428,15 @@ func throw_distance_multiplier() -> float:
 	return total
 
 
+## See StatusBehavior.ignores_status.
+func ignores(effect: StatusEffect) -> bool:
+	for a in active:
+		for behavior in a.effect.behaviors:
+			if behavior.ignores_status(effect):
+				return true
+	return false
+
+
 ## See StatusBehavior.ignored_fall_distance.
 func ignored_fall_distance() -> float:
 	var total: float = 0.0

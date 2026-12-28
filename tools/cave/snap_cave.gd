@@ -9,19 +9,21 @@ extends SceneTree
 # Needs a window: headless Godot draws nothing.
 
 const ROCK := "res://world/spider_cave/rock.scn"
+const GROUND := "res://world/spider_cave/ground/cave_ground.tscn"
 # name, camera, target.
 const VIEWS := [
-	["chamber", Vector3(4.0, 2.2, 3.0), Vector3(-2.0, 2.5, -14.0)],
-	["ledge", Vector3(-5.0, 3.0, -11.0), Vector3(-14.0, 3.6, -4.0)],
-	["tunnel", Vector3(0.0, 2.0, 23.0), Vector3(0.0, 1.5, 8.0)],
-	["wall", Vector3(5.0, 1.8, -7.0), Vector3(15.0, 3.5, -10.0)],
-	["roof", Vector3(-1.0, 1.5, -4.0), Vector3(4.0, 10.0, -12.0)],
-	["squeeze", Vector3(13.0, 1.4, 11.0), Vector3(13.5, 1.2, 2.0)],
+	["balcony", Vector3(-2.0, 2.2, 7.0), Vector3(1.0, -3.0, -12.0)],
+	["shelf", Vector3(-12.8, -0.9, -5.0), Vector3(-3.0, -4.0, -16.0)],
+	["tunnel", Vector3(-0.5, 1.7, 21.0), Vector3(0.0, 1.6, 30.0)],
+	["floor", Vector3(0.0, -4.6, -15.0), Vector3(2.0, -2.5, 3.0)],
+	["grotto", Vector3(-1.0, -4.4, 4.0), Vector3(8.0, -4.6, 3.0)],
+	["passage", Vector3(9.8, -0.9, 13.5), Vector3(9.9, -3.0, 6.0)],
+	["nest", Vector3(1.0, 1.8, -29.0), Vector3(3.0, -1.0, 0.0)],
 ]
-# The area scene's lights: position, colour, energy, range, attenuation.
+# The area scene's fungus lights.
 const FUNGUS := [
-	Vector3(-14.5, 4.4, -6.0), Vector3(11.0, 0.6, -22.0), Vector3(-11.0, 3.2, 14.0),
-	Vector3(13.5, 0.8, 7.0), Vector3(-4.0, 0.6, -15.0),
+	Vector3(-14.2, -1.0, -7.5), Vector3(8.0, -5.2, -15.5), Vector3(4.5, -5.0, 5.5),
+	Vector3(9.8, -1.4, 12.6), Vector3(5.5, 0.8, -28.5),
 ]
 
 
@@ -43,21 +45,22 @@ func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	world.add_child((load(ROCK) as PackedScene).instantiate())
+	world.add_child((load(GROUND) as PackedScene).instantiate())
 
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.01, 0.012, 0.015)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.32, 0.36, 0.42)
-	e.ambient_light_energy = 1.0
+	e.ambient_light_energy = 1.6
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.1
+	e.tonemap_exposure = 1.5
 	e.ssao_enabled = true
 	e.glow_enabled = true
 	e.glow_intensity = 0.6
 	e.glow_bloom = 0.05
 	e.volumetric_fog_enabled = true
-	e.volumetric_fog_density = 0.012
+	e.volumetric_fog_density = 0.016
 	e.volumetric_fog_albedo = Color(0.8, 0.82, 0.85)
 	e.volumetric_fog_length = 48.0
 	var env := WorldEnvironment.new()
@@ -65,11 +68,11 @@ func _run() -> void:
 	world.add_child(env)
 
 	var sky := SpotLight3D.new()
-	sky.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(6.6, 14.6, -13.6))
-	sky.light_color = Color(1, 0.94, 0.82)
+	sky.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3(-1.6, 14.9, -10.6))
+	sky.light_color = Color(1, 0.97, 0.9)
 	sky.light_energy = 9.0
 	sky.shadow_enabled = true
-	sky.spot_range = 22.0
+	sky.spot_range = 28.0
 	sky.spot_attenuation = 0.4
 	sky.spot_angle = 24.0
 	sky.spot_angle_attenuation = 0.6

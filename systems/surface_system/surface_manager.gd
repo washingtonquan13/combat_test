@@ -1574,6 +1574,17 @@ func _sees_through(viewer: Node, surface: Surface) -> bool:
 	return surface.dark_vision_sees_through and viewer is Unit and viewer.dark_vision
 
 
+## Whether surface gives mover nothing it can take (a spider on a web), so
+## it doesn't hold it back either.
+func _treads_freely(mover: Node, surface: Surface) -> bool:
+	if not mover is Unit or surface.status_effects.is_empty():
+		return false
+	for effect in surface.status_effects:
+		if effect == null or not mover.ignores_status(effect):
+			return false
+	return true
+
+
 ## The terrain-cost sampler for a route planned by mover — RoutePlanner.
 ## plan's cost_sampler, reading only the surfaces in mover's own world, each
 ## point's in its own space (down a pit it climbs into, or not).
@@ -1589,7 +1600,7 @@ func movement_cost_multiplier_at(point: Vector3, context: WorldContext, seen_by:
 	var multiplier: float = 1.0
 	var space: int = _space_at(point, seen_by)
 	var cell: SurfaceCell = _grid_for(context, space).cell_under(point)
-	if cell:
+	if cell and not _treads_freely(seen_by, cell.surface):
 		multiplier = cell.surface.movement_cost_multiplier
 	var clouds: CloudGrid = _clouds_for(context, space)
 	var cube: CloudCell = clouds.cell_at(point)
@@ -2097,7 +2108,7 @@ func _statuses(surfaces: Array[Surface], unit: Unit) -> Array[StatusEffect]:
 		if _sees_through(unit, surface):
 			continue
 		for effect in surface.status_effects:
-			if effect == null or found.has(effect):
+			if effect == null or found.has(effect) or unit.ignores_status(effect):
 				continue
 			var weaker: int = -1
 			var outranked: bool = false

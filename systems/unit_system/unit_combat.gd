@@ -638,6 +638,8 @@ func resists(status: StatusEffect, source: Unit) -> bool:
 ## The chance status lands on this unit from source, 0..1 — the same
 ## odds resists() rolls, for the readout.
 func status_land_chance(status: StatusEffect, source: Unit) -> float:
+	if _owner.ignores_status(status):
+		return 0.0
 	if not _rolls_to_resist(status, source):
 		return 1.0
 	return 1.0 - SuccessRoll.chances(resistance_target(status)).success

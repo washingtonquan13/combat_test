@@ -57,8 +57,8 @@ const LOG_B := Vector2(-10.6, -30.6)
 const KNOLLS := [[Vector2(-4.0, -31.0), Vector2(-1, 0)], [Vector2(6.0, -30.0), Vector2(1, 0)]]
 const SHELF := Vector2(-6.0, -36.5)
 const SPIRE := Vector2(-24.0, -62.0)
-## The spider cave's entrance: a rock outcrop (tools/cave/cave_volume.py
-## --mouth, which holds the same numbers) with a tunnel into the south cliff.
+## The spider cave's entrance in the south cliff, once a rock outcrop with a
+## tunnel (now a CliffMouth, see docs/systems/pits.md).
 ## The ground is cut to just under the tunnel's floor where the outcrop
 ## stands, and raised to it in front, so the cliff doesn't fill the tunnel.
 const CAVE_MOUTH := Vector2(-14.0, -79.0)

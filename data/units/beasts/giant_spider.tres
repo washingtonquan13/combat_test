@@ -13,6 +13,7 @@
 
 [ext_resource type="Script" path="res://systems/advantage_system/advantage.gd" id="adv_script"]
 [ext_resource type="Resource" path="res://data/advantages/clinging.tres" id="adv_clinging"]
+[ext_resource type="Resource" path="res://data/advantages/web_walker.tres" id="adv_web"]
 
 [resource]
 script = ExtResource("1_def")
@@ -26,4 +27,4 @@ unit_scene = ExtResource("2_scene")
 model_scene = ExtResource("8_model")
 abilities = Array[ExtResource("4_ability")]([ExtResource("5_attack"), ExtResource("10_jump")])
 natural_attacks = Array[ExtResource("6_row")]([ExtResource("7_fangs")])
-advantages = Dictionary[ExtResource("adv_script"), int]({ExtResource("adv_clinging"): 1})
+advantages = Dictionary[ExtResource("adv_script"), int]({ExtResource("adv_clinging"): 1, ExtResource("adv_web"): 1})
