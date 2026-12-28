@@ -46,7 +46,10 @@ var _body: CharacterModel = null
 ## The beard on the one standing there, and the one asked for.
 var _beard: BeardStyle = null
 var _wanted_beard: BeardStyle = null
-## Loaded files of beards seen during a visit.
+## The hairstyle on them, and the one asked for; null is their own.
+var _hair: HairStyle = null
+var _wanted_hair: HairStyle = null
+## Loaded files of beards and hair seen during a visit.
 var _seen_hair: Dictionary[String, Resource] = {}
 var _seen: Dictionary[String, PackedScene] = {}
 var _head: Vector3 = Vector3(0.0, 1.6, 0.0)
@@ -64,7 +67,17 @@ func show_person(preset: CharacterPreset) -> void:
 ## The beard or stubble whoever stands there wears; null is none.
 func show_beard(style: BeardStyle) -> void:
 	_wanted_beard = style
-	for file in _files_of(style):
+	_ask_for(_files_of(style))
+
+
+## The hairstyle whoever stands there wears; null is their own.
+func show_hair(style: HairStyle) -> void:
+	_wanted_hair = style
+	_ask_for(_files_of_hair(style))
+
+
+func _ask_for(files: Array) -> void:
+	for file: String in files:
 		if not _seen_hair.has(file):
 			ResourceLoader.load_threaded_request(file)
 
@@ -83,6 +96,8 @@ func clear() -> void:
 	_body = null
 	_beard = null
 	_wanted_beard = null
+	_hair = null
+	_wanted_hair = null
 	_seen.clear()
 	_seen_hair.clear()
 	for child in _mount.get_children():
@@ -99,6 +114,8 @@ func _process(delta: float) -> void:
 		_take_up_the_next()
 	if _body and _beard != _wanted_beard:
 		_grow_the_next()
+	if _body and _hair != _wanted_hair:
+		_cut_the_next()
 	# Most of the way in move_seconds, slowing down, whatever the frame rate.
 	var step: float = 1.0 - exp(-delta * 4.0 / move_seconds)
 	_close = lerpf(_close, _wanted_close, step)
@@ -112,16 +129,41 @@ func _files_of(style: BeardStyle) -> Array:
 	return [style.stubble, style.hairs].filter(func(file: String) -> bool: return file != "")
 
 
-## A beard is tens of megabytes too, and comes the same way.
-func _grow_the_next() -> void:
-	for file: String in _files_of(_wanted_beard):
+func _files_of_hair(style: HairStyle) -> Array:
+	return [] if style == null or style.is_shaved() or not ResourceLoader.exists(style.cut_path()) else [style.cut_path()]
+
+
+## Whether all of them are there; takes up those that have come.
+func _have_come(files: Array) -> bool:
+	for file: String in files:
 		if _seen_hair.has(file):
 			continue
 		if ResourceLoader.load_threaded_get_status(file) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
+			return false
 		_seen_hair[file] = ResourceLoader.load_threaded_get(file)
+	return true
+
+
+## A beard is tens of megabytes too, and comes the same way.
+func _grow_the_next() -> void:
+	if not _have_come(_files_of(_wanted_beard)):
+		return
 	_beard = _wanted_beard
 	CharacterPreset.give_beard(_body, _beard)
+	Unit.wear_render_layer(_body)
+
+
+func _cut_the_next() -> void:
+	var style: HairStyle = _wanted_hair if _wanted_hair else _shown.hair
+	if style == null:
+		# What is baked with a body does not grow back, so the body comes anew.
+		_coming = _shown
+		return
+	_ask_for(_files_of_hair(style))
+	if not _have_come(_files_of_hair(style)):
+		return
+	_hair = _wanted_hair
+	CharacterPreset.give_hair(_body, style)
 	Unit.wear_render_layer(_body)
 
 
@@ -141,11 +183,16 @@ func _take_up_the_next() -> void:
 				push_warning("Character creation: could not load '%s'." % path)
 				_coming = null
 				return
-	var body: CharacterModel = _coming.make_body()
+	var hair: Array = _files_of_hair(_wanted_hair if _wanted_hair else _coming.hair)
+	_ask_for(hair)
+	if not _have_come(hair):
+		return
+	var body: CharacterModel = _coming.make_body("", null, _wanted_hair)
 	_shown = _coming
 	_coming = null
 	_body = body
 	_beard = null
+	_hair = _wanted_hair
 	if body == null:
 		return
 	for old in _mount.get_children():

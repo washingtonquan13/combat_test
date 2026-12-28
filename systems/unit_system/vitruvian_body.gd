@@ -16,8 +16,13 @@ const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const SoftBody := preload("res://systems/unit_system/soft_body.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const Beard := preload("res://systems/unit_system/beard.gd")
+const Hair := preload("res://systems/unit_system/hair.gd")
 ## Where a beard sits on each person, by their folder's name (beard_face.gd). Who has none cannot wear one.
 const BEARD_FACE := "res://assets/characters/beards/face_%s.res"
+## A head as hair needs to know it. Who has none keeps the hair baked with the body.
+const HAIR_HEAD := "res://assets/characters/hair/heads/%s.res"
+## The parts of the hair baked with a body.
+const BAKED_HAIR: Array[StringName] = [&"Scalp", &"FarScalp", &"BabyHair"]
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
@@ -45,6 +50,10 @@ var _items := {}
 ## People somebody was already warned about.
 static var _told := {}
 var _beard: Node3D
+var _beard_style: BeardStyle
+var _hair: Node3D
+var _hair_wind: Node
+var _bald := false
 var _helpers: Array[Dictionary] = []
 var _fixes: Array[Dictionary] = []
 var _soft := SoftBody.new()
@@ -71,6 +80,7 @@ func _ready() -> void:
 		wind.catches = hair_catches
 		wind.groomed = hair_swing.get_meta(&"groomed", false)
 		add_child(wind)
+		_hair_wind = wind
 	for slot: String in slots:
 		worn |= int(slots[slot])
 	get_skeleton().child_entered_tree.connect(_stay_last)
@@ -100,7 +110,11 @@ func wear(slot: StringName, on: bool) -> void:
 
 
 func can_grow_beard() -> bool:
-	return ResourceLoader.exists(BEARD_FACE % person.resource_path.get_base_dir().get_file())
+	return ResourceLoader.exists(BEARD_FACE % _who())
+
+
+func _who() -> String:
+	return person.resource_path.get_base_dir().get_file()
 
 
 ## Gives this body a beard or stubble in place of what it had; null shaves it. Best done before the body enters the
@@ -113,7 +127,60 @@ func grow_beard(style: BeardStyle) -> void:
 	if style and not (style.is_available() and can_grow_beard()):
 		push_warning("%s cannot grow '%s'." % [person.resource_path, style.resource_path])
 		style = null
-	var face: Resource = load(BEARD_FACE % person.resource_path.get_base_dir().get_file()) if style else null
+	_beard_style = style
+	var on := _dress_skin()
+	if style and style.hairs and on:
+		_beard = Beard.new()
+		_beard.setup(load(style.hairs), load(BEARD_FACE % _who()), on)
+		get_parent().get_node(^"HeadMount/Head").add_child(_beard)
+
+
+func can_wear_hair(style: HairStyle) -> bool:
+	return ResourceLoader.exists(HAIR_HEAD % _who()) and style.fits(_who())
+
+
+## Puts a hairstyle on in place of the hair this body has, the one baked with it included, which does not come back.
+func wear_hair(style: HairStyle) -> void:
+	if not can_wear_hair(style):
+		push_warning("%s cannot wear '%s'." % [person.resource_path, style.resource_path])
+		return
+	var mount := get_parent().get_node(^"HeadMount/Head")
+	if not _bald:
+		_shave_baked(mount)
+	if _hair:
+		_hair.shave()
+		_hair = null
+	_dress_skin()
+	if not style.is_shaved():
+		_hair = Hair.new()
+		mount.add_child(_hair)
+		_hair.setup(load(style.cut_path()), load(style.fit_path(_who())), load(HAIR_HEAD % _who()), get_parent()) # get_skeleton() has none before the body is in the world
+
+
+func _shave_baked(mount: Node) -> void:
+	_bald = true
+	if hair_swing:
+		hair_swing.active = false
+	hair_swing = null
+	if _hair_wind:
+		_hair_wind.free()
+	var parts: Array[Node] = []
+	for child in get_parent().get_children():
+		if child.name in BAKED_HAIR or String(child.name).begins_with("HairOff"):
+			parts.append(child)
+	parts.append(mount.get_node_or_null(^"Hair")) # last, as the others still place its capsules
+	for part: Node in parts:
+		if part:
+			part.get_parent().remove_child(part)
+			part.queue_free()
+
+
+## The face's skin with stubble, and without painted hair, as it is now worn. Returns the face.
+func _dress_skin() -> MeshInstance3D:
+	var style := _beard_style
+	var face: Resource = load(BEARD_FACE % _who()) if style else null
+	var bare_skin: Texture2D = load(HAIR_HEAD % _who()).bare_skin if _bald else null
+	var found: MeshInstance3D
 	for child in get_parent().get_children():
 		var part := child as MeshInstance3D
 		if not part or part.find_blend_shape_by_name("jawOpen") < 0:
@@ -124,8 +191,11 @@ func grow_beard(style: BeardStyle) -> void:
 				continue
 			# Everybody with this face shares the skin, so a bearded one has a copy.
 			var skin: ShaderMaterial = null
-			if style:
+			if style or bare_skin:
 				skin = bare.duplicate()
+			if bare_skin:
+				skin.set_shader_parameter(&"texture_albedo", bare_skin)
+			if style:
 				skin.set_shader_parameter(&"texture_stubble", load(style.stubble))
 				skin.set_shader_parameter(&"stubble_amount", 1.0)
 				skin.set_shader_parameter(&"stubble_bed", style.bed)
@@ -133,11 +203,9 @@ func grow_beard(style: BeardStyle) -> void:
 				skin.set_shader_parameter(&"stubble_other", face.stubble_other)
 				skin.set_shader_parameter(&"stubble_shade", face.stubble_shade)
 			part.set_surface_override_material(i, skin)
-			if style and style.hairs and not _beard:
-				_beard = Beard.new()
-				_beard.setup(load(style.hairs), face, part)
-	if _beard:
-		get_parent().get_node(^"HeadMount/Head").add_child(_beard)
+			if not found:
+				found = part
+	return found
 
 
 ## Puts `items` on in place of whatever items were on before, and returns the nodes that are new. An item takes its slot from

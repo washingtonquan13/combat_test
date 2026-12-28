@@ -66,15 +66,84 @@ vec4 gone(float place, vec4 mine) {
 	return mix(textureLod(guides, vec2(x, (mine.x + 0.5) / size.y), 0.0), textureLod(guides, vec2(x, (mine.y + 0.5) / size.y), 0.0), mine.z);
 }
 
+#ifdef PACKED
+// Every hair and every place along it once, in a picture (pack.py says what is where); the mesh has nothing but the order of its corners.
+uniform sampler2D cards : repeat_disable, filter_nearest;
+uniform vec3 low;
+uniform vec3 high;
+uniform int rows = 9;
+uniform int hairs_at = 0;
+uniform int points_at = 0;
+uniform sampler3D fit : repeat_disable, filter_linear; // millimetres from the head it was groomed on to this one (fit.py)
+uniform vec3 fit_low;
+uniform vec3 fit_high;
+uniform float fit_on = 0.0;
+const float side_first = -1.0;
+
+ivec4 texel(int at) {
+	int wide = textureSize(cards, 0).x;
+	return ivec4(texelFetch(cards, ivec2(at % wide, at / wide), 0) * 255.0 + 0.5);
+}
+
+vec3 unfold(ivec2 packed) {
+	vec2 p = vec2(packed) / 127.5 - 1.0;
+	vec3 v = vec3(p, 1.0 - abs(p.x) - abs(p.y));
+	float under = max(-v.z, 0.0);
+	v.xy -= vec2(v.x >= 0.0 ? under : -under, v.y >= 0.0 ? under : -under);
+	return normalize(v);
+}
+#endif
+
 void vertex() {
-	vec4 block = CUSTOM0;
+	vec3 place;
+	vec3 out_;
+	vec3 way_;
+	vec4 c0;
+	vec4 c1;
+	vec4 c2;
+	vec4 hue;
+#ifdef PACKED
+	int hair = VERTEX_ID / 2 / rows;
+	int row = VERTEX_ID / 2 - hair * rows;
+	ivec4 a = texel(points_at + (hair * rows + row) * 4);
+	ivec4 b = texel(points_at + (hair * rows + row) * 4 + 1);
+	c0 = (vec4(texel(points_at + (hair * rows + row) * 4 + 2)) / 255.0 - 0.5) * 12.8;
+	ivec4 d = texel(points_at + (hair * rows + row) * 4 + 3);
+	hue = vec4(texel(hairs_at + hair * 4)) / 255.0;
+	ivec4 e = texel(hairs_at + hair * 4 + 1);
+	ivec4 f = texel(hairs_at + hair * 4 + 2);
+	vec4 g = vec4(texel(hairs_at + hair * 4 + 3)) / 255.0;
+	place = mix(low, high, vec3(ivec3(a.x, a.z, b.x) * 256 + ivec3(a.y, a.w, b.y)) / 65535.0);
+	if (fit_on > 0.5) {
+		vec3 cells = vec3(textureSize(fit, 0));
+		place += textureLod(fit, ((place - fit_low) / (fit_high - fit_low) * (cells - 1.0) + 0.5) / cells, 0.0).xyz * 0.001;
+	}
+	out_ = unfold(b.zw);
+	way_ = unfold(d.xy);
+	float down = float(row) / float(rows - 1);
+	c1 = vec4(float(d.z) / 510.0 * ((VERTEX_ID & 1) == 0 ? side_first : -side_first), float(e.x * 256 + e.y) / 65535.0, down, 0.0);
+	c2 = vec4(ivec4(f.xzzz) * 256 + ivec4(f.ywww));
+	c2.zw = vec2(float(e.z) / 255.0, float(e.w) / 510.0);
+	if (g.z > 0.5) {
+		c2.yz = vec2(mix(g.x, g.y, down), 2.0);
+	}
+#else
+	place = VERTEX;
+	out_ = NORMAL;
+	way_ = TANGENT;
+	c0 = CUSTOM0;
+	c1 = CUSTOM1;
+	c2 = CUSTOM2;
+	hue = COLOR;
+#endif
+	vec4 block = c0;
 	float lost = 0.0;
-	vec3 at = VERTEX;
-	vec3 along = TANGENT;
-	vec3 outward = NORMAL;
-	if (guides_on > 0.5 && CUSTOM2.w > 0.004) {
-		vec4 mine = CUSTOM2;
-		float tip = CUSTOM1.z;
+	vec3 at = place;
+	vec3 along = way_;
+	vec3 outward = out_;
+	if (guides_on > 0.5 && c2.w > 0.004) {
+		vec4 mine = c2;
+		float tip = c1.z;
 		bool twist = mine.z > 1.5;
 		if (twist) {
 			tip = mine.y;
@@ -83,7 +152,7 @@ void vertex() {
 		float other_ = tip > 0.5 ? tip - 0.07 : tip + 0.07;
 		vec4 went = gone(tip, mine);
 		vec3 bent = (went.xyz - gone(other_, mine).xyz) / ((tip - other_) * mine.w);
-		at += went.xyz + (vec3(COLOR.g, fract(COLOR.g * 7.3), fract(COLOR.g * 13.7)) - 0.5) * length(went.xyz) * (twist ? 0.0 : parts) * tip;
+		at += went.xyz + (vec3(hue.g, fract(hue.g * 7.3), fract(hue.g * 13.7)) - 0.5) * length(went.xyz) * (twist ? 0.0 : parts) * tip;
 		along = normalize(along + bent);
 		outward = normalize(outward - along * dot(outward, along) * 0.6 + vec3(1e-5));
 		float free_ = smoothstep(0.3, 1.0, length(bent)) * smoothstep(0.3, 1.0, tip) * smoothstep(0.02, 0.05, length(went.xyz)) * lit_free;
@@ -95,39 +164,39 @@ void vertex() {
 	bool flat_view = PROJECTION_MATRIX[3][3] > 0.5;
 	vec3 to_eye = flat_view ? vec3(0.0, 0.0, 1.0) : normalize(-eye_at);
 	float pixel = 2000.0 * (flat_view ? 1.0 : -eye_at.z) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); // mm
-	float own = COLOR.a * 0.5 * width;
+	float own = hue.a * 0.5 * width;
 	float wider = max(1.0, least_pixels * pixel / own);
 	float few = share / wider;
-	float stays = clamp((few - CUSTOM1.y) * 12.0 + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.5, lost));
+	float stays = clamp((few - c1.y) * 12.0 + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.5, lost));
 #ifdef SOFT
 	// The engine smooths no edges once it has blurred the light in the skin, so a hair is drawn half a pixel wider each side and fades there.
 	v_pixels = own * wider / pixel;
 	float drawn = (v_pixels + 1.0) / max(v_pixels, 1e-4);
-	v_beside = CUSTOM1.x * width * wider * drawn / pixel;
-	eye_at += normalize(cross(to_eye, way)) * CUSTOM1.x * 0.001 * width * wider * drawn * stays;
+	v_beside = c1.x * width * wider * drawn / pixel;
+	eye_at += normalize(cross(to_eye, way)) * c1.x * 0.001 * width * wider * drawn * stays;
 	// It also keeps one depth for each pixel, the nearest: beside other hair these would leave a rim of bare skin. So the engine's own test only throws
 	// out what lies far behind, and fragment() looks at the pixels beside it too.
 	POSITION = PROJECTION_MATRIX * vec4(eye_at, 1.0);
 	vec4 near = PROJECTION_MATRIX * vec4(eye_at + to_eye * nearer, 1.0);
 	POSITION.z = near.z / near.w * POSITION.w;
 #else
-	eye_at += normalize(cross(to_eye, way)) * CUSTOM1.x * 0.001 * width * wider * stays;
+	eye_at += normalize(cross(to_eye, way)) * c1.x * 0.001 * width * wider * stays;
 #endif
 	VERTEX = eye_at;
 	v_out = normalize((MODELVIEW_MATRIX * vec4(outward, 0.0)).xyz);
 	NORMAL = v_out;
 	v_way = way;
-	v_across = sign(CUSTOM1.x);
+	v_across = sign(c1.x);
 	v_far = smoothstep(far_from, far_to, wider);
-	v_differs = (COLOR.r - 0.5) * 2.0;
-	v_shift = (COLOR.g - 0.5) * 0.6 + v_differs * 0.7;
+	v_differs = (hue.r - 0.5) * 2.0;
+	v_shift = (hue.g - 0.5) * 0.6 + v_differs * 0.7;
 	v_block = block;
 	float open = 1.0 - (blocked(block, vec3(0.0, 0.9, 0.0)) + blocked(block, vec3(0.8, 0.3, 0.0)) + blocked(block, vec3(-0.8, 0.3, 0.0))
 			+ blocked(block, vec3(0.0, 0.3, 0.8)) + blocked(block, vec3(0.0, 0.3, -0.8))) / 5.0;
 	v_open = open;
-	vec3 c = mix(tint, other, smoothstep(0.35, 1.0, COLOR.g) * 0.8);
-	c *= COLOR.b < 0.1 ? under_dark : 1.0;
-	v_colour = clamp(c * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)) * mix(0.9, 1.1, CUSTOM1.z), 0.002, 0.95);
+	vec3 c = mix(tint, other, smoothstep(0.35, 1.0, hue.g) * 0.8);
+	c *= hue.b < 0.1 ? under_dark : 1.0;
+	v_colour = clamp(c * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)) * mix(0.9, 1.1, c1.z), 0.002, 0.95);
 }
 
 // With MSAA a pixel's middle may lie outside a ribbon this thin, and what is handed over is then guessed beyond its ends: keep it in range.

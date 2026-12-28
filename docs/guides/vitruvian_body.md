@@ -100,14 +100,16 @@ A generated model of a bearded face is only the guide, because its own hairs are
 - Cost on the development PC at 1920x1080, shadow included: 0.6 to 2.1 ms at 0.6 m, about 0.1 ms or less from 4 m.
 
 ### Hair of single thin cards
-Not in the game yet; built to replace the hair sheets, so that any style fits any of the heads.
+In the game since 2026-12-28 as `HairStyle` (docs/systems/unit.md), so that any style fits any of the heads. It replaces the hair sheets.
 - `tools/body_lab/hair/strips.py STRANDS.npz FROM_STAGE TO_STAGE OUT_DIR` turns a groom (made on the FROM head) into a thin card for each hair and carries it to the TO head by the skin's shared layout. Hairline, ears and nape are thinned out on the FROM head, so all heads get the same hair. No painted scalp is needed under it.
 - `tools/body_lab/hair/twists.py LINES.npz SCALP.npz HEAD_STAGE OUT.npz` grooms two-strand twists for it, along lines traced from the generated model: short coily hairs lying round two strands, loose frizz, hair combed from the parting to each root, and short hair for the scalp and the fade. Short coily hair must point every way: lying alike, neighbours light up together as grey smudges. Every hair keeps its place on its twist and follows that twist's own guide, so a twist swings as one cord.
 - `tools/body_lab/skin/bare_scalp.py HEAD_STAGE SCALP.npz SIZE OUT.png` takes painted hair off a skin sheet: the scalp gets the colour of the bare skin round it and the forehead's fine grain. A head that wears hair of single cards needs this, or the old paint shows between the hairs.
 - `tools/body_lab/hair/body/body.sh WORK OUT_DIR BODY.scn` then makes what the hair stays out of, from that person's own skin and shirt. Run it again for other clothes.
 - `hair_strips.gdshader` draws it; fewer and wider hairs are drawn from afar. Short and loose hairs lie on open skin and are drawn by `hair_soft.gdshader`, see-through: each only as strong as it covers a pixel, or it would stand there as a black speck. With light scattering in the skin the engine keeps one depth a pixel after the solid things are drawn, so this shader also smooths its own edges and looks at the pixels beside it before it counts as hidden. A shaved fade is made as clippers make it: as many hairs, ever shorter. How it moves: `docs/systems/wind.md`.
 - Measured for one head at 1080p on an RX 5700 XT in a 10 m/s wind: about 3.2 ms at 1 m, 0.95 at 2.5 m, 0.33 at 6 m (the sheets: 1.56, 0.73, 0.26). The twists: about 5.6 and 2.1 at 1 and 2.5 m (measured on a busy PC; to be measured again).
-- Open: the files are about 350 MB a person until they are packed; braids still need their own way of building.
+- `pack.py STRIPS_DIR CARDS_DIR` writes every hair and every place along it once, in a picture; the mesh holds only the order of its corners, and the shader (`hair_cards*.gdshader`, the same code with PACKED) builds the ribbons. About 350 MB become 40 to 60, and look the same.
+- `fit.py CARDS_DIR STRIPS_DIR FROM_STAGE TO_STAGE BODY_DIR X.bin` makes the small volume that moves a packed style onto another head, about 10 seconds. It is within 0.6 mm of carrying every hair by itself where hair meets skin. BODY_DIR is what `body.sh` wrote for the wearer.
+- `bake_hair.tscn` puts all of it into `assets/characters/hair/` (not in git). `looks.json` has each person's hair colour and each cut's shine and springs.
 
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.

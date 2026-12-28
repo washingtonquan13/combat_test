@@ -1,0 +1,119 @@
+extends Node3D
+## The hair on one head: a HairStyle's cut (hair_cut.gd) moved by its fit
+## (hair_fit.gd) onto a person (hair_head.gd). Hangs from the head, as beard.gd.
+## Springs swing its few bones, guide hairs follow those (hair_guides.gd), and
+## the hairs follow the guides in their shader.
+
+const HARD := preload("res://tools/body_lab/hair/hair_cards.gdshader")
+const SOFT := preload("res://tools/body_lab/hair/hair_cards_soft.gdshader")
+const HairBody := preload("res://systems/unit_system/hair_body.gd")
+const Guides := preload("res://systems/unit_system/hair_guides.gd")
+const Wind := "res://systems/unit_system/hair_wind.gd"
+## Blown hair may leave the box it rests in.
+const REACH := 0.15
+## The shadow's hairs are few, so they are this much wider.
+const SHADOW_WIDTH := 12.0
+const LOOSE := {pressed = 0.85, most_a_metre = 13.0, lock_swing = 0.28, lock_body = 0.01, crown_lift = 0.008}
+const CORDS := {pressed = 0.0, most_a_metre = 0.0, lock_swing = 0.3, lock_open = 0.45, lock_body = 0.0, crown_lift = 0.0,
+		round_it = 0.0, body_soft = 0.002, body_layers = 0.0}
+
+var springs: SpringBoneSimulator3D
+var _guides: SubViewport
+var _wind: Node
+var _mounts: Array[Node] = []
+
+
+## Call once this node hangs from the head of `body`.
+func setup(cut: Resource, fit: Resource, head: Resource, body: Skeleton3D) -> void:
+	name = "Hair"
+	var drawn: Array[ShaderMaterial] = []
+	for casts: bool in [false, true]:
+		var part := MeshInstance3D.new()
+		part.name = "Shadow" if casts else "Hairs"
+		part.mesh = cut.shadow if casts else cut.hairs
+		part.custom_aabb = AABB(cut.low, cut.high - cut.low).grow(REACH)
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if casts \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var groups: Array[Dictionary] = cut.shadow_groups if casts else cut.groups
+		for i in groups.size():
+			var material := _material(cut, fit, head, groups[i], casts)
+			part.set_surface_override_material(i, material)
+			drawn.append(material)
+		add_child(part)
+	_move(cut, fit, head, body, drawn)
+
+
+func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, casts: bool) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SOFT if group.soft else HARD
+	var settings := {cards = cut.cards, low = cut.low, high = cut.high, rows = group.rows, hairs_at = group.hairs_at,
+			points_at = group.points_at, fit = fit.goes, fit_low = fit.low, fit_high = fit.high, fit_on = 1.0,
+			tint = head.tint, other = head.other, shine = cut.shine * head.shine, glow = cut.glow * head.glow}
+	if casts:
+		settings.merge({least_pixels = 0.0, width = SHADOW_WIDTH}, true)
+	for setting: String in settings:
+		material.set_shader_parameter(setting, settings[setting])
+	return material
+
+
+func _move(cut: Resource, fit: Resource, head: Resource, body: Skeleton3D, drawn: Array[ShaderMaterial]) -> void:
+	var bones := Skeleton3D.new()
+	bones.name = "HairBones"
+	for i in cut.bone_names.size():
+		bones.add_bone(cut.bone_names[i])
+		var parent: int = cut.bone_parents[i]
+		if parent >= 0:
+			bones.set_bone_parent(i, parent)
+		bones.set_bone_rest(i, Transform3D(Basis.IDENTITY, fit.joints[i] - (fit.joints[parent] if parent >= 0 else Vector3.ZERO)))
+	bones.reset_bone_poses()
+	add_child(bones)
+	var had := body.get_children()
+	springs = HairBody.springs(bones, cut.swing, {room = fit.room})
+	HairBody.capsules(springs, {capsules = head.capsules, stands = head.stands}, body)
+	for child in body.get_children():
+		if child not in had:
+			_mounts.append(child)
+	springs.set_meta(&"momentum", cut.swing.get("momentum", 0.0))
+	for i in springs.setting_count:
+		springs.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
+		springs.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+	var ways: Dictionary = CORDS if cut.cords else LOOSE
+	_guides = Guides.new()
+	_guides.name = "Guides"
+	add_child(_guides)
+	_guides.setup(bones, {rest = fit.guides_rest, which = cut.guides_which, weight = cut.guides_weight}, drawn)
+	var settings := ways.duplicate()
+	settings.merge({body_shape = head.body_shape, body_goes = head.body_goes, body_low = head.body_low, body_high = head.body_high,
+			body_range = head.body_range, body_on = 1.0, skull = head.skull, skull_size = head.skull_size})
+	for setting: String in settings:
+		_guides.material.set_shader_parameter(setting, settings[setting])
+	# By path at run time: the baker loads the body's script without the game's autoloads, which the wind reads.
+	_wind = load(Wind).new()
+	_wind.name = "HairWind"
+	_wind.springs = springs
+	_wind.body = body
+	_wind.pressed = ways.pressed
+	_wind.most_a_metre = ways.most_a_metre
+	_wind.guide(_guides.material, get_node(^"Hairs"))
+	add_child(_wind)
+
+
+## A unit held out of the world is still posed once more after it leaves, and the springs would then ask for a place in it.
+func _enter_tree() -> void:
+	if springs:
+		springs.active = true
+
+
+func _exit_tree() -> void:
+	if springs:
+		springs.active = false
+
+
+## Takes everything off the body again. The mounts go first: they still place the capsules, which must be in the world for it.
+func shave() -> void:
+	springs.active = false
+	for mount in _mounts:
+		mount.get_parent().remove_child(mount)
+		mount.queue_free()
+	get_parent().remove_child(self)
+	queue_free()

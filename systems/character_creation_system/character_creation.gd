@@ -130,6 +130,7 @@ const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin
 @onready var _stage: CreationStage = %Stage
 @onready var _looks: TabContainer = %Looks
 @onready var _face_grid: GridContainer = %FaceGrid
+@onready var _hair_grid: GridContainer = %HairGrid
 @onready var _beard_grid: GridContainer = %BeardGrid
 @onready var _shaven_button: Button = %Shaven
 @onready var _body_buttons: Array[Button] = [%BodyMale, %BodyFemale]
@@ -144,7 +145,8 @@ enum Page { ABILITIES, APPEARANCE, NAMING }
 ## Tab indices, as the .tscn orders them.
 const TAB_ATTRIBUTES: int = 0
 const TAB_ABILITIES: int = 2
-const LOOK_TAB_FACIAL_HAIR: int = 1
+const LOOK_TAB_HAIR: int = 1
+const LOOK_TAB_FACIAL_HAIR: int = 2
 
 ## How far a page comes in from its side, and how long it takes: BG3's 0.6 s.
 const PAGE_SLIDE: float = 700.0
@@ -158,6 +160,8 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 ## one starts as.
 @export var male_looks: Array[CharacterPreset] = []
 @export var female_looks: Array[CharacterPreset] = []
+## Hairstyles, for everybody they fit. The colour is the wearer's own.
+@export var hairs: Array[HairStyle] = []
 ## Beards and stubble, for the men. The colour is the wearer's own.
 @export var facial_hairs: Array[BeardStyle] = []
 
@@ -165,6 +169,9 @@ var _page: Page = Page.ABILITIES
 var _look: CharacterPreset = null
 ## Null is shaven. Kept when a woman is looked at in between.
 var _facial_hair: BeardStyle = null
+## Null is the face's own. One picked stays when another face is picked.
+var _hair: HairStyle = null
+var _hair_buttons: Dictionary[HairStyle, Button] = {}
 var _beard_buttons: Dictionary[BeardStyle, Button] = {}
 var _face_buttons: Dictionary[CharacterPreset, Button] = {}
 var _tab_columns: Dictionary[TabContainer, VBoxContainer] = {}
@@ -227,6 +234,7 @@ func _ready() -> void:
 
 	_build_portrait_grid()
 	_build_faces()
+	_build_hairs()
 	_build_beards()
 	_build_tab_column(_tabs, %TabColumn)
 	_build_tab_column(_looks, %LookColumn)
@@ -298,6 +306,7 @@ func _reset_create() -> void:
 		_skill_values[skill.skill_name] = SKILL_TABLE.default_value
 
 	_facial_hair = null
+	_hair = null
 	_choose_look(male_looks[0] if not male_looks.is_empty() else null)
 	_tabs.current_tab = TAB_ATTRIBUTES
 	_looks.current_tab = 0
@@ -316,6 +325,7 @@ func _reset_level_up() -> void:
 	if visible:
 		_stage.show_person(unit.worn_look())
 		_stage.show_beard(unit.facial_hair)
+		_stage.show_hair(unit.hair)
 
 	for id in _attribute_ids:
 		var value: int = unit.stats().get_base(StringName(id))
@@ -744,6 +754,26 @@ func _build_beards() -> void:
 		_beard_buttons[style] = button
 
 
+func _build_hairs() -> void:
+	for style in hairs:
+		if not style.is_shaved() and not ResourceLoader.exists(style.cut_path()):
+			continue
+		var button := _picture_button(load(style.picture) if ResourceLoader.exists(style.picture) else null, FACE_SCALE)
+		button.tooltip_text = style.display_name
+		button.pressed.connect(_choose_hair.bind(style))
+		_hair_grid.add_child(button)
+		_hair_buttons[style] = button
+
+
+func _choose_hair(style: HairStyle) -> void:
+	_hair = style
+	var worn: HairStyle = style if style or not _look else _look.hair
+	for other in _hair_buttons:
+		_hair_buttons[other].set_pressed_no_signal(other == worn)
+	if visible:
+		_stage.show_hair(style)
+
+
 func _choose_facial_hair(style: BeardStyle) -> void:
 	_facial_hair = style
 	_shaven_button.set_pressed_no_signal(style == null)
@@ -777,6 +807,8 @@ func _choose_look(look: CharacterPreset) -> void:
 	_refresh_portrait()
 	if visible:
 		_stage.show_person(look)
+	_choose_hair(_hair)
+	_show_tab(_looks, LOOK_TAB_HAIR, not _hair_buttons.is_empty())
 	_show_tab(_looks, LOOK_TAB_FACIAL_HAIR, not female and not _beard_buttons.is_empty())
 	_choose_facial_hair(_facial_hair)
 
@@ -907,6 +939,7 @@ func _on_confirm_pressed() -> void:
 	record.display_name = _name_edit.text.strip_edges()
 	record.look = _look
 	record.facial_hair = _worn_facial_hair()
+	record.hair = _hair
 	record.portrait_texture = _portrait()
 	record.faction = Unit.PLAYER_FACTION
 	# A new character starts whole: every pool at the maximum this build

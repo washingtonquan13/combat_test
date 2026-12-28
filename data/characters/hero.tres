@@ -1,8 +1,10 @@
 [gd_resource type="Resource" script_class="CharacterPreset" format=3]
 
 [ext_resource type="Script" path="res://systems/unit_system/character_preset.gd" id="1_preset"]
+[ext_resource type="Resource" path="res://data/characters/hair/twists.tres" id="2_hair"]
 
 [resource]
 script = ExtResource("1_preset")
 body_scene = "res://scenes/character_models/vitruvian_m1_model.tscn"
 portrait = "res://assets/characters/vitruvian/m1/portrait.res"
+hair = ExtResource("2_hair")

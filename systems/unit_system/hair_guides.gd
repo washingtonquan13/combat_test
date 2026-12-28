@@ -2,6 +2,8 @@ extends SubViewport
 ## Swings the guide hairs of one person, off screen, once a frame (hair_guides.gdshader). The hairs themselves only read how far their guides
 ## have gone, so a hundred thousand of them cost little more swinging than still. Put it beside the hair, under the body it belongs to.
 
+## Beyond this many metres from the camera the hair stays as it last hung.
+const SEEN := 18.0
 const SHADER := "res://tools/body_lab/hair/hair_guides.gdshader"
 
 var material := ShaderMaterial.new()
@@ -42,6 +44,11 @@ func setup(hair: Skeleton3D, pictures: Dictionary, drawn: Array[ShaderMaterial])
 
 func _tell() -> void:
 	if not _hair.is_visible_in_tree():
+		return
+	var camera := _hair.get_viewport().get_camera_3d()
+	var near := not camera or camera.global_position.distance_squared_to(_hair.global_position) < SEEN * SEEN
+	render_target_update_mode = SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
+	if not near:
 		return
 	_write()
 	_image.set_data(3, _back.size(), false, Image.FORMAT_RGBAF, _rows.to_byte_array())

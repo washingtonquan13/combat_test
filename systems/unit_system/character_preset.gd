@@ -18,6 +18,9 @@ extends Resource
 ## The body's own portrait. A unit drawn from any_of shows it, so that face
 ## and portrait agree; otherwise the definition's portrait stands.
 @export_file("*.res", "*.png", "*.jpg") var portrait: String = ""
+## The hair this one wears unless another is chosen. Empty keeps what is
+## baked with the body.
+@export var hair: HairStyle = null
 ## Changing this deals everybody a new body. This deal was picked because it
 ## stands no twins together in the quarry's camp and bandit band.
 const DRAW := "323:"
@@ -62,10 +65,11 @@ func chosen_for(who: String) -> CharacterPreset:
 
 
 ## The body, dressed by this preset, or null when its files are missing.
-## `who` picks among any_of. `facial_hair` goes on it, if the face can grow it.
-func make_body(who: String = "", facial_hair: BeardStyle = null) -> CharacterModel:
+## `who` picks among any_of. `facial_hair` goes on it, if the face can grow it, and
+## `other_hair` in place of its own.
+func make_body(who: String = "", facial_hair: BeardStyle = null, other_hair: HairStyle = null) -> CharacterModel:
 	if not any_of.is_empty():
-		return chosen_for(who).make_body("", facial_hair)
+		return chosen_for(who).make_body("", facial_hair, other_hair)
 	if not is_available():
 		push_warning("CharacterPreset '%s': its files are missing; wearing the definition's model_scene." % resource_path)
 		return null
@@ -77,6 +81,8 @@ func make_body(who: String = "", facial_hair: BeardStyle = null) -> CharacterMod
 			(child as CCLook).preset = self
 	if facial_hair:
 		give_beard(model, facial_hair)
+	if other_hair or hair:
+		give_hair(model, other_hair if other_hair else hair)
 	return model
 
 
@@ -85,3 +91,10 @@ static func give_beard(model: CharacterModel, facial_hair: BeardStyle) -> void:
 	for part in model.find_children("*", "SkeletonModifier3D", true, false):
 		if part.has_method(&"grow_beard"):
 			part.grow_beard(facial_hair)
+
+
+## A hairstyle on a body made by a preset. Bodies it was not fitted to keep the hair they have.
+static func give_hair(model: CharacterModel, style: HairStyle) -> void:
+	for part in model.find_children("*", "SkeletonModifier3D", true, false):
+		if part.has_method(&"wear_hair") and part.can_wear_hair(style):
+			part.wear_hair(style)

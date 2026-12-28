@@ -88,6 +88,23 @@ func _physics_process(delta: float) -> void:
 		_strands.blow(springs.get_skeleton(), wind, catches, delta)
 
 
+## For hair swung by guides (hair.gd): the material that swings them. `seen` is a part of the hair. Call before this enters the world.
+func guide(guides: ShaderMaterial, seen: GeometryInstance3D) -> void:
+	_asked = true
+	_strands = Strands.new()
+	_strands.guides = guides
+	_strands.parts.append(seen)
+
+
+## Springs know their skeleton only once they are in the world.
+func _ready() -> void:
+	if _strands and _strands.guides:
+		_strands.body = body
+		_strands.under_head = HairBody.under_head(springs.get_skeleton())
+		_strands.follow(springs.get_meta(&"stands"))
+		_find_sides()
+
+
 ## bake_person.gd marks the parts whose strands feel the wind by themselves.
 func _find_strands() -> void:
 	_asked = true

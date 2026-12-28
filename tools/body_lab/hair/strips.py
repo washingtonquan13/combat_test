@@ -15,29 +15,8 @@ nz = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 say = lambda *a: print(*a, '%.0f s' % (time.time() - T0), flush=True)
 
 
-class Glb:
-    def __init__(s, path): b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; s.j = json.loads(b[20:20 + n]); s.b = b[28 + n:]
-    def get(s, i):
-        a = s.j['accessors'][i]; w = s.j['bufferViews'][a['bufferView']]; c = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
-        return np.frombuffer(s.b, {5126: '<f4', 5125: '<u4', 5123: '<u2', 5121: 'u1'}[a['componentType']], a['count'] * c, w.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c)
-    def part(s, name): return next(p for m in s.j['meshes'] for p in m['primitives'] if s.j['materials'][p['material']]['name'] == name)
-
-
-class Head:
-    def __init__(s, stage):
-        g = Glb(stage + '/head4.glb'); s.uv, V, N, T = [], [], [], []; o = 0
-        for k, name in enumerate(('skin_0', 'skin_1')):
-            p = g.part(name); A = p['attributes']; v = g.get(A['POSITION']).astype(float); V.append(v); N.append(g.get(A['NORMAL']).astype(float)); s.uv.append(np.c_[g.get(A['TEXCOORD_0']) + [k * 10, 0]]); T.append(g.get(p['indices']).reshape(-1, 3).astype(int) + o); o += len(v)
-        s.V, s.N, s.T, s.uv = map(np.concatenate, (V, N, T, s.uv)); s.V = s.V * 1000
-        f = np.linalg.norm(np.cross(s.V[s.T[:, 1]] - s.V[s.T[:, 0]], s.V[s.T[:, 2]] - s.V[s.T[:, 0]]), axis=1); r = np.random.default_rng(1); s.k = r.choice(len(s.T), 300000, p=f / f.sum()); s.w = r.dirichlet((1, 1, 1), len(s.k)); s.P = s.spread(s.V); s.PN = nz(s.spread(s.N)); s.tree = cKDTree(s.P)
-    def spread(s, a): return (a[s.T[s.k]] * s.w[..., None]).sum(1)
-    def at(s, p, k=6):
-        r, j = s.tree.query(p, k=k, workers=6); w = 1 / (r + .3) ** 2; w /= w.sum(1, keepdims=True); n = nz((s.PN[j] * w[..., None]).sum(1)); return n, ((p - (s.P[j] * w[..., None]).sum(1)) * n).sum(1), r[:, 0]
-
-
-def small(Q):
-    "bodyshape/head_size.py's rule, metres"
-    C = np.array([0, -.067, -.042]); y0 = -.10 + (.09 - Q[:, 2]) * .3; w = np.clip((Q[:, 1] - y0 + .06) / .06, 0, 1); w = w * w * (3 - 2 * w); return Q + (K['size'] - 1) * w[:, None] * (Q - C)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from heads import Glb, Head, smaller, carrier
+small = lambda Q: smaller(Q, K['size'])
 
 
 z = np.load(SRC); TW = 'row' in z; P = z['P'].astype(float); P = P if TW else P[:, np.round(np.linspace(0, 47, 24)).astype(int)]; kind = z['kind'].astype(int); n, M = P.shape[:2]
@@ -79,16 +58,7 @@ if not TW:
     for k in range(6): bone += goes[i[:, k]] * w[:, k:k + 1]
     bone = gaussian_filter1d(bone.reshape(n, 8, -1), .7, axis=1, mode='nearest'); say('moved by', len(J), 'bones; hairs that move at the tip %.0f %%' % ((bone[:, -1, names.index('head')] < .9).mean() * 100))
 if not own:                                                                             # where each place of A's skin is on B
-    t = cKDTree(B.uv); d, j = t.query(A.uv, workers=6); ok = d < 2e-4; move = np.zeros_like(A.V); move[ok] = B.V[j[ok]] - A.V[ok]; miss = np.flatnonzero(~ok)
-    r, i = cKDTree(A.V[ok]).query(A.V[miss], k=8); w = 1 / (r + .2) ** 2; move[miss] = (np.flatnonzero(ok)[i][..., None] * 0 + move[np.flatnonzero(ok)[i]] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
-    go = A.spread(move); say('places found again on the other head %.1f %%,' % (ok.mean() * 100), 'they lie apart mm', np.percentile(np.linalg.norm(go, axis=1), [50, 95]).round(1))
-    LEV = []                                                                            # the same, smoothed over wider and wider stretches of skin
-    pick = np.random.default_rng(2).choice(len(A.P), 24000, False); pt = cKDTree(A.P[pick])
-    for s_ in (1.5, 4., 9., 18., 32.):
-        r, i = pt.query(A.P[pick], k=min(900, int(12 + s_ * s_ * 2)), workers=6); w = np.exp(-.5 * (r / s_) ** 2)[..., None]; LEV.append((go[pick][i] * w).sum(1) / w.sum(1))
-    LEV = np.stack(LEV, 1)
-    def carry(q, off):
-        r, i = pt.query(q, k=8, workers=6); r = r - r[:, :1] * .8; w = np.exp(-.5 * (r / 3.) ** 2) + 1e-6; w /= w.sum(1, keepdims=True); L = (LEV[i] * w[..., None, None]).sum(1); x = np.interp(off, [0, 2, 8, 20, 45], [0, 1, 2, 3, 4]); a = np.minimum(x.astype(int), 3); f = (x - a)[:, None]; k_ = np.arange(len(q)); return q + L[k_, a] * (1 - f) + L[k_, a + 1] * f
+    carry = carrier(A, B, say)
     _, _, off = A.at(joints); joints = carry(joints, off)
     if TW: LINE = [carry(q, A.at(q)[2]) for q in LINE]
     q = P.reshape(-1, 3); _, h0, off = A.at(q); q2 = carry(q, off); nn, h1, far = B.at(q2); wide = (far < 16)
