@@ -99,6 +99,14 @@ A generated model of a bearded face is only the guide, because its own hairs are
 - `least_pixels` is 0.4. Wider hairs shimmer more; thinner gains nothing at 4x MSAA.
 - Cost on the development PC at 1920x1080, shadow included: 0.6 to 2.1 ms at 0.6 m, about 0.1 ms or less from 4 m.
 
+### Hair of single thin cards
+Not in the game yet; built to replace the hair sheets, so that any style fits any of the heads.
+- `tools/body_lab/hair/strips.py STRANDS.npz FROM_STAGE TO_STAGE OUT_DIR` turns a groom (made on the FROM head) into a thin card for each hair and carries it to the TO head by the skin's shared layout. Hairline, ears and nape are thinned out on the FROM head, so all heads get the same hair. No painted scalp is needed under it.
+- `tools/body_lab/hair/body/body.sh WORK OUT_DIR BODY.scn` then makes what the hair stays out of, from that person's own skin and shirt. Run it again for other clothes.
+- `hair_strips.gdshader` draws it; fewer and wider hairs are drawn from afar. How it moves: `docs/systems/wind.md`.
+- Measured for one head at 1080p on an RX 5700 XT in a 10 m/s wind: about 3.2 ms at 1 m, 0.95 at 2.5 m, 0.33 at 6 m (the sheets: 1.56, 0.73, 0.26).
+- Open: the files are about 350 MB a person until they are packed; twists and braids need their own way of building.
+
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.
 - The men show two short dark slits at the front of the shirt collar, where skin under the shirt is left out too close to its edge.

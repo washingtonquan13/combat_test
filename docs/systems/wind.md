@@ -35,6 +35,11 @@ SurfaceManager (fire cells), WorldManager (which world a body is in), SkyPaintin
 - `feather_air.gd` sits under a feathered skeleton and tells `feathers.gdshader` / `wing_feathers.gdshader` the wind at the body and how fast each part under the feathers moves.
 - Hair marked `groomed` in `hair_swing.json` was shaped hanging: `hair_wind.gd` leaves its own weight out, and only wind and movement bend it.
 
+## Hair of single thin cards (2026-12-28, not worn in the game yet)
+- The rules by which hair moves in the shader are in `tools/body_lab/godot/hair_moves.gdshaderinc`, shared by the sheets (`hair_sheets_v2.gdshaderinc`) and the guides below.
+- `hair_guides.gd` swings about 1,500 guide hairs once a frame in a small off-screen picture (`tools/body_lab/hair/hair_guides.gdshader`); each of the hundred thousand hairs reads how far its two nearest guides have gone. `hair_strands_wind.gd` tells `guides` the wind like it tells `parts`.
+- `hair_wind.gd` `pressed`: the share of a wind lost on hair it blows straight against the head. `most_a_metre`: the most push a lock takes for each metre it is long, so short hair does not fold over flat. The guides' material has the same two. Both are 0 for all hair worn today, which moves as before.
+
 ## Lifecycle
 Nothing to save or reset.
 

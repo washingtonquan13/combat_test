@@ -29,6 +29,10 @@ var body: Skeleton3D
 var catches := 1.0
 ## Hair whose bones run along its locks was shaped hanging: its own weight is in the shape already, and only what comes on top bends it.
 var groomed := false
+## Share of the wind that is lost on hair it presses straight against the head; the hair's shader has the same number.
+var pressed := 0.0
+## Short hair does not fold over as long hair does: the most push a lock takes, for each metre it is long. 0: MOST for all.
+var most_a_metre := 0.0
 
 var _noise := FastNoiseLite.new()
 var _still := true
@@ -52,6 +56,7 @@ var _spin := Vector3.ZERO
 var _down := Vector3.DOWN
 var _middles := PackedVector3Array() # halfway down every lock when it hangs still, for hair the wind goes round the head in
 var _homes := PackedVector3Array() # where on the head each lock grows
+var _most := PackedFloat32Array() # what each lock takes at most, see most_a_metre
 
 
 func _init() -> void:
@@ -119,7 +124,9 @@ func blow(wind: Vector3, time: float) -> void:
 		var tumble := 1.0 + 0.55 * _noise.get_noise_1d(time * (1.2 + speed * 0.12) + i * 0.35)
 		var felt := push
 		if not _middles.is_empty() and speed >= 0.05:
-			felt = Strands.round_head(push, _homes[i], _middles[i])
+			felt = Strands.round_head(push, _homes[i], _middles[i], pressed)
+		if not _most.is_empty():
+			felt *= _most[i] / (_most[i] + felt.length())
 		_pull(i, _down + felt * stiff * tumble)
 
 
@@ -194,3 +201,5 @@ func _find_sides() -> void:
 	for i in springs.setting_count:
 		_middles.append(hair.get_bone_global_pose(springs.get_joint_bone(i, (springs.get_joint_count(i) + 1) / 2)).origin)
 		_homes.append(hair.get_bone_global_rest(springs.get_root_bone(i)).origin)
+		if most_a_metre > 0.0:
+			_most.append(_homes[i].distance_to(hair.get_bone_global_rest(springs.get_end_bone(i)).origin) * most_a_metre)

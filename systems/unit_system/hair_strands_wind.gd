@@ -8,13 +8,15 @@ const MOST := 3.0
 const LATE := 0.16 # seconds the slowest hairs are behind
 const FOLLOW := 0.22 # seconds a turn of the head takes to reach the tips
 const MOST_TURN := 0.6
-## The middle of the head in the hair's space. hair_sheets_v2.gdshaderinc has it too.
+## The middle of the head in the hair's space. hair_moves.gdshaderinc has it too.
 const MIDDLE := Vector3(0.0, 0.0, -0.025)
 
 const CARRY := {neck = "Neck", chest = "UpperChest", left_shoulder = "LeftShoulder", right_shoulder = "RightShoulder",
 		left_arm = "LeftUpperArm", right_arm = "RightUpperArm"}
 
 var parts: Array[GeometryInstance3D] = []
+## The same for hair swung by guides: hair_guides.gd's material.
+var guides: ShaderMaterial
 ## The body's skeleton, and where the hair sits under its head bone (hair_body.gd under_head).
 var body: Skeleton3D
 var under_head := Transform3D.IDENTITY
@@ -47,10 +49,9 @@ func blow(hair: Node3D, wind: Vector3, catches: float, delta: float) -> void:
 	if absf(_behind) < 0.0005:
 		_behind = 0.0
 	var beat := Vector4(_clock, minf(0.35 * _now.length(), 0.45), _behind, 0.0)
-	for part in parts:
-		part.set_instance_shader_parameter("wind_now", _now)
-		part.set_instance_shader_parameter("wind_late", _late)
-		part.set_instance_shader_parameter("wind_beat", beat)
+	_say("wind_now", _now)
+	_say("wind_late", _late)
+	_say("wind_beat", beat)
 
 
 ## Call once, after body and under_head are set, with the turn from the hair's space to each bone's as the person stood when the volumes were
@@ -75,15 +76,22 @@ func _hold() -> void:
 			continue
 		_told[named] = now
 		var turn := now.basis.get_rotation_quaternion()
-		for part in parts:
-			part.set_instance_shader_parameter(named + "_turn", Vector4(turn.x, turn.y, turn.z, turn.w))
-			part.set_instance_shader_parameter(named + "_at", now.origin)
+		_say(named + "_turn", Vector4(turn.x, turn.y, turn.z, turn.w))
+		_say(named + "_at", now.origin)
+
+
+func _say(what: String, value: Variant) -> void:
+	for part in parts:
+		part.set_instance_shader_parameter(what, value)
+	if guides:
+		guides.set_shader_parameter(what, value)
 
 
 ## Air does not go through a head but round it. Of a push on a lock that grows at home and hangs at place: what goes into the head turns
 ## aside, to the lock's own side when it has no other; past the widest point it goes straight on, and hair in front of the head, away
-## from the wind, is in its lee. The same as round_head in hair_sheets_v2.gdshaderinc.
-static func round_head(push: Vector3, home: Vector3, place: Vector3) -> Vector3:
+## from the wind, is in its lee. pressed: how much of a wind straight onto where the lock grows only holds it there.
+## The same as round_head in tools/body_lab/godot/hair_moves.gdshaderinc.
+static func round_head(push: Vector3, home: Vector3, place: Vector3, pressed := 0.0) -> Vector3:
 	var hard := Vector2(push.x, push.z).length()
 	if hard < 0.001:
 		return push
@@ -93,6 +101,7 @@ static func round_head(push: Vector3, home: Vector3, place: Vector3) -> Vector3:
 	var along := Vector3(out.z, 0.0, -out.x)
 	var own := signf(home.x) * (1.0 if out.z > 0.0 else -1.0) # along points to her left in front of the head and to her right behind it
 	var side := clampf(push.dot(along) / hard * 1.3 + own * 0.6, -1.0, 1.0)
-	var lee := smoothstep(0.35, 0.95, push.dot(from) / hard)
+	var met := push.dot(from) / hard
+	var lee := smoothstep(0.35, 0.95, met)
 	var past := maxf(push.dot(out), 0.0)
-	return (push + out * into + along * side * into * 0.7 + Vector3(signf(home.x) * past * 0.3, 0.0, 0.0)) * (1.0 - 0.6 * lee)
+	return (push + out * into + along * side * into * 0.7 + Vector3(signf(home.x) * past * 0.3, 0.0, 0.0)) * (1.0 - 0.6 * lee) * (1.0 - pressed * smoothstep(0.2, 0.95, -met))
