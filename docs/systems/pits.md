@@ -1,6 +1,6 @@
 # Pits
 
-**Files:** `systems/pit_system/`: `space.gd` (`Space`), `pit.gd` (`Pit`), `open_pit_effect.gd` (`OpenPitEffect`), `pit_targeting.gd` (`PitTargeting`), `mouth_light.gd` (`MouthLight`), `cutout_effect.gd`, `cliff_mouth.gd` (`CliffMouth`), `pit_wall`, `pit_lip` and `pit_shell` shaders, `pit_rock.gdshaderinc`
+**Files:** `systems/pit_system/`: `space.gd` (`Space`), `pit.gd` (`Pit`), `open_pit_effect.gd` (`OpenPitEffect`), `pit_targeting.gd` (`PitTargeting`), `mouth_light.gd` (`MouthLight`), `cutout_effect.gd`, `cliff_mouth.gd` (`CliffMouth`), `pit_wall`, `pit_lip` and `pit_shell` shaders, `pit_rock.gdshaderinc`, `pit_ground.tres`; `systems/world_system/layered_ground.gdshaderinc`
 **Autoloads owned:** none.
 
 ## Purpose
@@ -8,7 +8,7 @@ A hole opened in the ground while the game runs. Units on it fall in, stand on i
 
 ## Create Pit (`data/abilities/create_pit.tres`, Tiefling Wizard)
 Pathfinder's spell with GURPS-style numbers.
-- **Cast:** 15 m, attack action, 3 FP; 3 m wide. Aimed only where `Pit.fits`: fixed ground or floor of any kind (height map, box or mesh), at most 0.8 m of slope across the mouth, nothing fixed standing there, no other pit in the same floor within 4 m (centre to centre), and a layer free (see Spaces).
+- **Cast:** 15 m, attack action, 3 FP; 3 m wide. Aimed only where `Pit.fits`: fixed ground or floor of any kind (height map, box or mesh), at most 0.8 m of slope across the mouth, nothing fixed standing there (nor a low thing like a bench: `LOW_STEP`), no other pit in the same floor within 4 m (centre to centre), and a layer free (see Spaces).
 - **Depth** comes from the caster's Spellcasting skill (`OpenPitEffect.depth_for`; untrained is plain IQ), the first spell to read it: 3 m, and one more for every two levels above 12, up to 6 m. FP cost is the same at every depth.
 
 | Spellcasting | Depth | ST to jump out (measured in the quarry) | Fall, at 10 HP |
@@ -71,6 +71,8 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 
 ## Picture
 - **The mouth:** `CutoutEffect`, a CompositorEffect before the transparent pass, resets the depth of whatever lies within 0.3 m of the ground inside the mouth (stones and tufts go too), so what is drawn later shows: the shaft and what is in it (`_draw_late`: transparency 0.002, and their shaders swapped behind the material's RID for copies that write depth; `Pit.prepare` makes those during the cast). An unseen shell hides the shaft from every side but the mouth. From below the floor the ceiling is whole.
+- **What it is cut through** (2026-12-27): `pit_ground.tres` holds the scanned textures, tiles and tints: soil with stones, rock, rubble on the bottom. The top is the ground the pit was opened in: `Pit._take_the_ground` asks Terrain3D for the texture and tone that most of the edge shows (rock there: no soil under it). Any other floor breaks off as a 0.25 m grey slab. `_into_rock` says where the rock starts, about 1 m down and uneven; the wall's shape (`_set_back`: slumped soil, rock in blocks, up to 0.3 m behind the edge, inside `SHELL`) and its paint both go by it. The look only: the solid shaft is as it was. The material is loaded in `Pit.prepare`, while the spell is cast.
+- **`layered_ground.gdshaderinc`** is the shared part, for any surface Terrain3D can't be (walls, roofs, holes): Terrain3D's height blend and its texture packing, laid on from three sides. Only pits use it so far.
 - **A mouth in a cliff** (`CliffMouth`, 2026-12-27; the quarry's way into the spider cave): the same `CutoutEffect`, laid on its side. The cliff's mesh and collision stay whole, so nobody walks in: it is the look of a way out, and the exit's own collider takes the click. It reads the cliff's heights from Terrain3D's data, cuts a slab that follows them (0.35 m in front, 2.6 m behind) and makes 11 m of bent tunnel that starts on the cliff. The edge is `corners` plus noise; the hover outline (`opening`, an `ExitOpening`) takes the same edge. A lamp on render layer 9, which only the tunnel is on, brings the daylight in: as strong as the sun or moon is now. Terrain3D's own holes were tried on the same mouth: they drop whole 0.25 m grid points, which on a 75 degree cliff is about a metre of height each, so the edge comes out as spikes. They do open the collision, so a tunnel to walk into needs them.
 - **One effect for each world** (`CutoutEffect.shared(world)`): areas can stay loaded behind the one shown, and a camera must not draw another area's holes.
 - **Layers:** each pit has a render layer too (`Space.LOOKS`, render layers 3-8, matched to its physics layer). Its walls, who and what is in it, and the lights they carry are on that layer alone. Lamps outside and decals of the room below leave it out, and no lamp outside casts the shadow of anyone in it (`_keep_out`).
@@ -103,6 +105,7 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 | PIT-15 | Water effects that bend what is behind them read the engine's copy of the screen, which still has the floor over the mouth. | OPEN |
 | PIT-16 | Lights of projectiles and explosions hang from the scene, not the pit: in a pit they still light the room below and get no twin. | OPEN |
 | PIT-17 | A fire in a pit leaves a barely visible grey tint on the floor in front of the near rim. Cause not found. | OPEN |
+| PIT-18 | Plants taller than 0.3 m that grow where the mouth opens stay in the air over it. | OPEN |
 
 ## Tests
 None in the suite yet. Local only: `reports/cutout_lab/spell.sh` casts it headless in the quarry (dodge, props, climb price, jump, save, two pits, closing), `cast.sh` films it. The probes beside them (`clicks`, `blasts`, `bodies`, `movers`, `ai_pit`, `notice`, `camera`, `pit_surfaces`) each try one side of the spaces.

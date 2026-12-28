@@ -33,9 +33,14 @@ const LANDING_ROOM := 0.7
 ## What is cleared from the picture reaches this far over and under the ground:
 ## past its bumps and the stones and tufts on it.
 const SLAB := 0.3
+## The shell outside the walls, which stand back up to 0.3 m from the mouth.
+const SHELL := 0.36
+const WALL_STEP := 0.09
 
 ## Steeper ground than this across the mouth, in metres, can't be opened.
 const MAX_SLOPE := 0.8
+## Lying this low on the floor, a fixed thing (a board, a slab) is floor too.
+const LOW_STEP := 0.15
 const OPENS_IN := 0.25
 const CLOSES_IN := 1.5
 const GROUP: StringName = &"pits"
@@ -93,6 +98,7 @@ static func fits(world: Node3D, point: Vector3, deep := 6.0) -> bool:
 			return false
 	var skip := _unit_rids(world)
 	var floors: Array = []
+	var tops: Array[Vector3] = []
 	var low := INF
 	var high := -INF
 	for i in 9:
@@ -101,10 +107,19 @@ static func fits(world: Node3D, point: Vector3, deep := 6.0) -> bool:
 		if ground.is_empty():
 			return false
 		floors.append(ground.collider)
+		tops.append(ground.position)
 		low = minf(low, ground.position.y)
 		high = maxf(high, ground.position.y)
 	if high - low > MAX_SLOPE:
 		return false
+	# A bench is low enough to pass for uneven floor, but it stands on the rest.
+	for i in floors.size():
+		if floors.count(floors[i]) == floors.size():
+			break
+		var under := PhysicsRayQueryParameters3D.create(tops[i], tops[i] + Vector3.DOWN * MAX_SLOPE, 1, skip + [floors[i].get_rid()])
+		var hit := world.get_world_3d().direct_space_state.intersect_ray(under)
+		if hit and hit.collider in floors and tops[i].y - hit.position.y > LOW_STEP:
+			return false
 	var room := CylinderShape3D.new()
 	room.radius = RADIUS
 	room.height = 1.0
@@ -143,6 +158,7 @@ func open(dodged: Array[Unit] = []) -> bool:
 	_build_solid()
 	set_meta(Space.KEY, get_instance_id())
 	_look = Space.LOOKS[Space.LAYERS.find(layer)]
+	_make_paint(ground.collider) # says how deep the soil is
 	_build_picture()
 	for body: StaticBody3D in [_solid] + _solid.find_children("*", "StaticBody3D", true, false):
 		body.collision_layer = layer
@@ -459,21 +475,27 @@ func _points(rings: Array[Callable]) -> PackedVector3Array:
 	return points
 
 
+static var _weaving := Mutex.new() # the meshes are made on other threads
 static var _woven := {} # number of rings -> which of their points each triangle has
 
 
 ## Joins that many rings into a skin that faces up and inward.
 static func _weave(rings: int) -> PackedInt32Array:
-	if not _woven.has(rings):
-		var order := PackedInt32Array()
-		for i in SIDES:
-			var j := (i + 1) % SIDES
-			for k in rings - 1:
-				var here := k * SIDES
-				var next := here + SIDES
-				order.append_array([here + i, here + j, next + i, here + j, next + j, next + i])
-		_woven[rings] = order
-	return _woven[rings]
+	_weaving.lock()
+	var order: PackedInt32Array = _woven.get(rings, PackedInt32Array())
+	_weaving.unlock()
+	if not order.is_empty():
+		return order
+	for i in SIDES:
+		var j := (i + 1) % SIDES
+		for k in rings - 1:
+			var here := k * SIDES
+			var next := here + SIDES
+			order.append_array([here + i, here + j, next + i, here + j, next + j, next + i])
+	_weaving.lock()
+	_woven[rings] = order
+	_weaving.unlock()
+	return order
 
 
 ## The skin as loose triangles.
@@ -668,13 +690,15 @@ func _build_picture() -> void:
 	var rough := func(a: float, y: float) -> float:
 		return 0.03 + 0.03 * sin(a * 11.0 + y * 9.0) + 0.02 * sin(a * 23.0 - y * 14.0)
 	var wall: Array[Callable] = [func(a: float, i: int) -> Vector3: return _rim(a, 0.03) + Vector3.UP * (_ground[i] + 0.05)]
-	var steps := ceili(depth / 0.2)
+	var steps := ceili(depth / WALL_STEP)
 	for k in range(1, steps + 1):
 		var y := -depth * k / steps
 		wall.append(func(a: float, i: int) -> Vector3:
-			return _rim(a, rough.call(a, y)) + Vector3.UP * (y + _ground[i] * (1.0 - float(k) / steps)))
-	for share: float in [0.8, 0.5, 0.0]:
-		wall.append(func(a: float, _i: int) -> Vector3: return _rim(a, 0.0) * share + Vector3.DOWN * depth)
+			return _rim(a, _set_back(a, -y)) + Vector3.UP * (y + _ground[i] * (1.0 - float(k) / steps)))
+	for ring: Array in [[0.97, 0.16], [0.9, 0.09], [0.8, 0.03], [0.5, 0.0], [0.0, 0.0]]: # rubble lies along the wall
+		wall.append(func(a: float, _i: int) -> Vector3:
+			var at: Vector3 = _rim(a, 0.0) * ring[0]
+			return at + Vector3.DOWN * (depth - ring[1] * (1.0 + _lumps.get_noise_3dv((_here + at) * 2.0))))
 	# Before the bodies in it: what is drawn late goes by distance, and the
 	# shaft's is measured to its mouth.
 	var rock := _add_mesh(shaft, wall, "pit_wall")
@@ -687,8 +711,8 @@ func _build_picture() -> void:
 	_add_mesh(self, lip, "pit_lip").name = "Lip"
 	var shell := _add_mesh(shaft, [
 		func(_a: float, _i: int) -> Vector3: return Vector3.DOWN * (depth + 0.15),
-		func(a: float, _i: int) -> Vector3: return _rim(a, 0.15) + Vector3.DOWN * (depth + 0.15),
-		func(a: float, i: int) -> Vector3: return _rim(a, 0.15) + Vector3.UP * (_ground[i] - 0.1)], "pit_shell")
+		func(a: float, _i: int) -> Vector3: return _rim(a, SHELL) + Vector3.DOWN * (depth + 0.15),
+		func(a: float, i: int) -> Vector3: return _rim(a, SHELL) + Vector3.UP * (_ground[i] - 0.1)], "pit_shell")
 	shell.material_override.render_priority = -10
 	var slab: Array[Callable] = []
 	for ring: Array in [[0.0, SLAB], [1.01, SLAB], [1.01, -SLAB], [0.0, -SLAB]]:
@@ -719,15 +743,21 @@ const PAINTS := {
 ## mouth is still opening then, and the wall alone is most of a frame's work.
 func _add_mesh(to: Node3D, rings: Array[Callable], shader: String) -> MeshInstance3D:
 	var made := MeshInstance3D.new()
-	made.material_override = ShaderMaterial.new()
+	made.material_override = ShaderMaterial.new() if shader == "pit_shell" else _paint.duplicate()
 	made.material_override.shader = PAINTS[shader]
 	to.add_child(made)
-	var order := _weave(rings.size())
 	_tasks.append(WorkerThreadPool.add_task(func() -> void:
+		var order := _weave(rings.size())
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = _points(rings)
 		arrays[Mesh.ARRAY_INDEX] = order
+		var deep := PackedVector2Array() # below the ground outside, for the paint
+		for i in arrays[Mesh.ARRAY_VERTEX].size():
+			var at: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+			var down := _ground[i % SIDES] - at.y
+			deep.append(Vector2(_into_rock(at, down), down))
+		arrays[Mesh.ARRAY_TEX_UV] = deep
 		var tool := SurfaceTool.new()
 		tool.create_from_arrays(arrays)
 		tool.generate_normals()
@@ -738,6 +768,96 @@ func _add_mesh(to: Node3D, rings: Array[Callable], shader: String) -> MeshInstan
 				faces.append(arrays[Mesh.ARRAY_VERTEX][at])
 			_wall_made.call_deferred(faces)))
 	return made
+
+
+const GROUND := "res://systems/pit_system/pit_ground.tres"
+static var _cut: ShaderMaterial # GROUND, loaded once
+var _paint: ShaderMaterial
+
+
+## The paint of the walls and the lip: GROUND's soil and rock, under the
+## ground this pit is opened in where that is Terrain3D's. Any other floor
+## breaks off as a grey slab.
+func _make_paint(ground: Node) -> void:
+	if _cut == null:
+		# Asked for in prepare(), when there was a spell to wait for.
+		var asked := ResourceLoader.load_threaded_get_status(GROUND) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		_cut = ResourceLoader.load_threaded_get(GROUND) if asked else load(GROUND)
+	_paint = _cut.duplicate()
+	_here = global_position
+	_take_the_ground(ground)
+
+
+## Metres of soil on the rock.
+const SOIL := 1.0
+var _soil := SOIL
+var _here: Vector3 # where it is, for the threads the meshes are made on
+static var _lumps := _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH, 0.7)
+static var _blocks := _noise(FastNoiseLite.TYPE_CELLULAR, 1.3)
+
+
+static func _noise(kind: FastNoiseLite.NoiseType, often: float) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = kind
+	noise.frequency = often
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	return noise
+
+
+## How far under the top of the rock a point `down` metres below the ground
+## is, less than 0 in the soil. The wall's shape and its paint both go by it.
+func _into_rock(at: Vector3, down: float) -> float:
+	if _soil <= 0.0:
+		return down
+	var flat := Vector3(at.x + _here.x, 0.0, at.z + _here.z)
+	return down - _soil * (1.0 + 0.4 * _lumps.get_noise_3dv(flat) + 0.15 * _lumps.get_noise_3dv(flat * 3.0))
+
+
+## How far the wall stands back from the mouth's edge: soil that has slid a
+## little from under the turf, and rock broken off in blocks.
+func _set_back(a: float, down: float) -> float:
+	var at := _rim(a, 0.0) + Vector3.DOWN * down
+	var here := _here + at
+	var soft := 0.07 + 0.05 * _lumps.get_noise_3dv(here) + 0.02 * _lumps.get_noise_3dv(here * 5.0)
+	var hard := 0.13 + 0.13 * _blocks.get_noise_3d(here.x, here.y * 1.7 + 0.25 * here.x, here.z) + 0.02 * _lumps.get_noise_3dv(here * 6.0)
+	return lerpf(0.03, lerpf(soft, hard, smoothstep(-0.1, 0.1, _into_rock(at, down))), smoothstep(0.0, 0.25, down))
+
+
+func _take_the_ground(ground: Node) -> void:
+	var terrain: Node = ground.get_parent() if ground else null # quarry_terrain3d.gd's collider is its child
+	if terrain == null or not terrain.is_class("Terrain3D"):
+		return
+	var counts := {} # texture -> how much of the edge shows it
+	var tone := Color(0, 0, 0)
+	var seen := 0
+	for i in 12:
+		var at := global_position + _rim(TAU * i / 12, 0.2)
+		var ids: Vector3 = terrain.data.get_texture_id(at)
+		if is_nan(ids.x):
+			continue
+		counts[int(ids.x)] = counts.get(int(ids.x), 0.0) + 1.0 - ids.z
+		counts[int(ids.y)] = counts.get(int(ids.y), 0.0) + ids.z
+		var here: Color = terrain.data.get_color(at)
+		tone += here.srgb_to_linear()
+		seen += 1
+	if seen == 0:
+		return
+	var most: int = counts.keys().reduce(func(a: int, b: int) -> int: return a if counts[a] >= counts[b] else b)
+	var top: Object = terrain.assets.get_texture_asset(most)
+	if top == null or top.albedo_texture == null:
+		return
+	tone /= seen
+	var tint: Color = top.albedo_color * tone # Terrain3D takes the first as it is
+	_paint.set_shader_parameter("top_albedo", top.albedo_texture)
+	_paint.set_shader_parameter("top_normal", top.normal_texture)
+	_paint.set_shader_parameter("top_tile", top.uv_scale)
+	_paint.set_shader_parameter("top_deep", 0.12)
+	_paint.set_shader_parameter("top_tint", Vector3(tint.r, tint.g, tint.b))
+	# The ground's own light and dark goes on into the soil.
+	_paint.set_shader_parameter("soil_tint", _paint.get_shader_parameter("soil_tint") * Vector3(tone.r, tone.g, tone.b))
+	if top.albedo_texture == _paint.get_shader_parameter("rock_albedo"):
+		_soil = 0.0 # nothing on the rock
 
 
 ## The mouths open in a world, for shaders: centre, radius.
@@ -876,6 +996,8 @@ static func _paints(part: GeometryInstance3D) -> Array[Material]:
 ## Makes the shaders these will need in a pit (_deep), one a frame, while the
 ## spell is being cast: compiled when they fall, they would hold up that frame.
 static func prepare(bodies: Array) -> void:
+	if _cut == null and ResourceLoader.load_threaded_get_status(GROUND) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(GROUND)
 	var tree := Engine.get_main_loop() as SceneTree
 	for body: Variant in bodies:
 		if not is_instance_valid(body):

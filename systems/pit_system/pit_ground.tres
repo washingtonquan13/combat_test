@@ -1,0 +1,36 @@
+[gd_resource type="ShaderMaterial" load_steps=10 format=3]
+
+[ext_resource type="Shader" path="res://systems/pit_system/pit_wall.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/packed_earth_albedo_height.res" id="packed_earth_a"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/packed_earth_normal_rough.res" id="packed_earth_n"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_albedo_height.res" id="cliff_rock_a"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_normal_rough.res" id="cliff_rock_n"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/scree_albedo_height.res" id="scree_a"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/scree_normal_rough.res" id="scree_n"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/loose_stones_albedo_height.res" id="stones_a"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/loose_stones_normal_rough.res" id="stones_n"]
+
+[resource]
+shader = ExtResource("shader")
+shader_parameter/top_albedo = ExtResource("cliff_rock_a")
+shader_parameter/top_normal = ExtResource("cliff_rock_n")
+shader_parameter/soil_albedo = ExtResource("packed_earth_a")
+shader_parameter/soil_normal = ExtResource("packed_earth_n")
+shader_parameter/rock_albedo = ExtResource("cliff_rock_a")
+shader_parameter/rock_normal = ExtResource("cliff_rock_n")
+shader_parameter/rubble_albedo = ExtResource("scree_a")
+shader_parameter/rubble_normal = ExtResource("scree_n")
+shader_parameter/stones_albedo = ExtResource("stones_a")
+shader_parameter/stones_normal = ExtResource("stones_n")
+shader_parameter/stones_tile = 0.7
+shader_parameter/stones_tint = Vector3(1.9, 1.55, 1.3)
+shader_parameter/top_tile = 0.7
+shader_parameter/soil_tile = 0.6
+shader_parameter/rock_tile = 0.4
+shader_parameter/rubble_tile = 0.57
+shader_parameter/top_tint = Vector3(0.4, 0.56, 0.8)
+shader_parameter/soil_tint = Vector3(0.62, 0.78, 0.88)
+shader_parameter/rock_tint = Vector3(0.72, 0.83, 0.93)
+shader_parameter/rubble_tint = Vector3(0.75, 0.75, 0.75)
+shader_parameter/top_deep = 0.25
+shader_parameter/relief = 1.3
