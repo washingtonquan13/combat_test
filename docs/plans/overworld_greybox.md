@@ -1,6 +1,6 @@
 # Overworld greybox: how abstract should the map be?
 
-Status 2026-12-28: three greyboxes built, the user's choice awaited. Nothing here is in the game; the live overworld
+Status 2026-12-28: four greyboxes and a trial camera built, the user's choice awaited. Nothing here is in the game; the live overworld
 is unchanged (`docs/systems/overworld_kit.md`).
 
 ## Agreed with the user (2026-12-28)
@@ -29,7 +29,8 @@ is unchanged (`docs/systems/overworld_kit.md`).
 
 Route, places, camera, avatar, light and fog are the same in all three, the last four being the live overworld's.
 Rebuild: `python -I tools/overworld_lab/greybox.py tools/overworld_lab/built` (the output is not in git). Walk it: run
-`tools/overworld_lab/greybox_walk.tscn`; 1, 2, 3 swap the version where you stand.
+`tools/overworld_lab/greybox_walk.tscn`; 1 to 4 swap the version where you stand, 5 the trial
+camera and today's.
 
 ## Measured
 
@@ -46,3 +47,38 @@ Share of the route with none of five landmarks in sight, and seconds the great t
 - At 60 degrees down, height is wasted: relief reads through cliffs, steps and shadow, buildings through roofs and footprint.
 - The avatar stands behind something 1%, 4% and 4% of the route; masses south of the route are kept low for this.
 - "In sight" means inside the picture and within that distance. It does not test whether something stands in front.
+
+## Second round: D, and the trial camera
+
+Asked by the user to part composition from scale. D has B's sizes, road widths and trees; C's eight composed districts at
+0.68 of their size; 182 ordinary buildings between them on A's street grid, each taking after its district and staying
+below it; every landmark enlarged by itself; land three times as high, worn by simulated rain instead of cut in steps.
+So B against D shows composition, C against D shows scale. It is no clean test: D also has more relief than B, more
+buildings than C and larger landmarks than B.
+
+The trial camera (`VIEWS` in `greybox_walk.gd`) looks 45 degrees down from the same 160 m, with haze from 250 to 1,600 m
+and shadows to 900 m.
+
+Measured with rays that buildings, land and trees all stop, every half second of the route, the mean of the four ways the
+camera can be turned. A landmark counts when two of nine points on it show:
+
+| | A trial | B trial | C trial | D trial | C today | D today |
+|---|---|---|---|---|---|---|
+| No landmark to be seen | 15% | 17% | 20% | 14% | 47% | 45% |
+| Avatar hidden | 5% | 6% | 6% | 4% | 4% | 4% |
+| Chaser 51 m off hidden | 8% | 3% | 4% | 6% | 1% | 3% |
+| Chaser 102 m off hidden | 9% | 6% | 5% | 8% | 3% | 5% |
+| Chaser 102 m off outside the picture | 12% | 12% | 12% | 12% | 12% | 13% |
+
+Looking north, the great tower shows for this much of the time it is in the picture: A 8.5 of 18 s, B 9.5 of 19 s,
+C 13 of 20 s, D 17 of 19 s.
+
+- Placement decides whether a landmark shows: in A and B ordinary buildings hide the tower half the time.
+- The trial camera cuts the part of the route without a landmark to about a third, and hides the avatar no more often.
+- Chasers are hidden about twice as often with it. A chaser that appears behind the party is outside the picture an
+  eighth of the time with either camera.
+- C with its masses kept lower for the 45 degree camera (SLOPE .95, not kept) sees the tower 18 of 20 s: C and D are then
+  level. D's gain over C is in how it looks, not in what it lets one see.
+- `spawn_metres()` ties how far off a chaser appears to where the haze begins, so this haze would move it from 102 m to
+  212 m unless that is set apart.
+- Not measured: frame time.

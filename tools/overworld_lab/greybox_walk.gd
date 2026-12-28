@@ -1,8 +1,9 @@
 extends Node3D
 ## Walk the greybox overworlds greybox.py builds, with the overworld's own avatar, camera, light and air.
-## 1, 2, 3 swap between A, B and C on the spot; the move, turn and zoom keys are the overworld's.
+## 1, 2, 3, 4 swap between A, B, C and D on the spot, 5 between the trial camera and air and the game's own; the move,
+## turn and zoom keys are the overworld's.
 ## From the command line, after `--`: route=A walks the route by itself and quits; stills=A dir=OUT saves the views;
-## measure=A prints how long each landmark is seen and how often the avatar is hidden.
+## measure=A prints what is hidden from the camera; view=game uses the game's camera and air.
 
 const BUILT := "res://tools/overworld_lab/built/"
 const N := 1024
@@ -11,6 +12,13 @@ const HALF := N * STEP / 2.0
 ## overworld.gd's avatar_speed_scale and avatar_icon_scale in tile_overworld.tscn.
 const SPEED_SCALE := 8.0
 const ICON_SCALE := 5.0
+## Degrees down, where the haze begins and ends, how thick it gets, how far shadows are drawn. `game` is tile_overworld.tscn's.
+const VIEWS := {
+	&"game": [60.0, 120.0, 520.0, 0.85, 300.0],
+	&"trial": [45.0, 250.0, 1600.0, 0.8, 900.0],
+}
+## What only the measuring rays touch: the trees.
+const TREES := 1 << 20
 
 @onready var _camera := $OverworldCamera
 var _avatar: OverworldAvatar
@@ -21,6 +29,7 @@ var _places: Array
 var _walking := false
 var _at := 0
 var _label: Label
+var _view := &"trial"
 
 
 func _ready() -> void:
@@ -43,6 +52,7 @@ func _ready() -> void:
 	_show(style)
 	add_child(_avatar)
 	_camera.target = _avatar
+	_look(StringName(told.get("view", "trial")))
 	_put(0.0)
 	for i in 4:
 		await get_tree().physics_frame
@@ -60,8 +70,10 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key.pressed and key.physical_keycode in [KEY_1, KEY_2, KEY_3]:
-		_show("ABC"[key.physical_keycode - KEY_1])
+	if key.pressed and key.physical_keycode == KEY_5:
+		_look(&"game" if _view == &"trial" else &"trial")
+	elif key.pressed and key.physical_keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		_show("ABCD"[key.physical_keycode - KEY_1])
 		_avatar.global_position.y = _ground(_avatar.global_position.x, _avatar.global_position.z) + 0.5
 
 
@@ -75,7 +87,20 @@ func _show(style: String) -> void:
 	add_child(_worlds[style])
 	(_worlds[style] as Node).process_mode = PROCESS_MODE_INHERIT
 	_style = style
-	_label.text = style
+	_label.text = style + ("" if _view == &"trial" else "   the game's camera")
+
+
+func _look(view: StringName) -> void:
+	_view = view
+	var v: Array = VIEWS[view]
+	_camera.tilt_to(v[0])
+	var air: Environment = $WorldEnvironment.environment
+	air.fog_depth_begin = v[1]
+	air.fog_depth_end = v[2]
+	air.fog_density = v[3]
+	$DirectionalLight3D.directional_shadow_max_distance = v[4]
+	_camera.far = 4000.0
+	_show(_style)
 
 
 func _build(style: String) -> Node3D:
@@ -125,8 +150,9 @@ func _shapes(path: String, solid: bool) -> MeshInstance3D:
 	mesh.surface_set_material(0, clay)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	if solid:
-		node.create_trimesh_collision()
+	node.create_trimesh_collision()
+	if not solid:
+		(node.get_child(0) as StaticBody3D).collision_layer = TREES
 	return node
 
 
@@ -185,31 +211,33 @@ func _stills(dir: String) -> void:
 	for i in _places.size():
 		_put(float(_places[i][1]))
 		await _shoot("%s/%s_%d.jpg" % [dir, _style, i])
-	for zoom: Array in [["near", 40.0], ["far", 130.0]]:
-		_camera.zoom_to(zoom[1])
+	for zoom: Array in [["near", 80.0], ["far", 260.0]]:
+		_camera.reach_to(zoom[1])
 		for i: int in [2, 5]:
 			_put(float(_places[i][1]))
 			await _shoot("%s/%s_%d_%s.jpg" % [dir, _style, i, zoom[0]])
-	# Not a view the game has: the same camera tilted up, and the whole map.
-	_camera.zoom_to(80.0)
 	_camera.set_physics_process(false)
-	for i: int in [1, 2, 6]:
-		_put(float(_places[i][1]))
-		_camera.pitch_degrees = 32.0
-		_camera.rotation.x = -deg_to_rad(32.0)
-		_camera.global_position = _avatar.global_position + _camera.global_basis.z * 160.0
-		await _shoot("%s/%s_%d_tilt.jpg" % [dir, _style, i])
-	var env: Environment = $WorldEnvironment.environment
-	env.fog_enabled = false
-	$DirectionalLight3D.directional_shadow_max_distance = 4000.0
+	$WorldEnvironment.environment.fog_enabled = false
+	$DirectionalLight3D.directional_shadow_max_distance = 3000.0
 	_camera.far = 6000.0
-	_camera.global_position = Vector3(-60, 1500, 900)
-	_camera.look_at(Vector3(-60, 0, -40))
+	_camera.global_position = Vector3(-60, 1250, 900)
+	_camera.look_at(Vector3(-60, 0, -100))
 	await _shoot("%s/%s_map.jpg" % [dir, _style])
 
 
-## Walks the route in 24 m steps (half a second each) and asks what the camera sees: how often something stands before
-## the avatar, and for how many seconds each landmark is in the picture, at the game's tilt and at a lower one.
+## Whether `at` shows from the camera: in the picture, with nothing before it. What is hit within `own` metres of it, seen
+## from above, is the thing itself.
+func _shows(at: Vector3, own := 0.0) -> bool:
+	if not _camera.is_position_in_frustum(at):
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, at, 0xFFFFFFFF, [_avatar.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or Vector2(hit.position.x - at.x, hit.position.z - at.z).length() < own
+
+
+## Walks the route in 24 m steps (half a second each) and asks what the camera sees, looking north as the film does and then
+## turned each way the player may turn it: whether the avatar shows, whether a chaser would (eight ways round, as far off as
+## it appears today and half that; not where it would stand in a building), and which landmarks do.
 func _measure() -> void:
 	var marks: Array = JSON.parse_string(FileAccess.get_file_as_string(BUILT + _style + "/route.json")).marks
 	var high: Image = _worlds[_style].get_meta(&"high")
@@ -217,36 +245,57 @@ func _measure() -> void:
 	for i in _route.size() - 1:
 		length += _route[i].distance_to(_route[i + 1])
 	_camera.set_physics_process(false)
-	# Tilt, and how far one still makes things out: today's air has taken two thirds of a colour by 420 m.
-	for view: Vector2 in [Vector2(60, 420), Vector2(60, 1000), Vector2(45, 420), Vector2(45, 1000)]:
-		var tilt := view.x
-		var seen := {}
-		var hidden := 0
+	var clear: float = 420.0 if _view == &"game" else 1000.0
+	var line := ""
+	for turn in 4:
+		_camera._yaw = turn * PI / 2.0
 		var steps := 0
+		var hidden := 0
+		var chasers := {51.0: [0, 0, 0], 102.0: [0, 0, 0]}
 		var none := 0
+		var seen := {}
+		var before := {}
 		for along in range(0, int(length), 24):
 			_put(along)
 			await get_tree().physics_frame
-			_camera.rotation.x = -deg_to_rad(tilt)
-			_camera.global_position = _avatar.global_position + _camera.global_basis.z * 160.0
-			var eye: Vector3 = _camera.global_position
-			hidden += int(not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-					eye, _avatar.global_position + Vector3(0, 6, 0), 0xFFFFFFFF, [_avatar.get_rid()])).is_empty())
 			steps += 1
+			var here := _avatar.global_position
+			hidden += int(not _shows(here + Vector3(0, 6, 0)))
+			for away: float in chasers:
+				for k in 8:
+					var at := here + Vector3.RIGHT.rotated(Vector3.UP, k * PI / 4.0) * away
+					var land := high.get_pixel(clampi(int((at.x + HALF) / STEP), 0, N - 1), clampi(int((at.z + HALF) / STEP), 0, N - 1)).r
+					if land < -0.5 or absf(_ground(at.x, at.z) - land) > 1.5:
+						continue
+					at.y = land + 6.0
+					chasers[away][0] += 1
+					if not _camera.is_position_in_frustum(at):
+						chasers[away][1] += 1
+					elif not _shows(at):
+						chasers[away][2] += 1
 			var any := false
 			for mark: Array in marks:
-				var x: float = mark[1]
-				var z: float = mark[2]
-				var foot := maxf(high.get_pixel(int((x + HALF) / STEP), int((z + HALF) / STEP)).r, 0.0)
-				for y: float in [0.1, 0.5, 0.9]:
-					for side: float in [-0.4, 0.0, 0.4]:
-						var at := Vector3(x + side * float(mark[3]), foot + y * float(mark[4]), z)
-						if _camera.is_position_in_frustum(at) and at.distance_to(eye) < view.y:
-							seen[mark[0]] = {along = true} if not seen.has(mark[0]) else seen[mark[0]]
-							seen[mark[0]][along] = true
-							any = true
+				var foot := maxf(high.get_pixel(int((float(mark[1]) + HALF) / STEP), int((float(mark[2]) + HALF) / STEP)).r, 0.0)
+				var framed := false
+				var shown := 0
+				for y: float in [0.15, 0.5, 0.9]:
+					for side: float in [-0.3, 0.0, 0.3]:
+						var at := Vector3(float(mark[1]) + side * float(mark[3]), foot + y * float(mark[4]), mark[2])
+						if at.distance_to(_camera.global_position) < clear and _camera.is_position_in_frustum(at):
+							framed = true
+							shown += int(_shows(at, float(mark[3]) * 0.8 + 4.0))
+				if framed:
+					before[mark[0]] = before.get(mark[0], 0) + 1
+				# Two of nine points make a landmark one can tell.
+				if shown >= 2:
+					seen[mark[0]] = seen.get(mark[0], 0) + 1
+					any = true
 			none += int(not any)
-		var line := ""
+		line = "MEASURE %s %s turned %d: avatar hidden %d%%; " % [_style, _view, turn * 90, 100 * hidden / steps]
+		for away: float in chasers:
+			var c: Array = chasers[away]
+			line += "chaser at %d m off screen %d%% hidden %d%% (of %d); " % [away, 100 * c[1] / c[0], 100 * c[2] / c[0], c[0]]
+		line += "no landmark %d%%;" % [100 * none / steps]
 		for mark: Array in marks:
-			line += "%s %.1f s, " % [mark[0], (seen[mark[0]].size() - 1 if seen.has(mark[0]) else 0) * 0.5]
-		print("MEASURE %s tilt %d, air clear to %d m: avatar behind something %d%%, no landmark in sight %d%%; in sight: %s" % [_style, tilt, view.y, 100 * hidden / steps, 100 * none / steps, line])
+			line += " %s %.1f of %.1f s," % [mark[0], seen.get(mark[0], 0) * 0.5, before.get(mark[0], 0) * 0.5]
+		print(line)

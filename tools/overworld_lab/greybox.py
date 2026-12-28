@@ -1,7 +1,9 @@
 """One overworld layout drawn at three degrees of abstraction (docs/plans/overworld_greybox.md).
-python -I tools/overworld_lab/greybox.py OUT_DIR   writes A, B and C: height.bin, color.bin, solid.bin, soft.bin, route.json
+python -I tools/overworld_lab/greybox.py OUT_DIR [ABCD] [SLOPE]   writes each of them: height.bin, color.bin, solid.bin, soft.bin, route.json
 
-Where things are never differs between them. Only `STYLES` does. Metres; x east, z south, sea level 0.
+Where things are never differs between them. Only `STYLES` does. SLOPE is how high a mass south of the
+route may rise for each metre it stands from it, so the avatar stays in view: 1.6 for a camera 60 degrees down, .95 for 45.
+Metres; x east, z south, sea level 0.
 """
 import sys, os, json
 import numpy as np
@@ -21,6 +23,9 @@ STYLES = {
     'C': dict(relief=3.0, terrace=8, main=30, inter=52, path=12, deck=26, hump=10, house=(34, 42, 23), house_gap=60, wall=14,
               tree=(33, 36, 46), pylon=(60, 15, 240), mast=(120, 15), water=(60, 32), tower=(92, 125), hall=(92, 60), truss=(34, 4.5)),
 }
+# D: B's sizes, C's composed districts among ordinary buildings, each landmark blown up by itself, and land that rain has worn.
+STYLES['D'] = dict(STYLES['B'], relief=3.0, worn=True, house_gap=28, water=(58, 27), tower=(80, 140), hall=(76, 58), truss=(30, 3.4), mast=(130, 12))
+SLOPE = dict(A=1.6, B=1.6, C=1.6, D=.95)
 
 # ---- the layout ----
 SETTLE, TOWER, HALL, MAST = (-300, 800), (262, -520), (-436, -700), (-150, -935)
@@ -136,7 +141,30 @@ GREY, HOME, ROAD, CONCRETE = (.60, .60, .62), (.66, .58, .50), (.20, .20, .22), 
 MARK, DOOR, BLOCK, LEAF, DEAD = (.74, .70, .62), (.80, .52, .20), (.50, .25, .20), (.20, .30, .20), (.33, .32, .26)
 
 
-def build(name, out):
+def rain(h, drops=70000, steps=60, seed=3):
+    """Wears gullies and spurs into the land: drops run downhill, take soil where they are fast and leave it where they slow."""
+    rng = np.random.default_rng(seed); h = h.copy(); batch = 7000
+    for _ in range(drops // batch):
+        x, y = rng.uniform(1, N - 3, (2, batch)); dx = np.zeros(batch); dy = np.zeros(batch); load = np.zeros(batch); speed = np.ones(batch); water = np.ones(batch)
+        for _ in range(steps):
+            i, j = y.astype(int), x.astype(int); v, u = y - i, x - j
+            a, b, c, d = h[i, j], h[i, j + 1], h[i + 1, j], h[i + 1, j + 1]
+            gx = (b - a) * (1 - v) + (d - c) * v; gy = (c - a) * (1 - u) + (d - b) * u
+            here = a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v
+            dx = dx * .3 - gx * .7; dy = dy * .3 - gy * .7; l = np.hypot(dx, dy) + 1e-9; dx /= l; dy /= l
+            nx = np.clip(x + dx, 1, N - 3); ny = np.clip(y + dy, 1, N - 3)
+            p, q = ny.astype(int), nx.astype(int); t, s = ny - p, nx - q
+            there = h[p, q] * (1 - s) * (1 - t) + h[p, q + 1] * s * (1 - t) + h[p + 1, q] * (1 - s) * t + h[p + 1, q + 1] * s * t
+            fall = here - there; can = np.maximum(fall, .01) * speed * water * 5
+            take = np.where(fall < 0, -np.minimum(-fall, load), np.where(load > can, -(load - can) * .3, np.minimum((can - load) * .3, np.maximum(fall, 0))))
+            load += take
+            for e, f, w in ((i, j, (1 - u) * (1 - v)), (i, j + 1, u * (1 - v)), (i + 1, j, (1 - u) * v), (i + 1, j + 1, u * v)): np.subtract.at(h, (e, f), take * w * .6)
+            speed = np.sqrt(np.maximum(speed ** 2 + fall * 4, .01)).clip(0, 6); water *= .97; x, y = nx, ny
+    return gaussian_filter(h, .8)
+
+
+def build(name, out, slope=None):
+    slope = slope or SLOPE[name]
     S = STYLES[name]; rng = np.random.default_rng(7)
     R = S['relief']
     # Land: a coast in the east, high ground in the west, a river across, a city on low ground.
@@ -148,6 +176,11 @@ def build(name, out):
     if S['terrace']:
         k = high / S['terrace']; f = k - np.floor(k)
         high = high * .15 + .85 * S['terrace'] * (np.floor(k) + ramp(.62, 1.0, f))
+    if S.get('worn'):
+        # Ridges with sharp backs where the land is high, a bluff along the river, and rain over it all.
+        back = 1 - 2 * abs(noise(11, 21)) + .5 * (1 - 2 * abs(noise(23, 22)))
+        high = high * (.75 + .35 * back) + 16 * ramp(70, 120, nearest(curve(RIVER), X, Z)[0] + 30 * noise(14, 23)) * ramp(260, 150, nearest(curve(RIVER), X, Z)[0]) * ramp(-.1, .4, noise(6, 24))
+        high = np.maximum(rain(np.maximum(high, 0)), 0)
     h = 3 + high
     wet = np.exp(-(((X + 270) / 240) ** 2 + ((Z + 330) / 180) ** 2) ** 2)
     h = h * (1 - wet) + wet * (.1 + 3.2 * noise(26, 5))
@@ -217,7 +250,7 @@ def build(name, out):
         return all(np.hypot(x - a, z - b) > r + c for a, b, c in marks)
     def low(x, z, r, y0, high):
         near = route[(abs(route[:, 0] - x) < r + 7) & (route[:, 1] < z - r)]
-        return high if not len(near) else min(high, ((z - r - near[:, 1]).min() - 3) * 1.6)
+        return high if not len(near) else min(high, ((z - r - near[:, 1]).min() - 3) * slope)
     def stand(x, z): return float(ground(x, z))
 
     # Primary landmark: the great tower, broken at the top. Its size grows sideways, since the camera caps its height.
@@ -278,6 +311,17 @@ def build(name, out):
             solid.house(x, z, 26, 34 + 5 * (i % 2), y, low(x, z, 16, y, 20 + 5 * (i % 3)), HOME, a); n_home += 1
         solid.box(cx, cz + 24, 26, 20, y - 4, y + 15, GREY); solid.box(cx, cz + 26, 13, 13, y + 15, y + 34, GREY); solid.prism(np.array([(-9, -9), (9, -9), (9, 9), (-9, 9)]), np.array([(-9, -9), (9, -9), (9, 9), (-9, 9)]) * .05, y + 34, y + 46, np.array(HOME) * .72, 0, (cx, cz + 26))
         n_home += homes(*SUNKEN, -2.2, 0)
+    elif name == 'D':
+        # The same town at B's size: two rings of houses, gable to the street, and the keep.
+        cx, cz = SETTLE; y = stand(cx, cz); n_home = 0; w, d, H = S['house']
+        for radius, count in ((63, 17), (37, 9)):
+            for i in range(count):
+                a = (i + .5) * 2 * np.pi / count - np.pi / 2; x, z = cx + radius * np.cos(a), cz + radius * np.sin(a)
+                if not free(x, z, 9) or np.hypot(x - cx, z - cz - 26) < 26: continue
+                solid.house(x, z, w * rng.uniform(.85, 1.05), d * .85, y, low(x, z, 10, y, H * rng.uniform(.85, 1.3)), HOME, a + rng.uniform(-.08, .08)); n_home += 1
+        solid.box(cx, cz + 26, 24, 18, y - 4, y + 13, GREY); solid.box(cx, cz + 28, 11, 11, y + 13, y + 30, GREY)
+        o = np.array([(-7.5, -7.5), (7.5, -7.5), (7.5, 7.5), (-7.5, 7.5)]); solid.prism(o, o * .05, y + 30, y + 42, np.array(HOME) * .72, 0, (cx, cz + 28))
+        n_home += homes(*SUNKEN, -2.2, .06)
     else:
         n_home = homes(*SETTLE, 66 - S['house'][1] * .3, None, .12) + homes(*SUNKEN, -2.2, .15)
 
@@ -306,35 +350,57 @@ def build(name, out):
                     c = np.array(GREY) * rng.uniform(.85, 1.08); solid.box(x, z, w, d, y - 6, y + H * .7, c)
                     solid.box(x + rng.uniform(-3, 3), z, w * .6, d * .6, y + H * .7, y + H, c); n_city += 1
     else:
-        # Each neighbourhood is one plinth with its own silhouette on it.
-        g = np.array(GREY)
+        # Each neighbourhood is one plinth with its own silhouette on it. `size` and `tall` shrink it about its own middle.
+        size, tall = (1, 1) if name == 'C' else (.68, .88)
+        g = np.array(GREY); mid = (0, 0); taken = []
         def plinth(x, z, w, d):
-            nonlocal n_city
-            y = max(stand(x, z), 0)
+            nonlocal n_city, mid
+            mid = (x, z); w, d = w * size, d * size; y = max(stand(x, z), 0); taken.append((x, z, w, d))
             u, v = np.meshgrid(np.linspace(-w / 2, w / 2, 9), np.linspace(-d / 2, d / 2, 9)); u, v = u.ravel() + x, v.ravel() + z
-            gap = min(min(nearest(l, u, v)[0].min() - S[k] / 2 for l, k in ((main, 'main'), (blocked, 'main'), (path, 'path'))), np.hypot(u - TOWER[0], v - TOWER[1]).min() - 69)
+            gap = min(min(nearest(l, u, v)[0].min() - S[k] / 2 for l, k in ((main, 'main'), (blocked, 'main'), (path, 'path'))), np.hypot(u - TOWER[0], v - TOWER[1]).min() - S['tower'][0] * .75)
             if gap < 0: print('   plinth', x, z, 'overlaps a road or the tower by', round(-gap))
-            solid.box(x, z, w, d, y - 9, y + 5, g * .78); n_city += 1
-            return y + 5
-        def block(x, z, w, d, y, H, c=1.0, **more):
-            solid.box(x, z, w, d, y, y + low(x, z, d / 2, y, H), g * c, **more)
+            solid.box(x, z, w, d, y - 9, y + 5 * size, g * .78); n_city += 1
+            return y + 5 * size
+        def at(x, z): return mid[0] + (x - mid[0]) * size, mid[1] + (z - mid[1]) * size
+        def block(x, z, w, d, y, H, c=1.0, up=0, lean=(0, 0), **more):
+            x, z = at(x, z); w, d, y = w * size, d * size, y + up * tall
+            solid.box(x, z, w, d, y, y + low(x, z, d / 2, y, H * tall), g * c, lean=(lean[0] * size, lean[1] * size), **more)
+        def drum(x, z, r, y, up, H, c, n, taper):
+            solid.round(*at(x, z), r * size, y + up * tall, y + (up + H) * tall, g * c, n, taper)
         y = plinth(-62, -262, 118, 76)       # the gate: twin blocks and the bridge between them
-        block(-92, -262, 34, 50, y, 58); block(-32, -262, 34, 50, y, 58); solid.box(-62, -262, 30, 16, y + 34, y + 44, g * .9)
+        block(-92, -262, 34, 50, y, 58); block(-32, -262, 34, 50, y, 58); block(-62, -262, 30, 16, y, 10, .9, up=34)
         y = plinth(-30, -360, 104, 62)       # a stepped block
-        for k in range(3): block(-34, -362, 78 - 24 * k, 50 - 14 * k, y + 13 * k, 14, 1 - .06 * k)
+        for k in range(3): block(-34, -362, 78 - 24 * k, 50 - 14 * k, y, 14, 1 - .06 * k, up=13 * k)
         y = plinth(188, -262, 104, 74)       # a slab, half of it gone
         block(168, -258, 48, 34, y, 52, .9); block(212, -258, 44, 34, y, 24, .9, taper=.8)
         y = plinth(196, -346, 88, 62)        # three towers of three heights
         for k, H in enumerate((40, 62, 84)): block(168 + 28 * k, -346 - 4 * k, 23, 34, y, H, 1.04)
         y = plinth(300, -390, 84, 84)        # a stepped spire in the water
-        for k in range(4): block(300, -390, 66 - 15 * k, 66 - 15 * k, y + 21 * k, 22, 1)
-        y = plinth(300, -240, 84, 84)        # an arena, roofless on one side
-        solid.round(300, -240, 38, y, y + 18, g * 1.05, 16, .94); solid.round(300, -240, 30, y + 18, y + 26, g * .9, 16, .8)
+        for k in range(4): block(300, -390, 66 - 15 * k, 66 - 15 * k, y, 22, 1, up=21 * k)
+        y = plinth(300, -240, 84, 84)        # an arena
+        drum(300, -240, 38, y, 0, 18, 1.05, 16, .94); drum(300, -240, 30, y, 18, 8, .9, 16, .8)
         y = plinth(-62, -540, 122, 92)       # works: a shed and its chimneys
-        solid.house(-78, -540, 60, 76, y, 34, g * .95, 0)
-        for k in range(3): solid.round(-24, -568 + 28 * k, 9, y, y + 72 - 8 * k, g * 1.08, 10, .72)
+        solid.house(*at(-78, -540), 60 * size, 76 * size, y, 34 * tall, g * .95, 0)
+        for k in range(3): drum(-24, -568 + 28 * k, 9, y, 0, 72 - 8 * k, 1.08, 10, .72)
         y = plinth(48, -548, 74, 82)         # a tower block that leans
         block(48, -550, 40, 40, y, 74, .97, lean=(-9, 0))
+        if name == 'D':
+            # Ordinary buildings between them, on A's street grid. Each takes after the district it stands in and keeps below it.
+            kinds = ['row', 'block', 'shed', 'block', 'block', 'shed', 'shed', 'row']
+            for bx in np.arange(x0 - cw + 25, x0 + cw, 44):
+                for bz in np.arange(z0 - cd + 25, z0 + cd, 44):
+                    near = int(np.argmin([np.hypot(bx - t[0], bz - t[1]) for t in taken])); kind = kinds[near]
+                    spots = {'block': ((-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)), 'row': ((-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)), 'shed': ((-9.5, 0), (9.5, 0))}[kind]
+                    for a, b in spots:
+                        x, z = bx + a, bz + b; w, d = {'block': rng.uniform(14, 18, 2), 'row': (rng.uniform(13, 15), 17), 'shed': (16, rng.uniform(26, 36))}[kind]
+                        if rng.random() < .1 or not free(x, z, 9 if kind != 'shed' else 11): continue
+                        if any(abs(x - t[0]) < (t[2] + w) / 2 + 1 and abs(z - t[1]) < (t[3] + d) / 2 + 1 for t in taken): continue
+                        y = stand(x, z); H = low(x, z, d / 2, y, {'block': rng.uniform(12, 30) * (.7 + .5 * rise(x, z)), 'row': rng.uniform(9, 13), 'shed': rng.uniform(9, 14)}[kind])
+                        if H < 4: continue
+                        c = g * rng.uniform(.82, 1.0)
+                        if kind == 'block': solid.box(x, z, w, d, y - 6, y + H, c)
+                        else: solid.house(x, z, w, d, y, H, c, 0)
+                        n_city += 1
 
     # Forests: single trees, then clumps, then whole canopies.
     r, H, g = S['tree']; n_tree = 0
@@ -348,7 +414,7 @@ def build(name, out):
                 y = stand(x, z); k = rng.uniform(.8, 1.15); Hh = low(x, z, r, y, H * k)
                 c = np.array(LEAF) * rng.uniform(.8, 1.2)
                 if name == 'A': soft.round(x, z, r * k, y - 1, y + Hh, c, 6, .08)
-                else: soft.dome(x, z, r * k, y - 2, Hh, c, 8, 2 if name == 'B' else 3)
+                else: soft.dome(x, z, r * k, y - 2, Hh, c, 8, 3 if name == 'C' else 2)
                 n_tree += 1
 
     colour = np.empty((N, N, 3))
@@ -376,4 +442,4 @@ def noise_at(x, z):
 
 
 if __name__ == '__main__':
-    for style in (sys.argv[2] if len(sys.argv) > 2 else 'ABC'): build(style, sys.argv[1])
+    for style in (sys.argv[2] if len(sys.argv) > 2 else 'ABCD'): build(style, sys.argv[1], float(sys.argv[3]) if len(sys.argv) > 3 else None)
