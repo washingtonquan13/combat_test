@@ -19,10 +19,15 @@ extends Node
 const EFFECT := "res://addons/emberlight/emberlight_effect.gd"
 const INCLUDE := "res://addons/emberlight/emberlight.gdshaderinc"
 const LIBRARY := "res://addons/emberlight_map/emberlight_map.gdextension"
-const CALL := "ember_light_and_mirror(SCREEN_UV, PROJECTION_MATRIX, VIEWPORT_SIZE, IRRADIANCE, RADIANCE); RADIANCE.a *= ember_rough_only(ROUGHNESS);"
+## A camera whose cull_mask has this layer brings its own light: materials it
+## shares with the area on screen leave Emberlight out in its picture. The
+## shader otherwise tells another view only by its size.
+const OWN_LIGHT_LAYER := 1 << 30
+const VIEW_SIZE := "VIEWPORT_SIZE * float((CAMERA_VISIBLE_LAYERS & (1u << 30u)) == 0u)"
+const CALL := "ember_light_and_mirror(SCREEN_UV, PROJECTION_MATRIX, " + VIEW_SIZE + ", IRRADIANCE, RADIANCE); RADIANCE.a *= ember_rough_only(ROUGHNESS);"
 ## Water and glass, which the light passes never see: they mirror the sky only
 ## as far as the place behind them is open to it.
-const CALL_CLEAR := "ember_clear(SCREEN_UV, PROJECTION_MATRIX, VIEWPORT_SIZE, ROUGHNESS, IRRADIANCE, RADIANCE);"
+const CALL_CLEAR := "ember_clear(SCREEN_UV, PROJECTION_MATRIX, " + VIEW_SIZE + ", ROUGHNESS, IRRADIANCE, RADIANCE);"
 const REFLECTIONS := "res://addons/emberlight/reflections/reflections.gd"
 const MAX_LAMPS := 16
 ## Video memory that has to be free, MB. It takes about 600 with reflections.

@@ -5,29 +5,30 @@ extends UIScreen
 ## and C (skills), plus a portrait pick. Bucket B is deliberately not
 ## part of this — see PointBuyTable's own header for why.
 ##
-## Tab-based (a plain TabContainer — matches this project's own "prefer
-## built-in Godot mechanisms" stance rather than hand-rolling a page
-## switcher), specifically so adding a 5th/6th tab later (background,
-## starting gear, ...) is just another TabContainer child, not a
-## reflow of an ever-more-crowded single screen. Back/Confirm live
-## OUTSIDE the tabs, at the bottom, since Confirm's validity depends on
-## every tab at once regardless of which one is currently showing.
-## For the same reason a character sheet (portrait, name, attribute
-## summary, a checklist of what Confirm is waiting for) sits beside the
-## tabs and stays visible whichever tab is open; its derived-stats line
-## follows the attribute steppers through StatDatabase, the same formulas
-## the spawned unit uses. Which attributes are bought is data too: every
-## stat file with a point_buy table gets a row. The Origin tab is a deliberate placeholder:
-## disabled controls laid out for choices that are not built yet. The DEBUG
-## Auto-Fill/Quick Create buttons show in debug builds only.
+## LAID OUT AS BG3'S (read from its own layout files, 2026-12-28): the
+## person stands in the middle the whole time (CreationStage) and three
+## pages pass over them.
+## - ABILITIES: what to spend on, on the left (its own tab column, then the
+##   panel), and a summary of the build on the right.
+## - APPEARANCE: the panel on the right, its tabs at the edge, and the
+##   camera close on the face.
+## - NAMING: a name and nothing else.
+## The buttons that go between them stand at the bottom centre, with a line
+## over them saying what is still missing; the way out is top right.
+## Pages and tabs are nodes in the .tscn. A new choice is a new tab in one of
+## the two TabContainers: the tab columns are filled from their children.
+##
+## The summary's derived stats follow the attribute steppers through
+## StatDatabase, the same formulas the spawned unit uses. Which attributes are
+## bought is data too: every stat file with a point_buy table gets a row. The
+## DEBUG Auto-Fill/Quick Create buttons show in debug builds only.
 ##
 ## A UIScreen living permanently under MainRoot's CanvasLayer, NOT a
 ## world — same reasoning as main_menu.gd's own header. Reached from the
 ## title screen's Start button; Confirm is the one place in the whole
 ## front end that actually loads a world, because that's the moment the
-## game proper begins. If a 3D framing set for the character being built
-## is ever wanted (BG3 stands yours on a plinth), that's an ordinary
-## backdrop world loaded underneath this screen, not a replacement for it.
+## game proper begins. The set the person stands on is a small world inside
+## this screen, not one of WorldManager's.
 ##
 ## On Confirm, a real Unit can't be built yet — there's no arena loaded
 ## to place it in — so the result is written into PartyManager.
@@ -54,8 +55,8 @@ extends UIScreen
 ## cost tables only set the caps. Each row's floor is the member's
 ## current value, so nothing already bought can be sold back, and the
 ## pool is what that member has unspent rather than the table's
-## point_pool. Origin, Portrait and the name are fixed by then and
-## hidden; an Abilities tab appears instead — the ONLY place abilities
+## point_pool. The looks and the name are fixed by then, so only the
+## abilities page shows; an Abilities tab appears on it — the ONLY place abilities
 ## are bought (a new character starts with just the basics). Confirm
 ## writes onto the member's Character (body or not) and hands back what was spent; whatever was
 ## not spent stays with Progression for next time. Back cancels and
@@ -76,8 +77,8 @@ const SKILL_TABLE: PointBuyTable = preload("res://data/character_creation/skill_
 ## different absolute scales of the same 4:5 shape, not two different
 ## crops.
 const PORTRAIT_ASPECT_RATIO: Vector2 = Vector2(80, 100)
-const PORTRAIT_GRID_CELL_SCALE: float = 0.8  # 64x80
-const PORTRAIT_PREVIEW_SCALE: float = 2.0  # 160x200
+const PORTRAIT_GRID_CELL_SCALE: float = 1.0
+const FACE_SCALE: float = 1.6
 const PORTRAITS_DIR: String = "res://assets/portraits/"
 const PORTRAIT_EXTENSIONS: Array[String] = ["jpg", "jpeg", "png"]
 
@@ -111,27 +112,55 @@ const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin
 @onready var _name_edit: LineEdit = %NameEdit
 @onready var _portrait_grid: GridContainer = %PortraitGrid
 @onready var _preview_texture: TextureRect = %PreviewTexture
-@onready var _portrait_placeholder: Control = %PortraitPlaceholder
-@onready var _attribute_summary: Label = %AttributeSummary
-@onready var _derived_summary: Label = %DerivedSummary
+@onready var _summary: GridContainer = %Summary
+@onready var _summary_skills: Label = %SummarySkills
 @onready var _checklist: Label = %Checklist
 @onready var _debug_tools: Control = %DebugTools
 @onready var _start_area_picker: OptionButton = %StartAreaPicker
 @onready var _attributes_header: Label = %AttributesHeader
+@onready var _attributes_hint: Label = %AttributesHint
 @onready var _attributes_list: VBoxContainer = %AttributesList
 @onready var _skills_header: Label = %SkillsHeader
 @onready var _skills_list: VBoxContainer = %SkillsList
 @onready var _confirm_button: Button = %ConfirmButton
 @onready var _back_button: Button = %BackButton
+@onready var _appearance_button: Button = %AppearanceButton
+@onready var _abilities_button: Button = %AbilitiesButton
+@onready var _proceed_button: Button = %ProceedButton
+@onready var _stage: CreationStage = %Stage
+@onready var _looks: TabContainer = %Looks
+@onready var _face_grid: GridContainer = %FaceGrid
+@onready var _body_buttons: Array[Button] = [%BodyMale, %BodyFemale]
+@onready var _pages: Dictionary[Page, Control] = {
+	Page.ABILITIES: %AbilitiesPage, Page.APPEARANCE: %AppearancePage, Page.NAMING: %NamingPage}
 @onready var _title: Label = %Title
 @onready var _abilities_header: Label = %AbilitiesHeader
 @onready var _abilities_list: VBoxContainer = %AbilitiesList
 
+enum Page { ABILITIES, APPEARANCE, NAMING }
+
 ## Tab indices, as the .tscn orders them.
-const TAB_ORIGIN: int = 0
-const TAB_PORTRAIT: int = 1
-const TAB_ATTRIBUTES: int = 2
-const TAB_ABILITIES: int = 4
+const TAB_ATTRIBUTES: int = 0
+const TAB_ABILITIES: int = 2
+
+## How far a page comes in from its side, and how long it takes: BG3's 0.6 s.
+const PAGE_SLIDE: float = 700.0
+const PAGE_SECONDS: float = 0.6
+## Where the person stands on each page, right of the middle, as a share of
+## the screen's height: the middle of what the panels leave free.
+const PERSON_ASIDE: Dictionary[Page, float] = {
+	Page.ABILITIES: 0.17, Page.APPEARANCE: -0.32, Page.NAMING: 0.0}
+
+## The people a new character can be, by body type. The first is who a new
+## one starts as.
+@export var male_looks: Array[CharacterPreset] = []
+@export var female_looks: Array[CharacterPreset] = []
+
+var _page: Page = Page.ABILITIES
+var _look: CharacterPreset = null
+var _face_buttons: Dictionary[CharacterPreset, Button] = {}
+var _tab_columns: Dictionary[TabContainer, VBoxContainer] = {}
+var _sliding: Tween = null
 
 ## Stat ids with a point_buy table, in display order — the rows.
 var _attribute_ids: Array[String] = []
@@ -189,6 +218,12 @@ func _ready() -> void:
 		start_area = _start_area_picker.get_item_metadata(index))
 
 	_build_portrait_grid()
+	_build_faces()
+	_build_tab_column(_tabs, %TabColumn)
+	_build_tab_column(_looks, %LookColumn)
+	_appearance_button.pressed.connect(go_to.bind(Page.APPEARANCE))
+	_abilities_button.pressed.connect(go_to.bind(Page.ABILITIES))
+	_proceed_button.pressed.connect(go_to.bind(Page.NAMING))
 
 	# Same reset-on-show idiom as main_menu.gd/esc_menu.gd/stash_panel.gd's
 	# own visibility_changed handlers — see this file's header for why a
@@ -217,13 +252,11 @@ func reset() -> void:
 	if not is_instance_valid(_level_up_member):
 		_level_up_member = null
 	var levelling: bool = _level_up_member != null
-	_tabs.set_tab_hidden(TAB_ORIGIN, levelling)
-	_tabs.set_tab_hidden(TAB_PORTRAIT, levelling)
-	_tabs.set_tab_hidden(TAB_ABILITIES, not levelling)
+	_show_tab(_tabs, TAB_ABILITIES, levelling)
 	_name_edit.editable = not levelling
 	_debug_tools.visible = OS.is_debug_build() and not levelling
-	_back_button.text = "CANCEL" if levelling else "BACK"
-	_confirm_button.text = "LEVEL UP" if levelling else "BEGIN ADVENTURE"
+	_back_button.tooltip_text = "Cancel" if levelling else "Back to the title screen"
+	_confirm_button.text = "LEVEL UP" if levelling else "VENTURE FORTH"
 	_floor_attributes.clear()
 	_floor_skills.clear()
 	_picked_abilities.clear()
@@ -240,10 +273,12 @@ func reset() -> void:
 	_refresh_skills()
 	_refresh_abilities()
 	_update_confirm_state()
+	go_to(Page.ABILITIES, false)
 
 
 func _reset_create() -> void:
 	_title.text = "CREATE YOUR CHARACTER"
+	_attributes_hint.text = "Every point must be spent. Lowering a score below 10 gives points back."
 	_points.clear()
 	_name_edit.text = ""
 
@@ -253,13 +288,9 @@ func _reset_create() -> void:
 	for skill in SkillDatabase.get_all():
 		_skill_values[skill.skill_name] = SKILL_TABLE.default_value
 
-	if _selected_portrait_path in _portrait_buttons:
-		_portrait_buttons[_selected_portrait_path].button_pressed = false
-	_selected_portrait_path = ""
-	_preview_texture.texture = null
-	_portrait_placeholder.visible = true
-
-	_tabs.current_tab = TAB_ORIGIN
+	_choose_look(male_looks[0] if not male_looks.is_empty() else null)
+	_tabs.current_tab = TAB_ATTRIBUTES
+	_looks.current_tab = 0
 
 
 ## The member as they stand: every row starts at, and cannot go below,
@@ -270,8 +301,10 @@ func _reset_level_up() -> void:
 	_points = Progression.unspent(unit)
 	_title.text = "LEVEL UP  —  %s  (Level %d)" % [unit.get_display_name(), Progression.level]
 	_name_edit.text = unit.get_display_name()
+	_attributes_hint.text = "Each point raises an attribute by 1."
 	_preview_texture.texture = unit.portrait_texture
-	_portrait_placeholder.visible = unit.portrait_texture == null
+	if visible:
+		_stage.show_person(unit.worn_look())
 
 	for id in _attribute_ids:
 		var value: int = unit.stats().get_base(StringName(id))
@@ -373,6 +406,7 @@ func _on_visibility_changed() -> void:
 		# Whatever closed it, the next open is a new character unless
 		# open_level_up says otherwise.
 		_level_up_member = null
+		_stage.clear()
 
 
 func _on_new_game_started() -> void:
@@ -519,16 +553,40 @@ func _refresh_attributes() -> void:
 		row["plus"].disabled = value >= _highest(ATTRIBUTE_TABLE, _floor_attributes, id) or next_step_cost > remaining
 
 	_attributes_header.text = "ATTRIBUTES  —  Points remaining: %d" % remaining
-	var parts: PackedStringArray = []
+	_refresh_summary()
+	_update_confirm_state()
+
+
+## The right-hand summary: every stat of the build so far, bought ones
+## first, and the skills that have had anything spent on them.
+func _refresh_summary() -> void:
+	for child in _summary.get_children():
+		_summary.remove_child(child)
+		child.queue_free()
 	for id in _attribute_ids:
-		parts.append("%s %d" % [StatDatabase.find(StringName(id)).label(), _attribute_values[id]])
-	_attribute_summary.text = "   ".join(parts)
-	var derived: PackedStringArray = []
+		_add_summary_line(StatDatabase.find(StringName(id)), str(_attribute_values[id]), &"AccentLabel")
 	for definition in StatDatabase.get_all():
 		if definition.is_derived():
-			derived.append("%s %s" % [definition.label(), StatDefinition.format(_preview_value(definition.id))])
-	_derived_summary.text = "   ".join(derived)
-	_update_confirm_state()
+			_add_summary_line(definition, StatDefinition.format(_preview_value(definition.id)), &"")
+	var trained: PackedStringArray = []
+	for skill_name in _skill_values:
+		if _skill_values[skill_name] > SKILL_TABLE.default_value:
+			trained.append("%s %+d" % [skill_name, _skill_values[skill_name]])
+	_summary_skills.text = "\n".join(trained) if not trained.is_empty() else "None yet"
+
+
+func _add_summary_line(definition: StatDefinition, value: String, variation: StringName) -> void:
+	var line := Label.new()
+	line.text = definition.display_name
+	line.tooltip_text = definition.description
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_summary.add_child(line)
+	var number := Label.new()
+	number.text = value
+	number.theme_type_variation = variation
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_summary.add_child(number)
 
 
 ## A stat's value for the build so far — the bought values, every other
@@ -552,6 +610,7 @@ func _refresh_skills() -> void:
 		row["plus"].disabled = value >= _highest(SKILL_TABLE, _floor_skills, skill_name) or next_step_cost > remaining
 
 	_skills_header.text = "SKILLS  —  Points remaining: %d" % remaining
+	_refresh_summary()
 	_update_confirm_state()
 
 
@@ -605,54 +664,169 @@ func _build_portrait_grid() -> void:
 		if not texture:
 			continue
 
-		var button := Button.new()
-		button.flat = true
-		button.custom_minimum_size = PORTRAIT_ASPECT_RATIO * PORTRAIT_GRID_CELL_SCALE
-		button.toggle_mode = true
+		var button := _picture_button(texture, PORTRAIT_GRID_CELL_SCALE)
 		button.pressed.connect(_on_portrait_selected.bind(path))
 		_portrait_grid.add_child(button)
-
-		var thumb := TextureRect.new()
-		thumb.texture = texture
-		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		thumb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		button.add_child(thumb)
-
 		_portrait_buttons[path] = button
 
 
+## A toggle showing a picture, its frame left visible round it so the chosen
+## one stands out.
+func _picture_button(texture: Texture2D, scale_of_frame: float) -> Button:
+	var button := Button.new()
+	button.theme_type_variation = &"ChoiceButton"
+	button.custom_minimum_size = PORTRAIT_ASPECT_RATIO * scale_of_frame
+	button.toggle_mode = true
+	var thumb := TextureRect.new()
+	thumb.texture = texture
+	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(thumb)
+	thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+	return button
+
+
 func _on_portrait_selected(path: String) -> void:
-	if _selected_portrait_path == path:
-		return
-	if _selected_portrait_path in _portrait_buttons:
-		_portrait_buttons[_selected_portrait_path].button_pressed = false
-	_selected_portrait_path = path
-	_portrait_buttons[path].button_pressed = true
-	_preview_texture.texture = load(path)
-	_portrait_placeholder.visible = false
+	# Pressing the picture already chosen goes back to the face's own.
+	_selected_portrait_path = "" if _selected_portrait_path == path else path
+	_refresh_portrait()
 	_update_confirm_state()
 
 
-## Also writes the sheet's checklist, from the same four conditions, so
-## a disabled BEGIN ADVENTURE always says what it is waiting for.
+## The picture this character goes by: one picked from the folder, else the
+## face's own.
+func _portrait() -> Texture2D:
+	if _selected_portrait_path != "":
+		return load(_selected_portrait_path)
+	if _look and ResourceLoader.exists(_look.portrait):
+		return load(_look.portrait)
+	return null
+
+
+func _refresh_portrait() -> void:
+	for path in _portrait_buttons:
+		_portrait_buttons[path].set_pressed_no_signal(path == _selected_portrait_path)
+	_preview_texture.texture = _portrait()
+
+
+## One button for each person of both body types, showing their own portrait.
+func _build_faces() -> void:
+	for look in male_looks + female_looks:
+		var button := _picture_button(load(look.portrait) if ResourceLoader.exists(look.portrait) else null, FACE_SCALE)
+		button.pressed.connect(_choose_look.bind(look))
+		_face_grid.add_child(button)
+		_face_buttons[look] = button
+	_body_buttons[0].pressed.connect(_choose_body.bind(male_looks))
+	_body_buttons[1].pressed.connect(_choose_body.bind(female_looks))
+
+
+func _choose_body(looks: Array[CharacterPreset]) -> void:
+	if looks.is_empty() or _look in looks:
+		_choose_look(_look)
+	else:
+		_choose_look(looks[0])
+
+
+func _choose_look(look: CharacterPreset) -> void:
+	_look = look
+	var female: bool = look in female_looks
+	_body_buttons[0].set_pressed_no_signal(not female)
+	_body_buttons[1].set_pressed_no_signal(female)
+	for other in _face_buttons:
+		_face_buttons[other].set_pressed_no_signal(other == look)
+		_face_buttons[other].visible = (other in female_looks) == female
+	# A picture picked for one face is not another's.
+	_selected_portrait_path = ""
+	_refresh_portrait()
+	if visible:
+		_stage.show_person(look)
+
+
+## The buttons down the side of a TabContainer, one for each of its tabs.
+func _build_tab_column(tabs: TabContainer, column: VBoxContainer) -> void:
+	for index in tabs.get_tab_count():
+		var button := Button.new()
+		button.text = tabs.get_tab_title(index)
+		button.theme_type_variation = &"ChoiceButton"
+		button.toggle_mode = true
+		button.custom_minimum_size = Vector2(0, 44)
+		button.pressed.connect(func() -> void:
+			tabs.current_tab = index
+			# Pressing the open tab's own button would let it up.
+			button.set_pressed_no_signal(true))
+		column.add_child(button)
+	_tab_columns[tabs] = column
+	var mark := func(index: int) -> void:
+		for other in column.get_child_count():
+			(column.get_child(other) as Button).set_pressed_no_signal(other == index)
+	tabs.tab_changed.connect(mark)
+	mark.call(tabs.current_tab)
+
+
+func _show_tab(tabs: TabContainer, index: int, shown: bool) -> void:
+	tabs.set_tab_hidden(index, not shown)
+	(_tab_columns[tabs].get_child(index) as Button).visible = shown
+
+
+## Brings one page in and sends the others off to their side.
+func go_to(page: Page, moving: bool = true) -> void:
+	_page = page
+	if _sliding:
+		_sliding.kill()
+	_sliding = create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC) if moving and is_inside_tree() else null
+	for other in _pages:
+		var node: Control = _pages[other]
+		var on: bool = other == page
+		var at := Vector2.ZERO
+		if not on:
+			at = Vector2(0.0, PAGE_SLIDE) if other == Page.NAMING else Vector2(PAGE_SLIDE * (-1.0 if other == Page.ABILITIES else 1.0), 0.0)
+		if on:
+			node.visible = true
+		if _sliding == null:
+			node.position = at
+			node.modulate.a = 1.0 if on else 0.0
+			node.visible = on
+			continue
+		_sliding.tween_property(node, "position", at, PAGE_SECONDS)
+		_sliding.tween_property(node, "modulate:a", 1.0 if on else 0.0, PAGE_SECONDS * 0.6)
+		if not on:
+			_sliding.tween_callback(node.hide).set_delay(PAGE_SECONDS)
+	_stage.frame(page == Page.APPEARANCE, PERSON_ASIDE[page])
+	_update_confirm_state()
+	if page == Page.NAMING and moving:
+		_name_edit.grab_focus()
+		_name_edit.caret_column = _name_edit.text.length()
+
+
+## Also writes the line over the buttons, from the same conditions, so a
+## dimmed button always says what it is waiting for. PROCEED waits for the
+## points, VENTURE FORTH for the name as well.
 func _update_confirm_state() -> void:
 	if _level_up_member != null:
 		_update_level_up_confirm_state()
 		return
 	var name_given: bool = not _name_edit.text.strip_edges().is_empty()
-	var portrait_given: bool = not _selected_portrait_path.is_empty()
 	var attributes_done: bool = ATTRIBUTE_TABLE.is_valid(_attribute_values)
 	var skills_done: bool = SKILL_TABLE.is_valid(_skill_values)
-	_confirm_button.disabled = not (name_given and portrait_given and attributes_done and skills_done)
+	_confirm_button.disabled = not (name_given and attributes_done and skills_done)
+	_confirm_button.visible = _page == Page.NAMING
+	_proceed_button.disabled = not (attributes_done and skills_done)
+	_proceed_button.visible = _page != Page.NAMING
+	_appearance_button.visible = _page == Page.ABILITIES
+	_abilities_button.visible = _page != Page.ABILITIES
 
-	var lines: PackedStringArray = []
-	lines.append(_checklist_line(name_given, "Name"))
-	lines.append(_checklist_line(portrait_given, "Portrait"))
-	lines.append(_checklist_line(attributes_done, "Attributes (%d points left)" % ATTRIBUTE_TABLE.points_remaining(_attribute_values)))
-	lines.append(_checklist_line(skills_done, "Skills (%d points left)" % SKILL_TABLE.points_remaining(_skill_values)))
-	_checklist.text = "\n".join(lines)
+	var missing: PackedStringArray = []
+	if not attributes_done:
+		missing.append("%d attribute points" % ATTRIBUTE_TABLE.points_remaining(_attribute_values))
+	if not skills_done:
+		missing.append("%d skill points" % SKILL_TABLE.points_remaining(_skill_values))
+	var said: PackedStringArray = []
+	if not missing.is_empty():
+		said.append("Still to spend: " + " and ".join(missing))
+	if _page == Page.NAMING and not name_given:
+		said.append("A name is needed")
+	_checklist.text = ".  ".join(said)
 
 
 ## Levelling has nothing it MUST spend — points carry over — so LEVEL UP
@@ -660,17 +834,16 @@ func _update_confirm_state() -> void:
 func _update_level_up_confirm_state() -> void:
 	var attributes_spent: int = _spent(ATTRIBUTE_TABLE, _attribute_values, _floor_attributes)
 	var skills_spent: int = _spent(SKILL_TABLE, _skill_values, _floor_skills)
+	for button in [_proceed_button, _appearance_button, _abilities_button]:
+		button.visible = false
+	_confirm_button.visible = true
 	_confirm_button.disabled = attributes_spent == 0 and skills_spent == 0 and _picked_abilities.is_empty() and _picked_advantages.is_empty()
 	var lines: PackedStringArray = []
-	lines.append("Attributes: %d points left" % _remaining(ATTRIBUTE_TABLE, _attribute_values, _floor_attributes, ATTRIBUTE_POOL))
-	lines.append("Skills: %d points left" % _remaining(SKILL_TABLE, _skill_values, _floor_skills, SKILL_POOL))
+	lines.append("Attributes: %d left" % _remaining(ATTRIBUTE_TABLE, _attribute_values, _floor_attributes, ATTRIBUTE_POOL))
+	lines.append("Skills: %d left" % _remaining(SKILL_TABLE, _skill_values, _floor_skills, SKILL_POOL))
 	lines.append("Abilities: %d picks left" % _picks_left())
 	lines.append("Unspent points carry over.")
-	_checklist.text = "\n".join(lines)
-
-
-func _checklist_line(done: bool, text: String) -> String:
-	return ("[x]  " if done else "[  ]  ") + text
+	_checklist.text = "   ".join(lines)
 
 
 func _on_name_text_changed(_new_text: String) -> void:
@@ -690,16 +863,12 @@ func _on_confirm_pressed() -> void:
 	# PartyManager.spawn_member, so what it actually supplies is the model —
 	# which is the whole reason a chargen character had no visuals at all.
 	#
-	# One body today. When there is more than one to pick from, this is the
-	# line chargen chooses between, which is how Solasta does it: the race
-	# you select supplies the body. Mass Effect adds a head morph on top of
-	# a fixed base; BG3 goes furthest and assembles the visual from separate
-	# race/head/hair parts. All three keep the definition — none of them
-	# lets a character exist without one.
+	# The body picked here goes on top of it, as record.look.
 	record.definition = load("res://data/units/companions/player_character.tres")
 	record.is_leader = true
 	record.display_name = _name_edit.text.strip_edges()
-	record.portrait_texture = load(_selected_portrait_path)
+	record.look = _look
+	record.portrait_texture = _portrait()
 	record.faction = Unit.PLAYER_FACTION
 	# A new character starts whole: every pool at the maximum this build
 	# gives it, not the species' — an ST 14 character is not born at 10 HP.
@@ -812,8 +981,6 @@ func _on_auto_fill_pressed() -> void:
 	_level_up_member = null
 	reset()
 	_name_edit.text = QUICK_CREATE_NAME
-	if not _portrait_buttons.is_empty():
-		_on_portrait_selected(_portrait_buttons.keys()[0])
 
 	var attributes: Array[String] = []
 	attributes.assign(_attribute_ids)

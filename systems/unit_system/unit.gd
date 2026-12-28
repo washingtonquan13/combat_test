@@ -685,11 +685,12 @@ func _enter_tree() -> void:
 	if _model_adopted:
 		return
 	_model_adopted = true
-	var worn: CharacterModel = definition.look.make_body(look_seed()) if definition and definition.look else null
+	var look: CharacterPreset = _character().worn_look()
+	var worn: CharacterModel = look.make_body(look_seed()) if look else null
 	if worn:
 		_wear_model(worn)
-		if not definition.look.any_of.is_empty():
-			var drawn := definition.look.chosen_for(look_seed())
+		if not look.any_of.is_empty():
+			var drawn := look.chosen_for(look_seed())
 			if ResourceLoader.exists(drawn.portrait):
 				portrait_texture = load(drawn.portrait)
 	elif definition and definition.model_scene:

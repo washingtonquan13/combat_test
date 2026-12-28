@@ -27,6 +27,9 @@ var _saved_attention: Array[Node] = []
 var _snapshot: Dictionary = {}
 
 
+## Not the look player_character.tres names.
+const CHOSEN_LOOK := "res://data/characters/vitruvian_w5.tres"
+
 func run() -> void:
 	if not _install_synthetic_host():
 		check("SETUP: synthetic world host installed", false)
@@ -125,8 +128,8 @@ func _the_companions_kept_who_they_are(party: Array[Unit]) -> void:
 ## never gave it a definition, so PartyManager.spawn_member had no body to
 ## adopt. Every other unit in the game gets its body from a definition, and
 ## a player character is not an exception to that — it is the case where
-## the definition is CHOSEN rather than authored. One body today; the line
-## chargen picks becomes a choice the moment there is more than one.
+## the definition is CHOSEN rather than authored. The look picked in chargen
+## goes over the definition's, and a save keeps it.
 func _a_created_character_has_a_body() -> void:
 	WorldManager.discard_worlds()
 	PartyManager.clear_members()
@@ -138,6 +141,7 @@ func _a_created_character_has_a_body() -> void:
 	record.display_name = "Created Character"
 	record.faction = Unit.PLAYER_FACTION
 	record.definition = load("res://data/units/companions/player_character.tres")
+	record.look = load(CHOSEN_LOOK)
 	PartyManager.pending_leader = record
 
 	WorldManager.load_area(HOME)
@@ -152,6 +156,11 @@ func _a_created_character_has_a_body() -> void:
 	check("and has a body you can see",
 		_visible_mesh_under(made) != null,
 		"invisible — a created character gets no body from anywhere else")
+	check("and it is the body that was chosen, not the definition's",
+		made.get_node("CharacterModel").scene_file_path == record.look.body_scene,
+		made.get_node("CharacterModel").scene_file_path)
+	var written: PartyMemberData = PartyManager._load_one(PartyManager._save_one(made.character.to_record()))
+	check("and a save keeps the choice", written.look == record.look, str(written.look))
 	check("and an animation library, like everyone else",
 		made.get_node_or_null("CharacterModel") != null
 			and not (made.get_node("CharacterModel") as CharacterModel)

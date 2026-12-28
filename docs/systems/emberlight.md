@@ -34,6 +34,8 @@ Water and glass (see-through, roughness under 0.6) take another call, `ember_cle
 
 On LOW a rough surface mirrors the bounced light instead of the open sky (`ember_rough_only`); without that, walls in shade turned grey-blue.
 
+**Other 3D views** (a screen with a world of its own) can share materials with the area, and the changed copy would light them from the picture of the area. A view of another size is told apart by that. A full-screen one must have `OWN_LIGHT_LAYER` (1 << 30) in its camera's `cull_mask`; the character creator's does (2026-12-28, the level showed as a ghost on its wall when levelling up).
+
 ## Assumptions and invariants
 - Any part missing or failing (library, script, include, shader, video memory) only leaves it off, with one warning. It asks the card for `ROOM_NEEDED` MB first, because the engine itself goes down when an upload finds no memory.
 - How much it shows depends on how light the surfaces are. The shelter's walls use `world/shelter/shelter_wall.tres` (light, 12-24): with it lit parts are 7-13 % brighter, against 4-6 % with the old dark grid.

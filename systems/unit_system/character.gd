@@ -66,6 +66,9 @@ var tendency: int = 0
 var display_name: String = ""
 var faction: StringName = &"player"
 var portrait_texture: Texture2D
+## The body chosen for this one in character creation. Null for everyone
+## else: they wear their definition's (worn_look).
+var look: CharacterPreset = null
 
 ## What this character can do — see the Unit exports of the same names,
 ## which forward here, for how each is written (assign, never in place).
@@ -195,6 +198,14 @@ func remove_ability(ability: Ability) -> bool:
 	return true
 
 
+## Whose body this character wears: the one chosen for them, else their
+## definition's. Null when neither names one.
+func worn_look() -> CharacterPreset:
+	if look:
+		return look
+	return definition.look if definition else null
+
+
 ## The character half of Unit.definition's cascade: everything a
 ## UnitDefinition says about who someone is on paper. Unit's setter calls
 ## this, then writes the body half (AI, senses, movement, colours).
@@ -289,6 +300,7 @@ func to_record() -> PartyMemberData:
 	data.definition = definition
 	data.display_name = display_name
 	data.portrait_texture = portrait_texture
+	data.look = look
 	data.faction = faction
 	data.stats = stats().to_dict()
 	data.advantages = advantages().to_dict()
@@ -326,6 +338,7 @@ func from_record(record: PartyMemberData) -> void:
 func apply_record(record: PartyMemberData) -> void:
 	display_name = record.display_name
 	portrait_texture = record.portrait_texture
+	look = record.look
 	faction = record.faction
 	alignment = record.alignment
 	tendency = record.tendency

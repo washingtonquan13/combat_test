@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/character_creation_system/creation_stage.gd" id="1_stage"]
+[ext_resource type="Script" path="res://world/shelter/kit/shelter_wall.gd" id="2_wall"]
+[ext_resource type="Material" path="res://assets/level/shelter_kit/floor.tres" id="3_floor"]
+[ext_resource type="Environment" path="res://world/shelter/shelter_environment.tres" id="4_env"]
+
+[sub_resource type="CameraAttributesPractical" id="Lens"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 5.0
+dof_blur_far_transition = 3.0
+dof_blur_amount = 0.06
+
+[sub_resource type="BoxMesh" id="Floor"]
+size = Vector3(24, 0.2, 14)
+
+[node name="CreationStage" type="SubViewportContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+stretch = true
+script = ExtResource("1_stage")
+
+[node name="View" type="SubViewport" parent="."]
+own_world_3d = true
+handle_input_locally = false
+msaa_3d = 2
+positional_shadow_atlas_size = 4096
+size = Vector2i(1920, 1080)
+render_target_update_mode = 3
+
+[node name="Environment" type="WorldEnvironment" parent="View"]
+environment = ExtResource("4_env")
+
+[node name="Floor" type="MeshInstance3D" parent="View"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+layers = 5
+material_override = ExtResource("3_floor")
+mesh = SubResource("Floor")
+
+[node name="Wall" type="Node3D" parent="View"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -3.5)
+script = ExtResource("2_wall")
+style = "hall"
+bays = 5
+doorways = Dictionary[int, StringName]({})
+
+[node name="Mount" type="Node3D" parent="View"]
+unique_name_in_owner = true
+
+[node name="Camera" type="Camera3D" parent="View"]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.93, 4.7)
+cull_mask = 1074790399
+attributes = SubResource("Lens")
+current = true
+fov = 28.0
+near = 0.05
+far = 60.0
+
+[node name="Key" type="SpotLight3D" parent="View"]
+transform = Transform3D(0.793606, 0.230825, -0.562947, 0, 0.925242, 0.379377, 0.608432, -0.301076, 0.734278, -2.3, 2.7, 3)
+light_color = Color(1, 0.965, 0.92, 1)
+light_energy = 6.0
+light_specular = 0.3
+light_cull_mask = 6
+shadow_enabled = true
+shadow_blur = 2.0
+spot_range = 9.0
+spot_angle = 26
+spot_angle_attenuation = 0.8
+
+[node name="Fill" type="SpotLight3D" parent="View"]
+transform = Transform3D(0.794358, -0.0774202, 0.602496, 0, 0.991845, 0.127451, -0.60745, -0.101242, 0.78788, 2.6, 1.6, 3.4)
+light_color = Color(0.86, 0.92, 1, 1)
+light_energy = 1.5
+light_specular = 0.1
+light_cull_mask = 2
+shadow_enabled = true
+shadow_blur = 3.0
+spot_range = 9.0
+spot_angle = 26
+spot_angle_attenuation = 0.8
+
+[node name="Rim" type="SpotLight3D" parent="View"]
+transform = Transform3D(-0.737154, -0.290461, 0.610112, 0, 0.9029, 0.429851, -0.675725, 0.316867, -0.665576, 2.2, 2.8, -2.4)
+light_color = Color(0.88, 0.94, 1, 1)
+light_energy = 4.5
+light_specular = 0.25
+light_cull_mask = 2
+shadow_enabled = true
+shadow_blur = 2.0
+spot_range = 9.0
+spot_angle = 24
+spot_angle_attenuation = 0.8
+
+[node name="RimLeft" type="SpotLight3D" parent="View"]
+transform = Transform3D(-0.675725, 0.28235, -0.680937, 0, 0.923737, 0.383027, 0.737154, 0.258821, -0.624192, -2.4, 2.6, -2.2)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 2.0
+light_specular = 0.25
+light_cull_mask = 2
+shadow_enabled = true
+shadow_blur = 2.0
+spot_range = 9.0
+spot_angle = 24
+spot_angle_attenuation = 0.8
+
+[node name="Eyes" type="SpotLight3D" parent="View"]
+transform = Transform3D(0.995037, 0.00494438, -0.0993808, 0, 0.998765, 0.0496904, 0.0995037, -0.0494438, 0.993808, -0.3, 1.75, 3)
+light_color = Color(1, 1, 1, 1)
+light_energy = 0.15
+light_specular = 6.0
+light_cull_mask = 2
+shadow_enabled = true
+shadow_blur = 2.0
+spot_range = 9.0
+spot_angle = 12
+spot_angle_attenuation = 0.8
+
+[node name="WallWash" type="SpotLight3D" parent="View"]
+transform = Transform3D(1, -0, 0, 0, 0.447214, 0.894427, -0, -0.894427, 0.447214, 0, 5.6, -1.6)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.6
+light_specular = 0.5
+light_cull_mask = 1
+shadow_enabled = false
+shadow_blur = 2.0
+spot_range = 9.0
+spot_angle = 46
+spot_angle_attenuation = 0.8
