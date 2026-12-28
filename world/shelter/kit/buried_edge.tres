@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://world/shelter/kit/buried_edge.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_albedo_height.res" id="2"]
+[ext_resource type="Texture2D" path="res://world/goblin_quarry/terrain3d/textures_native/cliff_rock_normal_rough.res" id="3"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/rock_albedo = ExtResource("2")
+shader_parameter/rock_normal = ExtResource("3")

@@ -1,6 +1,6 @@
 # Shelter kit
 
-**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`. `world/shelter/b7.tscn` is the first floor built from it.
+**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`, `test_an_underground_floor_ends_in_rock.gd`. `world/shelter/b7.tscn` is the first floor built from it.
 
 ## Purpose
 Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and, since 2026-12-27, by B7, where the game starts. The other floors are still greybox. A save made on B7 before then keeps its old positions, which do not fit the new floor.
@@ -21,6 +21,13 @@ Reusable pieces the shelter's floors are to be built from. Used by the test leve
 
 ## B7
 Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. Residents, routines and door ids are the old greybox floor's, moved; the stairwell door is gone and the section and bedroom doors are new.
+
+## The edge of a floor
+An underground floor ends in black, with nothing to see past it, as BG3's interiors do.
+- `world/shelter/shelter_environment.tres`: `combat_environment.tres` with a black background. Its old background colour is kept as the ambient light, so the rooms are lit as before.
+- `BuriedEdge` (buried_edge.gd, one node a level, after the walls): concrete 0.6 m wide behind the outer walls, then rock, black by about 3 m. It reads the rooms from the level's `Ceiling`s and the `shafts` it is given, so moving a room needs nothing done. The rock lies level with the wall it backs, or with the lowest room within 3 m, and hangs under that `ShelterWall`'s body, so both fade together. Drawn only: no collision, no shadow, and its faint light is in its own shader. Tune it in `buried_edge.tres` (`brightness`, `reach`, `concrete_width`).
+- The camera's `keep_to` is set to it: panning keeps what the camera looks at inside a room (camera.md). Shafts don't count as rooms.
+- Only B7 has it so far.
 
 ## Rules
 - `home` pillars and collision stand 0.33 m out, not 0.4: a doorway in the bay beside a corner is 0.35 m from it.

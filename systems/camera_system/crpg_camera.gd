@@ -152,6 +152,9 @@ const GROUND_NORMAL_Y: float = 0.5
 ## Max horizontal distance (XZ plane) the anchor may stray from focus_target.
 ## Bound mode only — unbound mode's anchor is never leashed.
 @export var max_pan_radius: float = 8.0
+## An underground level's edge: panning keeps the anchor inside its rooms.
+## Empty = no limit.
+@export var keep_to: BuriedEdge
 ## How far above and below to search for ground: under a free-roam
 ## anchor as it moves (it follows the ground up and down), and under the
 ## camera when terrain stands between it and the anchor.
@@ -913,11 +916,20 @@ func _handle_anchor_movement_input(delta: float) -> void:
 	var move: Vector3 = (right * input_dir.x + forward * -input_dir.y) * move_speed * delta
 	target_anchor_offset += move
 
-	if _get_mode() == Mode.BOUND:
-		if target_anchor_offset.length() > max_pan_radius:
-			target_anchor_offset = target_anchor_offset.normalized() * max_pan_radius
-	else:
+	_limit_pan()
+	if _get_mode() == Mode.UNBOUND:
 		_follow_ground()
+
+
+## Keeps a pan on its leash round the followed unit, and inside the rooms
+## of a level that names them (keep_to).
+func _limit_pan() -> void:
+	var from := Vector3.ZERO
+	if _get_mode() == Mode.BOUND:
+		target_anchor_offset = target_anchor_offset.limit_length(max_pan_radius)
+		from = place_of(focus_target) + _pivot_offset(focus_target)
+	if keep_to:
+		target_anchor_offset = keep_to.nearest_inside(from + target_anchor_offset) - from
 
 
 ## Free roam: sets the anchor focus_offset.y above the ground under its

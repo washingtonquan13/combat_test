@@ -107,6 +107,11 @@ func goes_with() -> Array[Node3D]:
 	return bodies
 
 
+## Takes a mesh that stands behind this run, to fade with it.
+func back_with(mesh: MeshInstance3D) -> void:
+	_body.add_child(mesh)
+
+
 func _build() -> void:
 	if not is_node_ready():
 		return

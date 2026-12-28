@@ -25,7 +25,8 @@
 [ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_big.res" id="23_r"]
 [ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/lamp_hall.res" id="24_r"]
 [ext_resource type="PackedScene" path="res://systems/camera_system/crpg_camera.tscn" id="25_r"]
-[ext_resource type="Environment" path="res://world/combat_environment.tres" id="26_r"]
+[ext_resource type="Environment" path="res://world/shelter/shelter_environment.tres" id="26_r"]
+[ext_resource type="Script" path="res://world/shelter/kit/buried_edge.gd" id="37_r"]
 [ext_resource type="Script" path="res://systems/sight_system/sight_mask.gd" id="27_r"]
 [ext_resource type="PackedScene" path="res://systems/unit_system/unit.tscn" id="28_r"]
 [ext_resource type="Resource" path="res://data/units/npcs/ines_varga.tres" id="29_r"]
@@ -495,9 +496,14 @@ shadow_enabled = true
 [node name="PartySpawnPoint" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 26.2)
 
-[node name="CRPGCamera" parent="." instance=ExtResource("25_r")]
+[node name="BuriedEdge" type="Node3D" parent="."]
+script = ExtResource("37_r")
+shafts = Array[NodePath]([NodePath("../LevelGeometry/ShaftUp"), NodePath("../LevelGeometry/ShaftDown")])
+
+[node name="CRPGCamera" parent="." node_paths=PackedStringArray("keep_to") instance=ExtResource("25_r")]
 transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 16, 10, 36)
 max_pan_radius = 31.0
+keep_to = NodePath("../BuriedEdge")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = ExtResource("26_r")
