@@ -37,12 +37,13 @@ func handle_left_click(router, cursor: Cursor) -> bool:
 
 ## Left-click priority 2 for target: its on_click verb, run for the
 ## active unit (walking up first). Also what a click on its Alt label does
-## (ClickRouter.click_label).
+## (ClickRouter.click_label). An elevator has no one verb to run: it asks
+## which floor.
 func click_interactable(target: Node) -> bool:
 	var actor: Unit = PlayerInteractionState.get_active_unit()
 	var option: InteractionOption = InteractionOption.on_click_of(target, actor)
 	if option == null:
-		return false
+		return ExitOpening.leads_away(target, actor) and open_menu(target)
 	InteractionApproach.run(option, actor, target)
 	return true
 

@@ -129,6 +129,9 @@ func candidates(camera: Camera3D, actor: Unit) -> Array[Node3D]:
 static func label_of(node: Node) -> String:
 	if node.has_method(&"get_display_name"):
 		return node.call(&"get_display_name")
+	var exit := AreaExit.find_on(node)
+	if exit and exit.destination_name() != "":
+		return exit.destination_name()
 	var stash := StashComponent.find_on(node)
 	if stash and stash.display_name != "":
 		return stash.display_name
@@ -179,17 +182,27 @@ func _show(nodes: Array[Node3D]) -> void:
 
 
 func _new_label(text: String, node: Node3D) -> Label:
-	var label := Label.new()
+	var label := new_tag()
 	label.text = text
 	# PASS, not STOP: a click the router turns down (something armed, a
 	# screen up) goes on to the world under the label as if it weren't there.
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.add_theme_font_size_override(&"font_size", 14)
 	var color := OWNED_LABEL_COLOR if Owned.forbidden(node) else LABEL_COLOR
 	label.add_theme_color_override(&"font_color", color)
 	label.gui_input.connect(_on_label_input.bind(label, node))
 	label.mouse_entered.connect(label.add_theme_color_override.bind(&"font_color", LABEL_HOVER))
 	label.mouse_exited.connect(label.add_theme_color_override.bind(&"font_color", color))
+	_overlay.add_child(label)
+	return label
+
+
+## A name on a small dark plate, hidden and deaf to the mouse (ExitHover's
+## beside the cursor is one too).
+static func new_tag() -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override(&"font_size", 14)
+	label.add_theme_color_override(&"font_color", LABEL_COLOR)
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.04, 0.03, 0.75)
 	box.set_content_margin_all(3.0)
@@ -198,7 +211,6 @@ func _new_label(text: String, node: Node3D) -> Label:
 	box.set_corner_radius_all(3)
 	label.add_theme_stylebox_override(&"normal", box)
 	label.visible = false
-	_overlay.add_child(label)
 	return label
 
 
@@ -260,8 +272,14 @@ func _place_labels() -> void:
 		label.visible = true
 
 
+## What stands for `node` on the screen: a way out's opening, else every
+## mesh it shows.
 static func _meshes(node: Node) -> Array[MeshInstance3D]:
 	var result: Array[MeshInstance3D] = []
+	var opening := ExitOpening.find_on(node)
+	if opening:
+		result.append(opening)
+		return result
 	for child in node.find_children("*", "MeshInstance3D", true, false):
 		var mesh := child as MeshInstance3D
 		if mesh.is_visible_in_tree() and mesh.mesh != null:

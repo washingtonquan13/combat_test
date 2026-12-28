@@ -1417,6 +1417,14 @@ func _not_listening(current: PlayerIntent) -> bool:
 	return current == _locked or not UIStack.can_open() or _mouse_over_gui()
 
 
+## The thing a plain click would act on now (never a unit), or null: also
+## while something is armed, a screen is up or the mouse is over UI.
+func hovered_thing() -> Node:
+	if cursor == null or cursor.unit or intent() != _idle or _not_listening(_idle):
+		return null
+	return cursor.interactable if is_instance_valid(cursor.interactable) else null
+
+
 ## Moves the hover highlight to unit (null: off every unit). The router
 ## hovers the unit its cursor picked, so the highlight always names the
 ## unit a click would take.

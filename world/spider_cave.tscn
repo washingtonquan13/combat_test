@@ -10,6 +10,8 @@
 [ext_resource type="PackedScene" path="res://systems/unit_system/unit.tscn" id="8_unit"]
 [ext_resource type="Resource" path="res://data/units/beasts/giant_spider.tres" id="9_spider"]
 [ext_resource type="Script" path="res://systems/unit_system/ceiling_drop.gd" id="10_drop"]
+[ext_resource type="Script" path="res://systems/interaction_system/interactable_prop.gd" id="exit_prop"]
+[ext_resource type="Script" path="res://systems/interaction_system/exit_opening.gd" id="exit_open"]
 
 [sub_resource type="Environment" id="Environment_cave"]
 background_mode = 1
@@ -27,6 +29,9 @@ volumetric_fog_enabled = true
 volumetric_fog_density = 0.012
 volumetric_fog_albedo = Color(0.8, 0.82, 0.85, 1)
 volumetric_fog_length = 48.0
+
+[sub_resource type="BoxShape3D" id="QuarryExit_box"]
+size = Vector3(6, 4, 0.5)
 
 [node name="SpiderCave" type="Node3D"]
 script = ExtResource("1_area")
@@ -92,9 +97,20 @@ light_energy = 1.6
 omni_range = 6.0
 omni_attenuation = 1.4
 
-[node name="QuarryExit" parent="." instance=ExtResource("4_prop")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 28)
+[node name="QuarryExit" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 28)
+script = ExtResource("exit_prop")
 interactions = Array[ExtResource("5_iopt")]([ExtResource("6_travel")])
+see_through = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="QuarryExit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 2, 0)
+shape = SubResource("QuarryExit_box")
+
+[node name="Opening" type="MeshInstance3D" parent="QuarryExit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.8)
+script = ExtResource("exit_open")
+corners = PackedVector2Array(-2.4, 0.05, 2.1, 0.05, 1.6, 1.4, 1, 2.2, 0.7, 2.9, 0, 3.6, -1.5, 4, -3.1, 3.3, -3.6, 1.5)
 
 [node name="AreaExit" type="Node" parent="QuarryExit" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("7_exit")
@@ -102,7 +118,7 @@ target_area = &"goblin_quarry"
 arrival_point = NodePath("../ArrivalPoint")
 
 [node name="ArrivalPoint" type="Marker3D" parent="QuarryExit"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -3)
 
 [node name="SpiderA" parent="." instance=ExtResource("8_unit")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.864, 9.381, -2.866)

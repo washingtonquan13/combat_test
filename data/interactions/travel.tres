@@ -5,3 +5,5 @@
 [resource]
 script = ExtResource("1_travel")
 label = "Travel"
+reach = 3.0
+on_click = true

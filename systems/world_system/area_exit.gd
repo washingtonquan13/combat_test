@@ -62,6 +62,12 @@ static func find_on(node: Node) -> AreaExit:
 	return null
 
 
+## What the player calls the place this leads to; "" when it leads nowhere.
+func destination_name() -> String:
+	var area: AreaDefinition = AreaDatabase.find(target_area)
+	return area.display_name if area else ""
+
+
 ## Starts the trip. Deferred: callers are always reacting from inside a
 ## physics callback (body_entered) or an input/menu action, and the load
 ## this triggers can synchronously free the very node this call started

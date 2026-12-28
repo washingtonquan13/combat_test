@@ -34,7 +34,8 @@ const MIN_BLOCK_HEIGHT := 2.5
 static func mark_see_through(prop: Node) -> void:
 	prop.add_to_group(SEE_THROUGH)
 	for node in prop.find_children("*", "VisualInstance3D", true, false):
-		(node as VisualInstance3D).layers = EYES_SKIP_LAYER
+		if (node as VisualInstance3D).layers != 0: # 0: never drawn (ExitOpening)
+			(node as VisualInstance3D).layers = EYES_SKIP_LAYER
 
 
 ## Whether node, or a node it hangs under, is tagged see-through.

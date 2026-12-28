@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/interaction_system/interaction_option.gd" id="2_r"]
 [ext_resource type="Resource" path="res://data/interactions/stairs_up.tres" id="3_r"]
 [ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/stairs_up.res" id="4_r"]
+[ext_resource type="Script" path="res://systems/interaction_system/exit_opening.gd" id="open"]
 
 [sub_resource type="BoxShape3D" id="b0"]
 size = Vector3(2.9, 3.1, 0.6)
@@ -41,3 +42,8 @@ shadow_enabled = true
 
 [node name="ArrivalPoint" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 1.8)
+
+[node name="Opening" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.5)
+script = ExtResource("open")
+corners = PackedVector2Array(-1.2, 0, 1.2, 0, 1.2, 2.55, 0.75, 3, -0.75, 3, -1.2, 2.55)
