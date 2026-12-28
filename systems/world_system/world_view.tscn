@@ -13,3 +13,6 @@ own_world_3d = true
 msaa_3d = 2
 physics_object_picking = true
 audio_listener_enable_3d = true
+positional_shadow_atlas_size = 8192
+positional_shadow_atlas_quad_2 = 2
+positional_shadow_atlas_quad_3 = 3

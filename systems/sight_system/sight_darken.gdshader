@@ -64,6 +64,34 @@ vec2 sample_floor(ivec2 base, vec2 f, ivec2 size) {
 	return weight > 0.0 ? sum / weight : vec2(0.0);
 }
 
+// A floor point with only wall cells round it: the strip between a wall's
+// panel and the front of its pillars, which its collider fills. It is as lit
+// as the nearest floor, and that is its own side's: a point nearer the room
+// behind would be behind the panel. Unseen when there is none within
+// STRIP cells: deep inside solid.
+const int STRIP = 2;
+vec2 sample_beside(vec2 p, ivec2 base, ivec2 size) {
+	float nearest = 1e6;
+	vec2 at = p;
+	for (int y = -STRIP; y <= STRIP + 1; y++) {
+		for (int x = -STRIP; x <= STRIP + 1; x++) {
+			ivec2 c = clamp(base + ivec2(x, y), ivec2(0), size - 1);
+			if (texelFetch(occluders, c, 0).r > 0.5) {
+				continue;
+			}
+			// The cell's nearest point, so that along a straight wall the
+			// light still blends from cell to cell.
+			vec2 q = clamp(p, vec2(c) - 0.5, vec2(c) + 0.5);
+			float d = distance(p, q);
+			if (d < nearest) {
+				nearest = d;
+				at = q;
+			}
+		}
+	}
+	return nearest < 1e6 ? sample_floor(ivec2(floor(at)), at - floor(at), size) : vec2(0.0);
+}
+
 // Lit in .x, seen in .y, bilinear over the four nearest cells of
 // `own_kind` (1 = wall, 0 = floor).
 vec2 sample_same_kind(vec2 uv, float own_kind) {
@@ -89,8 +117,7 @@ vec2 sample_same_kind(vec2 uv, float own_kind) {
 		return sample_floor(base, f, size);
 	}
 	if (weight <= 0.0) {
-		// No cell of its kind near: deep inside solid. Unseen.
-		return vec2(0.0);
+		return sample_beside(p, base, size);
 	}
 	return sum / weight;
 }

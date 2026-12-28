@@ -184,18 +184,32 @@ for x in (-0.70, 0.66): box(x, x + 0.04, 0, 1.50, 0, 0.36, "metal", 0.006)
 for h in (0.10, 0.55, 1.00, 1.46): box(-0.66, 0.66, h, h + 0.03, 0.01, 0.35, "metal", 0.004)
 piece("shelf")
 
-# Stairs behind a section doorway: the flight starts at the wall's line and
-# runs away from the room (-z), in a shaft of its own.
-RISE, TREAD, STEPS = 0.18, 0.28, 16
+# Stairs behind a section doorway, in a shaft of their own: a short flight runs
+# away from the room (-z) to a landing, and a second goes on round the corner,
+# to the left going up and to the right going down, out of sight of the door.
+RISE, TREAD, STEPS, TURN = 0.18, 0.28, 8, 12
 for name, way in (("stairs_up", 1), ("stairs_down", -1)):
-    foot = 0.0 if way > 0 else -RISE * STEPS - 0.2
+    side = -way                                    # the way the second flight goes
+    near, far = -TREAD * STEPS, -TREAD * STEPS - 1.8
+    land, end = RISE * STEPS * way, RISE * (STEPS + TURN) * way
+    foot = min(0.0, end) - 0.2
     for i in range(STEPS):
         top = RISE * (i + 1) * way; back = -TREAD * (i + 1)
-        box(-1.45, 1.45, min(foot, top - RISE), top, back - (0.02 if i < STEPS - 1 else 0), back + TREAD, "metal", 0.012)
+        box(-1.45, 1.45, min(foot, top - RISE), top, back - 0.02, back + TREAD, "metal", 0.012)
+    turn = 1.0   # it starts a little onto the landing, where the door shows it
+    box(*sorted((-1.45 * side, turn * side)), foot, land, far, near, "metal", 0.012)
+    for i in range(TURN):
+        x = sorted((side * (turn + TREAD * i - (0.02 if way > 0 else 0)), side * (turn + TREAD * (i + 1) + (0.02 if way > 0 else 0))))
+        box(*x, foot, land + RISE * (i + 1) * way, far + 0.01, near - 0.01, "metal", 0.012)
     piece(name)
-    far, low, tall = -TREAD * STEPS - 0.6, foot, (5.6 if way > 0 else 3.6)
-    for x in (-1.75, 1.45): box(x, x + 0.30, low, tall, far, 0, "cast")
-    box(-1.75, 1.75, low, tall, far - 0.1, far, "cast"); box(-1.75, 1.75, tall, tall + 0.05, far - 0.1, 0, "cut")
+    tall = end + 2.6 if way > 0 else 3.6
+    out = 1.45 + TREAD * TURN
+    box(*sorted((-1.45 * side, -1.75 * side)), foot, tall, far - 0.1, 0, "cast")           # the side with no turn
+    box(*sorted((1.45 * side, 1.75 * side)), foot, tall, near, 0, "cast")                  # up to the corner
+    box(*sorted((1.75 * side, out * side)), foot, tall, near, near + 0.1, "cast")
+    box(*sorted((-1.75 * side, out * side)), foot, tall, far - 0.1, far, "cast")
+    box(*sorted((out * side, (out + 0.1) * side)), foot, tall, far - 0.1, near + 0.1, "cast")
+    box(*sorted((-1.75 * side, out * side)), tall, tall + 0.05, far - 0.1, 0, "cast")
     piece(name.replace("stairs", "shaft"))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=True, export_texcoords=False)
 print("KIT", sorted(o.name for o in bpy.data.objects))
