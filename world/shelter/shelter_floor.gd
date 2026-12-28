@@ -13,9 +13,10 @@ extends GameArea
 ## the back-link before the area enters the tree. The elevator offers every
 ## other floor (ElevatorInteraction) and lands at its ElevatorArrival.
 ##
-## B7, the residential floor, is not one of these: b7.tscn is built from the
-## shelter kit (world/shelter/kit/, docs/systems/shelter_kit.md) and shares
-## only this script and the node names above. Walls and ceilings are in
+## B7, the residential floor, and B6, the shared one, are not among these:
+## they are built from the shelter kit (world/shelter/kit/,
+## docs/systems/shelter_kit.md) and share only this script and the node
+## names above. Walls and ceilings are in
 ## WallCutaway.GROUP, so whatever hides the party fades from any yaw.
 
 

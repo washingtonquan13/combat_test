@@ -1,9 +1,9 @@
 # Shelter kit
 
-**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`, `test_an_underground_floor_ends_in_black.gd`. `world/shelter/b7.tscn` is the first floor built from it.
+**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`, `test_b6_holds_together.gd`, `test_an_underground_floor_ends_in_black.gd`. `world/shelter/b7.tscn` was the first floor built from it, `b6.tscn` the second.
 
 ## Purpose
-Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and, since 2026-12-27, by B7, where the game starts. The other floors are still greybox. A save made on B7 before then keeps its old positions, which do not fit the new floor.
+Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and, since 2026-12-27, by B7, where the game starts, and since 2026-12-28 by B6. The other floors are still greybox. A save made on a floor before it was built from the kit keeps its old positions, which do not fit the new one.
 
 ## How a room is made
 - A `ShelterWall` is a straight run: `style`, number of `bays`, and which bays hold a doorway. Its origin is the corner it starts from, it runs along +x and faces +z, into its room. Each run places the post of the corner it starts at, so go round a room with north at 0, east at -90, south at 180, west at 90 degrees.
@@ -23,6 +23,10 @@ Reusable pieces the shelter's floors are to be built from. Used by the test leve
 ## B7
 Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, both stairs) north of the main hall. Section doors shut off the arrival room and each side hall, and they are the only way into each. The four homes open off the side halls, the player's room and B7-05 off the main hall. A home at each corner and the two single rooms below the main hall, with 1 to 5 m of solid wall between them: packing them together was tried 2026-12-28 and taken back, it lost the symmetry. Residents, routines and door ids are the old greybox floor's, moved; the stairwell door is gone and the section and bedroom doors are new.
 
+## B6
+The shared floor. The arrival room stands where B7's does, so the elevator and both stairs line up. South of it the dining hall (20 x 16 m, six long tables, a serving counter in front of the kitchen wall), then the kitchen (cast metal, 12 x 8 m) with a door either side of the counter, and the pantry and the wash-up off its sides (6 x 6 m, 3 m high). A 12 x 12 m hall either side of the dining hall: the common room west, the stores east, handed out over a counter. All of it mirrors about x = 22. Nobody lives there or works there yet, and the shelves are empty.
+- In a hall with columns, keep a big lamp well away from them: 1 m beside one it threw a grainy shadow over a whole wall.
+
 ## The edge of a floor
 An underground floor ends in black, with nothing to see past it, as BG3's interiors do.
 - `world/shelter/shelter_environment.tres`: `combat_environment.tres` with a black background. Its old background colour is kept as the ambient light, so the rooms are lit as before.
@@ -30,7 +34,7 @@ An underground floor ends in black, with nothing to see past it, as BG3's interi
 - The camera's `keep_to` is set to it: panning keeps what the camera looks at inside a room (camera.md). Shafts don't count as rooms.
 - The tops are lit by what would spill over from the rooms' lamps if they hung 1.2 m over the walls, as BG3's do (`BuriedEdge._light_tops`, worked out in the shader; no extra lights). At most 48 lamps, read once when the level loads: a lamp switched off later still lights the tops. A level without a `BuriedEdge` shows them at their dimmest.
 - `shafts` (stairs) are for looking into through their doorway only. From above the wall's thickness runs on over them, and in the game each is moved under the wall it stands behind, to fade with it. A shaft must stay lower than that wall: `shaft_up`'s roof is at 5.99 m. The flights' meshes are in the list too, so they fade with it. Where a tall wall's thickness meets a low one's, a black face closes the drop.
-- Only B7 has it so far.
+- B6 and B7 have it.
 
 ## Rules
 - `home` pillars and collision stand 0.33 m out, not 0.4: a doorway in the bay beside a corner is 0.35 m from it.
