@@ -17,6 +17,7 @@ The buttons between pages are bottom centre, with a line over them saying what i
 - **Who can be picked**: `male_looks` and `female_looks` on the screen, `CharacterPreset`s. The first male one is who a new character starts as.
 - **Beards**: `facial_hairs` on the screen, `BeardStyle`s (unit.md). The colour is the wearer's own. It travels as `PartyMemberData.facial_hair`, saved as `facial_hair_path`.
 - **Hair**: `hairs` on the screen, `HairStyle`s (unit.md), for every face. Until one is picked a face wears its own; a picked one stays when the face changes. It travels as `PartyMemberData.hair`, saved as `hair_path`.
+- **Colours**: `hair_colours` (for hair with its brows, and for beards) and `eye_colours` on the screen, swatches under the Hair, Facial Hair and General tabs. "Their own" goes back to the face's; a beard is the same as the hair until it has its own. They stay when the face changes and travel as `PartyMemberData.colours` (unit.md).
 - **Skin tone**: hidden (`skin_tones` is empty). The choice, its way into the body and the save are there (`PartyMemberData.skin_tone`) for when skin can be recoloured (issue 9).
 - **The choice travels** as `PartyMemberData.look` to `Character.look`, saved by path (`look_path`). `Character.worn_look()` is what a body is made from: the chosen look, else the definition's. Corpses remember it (`Corpse._look`).
 - **The portrait** is the face's own unless a picture is picked from `assets/portraits/`; choosing another face drops the picked one.

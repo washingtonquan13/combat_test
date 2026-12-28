@@ -49,6 +49,8 @@ extends Resource
 @export var hair: HairStyle = null
 ## Multiplies the colour of the skin; white is the body's own.
 @export var skin_tone: Color = Color.WHITE
+## Colours of hair, beard and eyes; null is the body's own.
+@export var colours: LookColours = null
 @export var faction: StringName = &"player"
 ## Team colors — authored per-instance on Unit (test_arena.tscn's 4
 ## starting members each set their own), not derivable from definition

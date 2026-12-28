@@ -57,6 +57,8 @@ var _hair_wind: Node
 var _bald := false
 ## Multiplies the colour of all skin.
 var _skin_tone := Color.WHITE
+## Null, or any part of it, is this person's own.
+var _colours: LookColours
 var _helpers: Array[Dictionary] = []
 var _fixes: Array[Dictionary] = []
 var _soft := SoftBody.new()
@@ -136,6 +138,7 @@ func grow_beard(style: BeardStyle) -> void:
 		_beard = Beard.new()
 		_beard.setup(load(style.hairs), load(BEARD_FACE % _who()), on)
 		get_parent().get_node(^"HeadMount/Head").add_child(_beard)
+		_beard.wear_colour(_beard_colour(), load(BEARD_FACE % _who()))
 
 
 func can_wear_hair(style: HairStyle) -> bool:
@@ -158,6 +161,35 @@ func wear_hair(style: HairStyle) -> void:
 		_hair = Hair.new()
 		mount.add_child(_hair)
 		_hair.setup(load(style.cut_path()), load(style.fit_path(_who())), load(HAIR_HEAD % _who()), get_parent()) # get_skeleton() has none before the body is in the world
+		if _colours:
+			_hair.wear_colour(_colours.hair)
+
+
+## Colours for hair, brows, beard and eyes; null is this person's own. The hair baked with a body keeps its colour.
+func wear_colours(colours: LookColours) -> void:
+	_colours = colours
+	var hair: HairColour = colours.hair if colours else null
+	if _hair:
+		_hair.wear_colour(hair)
+	if _beard:
+		_beard.wear_colour(_beard_colour(), load(BEARD_FACE % _who()))
+	for part: NodePath in [^"Brows", ^"BrowShade"]:
+		var brows := get_parent().get_node_or_null(part) as MeshInstance3D
+		if brows:
+			var material: ShaderMaterial = null
+			if hair:
+				material = brows.mesh.surface_get_material(0).duplicate()
+				material.set_shader_parameter(&"colour", hair.brows)
+				material.set_shader_parameter(&"light_colour", hair.brows_light)
+			brows.set_surface_override_material(0, material)
+	_dress_skin()
+	if is_node_ready() and not person.eye_glow:
+		_put_in_eye(eye_left, "Left")
+		_put_in_eye(eye_right, "Right")
+
+
+func _beard_colour() -> HairColour:
+	return _colours.for_beard() if _colours else null
 
 
 ## Lightens or darkens all skin, face and body alike; white is the skin as scanned. A placeholder: one colour over
@@ -224,8 +256,9 @@ func _dress_skin() -> MeshInstance3D:
 				skin.set_shader_parameter(&"texture_stubble", load(style.stubble))
 				skin.set_shader_parameter(&"stubble_amount", 1.0)
 				skin.set_shader_parameter(&"stubble_bed", style.bed)
-				skin.set_shader_parameter(&"stubble_colour", face.stubble_tint)
-				skin.set_shader_parameter(&"stubble_other", face.stubble_other)
+				var colour := _beard_colour()
+				skin.set_shader_parameter(&"stubble_colour", colour.brows if colour else face.stubble_tint)
+				skin.set_shader_parameter(&"stubble_other", colour.brows_light if colour else face.stubble_other)
 				skin.set_shader_parameter(&"stubble_shade", face.stubble_shade)
 			part.set_surface_override_material(i, skin)
 			if not found:
@@ -432,15 +465,22 @@ func _light_eyes() -> void:
 
 
 func _put_in_eye(eye: MeshInstance3D, side: String) -> void:
+	var colour: EyeColour = _colours.eyes if _colours and not person.eye_glow else null
 	if not ResourceLoader.exists(ROUND_EYE):
 		eye.mesh = person.plain_eyes[side]
 		eye.transform = Transform3D.IDENTITY # this one is already in its place on the head
 		eye.material_override = person.plain_eye_material
+		if colour:
+			eye.material_override = person.plain_eye_material.duplicate()
+			eye.material_override.set_shader_parameter(&"iris_albedo", colour.swatch)
 		return
 	var m: ShaderMaterial = load(ROUND_EYE).duplicate()
 	m.set_shader_parameter("lid_shade", person.lid_shade[side])
 	for setting: String in person.eye_settings:
 		m.set_shader_parameter(setting, person.eye_settings[setting])
+	if colour:
+		m.set_shader_parameter(&"iris_ramp", colour.iris)
+		m.set_shader_parameter(&"iris_boost", colour.boost)
 	eye.material_override = m
 	eye.set_instance_shader_parameter("iris_angular_offset", EYE_TURN[side])
 	eye.set_instance_shader_parameter("sclera_angular_offset", EYE_TURN[side])

@@ -21,12 +21,16 @@ var springs: SpringBoneSimulator3D
 var _guides: SubViewport
 var _wind: Node
 var _mounts: Array[Node] = []
+var _drawn: Array[ShaderMaterial] = []
+var _cut: Resource
+var _head: Resource
 
 
 ## Call once this node hangs from the head of `body`.
 func setup(cut: Resource, fit: Resource, head: Resource, body: Skeleton3D) -> void:
 	name = "Hair"
-	var drawn: Array[ShaderMaterial] = []
+	_cut = cut
+	_head = head
 	for casts: bool in [false, true]:
 		var part := MeshInstance3D.new()
 		part.name = "Shadow" if casts else "Hairs"
@@ -38,9 +42,20 @@ func setup(cut: Resource, fit: Resource, head: Resource, body: Skeleton3D) -> vo
 		for i in groups.size():
 			var material := _material(cut, fit, head, groups[i], casts)
 			part.set_surface_override_material(i, material)
-			drawn.append(material)
+			_drawn.append(material)
 		add_child(part)
-	_move(cut, fit, head, body, drawn)
+	_move(cut, fit, head, body, _drawn)
+	wear_colour(null)
+
+
+## Null is the person's own.
+func wear_colour(colour: HairColour) -> void:
+	var from: Resource = colour if colour else _head
+	for material in _drawn:
+		material.set_shader_parameter(&"tint", from.tint)
+		material.set_shader_parameter(&"other", from.other)
+		material.set_shader_parameter(&"shine", _cut.shine * from.shine)
+		material.set_shader_parameter(&"glow", _cut.glow * from.glow)
 
 
 func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, casts: bool) -> ShaderMaterial:
@@ -48,7 +63,6 @@ func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, 
 	material.shader = SOFT if group.soft else HARD
 	var settings := {cards = cut.cards, low = cut.low, high = cut.high, rows = group.rows, hairs_at = group.hairs_at,
 			points_at = group.points_at, fit = fit.goes, fit_low = fit.low, fit_high = fit.high, fit_on = 1.0,
-			tint = head.tint, other = head.other, shine = cut.shine * head.shine, glow = cut.glow * head.glow,
 			roughness = cut.roughness, scatter = cut.scatter, shadow_strength = cut.shadow_strength}
 	if group.soft:
 		settings.lone = cut.lone

@@ -27,6 +27,32 @@
 [ext_resource type="Resource" path="res://data/characters/hair/waves.tres" id="h_waves"]
 [ext_resource type="Resource" path="res://data/characters/hair/bob.tres" id="h_bob"]
 [ext_resource type="Resource" path="res://data/characters/hair/long_waves.tres" id="h_long_waves"]
+[ext_resource type="Script" path="res://systems/unit_system/hair_colour.gd" id="7_hc"]
+[ext_resource type="Script" path="res://systems/unit_system/eye_colour.gd" id="8_ec"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/black.tres" id="hc_black"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/dark_brown.tres" id="hc_dark_brown"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/brown.tres" id="hc_brown"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/chestnut.tres" id="hc_chestnut"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/auburn.tres" id="hc_auburn"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/copper.tres" id="hc_copper"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/ash_brown.tres" id="hc_ash_brown"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/dark_blond.tres" id="hc_dark_blond"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/blond.tres" id="hc_blond"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/platinum.tres" id="hc_platinum"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/grey.tres" id="hc_grey"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/white.tres" id="hc_white"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/red.tres" id="hc_red"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/blue.tres" id="hc_blue"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/green.tres" id="hc_green"]
+[ext_resource type="Resource" path="res://data/characters/colours/hair/violet.tres" id="hc_violet"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/dark_brown.tres" id="ec_dark_brown"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/brown.tres" id="ec_brown"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/amber.tres" id="ec_amber"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/hazel.tres" id="ec_hazel"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/green.tres" id="ec_green"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/grey_green.tres" id="ec_grey_green"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/blue.tres" id="ec_blue"]
+[ext_resource type="Resource" path="res://data/characters/colours/eyes/grey.tres" id="ec_grey"]
 
 [sub_resource type="StyleBoxFlat" id="Pane"]
 content_margin_left = 20.0
@@ -61,6 +87,8 @@ script = ExtResource("1_charcreate")
 male_looks = Array[ExtResource("4_preset")]([ExtResource("10_m1"), ExtResource("11_m2"), ExtResource("12_m3")])
 female_looks = Array[ExtResource("4_preset")]([ExtResource("13_w6"), ExtResource("14_w4"), ExtResource("15_w5"), ExtResource("16_w7")])
 hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_waves"), ExtResource("h_box_braids"), ExtResource("h_bob"), ExtResource("h_long_waves"), ExtResource("h_shaved")])
+hair_colours = Array[ExtResource("7_hc")]([ExtResource("hc_black"), ExtResource("hc_dark_brown"), ExtResource("hc_brown"), ExtResource("hc_chestnut"), ExtResource("hc_auburn"), ExtResource("hc_copper"), ExtResource("hc_ash_brown"), ExtResource("hc_dark_blond"), ExtResource("hc_blond"), ExtResource("hc_platinum"), ExtResource("hc_grey"), ExtResource("hc_white"), ExtResource("hc_red"), ExtResource("hc_blue"), ExtResource("hc_green"), ExtResource("hc_violet")])
+eye_colours = Array[ExtResource("8_ec")]([ExtResource("ec_dark_brown"), ExtResource("ec_brown"), ExtResource("ec_amber"), ExtResource("ec_hazel"), ExtResource("ec_green"), ExtResource("ec_grey_green"), ExtResource("ec_blue"), ExtResource("ec_grey")])
 facial_hairs = Array[ExtResource("5_beard")]([ExtResource("b_stubble_coily"), ExtResource("b_stubble_wavy"), ExtResource("b_stubble_straight"), ExtResource("b_beard_coily"), ExtResource("b_beard_wavy"), ExtResource("b_beard_straight")])
 anchors_preset = 15
 anchor_right = 1.0
@@ -331,6 +359,26 @@ columns = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 
+[node name="EyeColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+
+[node name="Label" type="Label" parent="AppearancePage/Panel/Box/Looks/General/EyeColoursHead"]
+size_flags_horizontal = 3
+theme_type_variation = &"AccentLabel"
+text = "EYE COLOUR"
+
+[node name="OwnEyeColour" type="Button" parent="AppearancePage/Panel/Box/Looks/General/EyeColoursHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 36)
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Their own"
+
+[node name="EyeColours" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+unique_name_in_owner = true
+columns = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
 [node name="Hair" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
 visible = false
 theme_override_constants/separation = 12
@@ -349,6 +397,26 @@ unique_name_in_owner = true
 columns = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
+
+[node name="HairColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/Hair"]
+
+[node name="Label" type="Label" parent="AppearancePage/Panel/Box/Looks/Hair/HairColoursHead"]
+size_flags_horizontal = 3
+theme_type_variation = &"AccentLabel"
+text = "HAIR COLOUR"
+
+[node name="OwnHairColour" type="Button" parent="AppearancePage/Panel/Box/Looks/Hair/HairColoursHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 36)
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Their own"
+
+[node name="HairColours" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/Hair"]
+unique_name_in_owner = true
+columns = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 
 [node name="Facial Hair" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
 visible = false
@@ -375,6 +443,26 @@ unique_name_in_owner = true
 columns = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
+
+[node name="BeardColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/Facial Hair"]
+
+[node name="Label" type="Label" parent="AppearancePage/Panel/Box/Looks/Facial Hair/BeardColoursHead"]
+size_flags_horizontal = 3
+theme_type_variation = &"AccentLabel"
+text = "BEARD COLOUR"
+
+[node name="OwnBeardColour" type="Button" parent="AppearancePage/Panel/Box/Looks/Facial Hair/BeardColoursHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 36)
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Same as hair"
+
+[node name="BeardColours" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/Facial Hair"]
+unique_name_in_owner = true
+columns = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 
 [node name="Portrait" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
 visible = false

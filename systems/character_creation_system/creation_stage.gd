@@ -50,6 +50,7 @@ var _wanted_beard: BeardStyle = null
 var _hair: HairStyle = null
 var _wanted_hair: HairStyle = null
 var _tone: Color = Color.WHITE
+var _colours: LookColours = null
 ## Loaded files of beards and hair seen during a visit.
 var _seen_hair: Dictionary[String, Resource] = {}
 var _seen: Dictionary[String, PackedScene] = {}
@@ -86,6 +87,13 @@ func show_tone(tone: Color) -> void:
 		CharacterPreset.give_tone(_body, tone)
 
 
+## The colours of whoever stands there; null, or any part of it, is their own.
+func show_colours(colours: LookColours) -> void:
+	_colours = colours.duplicate() if colours else null
+	if _body:
+		CharacterPreset.give_colours(_body, _colours)
+
+
 func _ask_for(files: Array) -> void:
 	for file: String in files:
 		if not _seen_hair.has(file):
@@ -109,6 +117,7 @@ func clear() -> void:
 	_hair = null
 	_wanted_hair = null
 	_tone = Color.WHITE
+	_colours = null
 	_seen.clear()
 	_seen_hair.clear()
 	for child in _mount.get_children():
@@ -198,7 +207,7 @@ func _take_up_the_next() -> void:
 	_ask_for(hair)
 	if not _have_come(hair):
 		return
-	var body: CharacterModel = _coming.make_body("", null, _wanted_hair, _tone)
+	var body: CharacterModel = _coming.make_body("", null, _wanted_hair, _tone, _colours)
 	_shown = _coming
 	_coming = null
 	_body = body

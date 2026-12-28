@@ -737,6 +737,7 @@ func _save_one(record: PartyMemberData) -> Dictionary:
 		"facial_hair_path": record.facial_hair.resource_path if record.facial_hair else "",
 		"hair_path": record.hair.resource_path if record.hair else "",
 		"skin_tone": record.skin_tone.to_html(false),
+		"colours": LookColours.to_save(record.colours),
 		"faction": record.faction,
 		"selected_color": record.selected_color,
 		"hover_color": record.hover_color,
@@ -823,6 +824,7 @@ func _load_one(entry: Dictionary) -> PartyMemberData:
 	if hair_path != "" and ResourceLoader.exists(hair_path):
 		record.hair = load(hair_path) as HairStyle
 	record.skin_tone = Color.html(entry.get("skin_tone", "ffffff"))
+	record.colours = LookColours.from_save(entry.get("colours", {}))
 
 	record.faction = entry.get("faction", &"player")
 	record.selected_color = entry.get("selected_color", record.selected_color)

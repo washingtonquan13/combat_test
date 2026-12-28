@@ -148,6 +148,9 @@ func _a_created_character_has_a_body() -> void:
 	record.facial_hair = load(CHOSEN_BEARD)
 	record.hair = load(CHOSEN_HAIR)
 	record.skin_tone = CHOSEN_TONE
+	record.colours = LookColours.new()
+	record.colours.hair = load("res://data/characters/colours/hair/blond.tres")
+	record.colours.eyes = load("res://data/characters/colours/eyes/green.tres")
 	PartyManager.pending_leader = record
 
 	WorldManager.load_area(HOME)
@@ -170,6 +173,10 @@ func _a_created_character_has_a_body() -> void:
 		"%s, %s" % [written.look, written.facial_hair])
 	check("hair and skin tone too", written.hair == record.hair and written.skin_tone.is_equal_approx(record.skin_tone),
 		"%s, %s" % [written.hair, written.skin_tone])
+	check("and the colours", written.colours and written.colours.hair == record.colours.hair and written.colours.beard == null
+			and written.colours.eyes == record.colours.eyes, str(LookColours.to_save(written.colours)))
+	check("and the brows have the hair's colour",
+		(made.find_child("Brows", true, false) as MeshInstance3D).get_active_material(0).get_shader_parameter(&"colour") == record.colours.hair.brows)
 	check("and the beard is on the face", made.find_child("Beard", true, false) != null)
 	check("and an animation library, like everyone else",
 		made.get_node_or_null("CharacterModel") != null

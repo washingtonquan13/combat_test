@@ -44,6 +44,14 @@ func setup(hairs: Mesh, face: Resource, on: MeshInstance3D) -> void:
 		add_child(part)
 
 
+## Null is the face's own. How it shines follows the kind of hair, so a colour only changes it by its share.
+func wear_colour(colour: HairColour, face: Resource) -> void:
+	for material in _materials:
+		material.set_shader_parameter(&"tint", colour.tint if colour else face.tint)
+		material.set_shader_parameter(&"other", colour.other if colour else face.other)
+		material.set_shader_parameter(&"shine", face.shine * (colour.shine if colour else 1.0))
+
+
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EyeColour" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://systems/unit_system/eye_colour.gd" id="1"]
+
+[sub_resource type="Gradient" id="g"]
+offsets = PackedFloat32Array(0, 0.43, 1)
+colors = PackedColorArray(0.33, 0.31, 0.19, 1, 0.28, 0.345, 0.22, 1, 0.19, 0.28, 0.19, 1)
+
+[sub_resource type="GradientTexture1D" id="iris"]
+gradient = SubResource("g")
+
+[resource]
+script = ExtResource("1")
+display_name = "Green"
+iris = SubResource("iris")
+boost = 0.7
+swatch = Color(0.35, 0.56, 0.3, 1)

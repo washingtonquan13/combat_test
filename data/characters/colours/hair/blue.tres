@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="HairColour" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/unit_system/hair_colour.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Blue"
+tint = Color(0.045, 0.085, 0.2, 1)
+other = Color(0.07, 0.125, 0.29, 1)
+shine = 0.9
+glow = 1.1
+brows = Color(0.035, 0.055, 0.13, 1)
+brows_light = Color(0.08, 0.13, 0.28, 1)
+swatch = Color(0.1, 0.2, 0.46, 1)

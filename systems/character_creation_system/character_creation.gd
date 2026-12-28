@@ -79,6 +79,7 @@ const SKILL_TABLE: PointBuyTable = preload("res://data/character_creation/skill_
 const PORTRAIT_ASPECT_RATIO: Vector2 = Vector2(80, 100)
 const PORTRAIT_GRID_CELL_SCALE: float = 1.0
 const FACE_SCALE: float = 1.6
+const SWATCH_SIZE := Vector2(52, 44)
 const SWATCH_SKIN: Color = Color(0.78, 0.58, 0.47)
 const PORTRAITS_DIR: String = "res://assets/portraits/"
 const PORTRAIT_EXTENSIONS: Array[String] = ["jpg", "jpeg", "png"]
@@ -167,6 +168,9 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 @export var skin_tones: Array[Color] = []
 ## Hairstyles, for everybody they fit. The colour is the wearer's own.
 @export var hairs: Array[HairStyle] = []
+## For hair and brows, and for beards.
+@export var hair_colours: Array[HairColour] = []
+@export var eye_colours: Array[EyeColour] = []
 ## Beards and stubble, for the men. The colour is the wearer's own.
 @export var facial_hairs: Array[BeardStyle] = []
 
@@ -177,6 +181,9 @@ var _facial_hair: BeardStyle = null
 ## Null is the face's own. One picked stays when another face is picked.
 var _hair: HairStyle = null
 var _tone: Color = Color.WHITE
+var _colours := LookColours.new()
+## The buttons of each part of LookColours: colour -> button, null being their own.
+var _colour_buttons: Dictionary[StringName, Dictionary] = {&"hair": {}, &"beard": {}, &"eyes": {}}
 var _tone_buttons: Dictionary[Color, Button] = {}
 var _hair_buttons: Dictionary[HairStyle, Button] = {}
 var _beard_buttons: Dictionary[BeardStyle, Button] = {}
@@ -244,6 +251,9 @@ func _ready() -> void:
 	_build_tones()
 	_build_hairs()
 	_build_beards()
+	_build_colours(&"hair", hair_colours, %HairColours, %OwnHairColour)
+	_build_colours(&"beard", hair_colours, %BeardColours, %OwnBeardColour)
+	_build_colours(&"eyes", eye_colours, %EyeColours, %OwnEyeColour)
 	_build_tab_column(_tabs, %TabColumn)
 	_build_tab_column(_looks, %LookColumn)
 	_appearance_button.pressed.connect(go_to.bind(Page.APPEARANCE))
@@ -316,6 +326,8 @@ func _reset_create() -> void:
 	_facial_hair = null
 	_hair = null
 	_choose_tone(Color.WHITE)
+	for part in _colour_buttons:
+		_choose_colour(null, part)
 	_choose_look(male_looks[0] if not male_looks.is_empty() else null)
 	_tabs.current_tab = TAB_ATTRIBUTES
 	_looks.current_tab = 0
@@ -336,6 +348,7 @@ func _reset_level_up() -> void:
 		_stage.show_beard(unit.facial_hair)
 		_stage.show_hair(unit.hair)
 		_stage.show_tone(unit.skin_tone)
+		_stage.show_colours(unit.colours)
 
 	for id in _attribute_ids:
 		var value: int = unit.stats().get_base(StringName(id))
@@ -789,6 +802,31 @@ func _choose_tone(tone: Color) -> void:
 		_stage.show_tone(tone)
 
 
+func _build_colours(part: StringName, colours: Array, grid: GridContainer, own: Button) -> void:
+	own.pressed.connect(_choose_colour.bind(null, part))
+	_colour_buttons[part][null] = own
+	for colour: Resource in colours:
+		var button := _picture_button(null, 1.0)
+		button.custom_minimum_size = SWATCH_SIZE
+		button.tooltip_text = colour.display_name
+		var swatch := ColorRect.new()
+		swatch.color = colour.swatch
+		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(swatch)
+		swatch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		button.pressed.connect(_choose_colour.bind(colour, part))
+		grid.add_child(button)
+		_colour_buttons[part][colour] = button
+
+
+func _choose_colour(colour: Resource, part: StringName) -> void:
+	_colours.set(part, colour)
+	for other in _colour_buttons[part]:
+		_colour_buttons[part][other].set_pressed_no_signal(other == colour)
+	if visible:
+		_stage.show_colours(_colours)
+
+
 func _build_hairs() -> void:
 	for style in hairs:
 		if not style.is_shaved() and not ResourceLoader.exists(style.cut_path()):
@@ -976,6 +1014,7 @@ func _on_confirm_pressed() -> void:
 	record.facial_hair = _worn_facial_hair()
 	record.hair = _hair
 	record.skin_tone = _tone
+	record.colours = _colours.duplicate()
 	record.portrait_texture = _portrait()
 	record.faction = Unit.PLAYER_FACTION
 	# A new character starts whole: every pool at the maximum this build
