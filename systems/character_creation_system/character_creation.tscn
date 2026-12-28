@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://data/characters/vitruvian_w6.tres" id="13_w6"]
 [ext_resource type="Resource" path="res://data/characters/vitruvian_w4.tres" id="14_w4"]
 [ext_resource type="Resource" path="res://data/characters/vitruvian_w5.tres" id="15_w5"]
+[ext_resource type="Resource" path="res://data/characters/vitruvian_w7.tres" id="16_w7"]
 
 [ext_resource type="Resource" path="res://data/characters/beards/stubble_coily.tres" id="b_stubble_coily"]
 [ext_resource type="Resource" path="res://data/characters/beards/stubble_wavy.tres" id="b_stubble_wavy"]
@@ -23,6 +24,8 @@
 [ext_resource type="Resource" path="res://data/characters/hair/swept_back.tres" id="h_swept_back"]
 [ext_resource type="Resource" path="res://data/characters/hair/shaved.tres" id="h_shaved"]
 [ext_resource type="Resource" path="res://data/characters/hair/box_braids.tres" id="h_box_braids"]
+[ext_resource type="Resource" path="res://data/characters/hair/waves.tres" id="h_waves"]
+[ext_resource type="Resource" path="res://data/characters/hair/bob.tres" id="h_bob"]
 [ext_resource type="Resource" path="res://data/characters/hair/long_waves.tres" id="h_long_waves"]
 
 [sub_resource type="StyleBoxFlat" id="Pane"]
@@ -56,8 +59,8 @@ corner_radius_bottom_left = 3
 theme = ExtResource("3_theme")
 script = ExtResource("1_charcreate")
 male_looks = Array[ExtResource("4_preset")]([ExtResource("10_m1"), ExtResource("11_m2"), ExtResource("12_m3")])
-female_looks = Array[ExtResource("4_preset")]([ExtResource("13_w6"), ExtResource("14_w4"), ExtResource("15_w5")])
-hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_box_braids"), ExtResource("h_long_waves"), ExtResource("h_shaved")])
+female_looks = Array[ExtResource("4_preset")]([ExtResource("13_w6"), ExtResource("14_w4"), ExtResource("15_w5"), ExtResource("16_w7")])
+hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_waves"), ExtResource("h_box_braids"), ExtResource("h_bob"), ExtResource("h_long_waves"), ExtResource("h_shaved")])
 facial_hairs = Array[ExtResource("5_beard")]([ExtResource("b_stubble_coily"), ExtResource("b_stubble_wavy"), ExtResource("b_stubble_straight"), ExtResource("b_beard_coily"), ExtResource("b_beard_wavy"), ExtResource("b_beard_straight")])
 anchors_preset = 15
 anchor_right = 1.0

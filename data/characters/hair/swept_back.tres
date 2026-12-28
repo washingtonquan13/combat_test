@@ -6,3 +6,4 @@
 script = ExtResource("1")
 display_name = "Swept back"
 folder = "res://assets/characters/hair/swept_back"
+picture = "res://assets/characters/hair/picture_swept_back.res"

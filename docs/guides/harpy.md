@@ -9,7 +9,7 @@ The one to use is `harpy_body/versions/unfitted`: rust feathers, vampire fangs, 
 | Part | Made from | Where |
 |---|---|---|
 | Torso, thighs, upper arms | Our plain female body ([Vitruvian body](vitruvian_body.md)) | `harpy_body/plain.py` |
-| Head, eyes, mouth, face shapes | Her own scan, same steps as the six people | `heads/head7` |
+| Head, eyes, mouth, face shapes | Her own scan, same steps as the other people; without ears, fangs and eyes of a harpy she is the seventh of them (`vitruvian_w7`) | `heads/head7` |
 | Ears | The shared head mesh, drawn out to a point | `cast/harpy/ears/point.py` |
 | Teeth | Vitruvian's own teeth, unbent, with its fantasy fangs at 1.9 | `heads/teeth_pass/harpy.py` |
 | Hair | Traced from its own generated model | `cast/hair/h7/` |

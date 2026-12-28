@@ -52,6 +52,7 @@ func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, 
 			roughness = cut.roughness, scatter = cut.scatter, shadow_strength = cut.shadow_strength}
 	if group.soft:
 		settings.lone = cut.lone
+		material.render_priority = 2 # over the brows and lashes, which are see-through as well
 	if casts:
 		settings.merge({least_pixels = 0.0, width = SHADOW_WIDTH}, true)
 	for setting: String in settings:

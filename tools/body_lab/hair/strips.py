@@ -9,7 +9,7 @@ import sys, os, json, struct, time, numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 SRC, FROM, TO, OUT = sys.argv[1:5]; os.makedirs(OUT, exist_ok=True); T0 = time.time(); rng = np.random.default_rng(7); U = rng.uniform
-K = dict(size=.94, twice=1.0, wide=[.10, .16], under=[.35, .6], edge=[.07, .11], fly=[.07, .1], step=11.0, most_rows=22, block=.11, guides=1536, deep_step=18., cast=.04, groove=3., tone=.15, soft=10., vellus=2.5, nape=1400, bare=.22)
+K = dict(size=.94, twice=1.0, wide=[.10, .16], under=[.35, .6], edge=[.07, .11], fly=[.07, .1], step=11.0, most_rows=22, block=.11, guides=1536, deep_step=18., cast=.04, groove=3., tone=.15, soft=10., vellus=2.5, nape=1400, bare=.22, edges=1, clear=.15, sparse=.16, short=None, dim=.45, loose_soft=0, loose_step=None)
 K.update({a.split('=')[0]: json.loads(a.split('=')[1]) for a in sys.argv[5:]})
 nz = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 say = lambda *a: print(*a, '%.0f s' % (time.time() - T0), flush=True)
@@ -30,10 +30,11 @@ A = Head(FROM); own = os.path.abspath(FROM) == os.path.abspath(TO); B = A if own
 def cut(P, keep):                                                                       # keeps the first part of each hair, 0..1 of it
     x = np.linspace(0, 1, M)[None] * keep[:, None] * (M - 1); a = np.minimum(x.astype(int), M - 2); f = (x - a)[..., None]; k = np.arange(len(P))[:, None]; return P[k, a] * (1 - f) + P[k, a + 1] * f
 def bend(P, by): t = np.linspace(0, 1, M)[None, :, None]; return P + by[:, None] * t ** 2
-if not TW:
+fine = np.ones(n); TAIL = z['tail'].astype(float) if 'tail' in z and not K['twice'] and not K['edges'] else np.zeros(n)     # mm of each hair's end that lie on open skin: hair_soft.gdshader draws them
+if not TW and K['edges']:
     root = P[:, 0]; grown = cKDTree(root[kind != 3]); bald = A.P[grown.query(A.P, workers=6)[0] > 3.]; fine = np.ones(n)
     edge, i = cKDTree(bald).query(root, workers=6); lump = rng.normal(size=400); seeds = root[rng.choice(n, 400)]; r, j = cKDTree(seeds).query(root, k=4, workers=6); w = 1 / (r + 2) ** 2; edge = np.maximum(edge - 2.5 + (lump[j] * w).sum(1) / w.sum(1) * 2., 0)
-    deep = np.clip(edge / K['soft'], 0, 1); deep = deep * deep * (3 - 2 * deep); face = np.clip((root[:, 2] - 5) / 25, 0, 1); keep = rng.random(n) < 1 - face * (1 - (.16 + .84 * deep)); fine *= 1 - face * .45 * (1 - deep); keep |= asis; fine[asis] = 1
+    deep = np.clip(edge / K['soft'], 0, 1); deep = deep * deep * (3 - 2 * deep); face = np.clip((root[:, 2] - 5) / 25, 0, 1); some = np.where(kind == 3, K['sparse'] if K['short'] is None else K['short'], K['sparse']); keep = rng.random(n) < 1 - face * (1 - (some + (1 - some) * deep)); fine *= 1 - face * K['dim'] * (1 - deep); keep |= asis; fine[asis] = 1
     c = np.flatnonzero(~asis & (kind == 3) & (face > .3) & (edge < 3)); c = rng.choice(c, int(len(c) * min(K['vellus'] * .3, 1)), False); away = nz(bald[i[c]] - root[c]) * U(.5, 4.5, len(c))[:, None]; v = cut(P[c], U(.3, .8, len(c))) + away[:, None]; _, h, _ = A.at(v[:, 0]); v -= (A.at(v[:, 0])[0] * (h - .1)[:, None])[:, None]
     tips = P[:, -1]; low = np.flatnonzero((tips[:, 1] < np.percentile(tips[:, 1], 30)) & (tips[:, 2] < -25) & (kind < 2)); e = rng.choice(low, K['nape']); d = nz(P[e, -1] - P[e, -5]); y = P[e] + (np.linspace(0, 1, M) ** 3)[None, :, None] * (d * U(4, 20, len(e))[:, None] + rng.normal(0, 3.5, (len(e), 3)))[:, None]
     P = np.concatenate([P[keep], v, y]); kind = np.r_[kind[keep], np.full(len(v), 3), np.full(len(y), 4)]; fine = np.r_[fine[keep], np.full(len(v), .6), np.full(len(y), .75)]; asis = np.r_[asis[keep], np.zeros(len(v) + len(y), bool)]; n = len(P)
@@ -46,7 +47,8 @@ if not TW:
     alone = (kind == 0) & (full < np.percentile(full[kind == 1], K['bare'] * 100)); burn = (long_ < 70) & (np.abs(t[:, 0]) > 55) & (t[:, 1] > -45) & (t[:, 1] < 20) & (t[:, 2] > -24) & (t[:, 2] < 18); say('in front of the ears', int(burn.sum()), 'by kind', np.bincount(kind[burn], minlength=5))
     c = np.flatnonzero((alone | burn) & ~asis); more = np.repeat(c, 2); v = bend(cut(P[more], U(.45, 1, len(more))) + rng.normal(0, 1., (len(more), 1, 3)), rng.normal(0, 1.6, (len(more), 3)))
     P[c] = bend(cut(P[c], U(.55, 1, len(c))), rng.normal(0, 1.5, (len(c), 3))); kind[c] = 3; fine[c] = np.where(burn[c], .8, 1); P = np.concatenate([P, v]); kind = np.r_[kind, np.full(len(v), 3)]; fine = np.r_[fine, fine[more]]; n = len(P); say('uncovered under-hairs', int(alone.sum()), 'hairs now', n)
-q = P.reshape(-1, 3); nn, h, r = A.at(q); P = (q + nn * (np.maximum(.15 - h, 0) * (r < 10))[:, None]).reshape(n, M, 3)
+LEAST = .15 + (K['clear'] - .15) * np.clip(np.pad(np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1), ((0, 0), (1, 0))) / 15, 0, 1).ravel()      # past its root a long hair stays this far off the skin: between two of its corners it runs straight, and would cut into the cheek
+q = P.reshape(-1, 3); nn, h, r = A.at(q); P = (q + nn * (np.maximum(LEAST - h, 0) * (r < 10))[:, None]).reshape(n, M, 3)
 
 # ---- what moves each hair: the bones of the hair it was groomed as (FROM_STAGE/hair.glb), taken from the places of that hair nearest to it
 S8 = np.round(np.linspace(0, M - 1, 8)).astype(int); g = Glb(FROM + '/hair.glb'); p_ = g.part('sheets_rope' if TW else 'sheets')['attributes']; J = g.j['skins'][0]['joints']; names = [g.j['nodes'][k]['name'] for k in J]; up = {c: k for k, x in enumerate(g.j['nodes']) for c in x.get('children', [])}
@@ -80,9 +82,11 @@ c = np.stack(np.meshgrid(*[np.arange(m) * 2 + l + 1 for m, l in zip(dim, lo)], i
 big = gaussian_filter(G, 3.5); grad = -np.stack(np.gradient(big), -1)
 
 # ---- each hair gets as many corners as its length needs
-rows = np.array([4, 0, 0, 5, 0, 9, 6])[kind] if TW else np.clip(np.round(L / np.where(kind == 3, 4., np.where(kind == 0, K['deep_step'], K['step']))).astype(int) + 2, 4, K['most_rows']); rank = np.zeros(n); order = rng.permutation(n); rank[order] = (np.arange(n) + .5) / n
-soft = kind >= 3 if not TW else np.isin(kind, (3, 6)); order = order[np.argsort(soft[order], kind='stable')]            # short and loose hairs last: hair_soft.gdshader draws them
-start = np.r_[0, np.cumsum(rows[order])]; who = np.repeat(order, rows[order]); along = np.concatenate([np.linspace(0, 1, r_) for r_ in rows[order]]); x = along * (M - 1); a = np.minimum(x.astype(int), M - 2); f = (x - a)[:, None]
+rows = np.array([4, 0, 0, 5, 0, 9, 6])[kind] if TW else np.clip(np.round(L / np.where(kind == 3, 4., np.where(kind == 0, K['deep_step'], np.where(kind == 2, K['loose_step'] or K['step'], K['step'])))).astype(int) + 2, 4, K['most_rows']); rank = np.zeros(n); order = rng.permutation(n); rank[order] = (np.arange(n) + .5) / n
+soft = (kind >= 3) | ((kind == 2) & (K['loose_soft'] > 0)) if not TW else np.isin(kind, (3, 6)); order = order[np.argsort(soft[order], kind='stable')]            # short and loose hairs last: hair_soft.gdshader draws them
+cut_ = np.zeros(n) if K['edges'] or TW else np.where(soft | (TAIL < 1), 0, TAIL / L); cut_ = np.where(cut_ > .8, 1, cut_); soft = soft | (cut_ == 1); order = order[np.argsort(soft[order], kind='stable')]; tail = order[(cut_[order] > 0) & (cut_[order] < 1)]; body = np.where(cut_[order] < 1, 1 - cut_[order], 1)   # a hair in two pieces: within the hair, and its end on open skin
+seg = np.r_[order, tail]; since = np.r_[np.zeros(n), 1 - cut_[tail]]; till = np.r_[body, np.ones(len(tail))]; thin_ = np.r_[soft[order], np.ones(len(tail), bool)]; many_ = np.where(till - since > .999, rows[seg], np.maximum(np.round(L[seg] * (till - since) / K['step']).astype(int) + 2, 3))
+start = np.r_[0, np.cumsum(many_)]; who = np.repeat(seg, many_); along = np.concatenate([np.linspace(a_, b_, r_) for a_, b_, r_ in zip(since, till, many_)]); x = along * (M - 1); a = np.minimum(x.astype(int), M - 2); f = (x - a)[:, None]
 way = nz(np.gradient(P, axis=1)); X = P[who, a] * (1 - f) + P[who, a + 1] * f; W = nz(way[who, a] * (1 - f) + way[who, a + 1] * f); say('hairs', n, 'corners', len(X) * 2)
 Xs, Ws = P[:, S8].reshape(-1, 3), way[:, S8].reshape(-1, 3)
 near, h, _ = B.at(Xs, 4); q = ((Xs - lo) / 2 - .5).T; O = nz(np.stack([map_coordinates(grad[..., k], q, order=1) for k in range(3)], 1)); O = nz(O + near * np.clip(.6 - (O * near).sum(1), 0, 1.5)[:, None]); O = nz(O - Ws * (O * Ws).sum(1, keepdims=True) * .6)
@@ -104,7 +108,7 @@ for m, w in ((n // 7, .3), (n // 50, .5), (n // 220, .7), (n // 900, .45)):
 tone = np.clip(.5 + tone / tone.std() * K['tone'], .02, .98); wide = np.zeros(n)
 for k, name in enumerate(('under', 'wide', 'wide', 'edge', 'fly')): m = kind == k; wide[m] = U(*K[name], m.sum())
 wide = z['wide'].astype(float) if TW else wide * fine
-taper = np.interp(along, [0, .1, .6, .9, 1], [.75, 1, .95, .6, .15]); taper = np.where(kind[who] == 5, np.interp(along, [0, .15, .85, 1], [.4, 1, 1, .4]), np.where((kind[who] == 0) & TW, 1, taper)); fat = wide[who]; m = np.clip((lit - .28) / .17, 0, 1); fat = np.where((kind[who] == 0) & (not TW), fat + (np.minimum(fat, .14) - fat) * m, fat); half = fat * taper / 2  # an under-hair is wide only where nothing sees it
+taper = np.interp(along, [0, .1, .6, .9, 1], [.75, 1, .95, .6, .15]); taper = np.where(kind[who] == 5, np.interp(along, [0, .15, .85, 1], [.4, 1, 1, .4]), np.where((kind[who] == 0) & TW, 1, taper)); fat = wide[who]; m = np.clip((lit - .28) / .17, 0, 1); fat = np.where((kind[who] == 0) & (not TW), fat + (np.minimum(fat, .14) - fat) * m, fat); fat = np.where(np.repeat(thin_, many_) & (not TW), np.minimum(fat, .16), fat); half = fat * taper / 2  # an under-hair is wide only where nothing sees it
 two = lambda v: np.repeat(np.asarray(v, 'f4').reshape(len(X), -1), 2, 0); side = np.tile([-1., 1.], len(X))[:, None]
 # ---- the guides: a hair in the middle of each bunch of like hairs. The rest follow the two they are most like
 from scipy.cluster.vq import kmeans2
@@ -126,11 +130,11 @@ with open(OUT + '/guides.bin', 'wb') as f_: f_.write(struct.pack('<II', GM, GN))
 say('guides', GN, 'a hair is from its guide, mm', np.percentile(r[:, 0] / 2, [50, 95]).round(1))
 F = follow[who]
 if TW: F[:, 1] = z['at0'][who] * (1 - along) + z['at1'][who] * along; F[ROW[who] < 0, 0] = 0
-C = np.c_[tone[who], rng.random(n)[who], np.minimum(kind[who], 4) / 4, wide[who] / .5]; own_ = np.arange(len(X)); last = np.zeros(len(X), bool); last[start[1:] - 1] = True; s_ = own_[~last] * 2; I = np.stack([s_, s_ + 1, s_ + 2, s_ + 1, s_ + 3, s_ + 2], 1); of = who[~last]
+C = np.c_[tone[who], rng.random(n)[who], np.minimum(kind[who], 4) / 4, wide[who] / .5]; own_ = np.arange(len(X)); last = np.zeros(len(X), bool); last[start[1:] - 1] = True; s_ = own_[~last] * 2; I = np.stack([s_, s_ + 1, s_ + 2, s_ + 1, s_ + 3, s_ + 2], 1); of = who[~last]; piece = np.repeat(np.arange(len(seg)), many_ - 1)
 # a hair is left out once a pixel is this many mm (hair_strips.gdshader: least_pixels 0.5, share 1): longest seen first, so a shorter list is all that is needed from afar
 def shorter(I, of, gone): o = np.argsort(-gone[of], kind='stable'); return I[o], of[o], {str(px): int((gone[of] > px).sum() * 6) for px in (.3, .4, .5, .6, .8, 1.2, 2., 3.5, 6., 12.)}
-r_ = np.maximum(rank - 1 / 24, 1e-3); s_ = soft[of]; I2, of2, lists2 = shorter(I[s_], of[s_], wide / (.25 * r_)); I, of, lists = shorter(I[~s_], of[~s_], wide / (.5 * r_)); first = int(start[(~soft).sum()]) * 2; I2 = I2 - first
-cast = I[rank[of] < K['cast']]                                 # shadows come from fewer, wider hairs
+r_ = np.maximum(rank - 1 / 24, 1e-3); s_ = thin_[piece]; cast = I[(rank[of] < K['cast']) & ~((kind[of] >= 3) & s_)]; I2, of2, lists2 = shorter(I[s_], of[s_], wide / (.25 * r_)); I, of, lists = shorter(I[~s_], of[~s_], wide / (.5 * r_)); first = int(start[(~thin_).sum()]) * 2; I2 = I2 - first
+# shadows come from fewer, wider hairs
 with open(OUT + '/hair.bin', 'wb') as f:
     for v in (two(X / 1000), two(O), np.c_[two(W), side], two(four), np.c_[two(half) * side, two(rank[who]), two(along), two(h)], two(C), two(F)): f.write(np.ascontiguousarray(v, '<f4').tobytes())
     f.write(I.astype('<i4').tobytes()); f.write(I2.astype('<i4').tobytes()); f.write(cast.astype('<i4').tobytes())

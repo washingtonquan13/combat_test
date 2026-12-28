@@ -6,3 +6,4 @@
 script = ExtResource("1")
 display_name = "Box braids"
 folder = "res://assets/characters/hair/box_braids"
+picture = "res://assets/characters/hair/picture_box_braids.res"

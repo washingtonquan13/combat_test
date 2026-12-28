@@ -6,3 +6,4 @@
 script = ExtResource("1")
 display_name = "Shaved"
 folder = ""
+picture = "res://assets/characters/hair/picture_shaved.res"
