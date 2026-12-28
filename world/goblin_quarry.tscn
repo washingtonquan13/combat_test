@@ -1075,7 +1075,7 @@ libraries = {
 
 [node name="SightMask" type="Node3D" parent="."]
 script = ExtResource("q_sight")
-mode = 3
+mode = 0
 darken_floor = false
 
 [node name="Routines" type="Node3D" parent="."]

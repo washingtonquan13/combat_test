@@ -35,9 +35,10 @@ extends Node3D
 ## While a cinematic plays, no unit is hidden: a scene's stand-ins hang
 ## under their units, and the director owns what is shown.
 ##
-## The game uses FOG. The other modes stay for probes and comparisons
-## (set `mode` in the inspector or from a script):
-## - OFF: nothing darkened, nothing hidden.
+## The game uses OFF (BG3 has no fog of war in the world, only on its map).
+## The other modes can be turned back on per area, with `mode` in the
+## inspector (and `darken_floor` for the darkness):
+## - OFF: nothing darkened, and only invisible units hidden.
 ## - DIABLO: a soft light around each member; everything else is black.
 ## - NOX: hard line-of-sight edges to a long range; out of sight is dimmed,
 ##   not black, so the layout still reads.
@@ -60,7 +61,7 @@ const GROUP := &"sight_masks"
 ## origin may sit a little low; a floor's top face is at the node).
 const BAND_BELOW := 0.5
 
-@export var mode: Mode = Mode.FOG:
+@export var mode: Mode = Mode.OFF:
 	set(value):
 		mode = value
 		if is_node_ready():
@@ -147,9 +148,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if mode == Mode.OFF:
-		return
-	if darken_floor and _baked:
+	if mode != Mode.OFF and darken_floor and _baked:
 		_draw_floor(delta)
 	if CinematicDirector.is_active():
 		_reveal_all()
@@ -292,10 +291,12 @@ func _update_units() -> void:
 				_hidden.erase(unit)
 				unit.visible = true
 			continue
-		var seen := false
+		var seen := mode == Mode.OFF and not unit.is_invisible()
 		for eye in eyes:
 			# Invisible is unseen wherever it stands (Unit.is_invisible).
 			if unit.is_invisible():
+				break
+			if seen:
 				break
 			if eye.distance_to(unit) <= reach and LineOfSight.can_see(eye, unit, DetectionManager.OBSTRUCTION_MASK):
 				seen = true

@@ -57,6 +57,24 @@ func run() -> void:
 	caster.remove_status(load("res://data/statuses/invisible.tres"))
 	check("ended, the body is solid again", not InvisibleLook.is_worn(body))
 
+	# No fog of war: far out of sight a hostile is still drawn, unless it is
+	# invisible.
+	var mask := SightMask.new()
+	mask.darken_floor = false
+	_spawn_parent().add_child(mask)
+	var there := foe.position
+	foe.position = Vector3(500.0, 0.0, 0.0)
+	await get_tree().create_timer(SightMask.UNIT_CHECK * 3.0).timeout
+	check("out of sight is still drawn", foe.visible)
+	foe.position = there
+	foe.apply_status(load("res://data/statuses/invisible.tres"))
+	await get_tree().create_timer(SightMask.UNIT_CHECK * 3.0).timeout
+	check("an invisible hostile is not drawn", foe.is_invisible() and not foe.visible)
+	foe.remove_status(load("res://data/statuses/invisible.tres"))
+	await get_tree().create_timer(SightMask.UNIT_CHECK * 3.0).timeout
+	check("and is again once it ends", foe.visible)
+	mask.free()
+
 	CombatManager.end_combat(&"", fight)
 	CombatAi.ai_factions = saved_ai
 	PartyManager.remove_member(caster)
