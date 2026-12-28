@@ -20,6 +20,7 @@ const TEX := "res://world/goblin_quarry/terrain3d/textures_native/"
 const STONES := "res://world/goblin_quarry/meshes/"
 const N := 512 # GROUND_N, GROUND_LO in cave_volume.py
 const LO := -64.0
+const MOUTH_Z := 29.6
 const TILE := 12.0 # the rock is cut into pieces this big, so the camera and the lamps can leave some out
 
 # The order is the texture id cave_volume.py paints with. tile: metres a
@@ -65,7 +66,7 @@ func _run() -> void:
 			push_error("cave_volume.py failed: %d" % code)
 			quit(1)
 			return
-	var ok := _materials() and _rock(dir) and await _floor(dir) and _webs(dir)
+	var ok := _materials() and _rock(dir) and await _floor(dir) and _webs(dir) and _outside(dir)
 	print("%s, %d ms" % ["done" if ok else "FAILED", Time.get_ticks_msec() - t0])
 	quit(0 if ok else 1)
 
@@ -171,6 +172,36 @@ func _rock(dir: String) -> bool:
 	root.free()
 	print("rock: %d triangles in %d pieces" % [index.size() / 3, tiles.size()])
 	return _save(packed, OUT + "rock.scn", ResourceSaver.FLAG_COMPRESS)
+
+
+# The way out: the sheet across the gap, in the gap's own shape, and what is
+# seen on it. The scene's Outside node holds the script and the lamps.
+func _outside(dir: String) -> bool:
+	var f := _floats(dir.path_join("mouth.bin"))
+	var outline := PackedVector2Array()
+	for i in range(0, f.size(), 2):
+		outline.append(Vector2(f[i], f[i + 1]))
+	# Its edge goes a little way into the rock.
+	outline = Geometry2D.offset_polygon(outline, 0.12)[0]
+	var points := PackedVector3Array()
+	for p in outline:
+		points.append(Vector3(p.x, p.y, MOUTH_Z))
+	var index := Geometry2D.triangulate_polygon(outline)
+	var a := points[index[0]]
+	if (points[index[1]] - a).cross(points[index[2]] - a).z < 0.0:
+		index.reverse() # clockwise from inside the cave
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = load(OUT + "outside_view.gdshader")
+	mat.set_shader_parameter("pictures", load(OUT + "outside_pictures.jpg"))
+	mat.set_shader_parameter("eye", Vector3(0.0, 1.6, MOUTH_Z))
+	mesh.surface_set_material(0, mat)
+	return _save(mesh, OUT + "outside_sheet.res")
 
 
 # Written as text: FixedSurfaceLayer's script needs the game's autoloads, which

@@ -15,6 +15,8 @@
 
 [ext_resource type="PackedScene" path="res://world/spider_cave/ground/cave_ground.tscn" id="ground"]
 [ext_resource type="PackedScene" path="res://world/spider_cave/webs.tscn" id="webs"]
+[ext_resource type="Script" path="res://world/spider_cave/outside_view.gd" id="outside"]
+[ext_resource type="ArrayMesh" path="res://world/spider_cave/outside_sheet.res" id="outside_sheet"]
 
 [sub_resource type="Environment" id="Environment_cave"]
 background_mode = 1
@@ -47,6 +49,15 @@ script = ExtResource("1_area")
 
 [node name="Webs" parent="LevelGeometry" instance=ExtResource("webs")]
 
+[node name="Outside" type="MeshInstance3D" parent="LevelGeometry" node_paths=PackedStringArray("opening", "daylight")]
+cast_shadow = 0
+mesh = ExtResource("outside_sheet")
+script = ExtResource("outside")
+opening = NodePath("../../QuarryExit/Opening")
+daylight = [NodePath("../../Lights/Skylight"), NodePath("../../Lights/Daylight")]
+hours = PackedFloat32Array(0, 5, 6.5, 8, 12, 16, 18, 19.5, 21)
+light = PackedColorArray(0.007, 0.009, 0.015, 1, 0.009, 0.01, 0.014, 1, 0.175, 0.125, 0.102, 1, 0.154, 0.139, 0.122, 1, 0.127, 0.121, 0.112, 1, 0.116, 0.109, 0.1, 1, 0.125, 0.075, 0.064, 1, 0.011, 0.014, 0.019, 1, 0.009, 0.012, 0.017, 1)
+
 [node name="Lights" type="Node3D" parent="."]
 
 [node name="Skylight" type="SpotLight3D" parent="Lights"]
@@ -62,7 +73,7 @@ spot_angle_attenuation = 0.6
 
 [node name="Daylight" type="OmniLight3D" parent="Lights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 29)
-light_color = Color(1, 0.93, 0.8, 1)
+light_color = Color(1, 0.98, 0.94, 1)
 light_energy = 2.5
 light_volumetric_fog_energy = 2.0
 shadow_enabled = true
@@ -115,9 +126,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 2, 0)
 shape = SubResource("QuarryExit_box")
 
 [node name="Opening" type="MeshInstance3D" parent="QuarryExit"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.5)
 script = ExtResource("exit_open")
-corners = PackedVector2Array(-2.4, 0.05, 2.1, 0.05, 1.6, 1.4, 1, 2.2, 0.7, 2.9, 0, 3.6, -1.5, 4, -3.1, 3.3, -3.6, 1.5)
 
 [node name="AreaExit" type="Node" parent="QuarryExit" node_paths=PackedStringArray("arrival_point")]
 script = ExtResource("7_exit")

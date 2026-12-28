@@ -26,6 +26,15 @@ The balcony, bridge and nest are at height 0; the Well's floor is 6 m down. Two 
 - **Seen from above:** the walls are one-sided to the camera, so it looks in through the roof. Roofs are weathered very little: any lip that faces up would be left hanging in the air.
 - **Holes** open in the floor as in the quarry (`Pit`).
 
+## The way out
+
+The rock stops at `MOUTH_Z`, where the tunnel is open. `LevelGeometry/Outside` (`outside_view.gd`, `outside_view.gdshader`) is a sheet in the gap's own shape, seen only from inside, that shows the real quarry from its cave mouth. Nothing stands behind it: each pixel follows the camera's ray out to the ground or a dome (8 m) and looks up what was seen there, so the view shifts behind the gap.
+
+- **Pictures:** nine hours of the day in `outside_pictures.jpg` (imported as a Texture2DArray, one strip an hour), blended by `GameClock.hour()`. Made by `tools/cave/outside_pictures.py` from four square 90 degree views an hour, taken 1.6 m over the quarry at (-14, 3.5, -74.6) with the sky pinned to that hour and Emberlight on.
+- **Daylight:** the lamp in the mouth and the shaft through the roof are scaled and tinted by the hour from `light`, the average of each picture (18:00 toned down by hand), so the cave is darker at night. Their energy in the scene is for noon.
+- **Outline:** the way out's mouse-over shape (`QuarryExit/Opening`) is taken from the sheet when the area loads.
+- The bake writes the sheet (`outside_sheet.res`) from the gap's outline.
+
 ## Webs
 
 `data/surfaces/spider_web.tres` is Web that never runs out, laid by a `FixedSurfaceLayer` (`webs.tscn`). It holds and slows people and burns. Giant spiders have the Web Walker advantage (`IgnoreStatusBehavior`, statuses.md): it neither holds nor slows them.
@@ -34,6 +43,6 @@ The balcony, bridge and nest are at height 0; the Well's floor is 6 m down. Two 
 
 | ID | Issue |
 |---|---|
-| CAVE-1 | The way out to the quarry is a lit end of tunnel, not an opening with the quarry behind it. |
+| CAVE-1 | The pictures in the way out are still: they don't follow changes to the quarry, or its weather and people. Take them again after reshaping the ground round the mouth. |
 | CAVE-2 | A column can stand between the camera and a unit on the Well floor; the unit then shows only as an outline. |
 | CAVE-3 | About 2 to 3 ms of GPU time more than the old cave (21 to 22 ms against 18.5 to 20 at 1280x720 on the dev PC). |

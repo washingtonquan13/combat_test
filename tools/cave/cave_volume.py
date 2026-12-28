@@ -54,6 +54,7 @@ Writes little-endian binaries the Godot bake reads:
                  float32, uint32, 4 x uint8: GROUND_N squared, rows along
                  z, the first at GROUND_LO: Terrain3D's three maps
     webs.bin     float32 x3 per 0.25 m cell of web: key x, floor y, key z
+    mouth.bin    float32 x2: the way out's outline at MOUTH_Z
     litter_<name>.bin
                  float32 x12 per loose stone: a Transform3D, rows first
 
@@ -117,6 +118,9 @@ PASSAGE = [(-1.5, 0.0, 18.0), (4.5, -0.6, 17.0), (9.5, -2.4, 13.0), (10.5, -4.6,
 RAMP = [(9.0, DEEP, -3.0), (12.6, -4.2, -8.0), (11.8, -2.0, -14.5), (7.0, 0.0, -20.5)]
 BRIDGE = [(2.5, 0.0, 4.5), (3.6, -0.35, -2.0), (3.6, -0.45, -8.0), (2.2, -0.2, -14.0), (1.5, 0.0, -20.5)]
 MOUND = (-3.5, -8.5)
+# Where the tunnel opens on the quarry: the rock is cut off here, and
+# outside_view.gd fills the gap with what is out there.
+MOUTH_Z = 29.6
 GROTTO = np.array([3.5, DEEP + 1.2, 3.6]), np.array([6.5, 2.5, 4.6])
 
 
@@ -310,6 +314,18 @@ def rubble(d, axes, cell, rng, floor_y):
     return d
 
 
+def open_mouth(d, axes):
+    """The tunnel's end, broken through to the outside: it widens a little
+    on its way out, with a ragged edge."""
+    X, Y, Z = np.meshgrid(*axes, indexing="ij")
+    out = smooth(25.5, MOUTH_Z, Z)
+    round_ = np.arctan2(Y - 1.4, X)
+    ragged = 0.16 * np.sin(5 * round_ + 0.8 * Z) + 0.1 * np.sin(11 * round_ + 1.7 * Z + 2.0) + 0.06 * np.sin(23 * round_)
+    gap = np.hypot(X * 0.86, np.maximum(Y - 1.3, (1.3 - Y) * 0.8)) - (2.55 + 0.55 * out + ragged)
+    gap = np.maximum(gap, 26.0 - Z)
+    return np.minimum(d, np.maximum(gap, -(Y + SINK))).astype(np.float32)
+
+
 def no_floaters(d):
     """Rock hanging in the air, joined to nothing, is taken away."""
     lumps, count = ndimage.label(d > 0)
@@ -407,7 +423,7 @@ def ground(d, axes, cell, bump, rng):
     swap = second < first
     base, over = np.where(swap, second, first), np.where(swap, first, second)
     share = np.where(swap, a, c) / np.maximum(a + c, 1e-6)
-    hole = (into_rock > 0.55) | ~inside
+    hole = (into_rock > 0.55) | ~inside | (Z > MOUTH_Z + 0.2)
     control = (base.astype(np.uint32) << 27) | (over.astype(np.uint32) << 22) \
         | (np.round(share * 255).astype(np.uint32) << 14) | (hole.astype(np.uint32) << 2)
 
@@ -425,6 +441,20 @@ def ground(d, axes, cell, bump, rng):
 
 def flat3(d, x, y, z, cell):
     return ndimage.map_coordinates(d, [(x - LO[0]) / cell, (y - LO[1]) / cell, (z - LO[2]) / cell], order=1, mode="nearest")
+
+
+def mouth(d, axes, cell):
+    """The opening's outline at MOUTH_Z, in order round it: x, y."""
+    mid = np.array([0.0, 1.2])
+    out = []
+    for a in np.linspace(0, 2 * np.pi, 48, endpoint=False):
+        t = np.arange(0.2, 6.0, 0.05)
+        x, y = mid[0] + np.cos(a) * t, mid[1] + np.sin(a) * t
+        rock = (flat3(d, x, y, np.full(len(t), MOUTH_Z), cell) > 0) | (y < -0.1)
+        out.append((x[rock.argmax()], y[rock.argmax()]))
+    out = np.array(out, "<f4")
+    print("mouth: %.1f m wide, %.1f m high" % (np.ptp(out[:, 0]), np.ptp(out[:, 1])))
+    return out
 
 
 # Old webs on the floor: x, z, radius. One across each way but the passage,
@@ -644,7 +674,7 @@ def main():
     rng = np.random.default_rng(args.seed + 100)
     gx, gz = np.meshgrid(axes[0], axes[2], indexing="ij")
     F = rubble(F, axes, args.cell, rng, floor_height(gx, gz) + bump)
-    F = no_floaters(F)
+    F = no_floaters(open_mouth(F, axes))
     high, control, color, laid = ground(F, axes, args.cell, bump, rng)
     # What a body can be in: air above both the rock and the floor.
     over = ndimage.map_coordinates(high, [(gz - GROUND_LO) / GROUND_STEP, (gx - GROUND_LO) / GROUND_STEP], order=1)
@@ -682,7 +712,7 @@ def main():
     tris[wrong] = tris[wrong][:, ::-1]
     # Rock well under the floor is never seen or touched.
     lift = verts[:, 1] - ndimage.map_coordinates(high, [(verts[:, 2] - GROUND_LO) / GROUND_STEP, (verts[:, 0] - GROUND_LO) / GROUND_STEP], order=1)
-    tris = tris[(lift[tris] > -0.2).any(1)]
+    tris = tris[(lift[tris] > -0.2).any(1) & (verts[tris][:, :, 2] < MOUTH_Z + 0.2).all(1)]
     used, tris = np.unique(tris, return_inverse=True)
     tris = tris.reshape(-1, 3)
     verts, normals, ao, lift = verts[used], normals[used], ao[used], lift[used]
@@ -700,6 +730,7 @@ def main():
     control.astype("<u4").tofile(os.path.join(args.out, "control.bin"))
     color.tofile(os.path.join(args.out, "color.bin"))
     litter(laid, rng, args.out)
+    mouth(F, axes, args.cell).tofile(os.path.join(args.out, "mouth.bin"))
     webs(F, high, args.cell, rng).tofile(os.path.join(args.out, "webs.bin"))
     print("done %.1fs -> %s" % (time.time() - t0, args.out))
 
