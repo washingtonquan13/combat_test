@@ -505,8 +505,8 @@ environment = ExtResource("26_r")
 [node name="SightMask" type="Node3D" parent="."]
 script = ExtResource("27_r")
 mode = 3
-center = Vector2(20, 13.25)
-size = Vector2(42, 37.5)
+center = Vector2(20, 11.5)
+size = Vector2(42, 41)
 persistent_id = &"sight"
 
 [node name="Residents" type="Node3D" parent="."]

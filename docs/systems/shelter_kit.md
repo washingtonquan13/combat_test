@@ -16,7 +16,7 @@ Reusable pieces the shelter's floors are to be built from. Used by the test leve
 ## Ready-made rooms
 - `single_room.tscn` (6 x 6 m), `family_home.tscn` and `family_home_mirrored.tscn` (12 x 8 m: a living room and two bedrooms). Each has its floor, ceiling, walls, doors, lamps and furniture. The origin is on the front wall's line and the room runs to -z; turn it 180 degrees for a room on a hall's south side.
 - The level gives each door its `persistent_id`. To move a front door to another bay, override `doorways` on the front run and the door's transform (b7.tscn does both). Turn the door so its +x, the way the leaf slides, points away from a near corner.
-- `stairs_up.tscn`, `stairs_down.tscn` and `elevator.tscn` stand in a section doorway that leads off the floor; the stairs need their `shaft_up` / `shaft_down` mesh behind them. A short flight reaches a landing and a second turns the corner out of sight (left going up, right going down), lit from round the bend; a shaft reaches 5 m to that side and 4.2 m back behind the wall, so keep that clear. The level adds each stair's AreaExit.
+- `stairs_up.tscn`, `stairs_down.tscn` and `elevator.tscn` stand in a section doorway that leads off the floor; the stairs need their `shaft_up` / `shaft_down` mesh behind them. Behind the doorway is 1.2 m of floor to step in on, then one flight of 18 steps to a landing that is open to one side, where the light comes from. Its end is meant to stay out of sight from the room: going up it passes the top of the doorway, going down it passes under the sloping ceiling. No second flight is shown (tried 2026-12-27, looked staged). A shaft reaches 7.9 m back behind the wall and 3.5 m to one side (left up, right down): keep that clear, and make the level's SightMask cover it. The level adds each stair's AreaExit.
 - `bed.tscn`'s mattress is 0.34 m high because the wake-up scene's body lies on it. `WakeUpMark` takes the bed's box (`Bed/Shape`) and `Bed/Pillow`, and the head end must be on the left of the side the body gets off by.
 
 ## B7
@@ -38,4 +38,4 @@ Main hall 16 x 16 m, a 12 x 12 m hall either side, the arrival room (elevator, b
 | KIT-3 | Cast metal walls for entrances and machinery rooms are not made. | kit | FIXED 12-27: style `cast` |
 | KIT-4 | The ceiling of the room next door can cover part of the view. It does not hide the party itself, so it does not fade. Open door leaves stand on their own the same way when the wall round them fades. | `WallCutaway` | FIXED 12-27: ceilings fade together, a wall takes the face and the open leaves behind it |
 | KIT-5 | A side wall of the room next door, end on to the view, still stands and covers a narrow strip of the hall. | `WallCutaway` | NEW |
-| KIT-6 | B7 has 23 lamps; Emberlight bounces the nearest 16. | b7.tscn | NEW |
+| KIT-6 | B7 has 24 lamps; Emberlight bounces the nearest 16. | b7.tscn | NEW |
