@@ -6,6 +6,7 @@ extends AiTestCase
 
 
 func run() -> void:
+	_far_hair_is_the_same_hair()
 	for id: String in ["m1", "w4"]:
 		var body: Node = (load("res://scenes/character_models/vitruvian_%s_model.tscn" % id) as PackedScene).instantiate()
 		var pairs := 0
@@ -18,3 +19,21 @@ func run() -> void:
 					"near up to %.2f m, far from %.2f m" % [near_shows, far_shows])
 		check("%s has a far hair" % id, pairs > 0)
 		body.free()
+
+
+## Seen from afar a hairstyle draws the first so many of its hairs. Baked wrongly these lists point nowhere, and hair flies
+## across the screen (bake_hair.gd, _put_lists_right).
+func _far_hair_is_the_same_hair() -> void:
+	var folder := "res://assets/characters/hair/"
+	var lists := 0
+	var wrong: Array[String] = []
+	for style in DirAccess.get_directories_at(folder):
+		if not ResourceLoader.exists(folder + style + "/cut.res"):
+			continue
+		for surface: Dictionary in load(folder + style + "/cut.res").hairs.get("_surfaces"):
+			var shorter: Array = surface.get("lods", [])
+			for i in range(1, shorter.size(), 2):
+				lists += 1
+				if shorter[i] != surface.index_data.slice(0, shorter[i].size()):
+					wrong.append(style)
+	check("hair seen from afar is some of the same hair (%d lists)" % lists, wrong.is_empty(), str(wrong))

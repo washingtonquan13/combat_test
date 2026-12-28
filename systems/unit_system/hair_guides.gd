@@ -47,8 +47,12 @@ func _tell() -> void:
 		return
 	var camera := _hair.get_viewport().get_camera_3d()
 	var near := not camera or camera.global_position.distance_squared_to(_hair.global_position) < SEEN * SEEN
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
-	if not near:
+	if near:
+		render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		# Once more, or somebody first met from afar has a picture never drawn, and hair that follows nothing.
+		if render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
 	_write()
 	_image.set_data(3, _back.size(), false, Image.FORMAT_RGBAF, _rows.to_byte_array())

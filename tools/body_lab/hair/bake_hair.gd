@@ -3,6 +3,7 @@ extends Node
 ## -- cut CARDS_DIR STRIPS_DIR LOOK.json OUT_FOLDER            what pack.py and strips.py wrote -> cut.res
 ## -- fit FIT.bin STRIPS_DIR OUT_FOLDER WHO                    what fit.py wrote -> on_WHO.res
 ## -- head BODY_DIR LOOK.json OUT_FILE [BARE_SKIN.png]         what body.sh wrote -> the person's own file
+## -- lists CUT.res                                           puts right the shorter lists of one baked before 2026-12-28
 ## Several jobs may follow each other, parted by "+".
 
 const Cut := preload("res://systems/unit_system/hair_cut.gd")
@@ -17,6 +18,11 @@ func _ready() -> void:
 		match said[0]:
 			"cut": _keep(_cut(said[1], said[2], _json(said[3])), said[4].path_join("cut.res"))
 			"fit": _keep(_fit(said[1], said[2]), said[3].path_join("on_%s.res" % said[4]))
+			"lists":
+				var cut := load(said[1])
+				for mesh: ArrayMesh in [cut.hairs, cut.shadow]:
+					_put_lists_right(mesh)
+				_keep(cut, said[1])
 			"head": _keep(_head(said[1], _json(said[2]), said[4] if said.size() > 4 else ""), said[3])
 	get_tree().quit()
 
@@ -63,6 +69,7 @@ func _cut(cards: String, strips: String, look: Dictionary) -> Resource:
 			at += int(group.cast) * 4
 	for mesh: ArrayMesh in [cut.hairs, cut.shadow]:
 		mesh.custom_aabb = AABB(cut.low, cut.high - cut.low)
+		_put_lists_right(mesh)
 	var bones := _json(strips + "/bones.json")
 	cut.bone_names = PackedStringArray(bones.names)
 	for parent: float in bones.parents:
@@ -82,6 +89,26 @@ func _surface(mesh: ArrayMesh, index: PackedInt32Array, fewer: Dictionary) -> vo
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_INDEX] = index
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], fewer, Mesh.ARRAY_FLAG_USES_EMPTY_VERTEX_ARRAY)
+
+
+## The shorter lists for hair seen from afar, written again in four bytes a number. For a mesh without points Godot 4.4 writes them
+## in two (rendering_server.cpp, mesh_create_surface_data_from_arrays) and reads them in four (mesh_storage.cpp, mesh_add_surface),
+## and hair drawn from them flies across the screen.
+func _put_lists_right(mesh: ArrayMesh) -> void:
+	var surfaces: Array = mesh.get("_surfaces")
+	for surface: Dictionary in surfaces:
+		if not surface.has("lods"):
+			continue
+		var all: PackedByteArray = surface.index_data
+		assert(all.size() == int(surface.index_count) * 4)
+		var lists: Array = surface.lods
+		for i in range(1, lists.size(), 2):
+			var list: PackedByteArray = lists[i]
+			# Each is the first so many of all.
+			if list != all.slice(0, list.size()):
+				lists[i] = all.slice(0, list.size() * 2)
+		surface.lods = lists
+	mesh.set("_surfaces", surfaces)
 
 
 func _guides(raw: PackedByteArray, which: int) -> ImageTexture:
