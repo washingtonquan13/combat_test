@@ -498,7 +498,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 16, 0, 26.2)
 
 [node name="BuriedEdge" type="Node3D" parent="."]
 script = ExtResource("37_r")
-shafts = Array[NodePath]([NodePath("../LevelGeometry/ShaftUp"), NodePath("../LevelGeometry/ShaftDown")])
+shafts = Array[NodePath]([NodePath("../LevelGeometry/ShaftUp"), NodePath("../LevelGeometry/ShaftDown"), NodePath("../StairsUp/Mesh"), NodePath("../StairsDown/Mesh")])
 
 [node name="CRPGCamera" parent="." node_paths=PackedStringArray("keep_to") instance=ExtResource("25_r")]
 transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 16, 10, 36)

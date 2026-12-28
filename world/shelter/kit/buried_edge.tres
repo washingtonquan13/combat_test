@@ -1,10 +1,22 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
 
 [ext_resource type="Shader" path="res://world/shelter/kit/buried_edge.gdshader" id="1"]
 
+[sub_resource type="FastNoiseLite" id="n"]
+frequency = 0.012
+fractal_octaves = 5
+
+[sub_resource type="NoiseTexture2D" id="t"]
+width = 512
+height = 512
+seamless = true
+generate_mipmaps = true
+noise = SubResource("n")
+
 [resource]
 shader = ExtResource("1")
-shader_parameter/paint = Color(0.8, 0.785, 0.76, 1)
+shader_parameter/grain = SubResource("t")
+shader_parameter/paint = Color(0.8, 0.8, 0.805, 1)
 shader_parameter/thick = 1.0
 shader_parameter/reach = 2.2
-shader_parameter/brightness = 0.05
+shader_parameter/brightness = 0.075

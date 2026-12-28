@@ -16,6 +16,8 @@ extends Node3D
 ## nearest_inside, so panning stops at the rooms.
 
 const MATERIAL := preload("res://world/shelter/kit/buried_edge.tres")
+## As many as buried_edge.gdshader has room for.
+const MOST_LAMPS := 48
 ## Its grid, and how far out it goes, in metres. Rooms are laid out
 ## on whole metres, so the grid meets their walls.
 const STEP := 0.5
@@ -23,7 +25,7 @@ const REACH := 2.5
 ## Far enough out to be black.
 const BLACK := 100.0
 
-## Stair and lift shafts behind the walls. They are for looking into through
+## Stair shafts behind the walls, and the flights in them. They are for looking into through
 ## their doorway only: from above the wall's thickness runs on over them, and
 ## they fade with the wall they stand behind.
 @export var shafts: Array[NodePath] = []
@@ -111,6 +113,7 @@ func build() -> void:
 		piece.global_transform = Transform3D.IDENTITY
 		_pieces.append(piece)
 	_hand_over_shafts(walls)
+	_light_tops()
 
 
 ## A black face from one height to the other along a cell's side, seen from
@@ -171,6 +174,28 @@ func _hand_over_shafts(walls: Array[ShelterWall]) -> void:
 			shaft.get_parent().remove_child(shaft)
 			wall.back_with(shaft)
 			shaft.global_transform = place
+
+
+## The rooms' lamps hang under the ceilings, so none reaches the tops of the
+## walls; BG3 hangs its lamps over them instead, and the light that spills
+## out is what ties a room to the wall round it. The shader works that spill
+## out from where the lamps are.
+func _light_tops() -> void:
+	var places := PackedVector4Array()
+	var colours := PackedVector4Array()
+	for lamp: OmniLight3D in _level().find_children("*", "OmniLight3D", true, false):
+		var at := lamp.global_position
+		if places.size() == MOST_LAMPS or not lamp.visible:
+			continue
+		if not _rooms.any(func(room: Rect2) -> bool: return room.has_point(Vector2(at.x, at.z))):
+			continue
+		places.append(Vector4(at.x, at.y, at.z, lamp.omni_range))
+		var light := lamp.light_color.srgb_to_linear() * lamp.light_energy
+		colours.append(Vector4(light.r, light.g, light.b, 0.0))
+	for material: ShaderMaterial in [MATERIAL, ShelterWall.TOP]:
+		material.set_shader_parameter("lamps", places.size())
+		material.set_shader_parameter("lamp_places", places)
+		material.set_shader_parameter("lamp_colours", colours)
 
 
 static func _from_above(box: AABB) -> Rect2:

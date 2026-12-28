@@ -163,6 +163,7 @@ func _build() -> void:
 	top.mesh = lid
 	# Just over the pieces' own black tops.
 	top.position = Vector3(length() * 0.5, high + 0.022, sizes.face * 0.5)
+	top.set_instance_shader_parameter("room_side", sizes.face * 0.5)
 	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_body.add_child(top)
 
