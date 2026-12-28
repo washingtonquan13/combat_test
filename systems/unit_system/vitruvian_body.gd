@@ -23,6 +23,7 @@ const BEARD_FACE := "res://assets/characters/beards/face_%s.res"
 const HAIR_HEAD := "res://assets/characters/hair/heads/%s.res"
 ## The parts of the hair baked with a body.
 const BAKED_HAIR: Array[StringName] = [&"Scalp", &"FarScalp", &"BabyHair"]
+const SKIN := "res://tools/body_lab/godot/skin.gdshader"
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
@@ -54,6 +55,8 @@ var _beard_style: BeardStyle
 var _hair: Node3D
 var _hair_wind: Node
 var _bald := false
+## Multiplies the colour of all skin.
+var _skin_tone := Color.WHITE
 var _helpers: Array[Dictionary] = []
 var _fixes: Array[Dictionary] = []
 var _soft := SoftBody.new()
@@ -157,6 +160,28 @@ func wear_hair(style: HairStyle) -> void:
 		_hair.setup(load(style.cut_path()), load(style.fit_path(_who())), load(HAIR_HEAD % _who()), get_parent()) # get_skeleton() has none before the body is in the world
 
 
+## Lightens or darkens all skin, face and body alike; white is the skin as scanned. A placeholder: one colour over
+## everything, lips and palms included (docs/systems/unit.md).
+func tone_skin(tone: Color) -> void:
+	_skin_tone = tone
+	_dress_skin()
+	for child in get_parent().get_children():
+		var part := child as MeshInstance3D
+		if not part or not part.mesh:
+			continue
+		for i in part.mesh.get_surface_count():
+			var bare := part.mesh.surface_get_material(i) as ShaderMaterial
+			# The face is _dress_skin()'s.
+			if bare and bare.shader and bare.shader.resource_path == SKIN and bare.get_shader_parameter(&"texture_wrinkles") == null:
+				part.set_surface_override_material(i, _toned(bare.duplicate()) if tone != Color.WHITE else null)
+
+
+func _toned(skin: ShaderMaterial) -> ShaderMaterial:
+	var own: Variant = skin.get_shader_parameter(&"albedo")
+	skin.set_shader_parameter(&"albedo", (own if own is Color else Color.WHITE) * _skin_tone)
+	return skin
+
+
 func _shave_baked(mount: Node) -> void:
 	_bald = true
 	if hair_swing:
@@ -175,7 +200,7 @@ func _shave_baked(mount: Node) -> void:
 			part.queue_free()
 
 
-## The face's skin with stubble, and without painted hair, as it is now worn. Returns the face.
+## The face's skin with its tone, with stubble, and without painted hair, as it is now worn. Returns the face.
 func _dress_skin() -> MeshInstance3D:
 	var style := _beard_style
 	var face: Resource = load(BEARD_FACE % _who()) if style else null
@@ -191,8 +216,8 @@ func _dress_skin() -> MeshInstance3D:
 				continue
 			# Everybody with this face shares the skin, so a bearded one has a copy.
 			var skin: ShaderMaterial = null
-			if style or bare_skin:
-				skin = bare.duplicate()
+			if style or bare_skin or _skin_tone != Color.WHITE:
+				skin = _toned(bare.duplicate())
 			if bare_skin:
 				skin.set_shader_parameter(&"texture_albedo", bare_skin)
 			if style:

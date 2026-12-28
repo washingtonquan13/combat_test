@@ -45,6 +45,18 @@
     0.17,
     0.1313
    ]
+  },
+  "w4": {
+   "tint": [
+    0.072,
+    0.056,
+    0.045
+   ],
+   "other": [
+    0.085,
+    0.065,
+    0.052
+   ]
   }
  },
  "cuts": {
@@ -66,6 +78,20 @@
     "stiffness": 0.5,
     "tip_softness": 0.75,
     "drag": 0.17,
+    "momentum": 0.75
+   }
+  },
+  "box_braids": {
+   "shine": 0.45,
+   "glow": 0.3,
+   "roughness": 0.45,
+   "scatter": 0.4,
+   "cords": true,
+   "swing": {
+    "stiffness": 0.35,
+    "tip_softness": 0.8,
+    "drag": 0.22,
+    "differs": 0.4,
     "momentum": 0.75
    }
   }

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="HairStyle" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/unit_system/hair_style.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Box braids"
+folder = "res://assets/characters/hair/box_braids"

@@ -30,6 +30,8 @@ var _snapshot: Dictionary = {}
 ## Not the look player_character.tres names.
 const CHOSEN_LOOK := "res://data/characters/vitruvian_m2.tres"
 const CHOSEN_BEARD := "res://data/characters/beards/beard_wavy.tres"
+const CHOSEN_HAIR := "res://data/characters/hair/shaved.tres"
+const CHOSEN_TONE := Color8(180, 160, 150)
 
 func run() -> void:
 	if not _install_synthetic_host():
@@ -144,6 +146,8 @@ func _a_created_character_has_a_body() -> void:
 	record.definition = load("res://data/units/companions/player_character.tres")
 	record.look = load(CHOSEN_LOOK)
 	record.facial_hair = load(CHOSEN_BEARD)
+	record.hair = load(CHOSEN_HAIR)
+	record.skin_tone = CHOSEN_TONE
 	PartyManager.pending_leader = record
 
 	WorldManager.load_area(HOME)
@@ -164,6 +168,8 @@ func _a_created_character_has_a_body() -> void:
 	var written: PartyMemberData = PartyManager._load_one(PartyManager._save_one(made.character.to_record()))
 	check("and a save keeps the choice", written.look == record.look and written.facial_hair == record.facial_hair,
 		"%s, %s" % [written.look, written.facial_hair])
+	check("hair and skin tone too", written.hair == record.hair and written.skin_tone.is_equal_approx(record.skin_tone),
+		"%s, %s" % [written.hair, written.skin_tone])
 	check("and the beard is on the face", made.find_child("Beard", true, false) != null)
 	check("and an animation library, like everyone else",
 		made.get_node_or_null("CharacterModel") != null

@@ -25,3 +25,6 @@ extends Resource
 @export_group("Look")
 @export var shine := 0.75
 @export var glow := 0.3
+@export var roughness := 0.38
+## How far the hairs differ in where they catch the light.
+@export var scatter := 0.22

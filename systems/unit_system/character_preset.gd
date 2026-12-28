@@ -66,10 +66,10 @@ func chosen_for(who: String) -> CharacterPreset:
 
 ## The body, dressed by this preset, or null when its files are missing.
 ## `who` picks among any_of. `facial_hair` goes on it, if the face can grow it, and
-## `other_hair` in place of its own.
-func make_body(who: String = "", facial_hair: BeardStyle = null, other_hair: HairStyle = null) -> CharacterModel:
+## `other_hair` in place of its own. `skin_tone` multiplies the colour of its skin.
+func make_body(who: String = "", facial_hair: BeardStyle = null, other_hair: HairStyle = null, skin_tone: Color = Color.WHITE) -> CharacterModel:
 	if not any_of.is_empty():
-		return chosen_for(who).make_body("", facial_hair, other_hair)
+		return chosen_for(who).make_body("", facial_hair, other_hair, skin_tone)
 	if not is_available():
 		push_warning("CharacterPreset '%s': its files are missing; wearing the definition's model_scene." % resource_path)
 		return null
@@ -83,7 +83,16 @@ func make_body(who: String = "", facial_hair: BeardStyle = null, other_hair: Hai
 		give_beard(model, facial_hair)
 	if other_hair or hair:
 		give_hair(model, other_hair if other_hair else hair)
+	if skin_tone != Color.WHITE:
+		give_tone(model, skin_tone)
 	return model
+
+
+## Lighter or darker skin on a body made by a preset; white is its own. Bodies that have no way to change it stay as they are.
+static func give_tone(model: CharacterModel, tone: Color) -> void:
+	for part in model.find_children("*", "SkeletonModifier3D", true, false):
+		if part.has_method(&"tone_skin"):
+			part.tone_skin(tone)
 
 
 ## Beard or stubble on a body made by a preset; null shaves it. Bodies that cannot grow any stay as they are.

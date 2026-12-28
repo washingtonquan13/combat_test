@@ -115,7 +115,7 @@ if TW:                                                                          
         mine = [j for j, m in enumerate(names) if m.startswith(names[roots[c]][:-1])]; mine.sort(key=lambda j: int(names[j].split('_')[1])); s_ = [np.linalg.norm(GP[i] - joints[j], axis=1).argmin() for j in mine]
         for m in range(GM):                                                             # bone j carries the piece from its joint to the next, and they share a little about the joint
             x = np.interp(m, s_, np.arange(len(s_))) if s_[0] < m else -max(s_[0] - m, 0) / 3.; e = np.exp(-.5 * ((x - .5 - np.arange(-1, len(mine) - 1)) / .42) ** 2); e = e / e.sum(); GB[i, m, 0] = e[0]; GB[i, m, mine[:len(mine) - 1]] = e[1:]
-    names = [m.replace('twist', 'hair') for m in names]; LL = np.array([np.linalg.norm(np.diff(q, axis=0), axis=1).sum() for q in GP]) / 1000
+    names = [m.replace('twist', 'hair').replace('braid', 'hair') for m in names]; LL = np.array([np.linalg.norm(np.diff(q, axis=0), axis=1).sum() for q in GP]) / 1000
     follow = np.c_[ROW, np.zeros(n), np.full(n, 2.), np.where(ROW < 0, 0, LL[ROW])]; r = np.zeros((n, 2))
 else:
     GN, GM = K['guides'], 16; full_ = P[:, np.round(np.linspace(0, M - 1, 4)).astype(int)].reshape(n, -1); some = rng.choice(n, min(n, 20000), False); mid, _ = kmeans2(full_[some], full_[rng.choice(some, GN, False)], iter=4, minit='matrix', missing='warn'); chosen = np.unique(cKDTree(full_).query(mid, workers=6)[1]); GN = len(chosen)

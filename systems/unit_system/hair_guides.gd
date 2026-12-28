@@ -43,7 +43,7 @@ func setup(hair: Skeleton3D, pictures: Dictionary, drawn: Array[ShaderMaterial])
 
 
 func _tell() -> void:
-	if not _hair.is_visible_in_tree():
+	if not (_hair.is_inside_tree() and _hair.is_visible_in_tree()):
 		return
 	var camera := _hair.get_viewport().get_camera_3d()
 	var near := not camera or camera.global_position.distance_squared_to(_hair.global_position) < SEEN * SEEN

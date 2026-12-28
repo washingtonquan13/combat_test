@@ -22,6 +22,7 @@
 [ext_resource type="Resource" path="res://data/characters/hair/twists.tres" id="h_twists"]
 [ext_resource type="Resource" path="res://data/characters/hair/swept_back.tres" id="h_swept_back"]
 [ext_resource type="Resource" path="res://data/characters/hair/shaved.tres" id="h_shaved"]
+[ext_resource type="Resource" path="res://data/characters/hair/box_braids.tres" id="h_box_braids"]
 
 [sub_resource type="StyleBoxFlat" id="Pane"]
 content_margin_left = 20.0
@@ -55,7 +56,8 @@ theme = ExtResource("3_theme")
 script = ExtResource("1_charcreate")
 male_looks = Array[ExtResource("4_preset")]([ExtResource("10_m1"), ExtResource("11_m2"), ExtResource("12_m3")])
 female_looks = Array[ExtResource("4_preset")]([ExtResource("13_w6"), ExtResource("14_w4"), ExtResource("15_w5")])
-hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_shaved")])
+skin_tones = Array[Color]([Color(1.14, 1.16, 1.18, 1), Color(1, 1, 1, 1), Color(0.86, 0.82, 0.79, 1), Color(0.71, 0.64, 0.59, 1), Color(0.55, 0.47, 0.42, 1)])
+hairs = Array[ExtResource("6_hair")]([ExtResource("h_twists"), ExtResource("h_swept_back"), ExtResource("h_box_braids"), ExtResource("h_shaved")])
 facial_hairs = Array[ExtResource("5_beard")]([ExtResource("b_stubble_coily"), ExtResource("b_stubble_wavy"), ExtResource("b_stubble_straight"), ExtResource("b_beard_coily"), ExtResource("b_beard_wavy"), ExtResource("b_beard_straight")])
 anchors_preset = 15
 anchor_right = 1.0
@@ -297,6 +299,17 @@ toggle_mode = true
 text = "Female"
 
 [node name="Gap" type="Control" parent="AppearancePage/Panel/Box/Looks/General"]
+custom_minimum_size = Vector2(0, 8)
+
+[node name="ToneLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/General"]
+theme_type_variation = &"AccentLabel"
+text = "SKIN TONE"
+
+[node name="ToneRow" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+unique_name_in_owner = true
+theme_override_constants/separation = 12
+
+[node name="Gap2" type="Control" parent="AppearancePage/Panel/Box/Looks/General"]
 custom_minimum_size = Vector2(0, 8)
 
 [node name="FaceLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/General"]

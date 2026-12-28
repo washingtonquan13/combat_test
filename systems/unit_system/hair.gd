@@ -48,7 +48,8 @@ func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, 
 	material.shader = SOFT if group.soft else HARD
 	var settings := {cards = cut.cards, low = cut.low, high = cut.high, rows = group.rows, hairs_at = group.hairs_at,
 			points_at = group.points_at, fit = fit.goes, fit_low = fit.low, fit_high = fit.high, fit_on = 1.0,
-			tint = head.tint, other = head.other, shine = cut.shine * head.shine, glow = cut.glow * head.glow}
+			tint = head.tint, other = head.other, shine = cut.shine * head.shine, glow = cut.glow * head.glow,
+			roughness = cut.roughness, scatter = cut.scatter}
 	if casts:
 		settings.merge({least_pixels = 0.0, width = SHADOW_WIDTH}, true)
 	for setting: String in settings:

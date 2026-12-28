@@ -73,6 +73,8 @@ var look: CharacterPreset = null
 var facial_hair: BeardStyle = null
 ## The hairstyle chosen with it; null is the body's own.
 var hair: HairStyle = null
+## Multiplies the colour of the skin; white is the body's own.
+var skin_tone: Color = Color.WHITE
 
 ## What this character can do — see the Unit exports of the same names,
 ## which forward here, for how each is written (assign, never in place).
@@ -307,6 +309,7 @@ func to_record() -> PartyMemberData:
 	data.look = look
 	data.facial_hair = facial_hair
 	data.hair = hair
+	data.skin_tone = skin_tone
 	data.faction = faction
 	data.stats = stats().to_dict()
 	data.advantages = advantages().to_dict()
@@ -347,6 +350,7 @@ func apply_record(record: PartyMemberData) -> void:
 	look = record.look
 	facial_hair = record.facial_hair
 	hair = record.hair
+	skin_tone = record.skin_tone
 	faction = record.faction
 	alignment = record.alignment
 	tendency = record.tendency
