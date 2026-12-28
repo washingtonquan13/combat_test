@@ -6,10 +6,10 @@ extends AiTestCase
 ## its own side only; and a saved door loads as it was saved.
 
 const SHELTER := "res://world/shelter/b7.tscn"
-const ROOM := Vector3(14.0, 0.0, 26.0)
+const ROOM := Vector3(16.0, 0.0, 26.0)
 const HALL := Vector3(20.5, 0.0, 21.0)
-const DOORWAY := Vector3(14.0, 0.0, 24.0)
-const BEYOND := Vector3(14.0, 0.0, 20.0)
+const DOORWAY := Vector3(18.0, 0.0, 24.0)
+const BEYOND := Vector3(18.0, 0.0, 20.0)
 const OPENING_TOP := 2.0
 
 
@@ -34,7 +34,7 @@ func run() -> void:
 
 	check("shut, no path leaves the room", not _reaches_hall(walker))
 
-	var panel: Node = door.get_node("PanelFront") # the room's side
+	var panel: Node = door.get_node("PanelBack") # the room's side
 	var open_option: DoorPanelInteraction = panel.interactions[0]
 	var close_option: DoorPanelInteraction = panel.interactions[1]
 	check("a shut door's panel offers Open, not Close",
@@ -42,7 +42,7 @@ func run() -> void:
 	walker.global_position = BEYOND
 	check("from the hall side the room's panel offers nothing, the hall's panel does",
 		not open_option.is_available(walker, panel)
-		and open_option.is_available(walker, door.get_node("PanelBack")))
+		and open_option.is_available(walker, door.get_node("PanelFront")))
 	walker.global_position = ROOM
 	InteractionApproach.run(open_option, walker, panel)
 	for i in 300:

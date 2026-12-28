@@ -5,14 +5,14 @@ extends AiTestCase
 ## taking the stairs or the elevator has somewhere to land.
 
 const LEVEL := "res://world/shelter/b7.tscn"
-const START := Vector3(14.0, 0.0, 26.0)
+const START := Vector3(16.0, 0.0, 26.0)
 const ROOMS := {
 	"main hall": Vector3(20, 0, 10.5), "west hall": Vector3(6, 0, 10), "east hall": Vector3(34, 0, 21),
-	"arrival": Vector3(20, 0, 5), "B7-05": Vector3(20, 0, 26),
-	"north-west living room": Vector3(6, 0, 6), "north-west parents": Vector3(11, 0, 1.5), "north-west children": Vector3(11, 0, 7.3),
+	"arrival": Vector3(20, 0, 5), "B7-05": Vector3(24, 0, 26),
+	"north-west living room": Vector3(2, 0, 6), "north-west parents": Vector3(7, 0, 1.5), "north-west children": Vector3(7, 0, 7.3),
 	"south-west living room": Vector3(8, 0, 21.8), "south-west parents": Vector3(3, 0, 26.5), "south-west children": Vector3(3, 0, 20.8),
 	"north-east living room": Vector3(38, 0, 10), "north-east parents": Vector3(33, 0, 5.5), "north-east children": Vector3(33, 0, 11.2),
-	"south-east living room": Vector3(32, 0, 26), "south-east parents": Vector3(27, 0, 30.5), "south-east children": Vector3(27, 0, 24.8),
+	"south-east living room": Vector3(32, 0, 26), "south-east parents": Vector3(37, 0, 30.5), "south-east children": Vector3(37, 0, 24.8),
 }
 
 
