@@ -24,6 +24,8 @@ const HAIR_HEAD := "res://assets/characters/hair/heads/%s.res"
 ## The parts of the hair baked with a body.
 const BAKED_HAIR: Array[StringName] = [&"Scalp", &"FarScalp", &"BabyHair"]
 const SKIN := "res://tools/body_lab/godot/skin.gdshader"
+## How far stubble goes from the colour of brows to that of the hair as it looks.
+const STUBBLE_SHOWS := 0.65
 const SKIN_COLOURS := "res://data/characters/skin/skin_colours.tres"
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
@@ -258,8 +260,13 @@ func _dress_skin() -> MeshInstance3D:
 				skin.set_shader_parameter(&"stubble_amount", 1.0)
 				skin.set_shader_parameter(&"stubble_bed", style.bed)
 				var colour := _beard_colour()
-				skin.set_shader_parameter(&"stubble_colour", colour.brows if colour else face.stubble_tint)
-				skin.set_shader_parameter(&"stubble_other", colour.brows_light if colour else face.stubble_other)
+				var roots := [face.stubble_tint, face.stubble_other]
+				if colour:
+					# Under a beard the skin is dark. Stubble alone has to show its colour by itself.
+					roots = [colour.brows, colour.brows_light] if style.hairs \
+							else [colour.brows.lerp(colour.swatch, STUBBLE_SHOWS), colour.brows_light.lerp(colour.swatch, STUBBLE_SHOWS)]
+				skin.set_shader_parameter(&"stubble_colour", roots[0])
+				skin.set_shader_parameter(&"stubble_other", roots[1])
 				skin.set_shader_parameter(&"stubble_shade", face.stubble_shade)
 			part.set_surface_override_material(i, skin)
 			if not found:
