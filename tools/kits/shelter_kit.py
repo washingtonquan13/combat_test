@@ -191,6 +191,7 @@ piece("shelf")
 RISE, TREAD, STEPS, ENTRY, LANDING = 0.18, 0.28, 18, 1.2, 1.6
 for name, way in (("stairs_up", 1), ("stairs_down", -1)):
     side, land = -way, RISE * STEPS * way
+    head = 2.7 if way > 0 else 2.8   # going up, its roof stays under a 6 m wall's top
     near = -ENTRY - TREAD * STEPS; far = near - LANDING
     foot = min(0.0, land) - 0.2
     box(-1.45, 1.45, -0.2, 0, -ENTRY, 0, "floor")
@@ -199,21 +200,21 @@ for name, way in (("stairs_up", 1), ("stairs_down", -1)):
         box(-1.45, 1.45, foot, top, back - 0.02, back + TREAD, "metal", 0.012)
     box(-1.45, 1.45, foot, land, far, near, "metal", 0.012)
     piece(name)
-    tall = land + 2.8 if way > 0 else 3.4
+    tall = land + head if way > 0 else 3.4
     out = 3.4
     box(*sorted((-1.45 * side, -1.75 * side)), foot, tall, far, 0, "cast")
     box(*sorted((1.45 * side, 1.75 * side)), foot, tall, near, 0, "cast")
     box(-1.75, 1.75, foot, tall, far - 0.1, far, "cast")
     # the way on, off the landing's side
     box(*sorted((1.45 * side, out * side)), land - 0.1, land, far, near, "metal")
-    box(*sorted((1.75 * side, out * side)), land, land + 2.8, near, near + 0.1, "cast")
-    box(*sorted((1.75 * side, out * side)), land, land + 2.8, far - 0.1, far, "cast")
-    box(*sorted((out * side, (out + 0.1) * side)), land, land + 2.8, far - 0.1, near + 0.1, "cast")
-    box(*sorted((1.45 * side, out * side)), land + 2.8, land + 2.85, far - 0.1, near + 0.1, "cast")
+    box(*sorted((1.75 * side, out * side)), land, land + head, near, near + 0.1, "cast")
+    box(*sorted((1.75 * side, out * side)), land, land + head, far - 0.1, far, "cast")
+    box(*sorted((out * side, (out + 0.1) * side)), land, land + head, far - 0.1, near + 0.1, "cast")
+    box(*sorted((1.45 * side, out * side)), land + head, land + head + 0.05, far - 0.1, near + 0.1, "cast")
     if way > 0:
         box(-1.75, 1.75, tall, tall + 0.05, far - 0.1, 0, "cast")
     else:   # the ceiling comes down with the flight
-        line = [(0.0, tall), (-ENTRY, tall), (near, land + 2.8), (far, land + 2.8)]
+        line = [(0.0, tall), (-ENTRY, tall), (near, land + head), (far, land + head)]
         pts = [(h, z) for z, h in line] + [(h + 0.1, z) for z, h in reversed(line)]; n = len(pts)
         solid([(x, h, z) for x in (-1.6, 1.6) for h, z in pts],
               [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)], "cast", 0)

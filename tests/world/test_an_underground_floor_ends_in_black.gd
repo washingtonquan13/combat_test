@@ -15,11 +15,19 @@ func run() -> void:
 	viewport.add_child(level)
 	_room(level, "hall", 2, Vector3(0, 0, 0), 8.0, 6.0)
 	_room(level, "home", 2, Vector3(8, 0, 0), 4.0, 3.0)
+	# A shaft behind the hall's north wall.
+	var shaft := MeshInstance3D.new()
+	shaft.mesh = BoxMesh.new()
+	shaft.mesh.size = Vector3(3, 5, 6)
+	level.add_child(shaft)
+	shaft.position = Vector3(4, 2.5, -3)
 	var edge := BuriedEdge.new()
+	edge.shafts = [NodePath("../" + shaft.name)]
 	level.add_child(edge)
 
 	var pieces := 0
 	var over_a_room := 0
+	var over_the_shaft := 0.0
 	var highest_by_the_home := 0.0
 	for wall: ShelterWall in level.find_children("*", "ShelterWall", true, false):
 		var mesh := wall._body.get_node_or_null("Buried") as MeshInstance3D
@@ -32,12 +40,18 @@ func run() -> void:
 			var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
 			if edge.nearest_inside(middle).is_equal_approx(middle):
 				over_a_room += 1
+			if middle.x > 2.5 and middle.x < 5.5 and middle.z > -6.0 and middle.z < 0.0:
+				over_the_shaft += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() * 0.5
 			if middle.x > 12.0:
 				highest_by_the_home = maxf(highest_by_the_home, middle.y)
 	check("the outer walls are thick", pieces >= 6, "%d pieces" % pieces)
 	check("none of it lies over a room", over_a_room == 0, "%d faces" % over_a_room)
 	check("beside the low room it is as low", highest_by_the_home > 2.0 and highest_by_the_home < 4.0,
 		"%.1f m" % highest_by_the_home)
+
+	check("the wall runs on over the shaft, with no hole", absf(over_the_shaft - 18.0) < 0.1, "%.1f of 18 m2" % over_the_shaft)
+	var north: ShelterWall = level.get_node("hall0")
+	check("the shaft fades with the wall it is behind", WallCutaway._meshes_of(north._body).has(shaft))
 
 	var camera := CRPGCamera.new()
 	camera.keep_to = edge
