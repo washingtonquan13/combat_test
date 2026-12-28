@@ -1,0 +1,379 @@
+"""One overworld layout drawn at three degrees of abstraction (docs/plans/overworld_greybox.md).
+python -I tools/overworld_lab/greybox.py OUT_DIR   writes A, B and C: height.bin, color.bin, solid.bin, soft.bin, route.json
+
+Where things are never differs between them. Only `STYLES` does. Metres; x east, z south, sea level 0.
+"""
+import sys, os, json
+import numpy as np
+from scipy.ndimage import gaussian_filter, zoom
+
+N, STEP = 1024, 2.0
+HALF = N * STEP / 2
+AX = np.arange(N) * STEP - HALF
+X, Z = np.meshgrid(AX, AX)
+
+STYLES = {
+    # relief: how many times higher the land. house, block, tree: one mass each, in metres.
+    'A': dict(relief=1.0, terrace=0, main=12, inter=24, path=5, deck=12, hump=3, house=(9, 12, 6), house_gap=17, wall=5,
+              tree=(4.5, 13, 11), pylon=(30, 5, 140), mast=(90, 4), water=(28, 10), tower=(38, 125), hall=(40, 26), truss=(10, 1.2)),
+    'B': dict(relief=2.0, terrace=0, main=20, inter=36, path=8, deck=18, hump=6, house=(17, 24, 13), house_gap=33, wall=9,
+              tree=(12, 22, 21), pylon=(44, 9, 180), mast=(110, 8), water=(44, 20), tower=(58, 125), hall=(62, 42), truss=(20, 2.4)),
+    'C': dict(relief=3.0, terrace=8, main=30, inter=52, path=12, deck=26, hump=10, house=(34, 42, 23), house_gap=60, wall=14,
+              tree=(33, 36, 46), pylon=(60, 15, 240), mast=(120, 15), water=(60, 32), tower=(92, 125), hall=(92, 60), truss=(34, 4.5)),
+}
+
+# ---- the layout ----
+SETTLE, TOWER, HALL, MAST = (-300, 800), (262, -520), (-436, -700), (-150, -935)
+MAIN = [(-300, 800), (-290, 640), (-250, 480), (-170, 350), (-150, 240), (-150, 120), (-90, -50), (40, -220), (90, -330), (170, -430)]
+BLOCKED = [(170, -430), (150, -560), (60, -700), (-60, -800), (-150, -880)]
+INTER = [(-1030, -20), (-700, -60), (-350, -90), (-50, -80), (250, -30), (480, 40), (760, 130), (1030, 200)]
+PATH = [(170, -430), (60, -470), (-90, -430), (-220, -400), (-330, -470), (-370, -560), (-365, -630), (-290, -760), (-150, -880)]
+RIVER = [(-1030, 120), (-600, 220), (-350, 170), (-150, 230), (60, 250), (250, 330), (500, 330)]
+FORESTS = [(-540, 560, 250), (-660, -620, 270), (300, -860, 150)]
+SUNKEN = (30, 440, 120)
+CITY = (110, -390, 235, 215)
+PLACES = [("Settlement", 0), ("Water tower", 330), ("River bridge", 575), ("Interstate", 840), ("Ruined city", 1080),
+          ("Great tower", 1290), ("Wetland", 1660), ("Domed hall", 1960), ("Radio mast", 2250)]
+
+
+def curve(points, step=4.0):
+    p = np.array(points, float)
+    for _ in range(4):
+        q = np.empty((len(p) * 2, 2)); q[0] = p[0]; q[-1] = p[-1]
+        q[1:-1:2] = p[:-1] * .75 + p[1:] * .25; q[2:-1:2] = p[:-1] * .25 + p[1:] * .75
+        p = q
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    at = np.linspace(0, s[-1], int(s[-1] / step) + 1)
+    return np.c_[np.interp(at, s, p[:, 0]), np.interp(at, s, p[:, 1])]
+
+
+def nearest(line, x, z):
+    """Distance to a line, and which of its points is nearest."""
+    from scipy.spatial import cKDTree
+    d, i = cKDTree(line).query(np.c_[np.ravel(x), np.ravel(z)])
+    return d.reshape(np.shape(x)), i.reshape(np.shape(x))
+
+
+def noise(cells, seed):
+    r = np.random.default_rng(seed).uniform(-1, 1, (cells + 3, cells + 3))
+    return zoom(r, N / cells, order=3)[:N, :N]
+
+
+def ramp(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---- masses ----
+class Shapes:
+    def __init__(self): self.v, self.c = [], []
+
+    def tris(self, t, colour):
+        t = np.asarray(t, float).reshape(-1, 3)
+        self.v.append(t); self.c.append(np.tile(colour, (len(t), 1)))
+
+    def prism(self, base, top, y0, y1, colour, turn=0.0, at=(0, 0), lean=(0, 0)):
+        """base, top: outlines of equal length, seen from above, clockwise in x east, z south."""
+        co, si = np.cos(turn), np.sin(turn)
+        def put(o, y, off):
+            o = np.asarray(o, float)
+            return np.c_[at[0] + off[0] + o[:, 0] * co - o[:, 1] * si, np.full(len(o), y), at[1] + off[1] + o[:, 0] * si + o[:, 1] * co]
+        a, b = put(base, y0, (0, 0)), put(top, y1, lean)
+        t = []
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            t += [a[i], b[i], b[j], a[i], b[j], a[j]]
+            t += [b.mean(0), b[j], b[i]]
+        self.tris(np.array(t)[::-1], colour)
+
+    def box(self, x, z, w, d, y0, y1, colour, turn=0.0, taper=1.0, lean=(0, 0)):
+        o = np.array([(-w, -d), (w, -d), (w, d), (-w, d)]) / 2
+        self.prism(o, o * taper, y0, y1, colour, turn, (x, z), lean)
+
+    def round(self, x, z, r, y0, y1, colour, n=10, taper=1.0):
+        a = np.arange(n) * 2 * np.pi / n
+        o = np.c_[np.cos(a), np.sin(a)] * r
+        self.prism(o, o * taper, y0, y1, colour, 0, (x, z))
+
+    def dome(self, x, z, r, y0, h, colour, n=8, rings=3):
+        for k in range(rings):
+            a, b = k / rings * np.pi / 2, (k + 1) / rings * np.pi / 2
+            self.round(x, z, r * np.cos(a), y0 + h * np.sin(a), y0 + h * np.sin(b), colour, n, max(np.cos(b) / np.cos(a), .02))
+
+    def house(self, x, z, w, d, y0, h, colour, turn):
+        self.box(x, z, w, d, y0 - 4, y0 + h * .6, colour, turn)
+        o = np.array([(-w, -d), (w, -d), (w, d), (-w, d)]) / 2 * 1.08
+        self.prism(o, o * (.04, 1), y0 + h * .6, y0 + h, np.array(colour) * .72, turn, (x, z))
+
+    def band(self, line, y, width, thick, colour, keep=None):
+        d = np.gradient(line, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
+        side = np.c_[-d[:, 1], d[:, 0]] * width / 2
+        l, r = line - side, line + side
+        def p(o, i, dy): return (o[i, 0], y[i] + dy, o[i, 1])
+        t = []
+        for i in range(len(line) - 1):
+            if keep is not None and not (keep[i] and keep[i + 1]): continue
+            j = i + 1
+            t += [p(l, i, 0), p(l, j, 0), p(r, j, 0), p(l, i, 0), p(r, j, 0), p(r, i, 0)]
+            for o, a, b in ((l, i, j), (r, j, i)):
+                t += [p(o, a, -thick), p(o, b, -thick), p(o, b, 0), p(o, a, -thick), p(o, b, 0), p(o, a, 0)]
+        if t: self.tris(t, colour)
+
+    def save(self, path):
+        v = np.concatenate(self.v).astype('<f4'); c = np.concatenate(self.c)
+        # Every face looks outward: Godot's front is clockwise, so the normal is the reversed cross product.
+        a, b, q = v[0::3], v[1::3], v[2::3]
+        n = np.cross(q - a, b - a); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
+        with open(path, 'wb') as f:
+            # As FileAccess.get_var() reads them: 36 is a PackedVector3Array, 37 a PackedColorArray.
+            for kind, data in ((36, v), (36, np.repeat(n, 3, 0)), (37, np.c_[c, np.ones(len(c))])):
+                data = data.astype('<f4').tobytes()
+                f.write(np.array([len(data) + 8, kind, len(v)], '<u4').tobytes()); f.write(data)
+        return len(v) // 3
+
+
+GREY, HOME, ROAD, CONCRETE = (.60, .60, .62), (.66, .58, .50), (.20, .20, .22), (.52, .51, .50)
+MARK, DOOR, BLOCK, LEAF, DEAD = (.74, .70, .62), (.80, .52, .20), (.50, .25, .20), (.20, .30, .20), (.33, .32, .26)
+
+
+def build(name, out):
+    S = STYLES[name]; rng = np.random.default_rng(7)
+    R = S['relief']
+    # Land: a coast in the east, high ground in the west, a river across, a city on low ground.
+    coast = 330 + 90 * np.sin(Z / 210) + 60 * noise(9, 1) + 190 * np.exp(-((Z + 390) / 190) ** 2) - X
+    hills = 15 * ramp(-.15, .75, noise(8, 2)) + 5 * noise(16, 3) + 2
+    hills += 34 * ramp(-520, -900, X + 80 * noise(5, 4)) + 30 * np.exp(-((X + 150) ** 2 + (Z + 920) ** 2) / 170 ** 2)
+    hills += 13 * np.exp(-((X + 300) ** 2 + (Z - 800) ** 2) / 130 ** 2)
+    high = np.maximum(hills, 0) * R
+    if S['terrace']:
+        k = high / S['terrace']; f = k - np.floor(k)
+        high = high * .15 + .85 * S['terrace'] * (np.floor(k) + ramp(.62, 1.0, f))
+    h = 3 + high
+    wet = np.exp(-(((X + 270) / 240) ** 2 + ((Z + 330) / 180) ** 2) ** 2)
+    h = h * (1 - wet) + wet * (.1 + 3.2 * noise(26, 5))
+    city = ramp(1.15, .95, np.maximum(abs(X - CITY[0]) / CITY[2], abs(Z - CITY[1]) / CITY[3]))
+    h = h * (1 - city) + city * (3.5 - 5.2 * ramp(185, 215, X + 12 * noise(24, 6)))
+    sunk = ramp(1.25, .85, np.hypot(X - SUNKEN[0], Z - SUNKEN[1]) / SUNKEN[2] + .45 * noise(18, 10))
+    h = h * (1 - sunk) - 1.6 * sunk
+    # The sea has come up into the low ground: pools and creeks, wherever the land is not high.
+    flood = ramp(.18, .42, noise(22, 11) + .35 * noise(50, 12)) * ramp(9, 4, np.maximum(hills, 0)) * (1 - city)
+    h = h * (1 - flood) - 1.5 * flood
+    h = np.where(coast > 0, h, h) * ramp(-10, 70, coast) - 9 * ramp(40, -70, coast)
+    river = curve(RIVER); rd, _ = nearest(river, X, Z)
+    rd = rd + 8 * noise(24, 8)
+    h = h * ramp(26, 62, rd) - (3 + 2 * R) * ramp(46, 20, rd)
+    # Level ground under what stands alone.
+    for (x, z), r in ((SETTLE, 75), (HALL, S['hall'][0] * .8), (MAST, 30)):
+        i, j = int((z + HALF) / STEP), int((x + HALF) / STEP)
+        k = ramp(r * 1.5, r, np.hypot(X - x, Z - z)); h = h * (1 - k) + max(h[i, j], 3) * k
+
+    main, blocked, inter, path = map(curve, (MAIN, BLOCKED, INTER, PATH))
+    route = np.r_[main, path[1:]]
+    def ground(x, z):
+        i = np.clip((np.asarray(z) + HALF) / STEP, 0, N - 1.001); j = np.clip((np.asarray(x) + HALF) / STEP, 0, N - 1.001)
+        a, b = i.astype(int), j.astype(int); u, v = i - a, j - b
+        return (h[a, b] * (1 - v) + h[a, b + 1] * v) * (1 - u) + (h[a + 1, b] * (1 - v) + h[a + 1, b + 1] * v) * u
+    def lay(line, width, least, hump):
+        """The road's own height along the line, and the ground made to meet it, save where it bridges the river."""
+        nonlocal h
+        y = np.convolve(np.pad(np.maximum(ground(*line.T), least), 20, 'edge'), np.ones(41) / 41, 'valid')
+        over = nearest(river, *line.T)[0]
+        y = y + hump * ramp(120, 45, over)
+        at = np.arange(len(line)); fine = np.linspace(0, at[-1], len(line) * 6)
+        d, i = nearest(np.c_[np.interp(fine, at, line[:, 0]), np.interp(fine, at, line[:, 1])], X, Z)
+        full = np.interp(fine, at, y)
+        k = ramp(width / 2 + 10 + 4 * R, width / 2 + 2, d) * ramp(44, 60, rd)
+        h = h * (1 - k) + (full[i] - .35) * k
+        return y, d, over
+    path_y, path_d, _ = lay(path, S['path'], .9, 0)
+    main_y, main_d, main_over = lay(main, S['main'], 2.6, S['hump'])
+    block_y, block_d, _ = lay(blocked, S['main'], 2.6, 0)
+
+    solid, soft = Shapes(), Shapes()
+    solid.band(main, main_y, S['main'], 1.6, ROAD)
+    cut = np.hypot(blocked[:, 0] - 140, blocked[:, 1] + 590) > 48
+    solid.band(blocked, block_y, S['main'], 1.6, ROAD, cut)
+    # The interstate: a deck on piers, broken where the sea took it.
+    deck = S['deck'] + 3
+    whole = ~((inter[:, 0] > 270) & (inter[:, 0] < 370)); iy = np.full(len(inter), float(deck))
+    solid.band(inter, iy, S['inter'], 2 + R, CONCRETE, whole)
+    for side in (-1, 1):
+        d = np.gradient(inter, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
+        rail = inter + np.c_[-d[:, 1], d[:, 0]] * side * (S['inter'] / 2 - R)
+        solid.band(rail, iy + 1.2 * R, .8 * R, 1.2 * R, GREY, whole)
+    every = int(14 * (1 + R / 2))
+    for i in range(6, len(inter), every):
+        if whole[i] and main_d[int((inter[i, 1] + HALF) / STEP) % N, min(int((inter[i, 0] + HALF) / STEP), N - 1)] > S['main'] / 2 + S['inter'] * .25:
+            a = np.arctan2(*(inter[min(i + 1, len(inter) - 1)] - inter[i - 1])[::-1])
+            solid.box(*inter[i], 3 * R, S['inter'] * .6, -10, deck - 1, CONCRETE, a)
+    for x, z, t in ((292, -12, .5), (330, 2, -.35)):
+        solid.box(x, z, 42, S['inter'] * .8, -8, 3.0 + 3 * R, CONCRETE, .25, .8, (14 * t, 0))
+
+    # Everything else keeps off the roads, and never hides who walks them from the camera behind (60 degrees down).
+    marks = []
+    def free(x, z, r):
+        if min(nearest(main, [x], [z])[0][0] - S['main'] / 2, nearest(blocked, [x], [z])[0][0] - S['main'] / 2, nearest(path, [x], [z])[0][0] - S['path'] / 2) < r + 2: return False
+        if nearest(inter, [x], [z])[0][0] < S['inter'] / 2 + r + 2: return False
+        return all(np.hypot(x - a, z - b) > r + c for a, b, c in marks)
+    def low(x, z, r, y0, high):
+        near = route[(abs(route[:, 0] - x) < r + 7) & (route[:, 1] < z - r)]
+        return high if not len(near) else min(high, ((z - r - near[:, 1]).min() - 3) * 1.6)
+    def stand(x, z): return float(ground(x, z))
+
+    # Primary landmark: the great tower, broken at the top. Its size grows sideways, since the camera caps its height.
+    w, t = S['tower']; x, z = TOWER; marks.append((x, z, w * .75))
+    solid.box(x, z, w * 1.5, w * 1.5, -8, 10 + 3 * R, MARK)
+    solid.box(x, z, w, w, 0, t * .55, MARK, 0, .92, (w * .04, 0))
+    solid.box(x + w * .04, z, w * .8, w * .8, t * .55, t * .85, MARK, .06, .9, (w * .05, 0))
+    solid.box(x - w * .12, z, w * .3, w * .62, t * .85, t, MARK, .06, .5, (w * .05, 0))
+    # Secondary: water tower, domed hall (the way in), mast, pylons, the bridge's truss.
+    H, r = S['water']; x, z = -330, 455; marks.append((x, z, r)); y = stand(x, z)
+    for a in range(4): solid.box(x + r * .6 * np.cos(a * np.pi / 2 + .8), z + r * .6 * np.sin(a * np.pi / 2 + .8), r * .13, r * .13, y - 5, y + H * .65, GREY)
+    solid.round(x, z, r, y + H * .62, y + H * .88, MARK, 12); solid.round(x, z, r, y + H * .88, y + H, MARK, 12, .1)
+    w, H = S['hall']; x, z = HALL; marks.append((x, z, w * .8)); y = stand(x, z)
+    solid.box(x, z, w * 1.5, w * .8, y - 4, y + H * .4, DOOR); solid.round(x, z, w * .36, y + H * .4, y + H * .55, DOOR, 14)
+    solid.dome(x, z, w * .36, y + H * .55, H * .45, DOOR, 14); solid.box(x, z + w * .46, w * .5, w * .16, y - 4, y + H * .5, DOOR)
+    H, w = S['mast']; x, z = MAST; marks.append((x, z, w * 2)); y = stand(x, z)
+    solid.box(x, z, w * 3, w * 3, y - 4, y + 4 * R, GREY); solid.box(x, z, w, w, y, y + H, BLOCK, .78, .25)
+    solid.box(x, z, w * 2.6, w * .5, y + H * .7, y + H * .7 + w * .5, BLOCK, .3)
+    H, w, gap = S['pylon']
+    for k in range(int(760 / gap) + 1):
+        x, z = -760 + k * gap, -210 - k * gap * .16
+        if x > -90 or not free(x, z, w * .6): continue
+        y = stand(x, z); solid.box(x, z, w, w, y - 5, y + H, GREY, 0, .15); solid.box(x, z, w * .4, w * 2.6, y + H * .72, y + H * .78, GREY)
+    H, w = S['truss']; on = main_over < 62
+    d = np.gradient(main, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; side = np.c_[-d[:, 1], d[:, 0]]
+    for s in (-1, 1):
+        l = main + side * s * (S['main'] / 2 + w)
+        solid.band(l, main_y + H, w, w, BLOCK, on); solid.band(l, main_y + w * .4, w, w * 2, BLOCK, on)
+        for i in np.flatnonzero(on)[::max(int(3 * R), 4)]: solid.box(*l[i], w, w, main_y[i] - 1, main_y[i] + H, BLOCK)
+    for i in (np.flatnonzero(on)[0], np.flatnonzero(on)[-1]):
+        for s in (-1, 1): solid.box(*(main[i] + side[i] * s * (S['main'] / 2 + w)), w * 2.4, w * 2.4, -9, main_y[i] + H * 1.5, BLOCK)
+
+    # What bars the straight way north: a tower block lying across it, in a flooded breach.
+    d = np.hypot(X - 140, Z + 590); k = ramp(62, 34, d); h = h * (1 - k) - 3 * k
+    marks.append((140, -590, 60))
+    solid.box(140, -588, 150, 16 + 9 * R, -8, 9 + 6 * R, BLOCK, .16, .93); solid.box(70, -610, 50, 20 + 9 * R, -8, 5 + 6 * R, BLOCK, -.5, .8)
+
+    # Homes: the settlement within its wall, and a drowned neighbourhood.
+    def homes(cx, cz, radius, sink, lone):
+        w, d, H = S['house']; g = S['house_gap']; n = 0
+        for a in np.arange(-radius, radius + .1, g):
+            for b in np.arange(-radius, radius + .1, g):
+                x, z = cx + a + rng.uniform(-.12, .12) * g, cz + b + rng.uniform(-.12, .12) * g
+                if np.hypot(a, b) > radius or not free(x, z, max(w, d) * .5) or rng.random() < lone: continue
+                y = stand(x, z) if sink is None else sink
+                solid.house(x, z, w * rng.uniform(.85, 1.15), d, y, low(x, z, d * .5, y, H * rng.uniform(.85, 1.2)), HOME, rng.choice([0, np.pi / 2]) + rng.uniform(-.12, .12)); n += 1
+        return n
+    r = 82; gates = nearest(main, *(np.array(SETTLE)[:, None] + r * np.array([np.cos(np.linspace(0, 2 * np.pi, 41)), np.sin(np.linspace(0, 2 * np.pi, 41))])))[0]
+    for i, a in enumerate(np.linspace(0, 2 * np.pi, 41)[:-1]):
+        a2 = a + np.pi / 40; x, z = SETTLE[0] + r * np.cos(a2), SETTLE[1] + r * np.sin(a2)
+        if min(gates[i], gates[i + 1]) < S['main'] / 2 + 6: continue
+        y = stand(x, z); solid.box(x, z, 1.6 * R + 1, 14, y - 6, y + low(x, z, 7, y, S['wall']), GREY, a2)
+    if name == 'C':
+        # One town, not houses: a ring of roofs shoulder to shoulder round a keep.
+        cx, cz = SETTLE; y = stand(cx, cz); n_home = 0
+        for i, a in enumerate(np.arange(7) * 2 * np.pi / 8 - np.pi / 4 + .05):
+            x, z = cx + 52 * np.cos(a), cz + 52 * np.sin(a)
+            solid.house(x, z, 26, 34 + 5 * (i % 2), y, low(x, z, 16, y, 20 + 5 * (i % 3)), HOME, a); n_home += 1
+        solid.box(cx, cz + 24, 26, 20, y - 4, y + 15, GREY); solid.box(cx, cz + 26, 13, 13, y + 15, y + 34, GREY); solid.prism(np.array([(-9, -9), (9, -9), (9, 9), (-9, 9)]), np.array([(-9, -9), (9, -9), (9, 9), (-9, 9)]) * .05, y + 34, y + 46, np.array(HOME) * .72, 0, (cx, cz + 26))
+        n_home += homes(*SUNKEN, -2.2, 0)
+    else:
+        n_home = homes(*SETTLE, 66 - S['house'][1] * .3, None, .12) + homes(*SUNKEN, -2.2, .15)
+
+    # The city: the same ground and the same height towards the tower, in fewer and larger masses each time.
+    n_city = 0
+    def rise(x, z): return np.clip(1.15 - np.hypot(x - 230, z + 470) / 330, .2, 1)
+    x0, z0, cw, cd = CITY
+    if name == 'A':
+        for bx in np.arange(x0 - cw + 25, x0 + cw, 48):
+            for bz in np.arange(z0 - cd + 25, z0 + cd, 48):
+                for a, b in ((-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)):
+                    x, z = bx + a, bz + b; w, d = rng.uniform(13, 18, 2)
+                    if rng.random() < .22 or not free(x, z, 9): continue
+                    y = stand(x, z); H = low(x, z, 9, y, 9 + 62 * rise(x, z) * rng.uniform(.3, 1) ** 1.6)
+                    if H < 4: continue
+                    solid.box(x, z, w, d, y - 6, y + H, np.array(GREY) * rng.uniform(.85, 1.08)); n_city += 1
+    elif name == 'B':
+        for bx in np.arange(x0 - cw + 42, x0 + cw, 78):
+            for bz in np.arange(z0 - cd + 42, z0 + cd, 78):
+                if rng.random() < .1: continue
+                for a, b in ((-15, -15), (15, 12), (-13, 16)):
+                    x, z = bx + a, bz + b; w, d = rng.uniform(26, 34, 2)
+                    if not free(x, z, 16): continue
+                    y = stand(x, z); H = low(x, z, 16, y, 14 + 74 * rise(x, z) * rng.uniform(.35, 1))
+                    if H < 6: continue
+                    c = np.array(GREY) * rng.uniform(.85, 1.08); solid.box(x, z, w, d, y - 6, y + H * .7, c)
+                    solid.box(x + rng.uniform(-3, 3), z, w * .6, d * .6, y + H * .7, y + H, c); n_city += 1
+    else:
+        # Each neighbourhood is one plinth with its own silhouette on it.
+        g = np.array(GREY)
+        def plinth(x, z, w, d):
+            nonlocal n_city
+            y = max(stand(x, z), 0)
+            u, v = np.meshgrid(np.linspace(-w / 2, w / 2, 9), np.linspace(-d / 2, d / 2, 9)); u, v = u.ravel() + x, v.ravel() + z
+            gap = min(min(nearest(l, u, v)[0].min() - S[k] / 2 for l, k in ((main, 'main'), (blocked, 'main'), (path, 'path'))), np.hypot(u - TOWER[0], v - TOWER[1]).min() - 69)
+            if gap < 0: print('   plinth', x, z, 'overlaps a road or the tower by', round(-gap))
+            solid.box(x, z, w, d, y - 9, y + 5, g * .78); n_city += 1
+            return y + 5
+        def block(x, z, w, d, y, H, c=1.0, **more):
+            solid.box(x, z, w, d, y, y + low(x, z, d / 2, y, H), g * c, **more)
+        y = plinth(-62, -262, 118, 76)       # the gate: twin blocks and the bridge between them
+        block(-92, -262, 34, 50, y, 58); block(-32, -262, 34, 50, y, 58); solid.box(-62, -262, 30, 16, y + 34, y + 44, g * .9)
+        y = plinth(-30, -360, 104, 62)       # a stepped block
+        for k in range(3): block(-34, -362, 78 - 24 * k, 50 - 14 * k, y + 13 * k, 14, 1 - .06 * k)
+        y = plinth(188, -262, 104, 74)       # a slab, half of it gone
+        block(168, -258, 48, 34, y, 52, .9); block(212, -258, 44, 34, y, 24, .9, taper=.8)
+        y = plinth(196, -346, 88, 62)        # three towers of three heights
+        for k, H in enumerate((40, 62, 84)): block(168 + 28 * k, -346 - 4 * k, 23, 34, y, H, 1.04)
+        y = plinth(300, -390, 84, 84)        # a stepped spire in the water
+        for k in range(4): block(300, -390, 66 - 15 * k, 66 - 15 * k, y + 21 * k, 22, 1)
+        y = plinth(300, -240, 84, 84)        # an arena, roofless on one side
+        solid.round(300, -240, 38, y, y + 18, g * 1.05, 16, .94); solid.round(300, -240, 30, y + 18, y + 26, g * .9, 16, .8)
+        y = plinth(-62, -540, 122, 92)       # works: a shed and its chimneys
+        solid.house(-78, -540, 60, 76, y, 34, g * .95, 0)
+        for k in range(3): solid.round(-24, -568 + 28 * k, 9, y, y + 72 - 8 * k, g * 1.08, 10, .72)
+        y = plinth(48, -548, 74, 82)         # a tower block that leans
+        block(48, -550, 40, 40, y, 74, .97, lean=(-9, 0))
+
+    # Forests: single trees, then clumps, then whole canopies.
+    r, H, g = S['tree']; n_tree = 0
+    for cx, cz, radius in FORESTS:
+        for a in np.arange(-radius, radius, g):
+            for b in np.arange(-radius, radius, g):
+                x, z = cx + a + rng.uniform(-.3, .3) * g, cz + b + rng.uniform(-.3, .3) * g
+                if not (-HALF < x < HALF and -HALF < z < HALF): continue
+                edge = np.hypot(a, b) / radius + .55 * noise_at(x, z)
+                if edge > 1 or stand(x, z) < 1 or not free(x, z, r * .8): continue
+                y = stand(x, z); k = rng.uniform(.8, 1.15); Hh = low(x, z, r, y, H * k)
+                c = np.array(LEAF) * rng.uniform(.8, 1.2)
+                if name == 'A': soft.round(x, z, r * k, y - 1, y + Hh, c, 6, .08)
+                else: soft.dome(x, z, r * k, y - 2, Hh, c, 8, 2 if name == 'B' else 3)
+                n_tree += 1
+
+    colour = np.empty((N, N, 3))
+    colour[:] = (.36, .39, .28)
+    def tint(k, c):
+        colour[:] = colour * (1 - k[..., None]) + np.array(c) * k[..., None]
+    tint(ramp(10 * R, 34 * R, h), (.50, .46, .38)); tint(wet * .8, (.29, .33, .24)); tint(city, (.42, .40, .37))
+    steep = np.hypot(*np.gradient(gaussian_filter(h, 1), STEP)); tint(ramp(.7, 1.3, steep), (.40, .35, .30))
+    tint(ramp(2.0, .6, h) * (1 - wet), (.52, .47, .36)); tint(ramp(0, -4, h), (.13, .17, .18))
+    tint(ramp(S['path'] / 2 + 1.5, S['path'] / 2 - .5, path_d), (.60, .47, .30))
+    tint(ramp(S['main'] / 2 + 5, S['main'] / 2 + 2, np.minimum(main_d, block_d)), (.34, .32, .29))
+    d = os.path.join(out, name); os.makedirs(d, exist_ok=True)
+    h.astype('<f4').tofile(d + '/height.bin'); np.dstack([colour * 255, np.full((N, N), 128)]).astype(np.uint8).tofile(d + '/color.bin')
+    n = solid.save(d + '/solid.bin'), soft.save(d + '/soft.bin')
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(route, axis=0).T))]
+    json.dump(dict(route=route.round(2).tolist(), length=s[-1], places=PLACES, marks=[('Water tower', -330, 455, 2 * S['water'][1], S['water'][0]), ('River bridge', -150, 235, S['main'], S['truss'][0]), ('Great tower', *TOWER, S['tower'][0] * 1.5, S['tower'][1]), ('Domed hall', *HALL, S['hall'][0] * 1.5, S['hall'][1]), ('Radio mast', *MAST, S['mast'][1] * 3, S['mast'][0])]), open(d + '/route.json', 'w'))
+    print(name, 'homes', n_home, 'city masses', n_city, 'trees', n_tree, 'triangles', n, 'route %.0f m' % s[-1], 'highest land %.0f' % h.max())
+
+
+_edge = None
+def noise_at(x, z):
+    global _edge
+    if _edge is None: _edge = noise(14, 9)
+    return _edge[int((z + HALF) / STEP) % N, int((x + HALF) / STEP) % N]
+
+
+if __name__ == '__main__':
+    for style in (sys.argv[2] if len(sys.argv) > 2 else 'ABC'): build(style, sys.argv[1])
