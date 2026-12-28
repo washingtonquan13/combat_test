@@ -26,6 +26,10 @@ The balcony, bridge and nest are at height 0; the Well's floor is 6 m down. Two 
 - **Seen from above:** the walls are one-sided to the camera, so it looks in through the roof. Roofs are weathered very little: any lip that faces up would be left hanging in the air.
 - **Holes** open in the floor as in the quarry (`Pit`).
 
+## The columns
+
+The two columns in the Well (`COLUMNS` in `cave_volume.py`) are bodies of their own in `rock.scn` (`Column1`, `Column2`, each with its mesh under it), so the camera's `WallCutaway` fades one that stands in front of a party member. They still block units, paths and sight. `columns()` cuts them out of the rock 0.2 m over the floor and closes the rock behind them with lids, which are drawn but not solid; a scrap of one shows beside `Column2` at floor level. The rest of the rock never fades.
+
 ## The way out
 
 The rock stops at `MOUTH_Z`, where the tunnel is open. `LevelGeometry/Outside` (`outside_view.gd`, `outside_view.gdshader`) is a sheet in the gap's own shape, seen only from inside, that shows the real quarry from its cave mouth. Nothing stands behind it: each pixel follows the camera's ray out to the ground or a dome (8 m) and looks up what was seen there, so the view shifts behind the gap.
@@ -44,5 +48,5 @@ The rock stops at `MOUTH_Z`, where the tunnel is open. `LevelGeometry/Outside` (
 | ID | Issue |
 |---|---|
 | CAVE-1 | The pictures in the way out are still: they don't follow changes to the quarry, or its weather and people. Take them again after reshaping the ground round the mouth. |
-| CAVE-2 | A column can stand between the camera and a unit on the Well floor; the unit then shows only as an outline. |
+| CAVE-2 | A ledge or slope of the cave itself between the camera and a unit still hides it (its outline shows). Only the two columns fade. |
 | CAVE-3 | About 2 to 3 ms of GPU time more than the old cave (21 to 22 ms against 18.5 to 20 at 1280x720 on the dev PC). |

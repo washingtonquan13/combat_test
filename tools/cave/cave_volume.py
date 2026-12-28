@@ -54,6 +54,8 @@ Writes little-endian binaries the Godot bake reads:
                  float32, uint32, 4 x uint8: GROUND_N squared, rows along
                  z, the first at GROUND_LO: Terrain3D's three maps
     webs.bin     float32 x3 per 0.25 m cell of web: key x, floor y, key z
+    piece.bin    uint8 per triangle: 0 the walls, 1.. a column, 255 the
+                 lids behind the columns (drawn, not solid)
     mouth.bin    float32 x2: the way out's outline at MOUTH_Z
     litter_<name>.bin
                  float32 x12 per loose stone: a Transform3D, rows first
@@ -66,6 +68,8 @@ import os
 import time
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy import ndimage, sparse
 from scipy.spatial import cKDTree
 
@@ -118,6 +122,10 @@ PASSAGE = [(-1.5, 0.0, 18.0), (4.5, -0.6, 17.0), (9.5, -2.4, 13.0), (10.5, -4.6,
 RAMP = [(9.0, DEEP, -3.0), (12.6, -4.2, -8.0), (11.8, -2.0, -14.5), (7.0, 0.0, -20.5)]
 BRIDGE = [(2.5, 0.0, 4.5), (3.6, -0.35, -2.0), (3.6, -0.45, -8.0), (2.2, -0.2, -14.0), (1.5, 0.0, -20.5)]
 MOUND = (-3.5, -8.5)
+# Rock from floor to roof, out in the Well: x, z, radius. Each is a piece of
+# its own above STUMP, for the camera to fade when it hides someone.
+COLUMNS = [(8.3, -9.0, 1.1), (-7.6, -1.5, 1.2)]
+STUMP = 0.2
 # Where the tunnel opens on the quarry: the rock is cut off here, and
 # outside_view.gd fills the gap with what is out there.
 MOUTH_Z = 29.6
@@ -160,6 +168,10 @@ def floor_height(x, z, mound=True):
     return np.where((d < 3.2) & (z > 2.6) & (y < -0.02), np.minimum(h, y), h)
 
 
+def column_radius(r, y):
+    return r * (0.8 + 0.55 * ((y - 1.0) / 7.5) ** 2)
+
+
 def build_field(cell, seed):
     rng = np.random.default_rng(seed)
     axes = [np.arange(LO[i], HI[i] + 1e-6, cell) for i in range(3)]
@@ -185,8 +197,8 @@ def build_field(cell, seed):
     d = smin(d, capsule(P, np.array([-3.0, 7.0, -9.0]), np.array([-1.5, 18.0, -10.5]), 3.6, 2.5), 1.5)
 
     # Columns: waisted, wide at foot and roof.
-    for cx, cz, r in [(8.3, -9.0, 1.1), (-7.6, -1.5, 1.2)]:
-        rad = r * (0.8 + 0.55 * ((Y - 1.0) / 7.5) ** 2)
+    for cx, cz, r in COLUMNS:
+        rad = column_radius(r, Y)
         d = -smin(-d, np.hypot(X - cx - 0.12 * (Y - 1), Z - cz) - rad, 1.2)
 
     # Noise on walls and roof, kept off the floor so it stays walkable.
@@ -662,6 +674,52 @@ def shape_masks(F, verts, normals, tris, sample, cell):
     return np.stack([hollow, run, far], 1)
 
 
+def columns(verts, normals, tris, high):
+    """Which piece each triangle belongs to, 0 for the walls or a column's
+    number, and the lids that close the rock where a column comes away (its
+    stump, the roof, a ledge it leans on): vertices, faces, normal of each."""
+    piece = np.zeros(len(tris), np.uint8)
+    mid = verts[tris].mean(1)
+    lids = []
+    for n, (cx, cz, r) in enumerate(COLUMNS, 1):
+        off = np.hypot(mid[:, 0] - cx, mid[:, 2] - cz)
+        soil = high[int(round((cz - GROUND_LO) / GROUND_STEP)), int(round((cx + r * 1.8 - GROUND_LO) / GROUND_STEP))]
+        # Its bulges reach further out than its radius: there, what faces away
+        # from its middle is the column and what faces it is the wall behind.
+        away = (normals[tris].mean(1)[:, [0, 2]] * (mid[:, [0, 2]] - [cx, cz])).sum(1) > 0.0
+        reach = off - column_radius(r, mid[:, 1])
+        mine = ((reach < 0.4) | (reach < 1.8) & away) & (mid[:, 1] > soil + STUMP) & (mid[:, 1] < 6.0)
+        # Only what hangs together: no slivers of the wall behind.
+        own = tris[mine]
+        _, part = connected_components(coo_matrix((np.ones(len(own) * 2), (own[:, [0, 1]].ravel(), own[:, [1, 2]].ravel())), (len(verts),) * 2), False)
+        mine[mine] = part[own[:, 0]] == np.bincount(part[own[:, 0]]).argmax()
+        # Nor scraps of the column left standing by themselves.
+        rest = tris[~mine]
+        _, part = connected_components(coo_matrix((np.ones(len(rest) * 2), (rest[:, [0, 1]].ravel(), rest[:, [1, 2]].ravel())), (len(verts),) * 2), False)
+        scrap = np.bincount(part[rest[:, 0]])[part[rest[:, 0]]] < 400
+        mine[np.flatnonzero(~mine)[scrap & (reach[~mine] < 2.5) & (mid[~mine, 1] > soil + STUMP)]] = True
+        piece[mine] = n
+        # A lid takes the place of the triangles that go, so its edges run the
+        # way theirs did.
+        own = tris[mine]
+        edge = np.concatenate([own[:, e] for e in ([0, 1], [1, 2], [2, 0])]).astype(np.int64)
+        edge = edge[~np.isin(edge[:, 0] * len(verts) + edge[:, 1], edge[:, 1] * len(verts) + edge[:, 0])]
+        _, loop = connected_components(coo_matrix((np.ones(len(edge)), (edge[:, 0], edge[:, 1])), (len(verts),) * 2), False)
+        out = np.cross(verts[own[:, 1]] - verts[own[:, 0]], verts[own[:, 2]] - verts[own[:, 0]])
+        side = np.sign((out * normals[own[:, 0]]).sum())
+        for k in np.unique(loop[edge[:, 0]]):
+            ring = edge[loop[edge[:, 0]] == k]
+            lid = np.concatenate([verts[ring].reshape(-1, 3), verts[ring].reshape(-1, 3).mean(0)[None]])
+            m = len(ring)
+            face = np.stack([np.arange(m) * 2, np.arange(m) * 2 + 1, np.full(m, 2 * m)], 1)
+            up = side * np.cross(lid[face[:, 1]] - lid[face[:, 0]], lid[face[:, 2]] - lid[face[:, 0]]).sum(0)
+            up /= max(np.linalg.norm(up), 1e-9)
+            lids.append((lid, face, up))
+            print("column %d: lid of %d at %s facing %s" % (n, m, lid[-1].round(1), up.round(1)))
+        print("column %d: %d triangles" % (n, mine.sum()))
+    return piece, lids
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -718,9 +776,21 @@ def main():
     verts, normals, ao, lift = verts[used], normals[used], ao[used], lift[used]
     print("tris %d, flipped %d" % (len(tris), wrong.sum()))
 
+    piece, lids = columns(verts, normals, tris, high)
     masks = np.concatenate([shape_masks(F, verts, normals, tris, sample, args.cell), lift[:, None]], 1)
 
+    # The lids: seen only while a column is faded, and nothing to stand on.
+    for lid, face, up in lids:
+        at = len(verts)
+        verts = np.concatenate([verts, lid.astype(verts.dtype)])
+        normals = np.concatenate([normals, np.tile(up, (len(lid), 1))])
+        ao = np.concatenate([ao, np.full(len(lid), 0.5)])
+        masks = np.concatenate([masks, np.tile([0.5, 0.0, 0.5, STUMP], (len(lid), 1))])
+        tris = np.concatenate([tris, face + at])
+        piece = np.concatenate([piece, np.full(len(face), 255, np.uint8)])
+
     os.makedirs(args.out, exist_ok=True)
+    piece.tofile(os.path.join(args.out, "piece.bin"))
     verts.astype("<f4").tofile(os.path.join(args.out, "verts.bin"))
     normals.astype("<f4").tofile(os.path.join(args.out, "normals.bin"))
     ao.astype("<f4").tofile(os.path.join(args.out, "ao.bin"))

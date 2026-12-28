@@ -109,10 +109,15 @@ func _rock(dir: String) -> bool:
 	var ao := _floats(dir.path_join("ao.bin"))
 	var masks := _floats(dir.path_join("masks.bin"))
 	var index := FileAccess.get_file_as_bytes(dir.path_join("index.bin")).to_int32_array()
-	var tiles := {} # Vector2i -> the indices of its triangles
+	var piece := FileAccess.get_file_as_bytes(dir.path_join("piece.bin"))
+	var tiles := {} # Vector2i, or a column's number -> the indices of its triangles
 	for t in range(0, index.size(), 3):
 		var k := index[t] * 3
-		var key := Vector2i(floori(verts[k] / TILE), floori(verts[k + 2] / TILE))
+		var key: Variant = Vector2i(floori(verts[k] / TILE), floori(verts[k + 2] / TILE))
+		@warning_ignore("integer_division")
+		var part := piece[t / 3]
+		if part > 0 and part < 255:
+			key = int(part)
 		if not tiles.has(key):
 			tiles[key] = []
 		tiles[key].append(t)
@@ -123,7 +128,7 @@ func _rock(dir: String) -> bool:
 	root.add_child(body)
 	body.owner = root
 	var wall: Material = load(OUT + "cave_wall.tres")
-	for key: Vector2i in tiles:
+	for key: Variant in tiles:
 		var known := {}
 		var v := PackedVector3Array()
 		var nrm := PackedVector3Array()
@@ -142,7 +147,8 @@ func _rock(dir: String) -> bool:
 					col.append(Color(ao[i], masks[i * 4], masks[i * 4 + 1], masks[i * 4 + 2]))
 					uv.append(Vector2(masks[i * 4 + 3], 0.0))
 				ind.append(known[i])
-				faces.append(v[known[i]])
+				if piece[t / 3] < 255:
+					faces.append(v[known[i]])
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = v
@@ -154,18 +160,29 @@ func _rock(dir: String) -> bool:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(0, wall)
 		var mi := MeshInstance3D.new()
-		mi.name = "Rock_%d_%d" % [key.x, key.y]
+		mi.name = "Rock_%d_%d" % [key.x, key.y] if key is Vector2i else "Rock"
 		mi.mesh = mesh
 		# Daylight falls on the roof's outside; its back faces have to block it.
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-		root.add_child(mi)
+		# A column is a body with its own mesh under it, so WallCutaway fades it
+		# when it hides someone. The walls' meshes stand beside their body: they
+		# never fade.
+		var solid := body
+		if not key is Vector2i:
+			solid = StaticBody3D.new()
+			solid.name = "Column%d" % key
+			root.add_child(solid)
+			solid.owner = root
+			solid.add_child(mi)
+		else:
+			root.add_child(mi)
 		mi.owner = root
 		var shape := ConcavePolygonShape3D.new()
 		shape.set_faces(faces)
 		var cs := CollisionShape3D.new()
-		cs.name = "Collision_%d_%d" % [key.x, key.y]
+		cs.name = "Collision_%d_%d" % [key.x, key.y] if key is Vector2i else "Collision"
 		cs.shape = shape
-		body.add_child(cs)
+		solid.add_child(cs)
 		cs.owner = root
 	var packed := PackedScene.new()
 	packed.pack(root)
