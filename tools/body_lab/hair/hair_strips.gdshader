@@ -4,7 +4,8 @@ shader_type spatial;
 // NORMAL: out of the hair as a whole. TANGENT: root to tip, w which side. CUSTOM0: how much hair lies towards any light, blocked =
 // 1 / (1 + exp(-(a + b.L))), L in the head's axes. CUSTOM1: x half its width, mm, and side, y its rank, z root to tip, w height over the skin, mm.
 // COLOR: tone, chance, kind / 4, width / 0.5 mm. The light on a hair: Karis 2016 after Marschner 2003, as in hair_sheets_v2.gdshaderinc.
-// CUSTOM2: the two guide hairs it follows, how much it goes with the second, its length in metres. The guides are swung by hair_guides.gdshader.
+// CUSTOM2: the two guide hairs it follows, how much it goes with the second, its length in metres. A hair in a twist (third number 2) goes with one guide,
+// at the place on it that the second number says, and as one with all others there. The guides are swung by hair_guides.gdshader.
 render_mode cull_disabled, skip_vertex_transform;
 
 uniform sampler2D guides : repeat_disable, filter_linear; // how far every place of every guide has gone
@@ -59,11 +60,17 @@ void vertex() {
 	vec3 along = TANGENT;
 	vec3 outward = NORMAL;
 	if (guides_on > 0.5 && CUSTOM2.w > 0.004) {
+		vec4 mine = CUSTOM2;
 		float tip = CUSTOM1.z;
+		bool twist = mine.z > 1.5;
+		if (twist) {
+			tip = mine.y;
+			mine.yz = vec2(mine.x, 0.0);
+		}
 		float other_ = tip > 0.5 ? tip - 0.07 : tip + 0.07;
-		vec4 went = gone(tip, CUSTOM2);
-		vec3 bent = (went.xyz - gone(other_, CUSTOM2).xyz) / ((tip - other_) * CUSTOM2.w);
-		at += went.xyz + (vec3(COLOR.g, fract(COLOR.g * 7.3), fract(COLOR.g * 13.7)) - 0.5) * length(went.xyz) * parts * tip;
+		vec4 went = gone(tip, mine);
+		vec3 bent = (went.xyz - gone(other_, mine).xyz) / ((tip - other_) * mine.w);
+		at += went.xyz + (vec3(COLOR.g, fract(COLOR.g * 7.3), fract(COLOR.g * 13.7)) - 0.5) * length(went.xyz) * (twist ? 0.0 : parts) * tip;
 		along = normalize(along + bent);
 		outward = normalize(outward - along * dot(outward, along) * 0.6 + vec3(1e-5));
 		float free_ = smoothstep(0.3, 1.0, length(bent)) * smoothstep(0.3, 1.0, tip) * smoothstep(0.02, 0.05, length(went.xyz)) * lit_free;
