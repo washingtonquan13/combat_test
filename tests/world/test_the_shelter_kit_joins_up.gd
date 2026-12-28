@@ -7,11 +7,12 @@ const LEVEL := "res://world/shelter/kit/kit_test.tscn"
 const HOME := Vector3(6.0, 0.0, -3.0)
 const HALL := Vector3(10.0, 0.0, 3.0)
 const NEXT := Vector3(18.0, 0.0, 6.0)
+const LOCK := Vector3(26.0, 0.0, 6.0)
 
 
 func run() -> void:
 	var scene: Node = (load(LEVEL) as PackedScene).instantiate()
-	var parts: Array[Node] = [scene.get_node("LevelGeometry"), scene.get_node("HomeDoor"), scene.get_node("SectionDoor")]
+	var parts: Array[Node] = [scene.get_node("LevelGeometry"), scene.get_node("HomeDoor"), scene.get_node("SectionDoor"), scene.get_node("EntranceDoor")]
 	for node in parts:
 		scene.remove_child(node)
 	scene.free()
@@ -33,6 +34,10 @@ func run() -> void:
 	parts[2].load_state({"open": true})
 	await get_tree().physics_frame
 	check("both open, the next section is reached", _reaches(walker, NEXT))
+	check("the entrance door still shut, the lock behind it is not", not _reaches(walker, LOCK))
+	parts[3].load_state({"open": true})
+	await get_tree().physics_frame
+	check("all open, the lock is reached through cast walls", _reaches(walker, LOCK))
 
 
 func _reaches(walker: Unit, to: Vector3) -> bool:

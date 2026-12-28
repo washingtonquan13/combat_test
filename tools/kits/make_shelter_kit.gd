@@ -11,6 +11,7 @@ const LOOKS := {
 	"frame": [Color(0.115, 0.115, 0.12), 0.38, 0.1], "leaf": [Color(0.27, 0.273, 0.278), 0.36, 0.1],
 	"metal": [Color(0.15, 0.15, 0.16), 0.38, 0.1], "concrete": [Color(0.26, 0.26, 0.26), 0.8, 0.08],
 	"floor": [Color(0.05, 0.05, 0.055), 0.45, 0.1], "ceiling": [Color(0.26, 0.26, 0.26), 0.8, 0.08],
+	"cast": [Color(0.1, 0.102, 0.107), 0.6, 0.2],
 	"cut": [Color(0.012, 0.012, 0.014), 1.0, 0.0], "sheet": [Color(0.62, 0.6, 0.56), 0.95, 0.0],
 	"blanket": [Color(0.2, 0.21, 0.22), 1.0, 0.0], "beige": [Color(0.55, 0.5, 0.38), 0.6, 0.1],
 	"lamp": [Color(1, 1, 1), 0.5, 0.0],
@@ -65,6 +66,17 @@ func _material(name: String) -> StandardMaterial3D:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = name != "leaf"
 		m.uv1_scale = Vector3.ONE * 0.4
+	if name == "cast":
+		# The skin of a casting: soft, shallow unevenness.
+		var skin := FastNoiseLite.new()
+		skin.frequency = 0.03
+		skin.fractal_octaves = 4
+		var bumps := NoiseTexture2D.new()
+		bumps.width = 512; bumps.height = 512; bumps.seamless = true
+		bumps.noise = skin; bumps.as_normal_map = true; bumps.bump_strength = 2.0
+		m.normal_enabled = true
+		m.normal_texture = bumps
+		m.normal_scale = 0.25
 	if name == "lamp":
 		m.vertex_color_use_as_albedo = false
 		m.albedo_color = Color.WHITE

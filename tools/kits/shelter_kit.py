@@ -76,6 +76,35 @@ def cap(length, height):
     box(-length / 2, length / 2, height, height + 0.02, 0, FACE, "cut")
 
 
+def casting(length, h0, h1, rim, slope=0.24, deep=0.13):
+    """A thick block moulded in one piece: a rim round one recess with broad
+    sloped sides. Blocks stop short of each other, so a dark joint is left."""
+    a, b = length / 2 - JOINT, h1 - (0 if h1 == CAST[1] else JOINT)
+    rings = [[(-x, lo), (x, lo), (x, hi), (-x, hi)] for x, lo, hi in (
+        (a, h0, b), (a, h0, b), (length / 2 - rim, h0 + rim * 0.6, h1 - rim * 0.6),
+        (length / 2 - rim - slope, h0 + rim * 0.6 + slope, h1 - rim * 0.6 - slope))]
+    verts = [(x, h, z) for ring, z in zip(rings, (PANEL[0], FACE, FACE, deep)) for x, h in ring]
+    faces = [(0, 1, 2, 3), (12, 13, 14, 15)]
+    faces += [(k + i, k + (i + 1) % 4, k + 4 + (i + 1) % 4, k + 4 + i) for k in (0, 4, 8) for i in range(4)]
+    solid(verts, faces, "cast", 0.02)
+
+
+def backing(x0, x1, h0, h1):
+    """What shows in the joints."""
+    box(x0, x1, h0, h1, PANEL[0], 0.10, "cut")
+
+
+# bay length, height, width of a rim, how far the corner block reaches, and
+# the height of the joint between a bay's two blocks
+CAST, JOINT = (4.0, 6.0, 0.80, 0.60, 4.1), 0.012
+bay, high, rim, post, belt = CAST
+backing(-bay / 2, bay / 2, 0, high); casting(bay, 0, belt, rim); casting(bay, belt, high, rim); cap(bay, high); piece("cast_wall")
+box(-0.012, 0.012, 0, high, PANEL[0], FACE - 0.03, "cut"); piece("cast_pillar")
+corner = [(0, 0), (post, 0), (post, FACE + 0.02), (FACE + 0.02, post), (0, post)]
+solid([(x, h, z) for h in (0, high) for x, z in corner],
+      [(0, 1, 2, 3, 4), (5, 6, 7, 8, 9)] + [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)], "cast", 0.02)
+piece("cast_corner")
+
 for style, (bay, high, wide, post) in STYLES.items():
     half = bay / 2
     box(-half, half, 0, high, *PANEL, "panel"); cap(bay, high); piece(style + "_wall")
@@ -85,9 +114,18 @@ for style, (bay, high, wide, post) in STYLES.items():
 
 
 def doorway(style, name, ow, oh, w, h, cut, grow):
+    if style == "cast":
+        bay, high, rim, _, belt = CAST
+        backing(-bay / 2, -ow / 2, 0, belt); backing(ow / 2, bay / 2, 0, belt); backing(-bay / 2, bay / 2, oh, high)
+        portal(bay - 2 * JOINT, belt - JOINT, ow, oh, 0, PANEL[0], FACE, "cast", 0.02); casting(bay, belt, high, rim)
+        frame(style, name, bay, high, ow, oh, w, h, cut, grow); return
     bay, high = STYLES[style][:2]
     for s in (-1, 1): box(*sorted((s * bay / 2, s * ow / 2)), 0, high, *PANEL, "panel")
     if high > oh: box(-ow / 2, ow / 2, oh, high, *PANEL, "panel")
+    frame(style, name, bay, high, ow, oh, w, h, cut, grow)
+
+
+def frame(style, name, bay, high, ow, oh, w, h, cut, grow):
     portal(ow, oh, w, h, cut, 0.09, 0.34, "frame")
     portal(ow, oh, w + 2 * grow, h + grow, cut and cut + 0.04, 0.34, 0.48, "frame", 0.02)
     box(-w / 2 + cut + 0.08, w / 2 - cut - 0.08, h - 0.012, h + 0.01, 0.17, 0.23, "lamp")
@@ -99,6 +137,8 @@ SECTION = (3.30, 3.70, 2.40, 3.00, 0.45, 0.12)
 doorway("home", "home_door", *HOME)
 doorway("hall", "home_door", *HOME)
 doorway("hall", "section_door", *SECTION)
+doorway("cast", "home_door", *HOME)
+doorway("cast", "section_door", *SECTION)
 
 box(-0.70, 0.70, 0, 2.36, -0.06, 0.06, "leaf", 0.012); box(0.43, 0.50, 0.88, 1.34, -0.062, 0.062, "trim"); piece("leaf_home")
 box(0.004, 1.27, 0, 3.06, -0.06, 0.06, "leaf", 0.012); box(0.09, 0.17, 1.0, 1.5, -0.062, 0.062, "trim"); piece("leaf_section")

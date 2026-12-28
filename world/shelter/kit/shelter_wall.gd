@@ -21,22 +21,22 @@ extends Node3D
 ## clean dark cut on the floor.
 
 const KIT := "res://assets/level/shelter_kit/meshes/%s.res"
-## bay: length of one bay, high: the wall's height, in metres.
+## In metres. bay: length of one bay, high: the wall's height, pillar: how wide
+## what stands between two bays is, corner: how far the corner post reaches
+## along the wall, deep: how far the wall itself stands out at the floor.
 const STYLES := {
-	&"home": {"bay": 2.0, "high": 3.0},
-	&"hall": {"bay": 4.0, "high": 6.0},
+	&"home": {"bay": 2.0, "high": 3.0, "pillar": 0.22, "corner": 0.4, "deep": 0.12},
+	&"hall": {"bay": 4.0, "high": 6.0, "pillar": 0.7, "corner": 0.55, "deep": 0.12},
+	&"cast": {"bay": 4.0, "high": 6.0, "pillar": 0.02, "corner": 0.4, "deep": 0.4},
 }
 ## What each kind of doorway leaves free (width, height).
 const DOORWAYS := {&"home_door": Vector2(1.3, 2.3), &"section_door": Vector2(2.4, 3.0)}
 const FACE := 0.4
-## Out from the grid line: the panel, and a doorway's frame.
-const PANEL := 0.12
+## How far a doorway's frame stands out from the grid line.
 const FRAME := 0.48
-const PILLARS := {&"home": 0.22, &"hall": 0.7}
-const CORNERS := {&"home": 0.4, &"hall": 0.55}
 const CUT := preload("res://assets/level/shelter_kit/cut.tres")
 
-@export_enum("home", "hall") var style: String = "home":
+@export_enum("home", "hall", "cast") var style: String = "home":
 	set(value):
 		style = value
 		_build()
@@ -83,10 +83,12 @@ func _build() -> void:
 	# Not owned by the scene: a level saves the run's settings, not its pieces.
 	add_child(_body)
 	add_child(_footprint)
-	var bay: float = STYLES[StringName(style)].bay
-	var high: float = STYLES[StringName(style)].high
-	var pillar: float = PILLARS[StringName(style)]
-	var corner: float = CORNERS[StringName(style)]
+	var sizes: Dictionary = STYLES[StringName(style)]
+	var bay: float = sizes.bay
+	var high: float = sizes.high
+	var pillar: float = sizes.pillar
+	var corner: float = sizes.corner
+	var deep: float = sizes.deep
 	_piece("corner", 0.0)
 	_foot(0.0, corner, corner)
 	var solid_from := 0.0
@@ -100,13 +102,13 @@ func _build() -> void:
 			var free: Vector2 = DOORWAYS[doorways[i]]
 			_solid(solid_from, middle - free.x * 0.5, 0.0, high)
 			_solid(middle - free.x * 0.5, middle + free.x * 0.5, free.y, high)
-			_foot(solid_from, middle - free.x * 0.5, PANEL)
+			_foot(solid_from, middle - free.x * 0.5, deep)
 			var jamb := (minf(1.78, bay) if doorways[i] == &"home_door" else 3.3) * 0.5
 			_foot(middle - jamb, middle - free.x * 0.5, FRAME)
 			_foot(middle + free.x * 0.5, middle + jamb, FRAME)
 			solid_from = middle + free.x * 0.5
 	_solid(solid_from, length(), 0.0, high)
-	_foot(solid_from, length(), PANEL)
+	_foot(solid_from, length(), deep)
 
 
 func _piece(piece: StringName, x: float) -> void:
