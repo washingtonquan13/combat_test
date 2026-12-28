@@ -36,7 +36,7 @@ fog_depth_end = 520.0
 
 [sub_resource type="StandardMaterial3D" id="water"]
 albedo_color = Color(0.13, 0.22, 0.27, 1)
-roughness = 0.35
+roughness = 0.7
 
 [sub_resource type="PlaneMesh" id="sea"]
 material = SubResource("water")

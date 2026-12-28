@@ -82,3 +82,40 @@ C 13 of 20 s, D 17 of 19 s.
 - `spawn_metres()` ties how far off a chaser appears to where the haze begins, so this haze would move it from 102 m to
   212 m unless that is set apart.
 - Not measured: frame time.
+
+## Third round: D and the trial camera approved for further experiment
+
+Approved by the user 2026-12-28, still in the laboratory only. Aim: miniature realism, after SMT IV's overworld and Path of
+Exile 2's Atlas, in post-apocalyptic America. Not every empty space is to be filled.
+
+- **Southern landmark:** a freighter the flood left leaning in a pond by the settlement.
+- **Between bridge and city:** a deserted checkpoint, the line of cars it stopped, an aeroplane down in the field. The
+  slopes round them stay empty, and so does the land south of the river and north of the city.
+- **City edge:** houses thin out, then bare floors, then trees among them, along an edge that wanders.
+- **Interstate:** a ramp down to the main road on either side of it, the eastern one broken; signs; in the west it runs
+  into a tunnel.
+- **Keys:** 6 changes the icon size (5, 6.5, 8), 7 sends an enemy.
+
+With the trial camera, turned north / 90 / 180 / 270 degrees: no landmark to be seen 0 / 19 / 25 / 0% of the route (mean 11%, was
+14%), avatar hidden 4 / 4 / 4 / 3%, chaser 102 m off hidden 9 / 11 / 10 / 11% (mean 10%, was 8%).
+
+**Icon size.** At 5 the party is as big as a wrecked car and is lost among them; 6.5 stands clear of them; 8 is as tall as a
+house. 6.5 is the suggestion.
+
+**Enemies apart from the haze.** `ENEMY_APPEARS` 102 m, `ENEMY_CLEAR_TO` 300 m, `ENEMY_GONE_AT` 450 m, none read from the
+haze. An enemy is put where the player sees it come: at 98 of 98 places tried on the route there is such a spot at 102 m.
+The live map still ties the two together (`spawn_metres()`).
+
+**Cost, preliminary.** Milliseconds of graphics work a frame at 1920x1080 on the RX 5700 XT, today's camera and haze
+against the trial's:
+
+| | Today | Trial |
+|---|---|---|
+| Greybox D, nine places | 2.5 to 3.2 | 2.5 to 3.1 |
+| Live overworld: town | 4.86 | 5.42 |
+| city | 3.76 | 4.48 |
+| forest | 7.93 | 8.94 |
+| highway | 3.86 | 4.64 |
+
+The live map is the better guide (`live_cost.tscn`), having real buildings and trees: 12 to 20% more. Processor time and
+zooming out were not measured, and a finished D will cost more than its greybox.

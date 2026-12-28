@@ -29,6 +29,10 @@ SLOPE = dict(A=1.6, B=1.6, C=1.6, D=.95)
 
 # ---- the layout ----
 SETTLE, TOWER, HALL, MAST = (-300, 800), (262, -520), (-436, -700), (-150, -935)
+SHIP, SHIP_TURN = (-72, 806), -.78
+PLANE, PLANE_TURN = (-300, 48), -.35
+# Ramps between the interstate and the main road: where each leaves the deck, and where it meets the road.
+RAMPS = [[(-370, -78), (-290, -72), (-205, -52), (-150, -5), (-131, 50)], [(200, -58), (130, -72), (62, -104), (22, -146), (6, -176)]]
 MAIN = [(-300, 800), (-290, 640), (-250, 480), (-170, 350), (-150, 240), (-150, 120), (-90, -50), (40, -220), (90, -330), (170, -430)]
 BLOCKED = [(170, -430), (150, -560), (60, -700), (-60, -800), (-150, -880)]
 INTER = [(-1030, -20), (-700, -60), (-350, -90), (-50, -80), (250, -30), (480, 40), (760, 130), (1030, 200)]
@@ -62,6 +66,10 @@ def nearest(line, x, z):
 def noise(cells, seed):
     r = np.random.default_rng(seed).uniform(-1, 1, (cells + 3, cells + 3))
     return zoom(r, N / cells, order=3)[:N, :N]
+
+
+def stand_y(h, x, z):
+    return h[int(np.clip((z + HALF) / STEP, 0, N - 1)), int(np.clip((x + HALF) / STEP, 0, N - 1))]
 
 
 def ramp(a, b, v):
@@ -137,6 +145,7 @@ class Shapes:
         return len(v) // 3
 
 
+SIGN, HULL, RUST, WHITE = (.15, .34, .24), (.23, .27, .34), (.42, .20, .15), (.80, .80, .78)
 GREY, HOME, ROAD, CONCRETE = (.60, .60, .62), (.66, .58, .50), (.20, .20, .22), (.52, .51, .50)
 MARK, DOOR, BLOCK, LEAF, DEAD = (.74, .70, .62), (.80, .52, .20), (.50, .25, .20), (.20, .30, .20), (.33, .32, .26)
 
@@ -185,6 +194,12 @@ def build(name, out, slope=None):
     wet = np.exp(-(((X + 270) / 240) ** 2 + ((Z + 330) / 180) ** 2) ** 2)
     h = h * (1 - wet) + wet * (.1 + 3.2 * noise(26, 5))
     city = ramp(1.15, .95, np.maximum(abs(X - CITY[0]) / CITY[2], abs(Z - CITY[1]) / CITY[3]))
+    soft_edge = name == 'D'
+    # How far out of the city a place is: 1 at its edge. D's edge wanders and runs out slowly.
+    out_of_town = np.maximum(abs(X - CITY[0]) / CITY[2], abs(Z - CITY[1]) / CITY[3])
+    if soft_edge:
+        out_of_town = ((abs(X - CITY[0]) / CITY[2]) ** 3 + (abs(Z - CITY[1]) / CITY[3]) ** 3) ** (1 / 3) + .16 * noise(9, 31) + .07 * noise(26, 32)
+        city = ramp(1.5, .92, out_of_town)
     h = h * (1 - city) + city * (3.5 - 5.2 * ramp(185, 215, X + 12 * noise(24, 6)))
     sunk = ramp(1.25, .85, np.hypot(X - SUNKEN[0], Z - SUNKEN[1]) / SUNKEN[2] + .45 * noise(18, 10))
     h = h * (1 - sunk) - 1.6 * sunk
@@ -193,6 +208,13 @@ def build(name, out, slope=None):
     h = h * (1 - flood) - 1.5 * flood
     h = np.where(coast > 0, h, h) * ramp(-10, 70, coast) - 9 * ramp(40, -70, coast)
     river = curve(RIVER); rd, _ = nearest(river, X, Z)
+    if soft_edge:
+        # The furrow the aeroplane ploughed, and the berth the ship lies in.
+        co, si = np.cos(PLANE_TURN), np.sin(PLANE_TURN); u, v = (X - PLANE[0]) * co + (Z - PLANE[1]) * si, -(X - PLANE[0]) * si + (Z - PLANE[1]) * co
+        scar = ramp(11, 5, abs(v) + 3 * noise(60, 33)) * ramp(-125, -95, u) * ramp(48, 30, u)
+        h = h * (1 - scar) + np.minimum(h, 2.2) * scar
+        co, si = np.cos(SHIP_TURN), np.sin(SHIP_TURN); u, v = (X - SHIP[0]) * co + (Z - SHIP[1]) * si, -(X - SHIP[0]) * si + (Z - SHIP[1]) * co
+        berth = ramp(1.35, .85, np.hypot(u / 118, v / 34) + .2 * noise(20, 34)); h = h * (1 - berth) - 2.0 * berth
     rd = rd + 8 * noise(24, 8)
     h = h * ramp(26, 62, rd) - (3 + 2 * R) * ramp(46, 20, rd)
     # Level ground under what stands alone.
@@ -228,12 +250,37 @@ def build(name, out, slope=None):
     solid.band(blocked, block_y, S['main'], 1.6, ROAD, cut)
     # The interstate: a deck on piers, broken where the sea took it.
     deck = S['deck'] + 3
-    whole = ~((inter[:, 0] > 270) & (inter[:, 0] < 370)); iy = np.full(len(inter), float(deck))
+    whole = ~((inter[:, 0] > 270) & (inter[:, 0] < 370)); iy = np.full(len(inter), float(deck)); ramps = []
+    if name == 'D':
+        # In the west it goes into the hill: a cutting, then a tunnel's mouth where the hill stands well over the deck.
+        over = ground(*inter.T) > deck + 16
+        mouth = int(np.flatnonzero(over & (inter[:, 0] < -600))[-1]); whole &= np.arange(len(inter)) >= mouth
+        d, i = nearest(inter, X, Z); k = ramp(S['inter'] / 2 + 34, S['inter'] / 2 + 3, d) * (X > inter[mouth, 0] - 2)
+        h = np.where(h > deck - 2.5, h * (1 - k) + (deck - 2.5) * k, h)
+        a = np.arctan2(*(inter[mouth + 2] - inter[mouth])[::-1]); mx, mz = inter[mouth] - np.array([np.cos(a), np.sin(a)]) * 5; W = S['inter']
+        for side in (-1, 1): solid.box(mx - np.sin(a) * side * (W / 2 + 6), mz + np.cos(a) * side * (W / 2 + 6), 16, 14, -4, deck + 24, CONCRETE, a)
+        solid.box(mx, mz, 16, W + 26, deck + 17, deck + 30, CONCRETE, a); solid.box(mx - 3 * np.cos(a), mz - 3 * np.sin(a), 6, W, deck - 3, deck + 18, (.05, .05, .06), a)
+        # Ramps down to the main road. The eastern one has lost its middle.
+        for n, points in enumerate(RAMPS):
+            line = curve(points); t = np.linspace(0, 1, len(line)); foot = main_y[nearest(main, *line[-1:].T)[1][0]]
+            y = deck + (foot + .05 - deck) * ramp(.12, 1, t); keep = np.ones(len(line), bool) if n == 0 else (t < .42) | (t > .62)
+            solid.band(line, y, 15, 2.5, CONCRETE, keep); ramps.append(line)
+            q = np.gradient(line, axis=0); q /= np.linalg.norm(q, axis=1)[:, None]
+            for side in (-1, 1): solid.band(line + np.c_[-q[:, 1], q[:, 0]] * side * 6.8, y + 2.2, 1.4, 2.2, GREY, keep & (t > .2) & (t < .93))
+            for i in range(8, len(line) - 10, 11):
+                if keep[i] and y[i] > stand_y(h, *line[i]) + 5: solid.box(*line[i], 5, 10, -10, y[i] - 2, CONCRETE, np.arctan2(q[i, 1], q[i, 0]))
+            if n: solid.box(*line[len(line) // 2], 26, 13, -6, 5, CONCRETE, .8, .85, (4, 2))
+        for x, wide in ((-470, 1), (-110, 0), (130, 1)):      # sign gantries
+            i = int(np.argmin(abs(inter[:, 0] - x))); a = np.arctan2(*(inter[i + 1] - inter[i])[::-1]); cx, cz = inter[i]; q = np.array([-np.sin(a), np.cos(a)])
+            for side in (-1, 1): solid.box(*(inter[i] + q * side * (S['inter'] / 2 - 1)), 2.4, 2.4, deck - 1, deck + 21, GREY, a)
+            solid.box(cx, cz, 2.4, S['inter'], deck + 18, deck + 21, GREY, a)
+            for side in ((-.25, .25) if wide else (.22,)): solid.box(*(inter[i] + q * side * S['inter']), 3.4, 13, deck + 11, deck + 23, SIGN, a)
     solid.band(inter, iy, S['inter'], 2 + R, CONCRETE, whole)
     for side in (-1, 1):
         d = np.gradient(inter, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
         rail = inter + np.c_[-d[:, 1], d[:, 0]] * side * (S['inter'] / 2 - R)
-        solid.band(rail, iy + 1.2 * R, .8 * R, 1.2 * R, GREY, whole)
+        gate = np.array([side * (l[0, 1] - z) > 0 and abs(l[0, 0] - x) < 62 for x, z in inter for l in ramps]).reshape(len(inter), -1).any(1) if ramps else np.zeros(len(inter), bool)
+        solid.band(rail, iy + 1.2 * R, .8 * R, 1.2 * R, GREY, whole & ~gate)
     every = int(14 * (1 + R / 2))
     for i in range(6, len(inter), every):
         if whole[i] and main_d[int((inter[i, 1] + HALF) / STEP) % N, min(int((inter[i, 0] + HALF) / STEP), N - 1)] > S['main'] / 2 + S['inter'] * .25:
@@ -247,6 +294,7 @@ def build(name, out, slope=None):
     def free(x, z, r):
         if min(nearest(main, [x], [z])[0][0] - S['main'] / 2, nearest(blocked, [x], [z])[0][0] - S['main'] / 2, nearest(path, [x], [z])[0][0] - S['path'] / 2) < r + 2: return False
         if nearest(inter, [x], [z])[0][0] < S['inter'] / 2 + r + 2: return False
+        if any(nearest(l, [x], [z])[0][0] < 9.5 + r for l in ramps): return False
         return all(np.hypot(x - a, z - b) > r + c for a, b, c in marks)
     def low(x, z, r, y0, high):
         near = route[(abs(route[:, 0] - x) < r + 7) & (route[:, 1] < z - r)]
@@ -282,6 +330,49 @@ def build(name, out, slope=None):
         for i in np.flatnonzero(on)[::max(int(3 * R), 4)]: solid.box(*l[i], w, w, main_y[i] - 1, main_y[i] + H, BLOCK)
     for i in (np.flatnonzero(on)[0], np.flatnonzero(on)[-1]):
         for s in (-1, 1): solid.box(*(main[i] + side[i] * s * (S['main'] / 2 + w)), w * 2.4, w * 2.4, -9, main_y[i] + H * 1.5, BLOCK)
+
+    if name == 'D':
+        # The southern landmark: a freighter the flood carried in and left leaning.
+        c, q = np.cos(SHIP_TURN), np.sin(SHIP_TURN)
+        def on(u, v): return SHIP[0] + u * c - v * q, SHIP[1] + u * q + v * c
+        hull = np.array([(-96, -15), (52, -17), (78, -12), (102, 0), (78, 12), (52, 17), (-96, 15)], float)
+        lean = (-q * 5, c * 5)
+        solid.prism(hull * (.95, .8), hull * (.97, .93), -8, 9, RUST, SHIP_TURN, SHIP, (0, 0)); solid.prism(hull * (.97, .93), hull, 9, 24, HULL, SHIP_TURN, SHIP, lean)
+        def aboard(u, v, w, d, y0, y1, colour, **more):
+            x, z = on(u, v + 5 + (y0 - 24) * .16); solid.box(x, z, w, d, y0, y1, colour, SHIP_TURN, lean=(-q * (y1 - y0) * .16, c * (y1 - y0) * .16), **more)
+        aboard(-74, 0, 30, 28, 23, 46, WHITE); aboard(-72, 0, 20, 34, 46, 56, WHITE); aboard(-82, 0, 9, 9, 46, 70, RUST)
+        for u in (-34, 8, 48): aboard(u, 0, 5, 5, 23, 66, MARK); aboard(u + 13, 0, 28, 3.4, 60, 63.5, MARK)
+        for u, v, n in ((-46, -7, 2), (-46, 7, 1), (-20, -7, 1), (-20, 7, 2), (22, 7, 1), (22, -7, 2), (34, 0, 1)): aboard(u, v, 21, 11, 23, 23 + 9 * n, (RUST, SIGN, HOME)[(int(abs(u)) + n) % 3])
+        for a, b, t in ((60, 48, .4), (-10, -52, 1.9), (-90, 46, 1.2)): x, z = on(a, b); solid.box(x, z, 21, 11, -4, 7, (RUST, HOME, SIGN)[int(t * 2) % 3], t, lean=(3, 2))
+        marks.append((*on(-50, 0), 46)); marks.append((*on(45, 0), 58))
+
+        # Between bridge and city, three things and no more: a line of cars that never got out, the post that stopped them,
+        # and an aeroplane down in the field.
+        def car(x, z, turn, y, long=11):
+            k = rng.uniform(.75, 1.15); tone = np.array([(.55, .20, .16), (.62, .60, .55), (.25, .33, .42), (.34, .34, .33), (.66, .55, .30)][rng.integers(5)]) * k
+            solid.box(x, z, 5, long, y - .4, y + 2.4, tone, turn); solid.box(x, z, 4.2, long * .5, y + 2.4, y + 4.2, tone * .6, turn, .85)
+        way = np.gradient(main, axis=0); way /= np.linalg.norm(way, axis=1)[:, None]; aside = np.c_[-way[:, 1], way[:, 0]]
+        i = int(np.argmin(abs(main[:, 1] - 66))); last = int(np.argmin(abs(main[:, 1] + 235))); k = i
+        while k < last:
+            share = (k - i) / (last - i)
+            for lane in (-6.2, 6.2):
+                if rng.random() < .93 - .75 * share ** 1.4 - (.35 if lane > 0 else 0):
+                    x, z = main[k] + aside[k] * (lane + rng.uniform(-.5, .5)); car(x, z, np.arctan2(way[k, 1], way[k, 0]) + np.pi / 2 + rng.uniform(-.1, .1), main_y[k], rng.choice([11, 11, 17]))
+            k += 5
+        for z, off, t in ((40, 24, .9), (-20, -26, 2.2), (-150, 27, .5)):
+            k = int(np.argmin(abs(main[:, 1] - z))); x, z = main[k] + aside[k] * off; car(x, z, t, stand(x, z))
+        k = int(np.argmin(abs(main[:, 1] - 88))); a = np.arctan2(way[k, 1], way[k, 0]) + np.pi / 2
+        for off, more in ((-7.4, 0), (7.4, 3)): solid.box(*(main[k + more] + aside[k] * off), 8, 3, main_y[k] - 1, main_y[k] + 4, CONCRETE, a)
+        for off in (-17, 17):
+            x, z = main[k] + aside[k] * off; y = main_y[k]; solid.box(x, z, 8, 8, y - 6, y + 9, GREY, a); solid.box(x, z, 11, 11, y + 9, y + 15, RUST, a, .9)
+        c, q = np.cos(PLANE_TURN), np.sin(PLANE_TURN); y = stand(*PLANE)
+        def by(u, v): return PLANE[0] + u * c - v * q, PLANE[1] + u * q + v * c
+        o = np.array([(-26, -5), (20, -5), (31, -3), (36, 0), (31, 3), (20, 5), (-26, 5)], float)
+        solid.prism(o, o * (1, .9), y - 1, y + 6, WHITE, PLANE_TURN, PLANE); solid.prism(o * (1, .9), o * (.94, .35), y + 6, y + 10.5, WHITE, PLANE_TURN, PLANE)
+        wing = np.array([(8, 0), (-6, 0), (-24, 40), (-16, 40)], float); solid.prism(wing, wing, y + 1.5, y + 3.5, GREY, PLANE_TURN, by(0, 3)); solid.box(*by(-8, 20), 12, 5, y - .5, y + 4, GREY, PLANE_TURN)
+        torn = wing * (1, -.6); solid.prism(torn[::-1], torn[::-1], y + .5, y + 2.5, GREY, PLANE_TURN + .5, by(-48, -12))
+        x, z = by(-66, 6); y = stand(x, z); solid.box(x, z, 30, 9, y - 1, y + 9, WHITE, PLANE_TURN + .35, .85); solid.box(*by(-78, 3), 11, 2, y + 6, y + 27, RUST, PLANE_TURN + .35, .7, (-4, -1)); solid.box(*by(-78, 3), 8, 30, y + 8, y + 10, GREY, PLANE_TURN + .35)
+        marks.append((*PLANE, 46)); marks.append((*by(-68, 4), 24))
 
     # What bars the straight way north: a tower block lying across it, in a flooded breach.
     d = np.hypot(X - 140, Z + 590); k = ramp(62, 34, d); h = h * (1 - k) - 3 * k
@@ -351,7 +442,7 @@ def build(name, out, slope=None):
                     solid.box(x + rng.uniform(-3, 3), z, w * .6, d * .6, y + H * .7, y + H, c); n_city += 1
     else:
         # Each neighbourhood is one plinth with its own silhouette on it. `size` and `tall` shrink it about its own middle.
-        size, tall = (1, 1) if name == 'C' else (.68, .88)
+        built = []; size, tall = (1, 1) if name == 'C' else (.68, .88)
         g = np.array(GREY); mid = (0, 0); taken = []
         def plinth(x, z, w, d):
             nonlocal n_city, mid
@@ -387,20 +478,30 @@ def build(name, out, slope=None):
         if name == 'D':
             # Ordinary buildings between them, on A's street grid. Each takes after the district it stands in and keeps below it.
             kinds = ['row', 'block', 'shed', 'block', 'block', 'shed', 'shed', 'row']
-            for bx in np.arange(x0 - cw + 25, x0 + cw, 44):
-                for bz in np.arange(z0 - cd + 25, z0 + cd, 44):
-                    near = int(np.argmin([np.hypot(bx - t[0], bz - t[1]) for t in taken])); kind = kinds[near]
-                    spots = {'block': ((-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)), 'row': ((-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)), 'shed': ((-9.5, 0), (9.5, 0))}[kind]
+            for bx in np.arange(x0 - cw + 25 - 176, x0 + cw + 90, 44):
+                for bz in np.arange(z0 - cd + 25 - 176, z0 + cd + 176, 44):
+                    far = float(out_of_town[int(np.clip((bz + HALF) / STEP, 0, N - 1)), int(np.clip((bx + HALF) / STEP, 0, N - 1))]); left = float(ramp(1.4, .92, far))
+                    near = int(np.argmin([np.hypot(bx - t[0], bz - t[1]) for t in taken])); kind = kinds[near] if far < 1.02 else 'home'
+                    spots = {'home': ((-10, -10), (10, 10), (11, -9)), 'shed': ((-9.5, 0), (9.5, 0))}.get(kind, ((-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)))
                     for a, b in spots:
-                        x, z = bx + a, bz + b; w, d = {'block': rng.uniform(14, 18, 2), 'row': (rng.uniform(13, 15), 17), 'shed': (16, rng.uniform(26, 36))}[kind]
-                        if rng.random() < .1 or not free(x, z, 9 if kind != 'shed' else 11): continue
+                        loose = 9 * ramp(.9, 1.4, far); x, z = bx + a + rng.uniform(-loose, loose), bz + b + rng.uniform(-loose, loose)
+                        w, d = {'block': rng.uniform(14, 18, 2), 'row': (rng.uniform(13, 15), 17), 'shed': (16, rng.uniform(26, 36)), 'home': (12, 16)}[kind]
+                        roll = rng.random()
+                        if not free(x, z, 9 if kind != 'shed' else 11): continue
                         if any(abs(x - t[0]) < (t[2] + w) / 2 + 1 and abs(z - t[1]) < (t[3] + d) / 2 + 1 for t in taken): continue
-                        y = stand(x, z); H = low(x, z, d / 2, y, {'block': rng.uniform(12, 30) * (.7 + .5 * rise(x, z)), 'row': rng.uniform(9, 13), 'shed': rng.uniform(9, 14)}[kind])
+                        y = stand(x, z)
+                        if roll > left * .92:
+                            # Where a building is gone its floor is left, for a while; further out not even that.
+                            if roll < left * .92 + .16 and left > .12 and y > .5: solid.box(x, z, w, d, y - 3, y + .7, g * .7, 0 if kind != 'home' else rng.uniform(-.2, .2))
+                            continue
+                        if kind == 'home' and y < .4: continue
+                        H = low(x, z, d / 2, y, {'block': rng.uniform(12, 30) * (.7 + .5 * rise(x, z)), 'row': rng.uniform(9, 13), 'shed': rng.uniform(9, 14), 'home': rng.uniform(8, 11)}[kind])
                         if H < 4: continue
                         c = g * rng.uniform(.82, 1.0)
                         if kind == 'block': solid.box(x, z, w, d, y - 6, y + H, c)
+                        elif kind == 'home': solid.house(x, z, w, d, y, H, HOME, rng.uniform(-.25, .25))
                         else: solid.house(x, z, w, d, y, H, c, 0)
-                        n_city += 1
+                        built.append((x, z)); n_city += 1
 
     # Forests: single trees, then clumps, then whole canopies.
     r, H, g = S['tree']; n_tree = 0
@@ -417,20 +518,29 @@ def build(name, out, slope=None):
                 else: soft.dome(x, z, r * k, y - 2, Hh, c, 8, 3 if name == 'C' else 2)
                 n_tree += 1
 
+    if name == 'D':
+        # Trees come into town as the houses go: thin at first, never where a house stands.
+        for x in np.arange(-330, 390, 24):
+            for z in np.arange(-800, -60, 24):
+                x1, z1 = x + rng.uniform(-9, 9), z + rng.uniform(-9, 9); far = float(out_of_town[int((z1 + HALF) / STEP), int(np.clip((x1 + HALF) / STEP, 0, N - 1))]); y = stand(x1, z1)
+                if rng.random() > .05 + .3 * ramp(.95, 1.3, far) * ramp(2.1, 1.5, far) or far > 2.1 or y < .6 or not free(x1, z1, 7) or any(np.hypot(x1 - a, z1 - b) < 17 for a, b in built) or any(abs(x1 - t[0]) < t[2] / 2 + 6 and abs(z1 - t[1]) < t[3] / 2 + 6 for t in taken): continue
+                k = rng.uniform(.45, .8); soft.dome(x1, z1, r * k, y - 2, low(x1, z1, r * k, y, H * k), np.array(LEAF) * rng.uniform(.8, 1.2), 8, 2); n_tree += 1
+
     colour = np.empty((N, N, 3))
     colour[:] = (.36, .39, .28)
     def tint(k, c):
         colour[:] = colour * (1 - k[..., None]) + np.array(c) * k[..., None]
-    tint(ramp(10 * R, 34 * R, h), (.50, .46, .38)); tint(wet * .8, (.29, .33, .24)); tint(city, (.42, .40, .37))
+    tint(ramp(10 * R, 34 * R, h), (.50, .46, .38)); tint(wet * .8, (.29, .33, .24)); tint(city if name != 'D' else ramp(.35, .95, city + .35 * noise(40, 35) * (city < .97)) , (.42, .40, .37))
     steep = np.hypot(*np.gradient(gaussian_filter(h, 1), STEP)); tint(ramp(.7, 1.3, steep), (.40, .35, .30))
     tint(ramp(2.0, .6, h) * (1 - wet), (.52, .47, .36)); tint(ramp(0, -4, h), (.13, .17, .18))
+    if soft_edge: tint(scar * .85, (.30, .24, .18))
     tint(ramp(S['path'] / 2 + 1.5, S['path'] / 2 - .5, path_d), (.60, .47, .30))
     tint(ramp(S['main'] / 2 + 5, S['main'] / 2 + 2, np.minimum(main_d, block_d)), (.34, .32, .29))
     d = os.path.join(out, name); os.makedirs(d, exist_ok=True)
     h.astype('<f4').tofile(d + '/height.bin'); np.dstack([colour * 255, np.full((N, N), 128)]).astype(np.uint8).tofile(d + '/color.bin')
     n = solid.save(d + '/solid.bin'), soft.save(d + '/soft.bin')
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(route, axis=0).T))]
-    json.dump(dict(route=route.round(2).tolist(), length=s[-1], places=PLACES, marks=[('Water tower', -330, 455, 2 * S['water'][1], S['water'][0]), ('River bridge', -150, 235, S['main'], S['truss'][0]), ('Great tower', *TOWER, S['tower'][0] * 1.5, S['tower'][1]), ('Domed hall', *HALL, S['hall'][0] * 1.5, S['hall'][1]), ('Radio mast', *MAST, S['mast'][1] * 3, S['mast'][0])]), open(d + '/route.json', 'w'))
+    json.dump(dict(route=route.round(2).tolist(), length=s[-1], places=PLACES, marks=([('Freighter', *SHIP, 110, 60)] if name == 'D' else []) + [('Water tower', -330, 455, 2 * S['water'][1], S['water'][0]), ('River bridge', -150, 235, S['main'], S['truss'][0]), ('Great tower', *TOWER, S['tower'][0] * 1.5, S['tower'][1]), ('Domed hall', *HALL, S['hall'][0] * 1.5, S['hall'][1]), ('Radio mast', *MAST, S['mast'][1] * 3, S['mast'][0])]), open(d + '/route.json', 'w'))
     print(name, 'homes', n_home, 'city masses', n_city, 'trees', n_tree, 'triangles', n, 'route %.0f m' % s[-1], 'highest land %.0f' % h.max())
 
 
