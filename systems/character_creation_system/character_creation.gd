@@ -80,7 +80,6 @@ const PORTRAIT_ASPECT_RATIO: Vector2 = Vector2(80, 100)
 const PORTRAIT_GRID_CELL_SCALE: float = 1.0
 const FACE_SCALE: float = 1.6
 const SWATCH_SIZE := Vector2(52, 44)
-const SWATCH_SKIN: Color = Color(0.78, 0.58, 0.47)
 const PORTRAITS_DIR: String = "res://assets/portraits/"
 const PORTRAIT_EXTENSIONS: Array[String] = ["jpg", "jpeg", "png"]
 
@@ -132,7 +131,6 @@ const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin
 @onready var _stage: CreationStage = %Stage
 @onready var _looks: TabContainer = %Looks
 @onready var _face_grid: GridContainer = %FaceGrid
-@onready var _tone_row: HBoxContainer = %ToneRow
 @onready var _hair_grid: GridContainer = %HairGrid
 @onready var _beard_grid: GridContainer = %BeardGrid
 @onready var _shaven_button: Button = %Shaven
@@ -163,9 +161,8 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 ## one starts as.
 @export var male_looks: Array[CharacterPreset] = []
 @export var female_looks: Array[CharacterPreset] = []
-## Skin tones, each multiplying the colour of the face and body picked. White is their own.
-## Empty hides the choice, until skin can be recoloured properly (docs/systems/character_creation.md, 9).
-@export var skin_tones: Array[Color] = []
+## Skin colours for the face and body picked. White is their own.
+@export var skin_colours: SkinColours = preload("res://data/characters/skin/skin_colours.tres")
 ## Hairstyles, for everybody they fit. The colour is the wearer's own.
 @export var hairs: Array[HairStyle] = []
 ## For hair, for brows and for beards.
@@ -795,21 +792,25 @@ func _build_beards() -> void:
 		_beard_buttons[style] = button
 
 
-## The swatches show each tone on a middling skin.
 func _build_tones() -> void:
-	for part: Control in [%ToneLabel, _tone_row, %Gap2]:
-		part.visible = not skin_tones.is_empty()
-	for tone in skin_tones:
-		var button := _picture_button(null, 0.7)
-		button.tooltip_text = "Their own" if tone == Color.WHITE else ""
-		var swatch := ColorRect.new()
-		swatch.color = SWATCH_SKIN * tone
-		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(swatch)
-		swatch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	%OwnSkinColour.pressed.connect(_choose_tone.bind(Color.WHITE))
+	_tone_buttons[Color.WHITE] = %OwnSkinColour
+	for tone in skin_colours.choices:
+		var button := _swatch_button(tone)
 		button.pressed.connect(_choose_tone.bind(tone))
-		_tone_row.add_child(button)
+		%SkinColours.add_child(button)
 		_tone_buttons[tone] = button
+
+
+func _swatch_button(colour: Color) -> Button:
+	var button := _picture_button(null, 1.0)
+	button.custom_minimum_size = SWATCH_SIZE
+	var swatch := ColorRect.new()
+	swatch.color = colour
+	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(swatch)
+	swatch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	return button
 
 
 func _choose_tone(tone: Color) -> void:
@@ -824,14 +825,8 @@ func _build_colours(part: StringName, colours: Array, grid: GridContainer, own: 
 	own.pressed.connect(_choose_colour.bind(null, part))
 	_colour_buttons[part][null] = own
 	for colour: Resource in colours:
-		var button := _picture_button(null, 1.0)
-		button.custom_minimum_size = SWATCH_SIZE
+		var button := _swatch_button(colour.swatch)
 		button.tooltip_text = colour.display_name
-		var swatch := ColorRect.new()
-		swatch.color = colour.swatch
-		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(swatch)
-		swatch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 		button.pressed.connect(_choose_colour.bind(colour, part))
 		grid.add_child(button)
 		_colour_buttons[part][colour] = button

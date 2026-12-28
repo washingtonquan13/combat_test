@@ -182,6 +182,14 @@ func _a_created_character_has_a_body() -> void:
 		written.portrait_texture != null and written.portrait_texture.get_size() == Vector2(8, 10), str(written.portrait_texture))
 	check("and the brows have their own colour",
 		(made.find_child("Brows", true, false) as MeshInstance3D).get_active_material(0).get_shader_parameter(&"colour") == record.colours.brows.brows)
+	var recoloured := {}
+	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count() if part.mesh else 0:
+			var skin := part.get_active_material(i) as ShaderMaterial
+			if skin and skin.shader and skin.shader.resource_path == "res://tools/body_lab/godot/skin.gdshader":
+				recoloured[skin.get_shader_parameter(&"tone_shift")] = true
+	check("and face and body took the same new skin colour",
+		recoloured.size() == 1 and recoloured.keys()[0] is Vector3 and recoloured.keys()[0] != Vector3.ZERO, str(recoloured.keys()))
 	check("and the beard is on the face", made.find_child("Beard", true, false) != null)
 	check("and an animation library, like everyone else",
 		made.get_node_or_null("CharacterModel") != null

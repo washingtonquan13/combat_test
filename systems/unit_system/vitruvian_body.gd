@@ -24,6 +24,7 @@ const HAIR_HEAD := "res://assets/characters/hair/heads/%s.res"
 ## The parts of the hair baked with a body.
 const BAKED_HAIR: Array[StringName] = [&"Scalp", &"FarScalp", &"BabyHair"]
 const SKIN := "res://tools/body_lab/godot/skin.gdshader"
+const SKIN_COLOURS := "res://data/characters/skin/skin_colours.tres"
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
@@ -192,8 +193,8 @@ func _beard_colour() -> HairColour:
 	return _colours.for_beard() if _colours else null
 
 
-## Lightens or darkens all skin, face and body alike; white is the skin as scanned. A placeholder: one colour over
-## everything, lips and palms included (docs/systems/unit.md).
+## Gives all skin, face and body alike, the colour `tone`, keeping what is this skin's own (SkinColours); white is the
+## skin as scanned.
 func tone_skin(tone: Color) -> void:
 	_skin_tone = tone
 	_dress_skin()
@@ -205,12 +206,12 @@ func tone_skin(tone: Color) -> void:
 			var bare := part.mesh.surface_get_material(i) as ShaderMaterial
 			# The face is _dress_skin()'s.
 			if bare and bare.shader and bare.shader.resource_path == SKIN and bare.get_shader_parameter(&"texture_wrinkles") == null:
-				part.set_surface_override_material(i, _toned(bare.duplicate()) if tone != Color.WHITE else null)
+				part.set_surface_override_material(i, _toned(bare.duplicate(), false) if tone != Color.WHITE else null)
 
 
-func _toned(skin: ShaderMaterial) -> ShaderMaterial:
-	var own: Variant = skin.get_shader_parameter(&"albedo")
-	skin.set_shader_parameter(&"albedo", (own if own is Color else Color.WHITE) * _skin_tone)
+func _toned(skin: ShaderMaterial, is_face: bool) -> ShaderMaterial:
+	if _skin_tone != Color.WHITE:
+		(load(SKIN_COLOURS) as SkinColours).recolour(skin, _who(), _skin_tone, is_face)
 	return skin
 
 
@@ -249,7 +250,7 @@ func _dress_skin() -> MeshInstance3D:
 			# Everybody with this face shares the skin, so a bearded one has a copy.
 			var skin: ShaderMaterial = null
 			if style or bare_skin or _skin_tone != Color.WHITE:
-				skin = _toned(bare.duplicate())
+				skin = _toned(bare.duplicate(), true)
 			if bare_skin:
 				skin.set_shader_parameter(&"texture_albedo", bare_skin)
 			if style:

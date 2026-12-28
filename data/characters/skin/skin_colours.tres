@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkinColours" load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://data/characters/skin/arms.res" id="1_410kk"]
+[ext_resource type="Texture2D" path="res://data/characters/skin/face.res" id="2_0psjr"]
+[ext_resource type="Script" path="res://systems/unit_system/skin_colours.gd" id="3_ho66x"]
+
+[resource]
+script = ExtResource("3_ho66x")
+choices = Array[Color]([Color(0.8588, 0.6824, 0.5922, 1), Color(0.8235, 0.6275, 0.5333, 1), Color(0.8157, 0.6392, 0.4980, 1), Color(0.7804, 0.5725, 0.4510, 1), Color(0.7373, 0.5569, 0.4627, 1), Color(0.6902, 0.5137, 0.3961, 1), Color(0.6314, 0.4784, 0.3608, 1), Color(0.5686, 0.4000, 0.3020, 1), Color(0.4824, 0.3216, 0.2353, 1), Color(0.4157, 0.2588, 0.1843, 1), Color(0.3373, 0.2235, 0.1686, 1), Color(0.2588, 0.1725, 0.1373, 1)])
+own = Dictionary[String, Color]({
+"m1": Color(0.3451, 0.2235, 0.1647, 1),
+"m2": Color(0.7647, 0.549, 0.4118, 1),
+"m3": Color(0.7608, 0.5725, 0.4745, 1),
+"w4": Color(0.4275, 0.251, 0.1686, 1),
+"w5": Color(0.7843, 0.5725, 0.4471, 1),
+"w6": Color(0.7882, 0.5451, 0.4118, 1),
+"w7": Color(0.698, 0.5098, 0.3843, 1)
+})
+span = 1.6929
+face = ExtResource("2_0psjr")
+arms = ExtResource("1_410kk")
+arms_sheet = "bskin2.res"

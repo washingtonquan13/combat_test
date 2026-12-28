@@ -304,7 +304,7 @@ tabs_visible = false
 current_tab = 0
 
 [node name="General" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 metadata/_tab_index = 0
 
 [node name="BodyLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/General"]
@@ -330,22 +330,6 @@ theme_type_variation = &"ChoiceButton"
 toggle_mode = true
 text = "Female"
 
-[node name="Gap" type="Control" parent="AppearancePage/Panel/Box/Looks/General"]
-custom_minimum_size = Vector2(0, 8)
-
-[node name="ToneLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/General"]
-unique_name_in_owner = true
-theme_type_variation = &"AccentLabel"
-text = "SKIN TONE"
-
-[node name="ToneRow" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
-unique_name_in_owner = true
-theme_override_constants/separation = 12
-
-[node name="Gap2" type="Control" parent="AppearancePage/Panel/Box/Looks/General"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 8)
-
 [node name="FaceLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/General"]
 theme_type_variation = &"AccentLabel"
 text = "FACE"
@@ -359,6 +343,26 @@ unique_name_in_owner = true
 columns = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
+
+[node name="SkinColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+
+[node name="Label" type="Label" parent="AppearancePage/Panel/Box/Looks/General/SkinColoursHead"]
+size_flags_horizontal = 3
+theme_type_variation = &"AccentLabel"
+text = "SKIN COLOUR"
+
+[node name="OwnSkinColour" type="Button" parent="AppearancePage/Panel/Box/Looks/General/SkinColoursHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 36)
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Their own"
+
+[node name="SkinColours" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+unique_name_in_owner = true
+columns = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 
 [node name="BrowColoursHead" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
 

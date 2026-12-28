@@ -9,8 +9,9 @@ This Shader is part of the Human Shaders collection by MatMADNESS
 and is built upon https://github.com/RustyRoboticsBV/GodotStandardLightShader
 
 Ours: a copy of addons/human_shaders/skin_shader.gdshader, so the addon stays
-as its author made it. Four changes, marked "Ours" below: a light's own shine
-setting (light_specular) counts, which the original ignores; thin skin (ears)
+as its author made it. Five changes, marked "Ours" below: a light's own shine
+setting (light_specular) counts, which the original ignores; a skin can take
+another colour; thin skin (ears)
 glows with the light behind the head; a face creases with its expression; and
 stubble grows on it.
 */
@@ -101,6 +102,14 @@ uniform vec3 stubble_other : source_color = vec3(0.07, 0.055, 0.05); // what som
 uniform float stubble_bed : hint_range(0.0, 1.0) = 0.8; // how dark the skin gets under a full beard
 uniform float stubble_shade : hint_range(0.0, 1.0) = 0.3; // the hair seen through the skin round it
 
+// Ours: another skin colour (SkinColours). In -log colour, where pigment adds up: how much darker the whole gets, and how far
+// that is on the way from light skin to dark, times what each spot does of its own on that way.
+group_uniforms skin_colour;
+uniform vec3 tone_shift = vec3(0.0);
+uniform float tone_lean : hint_range(-1.0, 1.0) = 0.0;
+uniform sampler2D texture_tone : hint_default_black, filter_linear_mipmap, repeat_disable; // 0.5 +- 1.5; black is none
+const float TONE_RANGE = 3.0;
+
 group_uniforms u_v;
 uniform vec3 uv1_scale = vec3(1.);
 uniform vec3 uv1_offset = vec3(0.);
@@ -172,6 +181,11 @@ void fragment() {
 
 	float micro_overlay = mix(0.5, micro_detail.b, micro_ao_strength * 2.);
 	vec4 albedo_tex = texture(texture_albedo, base_uv);
+	if (tone_shift != vec3(0.0)){
+		vec4 way = texture(texture_tone, base_uv);
+		vec3 own_way = dot(way.rgb, vec3(1.0)) > 0.01 ? (way.rgb - 0.5) * TONE_RANGE : vec3(0.0);
+		albedo_tex.rgb = min(albedo_tex.rgb * exp(-tone_shift - own_way * tone_lean), vec3(0.95));
+	}
 	if (use_micro_detail){
 		albedo_tex = vec4(overlay(albedo_tex.rgb, vec3(micro_overlay)), albedo_tex.w);
 	}
