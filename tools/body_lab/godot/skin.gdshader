@@ -9,9 +9,10 @@ This Shader is part of the Human Shaders collection by MatMADNESS
 and is built upon https://github.com/RustyRoboticsBV/GodotStandardLightShader
 
 Ours: a copy of addons/human_shaders/skin_shader.gdshader, so the addon stays
-as its author made it. Three changes, marked "Ours" below: a light's own shine
+as its author made it. Four changes, marked "Ours" below: a light's own shine
 setting (light_specular) counts, which the original ignores; thin skin (ears)
-glows with the light behind the head; and a face creases with its expression.
+glows with the light behind the head; a face creases with its expression; and
+stubble grows on it.
 */
 
 shader_type spatial;
@@ -88,6 +89,17 @@ uniform sampler2D texture_wrinkles : filter_linear_mipmap, repeat_disable;
 uniform vec4 wrinkle_strength = vec4(3.0); // of each group
 instance uniform vec4 wrinkles_left = vec4(0.0);
 instance uniform vec4 wrinkles_right = vec4(0.0);
+
+// Ours: stubble, drawn hair by hair by tools/body_lab/beard/groom.py. r how much a hair covers, g one number for each hair.
+// Every head shares its picture coordinates, so one picture fits any face.
+group_uniforms stubble;
+uniform sampler2D texture_stubble : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 stubble_window = vec4(0.14, 0.28, 0.72, 0.68); // left, top, width, height of the picture on the face
+uniform float stubble_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 stubble_colour : source_color = vec3(0.07, 0.055, 0.05);
+uniform vec3 stubble_other : source_color = vec3(0.07, 0.055, 0.05); // what some of the hairs lean to
+uniform float stubble_bed : hint_range(0.0, 1.0) = 0.8; // how dark the skin gets under a full beard
+uniform float stubble_shade : hint_range(0.0, 1.0) = 0.3; // the hair seen through the skin round it
 
 group_uniforms u_v;
 uniform vec3 uv1_scale = vec3(1.);
@@ -177,6 +189,22 @@ void fragment() {
 		final_albedo *= 1.0 + vec3(0.35, 0.5, 0.55) * clamp(here, -0.6, 0.0);
 	}
 
+	// Ours: stubble. Finer than a pixel from afar, it comes out as the shade its hairs add up to.
+	float bristle = 0.0;
+	vec2 bristle_slope = vec2(0.0);
+	if (stubble_amount > 0.0){
+		vec2 at = (base_uv - stubble_window.xy) / stubble_window.zw;
+		vec3 hair = texture(texture_stubble, at).rgb; // b: how closed the beard over this skin is
+		vec2 texel = 1.0 / vec2(textureSize(texture_stubble, 0));
+		float under = textureLod(texture_stubble, at, 4.5).r;
+		bristle_slope = vec2(texture(texture_stubble, at + vec2(texel.x, 0.0)).r - hair.r, hair.r - texture(texture_stubble, at + vec2(0.0, texel.y)).r);
+		bristle = hair.r * stubble_amount;
+		vec3 colour = mix(stubble_colour, stubble_other, smoothstep(0.45, 0.95, hair.g)) * mix(0.7, 1.3, fract(hair.g * 7.0));
+		final_albedo *= mix(vec3(1.0), vec3(0.50, 0.55, 0.60), clamp(under * 5.0, 0.0, 1.0) * stubble_shade * stubble_amount);
+		final_albedo = mix(final_albedo, final_albedo * 0.05 + stubble_colour * 0.45, hair.b * stubble_bed * stubble_amount);
+		final_albedo = mix(final_albedo, colour, bristle);
+	}
+
 	float metallic_tex = dot(texture(texture_metallic, base_uv), metallic_texture_channel);
 	final_metallic = metallic_tex * metallic;
 	ALBEDO = final_albedo * (1.0 - final_metallic);
@@ -194,7 +222,7 @@ void fragment() {
 
 	vec4 roughness_texture_channel = vec4(0.0, 1.0, 0.0, 0.0);
 	float roughness_tex = dot(texture(texture_roughness, base_uv), roughness_texture_channel);
-	ROUGHNESS = clamp(roughness_tex * roughness, 0.,1.);
+	ROUGHNESS = clamp(mix(roughness_tex * roughness, 0.75, bristle), 0.,1.);
 
 	// Normal Map: Enabled
 	vec3 micro_normal = mix(vec3(.5,.5,1.), vec3(micro_detail.xy, 1.), micro_normal_strength);
@@ -202,7 +230,7 @@ void fragment() {
 	//Normal Map (For Specular):
 	vec3 normal_final = texture(texture_normal, base_uv).rgb;
 	normal_final = normal_blending(normal_final, micro_normal);
-	normal_final.xy += crease;
+	normal_final.xy += crease + bristle_slope * 0.35 * stubble_amount;
 	NORMAL_MAP = normal_final;
 	NORMAL_MAP_DEPTH = normal_strength;
 
@@ -235,7 +263,7 @@ void fragment() {
 				sss_strength_value *= noise;
 				//ALBEDO = vec3(noise);
 			}
-			SSS_STRENGTH = sss_strength_value * texture(ambient_occlusion_texture, base_uv).r * smooth_depth;
+			SSS_STRENGTH = sss_strength_value * texture(ambient_occlusion_texture, base_uv).r * smooth_depth * (1.0 - bristle);
 		}
 		//ALBEDO = vec3(smooth_depth);
 		//float sss_depth = 1. - pow(clamp(world_camera.z,0.,1.), 0.5);

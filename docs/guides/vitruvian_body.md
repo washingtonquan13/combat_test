@@ -87,6 +87,18 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 - `heads/smile_pass/add.sh ID HEADFOLDER` adds them to a finished head and changes nothing else.
 - The hero's and Tomas's rows of teeth sat to one side of the face; `teeth.py` centres them between nose, eyes and chin.
 
+### Beards
+
+Owner: `tools/body_lab/beard/`. A lab tool for now: no person in the game wears one yet.
+
+A generated model of a bearded face is only the guide, because its own hairs are 0.4 to 0.7 mm wide and a real one is about 0.1 mm. `take.py` and `read.py` turn it into maps (where, how high, which way), `field.py` turns a head into pictures, `groom.py` grows single hairs from the maps and paints the stubble under them from the same map of density, and `groom.gdshader` draws them. A hair is kept as a place in the face picture and a height over the skin, so any beard fits any head that shares those coordinates and moves with its face shapes.
+
+- `grooms.json` holds the settings for each hair type. Judge a type against its own concept. Coily hair stays dense, matte and tightly coiled: no long combed locks, no straight strays, no gloss.
+- Beards do not connect to the sideburns: `burn_top` and `burn_fade` end them beside the ear.
+- Hairs share locks (`lock_*`), or the beard reads as an even carpet.
+- `least_pixels` is 0.4. Wider hairs shimmer more; thinner gains nothing at 4x MSAA.
+- Cost on the development PC at 1920x1080, shadow included: 0.6 to 2.1 ms at 0.6 m, about 0.1 ms or less from 4 m.
+
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.
 - The men show two short dark slits at the front of the shirt collar, where skin under the shirt is left out too close to its edge.
