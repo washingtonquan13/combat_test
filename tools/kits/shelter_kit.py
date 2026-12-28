@@ -17,7 +17,7 @@ PANEL = (0.08, 0.12)   # the flat panel, set back behind the pillars
 FACE = 0.40            # how far pillars stand out from the grid line
 STYLES = {             # bay length, height, pillar width, corner post
     "home": (2.0, 3.0, 0.22, 0.40),
-    "hall": (4.0, 8.0, 0.70, 0.55),
+    "hall": (4.0, 6.0, 0.70, 0.55),
 }
 parts = []
 
@@ -103,7 +103,7 @@ doorway("hall", "section_door", *SECTION)
 box(-0.70, 0.70, 0, 2.36, -0.06, 0.06, "leaf", 0.012); box(0.43, 0.50, 0.88, 1.34, -0.062, 0.062, "trim"); piece("leaf_home")
 box(0.004, 1.27, 0, 3.06, -0.06, 0.06, "leaf", 0.012); box(0.09, 0.17, 1.0, 1.5, -0.062, 0.062, "trim"); piece("leaf_section")
 box(-0.055, 0.055, -0.12, 0.12, 0, 0.03, "trim", 0.006); piece("control")
-box(-0.6, 0.6, 0, 8, -0.6, 0.6, "concrete", 0.05); piece("hall_column")
+box(-0.6, 0.6, 0, STYLES["hall"][1], -0.6, 0.6, "concrete", 0.05); piece("hall_column")
 for n, s in (("lamp_home", 0.25), ("lamp_hall", 0.45), ("lamp_big", 1.4)):
     box(-s, s, -0.03, 0.02, -s, s, "trim", 0.008); box(-s + 0.03, s - 0.03, -0.034, -0.01, -s + 0.03, s - 0.03, "lamp"); piece(n)
 box(-1.75, 1.75, 0, 0.45, -0.3, 0.3, "metal", 0.03); piece("bench")

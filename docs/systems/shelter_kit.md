@@ -7,7 +7,7 @@ Reusable pieces the shelter's floors are to be built from. So far they are used 
 
 ## How a room is made
 - A `ShelterWall` is a straight run: `style`, number of `bays`, and which bays hold a doorway. Its origin is the corner it starts from, it runs along +x and faces +z, into its room. Each run places the post of the corner it starts at, so go round a room with north at 0, east at -90, south at 180, west at 90 degrees.
-- Two sizes on one grid: `home` has 2 m bays and is 3 m high, `hall` has 4 m bays and is 8 m high.
+- Two sizes on one grid: `home` has 2 m bays and is 3 m high, `hall` has 4 m bays and is 6 m high.
 - A wall is one face. A wall between two rooms is two runs back to back, each in its own style. Between them is a hollow that door leaves slide into, so a doorway needs a wall bay (or a corner post) either side.
 - A run with no room behind it, over any part of its length, gets `backed`.
 - A new skin is a set of meshes named `<style>_wall`, `_pillar`, `_corner`, `_home_door`, `_section_door` and a line in the tables of `ShelterWall`.

@@ -7,7 +7,7 @@
 size = Vector3(1.2, 0.006, 1.2)
 
 [sub_resource type="BoxShape3D" id="b1"]
-size = Vector3(1.2, 8, 1.2)
+size = Vector3(1.2, 6, 1.2)
 
 [node name="Column" type="Node3D"]
 
@@ -17,7 +17,7 @@ size = Vector3(1.2, 8, 1.2)
 mesh = ExtResource("1_r")
 
 [node name="Shape" type="CollisionShape3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 3, 0)
 shape = SubResource("b1")
 
 [node name="Footprint" type="MeshInstance3D" parent="."]

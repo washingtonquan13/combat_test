@@ -24,7 +24,7 @@ const KIT := "res://assets/level/shelter_kit/meshes/%s.res"
 ## bay: length of one bay, high: the wall's height, in metres.
 const STYLES := {
 	&"home": {"bay": 2.0, "high": 3.0},
-	&"hall": {"bay": 4.0, "high": 8.0},
+	&"hall": {"bay": 4.0, "high": 6.0},
 }
 ## What each kind of doorway leaves free (width, height).
 const DOORWAYS := {&"home_door": Vector2(1.3, 2.3), &"section_door": Vector2(2.4, 3.0)}
