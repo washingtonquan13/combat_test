@@ -1,5 +1,5 @@
 extends AiTestCase
-## BuriedEdge: rock stands behind the outer walls at their own height and
+## BuriedEdge: the outer walls are thick, at their own height, and it
 ## fades with them, none of it over a room; and panning, free or in a
 ## fight, keeps what the camera looks at inside the rooms.
 
@@ -26,7 +26,7 @@ func run() -> void:
 		if mesh == null:
 			continue
 		pieces += 1
-		check("the rock behind %s goes with it when it fades" % wall.name, WallCutaway._meshes_of(wall._body).has(mesh))
+		check("the thickness of %s goes with it when it fades" % wall.name, WallCutaway._meshes_of(wall._body).has(mesh))
 		var faces := mesh.mesh.get_faces()
 		for i in range(0, faces.size(), 3):
 			var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
@@ -34,8 +34,8 @@ func run() -> void:
 				over_a_room += 1
 			if middle.x > 12.0:
 				highest_by_the_home = maxf(highest_by_the_home, middle.y)
-	check("the outer walls have rock behind them", pieces >= 6, "%d pieces" % pieces)
-	check("no rock lies over a room", over_a_room == 0, "%d faces" % over_a_room)
+	check("the outer walls are thick", pieces >= 6, "%d pieces" % pieces)
+	check("none of it lies over a room", over_a_room == 0, "%d faces" % over_a_room)
 	check("beside the low room it is as low", highest_by_the_home > 2.0 and highest_by_the_home < 4.0,
 		"%.1f m" % highest_by_the_home)
 

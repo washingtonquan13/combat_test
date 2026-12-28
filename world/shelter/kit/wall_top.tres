@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://world/shelter/kit/buried_edge.gdshader" id="1"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/paint = Color(0.8, 0.785, 0.76, 1)
+shader_parameter/reach = 100000.0
+shader_parameter/brightness = 0.05

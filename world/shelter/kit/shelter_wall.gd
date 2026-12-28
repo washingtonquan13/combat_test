@@ -36,6 +36,9 @@ const DOORWAYS := {&"home_door": Vector2(1.3, 2.3), &"section_door": Vector2(2.4
 ## How far a doorway's frame stands out from the grid line.
 const FRAME := 0.48
 const CUT := preload("res://assets/level/shelter_kit/cut.tres")
+## What a wall shows from above: its own paint, dim, as BuriedEdge goes on
+## with behind an outer wall.
+const TOP := preload("res://world/shelter/kit/wall_top.tres")
 
 @export_enum("home", "hall", "cast") var style: String = "home":
 	set(value):
@@ -153,6 +156,15 @@ func _build() -> void:
 			solid_from = middle + free.x * 0.5
 	_solid(solid_from, length(), 0.0, high)
 	_foot(solid_from, length(), deep)
+	var lid := BoxMesh.new()
+	lid.size = Vector3(length(), 0.004, sizes.face)
+	lid.material = TOP
+	var top := MeshInstance3D.new()
+	top.mesh = lid
+	# Just over the pieces' own black tops.
+	top.position = Vector3(length() * 0.5, high + 0.022, sizes.face * 0.5)
+	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body.add_child(top)
 
 
 func _piece(piece: StringName, x: float) -> void:
