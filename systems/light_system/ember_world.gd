@@ -37,6 +37,11 @@ const EYE := 1.4
 const LOOKED_AT := 300
 ## Smallest scattered thing (a MultiMesh's rock or trunk) the map knows, metres.
 const SCATTER_SIZE := 0.8
+## Things made of strands thinner than this share of the map's smallest cell
+## (grass with a blade for every blade) are not in the map: it would hold a
+## tuft as one solid block, and all that shows between the blades would lie
+## buried in it.
+const STRAND := 0.25
 ## Side of the squares scattered things are taken up and dropped in as the map
 ## goes along with the camera, and the time a frame may spend on it, in ms.
 const PATCH := 16.0
@@ -711,8 +716,57 @@ func _shape(mesh: Mesh, s: int, known: Dictionary) -> int:
 			if points.size() >= 3:
 				if index == null or index.is_empty():
 					index = PackedInt32Array(range(points.size()))
-				known[key] = _map.add_mesh(points, index)
+				if not _is_strands(points, index):
+					known[key] = _map.add_mesh(points, index)
 	return known[key]
+
+
+## A big mesh is judged by its first 3000 triangles, and only looked at whole
+## when those are strands.
+static func _is_strands(points: PackedVector3Array, index: PackedInt32Array) -> bool:
+	return _strand_width(points, index.slice(0, 9000)) < VOXEL * STRAND \
+			and (index.size() <= 9000 or _strand_width(points, index) < VOXEL * STRAND)
+
+
+## How wide the pieces of a mesh are for their length, on the mean, counted by
+## their surface: a blade of grass its width, a beam its girth.
+static func _strand_width(points: PackedVector3Array, index: PackedInt32Array) -> float:
+	var corner: Dictionary = {} # corners that lie together are one
+	var of := PackedInt32Array()
+	of.resize(index.size())
+	for i in index.size():
+		of[i] = corner.get_or_add(points[index[i]].snappedf(0.0005), i)
+	var up := PackedInt32Array(range(index.size())) # each corner's way to the first of its piece
+	for i in range(0, index.size() - 2, 3):
+		var a := _first(up, of[i])
+		for k in [1, 2]:
+			up[_first(up, of[i + k])] = a
+	var areas: Dictionary = {}
+	var boxes: Dictionary = {}
+	for i in range(0, index.size() - 2, 3):
+		var p := points[index[i]]
+		var q := points[index[i + 1]]
+		var r := points[index[i + 2]]
+		var piece := _first(up, of[i])
+		areas[piece] = areas.get(piece, 0.0) + (q - p).cross(r - p).length() * 0.5
+		boxes[piece] = boxes.get(piece, AABB(p, Vector3.ZERO)).expand(p).expand(q).expand(r)
+	var sum := 0.0
+	var all := 0.0
+	for piece: int in areas:
+		sum += areas[piece] * areas[piece] / maxf(boxes[piece].size.length(), 1e-6)
+		all += areas[piece]
+	return sum / all if all > 0.0 else 0.0
+
+
+static func _first(up: PackedInt32Array, i: int) -> int:
+	var top := i
+	while up[top] != top:
+		top = up[top]
+	while up[i] != top:
+		var next := up[i]
+		up[i] = top
+		i = next
+	return top
 
 
 ## Scattered things (MultiMeshes) stand still and can be a hundred thousand,
@@ -791,7 +845,7 @@ func _colour_in_map(material: Material, known: Dictionary) -> Color:
 	return known[material]
 
 
-## Ground of a Terrain3D, which is no mesh of the scene: its own heights, in
+## Ground of a Terrain3D, which is no mesh of the scene: its heights as drawn, in
 ## square tiles that each have the mean colour of what is painted on them.
 ## [mesh, colour] each, put in the map once that is set up.
 var _ground: Array = []
@@ -803,13 +857,27 @@ func _place_ground(terrain: Node, turn: int) -> bool:
 	var side: int = int(terrain.region_size)
 	var cells := maxi(roundi(GROUND_TILE / step), 1)
 	var across := ceili(float(side) / cells)
+	# The stored heights are not what is drawn: displacement pushes the ground by
+	# a few centimetres on the GPU, and light that thinks a dip is buried goes black.
+	var offsets: Dictionary = {}
+	var baked := func(region: Vector2i, image: Image) -> void: offsets[region] = image
+	terrain.displacement_baked.connect(baked)
+	var waiting := 0
+	for region: Vector2i in data.get_region_locations():
+		waiting += int(terrain.bake_displacement(region))
+	while offsets.size() < waiting:
+		if not await _frames(1, turn):
+			if is_instance_valid(terrain):
+				terrain.displacement_baked.disconnect(baked)
+			return false
+	terrain.displacement_baked.disconnect(baked)
 	var tiles: Array = []
 	for region: Vector2i in data.get_region_locations():
 		for i in across * across:
-			tiles.append([region * side + Vector2i(i % across, i / across) * cells, Vector2i(mini(cells, side - i % across * cells) + 1, mini(cells, side - i / across * cells) + 1)])
+			tiles.append([region * side + Vector2i(i % across, i / across) * cells, Vector2i(mini(cells, side - i % across * cells) + 1, mini(cells, side - i / across * cells) + 1), region * side, offsets.get(region)])
 	var made: Array = []
 	made.resize(tiles.size())
-	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _ground_tile(data, step, tiles[i][0], tiles[i][1]), tiles.size())
+	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _ground_tile(data, step, tiles[i]), tiles.size())
 	while not WorkerThreadPool.is_group_task_completed(work):
 		if not await _frames(1, turn):
 			WorkerThreadPool.wait_for_group_task_completion(work)
@@ -830,13 +898,20 @@ func _place_ground(terrain: Node, turn: int) -> bool:
 
 ## One tile, on a thread of its own: [points, index, [texture, texture over it,
 ## how much of that] at 16 places].
-static func _ground_tile(data: Object, step: float, corner: Vector2i, size: Vector2i) -> Array:
+static func _ground_tile(data: Object, step: float, tile: Array) -> Array:
+	var corner: Vector2i = tile[0]
+	var size: Vector2i = tile[1]
+	var in_region: Vector2i = corner - tile[2]
+	var offsets: Image = tile[3] # null where nothing is displaced
 	var points := PackedVector3Array()
 	points.resize(size.x * size.y)
 	for z in size.y:
 		for x in size.x:
 			var at := Vector3((corner.x + x) * step, 0.0, (corner.y + z) * step)
 			at.y = data.get_height(at)
+			if offsets:
+				var push := offsets.get_pixel(in_region.x + x, in_region.y + z)
+				at += Vector3(push.r, push.g, push.b)
 			points[z * size.x + x] = at
 	var index := PackedInt32Array()
 	for z in size.y - 1:

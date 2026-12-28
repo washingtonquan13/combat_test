@@ -1,0 +1,26 @@
+diff --git a/project/addons/terrain_3d/terrain.gdextension b/project/addons/terrain_3d/terrain.gdextension
+index 0ef82cb..31c943f 100644
+--- a/project/addons/terrain_3d/terrain.gdextension
++++ b/project/addons/terrain_3d/terrain.gdextension
+@@ -1,7 +1,7 @@
+ [configuration]
+ 
+ entry_symbol = "terrain_3d_init"
+-compatibility_minimum = 4.5
++compatibility_minimum = 4.4
+ 
+ [icons]
+ 
+diff --git a/src/terrain_3d_mesher.cpp b/src/terrain_3d_mesher.cpp
+index 9f88e7b..7547b50 100644
+--- a/src/terrain_3d_mesher.cpp
++++ b/src/terrain_3d_mesher.cpp
+@@ -397,7 +397,7 @@ void Terrain3DMesher::snap() {
+ 				t = t.scaled(lod_scale);
+ 				t.origin += pos;
+ 				RS->instance_set_transform(mesh_array[instance], t);
+-				RS->instance_teleport(mesh_array[instance]);
++				RS->instance_reset_physics_interpolation(mesh_array[instance]); // 4.4: no instance_teleport (4.5+)
+ 			}
+ 		}
+ 	}

@@ -21,7 +21,7 @@ Films in `out/`: `comparison.mp4` (AMD default, AMD corrected, Emberlight, refer
 2. The map is brought up to date: one of its four size levels a call, twice a frame when something moves, so the finest level is never late.
 3. The store: 16 x 8 x 16 points a metre apart, and a grid four times wider, each with the light arriving from 64 directions. It is worked out anew, never averaged. Every hit adds what the store held a frame earlier, so bounces go on without end. A store point only counts where it can really be seen from the hit.
 4. Four cascades, far to near. A ray looks in the picture first (light of the last frame, only if the same surface was there). Rays the picture cannot answer go on a list and are traced through the map together (`far`). Rays that find no good coarser probe on their own surface go on a second list and are followed to the end (`own`).
-5. Each pixel blends its probes; in the same pass earlier frames are blended in, only as far as this frame's probes agree, so changing light is not held back.
+5. Each pixel blends its four nearest probes, or the nine around it where none lies on its own surface (among leaves); in the same pass earlier frames are blended in, only as far as this frame's probes agree, so changing light is not held back.
 
 Which points of the store a spot on a surface can see is remembered for 8 to 15 frames, one answer for each 12 cm of surface. Store points no ray has asked for in 30 frames are renewed only now and then. The nearest probes are 8 pixels apart at 720 lines, 10 at 1080 (`probe_spacing`, 0 = automatic).
 
