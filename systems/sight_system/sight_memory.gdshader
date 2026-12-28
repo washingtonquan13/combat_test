@@ -3,7 +3,7 @@ shader_type canvas_item;
 // Two viewports take turns: each draws this from the other's last frame
 // (`previous`) and this frame's sight.
 //   r: lit, moving toward sight by `step_amount` a frame (the reveal fade)
-//   b: seen ever, 1 once a cell has been at least half lit; never goes back
+//   b: seen ever, the most of the cell that was ever in sight; never goes back
 //   g: seen as drawn, moving toward b by the same step
 // `fresh` starts from `seed` instead of `previous`: the first draw, when
 // the other viewport holds only its clear colour, and restoring a saved
@@ -28,7 +28,7 @@ void fragment() {
 		last = texture(previous, UV).rgb;
 	}
 	float now = sight_ready ? texture(sight, UV).r : 0.0;
-	float ever = max(last.b, step(0.5, now));
+	float ever = max(last.b, now);
 	float lit = last.r + clamp(now - last.r, -step_amount, step_amount);
 	float shown = last.g + clamp(ever - last.g, -step_amount, step_amount);
 	COLOR = vec4(lit, shown, ever, 1.0);

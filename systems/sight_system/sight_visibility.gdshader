@@ -26,6 +26,8 @@ float occupied(vec2 cell) {
 	return texelFetch(occluders, ivec2(cell), 0).r;
 }
 
+// Walks the grid cell by cell from one point to the other: 1 if no wall
+// cell lies between.
 float sees(vec2 from, vec2 to) {
 	vec2 delta = to - from;
 	float len = length(delta);
@@ -33,21 +35,47 @@ float sees(vec2 from, vec2 to) {
 		return 1.0;
 	}
 	vec2 dir = delta / len;
-	float t = 0.0;
+	vec2 at = floor(from);
+	vec2 goal = floor(to);
+	vec2 way = sign(dir);
+	vec2 per_cell = 1.0 / max(abs(dir), vec2(1e-6));
+	vec2 next = vec2(way.x > 0.0 ? at.x + 1.0 - from.x : from.x - at.x,
+			way.y > 0.0 ? at.y + 1.0 - from.y : from.y - at.y) * per_cell;
 	// Out of the wall this texel stands in, if any. Only a wall's
 	// thickness: deeper solid (a prop against a wall) stays dark.
-	while (t < len && occupied(from + dir * t) > 0.5) {
-		t += 0.5;
-		if (t > MAX_WALL_CELLS) {
-			return 0.0;
+	bool inside = true;
+	float t = 0.0;
+	while (t < len && at != goal) {
+		if (occupied(at) > 0.5) {
+			if (!inside || t > MAX_WALL_CELLS) {
+				return 0.0;
+			}
+		} else {
+			inside = false;
 		}
-	}
-	for (; t < len; t += 0.5) {
-		if (occupied(from + dir * t) > 0.5) {
-			return 0.0;
+		if (next.x < next.y) {
+			t = next.x;
+			next.x += per_cell.x;
+			at.x += way.x;
+		} else {
+			t = next.y;
+			next.y += per_cell.y;
+			at.y += way.y;
 		}
 	}
 	return 1.0;
+}
+
+// How much of a cell is in sight, not just whether its middle is, so the
+// edge of what is seen runs straight across the cells instead of in steps:
+// eight points spread over the cell, no two in one row or column.
+float seen_share(vec2 cell, vec2 to) {
+	vec2 corner = floor(cell);
+	float sum = 0.0;
+	for (int i = 0; i < 8; i++) {
+		sum += sees(corner + (vec2(float(i), float((i * 3 + 1) % 8)) + 0.5) / 8.0, to);
+	}
+	return sum / 8.0;
 }
 
 void fragment() {
@@ -62,7 +90,7 @@ void fragment() {
 		if (falloff <= lit) {
 			continue;
 		}
-		lit = max(lit, falloff * sees(cell, members[i]));
+		lit = max(lit, falloff * seen_share(cell, members[i]));
 	}
 	COLOR = vec4(lit, lit, lit, 1.0);
 }
