@@ -25,8 +25,8 @@ extends Node
 ##
 ## The game rules that survived from the WAV-stem system, unchanged:
 ## combat music only for a fight in the world on SCREEN, the fight's music
-## comes back after a negotiation, and the title screen has its own piece
-## (see main_menu.gd).
+## comes back after a negotiation. The title screen is silent: it had a piece
+## of its own until 2026-12-28 (the score level-up-groovy).
 ##
 ## What is held in memory ahead of time is decided here too. Preloading
 ## stops at compiled scores (no samples): a whole ensemble held in the
@@ -46,7 +46,6 @@ signal requested(music: String)
 const EXPLORATION: StringName = &"exploration"
 const COMBAT: StringName = &"combat"
 const NEGOTIATION: StringName = &"negotiation"
-const MAIN_MENU: String = "main_menu"
 
 ## Seconds between a transition landing and the next likely music starting
 ## to load. An ensemble load is every layer parsing at once, and landing is
@@ -154,9 +153,6 @@ func _ready() -> void:
 	# The game's target for resident sample audio, so the director's meter
 	# warns when a load goes past it (its own default is 768 MB).
 	Music.memory_budget = 256 << 20
-	# The title's music is not preloaded here: its ensemble is hundreds of MB
-	# held from boot, alongside everything else the game is loading, for a
-	# screen that asks for it seconds later anyway. It loads when asked.
 
 
 ## On the physics tick, like DetectionManager's sweep: unit positions are
@@ -407,9 +403,9 @@ static func music_area(area_id: StringName, moment: StringName) -> String:
 	return "%s.%s" % [area_id, moment]
 
 
-## The title screen calls this when it shows. The music itself comes from
-## _reconcile(), which knows to wait out a load.
-func play_main_menu() -> void:
+## The title screen calls this when it shows, so a game left for it stops
+## playing. _reconcile() knows to wait out a load.
+func title_shown() -> void:
 	_reconcile()
 
 
@@ -491,10 +487,10 @@ func _reconcile(urgent: bool = false) -> void:
 	_carried = ""
 	var area: AreaDefinition = WorldManager.current_area()
 	if area == null:
-		# No world: the front end. The title has music of its own;
-		# character creation keeps whatever was playing.
+		# No world: the front end, which has no music.
 		if GameMode.current_mode() == GameMode.Mode.MAIN_MENU:
-			_go(MAIN_MENU)
+			if Music.area != "":
+				Music.silence()
 		return
 	var scored := _scene_music()
 	if scored != "":

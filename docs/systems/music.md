@@ -10,7 +10,7 @@
 **Autoloads owned:** MusicManager (project.godot:37). Music, the sfizz director, is at project.godot:36 and is owned by the addon.
 
 ## Purpose
-- **MusicManager** decides *what* music is wanted. It works from live game state: no world means the title; otherwise the focused area's id plus a moment (exploration, combat or negotiation). It turns that into `Music.go_to()` calls (music_manager.gd header :1-39, `_reconcile` :310-328, `wanted_moment` :360-366). It also chooses what to preload.
+- **MusicManager** decides *what* music is wanted. It works from live game state: no world means the title, which is silent; otherwise the focused area's id plus a moment (exploration, combat or negotiation). It turns that into `Music.go_to()` calls (music_manager.gd header :1-39, `_reconcile` :310-328, `wanted_moment` :360-366). It also chooses what to preload.
 - **The director** owns all of the following, along with every timing decision (music_manager.gd:5-10):
   - fades
   - bar-aligned transitions
@@ -58,7 +58,7 @@ Nothing about music is saved. On load it is re-derived from state (music_manager
 
 ## Public surface
 - **Calls in**
-  - `play_main_menu()` (music_manager.gd:155), called from main_menu.gd:58.
+  - `title_shown()`, called from main_menu.gd:58.
   - `music_area()` (149), called from AreaValidator and tests.
   - `a_hostile_is_in_range()` (129), called from tests/detection/test_combat_music_range.gd.
   - `SfxCue.play(context, pos)` (sfx_cue.gd:19), called from unit_sfx.gd:196, cinematic_stage.gd:635 and surface_manager.gd:81.
@@ -96,8 +96,8 @@ Nothing about music is saved. On load it is re-derived from state (music_manager
 - **The main_root.gd header says the area's music starts from MusicManager's `world_loaded` handler** (main_root.gd:17-20). That is STALE. MusicManager listens to `world_focused` (music_manager.gd:113).
 
 ## Lifecycle
-- **Boot.** `_ready` wires the signals and sets the director's hold and budget (music_manager.gd:75-93). The title music is not preloaded (91-93).
-- **Title.** MainMenu → play_main_menu → `_reconcile`. With no area and Mode MAIN_MENU, the target is `"main_menu"` (music_manager.gd:200-206). Character creation keeps whatever is playing (202-203).
+- **Boot.** `_ready` wires the signals and sets the director's hold and budget (music_manager.gd:75-93).
+- **Title.** MainMenu → `title_shown` → `_reconcile`. With no area and Mode MAIN_MENU, whatever plays fades out: the title and character creation have no music (since 2026-12-28; the old title piece is still in `scores/`, `level-up-groovy`).
 - **New game and travel.** world_focused → `_reconcile` → `<area>.exploration`, with a combat preload after 3 s.
 - **Load.** load_started suppresses every intermediate world's focus (music_manager.gd:159-166). load_finished reconciles once for the final state (168-171).
 - **Combat.** Combat starts and ends with a reconcile. The combat ensemble may already be held from proximity (104-123).

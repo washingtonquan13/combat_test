@@ -37,10 +37,8 @@ func _ready() -> void:
 	# save made mid-session (Esc menu -> Save, then Esc menu -> Main Menu)
 	# needs CONTINUE to pick it up without a restart. Same on-show refresh
 	# idiom esc_menu.gd's own _on_visibility_changed already uses for its
-	# debug exit button. The title track moved here too, for the same
-	# reason: _ready() only ever fires once at boot, so returning to this
-	# screen via Esc -> MAIN MENU never replayed it — the exploration
-	# theme just kept playing underneath a silent title screen.
+	# debug exit button. Stopping the music is here for the same reason:
+	# _ready() only ever fires once at boot, not on Esc -> MAIN MENU.
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 	%SettingsButton.pressed.connect(settings_panel.open)
@@ -56,9 +54,7 @@ func _ready() -> void:
 func _on_visibility_changed() -> void:
 	if visible:
 		_continue_button.visible = SaveManager.most_recent() != ""
-		# The director does nothing when this piece is already playing, so
-		# a stray visibility_changed toggle does not restart it.
-		MusicManager.play_main_menu()
+		MusicManager.title_shown()
 
 
 ## NOT a pure screen change any more, and that is the point. This used to

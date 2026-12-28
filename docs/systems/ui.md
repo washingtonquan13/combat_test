@@ -52,7 +52,7 @@ Writes that go from a screen straight into a system:
 - HotbarSlot arms and disarms through AbilityManager (ui/hotbar/dock_slot.gd:107-110, 169).
 - StashPanel reparents both the party inventory and the stash inventory into itself (stash_panel.gd:74-89) and closes the stash on hide (69-71).
 - SaveLoadPanel saves (128), loads behind_black (135-136) and deletes (160).
-- MainMenu: new_game (86), continue (101-104), MusicManager.play_main_menu (58).
+- MainMenu: new_game (86), continue (101-104), MusicManager.title_shown.
 - EscMenu: debug exit with travel_area(&"overworld") (esc_menu.gd:331); main menu via behind_black, unload and UIStack.push (349-359).
 - UnitPortrait click: WorldManager.reveal then SelectionManager.select (unit_portrait.gd:139-164).
 
