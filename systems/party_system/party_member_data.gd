@@ -43,6 +43,8 @@ extends Resource
 ## The body this one was given in character creation, over their
 ## definition's (Character.look). Null wears the definition's.
 @export var look: CharacterPreset = null
+## Beard or stubble, chosen with it; null is shaven.
+@export var facial_hair: BeardStyle = null
 @export var faction: StringName = &"player"
 ## Team colors — authored per-instance on Unit (test_arena.tscn's 4
 ## starting members each set their own), not derivable from definition

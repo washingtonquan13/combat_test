@@ -28,7 +28,8 @@ var _snapshot: Dictionary = {}
 
 
 ## Not the look player_character.tres names.
-const CHOSEN_LOOK := "res://data/characters/vitruvian_w5.tres"
+const CHOSEN_LOOK := "res://data/characters/vitruvian_m2.tres"
+const CHOSEN_BEARD := "res://data/characters/beards/beard_wavy.tres"
 
 func run() -> void:
 	if not _install_synthetic_host():
@@ -142,6 +143,7 @@ func _a_created_character_has_a_body() -> void:
 	record.faction = Unit.PLAYER_FACTION
 	record.definition = load("res://data/units/companions/player_character.tres")
 	record.look = load(CHOSEN_LOOK)
+	record.facial_hair = load(CHOSEN_BEARD)
 	PartyManager.pending_leader = record
 
 	WorldManager.load_area(HOME)
@@ -160,7 +162,9 @@ func _a_created_character_has_a_body() -> void:
 		made.get_node("CharacterModel").scene_file_path == record.look.body_scene,
 		made.get_node("CharacterModel").scene_file_path)
 	var written: PartyMemberData = PartyManager._load_one(PartyManager._save_one(made.character.to_record()))
-	check("and a save keeps the choice", written.look == record.look, str(written.look))
+	check("and a save keeps the choice", written.look == record.look and written.facial_hair == record.facial_hair,
+		"%s, %s" % [written.look, written.facial_hair])
+	check("and the beard is on the face", made.find_child("Beard", true, false) != null)
 	check("and an animation library, like everyone else",
 		made.get_node_or_null("CharacterModel") != null
 			and not (made.get_node("CharacterModel") as CharacterModel)

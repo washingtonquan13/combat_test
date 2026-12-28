@@ -130,6 +130,8 @@ const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin
 @onready var _stage: CreationStage = %Stage
 @onready var _looks: TabContainer = %Looks
 @onready var _face_grid: GridContainer = %FaceGrid
+@onready var _beard_grid: GridContainer = %BeardGrid
+@onready var _shaven_button: Button = %Shaven
 @onready var _body_buttons: Array[Button] = [%BodyMale, %BodyFemale]
 @onready var _pages: Dictionary[Page, Control] = {
 	Page.ABILITIES: %AbilitiesPage, Page.APPEARANCE: %AppearancePage, Page.NAMING: %NamingPage}
@@ -142,6 +144,7 @@ enum Page { ABILITIES, APPEARANCE, NAMING }
 ## Tab indices, as the .tscn orders them.
 const TAB_ATTRIBUTES: int = 0
 const TAB_ABILITIES: int = 2
+const LOOK_TAB_FACIAL_HAIR: int = 1
 
 ## How far a page comes in from its side, and how long it takes: BG3's 0.6 s.
 const PAGE_SLIDE: float = 700.0
@@ -155,9 +158,14 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 ## one starts as.
 @export var male_looks: Array[CharacterPreset] = []
 @export var female_looks: Array[CharacterPreset] = []
+## Beards and stubble, for the men. The colour is the wearer's own.
+@export var facial_hairs: Array[BeardStyle] = []
 
 var _page: Page = Page.ABILITIES
 var _look: CharacterPreset = null
+## Null is shaven. Kept when a woman is looked at in between.
+var _facial_hair: BeardStyle = null
+var _beard_buttons: Dictionary[BeardStyle, Button] = {}
 var _face_buttons: Dictionary[CharacterPreset, Button] = {}
 var _tab_columns: Dictionary[TabContainer, VBoxContainer] = {}
 var _sliding: Tween = null
@@ -219,6 +227,7 @@ func _ready() -> void:
 
 	_build_portrait_grid()
 	_build_faces()
+	_build_beards()
 	_build_tab_column(_tabs, %TabColumn)
 	_build_tab_column(_looks, %LookColumn)
 	_appearance_button.pressed.connect(go_to.bind(Page.APPEARANCE))
@@ -288,6 +297,7 @@ func _reset_create() -> void:
 	for skill in SkillDatabase.get_all():
 		_skill_values[skill.skill_name] = SKILL_TABLE.default_value
 
+	_facial_hair = null
 	_choose_look(male_looks[0] if not male_looks.is_empty() else null)
 	_tabs.current_tab = TAB_ATTRIBUTES
 	_looks.current_tab = 0
@@ -305,6 +315,7 @@ func _reset_level_up() -> void:
 	_preview_texture.texture = unit.portrait_texture
 	if visible:
 		_stage.show_person(unit.worn_look())
+		_stage.show_beard(unit.facial_hair)
 
 	for id in _attribute_ids:
 		var value: int = unit.stats().get_base(StringName(id))
@@ -721,6 +732,31 @@ func _build_faces() -> void:
 	_body_buttons[1].pressed.connect(_choose_body.bind(female_looks))
 
 
+func _build_beards() -> void:
+	_shaven_button.pressed.connect(_choose_facial_hair.bind(null))
+	for style in facial_hairs:
+		if not style.is_available():
+			continue
+		var button := _picture_button(load(style.picture) if ResourceLoader.exists(style.picture) else null, FACE_SCALE)
+		button.tooltip_text = style.display_name
+		button.pressed.connect(_choose_facial_hair.bind(style))
+		_beard_grid.add_child(button)
+		_beard_buttons[style] = button
+
+
+func _choose_facial_hair(style: BeardStyle) -> void:
+	_facial_hair = style
+	_shaven_button.set_pressed_no_signal(style == null)
+	for other in _beard_buttons:
+		_beard_buttons[other].set_pressed_no_signal(other == style)
+	if visible:
+		_stage.show_beard(_worn_facial_hair())
+
+
+func _worn_facial_hair() -> BeardStyle:
+	return null if _look in female_looks else _facial_hair
+
+
 func _choose_body(looks: Array[CharacterPreset]) -> void:
 	if looks.is_empty() or _look in looks:
 		_choose_look(_look)
@@ -741,6 +777,8 @@ func _choose_look(look: CharacterPreset) -> void:
 	_refresh_portrait()
 	if visible:
 		_stage.show_person(look)
+	_show_tab(_looks, LOOK_TAB_FACIAL_HAIR, not female and not _beard_buttons.is_empty())
+	_choose_facial_hair(_facial_hair)
 
 
 ## The buttons down the side of a TabContainer, one for each of its tabs.
@@ -868,6 +906,7 @@ func _on_confirm_pressed() -> void:
 	record.is_leader = true
 	record.display_name = _name_edit.text.strip_edges()
 	record.look = _look
+	record.facial_hair = _worn_facial_hair()
 	record.portrait_texture = _portrait()
 	record.faction = Unit.PLAYER_FACTION
 	# A new character starts whole: every pool at the maximum this build

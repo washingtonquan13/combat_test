@@ -39,7 +39,7 @@ Mapped 2026-10-29 at commit 28ba573; reviewed 2026-11-15 at 14cb4ad9. Issue coun
 | | Shop (merchants, trade screen) | [shop.md](shop.md) | 3 (11-30) | — |
 | | Crime (ownership, theft, witnesses) | [crime.md](crime.md) | 1 (12-10) | — |
 | | Factions, flags, quests | [factions_flags_quests.md](factions_flags_quests.md) | 9 | 4 |
-| | Character creation | [character_creation.md](character_creation.md) | 7 | 7 |
+| | Character creation | [character_creation.md](character_creation.md) | 8 | 7 |
 | **Narrative** | Dialogue & negotiation | [dialogue.md](dialogue.md) | 11 | 14 |
 | | Cinematics | [cinematics.md](cinematics.md) | 7 | 16 |
 | **Input & presentation** | Interaction (menu, click routing) | [interaction.md](interaction.md) | 3 | 9 |

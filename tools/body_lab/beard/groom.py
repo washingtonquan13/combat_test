@@ -1,5 +1,5 @@
 """Grows a beard, hair by hair, inside the shape read.py took from a model.
-  python -I groom.py STYLE.npz TAKE_DIR GROOMS.json TYPE OUT_DIR [key=value ...]
+  python -I groom.py STYLE.npz TAKE_DIR GROOMS.json TYPE OUT_DIR [key=value ...]     only_stubble=1: a few days' stubble by itself, no hairs
 Everything follows one map of density: the painted stubble under the beard, the hairs, and how long and thick they are near its borders.
 stubble.png: r cover, g one number per hair, b how closed the beard over the skin is (skin.gdshader).
 groom.bin + groom.json: one ribbon a hair, in the order they may be left out from afar. Each corner is kept as a place in the face picture and
@@ -8,6 +8,7 @@ import sys, os, json, numpy as np, cv2
 from scipy.spatial import cKDTree
 STYLE, TAKE, GROOMS, TYPE, OUT = sys.argv[1:6]; os.makedirs(OUT, exist_ok=True)
 J = json.load(open(GROOMS, encoding='utf8')); K = {**J['any'], **J[TYPE]}; K.update({a.split('=')[0]: json.loads(a.split('=')[1]) for a in sys.argv[6:]})
+if K.get('only_stubble'): K.update(J['stubble'])
 WINDOW = (.14, .28, .72, .68); rng = np.random.default_rng(int(K['seed'])); U = rng.uniform
 nz = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
 ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -81,7 +82,7 @@ def roots(want, most):
 
 # ---- stubble, painted: every hair a short stroke
 def paint():
-    PW, PH = 4096, 3840; uv = roots(FAINT * K['stubble_mm2'], 70000); m = len(uv); r = at(uv); L = U(.5, 1.6, m) * K['stubble_long'] * (.6 + .4 * r[:, 20]); q = [uv]; ang = rng.normal(0, K['stubble_spread'], m); curl = rng.choice([-1, 1], m) * U(*K['stubble_curl'], m)
+    PW, PH = 4096, 3840; uv = roots(FAINT * K['stubble_mm2'], int(K['stubble_most'])); m = len(uv); r = at(uv); L = U(.5, 1.6, m) * K['stubble_long'] * (.6 + .4 * r[:, 20]); q = [uv]; ang = rng.normal(0, K['stubble_spread'], m); curl = rng.choice([-1, 1], m) * U(*K['stubble_curl'], m)
     for k in range(6): r = at(q[-1]); f = r[:, 6:9]; b = ang + curl * k / 6; q.append(q[-1] + step(r, (f * np.cos(b)[:, None] + np.cross(r[:, 3:6], f) * np.sin(b)[:, None]) * (L / 6)[:, None]))
     px = np.stack(q, 1); px = np.stack([(px[..., 0] - WINDOW[0]) / WINDOW[2] * PW, (px[..., 1] - WINDOW[1]) / WINDOW[3] * PH], -1) * 2; q_ = np.round(px * 16).astype(np.int32); dmm = 2 * PW / (W * mm)
     cover = np.zeros((PH * 2, PW * 2), 'u1'); num = np.zeros_like(cover); dark = (U(.6, 1, m) * np.interp(map_(FAINT[..., None], uv)[:, 0], [0, .5], [.55, 1]) * 255).astype(int); ids = rng.integers(20, 236, m); th = np.maximum(1, np.round(U(*K['thick'], m) * dmm)).astype(int)
@@ -126,4 +127,5 @@ def grow():
     json.dump(dict(points=m * R * 2, hairs=m, rows=R, triangles=len(I)), open(OUT + '/groom.json', 'w')); print(TYPE, 'hairs', m, 'triangles', len(I), 'long mm', np.percentile(L, [10, 50, 90]).round(1), 'high mm at the jaw', np.percentile(h[(y > .62) & (d > .5)].max(1), [50, 90]).round(1), 'area cm2', round(float((AREA * (D > .3)).sum() / 100)))
 
 
-paint(); grow()
+paint()
+if not K.get('only_stubble'): grow()

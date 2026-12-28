@@ -69,6 +69,8 @@ var portrait_texture: Texture2D
 ## The body chosen for this one in character creation. Null for everyone
 ## else: they wear their definition's (worn_look).
 var look: CharacterPreset = null
+## The beard or stubble chosen with it; null is shaven.
+var facial_hair: BeardStyle = null
 
 ## What this character can do — see the Unit exports of the same names,
 ## which forward here, for how each is written (assign, never in place).
@@ -301,6 +303,7 @@ func to_record() -> PartyMemberData:
 	data.display_name = display_name
 	data.portrait_texture = portrait_texture
 	data.look = look
+	data.facial_hair = facial_hair
 	data.faction = faction
 	data.stats = stats().to_dict()
 	data.advantages = advantages().to_dict()
@@ -339,6 +342,7 @@ func apply_record(record: PartyMemberData) -> void:
 	display_name = record.display_name
 	portrait_texture = record.portrait_texture
 	look = record.look
+	facial_hair = record.facial_hair
 	faction = record.faction
 	alignment = record.alignment
 	tendency = record.tendency

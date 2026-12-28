@@ -734,6 +734,7 @@ func _save_one(record: PartyMemberData) -> Dictionary:
 		"portrait_path": record.portrait_texture.resource_path if record.portrait_texture else "",
 		# By path as well: a preset is a file of its own (data/characters/).
 		"look_path": record.look.resource_path if record.look else "",
+		"facial_hair_path": record.facial_hair.resource_path if record.facial_hair else "",
 		"faction": record.faction,
 		"selected_color": record.selected_color,
 		"hover_color": record.hover_color,
@@ -813,6 +814,9 @@ func _load_one(entry: Dictionary) -> PartyMemberData:
 	var look_path: String = entry.get("look_path", "")
 	if look_path != "" and ResourceLoader.exists(look_path):
 		record.look = load(look_path) as CharacterPreset
+	var beard_path: String = entry.get("facial_hair_path", "")
+	if beard_path != "" and ResourceLoader.exists(beard_path):
+		record.facial_hair = load(beard_path) as BeardStyle
 
 	record.faction = entry.get("faction", &"player")
 	record.selected_color = entry.get("selected_color", record.selected_color)

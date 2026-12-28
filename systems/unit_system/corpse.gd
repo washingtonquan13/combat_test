@@ -152,6 +152,7 @@ var _definition: String = ""
 var _look_seed: String = ""
 ## The look it wore (Character.worn_look): chosen for it, or its definition's.
 var _look: String = ""
+var _facial_hair: String = ""
 var _wearing: Array = []
 ## A record restore() handed over, built into a body once in the tree.
 var _pending: Dictionary = {}
@@ -428,6 +429,7 @@ func _remember_source(unit: Unit) -> void:
 	_look_seed = unit.look_seed()
 	var worn: CharacterPreset = unit.character.worn_look()
 	_look = worn.resource_path if worn else ""
+	_facial_hair = unit.character.facial_hair.resource_path if unit.character.facial_hair else ""
 	body_weight_lb = unit.body_weight_lb()
 	size_modifier = floori(unit.get_stat(StatIds.SM))
 	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
@@ -487,6 +489,7 @@ static func make_visual(entry: Dictionary) -> Node3D:
 	maker._definition = String(entry.get("definition", ""))
 	maker._look_seed = String(entry.get("look_seed", ""))
 	maker._look = String(entry.get("look", ""))
+	maker._facial_hair = String(entry.get("facial_hair", ""))
 	maker._wearing = (entry.get("wearing", []) as Array).duplicate()
 	var body: CharacterModel = maker._make_body()
 	if body == null:
@@ -529,6 +532,7 @@ func _record(world: Node) -> Dictionary:
 		"definition": _definition,
 		"look_seed": _look_seed,
 		"look": _look,
+		"facial_hair": _facial_hair,
 		"wearing": _wearing.duplicate(),
 		"weight": body_weight_lb,
 		"sm": size_modifier,
@@ -576,6 +580,7 @@ func _rebuild(entry: Dictionary) -> void:
 	_definition = String(entry.get("definition", ""))
 	_look_seed = String(entry.get("look_seed", ""))
 	_look = String(entry.get("look", ""))
+	_facial_hair = String(entry.get("facial_hair", ""))
 	_wearing = (entry.get("wearing", []) as Array).duplicate()
 	body_weight_lb = float(entry.get("weight", 0.0))
 	size_modifier = int(entry.get("sm", 0))
@@ -615,7 +620,10 @@ func _make_body() -> CharacterModel:
 	var look: CharacterPreset = definition.look if definition else null
 	if _look != "" and ResourceLoader.exists(_look):
 		look = load(_look) as CharacterPreset
-	var body: CharacterModel = look.make_body(_look_seed) if look else null
+	var beard: BeardStyle = null
+	if _facial_hair != "" and ResourceLoader.exists(_facial_hair):
+		beard = load(_facial_hair) as BeardStyle
+	var body: CharacterModel = look.make_body(_look_seed, beard) if look else null
 	if body == null and definition and definition.model_scene:
 		var made: Node = definition.model_scene.instantiate()
 		body = made as CharacterModel

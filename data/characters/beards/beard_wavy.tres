@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BeardStyle" format=3]
+
+[ext_resource type="Script" path="res://systems/unit_system/beard_style.gd" id="1_beard"]
+
+[resource]
+script = ExtResource("1_beard")
+display_name = "Short beard, wavy"
+hairs = "res://assets/characters/beards/hairs_wavy.res"
+stubble = "res://assets/characters/beards/roots_wavy.res"
+bed = 0.8
+picture = "res://assets/characters/beards/picture_beard_wavy.res"

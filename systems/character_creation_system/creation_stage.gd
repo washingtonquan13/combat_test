@@ -42,6 +42,12 @@ var _wanted_aside: float = 0.0
 
 var _shown: CharacterPreset = null
 var _coming: CharacterPreset = null
+var _body: CharacterModel = null
+## The beard on the one standing there, and the one asked for.
+var _beard: BeardStyle = null
+var _wanted_beard: BeardStyle = null
+## Loaded files of beards seen during a visit.
+var _seen_hair: Dictionary[String, Resource] = {}
 var _seen: Dictionary[String, PackedScene] = {}
 var _head: Vector3 = Vector3(0.0, 1.6, 0.0)
 
@@ -55,6 +61,14 @@ func show_person(preset: CharacterPreset) -> void:
 		ResourceLoader.load_threaded_request(preset.body_scene, "", true)
 
 
+## The beard or stubble whoever stands there wears; null is none.
+func show_beard(style: BeardStyle) -> void:
+	_wanted_beard = style
+	for file in _files_of(style):
+		if not _seen_hair.has(file):
+			ResourceLoader.load_threaded_request(file)
+
+
 ## Moves to the face (`close`) or the whole figure, with the person `aside`
 ## of the middle (a share of the picture's height, right is positive).
 func frame(close: bool, aside: float) -> void:
@@ -66,7 +80,11 @@ func frame(close: bool, aside: float) -> void:
 func clear() -> void:
 	_coming = null
 	_shown = null
+	_body = null
+	_beard = null
+	_wanted_beard = null
 	_seen.clear()
+	_seen_hair.clear()
 	for child in _mount.get_children():
 		child.queue_free()
 	_mount.rotation.y = 0.0
@@ -79,11 +97,32 @@ func _process(delta: float) -> void:
 		return
 	if _coming:
 		_take_up_the_next()
+	if _body and _beard != _wanted_beard:
+		_grow_the_next()
 	# Most of the way in move_seconds, slowing down, whatever the frame rate.
 	var step: float = 1.0 - exp(-delta * 4.0 / move_seconds)
 	_close = lerpf(_close, _wanted_close, step)
 	_aside = lerpf(_aside, _wanted_aside, step)
 	_place_camera()
+
+
+func _files_of(style: BeardStyle) -> Array:
+	if style == null or not style.is_available():
+		return []
+	return [style.stubble, style.hairs].filter(func(file: String) -> bool: return file != "")
+
+
+## A beard is tens of megabytes too, and comes the same way.
+func _grow_the_next() -> void:
+	for file: String in _files_of(_wanted_beard):
+		if _seen_hair.has(file):
+			continue
+		if ResourceLoader.load_threaded_get_status(file) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		_seen_hair[file] = ResourceLoader.load_threaded_get(file)
+	_beard = _wanted_beard
+	CharacterPreset.give_beard(_body, _beard)
+	Unit.wear_render_layer(_body)
 
 
 func _take_up_the_next() -> void:
@@ -105,6 +144,8 @@ func _take_up_the_next() -> void:
 	var body: CharacterModel = _coming.make_body()
 	_shown = _coming
 	_coming = null
+	_body = body
+	_beard = null
 	if body == null:
 		return
 	for old in _mount.get_children():

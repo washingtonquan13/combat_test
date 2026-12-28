@@ -11,6 +11,14 @@
 [ext_resource type="Resource" path="res://data/characters/vitruvian_w4.tres" id="14_w4"]
 [ext_resource type="Resource" path="res://data/characters/vitruvian_w5.tres" id="15_w5"]
 
+[ext_resource type="Resource" path="res://data/characters/beards/stubble_coily.tres" id="b_stubble_coily"]
+[ext_resource type="Resource" path="res://data/characters/beards/stubble_wavy.tres" id="b_stubble_wavy"]
+[ext_resource type="Resource" path="res://data/characters/beards/stubble_straight.tres" id="b_stubble_straight"]
+[ext_resource type="Resource" path="res://data/characters/beards/beard_coily.tres" id="b_beard_coily"]
+[ext_resource type="Resource" path="res://data/characters/beards/beard_wavy.tres" id="b_beard_wavy"]
+[ext_resource type="Resource" path="res://data/characters/beards/beard_straight.tres" id="b_beard_straight"]
+[ext_resource type="Script" path="res://systems/unit_system/beard_style.gd" id="5_beard"]
+
 [sub_resource type="StyleBoxFlat" id="Pane"]
 content_margin_left = 20.0
 content_margin_top = 18.0
@@ -43,6 +51,7 @@ theme = ExtResource("3_theme")
 script = ExtResource("1_charcreate")
 male_looks = Array[ExtResource("4_preset")]([ExtResource("10_m1"), ExtResource("11_m2"), ExtResource("12_m3")])
 female_looks = Array[ExtResource("4_preset")]([ExtResource("13_w6"), ExtResource("14_w4"), ExtResource("15_w5")])
+facial_hairs = Array[ExtResource("5_beard")]([ExtResource("b_stubble_coily"), ExtResource("b_stubble_wavy"), ExtResource("b_stubble_straight"), ExtResource("b_beard_coily"), ExtResource("b_beard_wavy"), ExtResource("b_beard_straight")])
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -299,10 +308,36 @@ columns = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 
-[node name="Portrait" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
+[node name="Facial Hair" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
 visible = false
 theme_override_constants/separation = 12
 metadata/_tab_index = 1
+
+[node name="BeardLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/Facial Hair"]
+theme_type_variation = &"AccentLabel"
+text = "FACIAL HAIR"
+
+[node name="Shaven" type="Button" parent="AppearancePage/Panel/Box/Looks/Facial Hair"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "None"
+
+[node name="BeardScroll" type="ScrollContainer" parent="AppearancePage/Panel/Box/Looks/Facial Hair"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BeardGrid" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/Facial Hair/BeardScroll"]
+unique_name_in_owner = true
+columns = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+
+[node name="Portrait" type="VBoxContainer" parent="AppearancePage/Panel/Box/Looks"]
+visible = false
+theme_override_constants/separation = 12
+metadata/_tab_index = 2
 
 [node name="PortraitLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/Portrait"]
 theme_type_variation = &"AccentLabel"

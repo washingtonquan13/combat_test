@@ -89,7 +89,7 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 
 ### Beards
 
-Owner: `tools/body_lab/beard/`. A lab tool for now: no person in the game wears one yet.
+Owner: `tools/body_lab/beard/`. `bake_beards.tscn` puts its results into the game (docs/systems/unit.md, Beards and stubble): run it in a window, not headless. Stubble worn by itself is its own picture (`groom.py ... only_stubble=1`), since the one under a beard is too faint alone.
 
 A generated model of a bearded face is only the guide, because its own hairs are 0.4 to 0.7 mm wide and a real one is about 0.1 mm. `take.py` and `read.py` turn it into maps (where, how high, which way), `field.py` turns a head into pictures, `groom.py` grows single hairs from the maps and paints the stubble under them from the same map of density, and `groom.gdshader` draws them. A hair is kept as a place in the face picture and a height over the skin, so any beard fits any head that shares those coordinates and moves with its face shapes.
 

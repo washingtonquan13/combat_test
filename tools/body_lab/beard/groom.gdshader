@@ -70,16 +70,21 @@ void vertex() {
 	v_colour = clamp(c * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)) * mix(0.8, 1.15, CUSTOM1.z), 0.002, 0.95);
 }
 
+// With MSAA a pixel's middle may lie outside a ribbon this thin, and what is handed over is then guessed beyond its ends: a colour under nought,
+// divided by its own brightness, came out as a blinding spot.
+vec3 colour_of(vec3 c) { return clamp(c, 0.002, 0.95); }
+float depth_of(float d) { return max(d, 0.0); }
+
 void fragment() {
 	vec3 t = normalize(v_way);
 	vec3 n = normalize(v_out - t * dot(v_out, t) * 0.7);
 	NORMAL = normalize(n + cross(t, n) * v_across * 0.35);
-	ALBEDO = min(v_colour * room, vec3(0.9));
+	ALBEDO = min(colour_of(v_colour) * room, vec3(0.9));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	AO = mix(floor_light, 1.0, exp(-v_deep * dense * 0.45));
+	AO = mix(floor_light, 1.0, exp(-depth_of(v_deep) * dense * 0.45));
 	AO_LIGHT_AFFECT = 0.0;
-	LIGHT_VERTEX = VERTEX + v_out * (shadow_out + v_deep * 0.001);
+	LIGHT_VERTEX = VERTEX + v_out * (shadow_out + depth_of(v_deep) * 0.001);
 }
 
 float bell(float x, float w) {
@@ -91,7 +96,7 @@ void light() {
 	vec3 t = normalize(v_way);
 	vec3 out_ = normalize(v_out);
 	float up = dot(out_, LIGHT);
-	float passed = v_deep / max(up, 0.3); // mm of beard between here and the lamp
+	float passed = depth_of(v_deep) / max(up, 0.3); // mm of beard between here and the lamp
 	float shadow = mix(floor_light * 0.6, 1.0, exp(-passed * dense)) * smoothstep(-0.45, 0.25, up);
 	float tl = dot(t, LIGHT);
 	float tv = dot(t, VIEW);
@@ -104,7 +109,7 @@ void light() {
 	float rough = roughness * exp(v_differs * 0.25);
 	float b = rough * rough + 0.08 * v_far;
 	float across = tl + tv;
-	vec3 c = v_colour;
+	vec3 c = colour_of(v_colour);
 	float f = 0.0466 + 0.9534 * pow(1.0 - sqrt(clamp(0.5 + 0.5 * dot(VIEW, LIGHT), 0.0, 1.0)), 5.0);
 	vec3 lobes = vec3((bell(across + 2.0 * a, b * 0.5 + 0.04) * 0.11 + bell(across + 0.07, b * 0.5 + 0.2) * 0.045 * exp(v_differs * 3.0 * (1.0 - v_far))) * cos_half * f * shine);
 	float thin = 1.0 / (1.19 / half_theta + 0.36 * half_theta);

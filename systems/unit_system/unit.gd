@@ -686,7 +686,7 @@ func _enter_tree() -> void:
 		return
 	_model_adopted = true
 	var look: CharacterPreset = _character().worn_look()
-	var worn: CharacterModel = look.make_body(look_seed()) if look else null
+	var worn: CharacterModel = look.make_body(look_seed(), _character().facial_hair) if look else null
 	if worn:
 		_wear_model(worn)
 		if not look.any_of.is_empty():

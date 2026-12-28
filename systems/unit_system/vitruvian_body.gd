@@ -15,6 +15,9 @@ extends SkeletonModifier3D
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const SoftBody := preload("res://systems/unit_system/soft_body.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
+const Beard := preload("res://systems/unit_system/beard.gd")
+## Where a beard sits on each person, by their folder's name (beard_face.gd). Who has none cannot wear one.
+const BEARD_FACE := "res://assets/characters/beards/face_%s.res"
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
@@ -41,6 +44,7 @@ var worn := 0
 var _items := {}
 ## People somebody was already warned about.
 static var _told := {}
+var _beard: Node3D
 var _helpers: Array[Dictionary] = []
 var _fixes: Array[Dictionary] = []
 var _soft := SoftBody.new()
@@ -93,6 +97,47 @@ func wear(slot: StringName, on: bool) -> void:
 	var bit := int(slots[String(slot)])
 	worn = worn | bit if on else worn & ~bit
 	_show()
+
+
+func can_grow_beard() -> bool:
+	return ResourceLoader.exists(BEARD_FACE % person.resource_path.get_base_dir().get_file())
+
+
+## Gives this body a beard or stubble in place of what it had; null shaves it. Best done before the body enters the
+## world, so that everything that looks at its materials sees the ones it keeps.
+func grow_beard(style: BeardStyle) -> void:
+	if _beard:
+		_beard.get_parent().remove_child(_beard)
+		_beard.queue_free()
+		_beard = null
+	if style and not (style.is_available() and can_grow_beard()):
+		push_warning("%s cannot grow '%s'." % [person.resource_path, style.resource_path])
+		style = null
+	var face: Resource = load(BEARD_FACE % person.resource_path.get_base_dir().get_file()) if style else null
+	for child in get_parent().get_children():
+		var part := child as MeshInstance3D
+		if not part or part.find_blend_shape_by_name("jawOpen") < 0:
+			continue
+		for i in part.mesh.get_surface_count():
+			var bare := part.mesh.surface_get_material(i) as ShaderMaterial
+			if not bare or bare.get_shader_parameter(&"texture_wrinkles") == null:
+				continue
+			# Everybody with this face shares the skin, so a bearded one has a copy.
+			var skin: ShaderMaterial = null
+			if style:
+				skin = bare.duplicate()
+				skin.set_shader_parameter(&"texture_stubble", load(style.stubble))
+				skin.set_shader_parameter(&"stubble_amount", 1.0)
+				skin.set_shader_parameter(&"stubble_bed", style.bed)
+				skin.set_shader_parameter(&"stubble_colour", face.stubble_tint)
+				skin.set_shader_parameter(&"stubble_other", face.stubble_other)
+				skin.set_shader_parameter(&"stubble_shade", face.stubble_shade)
+			part.set_surface_override_material(i, skin)
+			if style and style.hairs and not _beard:
+				_beard = Beard.new()
+				_beard.setup(load(style.hairs), face, part)
+	if _beard:
+		get_parent().get_node(^"HeadMount/Head").add_child(_beard)
 
 
 ## Puts `items` on in place of whatever items were on before, and returns the nodes that are new. An item takes its slot from
