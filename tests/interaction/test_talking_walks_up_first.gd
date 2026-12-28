@@ -44,6 +44,29 @@ func run() -> void:
 	check("a move order on the way calls the talk off",
 		InteractionApproach.of(ada) == null and not d.dialogue_active())
 
+	# A thing up a rise is walked to on the rise, not at the walker's height.
+	var rise := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(6, 1.5, 6)
+	rise.add_child(shape)
+	_spawn_parent().add_child(rise)
+	rise.global_position = Vector3(20, 0.75, 20)
+	var thing := Node3D.new()
+	_spawn_parent().add_child(thing)
+	thing.global_position = Vector3(20, 1.6, 20)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var approach := InteractionApproach.new()
+	approach.actor = ada
+	approach.target = thing
+	approach.option = talk
+	var stand: Vector3 = approach._stand_point()
+	check("a thing up a rise is walked to on the rise", absf(stand.y - 1.5) < 0.05, str(stand))
+	approach.free()
+	rise.queue_free()
+	thing.queue_free()
+
 	router.queue_free()
 	d.finish()
 

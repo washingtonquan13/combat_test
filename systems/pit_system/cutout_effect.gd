@@ -1,5 +1,5 @@
 extends CompositorEffect
-## Opens holes in whatever is already drawn. Each hole is a thin closed slab lying in the ground.
+## Opens holes in whatever is already drawn. Each hole is a thin closed slab lying in the ground (Pit) or in a cliff (CliffMouth).
 ## 1. Mark the pixels (stencil) whose surface lies inside the slab: more of its far faces than of its near ones are behind it.
 ##    So a stone or a tuft on the ground goes with it, and what stands in front stays.
 ## 2. Set the depth of the marked pixels to infinitely far.
@@ -36,6 +36,8 @@ void main() {
 const MARK := "#version 450\nvoid main() {}"
 const FAR := "#version 450\nvoid main() { gl_FragDepth = 0.0; }"
 
+static var _of := {} # World3D's id -> its own
+
 var holes: Array[Dictionary] = [] # {points: PackedVector3Array of the slab's triangles, all wound one way, wall: the same of the pit's walls once they are made, radius of its mouth, at: Transform3D, pit: its id}
 var _rd: RenderingDevice
 var _shader: Array[RID] = [RID(), RID(), RID()] # by step
@@ -43,6 +45,39 @@ var _kept := {} # pit id -> {points or wall: [vertex buffer, vertex array]}
 var _sampler: RID
 var _pipe := {}
 var _format := 0
+
+
+## The one all holes in `world` share: a camera elsewhere (another area still loaded) must not draw them.
+## Null without a graphics card (headless).
+static func shared(world: World3D) -> CompositorEffect:
+	if world == null or RenderingServer.get_rendering_device() == null:
+		return null
+	var id := world.get_instance_id()
+	if not _of.has(id):
+		for old: int in _of.keys():
+			if not is_instance_id_valid(old):
+				_of.erase(old)
+		_of[id] = load("res://systems/pit_system/cutout_effect.gd").new()
+	return _of[id]
+
+
+## Puts `hole` in place of the one with its id; an empty one takes it out.
+func put(id: int, hole: Dictionary = {}) -> void:
+	var all: Array[Dictionary] = holes.filter(func(other: Dictionary) -> bool: return other.pit != id)
+	if not hole.is_empty():
+		hole.pit = id
+		all.append(hole)
+	holes = all
+
+
+## Has `camera` draw with it.
+func on(camera: Camera3D) -> void:
+	if camera == null:
+		return
+	if camera.compositor == null:
+		camera.compositor = Compositor.new()
+	if not self in camera.compositor.compositor_effects:
+		camera.compositor.compositor_effects += [self]
 
 
 func _init() -> void:
@@ -153,9 +188,9 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var frame := FramebufferCacheRD.get_cache_multipass([depth], [], 1)
 	var screen := _rd.framebuffer_get_format(frame)
 	var clip := scene.get_cam_projection() * Projection(scene.get_cam_transform().affine_inverse())
-	# A mouth is seen from above only. From underneath, the ceiling is whole.
+	# A mouth is seen from its open side only (up, for a pit). From behind, the ground is whole.
 	var eye := scene.get_cam_transform().origin
-	var open := holes.filter(func(hole: Dictionary) -> bool: return eye.y > hole.at.origin.y)
+	var open := holes.filter(func(hole: Dictionary) -> bool: return (hole.at.affine_inverse() * eye).y > 0.0)
 	if open.is_empty():
 		return
 	for hole in open:

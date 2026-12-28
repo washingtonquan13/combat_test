@@ -187,7 +187,6 @@ func _initialize() -> void:
 	_build_ground_body(root)
 	_build_water(root)
 	_build_log_bridge(root)
-	_build_cave_mouth(root)
 	var clutter := Node3D.new()
 	clutter.name = "Clutter"
 	root.add_child(clutter)
@@ -1370,94 +1369,6 @@ func _build_log_bridge(root: Node3D) -> void:
 
 # ---------------------------------------------------------------- checks
 
-func _build_cave_mouth(root: Node3D) -> void:
-	# The outcrop over the spider cave's entrance, meshed by the cave tool,
-	# drawn with the cave's rock shader and walked under by its own trimesh;
-	# a black card deep in the tunnel stands for the dark beyond.
-	var dir := OS.get_user_data_dir().path_join("cave_mouth_bake")
-	var out: Array = []
-	var code := OS.execute("python", ["-I", ProjectSettings.globalize_path("res://tools/cave/cave_volume.py"), dir,
-			"--mouth", "--cell", "0.25"], out, true)
-	if code != 0:
-		push_error("cave_volume.py --mouth failed: %d
-%s" % [code, "".join(out)])
-		return
-	var verts := FileAccess.get_file_as_bytes(dir.path_join("verts.bin")).to_float32_array()
-	var normals := FileAccess.get_file_as_bytes(dir.path_join("normals.bin")).to_float32_array()
-	var ao := FileAccess.get_file_as_bytes(dir.path_join("ao.bin")).to_float32_array()
-	var masks := FileAccess.get_file_as_bytes(dir.path_join("masks.bin")).to_float32_array()
-	var index := FileAccess.get_file_as_bytes(dir.path_join("index.bin")).to_int32_array()
-	var n := ao.size()
-	var v := PackedVector3Array()
-	var nrm := PackedVector3Array()
-	var col := PackedColorArray()
-	v.resize(n)
-	nrm.resize(n)
-	col.resize(n)
-	for i in n:
-		v[i] = Vector3(verts[i * 3], verts[i * 3 + 1], verts[i * 3 + 2])
-		nrm[i] = Vector3(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2])
-		col[i] = Color(ao[i], masks[i * 3], masks[i * 3 + 1], masks[i * 3 + 2])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	arrays[Mesh.ARRAY_COLOR] = col
-	arrays[Mesh.ARRAY_INDEX] = index
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://world/spider_cave/cave_rock.gdshader")
-	# All rock, ledges too: the cave's dirt floor layer browns every ledge.
-	for layer: Array in [["rock", T + "rock_face_03"], ["floor", T + "rock_face_03"], ["stones", F + "textures/river_small_rocks"]]:
-		mat.set_shader_parameter(layer[0] + "_albedo", load(layer[1] + "_diff_2k.jpg"))
-		mat.set_shader_parameter(layer[0] + "_normal", load(layer[1] + "_nor_gl_2k.jpg"))
-		mat.set_shader_parameter(layer[0] + "_arm", load(layer[1] + "_arm_2k.jpg"))
-	_tint_mouth(mat)
-	mat.set_shader_parameter("floor_tile", 0.22)
-	mat.set_shader_parameter("rock_tile", 0.22)
-	mat.set_shader_parameter("wet_roughness", 1.0)
-	mat.set_shader_parameter("ao_strength", 0.7)
-	# Out in the sun: rain leaves stains down the faces, not a wet shine.
-	mat.set_shader_parameter("streak_gloss", 0.1)
-	mesh.surface_set_material(0, mat)
-
-	var mouth := Node3D.new()
-	mouth.name = "CaveMouth"
-	root.add_child(mouth)
-	var mi := MeshInstance3D.new()
-	mi.name = "Rock"
-	mi.mesh = mesh
-	mouth.add_child(mi)
-	var faces := PackedVector3Array()
-	faces.resize(index.size())
-	for i in index.size():
-		faces[i] = v[index[i]]
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	var body := StaticBody3D.new()
-	body.name = "RockBody"
-	var cs := CollisionShape3D.new()
-	cs.name = "Collision"
-	cs.shape = shape
-	body.add_child(cs)
-	mouth.add_child(body)
-
-	var dark := StandardMaterial3D.new()
-	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dark.albedo_color = Color.BLACK
-	var card := QuadMesh.new()
-	card.size = Vector2(5.0, 4.2)
-	card.material = dark
-	var void_mi := MeshInstance3D.new()
-	void_mi.name = "Dark"
-	void_mi.mesh = card
-	void_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	void_mi.position = Vector3(CAVE_MOUTH.x, CAVE_FLOOR + 2.0, CAVE_MOUTH.y - 3.0)
-	mouth.add_child(void_mi)
-	print("cave mouth: %d verts, %d triangles" % [n, index.size() / 3])
-
-
 func _flood(blocked: Callable) -> PackedByteArray:
 	# Which grid points a walker can reach from the camp: gentle enough to
 	# stand on, and no big step between neighbours.
@@ -1574,13 +1485,6 @@ func _dry_stone(mesh: Mesh, file: String) -> void:
 		rock.set_shader_parameter("scan_mean", SCAN_MEAN.get(file, 0.12))
 		_set_rock_ground(rock)
 		mesh.surface_set_material(s, rock)
-
-
-# The cave mouth's rock as the cliff round it: cliff_tint in
-# quarry_rock.gdshader, which this shader reads as an sRGB colour.
-func _tint_mouth(mat: ShaderMaterial) -> void:
-	for tint in ["rock_tint", "floor_tint"]:
-		mat.set_shader_parameter(tint, Color(0.65, 0.86, 1.04).linear_to_srgb())
 
 
 var _rock_ground: Array[Texture2D] = []

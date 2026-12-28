@@ -60,7 +60,8 @@ var _tasks: Array[int] = [] # meshes being made
 
 const CutoutEffect := preload("cutout_effect.gd")
 
-static var _cutout: CutoutEffect
+var _cutout: CutoutEffect: # null headless
+	get: return CutoutEffect.shared(get_world_3d()) if is_inside_tree() else null
 var _wall := PackedVector3Array() # the shaft's walls as loose triangles, once made
 ## Its own physics layer, among the pits it overlaps (Space.LAYERS).
 var layer := Space.LAYERS[0]
@@ -762,17 +763,14 @@ func _seen_open() -> bool:
 
 func _show_hole(on: bool) -> void:
 	if _cutout == null:
-		if not on or RenderingServer.get_rendering_device() == null:
-			return # headless
-		_cutout = CutoutEffect.new()
-	var holes: Array[Dictionary] = _cutout.holes.filter(func(hole: Dictionary) -> bool: return hole.pit != get_instance_id())
+		return # headless
+	var hole := {}
 	if on:
-		var hole := {points = _slab, at = global_transform * Transform3D(Basis.from_scale(Vector3(_wide, 1.0, _wide))), pit = get_instance_id()}
+		hole = {points = _slab, at = global_transform * Transform3D(Basis.from_scale(Vector3(_wide, 1.0, _wide)))}
 		if not _wall.is_empty():
 			hole.wall = _wall
 			hole.radius = RADIUS
-		holes.append(hole)
-	_cutout.holes = holes
+	_cutout.put(get_instance_id(), hole)
 
 
 ## Opens or shuts the mouth, for the eye only: 1 is all of it.
@@ -787,11 +785,8 @@ func _widen(share: float) -> void:
 
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if _cutout != null and camera != null:
-		if camera.compositor == null:
-			camera.compositor = Compositor.new()
-		if not _cutout in camera.compositor.compositor_effects:
-			camera.compositor.compositor_effects += [_cutout]
+	if _cutout != null:
+		_cutout.on(camera)
 	if not _to_look_for.is_empty():
 		_keep_out(_to_look_for.pop_back())
 	# From under the floor there is no pit, only a ceiling.

@@ -3,8 +3,8 @@ extends "res://tools/quarry/regen_grass.gd"
 # Puts the quarry's dressing back on the ground after the ground is reshaped:
 # every rock, bush and tree in terrain.scn moves up or down with the ground
 # under it, with its collider, and the ivy is grown again on the new faces.
-# Nothing moves sideways, and what isn't scattered (water, log bridge, cave
-# mouth, campfire) stays where it is.
+# Nothing moves sideways, and what isn't scattered (water, log bridge,
+# campfire) stays where it is.
 #
 #   godot --path . -s tools/quarry/reseat_dressing.gd -- --real
 #   godot --path . -s tools/quarry/reseat_dressing.gd -- --work=<dir> --out=<dir>
@@ -61,7 +61,6 @@ func _initialize() -> void:
 		return
 	var scene: Node = load(OUT + "terrain.scn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	_reseat(scene)
-	_tint_mouth((scene.get_node("CaveMouth/Rock") as MeshInstance3D).mesh.surface_get_material(0))
 	var old := scene.get_node("Vines")
 	scene.remove_child(old)
 	old.free()

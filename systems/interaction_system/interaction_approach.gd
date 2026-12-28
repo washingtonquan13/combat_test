@@ -27,6 +27,10 @@ const RETRIES: int = 3
 const OWN_ROUTE_SLACK: float = 0.3
 ## How far a target must have moved for one more walk to be worth it.
 const TARGET_MOVED: float = 0.5
+## The floor to stand on is looked for from this far over the target's
+## origin to this far under it.
+const FLOOR_ABOVE: float = 1.0
+const FLOOR_BELOW: float = 3.0
 
 var option: InteractionOption
 var actor: Unit
@@ -123,9 +127,10 @@ func _send() -> bool:
 
 ## Half the reach short of the target's body, on the line from it to the
 ## actor: inside the reach, with the target between the actor and nobody.
-## At the actor's own height, not the target's: a thing's origin can sit
+## On the floor there, not at the target's height: a thing's origin can sit
 ## well off the floor (a door panel at chest height), and a destination
-## that high resolves to some other cell of the floor, out of reach. Except
+## that high resolves to some other cell of the floor, out of reach. So does
+## the actor's own height, from down a slope: it is only the fallback. Except
 ## into or out of a pit, where the target's floor is not the actor's.
 func _stand_point() -> Vector3:
 	var from: Vector3 = target.global_position
@@ -134,7 +139,15 @@ func _stand_point() -> Vector3:
 	var away: Vector3 = _flat(actor.global_position - from)
 	away = away.normalized() if away.length() > 0.01 else Vector3.BACK
 	var body: float = (target as Unit).radius if target is Unit else 0.0
-	return from + away * (body + actor.radius + option.reach * 0.5)
+	var stand: Vector3 = from + away * (body + actor.radius + option.reach * 0.5)
+	if Space.of(target) == Space.WORLD and Space.of(actor) == Space.WORLD:
+		var top := Vector3(stand.x, target.global_position.y + FLOOR_ABOVE, stand.z)
+		var query := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (FLOOR_ABOVE + FLOOR_BELOW), 1)
+		query.hit_from_inside = false
+		var floor_hit: Dictionary = target.get_world_3d().direct_space_state.intersect_ray(query)
+		if floor_hit:
+			stand.y = floor_hit.position.y
+	return stand
 
 
 func _arrive() -> void:

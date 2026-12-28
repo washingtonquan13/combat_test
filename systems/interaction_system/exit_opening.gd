@@ -52,6 +52,12 @@ func _build() -> void:
 	var points := PackedVector3Array()
 	for corner in corners:
 		points.append(Vector3(corner.x, corner.y, 0.0))
+	take_shape(points, triangles)
+
+
+## A shape that isn't flat, in place of the corners' (CliffMouth's, which
+## lies on the cliff).
+func take_shape(points: PackedVector3Array, triangles: PackedInt32Array) -> void:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
