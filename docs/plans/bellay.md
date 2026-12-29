@@ -43,7 +43,7 @@ Walked by hand, Bellay has district names, doors and, in 2052, chasers and one p
 - Names use the live game's label. Fourteen doors (eight in 1999) use its marker and prompt; opening one only names the place.
 - Danger by district: Mercy Rise, South Bank and Ferry Ward are safe and end a chase. The Cut, the low ground of River Gardens and the
   farmland west of it have up to two chasers, the Exchange's crater side three, and faster. A catch stops the party for two seconds.
-- One peaceful demon stands in Ferry Ward in 2052 (`FerryWardDemon`): the live green NPC icon, no collision, a name when the party is within 30 m.
+- One peaceful demon stands in Ferry Ward in 2052 (`FerryWardDemon`): the live green NPC icon, no collision, no name and no prompt.
   The overworld is a map of places, not a town to walk about in: at most one figure for a place, and its people belong in the area behind the door.
 - `newcomer=1` is for somebody who has never seen the map: it hides lettering and test keys, starts at the clinic and asks for the mill
   chimney and another way back (at most half of it the way out). The walk is logged to `user://bellay_walk_log.txt`.

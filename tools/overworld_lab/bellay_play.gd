@@ -234,7 +234,6 @@ func _say(words: String, stays := LINE_STAYS) -> void:
 
 func _show_demon(here: bool) -> void:
 	$FerryWardDemon.visible = here
-	$FerryWardDemon.monitoring = here
 	if here:
 		$FerryWardDemon.position.y = _drop(Vector2($FerryWardDemon.position.x, $FerryWardDemon.position.z))
 

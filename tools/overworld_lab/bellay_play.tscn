@@ -6,8 +6,7 @@
 [ext_resource type="Script" path="res://tools/overworld_lab/bellay_door.gd" id="lab_door"]
 [ext_resource type="Script" path="res://tools/overworld_lab/bellay_prompt.gd" id="prompt"]
 [ext_resource type="Script" path="res://tools/overworld_lab/bellay_area_label.gd" id="label"]
-[ext_resource type="PackedScene" path="res://tools/overworld_lab/bellay_demon.tscn" id="demon"]
-[ext_resource type="Resource" path="res://data/units/demons/hobgoblin.tres" id="hobgoblin"]
+[ext_resource type="PackedScene" path="res://world/overworld_npc.tscn" id="demon"]
 
 [sub_resource type="StyleBoxFlat" id="plate"]
 content_margin_left = 14.0
@@ -248,7 +247,8 @@ only_2052 = true
 
 [node name="FerryWardDemon" parent="." instance=ExtResource("demon")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 478, 0, -84)
-definition = ExtResource("hobgoblin")
+monitoring = false
+icon_scale = 6.5
 
 [node name="Screen" type="CanvasLayer" parent="."]
 
