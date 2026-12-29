@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/overworld_lab/bellay_walk.gd" id="walk"]
+[ext_resource type="Script" path="res://tools/overworld_lab/greybox_camera.gd" id="cam"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_1"]
+sky_top_color = Color(0.2, 0.21, 0.33, 1)
+sky_horizon_color = Color(0.62, 0.42, 0.4, 1)
+ground_bottom_color = Color(0.2, 0.17, 0.18, 1)
+ground_horizon_color = Color(0.36, 0.3, 0.36, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("SkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.52, 0.74, 1)
+ambient_light_energy = 0.75
+tonemap_mode = 2
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 4.0
+ssao_intensity = 2.0
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.05
+glow_hdr_threshold = 1.1
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.33, 0.29, 0.36, 1)
+fog_density = 0.85
+fog_depth_begin = 120.0
+fog_depth_end = 520.0
+
+[sub_resource type="StandardMaterial3D" id="water"]
+albedo_color = Color(0.13, 0.22, 0.27, 1)
+roughness = 0.7
+
+[sub_resource type="PlaneMesh" id="sea"]
+material = SubResource("water")
+size = Vector2(9000, 9000)
+
+[node name="Bellay" type="Node3D"]
+script = ExtResource("walk")
+
+[node name="Sea" type="MeshInstance3D" parent="."]
+mesh = SubResource("sea")
+
+[node name="OverworldCamera" type="Camera3D" parent="."]
+script = ExtResource("cam")
+height = 138.564
+distance = 80.0
+pitch_degrees = 60.0
+min_distance = 40.0
+max_distance = 130.0
+zoom_step = 12.0
+tactical_range = 1400.0
+tactical_min_range = 1000.0
+tactical_max_range = 1800.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.615661, -0.485094, 0.620885, 0, 0.788011, 0.615661, -0.788011, -0.378996, 0.485094, 0, 0, 0)
+light_color = Color(1, 0.86, 0.7, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_blur = 1.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 300.0

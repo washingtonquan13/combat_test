@@ -28,6 +28,9 @@ const ENEMY_SPEED := 0.85
 const ENEMY_GIVES_UP := 20.0
 ## What only the measuring rays touch: the trees.
 const TREES := 1 << 20
+## The water's edge, which walkers meet and measuring rays do not.
+const SHORE := 1 << 21
+const SEEN := 0xFFFFFFFF ^ SHORE
 
 @onready var _camera := $OverworldCamera
 var _avatar: OverworldAvatar
@@ -42,6 +45,8 @@ var _label: Label
 var _enemy: OverworldAvatar
 var _enemy_for := 0.0
 var _view := &"trial"
+## What is shown when nothing else is asked for.
+var _first := "D"
 
 
 func _ready() -> void:
@@ -56,7 +61,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.add_child(_label)
 	add_child(layer)
-	var style: String = told.get("route", told.get("stills", told.get("measure", told.get("sizes", told.get("enemies", told.get("cost", told.get("climb", "D")))))))
+	var style: String = told.get("route", told.get("stills", told.get("measure", told.get("sizes", told.get("enemies", told.get("cost", told.get("climb", _first)))))))
 	_avatar = preload("res://world/overworld_avatar.tscn").instantiate()
 	_avatar.move_speed *= SPEED_SCALE
 	_avatar.icon_scale = ICON_SCALE
@@ -194,7 +199,7 @@ func _shapes(path: String, layer: int) -> MeshInstance3D:
 
 func _ground(x: float, z: float) -> float:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-			Vector3(x, 300, z), Vector3(x, -40, z), 0xFFFFFFFF, [_avatar.get_rid()]))
+			Vector3(x, 300, z), Vector3(x, -40, z), SEEN, [_avatar.get_rid()]))
 	if hit:
 		return hit.position.y
 	var high: Image = _worlds[_style].get_meta(&"high")
@@ -340,7 +345,7 @@ func _stills(dir: String) -> void:
 func _shows(at: Vector3, own := 0.0) -> bool:
 	if not _camera.is_position_in_frustum(at):
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, at, 0xFFFFFFFF, [_avatar.get_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, at, SEEN, [_avatar.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	return hit.is_empty() or Vector2(hit.position.x - at.x, hit.position.z - at.z).length() < own
 
