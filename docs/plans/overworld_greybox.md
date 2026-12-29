@@ -140,3 +140,29 @@ With the trial camera, mean of four ways: avatar hidden 6%, chaser 102 m off hid
 put the avatar at the height of the bare land; it now stands on the road.
 
 The live map (`tools/overworld_kit/build_tile_world.py`) still has its old roads.
+
+## Fifth round: structure before art (outside review, 2026-12-28)
+
+Agreed with the user, in this order, all in the laboratory:
+
+1. Done: the faults below.
+2. Land and settlement shaped together, in small steps, each judged from above and from the game camera. What people did
+   to the land (levees, canals, drained fields, raised roads) and what its collapse did count as much as nature. A pond
+   may lie alone where that is believable. The supernatural may shape the layout; its places are the user's to fill.
+3. Blocks sized by what the district is for, not all larger; D's density stays. Buildings face the street with a setback.
+   No parcel system. The blocks' ground, now a hollow inside the raised streets, comes level.
+4. Concept art after that. Then chasers' way-finding; splitting the tool into parts waits for a second region.
+
+It is an artist's RPG map, not a city simulation.
+
+Mended in D:
+
+- A building's whole outline, turned and with its eaves, keeps off paving, trail, districts and other buildings. Before,
+  8 of 223 stood on a road, 16 with their eaves. One that does not fit is moved up to 6 m before it is given up.
+- The survivors' trail keeps to the streets in town and goes round one block where a fallen building bars the way.
+- The bridge's banks end in abutments. The shoulder had hung in the air at the settlement's end.
+- Every build of D ends in a line `checks:` that names buildings on roads or in one another, loose pieces of road, land
+  through a road and hanging shoulders. Tried with the old faults put back: each of those tried was reported.
+
+The route is now 2,417 m, 50 s, so D no longer compares metre for metre with A, B and C. Trial camera, mean of four
+ways: avatar hidden 4%, chaser 102 m off hidden 7%, no landmark 11%.

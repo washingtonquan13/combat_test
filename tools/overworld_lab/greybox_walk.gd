@@ -319,7 +319,7 @@ func _stills(dir: String) -> void:
 			await _shoot("%s/%s_%d_%s.jpg" % [dir, _style, i, zoom[0]])
 	# Off the route, or turned: name, x, z, which way the camera looks in quarter turns to the left, how far off it is.
 	_camera.reach_to(160.0)
-	for side: Array in [["ship", -250.0, 640.0, 2.0], ["ship_near", -190.0, 760.0, 3.4], ["tunnel", -590.0, -20.0, 0.7], ["ramps", -120.0, 0.0, 0.0], ["plane", -250.0, 90.0, 0.5], ["south", -90.0, -60.0, 2.0], ["merge", -200.0, -30.0, 0.6], ["merge_city", 70.0, -130.0, 3.5], ["streets", 60.0, -330.0, 0.0], ["mouth", -150.0, 20.0, 0.3, 70.0], ["mouth_city", 48.0, -190.0, 3.6, 70.0]]:
+	for side: Array in [["ship", -250.0, 640.0, 2.0], ["ship_near", -190.0, 760.0, 3.4], ["tunnel", -590.0, -20.0, 0.7], ["ramps", -120.0, 0.0, 0.0], ["plane", -250.0, 90.0, 0.5], ["south", -90.0, -60.0, 2.0], ["merge", -200.0, -30.0, 0.6], ["merge_city", 70.0, -130.0, 3.5], ["streets", 60.0, -330.0, 0.0], ["detour", 76.0, -440.0, 0.0, 110.0], ["trail_town", -60.0, -420.0, 0.6], ["bridge_end", -160.0, 280.0, 2.4, 90.0], ["bridge", -150.0, 200.0, 1.2, 130.0], ["mouth", -150.0, 20.0, 0.3, 70.0], ["mouth_city", 48.0, -190.0, 3.6, 70.0]]:
 		_camera._yaw = float(side[3]) * PI / 2.0
 		_camera.reach_to(side[4] if side.size() > 4 else 160.0)
 		_avatar.global_position = Vector3(side[1], _ground(side[1], side[2]) + 0.6, side[2])

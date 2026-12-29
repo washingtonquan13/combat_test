@@ -40,6 +40,9 @@ MAIN = [(-300, 800), (-290, 640), (-250, 480), (-170, 350), (-150, 240), (-150, 
 BLOCKED = [(170, -430), (150, -560), (60, -700), (-60, -800), (-150, -880)]
 INTER = [(-1030, -20), (-700, -60), (-350, -90), (-50, -80), (250, -30), (480, 40), (760, 130), (1030, 200)]
 PATH = [(170, -430), (60, -470), (-90, -430), (-220, -400), (-330, -470), (-370, -560), (-365, -630), (-290, -760), (-150, -880)]
+# D's way through town keeps to the streets, and goes round the block where a fallen building bars one (WRECK).
+WRECK = (76, -426)
+TOWN = [(170, -430), (98, -426), (98, -470), (54, -470), (54, -426), (-166, -426)]
 RIVER = [(-1030, 120), (-600, 220), (-350, 170), (-150, 230), (60, 250), (250, 330), (500, 330)]
 FORESTS = [(-540, 560, 250), (-660, -620, 270), (300, -860, 150)]
 SUNKEN = (30, 440, 120)
@@ -57,6 +60,14 @@ def curve(points, step=4.0):
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     at = np.linspace(0, s[-1], int(s[-1] / step) + 1)
     return np.c_[np.interp(at, s, p[:, 0]), np.interp(at, s, p[:, 1])]
+
+
+def corners(points, r=5):
+    """A way that turns at its points like a street, each corner held to about `r` metres."""
+    p = np.array(points, float); out = [p[0]]
+    for a, b, c in zip(p, p[1:], p[2:]):
+        u, v = (a - b) / np.hypot(*(a - b)), (c - b) / np.hypot(*(c - b)); out += [b + u * r * 2.5, b + u * r, b + v * r, b + v * r * 2.5]      # and never the last, which what follows brings
+    return [tuple(q) for q in out]
 
 
 def nearest(line, x, z):
@@ -78,6 +89,13 @@ def stand_y(h, x, z):
 def strip(line, width):
     from shapely import LineString
     return LineString(line).buffer(width / 2, cap_style='flat', join_style='round')
+
+
+def outline(x, z, w, d, turn=0.0):
+    """What a building covers, seen from above."""
+    from shapely import Polygon
+    o = np.array([(-w, -d), (w, -d), (w, d), (-w, d)]) / 2; c, s = np.cos(turn), np.sin(turn)
+    return Polygon(np.c_[x + o[:, 0] * c - o[:, 1] * s, z + o[:, 0] * s + o[:, 1] * c])
 
 
 def across(line, i, deep, wide, shift=0.0):
@@ -274,7 +292,7 @@ def build(name, out, slope=None):
         i, j = int((z + HALF) / STEP), int((x + HALF) / STEP)
         k = ramp(r * 1.5, r, np.hypot(X - x, Z - z)); h = h * (1 - k) + max(h[i, j], 3) * k
 
-    main, blocked, inter, path = map(curve, (MAIN, BLOCKED, INTER, PATH))
+    main, blocked, inter, path = map(curve, (MAIN, BLOCKED, INTER, corners(TOWN + [(-215, -402)]) + PATH[4:] if name == 'D' else PATH))
     route = np.r_[main, path[1:]]
     def ground(x, z):
         i = np.clip((np.asarray(z) + HALF) / STEP, 0, N - 1.001); j = np.clip((np.asarray(x) + HALF) / STEP, 0, N - 1.001)
@@ -300,7 +318,7 @@ def build(name, out, slope=None):
     solid, soft, lines_on_roads = Shapes(), Shapes(), Shapes()
     # Roads are outlines first: every road on one level is joined into one shape, with rounded corners, and built as one
     # surface; the land is then cut and filled to meet it. No road is laid over another.
-    from shapely import LineString, contains_xy, distance, points, unary_union
+    from shapely import LineString, contains_xy, distance, get_parts, points, unary_union
     from scipy.ndimage import distance_transform_edt, gaussian_filter
     def earth(poly, y, keep=1.0, drop=.3, out=0):
         """Land brought to a paved outline: level with its edge, then a bank down or up to what was there."""
@@ -312,7 +330,7 @@ def build(name, out, slope=None):
         return d
     def verge(poly, y, colour, out=5.0, fall=2.4):
         """The shoulder a road slopes down by, all the way round it, on into the land: a step where they meet would stop who walks."""
-        ring = poly.buffer(out) - poly - strip(river, 96)
+        ring = poly.buffer(out) - poly - strip(river, 112)
         solid.sheet(ring, lambda x, z: y(x, z) - fall * np.minimum(distance(poly, points(x, z)), out) / out, 0, 1.6, colour)
     def paint(poly, y, colour): lines_on_roads.sheet(poly, y, .45, .2, colour)
     def dashes(line, width, long, gap): return unary_union([strip(line[i:i + long + 1], width) for i in range(0, len(line) - long - 1, long + gap)])
@@ -337,10 +355,10 @@ def build(name, out, slope=None):
     roads = joined([strip(np.r_[[main[0] - (main[4] - main[0])], main, blocked[1:]], S['main']), *(l[2] for l in lower)])
     from shapely import Point
     roads = roads - Point(140, -590).buffer(48)
-    earth(roads, on_road, ramp(44, 60, rd), 1.6, 3); paved = np.full_like(h, 99.0)
+    earth(roads, on_road, ramp(44, 60, rd), 1.6, 3); paved = np.full_like(h, 99.0); track = None
     def finish_roads(streets=None, parts=()):
         """The whole network on the ground as one surface: with its shoulders, its kerb all the way round, and its lines."""
-        nonlocal roads, on_road, paved
+        nonlocal roads, on_road, paved, track
         if streets is not None:
             low_parts.extend(parts); on_road = heights(low_parts); all_of_it = joined([roads, streets], 3) - Point(140, -590).buffer(48)
             roads = max(getattr(all_of_it, 'geoms', [all_of_it]), key=lambda g: g.area) if name == 'D' else all_of_it
@@ -360,8 +378,12 @@ def build(name, out, slope=None):
         q = np.gradient(path, axis=0); q /= np.linalg.norm(q, axis=1)[:, None]; q = np.c_[-q[:, 1], q[:, 0]]; wob = np.random.default_rng(12).uniform(.75, 1.15, (2, len(path))) * S['path'] / 2
         wob = np.array([np.convolve(np.pad(k, 1, 'edge'), np.ones(3) / 3, 'valid') for k in wob])
         from shapely import Polygon
-        track = Polygon(np.r_[path - q * wob[0][:, None], (path + q * wob[1][:, None])[::-1]]).buffer(0) - roads.buffer(-.5)
-        on_path = heights([(path, path_y, S['path']), (main, main_y, S['main']), (blocked, block_y, S['main'])])
+        track = Polygon(np.r_[path - q * wob[0][:, None], (path + q * wob[1][:, None])[::-1]]).buffer(0)
+        # Where it uses a street it is dirt carried onto the paving, no road of its own beside it.
+        spine = strip(np.r_[main, blocked[1:]], S['main']); kerb = contains_xy(roads.buffer(-1.5), *path.T); used = unary_union([strip(path[i:i + 2], 24) for i in range(len(path) - 1) if kerb[i] and kerb[i + 1]] or [Point(0, 0)])
+        paint((track & roads.buffer(-1)) - spine, on_road, (.37, .32, .25)); track = track - roads.buffer(-.5) - used
+        track = unary_union([g for g in get_parts(track) if g.area > 60])
+        on_path = heights([(path, path_y, S['path']), *low_parts])
         earth(track, on_path, 1.0, 1.1, 2); solid.sheet(track, on_path, 0, 1, (.60, .47, .30)); verge(track, on_path, (.47, .40, .27), 4.0, 1.8)
         for side in (-1, 1): paint((strip(np.array(LineString(path).offset_curve(side * S['path'] * .2).coords), .9) & track), on_path, (.46, .35, .22))
     if name == 'D':
@@ -400,8 +422,8 @@ def build(name, out, slope=None):
 
     # Everything else keeps off the roads, and never hides who walks them from the camera behind (60 degrees down).
     marks = []
-    def free(x, z, r):
-        if min(nearest(main, [x], [z])[0][0] - S['main'] / 2, nearest(blocked, [x], [z])[0][0] - S['main'] / 2, nearest(path, [x], [z])[0][0] - S['path'] / 2) < r + 2: return False
+    def free(x, z, r, trail=True):
+        if min(nearest(main, [x], [z])[0][0] - S['main'] / 2, nearest(blocked, [x], [z])[0][0] - S['main'] / 2, nearest(path, [x], [z])[0][0] - S['path'] / 2 if trail else 99) < r + 2: return False
         if nearest(inter, [x], [z])[0][0] < S['inter'] / 2 + r + 2: return False
         if any(nearest(l, [x], [z])[0][0] < 15 + r for l in ramps): return False
         return all(np.hypot(x - a, z - b) > r + c for a, b, c in marks)
@@ -437,6 +459,9 @@ def build(name, out, slope=None):
         l = main + side * s * (S['main'] / 2 + w)
         solid.band(l, main_y + H, w, w, BLOCK, on); solid.band(l, main_y + w * .4, w, w * 2, BLOCK, on)
         for i in np.flatnonzero(on)[::max(int(3 * R), 4)]: solid.box(*l[i], w, w, main_y[i] - 1, main_y[i] + H, BLOCK)
+    # Under each end of the bridge an abutment, from the river's bed to the road: the bank it stands in is lower than the road.
+    ends = [k[np.argmin(abs(main_over[k] - 55))] for k in np.split(np.arange(len(main)), [int(np.argmin(main_over))])]
+    for i in ends: solid.box(*main[i], 26, S['main'] + 14, -10, main_y[i - 3:i + 4].min() - .4, CONCRETE, np.arctan2(d[i, 1], d[i, 0]))
     for i in (np.flatnonzero(on)[0], np.flatnonzero(on)[-1]):
         for s in (-1, 1): solid.box(*(main[i] + side[i] * s * (S['main'] / 2 + w)), w * 2.4, w * 2.4, -9, main_y[i] + H * 1.5, BLOCK)
 
@@ -553,7 +578,7 @@ def build(name, out, slope=None):
                     solid.box(x + rng.uniform(-3, 3), z, w * .6, d * .6, y + H * .7, y + H, c); n_city += 1
     else:
         # Each neighbourhood is one plinth with its own silhouette on it. `size` and `tall` shrink it about its own middle.
-        built = []; size, tall = (1, 1) if name == 'C' else (.68, .88)
+        built = []; plots = []; size, tall = (1, 1) if name == 'C' else (.68, .88)
         g = np.array(GREY); mid = (0, 0); taken = []
         def plinth(x, z, w, d):
             nonlocal n_city, mid
@@ -589,7 +614,7 @@ def build(name, out, slope=None):
         if name == 'D':
             # Ordinary buildings between them, on A's street grid. Each takes after the district it stands in and keeps below it.
             # Its streets, joined to the main road and to each other, kept off the districts' own ground and out of the water.
-            from shapely import box
+            from shapely import box, prepare
             off_limits = unary_union([box(a - c / 2 - 3, b - e / 2 - 3, a + c / 2 + 3, b + e / 2 + 3) for a, b, c, e in taken] + [u.buffer(4) for u in upper] + [l[2].buffer(7) - strip(main, S['main'] + 12) for l in lower] + [strip(inter, W + 6)])
             xs, zs = np.arange(x0 - cw + 3 - 44, x0 + cw + 30, 44), np.arange(z0 - cd + 3 - 44, z0 + cd + 50, 44); links = {}
             for i in range(len(xs)):
@@ -611,6 +636,15 @@ def build(name, out, slope=None):
             def on_level(l): c = ((l + HALF) / STEP).astype(int).clip(0, N - 1); return np.maximum(level[c[:, 1], c[:, 0]], 2.2)
             parts = [(l, on_level(l), 7) for l in links.values()]
             finish_roads(streets, parts); kept = roads.buffer(.5)
+            # A building's whole outline, turned and with its eaves, stays off paving, trail, districts, wreck and its neighbours.
+            # One that does not fit is moved a little before it is given up.
+            keep_off = unary_union([roads.buffer(1.2), track.buffer(1.5), Point(WRECK).buffer(17), *(outline(*t).buffer(1) for t in taken)]); prepare(keep_off)
+            shifts = [(0, 0)] + [(q * np.cos(a), q * np.sin(a)) for q in (1.5, 3, 4.5, 6) for a in np.arange(8) * np.pi / 4]
+            def place(x, z, w, d, turn, eaves, r):
+                for a, b in shifts:
+                    p = outline(x + a, z + b, w * eaves, d * eaves, turn)
+                    if not keep_off.intersects(p) and free(x + a, z + b, r, False) and not any(p.intersects(o) for o in plots): return x + a, z + b, p
+                return None
             kinds = ['row', 'block', 'shed', 'block', 'block', 'shed', 'shed', 'row']
             for bx in np.arange(x0 - cw + 25 - 176, x0 + cw + 90, 44):
                 for bz in np.arange(z0 - cd + 25 - 176, z0 + cd + 176, 44):
@@ -621,22 +655,25 @@ def build(name, out, slope=None):
                         loose = 9 * ramp(.9, 1.4, far); x, z = bx + a + rng.uniform(-loose, loose), bz + b + rng.uniform(-loose, loose)
                         w, d = {'block': rng.uniform(14, 18, 2), 'row': (rng.uniform(13, 15), 17), 'shed': (16, rng.uniform(26, 36)), 'home': (12, 16)}[kind]
                         roll = rng.random()
-                        if not free(x, z, 6 if kind != 'shed' else 9): continue
-                        if any(abs(x - t[0]) < (t[2] + w) / 2 + 1 and abs(z - t[1]) < (t[3] + d) / 2 + 1 for t in taken): continue
-                        if kept.intersects(box(x - w / 2 + 1.5, z - d / 2 + 1.5, x + w / 2 - 1.5, z + d / 2 - 1.5)): continue
-                        y = stand(x, z)
+                        turn = rng.uniform(-.25, .25) if kind == 'home' else 0.0
+                        spot = place(x, z, w, d, turn, 1 if kind == 'block' else 1.08, 6 if kind != 'shed' else 9)
+                        if spot is None: continue
+                        x, z, plot = spot; y = stand(x, z)
                         if roll > left * .92:
                             # Where a building is gone its floor is left, for a while; further out not even that.
-                            if roll < left * .92 + .16 and left > .12 and y > .5: solid.box(x, z, w, d, y - 3, y + .7, g * .7, 0 if kind != 'home' else rng.uniform(-.2, .2))
+                            if roll < left * .92 + .16 and left > .12 and y > .5: solid.box(x, z, w, d, y - 3, y + .7, g * .7, turn)
                             continue
                         if kind == 'home' and y < .4: continue
                         H = low(x, z, d / 2, y, {'block': rng.uniform(12, 30) * (.7 + .5 * rise(x, z)), 'row': rng.uniform(9, 13), 'shed': rng.uniform(9, 14), 'home': rng.uniform(8, 11)}[kind])
                         if H < 4: continue
                         c = g * rng.uniform(.82, 1.0)
                         if kind == 'block': solid.box(x, z, w, d, y - 6, y + H, c)
-                        elif kind == 'home': solid.house(x, z, w, d, y, H, HOME, rng.uniform(-.25, .25))
+                        elif kind == 'home': solid.house(x, z, w, d, y, H, HOME, turn)
                         else: solid.house(x, z, w, d, y, H, c, 0)
-                        built.append((x, z)); n_city += 1
+                        built.append((x, z)); plots.append(plot); n_city += 1
+            # The fallen building across the street.
+            x, z = WRECK; y = stand(x, z)
+            for a, b, w, d, H, t, l in ((0, 0, 30, 11, 7, .5, 3), (-9, 5, 15, 9, 4, -.4, -2), (10, -6, 17, 8, 5, .2, 2), (3, 8, 9, 6, 9, 1.1, 4)): solid.box(x + a, z + b, w, d, y - 4, y + H, g * .86, t, .82, (l, 1))
 
     if name != 'D': finish_roads()
     # Forests: single trees, then clumps, then whole canopies.
@@ -662,6 +699,19 @@ def build(name, out, slope=None):
                 if rng.random() > .05 + .3 * ramp(.95, 1.3, far) * ramp(2.1, 1.5, far) or far > 2.1 or y < .6 or not free(x1, z1, 7) or kept.distance(Point(x1, z1)) < 4 or any(np.hypot(x1 - a, z1 - b) < 17 for a, b in built) or any(abs(x1 - t[0]) < t[2] / 2 + 6 and abs(z1 - t[1]) < t[3] / 2 + 6 for t in taken): continue
                 k = rng.uniform(.45, .8); soft.dome(x1, z1, r * k, y - 2, low(x1, z1, r * k, y, H * k), np.array(LEAF) * rng.uniform(.8, 1.2), 8, 2); n_tree += 1
 
+    if name == 'D':
+        # What must never come back, looked for each time it is built.
+        from shapely import STRtree
+        P = np.array(plots); a, b = STRtree(P).query(P, predicate='intersects'); ways = unary_union([roads, track]); faults = []
+        edge = np.concatenate([np.array(q.coords)[:, :2] for p in get_parts(roads.buffer(5)) for q in (p.exterior, *p.interiors)])
+        edge = edge[(abs(edge) < HALF - 9).all(1) & (nearest(river, *edge.T)[0] > 58)]
+        for what, count in (('buildings on a road or the trail', sum(p.intersects(ways) for p in P)), ('buildings in one another', int((a < b).sum())),
+                            ('pieces of road joined to nothing', len(get_parts(roads)) - 1),
+                            ('places where the land breaks through a road', int((h > on_road(X, Z))[contains_xy(roads.buffer(-.5), X, Z)].sum())),
+                            ('places where a shoulder hangs over the land', int((on_road(*edge.T) - 4 > ground(*edge.T)).sum()))):
+            if count: faults.append(f'{count} {what}')
+        town = (path[:, 0] < 140) & (path[:, 0] > -160) & (path[:, 1] > -500); print('  trail in town: %d of %d m on streets' % ((town & contains_xy(roads, *path.T)).sum() * 4, town.sum() * 4))
+        print('  checks:', '; '.join(faults) or 'no faults')
     colour = np.empty((N, N, 3))
     colour[:] = (.36, .39, .28)
     def tint(k, c):
