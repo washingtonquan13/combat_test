@@ -1,8 +1,9 @@
 """Bellay, Act One's city, as a greybox: the six districts of the first loop, in 1999 and in 2052 (docs/plans/bellay.md).
 python -I tools/overworld_lab/bellay.py OUT_DIR [2052|1999|both]   writes bellay_YEAR/: what greybox.py writes, and wall.bin, the water's edge
 
-The lines are the atlas's own (1000 x 740, east right, south down), drawn at SCALE metres to one of its units. Both years use
-the same places, streets and lots; only what became of them differs. Metres; x east, z south, water level 0.
+Streets and blocks are the street plan's (bellay_plan.json), built as drawn; land and water are the atlas's. Both are 1000 x 740,
+east right, south down, at SCALE metres to a unit. Both years use the same streets and lots; only what became of them differs.
+Metres; x east, z south, water level 0.
 """
 import sys, os, re, json
 from collections import Counter, defaultdict
@@ -41,17 +42,12 @@ LAKES = 'M183 335C204 273 280 267 304 288S370 284 348 342 315 389 279 376 234 42
 BASIN = 'M341 235Q396 267 488 296L467 380 410 465 292 459 273 386Z'
 FLOODS = 'M329 285Q412 291 424 364T341 449L313 372Z M559 378Q622 368 666 423L621 464 558 436Z'      # 2052
 WILD = 'M376 313L424 267 465 365 376 440 276 453 312 376Z M186 174L235 155 251 216 190 263 117 216Z M442 494L483 460 549 485 601 531 493 518Z M612 399L679 357 741 393 680 445Z M699 142L765 118 826 172 774 221 693 212Z'      # 2052
-# The atlas shows corridors. Resolve the bridgeheads before drawing neighbourhoods.
-# Exchange Bridge lines up with the north road. Gardens gets its own T east of it.
-# The streetcar shares the Mercy–Exchange pavement as far as the ferry.
+# The streetcar shares the plan's Court Avenue.
 SPINE = 'M419 192L472 238 534 272 594 279'
-HIGH = ['M281 111L476 97 651 137 790 116', 'M282 -5L281 111 332 205 369 175 ' + SPINE[1:] + ' 670 228 844 240', 'M476 97L531 226 534 272', 'M501 381L457 474 338 513 190 467']
-# Roads over the Belle: letter, line, height of the deck, whether 2052 still has it. The atlas breaks C and leaves D and E.
-BRIDGES = [('B', 'M419 192L424 249 393 351', 9.0, True), ('C', 'M534 272L501 381', 13.0, False), ('D', 'M546 273.4L546 281 650 359', 13.0, True), ('E', 'M670 228L650 359', 13.0, True)]
+PLAN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bellay_plan.json'), encoding='utf8'))
+DECKS = dict(A=11.0, B=9.0, C=13.0, D=13.0, E=13.0, F=13.0)      # how high the bridges stand; the plan leaves it open
 TRAM = SPINE + ' 670 228'
-LOCAL = ['M606 353L650 359', 'M573 408L606 353', 'M463 461.32L490 476 617 483 744 493', 'M277 188L332 205', 'M281 111L400 149 400 185.54', 'M457 474L479 570 562 599', 'M531 226L580 166 651 137 707 48',
-         'M651 137L670 228', 'M573 408L501 381', 'M190 467L274 425 338 513 364 585', 'M617 483L583 551 562 599', 'M744 493L730 403 682 396 650 359', 'M682 396L744 493']
-TOWPATH = 'M393 351Q374 366 401 408L431 450 457 474'
+TOWPATH = PLAN['deck2052'][3:]      # from the loading shed to the south landing
 FERRY = ((598.0, 303.4), (602.6, 333.2))      # the two slips, on the atlas's line from Ferry Ward to River Gardens
 CRATER = (566, 166, 52)
 ZONES = {7: '219,85 258,55 313,56 343,97 322,140 243,146 219,123', 8: '197,201 247,155 323,154 332,205 260,247 218,264 171,240', 9: '367,79 430,46 494,64 512,109 450,124 391,114', 10: '567,83 647,88 749,89 791,129 752,165 651,157 609,114',
@@ -67,14 +63,14 @@ MARSH = 'M0 531L181 553 249 509 401 545 468 540 576 558 728 490 766 385 960 439 
 PARK = 'M518 434Q532 358 612 376L665 434 614 464Z'
 BURN = ['M-96 -24L-53 -58 -24 -90 15 -61 64 -69 67 -31 95 -2 63 20 79 74 25 61 -2 96 -28 67 -82 87 -65 35 -102 10Z', 'M-86 -10L-52 -53 3 -68 73 -47 66 23 85 60 20 51 -15 104 -88 73 -51 42Z']
 NAMES = {1: 'Bellay Exchange', 2: 'Ferry Ward', 3: 'Mercy Rise', 14: 'The Cut', 15: 'South Bank', 16: 'River Gardens'}
-# Blocks sized by what a district is for: along and across its streets, which way they run, kind of building, its colour.
-FABRIC = {7: (56, 50, .1, 'walkup', (.60, .50, .42)), 8: (66, 46, -.5, 'mill', (.54, .34, .28)), 9: (70, 60, .2, 'walkup', (.64, .62, .58)), 10: (74, 60, -.1, 'cottage', (.66, .62, .54)), 17: (66, 48, .25, 'mill', (.52, .52, .52)),
-          1: (56, 56, -.30, 'office', (.60, .62, .66)), 2: (40, 48, .05, 'arcade', (.60, .34, .27)), 3: (48, 56, .62, 'ward', (.76, .70, .60)), 4: (52, 52, 0, 'walkup', (.62, .56, .50)),
-          5: (64, 44, .2, 'mill', (.56, .36, .30)), 15: (60, 42, -.42, 'cottage', (.60, .47, .40)), 16: (62, 50, .12, 'terrace', (.80, .78, .71))}
+# What a district is built of: kind of building, its colour.
+FABRIC = {18: ('cottage', (.70, .68, .62)), 7: ('walkup', (.60, .50, .42)), 8: ('mill', (.54, .34, .28)), 9: ('walkup', (.64, .62, .58)), 10: ('cottage', (.66, .62, .54)), 17: ('mill', (.52, .52, .52)),
+          1: ('office', (.60, .62, .66)), 2: ('arcade', (.60, .34, .27)), 3: ('ward', (.76, .70, .60)), 4: ('walkup', (.62, .56, .50)),
+          5: ('mill', (.56, .36, .30)), 15: ('cottage', (.60, .47, .40)), 16: ('terrace', (.80, .78, .71))}
 
 STEEL, LIME, BRICK, GREEN, PUMP, TIMBER, PATCH = (.30, .29, .30), (.80, .73, .58), (.58, .31, .24), (.22, .44, .38), (.47, .66, .56), (.45, .35, .25), (.66, .42, .25)
 CLOTH = [(.72, .22, .18), (.86, .66, .24), (.25, .38, .62), (.85, .82, .74), (.30, .52, .42)]
-MAIN, STREET, WALK = 20.0, 8.0, 10.0
+MAIN, STREET, WALK = 20.0, 8.0, PLAN['deckU'] * SCALE
 
 
 def heights(parts):
@@ -124,65 +120,33 @@ class Masses(Shapes):
 def way(points_, r=12): return curve(corners(points_, r) + [tuple(points_[-1])])
 
 
-def side_streets(links, avenues):
-    """Terminate each district grid at the kerb. Only a grid node or an actual
-    contact with the avenue can support a street end. Trim before pruning."""
-    from shapely.ops import nearest_points
+def planned():
+    """The plan's streets as (name, width in metres, line, what 2052 did to it, bridge), its segments run together. A street bends
+    softly between junctions and goes straight through them, so that whatever meets it there does meet it."""
+    from shapely import line_merge, MultiLineString
+    fixed = Counter(n for r in PLAN['roads'] for n in (r['a'], r['b'])); fixed = {tuple(PLAN['nodes'][n]) for n, k in fixed.items() if k > 2}
+    runs = defaultdict(list)
+    for r in PLAN['roads']: runs[r['name'], r['widthU'], r['post'], r['bridge']].append(r['xy'])
+    for (name, wide, post, bridge), segments in runs.items():
+        for l in get_parts(line_merge(MultiLineString(segments))):
+            p = [tuple(q) for q in l.coords]; q = np.array([at(*v) for v in p]); out = [q[0]]
+            for i in range(1, len(p) - 1):
+                a, b = q[i - 1] - q[i], q[i + 1] - q[i]; la, lb = np.hypot(*a), np.hypot(*b); a, b = a / la, b / lb
+                if a @ b < -.9995: continue      # straight on
+                turn = .6 if p[i] in fixed else min(12, .18 * la, .18 * lb); out += [q[i] + a * turn * 2.5, q[i] + a * turn, q[i] + b * turn, q[i] + b * turn * 2.5]
+            yield name, wide * SCALE, curve(out + [q[-1]]), post, bridge
 
-    edges = {}
-    for (p, q), line in links.items():
-        a, b = line[0], line[-1]
-        # An intersection can split a grid edge into two independent approaches.
-        for piece in get_parts(LineString([a, b]) - avenues):
-            if piece.length < 17:
-                continue
-            u, v = np.array(piece.coords)[[0, -1]]
-            entry = None if np.linalg.norm(u - a) > .01 else p
-            exit_ = None if np.linalg.norm(v - b) > .01 else q
-            if entry is None and exit_ is None:
-                continue
-            # A grid ending just shy of the kerb may still make a good T.
-            if entry is not None and exit_ is not None:
-                if avenues.distance(Point(u)) < 12:
-                    entry = None
-                elif avenues.distance(Point(v)) < 12:
-                    exit_ = None
-            if exit_ is None:
-                entry, exit_, u, v = exit_, entry, v, u
-            if entry is None:
-                # Reject glancing approaches. A short perpendicular lead-in
-                # avoids paving the triangular sliver alongside the avenue.
-                if avenues.distance(Point(v)) < 16:
-                    continue
-                foot = np.array(nearest_points(Point(v), avenues)[1].coords[0])
-                if np.linalg.norm(foot - v) < .68 * np.linalg.norm(u - v):
-                    continue
-                u = foot + (foot - v) * (2 / np.linalg.norm(foot - v))
-            elif avenues.distance(LineString([u, v])) < 12:
-                continue
-            # Two clipped edges from one node can snap to the same foot.
-            # Count that approach once so it cannot support its own dead end.
-            edges[entry, exit_] = np.linspace(u, v, 15)
 
-    while True:
-        degree = Counter(n for a, b in edges for n in (a, b) if n is not None)
-        leaves = [k for k in edges if any(degree[n] == 1 for n in k if n is not None)]
-        if not leaves:
-            break
-        for key in leaves:
-            del edges[key]
-    # A closed grid can survive leaf pruning without a single way in.
-    # Flood from the kerbs, keeping only streets reachable from a corridor.
-    neighbours = defaultdict(set)
-    for a, b in edges:
-        neighbours[a].add(b)
-        neighbours[b].add(a)
-    seen, todo = {None}, [None]
-    while todo:
-        for n in neighbours[todo.pop()] - seen:
-            seen.add(n)
-            todo.append(n)
-    return [line for (a, b), line in edges.items() if a in seen]
+def largest(block, w, d, margin=2.5):
+    """Where a thing w by d stands largest in a block, along one of its sides: x, z, its turn, its scale (at most 1)."""
+    room = block.buffer(-margin); prepare(room); x0, z0, x1, z1 = room.bounds; c = np.array(block.exterior.coords); best = (0,)
+    turns = {round(float((np.arctan2(*(b - a)[::-1]) + np.pi / 4) % (np.pi / 2) - np.pi / 4), 3) for a, b in zip(c, c[1:]) if np.hypot(*(b - a)) > 20}
+    for t in turns:
+        for x in np.arange(x0, x1, 3):
+            for z in np.arange(z0, z1, 3):
+                k = best[0] + .02
+                while k <= 1 and room.contains(outline(x, z, w * k, d * k, t)): best = (k, x, z, t); k += .02
+    return best[1], best[2], best[3], best[0]
 
 
 def junctions(parts):
@@ -191,10 +155,10 @@ def junctions(parts):
     tree = STRtree(beds)
     cuts = []
     for i, bed in enumerate(beds):
-        if parts[i][2] < 13:
+        if parts[i][2] < 12:
             continue
         for j in tree.query(bed, predicate='intersects'):
-            if j == i or (j < i and parts[j][2] >= 13):
+            if j == i or (j < i and parts[j][2] >= 12):
                 continue
             # A side street only reaches the kerb. Carry its opening across
             # the complete carriageway so neither stripe runs past the turn.
@@ -256,34 +220,37 @@ def build(year, out):
         if deck: y = np.maximum(y, deck - np.maximum(nearest(river, *line.T)[0] - 62, 0) * .1); y = np.convolve(np.pad(y, 4, 'edge'), np.ones(9) / 9, 'valid')
         far = nearest_field(off_levee, line); y = np.maximum(y, 10.0 - np.maximum(far - 8, 0) * .09); y = np.convolve(np.pad(y, 4, 'edge'), np.ones(9) / 9, 'valid')      # over the levee, not through it
         parts.append((line, y, width)); return line
-    for d in HIGH:
-        for l in drawn(d): road(way(l), MAIN)
-    for d in LOCAL:
-        for l in drawn(d): road(way(l), 13.0)
+    streets, spans, links_all = [], [], []
+    for name, wide, line, post, bridge in planned():
+        if name.startswith('Gatehouse') or (not then and post == 'raised walk'): continue      # the timber walk is laid further down
+        if wide == WALK and np.hypot(*(line - at(418, 430)).T).min() < 2: continue             # as is the path from it to the first street
+        if max(abs(line).min(0)) > HALF: continue
+        road(line, wide, DECKS.get(bridge, 0)); streets.append((name, line, wide, post))
+        if wide == STREET: links_all.append(line)
+        if bridge in ('B', 'C', 'D', 'E') and bridge: over = nearest(river, *line.T)[0]; spans.append((bridge, line, parts[-1][1], wide, over, int(np.argmin(over))))
+    spans.sort(key=lambda q: q[0])
     rail = [road(way(l, 40), 11.0) for l in drawn(RAIL)]; tram = [way(l) for l in drawn(TRAM)]
-    spans = []
-    for letter, d, deck, stands in BRIDGES:
-        line = way(drawn(d)[0]); y = None
-        if letter == 'B' and not then: line = line[line[:, 1] < at(0, 296)[1]]      # Timber Road goes under water here
-        road(line, 13.0 if letter == 'B' else MAIN, deck); over = nearest(river, *line.T)[0]; mid = int(np.argmin(over)); spans.append((letter, line, parts[-1][1], parts[-1][2], over, mid))
-        if not (then or stands): broken.append(across(line, mid, 44, 60))
     roads = [strip(l, w) for l, _, w in parts]; hole = unary_union([*broken, Point(0, 9e4)])
-    if not then: hole = unary_union([hole, Point(cx, cz).buffer(cr + 14), across(way([at(476, 97), at(651, 137), at(790, 116)]), int(np.argmin(np.hypot(*(way([at(476, 97), at(651, 137), at(790, 116)]) - at(650, 138)).T))), 60, 60)])
-    sheet_ = box(6 - HALF, 6 - HALF, HALF - 6, HALF - 6); roads = (joined(roads, 5) - hole) & sheet_
+    if not then:      # the plan's damage: what it calls severed is cut where the damage lies, what it keeps is kept whole
+        broken.append(Point(at(*PLAN['breaks'][0][:2])).buffer(PLAN['breaks'][0][2] * SCALE))
+        hole = unary_union([*broken, Point(cx, cz).buffer(cr + 6), *(Point(at(a, b)).buffer(c * SCALE) for a, b, c in PLAN['breaks'][1:])]) - unary_union([strip(l, w + 2) for _, l, w, post in streets if post != 'severed'])
+    sheet_ = box(6 - HALF, 6 - HALF, HALF - 6, HALF - 6); roads = (joined(roads, 4) - hole) & sheet_
     slips = [np.array(at(*p)) for p in FERRY]; inland = [np.array(at(594, 279)), np.array(at(606, 353))]
-    quay = [road(way([inland[i], slips[i] + (inland[i] - slips[i]) * .16]), 11.0) for i in (0, 1)]; roads = joined([roads, *(strip(l, 11) for l in quay)], 6)
-    towpath = curve(drawn(TOWPATH)[0]); timber = way(drawn(BRIDGES[0][1])[0]); gate = np.array(at(400, 403))
+    quay = [way([inland[i], slips[i] + (inland[i] - slips[i]) * .3]) for i in (0, 1)]; shore_ = unary_union([strip(np.array([quay[i][-1], slips[i] + (slips[i] - inland[i]) * .2]), 20) for i in (0, 1)]); roads = roads - shore_      # the street gives way to the stage
+    towpath = way([at(*p) for p in TOWPATH], 6); timber = spans[0][1]; timber = timber if timber[0, 1] < timber[-1, 1] else timber[::-1]; gate = np.array(at(400, 403))
+    landing = way([at(418, 430), at(429.6652, 447.9465)]); footpath = way([at(*p) for p in ((429.6652, 447.9465), (431, 450), (442.9737, 461.0526), (457, 474))], 3)
     # In 2052 a timber walk follows the drowned road's crown, then the old towpath, as far as dry ground.
-    planked = np.r_[timber[timber[:, 1] > at(0, 291)[1]], towpath[1:]]; dry = int(np.flatnonzero(planked[:, 1] < at(0, 432)[1])[-1]) if not then else 0
-    trail = planked[dry - 3:] if not then else towpath
-    planks = planked[:dry] if not then else towpath[(towpath[:, 1] > at(0, 414)[1]) & (towpath[:, 1] < at(0, 431)[1])]
+    planked = way([at(*p) for p in PLAN['deck2052']], 6); low_ = np.flatnonzero(ground(*towpath.T) < 1.2)
+    trail = np.r_[towpath[-3:], landing[1:]] if not then else np.r_[towpath, landing[1:]]
+    planks = planked if not then else towpath[max(low_[0] - 2, 1):low_[-1] + 3]
 
-    # Streets: a grid of its own for each district, kept to its outline and to dry land; what leads nowhere is taken away.
-    avenues = roads
-    lots = []; links_all = []; dropped = 0
-    court, clock = np.array(at(501, 227)), np.array(at(606.5, 291)); stack = np.array(at(470, 487)); clinic = np.array(at(420, 167))
-    bowl_at = np.array(at(545, 163))      # the stadium, clear of the road the atlas runs past it
-    own = [Point(court).buffer(76), box(clock[0] - 14, clock[1] - 20, clock[0] + 116, clock[1] + 24), box(stack[0] - 16, stack[1] - 16, stack[0] + 112, stack[1] + 68), Point(clinic).buffer(58), Point(gate).buffer(40), Point(at(399, 486)).buffer(24), Point(at(623, 543)).buffer(60), Point(at(557, 244)).buffer(26), Point(at(557, 299)).buffer(20), Point(at(478, 221)).buffer(26), *([Point(bowl_at).buffer(125)] if then else [])]
+    # Where the landmarks stand: each in a block of the plan, as large as the block lets it.
+    blocks = {b['id']: Polygon([at(*p) for p in b['xy']]) for b in PLAN['blocks']}; lots = []
+    court_at, clinic_at, bowl = largest(blocks['B071'], 97, 86), largest(blocks['B047'], 88, 66), largest(blocks['B045'], 214, 178, 6)
+    court, clinic, clock, stack = np.array(court_at[:2]), np.array(clinic_at[:2]), np.array(at(603.4, 290)), np.array(at(470, 487))
+    bowl_at = np.array(bowl[:2]); tank = np.array(at(406.5, 482))
+    bays = [np.array(at(*p)) for p in ((613.1, 289), (618, 289), (612.1, 278.7), (617, 278.7), (621.9, 278.7))]
+    own = [Point(court).buffer(40), Point(clock).buffer(13), *(box(*(q - (10, 15)), *(q + (10, 15))) for q in bays), box(stack[0] - 16, stack[1] - 16, stack[0] + 112, stack[1] + 68), Point(clinic).buffer(40), Point(gate).buffer(40), Point(tank).buffer(14), Point(at(623, 543)).buffer(60), Point(at(557, 244)).buffer(26), Point(at(557, 299)).buffer(20), Point(at(480, 207)).buffer(26), *([Point(bowl_at).buffer(80)] if then else [])]
     keep = unary_union(own); near_water = np.minimum(off_river - 58, off_side - 32)
     # How built up a place is. The atlas's outlines are planning boundaries: they say which part of town a place belongs to and
     # where the middle of it is. Where building stops is the land's doing: it thins out over some 150 m past them, runs on
@@ -291,46 +258,37 @@ def build(year, out):
     away = []
     for k, zone in zones.items(): i = contains_xy(zone, X, Z); away.append((distance_transform_edt(~i) - distance_transform_edt(i)) * STEP + 26 * noise(22, 200 + k))
     kin = np.array(list(zones))[np.argmin(away, 0)]; out_of = np.min(away, 0) + 60 * noise(13, 190) + 24 * noise(44, 191)
-    off_road = nearest(np.concatenate([l for l, _, w in parts if w >= 13]), X, Z)[0]; wetness = ramp(1.6, 3.4, gaussian_filter(base, 4)) if then else ramp(.8, 2.6, gaussian_filter(base, 4))
+    off_road = nearest(np.concatenate([l for l, _, w in parts if w >= 12]), X, Z)[0]; wetness = ramp(1.6, 3.4, gaussian_filter(base, 4)) if then else ramp(.8, 2.6, gaussian_filter(base, 4))
     dev = np.maximum(ramp(110, -50, out_of), .75 * ramp(75, 35, off_road) * ramp(420, 60, out_of)) * wetness * (1 - .8 * ramp(.3, .55, noise(24, 192))) * ramp(8, 30, near_water) * (1 - within(basin, 30)) * (1 - .9 * within(Polygon(drawn(PARK)[0]), 16))
-    for k, zone in zones.items():
-        a, b, turn, kind, tone = FABRIC[k]; c0 = np.array(zone.centroid.coords[0]); e1, e2 = np.array((np.cos(turn), np.sin(turn))), np.array((-np.sin(turn), np.cos(turn)))
-        n = 14; node = {(i, j): c0 + e1 * a * i + e2 * b * j for i in range(-n, n + 1) for j in range(-n, n + 1)}; links = {}
-        room = (zone.buffer(190) - keep) & box(26 - HALF, 26 - HALF, HALF - 26, HALF - 26); prepare(room)
-        for i, j in node:
-            for to in ((i + 1, j), (i, j + 1)):
-                if to not in node: continue
-                l = np.linspace(node[i, j], node[to], 15)
-                if not room.contains(strip(l, STREET)): continue
-                g = ((l + HALF) / STEP).astype(int).clip(0, N - 1)
-                if dev[g[:, 1], g[:, 0]].mean() < .42 or (kin[g[:, 1], g[:, 0]] == k).mean() < .6: continue
-                if near_water[g[:, 1], g[:, 0]].min() < 0 or (not then and (np.hypot(*(l - (cx, cz)).T).min() < cr + 45 or base[g[:, 1], g[:, 0]].min() < .6)): dropped += 1; continue
-                links[(i, j), to] = l
-        streets = side_streets(links, roads)
-        dropped += len(links) - len(streets)
-        links_all.extend(streets)
-        parts.extend((l, on_level(l), STREET) for l in streets)
-        for i in range(-n, n):
-            for j in range(-n, n):
-                m = c0 + e1 * a * (i + .5) + e2 * b * (j + .5)
-                if max(abs(m)) < HALF - 30 and value(kin, *m) == k and value(dev, *m) > .12: lots.append((k, m, e1, e2, turn, (i * 31 + j * 7 + k) % 97))
-    # Use remaining street frontage at the quay as well as on the outskirts.
-    for l, _, w in list(parts):
-        if w < 13: continue
-        for i in range(8, len(l) - 8, 6):
-            d = l[i + 1] - l[i - 1]; d = d / np.hypot(*d); q_ = np.array((-d[1], d[0]))
-            for s_ in (-1, 1):
-                m = l[i] + q_ * s_ * (w / 2 + 15)
-                if max(abs(m)) < HALF - 30 and .1 < value(dev, *m) and (value(out_of, *m) > 10 or value(kin, *m) == 2): lots.append((-int(value(kin, *m)), m, d, q_, float(np.arctan2(d[1], d[0])), (i * 13 + s_) % 97))
-    def longer(l): d = (l[1] - l[0]); d = d / np.hypot(*d) * STREET / 2; return np.r_[[l[0] - d], l, [l[-1] + d]]
-    roads = joined([roads, *(strip(longer(l), STREET) for l in links_all)], 3) - hole
-    pieces = get_parts(roads); start = Point(at(419, 192)); far_side = Point(at(457, 474)); kept = [g for g in pieces if g.area > 2500]
+    # What stands in a block: along its streets first, each at its district's setback, then inside, while a street is within
+    # 45 m, until the block holds the share of roofs the plan gives it.
+    LOT = {'office': (26, 24), 'arcade': (15, 17), 'ward': (19, 21), 'walkup': (18, 18), 'mill': (30, 24), 'cottage': (13, 13), 'terrace': (24, 15)}
+    share = {d['id']: (d['coveragePct'] / 100, d['setbackU'] * SCALE) for d in PLAN['districts']}; taken_ = unary_union([keep, *(strip(l, 13) for l in rail), *(strip(l, w + 2) for _, l, w, _ in streets)]); prepare(taken_); roofs = defaultdict(lambda: [0, 0])
+    lines_ = {b['id']: next(np.array(r['xy']) for r in PLAN['roads'] if r['id'] == b['front']) for b in PLAN['blocks']}; kerbs = unary_union([strip(l, w) for _, l, w, _ in streets]); prepare(kerbs)
+    for b in PLAN['blocks']:
+        block, k = blocks[b['id']], b['district']; kind = FABRIC[k][0] if k in FABRIC else 'cottage'; cover, back = share[k]; W, D_ = LOT[kind]; q = np.random.default_rng([77, int(b['id'][1:])]); room = block.buffer(-back - .8)
+        if room.is_empty or max(map(abs, block.bounds)) > HALF + 200: continue
+        prepare(room); net = (block - taken_).area; got, mine = 0.0, []
+        def stand_at(x, z, w, d, turn):
+            nonlocal got
+            p_ = outline(x, z, w, d, turn)
+            if got > cover * net or not room.contains(p_) or taken_.intersects(p_) or any(p_.distance(o) < (.4 if kind == 'arcade' else 1.6) for o in mine) or kerbs.distance(p_) > 42: return False
+            mine.append(p_); got += w * d; lots.append((k, x, z, w, d, turn, int(q.integers(1 << 30)), b['post'])); return True
+        edges = [g_ for part in get_parts(room) for ring in (part.exterior,) for g_ in zip(np.array(ring.coords)[:-1], np.array(ring.coords)[1:])]
+        for a_, c_ in sorted(edges, key=lambda e: -np.hypot(*(e[1] - e[0]))):
+            run = np.hypot(*(c_ - a_)); e = (c_ - a_) / max(run, 1e-6); n_ = np.array((-e[1], e[0])); n_ = n_ if room.contains(Point((a_ + c_) / 2 + n_ * 2)) else -n_; t = 0.0
+            while t < run - 7:
+                for f in (1, .8, .62):
+                    w, d = W * f * q.uniform(.9, 1.1), D_ * f * q.uniform(.9, 1.1)
+                    if stand_at(*(a_ + e * (t + w / 2) + n_ * (d / 2 + .3)), w, d, float(np.arctan2(e[1], e[0]))): t += w + (.5 if kind == 'arcade' else 2); break
+                else: t += 3
+        front = lines_[b['id']]; turn = float(np.arctan2(*(front[-1] - front[0])[::-1])); x0, z0, x1, z1 = room.bounds
+        for f in (1, .75, .55, .42):
+            for x in np.arange(x0, x1, 4):
+                for z in np.arange(z0, z1, 4): stand_at(x, z, W * f, D_ * f, turn)
+        roofs[k][0] += got; roofs[k][1] += net
+    pieces = get_parts(roads); kept = [g for g in pieces if g.area > 2500]
     lost = len(pieces) - len(kept); roads = unary_union([Polygon(g.exterior, [q for q in g.interiors if Polygon(q).area > 160]) for g in kept])
-    # Keep central lots within a short frontage setback, even when the
-    # underlying grid was pruned. Outlying farms use separate placement.
-    frontage = roads.buffer(45)
-    prepare(frontage)
-    lots = [lot for lot in lots if abs(lot[0]) not in NAMES or frontage.contains(Point(lot[1]))]
     on_road = heights(parts); on_road_ = on_road
     wet_edge = ramp(44, 60, off_river + 4) * ramp(18, 28, off_side)      # under a bridge the land keeps its bed
     def earth(poly, y, keep_=1.0, drop=.3, reach=60):
@@ -356,14 +314,16 @@ def build(year, out):
     stripe_area = inner_road - junctions(parts)
     worn = ([], [])
     for line, y, w in parts:
-        if w < 13: continue
-        for side in ((-.55, .55) if w > 15 else (0,)): paint((LineString(line).offset_curve(side).buffer(.25, cap_style='flat') if side else strip(line, .5)) & stripe_area, on_road, (.72, .56, .20))
+        if w < 12: continue
+        for side in ((-.55, .55) if w > 13 else (0,)): paint((LineString(line).offset_curve(side).buffer(.25, cap_style='flat') if side else strip(line, .5)) & stripe_area, on_road, (.72, .56, .20))
         if not then and w != 11:      # patched and grown over
             for i in range(4, len(line) - 4, 9):
                 q = np.random.default_rng(i * 7 + int(w)); c = line[i] + q.uniform(-w / 3, w / 3, 2); worn[q.integers(2)].append(Point(c).buffer(q.uniform(1.5, 4), 3))
 
     for w, c in zip(worn, ((.17, .17, .18), (.33, .38, .24))):
         if w: paint(unary_union(w) & inner_road, on_road, c)
+    ridge = next(l for n_, l, *_ in streets if n_ == 'Mill Ridge' and np.hypot(*(l - at(457, 474)).T).min() < 3); i = int(np.argmin(np.hypot(*(ridge - at(457, 474)).T))); i += 3 if i < len(ridge) - 6 else -3
+    for side in np.arange(-6.4, 6.5, 1.6): paint(LineString(ridge[max(i - 1, 0):i + 1]).offset_curve(side).buffer(.45, cap_style='flat') & inner_road, on_road, (.80, .79, .74))      # the marked crossing at the mill's foot gate
     for l in rail:      # one bed with the roads it crosses; in 2052 grown over, and taken up in places
         bed = strip(l, 8.5) & roads.buffer(-.6); paint(bed, on_road, (.44, .39, .33)); q = np.random.default_rng(5)
         for i in range(0, len(l) - 9, 8):
@@ -385,7 +345,7 @@ def build(year, out):
             for i in (mid - 5, mid + 5):
                 for s in (-1, 1): q = np.array((-np.sin(heading(line, i)), np.cos(heading(line, i)))); solid.box(*(line[i] + q * s * (w / 2 + 3)), 6, 6, -10, y[i] + 30, (.35, .48, .50), heading(line, i))
         if letter == 'C' and not then:
-            for side, i in ((-1, mid - 6), (1, mid + 6)):
+            for side, i in ((-1, mid - 12), (1, mid + 12)):
                 d = np.array((np.cos(heading(line, i)), np.sin(heading(line, i)))); q = np.array((-d[1], d[0]))
                 solid.box(*(line[i] + d * side * 3), 3, w, y[i] - 1, y[i] + 4, RUST, heading(line, i))
                 for s in np.linspace(-.42, .42, 7): solid.box(*(line[i] + q * s * w - d * side * 5), 9, .7, y[i] - 1.6, y[i] - .8, RUST, heading(line, i) + s * .5, lean=(0, 0))
@@ -400,7 +360,7 @@ def build(year, out):
         for i in range(0, len(line) - 1, 1): paint(across(line, i, .35, width * .96, 1), y, (.30, .23, .17))
         q = np.gradient(line, axis=0); q /= np.linalg.norm(q, axis=1)[:, None]; q = np.c_[-q[:, 1], q[:, 0]]
         for i in range(0, len(line), 3):
-            for s in (-1, 1): p = line[i] + q[i] * s * (width / 2 - .4); top = float(y(*p)); solid.box(*p, 1.1, 1.1, -7, top + (3 if rails else 1.4), np.array(TIMBER) * .8)
+            for s in (-1, 1): p = line[i] + q[i] * s * (width / 2 + .5); top = float(y(*p)); solid.box(*p, 1.1, 1.1, -7, top + (3 if rails else 1.4), np.array(TIMBER) * .8)
         return poly
     crown = 2.4
     ends_ = on_road(*planks[0:1].T)[0] if not then else crown
@@ -409,7 +369,7 @@ def build(year, out):
     trail_y = np.convolve(np.pad(np.maximum(ground(*trail.T), 2.4), 5, 'edge'), np.ones(11) / 11, 'valid') + .4
     if len(planks): trail_y[:4] = np.maximum(trail_y[:4], 2.6)
     j = nearest(trail, *planks[-1:].T)[1][0]
-    path_poly = strip(trail, 8) - roads.buffer(-.5) - (strip(planks[2:-2], WALK) if then else Point(0, 9e4)); on_trail = heights([(trail, trail_y, 8), *parts])
+    path_poly = strip(trail, WALK) - roads.buffer(-.5) - (strip(planks[2:-2], WALK) if then else Point(0, 9e4)); on_trail = heights([(trail, trail_y, WALK), *parts])
     earth(path_poly, on_trail, ramp(14, 26, off_side), .8, 40); solid.sheet(path_poly, on_trail, 0, 1, (.56, .46, .31))
     boards(planks, WALK, on_walk)
     g = gate; y0 = 5.0      # the pump house on its piers, east of the way, and the rust-coloured gate beside it
@@ -440,8 +400,8 @@ def build(year, out):
         for s in (-1, 1): solid.box(*(run[-2] + q * s * 9), 2.6, 2.6, -8, 9, GREEN)
 
     # ---- what stands apart ----
-    marks, plots = [], []; route = np.r_[timber[:int(np.argmin(np.hypot(*(timber - planked[0]).T)))], planked] if not then else np.r_[timber, towpath[1:]]
-    route = np.r_[route, way([at(457, 474), at(501, 381), at(573, 408), at(606, 353)])[1:], [stages[1][0] - stages[1][1] * 7]]; ferry_at = len(route)
+    marks, plots = [], []; route = np.r_[timber[:int(np.argmin(np.hypot(*(timber - planked[0]).T)))], planked] if not then else np.r_[timber, towpath[1:]]      # to the south landing; the footpath goes on to the mill
+    route = np.r_[route, landing[1:], footpath[1:], way([at(457, 474), at(501, 381), at(573, 408), at(606, 353)])[1:], [stages[1][0] - stages[1][1] * 7]]; ferry_at = len(route)
     route = np.r_[route, [stages[0][0] - stages[0][1] * 7], quay[0][::-1], way(drawn(SPINE)[0])[::-1][1:]]
     def low(x, z, r, y0_, high):
         near = route[(abs(route[:, 0] - x) < r + 7) & (route[:, 1] < z - r)]; return high if not len(near) else min(high, ((z - r - near[:, 1]).min() - 3) * slope)
@@ -457,30 +417,35 @@ def build(year, out):
                 for b in (-1, 1): solid.box(*p(u + a * w * k * .46, v + b * d * k * .46), 1.8, 1.8, y + (f - 1) * step - 2, y + f * step, np.array(colour) * .75, turn)
         for f in range(1, int(n * gone)):      # a few panes still hang
             if q.random() < .55: solid.box(*p(q.uniform(-.25, .25) * w, q.choice([-1, 1]) * d * .5), w * q.uniform(.2, .45), .7, y + f * step, y + f * step + 8, (.24, .33, .44), turn)
-    x, z = court; y = stand(x, z); solid.box(x, z, 94, 82, y - 8, y + 6, np.array(LIME) * .9)
+    def turned(x0, z0, turn, k):
+        """solid.box in a landmark's own metres: turned with its block, as large as the block allows."""
+        c, s_ = np.cos(turn), np.sin(turn)
+        def put(u, v, w, d, y0_, y1_, colour, t=0.0, *more, **how): solid.box(x0 + (u * c - v * s_) * k, z0 + (u * s_ + v * c) * k, w * k, d * k, y0_, y1_, colour, t + turn, *more, **how)
+        return put
+    x, z, turn, k_ = court_at; y = stand(x, z); put = turned(*court_at); put(0, 0, 94, 82, y - 8, y + 6, np.array(LIME) * .9)
     tiers = ((84, 64, 6, 34), (62, 48, 34, 62), (44, 38, 62, 92), (30, 27, 92, 112), (16, 15, 112, 124))
     for i, (w, d, a, b) in enumerate(tiers):
         hurt = not then and i >= 1
-        if i == 4 and not then: solid.box(x - 5, z, 9, 10, y + a - 8, y + a + 3, LIME, .1, .7); continue
-        if not hurt: solid.box(x, z, w, d, y + a, y + b, LIME); solid.box(x, z, w + 3, d + 3, y + b - 2, y + b, np.array(LIME) * .85); continue
-        solid.box(x - w * .16, z, w * .68, d, y + a, y + b, LIME); solid.box(x + w * .3, z + d * .2, w * .4, d * .6, y + a, y + a + (b - a) * (.5 - .1 * i), np.array(LIME) * .85)
-        for k in range(3): solid.box(x + w * (.2 + .12 * k), z - d * .3, 1.6, 1.6, y + a, y + b - 6 * k, STEEL)
-        solid.box(x + w * .3, z - d * .1, w * .34, d * .7, y + b - 12, y + b - 11, STEEL)
-    for a in range(-3, 4): solid.box(x + a * 10, z + 34, 4, 4, y + 6, y + 26, np.array(LIME) * 1.08)
-    marks.append(('Courthouse', x, z, 84, 112 if then else 104)); plots.append(outline(x, z, 95, 83))
+        if i == 4 and not then: put(-5, 0, 9, 10, y + a - 8, y + a + 3, LIME, .1, .7); continue
+        if not hurt: put(0, 0, w, d, y + a, y + b, LIME); put(0, 0, w + 3, d + 3, y + b - 2, y + b, np.array(LIME) * .85); continue
+        put(-w * .16, 0, w * .68, d, y + a, y + b, LIME); put(w * .3, d * .2, w * .4, d * .6, y + a, y + a + (b - a) * (.5 - .1 * i), np.array(LIME) * .85)
+        for k in range(3): put(w * (.2 + .12 * k), -d * .3, 1.6, 1.6, y + a, y + b - 6 * k, STEEL)
+        put(w * .3, -d * .1, w * .34, d * .7, y + b - 12, y + b - 11, STEEL)
+    for a in range(-3, 4): put(a * 10, 34, 4, 4, y + 6, y + 26, np.array(LIME) * 1.08)
+    marks.append(('Courthouse', x, z, 84 * k_, 112 if then else 104)); plots.append(outline(x, z, 95 * k_, 83 * k_, turn))
 
-    x, z = clock; y = stand(x + 50, z); y = max(y, 3); solid.box(x, z, 15, 15, y - 8, y + 36, (.90, .87, .76)); solid.box(x, z, 18, 18, y + 36, y + 39, (.80, .77, .66)); solid.box(x, z, 13, 13, y + 39, y + 45, (.90, .87, .76)); solid.dome(x, z, 9, y + 45, 11, GREEN)
+    x, z = clock; y = max(stand(x, z), 3); solid.box(x, z, 15, 15, y - 8, y + 36, (.90, .87, .76)); solid.box(x, z, 18, 18, y + 36, y + 39, (.80, .77, .66)); solid.box(x, z, 13, 13, y + 39, y + 45, (.90, .87, .76)); solid.dome(x, z, 9, y + 45, 11, GREEN)
     for a, b, w, d in ((0, 8, 8, .8), (0, -8, 8, .8), (8, 0, .8, 8), (-8, 0, .8, 8)): solid.box(x + a, z + b, w, d, y + 24, y + 33, (.16, .16, .18))
     marks.append(('Ferry clock', x, z, 18, 56)); plots.append(outline(x, z, 20, 20))
-    for i in range(5):      # the market shed: in 2052 three bays are roofed again, the others stand open
-        u = x + 21 + i * 20; H = low(u, z, 14, y, 17); whole = then or i in (0, 1, 2)
+    for i, (u, z) in enumerate(bays):      # the market sheds: in 2052 three bays are roofed again, the others stand open
+        y = max(stand(u, z), 3); H = low(u, z, 14, y, 17); whole = then or i in (0, 1, 2)
         if whole: solid.house(u, z, 28, 19.6, y, H, BRICK, np.pi / 2); solid.prism(np.array([(-10, -15), (10, -15), (10, 15), (-10, 15)]), np.array([(-10, -.6), (10, -.6), (10, .6), (-10, .6)]), y + H * .58, y + H + .6, GREEN if (then or i != 1) else PATCH, 0, (u, z))
         else:
             for a in (-9.4, 9.4): solid.box(u + a, z, 1.4, 28, y - 4, y + H * (.75 if a < 0 else .45), BRICK)
             solid.box(u, z - 13.4, 19, 1.4, y - 4, y + H * .5, BRICK); [solid.box(u, z + b, 19, 1, y + H * .7, y + H * .75, STEEL) for b in (-7, 3)]
         plots.append(outline(u, z, 19.4, 29))
-        for k in range(3): solid.box(u - 7 + 7 * k, z + 21, 1, 1, y - 5, y + 7, GREEN)
-        solid.box(u, z + 20, 20, 9, y + 6.4, y + 7.4, GREEN if then or whole else PATCH, lean=(0, 1))
+        for k in range(3): solid.box(u - 7 + 7 * k, z + 16.6, 1, 1, y - 5, y + 7, GREEN)
+        solid.box(u, z + 15, 20, 5, y + 6.4, y + 7.4, GREEN if then or whole else PATCH, lean=(0, 1))
     x, z = stack; y = stand(x, z)
     for i, (a, b) in enumerate(((0, 0), (30, 5), (60, 1))):      # three mill chimneys; one is left
         H = 78 if i == 0 else 66
@@ -490,17 +455,17 @@ def build(year, out):
     for i in range(3):
         u, v = x + 23 + 34 * i, z + 42; H = 19; solid.house(u, v, 32, 38, y, H if then or i == 0 else 10, BRICK, 0); plots.append(outline(u, v, 33, 41))
         if not then and i == 0: solid.box(u - 6, v + 4, 14, 20, y + 13, y + 15, PATCH)
-    tx, tz = at(399, 486); T = stand(tx, tz)
+    tx, tz = tank; T = stand(tx, tz)
     for a in range(4): solid.box(tx + 7 * np.cos(a * np.pi / 2 + .8), tz + 7 * np.sin(a * np.pi / 2 + .8), 1.8, 1.8, T - 4, T + 30, STEEL)
     solid.round(tx, tz, 11, T + 28, T + 42, GREY if then else (.52, .60, .62), 12); solid.round(tx, tz, 11, T + 42, T + 48, GREY, 12, .1); marks.append(('Mill tank', tx, tz, 22, 48)); plots.append(Point(tx, tz).buffer(12))
-    x, z = clinic; y = stand(x, z); COPPER = (.32, .55, .47)      # the hospital: two wings and the closed bridge between them
+    x, z, turn, k_ = clinic_at; y = stand(x, z); COPPER = (.32, .55, .47); put = turned(*clinic_at); c, s_ = np.cos(turn), np.sin(turn)      # the hospital: two wings and the closed bridge between them
     for a, w in ((-27, 34), (27, 30)):
-        solid.box(x + a, z, w, 62, y - 6, y + 30, (.82, .76, .66)); plots.append(outline(x + a, z, w + 2, 64))
-        if then: solid.prism(np.array([(-w / 2, -32), (w / 2, -32), (w / 2, 32), (-w / 2, 32)]), np.array([(-2, -26), (2, -26), (2, 26), (-2, 26)]), y + 30, y + 43, COPPER, 0, (x + a, z))
+        mid_ = (x + a * k_ * c, z + a * k_ * s_); put(a, 0, w, 62, y - 6, y + 30, (.82, .76, .66)); plots.append(outline(*mid_, (w + 1) * k_, 63 * k_, turn))
+        if then: solid.prism(np.array([(-w / 2, -32), (w / 2, -32), (w / 2, 32), (-w / 2, 32)]) * k_, np.array([(-2, -26), (2, -26), (2, 26), (-2, 26)]) * k_, y + 30, y + 43, COPPER, turn, mid_)
         else:
-            for k in range(5): solid.box(x + a, z - 26 + 13 * k, w, 1.2, y + 31, y + 32.4, TIMBER); solid.box(x + a, z - 26 + 13 * k, 1.4, 1.4, y + 30, y + 40, TIMBER)
-            solid.box(x + a, z + 14, w * .96, 26, y + 38, y + 39, PATCH if a < 0 else CLOTH[3], lean=(0, 2))
-    solid.box(x, z + 4, 24, 9, y + 14, y + 23, (.74, .78, .74)); marks.append(('Clinic', x, z, 80, 40))
+            for k in range(5): put(a, -26 + 13 * k, w, 1.2, y + 31, y + 32.4, TIMBER); put(a, -26 + 13 * k, 1.4, 1.4, y + 30, y + 40, TIMBER)
+            put(a, 14, w * .96, 26, y + 38, y + 39, PATCH if a < 0 else CLOTH[3], lean=(0, 2))
+    put(0, 4, 24, 9, y + 14, y + 23, (.74, .78, .74)); marks.append(('Clinic', x, z, 80 * k_, 40))
     marks.append(('Pump house', gx, gz, 40, 22))
     def works(u, v, w, d, H, colour, turn=0.0):
         x, z = at(u, v); y = stand(x, z); solid.box(x, z, w, d, y - 5, y + H, colour, turn); plots.append(outline(x, z, w, d, turn)); return x, z, y
@@ -511,7 +476,7 @@ def build(year, out):
     for k in range(3): solid.box(x, z, 12 - 2 * k, 12 - 2 * k, y + 30 + 9 * k, y + 31 + 9 * k, STEEL)
     for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1)):      # the settling tanks below South Bank
         x, z = np.array(at(623, 543)) + (a * 24, b * 24); y = stand(x, z); solid.round(x, z, 19, y - 4, y + 5, CONCRETE, 16); solid.round(x, z, 16, y + 5, y + 5.3, (.20, .28, .26), 16); plots.append(Point(x, z).buffer(20))
-    x, z = at(478, 221); y = stand(x, z); plots.append(outline(x, z, 36, 30))      # the switchyard
+    x, z = at(480, 207); y = stand(x, z); plots.append(outline(x, z, 36, 30))      # the switchyard
     for a in (-12, 0, 12): solid.box(x + a, z - 6, 7, 6, y - 2, y + 8, GREY); solid.box(x + a, z + 8, 1.4, 1.4, y - 2, y + 18, STEEL); solid.box(x, z + 8, 30, 1, y + 15 + .1 * a, y + 16 + .1 * a, STEEL)
     pylons = []
     for l in drawn(POWER):
@@ -530,40 +495,34 @@ def build(year, out):
                         p, r_ = (a + (b - a) * g_ + u * s_ - (0, 14 * g_ * (1 - g_) * 4 * .25, 0) for g_ in (f / 8, (f + 1) / 8)); o = (0, .35, 0); solid.tris([p, r_, r_ + o, p, r_ + o, p + o, p, r_ + o, r_, p, p + o, r_ + o], (.2, .2, .22))
             before_ = (np.array((x, y + 36, z)),)
     if then:      # Parish Stadium, where Ground Zero will be
-        sx, sz = bowl_at; y = stand(sx, sz)
+        sx, sz, turn, k_ = bowl; y = stand(sx, sz); put = turned(*bowl)
         for i in range(28):
-            a = i * np.pi / 14; solid.box(sx + 92 * np.cos(a), sz + 74 * np.sin(a), 26, 22, y - 5, y + 24, (.72, .74, .76), a, 1, (9 * np.cos(a), 9 * np.sin(a)))
-        solid.box(sx, sz, 96, 66, y, y + .6, (.30, .46, .26)); plots.append(Polygon([(sx + 105 * np.cos(a_), sz + 87 * np.sin(a_)) for a_ in np.linspace(0, 6.2, 40)]))
+            a = i * np.pi / 14; put(92 * np.cos(a), 74 * np.sin(a), 26, 22, y - 5, y + 24, (.72, .74, .76), a, 1, (9 * np.cos(a), 9 * np.sin(a)))
+        put(0, 0, 96, 66, y, y + .6, (.30, .46, .26)); c, s_ = np.cos(turn), np.sin(turn)
+        plots.append(Polygon([(sx + (105 * np.cos(a_) * c - 87 * np.sin(a_) * s_) * k_, sz + (105 * np.cos(a_) * s_ + 87 * np.sin(a_) * c) * k_) for a_ in np.linspace(0, 6.2, 40)]))
 
     # ---- ordinary buildings: the same lots in both years ----
-    kept_off = unary_union([roads.buffer(1.6), path_poly.buffer(2), *walks, keep.buffer(-14), *plots]); prepare(kept_off); done = list(plots); tree = None; count = dict(whole=0, frame=0, shell=0, floor=0, repaired=0)
+    kept_off = unary_union([roads.buffer(.3), path_poly.buffer(2), *walks, *plots]); prepare(kept_off); done = list(plots); tree = None; count = dict(whole=0, frame=0, shell=0, floor=0, repaired=0)
     grown = unary_union([*wild, basin])
     deep = np.array
     placed = []; index = {}
     def clear(p):
         c = (int(p.centroid.x // 60), int(p.centroid.y // 60)); near = [o for a in (-1, 0, 1) for b in (-1, 0, 1) for o in index.get((c[0] + a, c[1] + b), ())]
         return not kept_off.intersects(p) and not any(p.intersects(o) for o in near)
-    SPOTS = {'office': [(-13, -13, 21, 21), (13, -13, 21, 21), (-13, 13, 21, 21), (13, 13, 21, 21)], 'arcade': [(-8, -9, 14, 19), (8, -9, 14, 19), (-8, 11, 14, 17), (8, 11, 14, 17)],
-             'ward': [(-10, -12, 17, 21), (10, -12, 17, 21), (-10, 12, 17, 21), (10, 12, 17, 21)], 'walkup': [(-11, -11, 18, 18), (11, -11, 18, 18), (-11, 11, 18, 18), (11, 11, 18, 18)],
-             'mill': [(-14, 0, 24, 32), (14, 0, 24, 32)], 'cottage': [(-19, -9, 13, 13), (-3, -9, 13, 13), (13, -9, 13, 13), (-19, 9, 13, 13), (-3, 9, 13, 13), (13, 9, 13, 13)], 'terrace': [(-14, -11, 24, 15), (14, -11, 24, 15), (-14, 11, 15, 14), (14, 11, 15, 14)]}
-    for k, m, e1, e2, turn, seed in lots:
-        beside = k < 0; k = abs(k); kind, tone = FABRIC[k][3:]
-        if beside: kind = 'cottage'
-        for s, (a, b, w, d) in enumerate([(0, 0, 14, 13)] if beside else SPOTS[kind]):
-            q = np.random.default_rng([k, seed, s, int(m[0]) + 2000, int(m[1]) + 2000]); w, d = w * q.uniform(.86, 1), d * q.uniform(.86, 1); spot = None; eaves = 1 if kind in ('office', 'walkup', 'terrace') else 1.08
-            for r, t in ((0, 0), (3, 0), (3, 1.6), (3, 3.1), (3, 4.7), (6, 0), (6, 1.6), (6, 3.1), (6, 4.7)):
-                x, z = m + e1 * (a + r * np.cos(t)) + e2 * (b + r * np.sin(t)); p = outline(x, z, w * eaves, d * eaves, turn)
-                if clear(p): spot = p; break
-            if q.random() > (.1 + 1.15 * value(dev, x, z) ** .5) * (.45 if k == 10 else 1): continue
-            roll, luck = q.random(), q.random(); height = {'office': q.uniform(22, 78) * (.55 + .6 * np.exp(-np.hypot(x - court[0], z - court[1]) / 190)), 'arcade': q.uniform(12, 19), 'ward': q.uniform(14, 26), 'walkup': q.uniform(14, 34) if k == 7 else q.uniform(11, 15), 'mill': q.uniform(12, 18), 'cottage': q.uniform(8, 11), 'terrace': q.uniform(30, 46) if b < 0 else q.uniform(10, 13)}[kind]
-            shade = np.array(tone) * q.uniform(.85, 1.08); shape = np.random.default_rng([seed, s, k])
-            if spot is None or near_water[int((z + HALF) / STEP), int((x + HALF) / STEP)] < 8: continue
+    storeys = {d['id']: [int(v) for v in d['storeys'].split('–')] for d in PLAN['districts']}      # a storey is 4.2 m, a little tall, as everything here is
+    for k, x, z, w, d, turn, seed, fate in lots:
+        kind, tone = FABRIC[k]; tall = w > 19
+        for spot in (outline(x, z, w * 1.04, d * 1.04, turn),):
+            if not then and fate == 'lost' or not clear(spot): continue
+            q = np.random.default_rng(seed)
+            roll, luck = q.random(), q.random(); height = 4.2 * q.uniform(*storeys[k]) * (.55 + .6 * np.exp(-np.hypot(x - court[0], z - court[1]) / 190) if kind == 'office' else 1); height = max(height, 7.5)
+            shade = np.array(tone) * q.uniform(.85, 1.08); shape = np.random.default_rng([seed, k])
+            if max(abs(x), abs(z)) > HALF - 20 or near_water[int((z + HALF) / STEP), int((x + HALF) / STEP)] < 4: continue
             wet = not then and base[int((z + HALF) / STEP), int((x + HALF) / STEP)] < .3; y = stand(x, z)
-            if abs(x) > HALF - 20 or abs(z) > HALF - 20: continue
             blast = 0 if then else max(float(ramp(cr + 200, cr + 20, np.hypot(x - cx, z - cz))) * .7, value(burnt, x, z))
             if not then and np.hypot(x - cx, z - cz) < cr + 26: continue
             # What fifty years and the blast made of it: by its district's upkeep, by how near Ground Zero it stands.
-            care = {1: .30, 2: .78, 3: .66, 4: .05, 5: .30, 7: .6, 8: .4, 9: .45, 10: .35, 17: .5, 15: .74, 16: .72}[k] * (1 - .8 * blast)
+            care = {18: .6, 1: .30, 2: .78, 3: .66, 4: .05, 5: .30, 7: .6, 8: .4, 9: .45, 10: .35, 17: .5, 15: .74, 16: .72}[k] * (1 - .8 * blast)
             state = 'whole' if then else ('repaired' if roll < care * .45 else 'whole' if roll < care else 'shell' if roll < care + (1 - care) * .5 else 'floor' if luck < .55 else 'gone')
             if not then and kind == 'office' and state in ('shell', 'floor') and luck < .85: state = 'frame'
             if state == 'gone': continue
@@ -582,11 +541,12 @@ def build(year, out):
                 solid.box(x, z, w, d, y - 6, y + H, (.24, .34, .50) if shape.random() < .6 and then else shade, turn); solid.box(x, z, w * .4, d * .4, y + H, y + H + 4, shade * .8, turn)
             elif kind in ('walkup', 'terrace'):
                 solid.box(x, z, w, d, y - 6, y + H, shade, turn)
-                if kind == 'terrace' and b < 0:
-                    for f in range(1, int(H / 7)): solid.box(x, z, w * 1.06, d * 1.14, y + f * 7 - 1, y + f * 7, shade * .84, turn)
+                if kind == 'terrace' and tall:
+                    for f in range(1, int(H / 4.2)): solid.box(x, z, w * 1.06, d * 1.14, y + f * 4.2 - .7, y + f * 4.2, shade * .84, turn)
             else: solid.house(x, z, w, d, y, H, shade, turn)
             if state == 'repaired': solid.box(x, z, w * .55, d * .5, y + H * (.62 if kind not in ('office', 'walkup', 'terrace') else 1), y + H + 1.4, [PATCH, GREEN, CLOTH[3], (.16, .20, .34)][shape.integers(4)], turn)
     plots += placed
+    print('  roofs, share of block (plan)', {NAMES.get(k, k): f'{v[0] / v[1]:.0%} ({share[k][0]:.0%})' for k, v in roofs.items()})
     print('  buildings by part of town', {NAMES.get(k, k): sum(1 for p in placed if value(kin, p.centroid.x, p.centroid.y) == k) for k in zones}, 'outside every outline', sum(not any(z.contains(p.centroid) for z in zones.values()) for p in placed))
 
     if not then:
@@ -603,7 +563,7 @@ def build(year, out):
     # The landing the skiffs use on the drowned terraces' side, and cars where they stopped on the broken bridge.
     if not then:
         _, line, y, w, over, mid = spans[1]
-        for i in list(range(mid - 26, mid - 8, 4)) + list(range(mid + 9, mid + 30, 4)):
+        for i in list(range(mid - 32, mid - 15, 4)) + list(range(mid + 16, mid + 33, 4)):
             for s in (-4.6, 4.6):
                 q = np.random.default_rng(i * 3 + int(s)); 
                 if q.random() < .3: continue
@@ -643,7 +603,7 @@ def build(year, out):
     # A pool too small to go round is stepped over.
     water = unary_union([g for g in get_parts(water) if g.area > 90]).buffer(1.2).buffer(-1.2); under = water.boundary & low_decks.buffer(-.7); water = water - low_decks.buffer(-.7); water = water.simplify(.5)
     wall = Shapes()
-    bridged = unary_union(high_decks).buffer(3)
+    bridged = unary_union(high_decks)
     def fence(ring, y0_, y1_):
         c = np.array(ring.coords)[:, :2]; lo, hi = np.c_[c[:, 0], np.full(len(c), y0_), c[:, 1]], np.c_[c[:, 0], np.full(len(c), y1_), c[:, 1]]; t = np.stack([lo[:-1], lo[1:], hi[1:], lo[:-1], hi[1:], hi[:-1]], 1).reshape(-1, 3); wall.tris(np.r_[t, t[::-1]], (1, 0, 0))
     for g in get_parts(water):
@@ -652,6 +612,11 @@ def build(year, out):
         # Clear of the bridges it stands high: whoever runs down off a levee would leap a low one.
         for line in get_parts(g.boundary - bridged):
             if line.geom_type == 'LineString' and line.length > .1: fence(line, 6.5, 45)
+        for line in get_parts(g.boundary & bridged):      # and under a bridge, up to its deck
+            if line.geom_type == 'LineString' and line.length > .1:
+                fine = line.segmentize(4); c = np.array(fine.coords); tops = on_road(*c.T) - 1.8      # each stretch to the deck above it
+                for i in range(len(c) - 1):
+                    if min(tops[i:i + 2]) > 6.5: fence(LineString(c[i:i + 2]), 6.5, float(min(tops[i:i + 2])))
     for line in get_parts(under):      # and nobody slips in beneath a low crossing
         if line.geom_type == 'LineString' and line.length > .1:
             c = np.array(line.coords); y_ = min(on_road(*c.T).min() if line.intersects(roads) else 2.4, on_trail(*c.T).min() if line.intersects(path_poly) else 99) - 2.0
@@ -672,19 +637,20 @@ def build(year, out):
     for p in P:
         if ways.intersects(p) and p.intersection(ways).area > 1: print('  on a road', np.round(np.array(p.centroid.coords[0]) / SCALE + MIDDLE), round(p.area))
     bad = inner & (h > on_road(X, Z)); print('  land through a road at', sorted({(round(x / SCALE + MIDDLE[0]), round(z / SCALE + MIDDLE[1])) for x, z in zip(X[bad], Z[bad])})[:8])
-    ends = Counter(tuple(p) for l in links_all for p in l[[0, -1]])
-    loose = sum(1 for point, degree in ends.items() if degree == 1 and not avenues.covers(Point(point)))
+    whole_plan = unary_union([strip(l, 1) for _, l, w, post in streets]) & sheet_; missing = (whole_plan - hole - roads.buffer(1) - shore_).length / 2
+    far_off = sum(roads.distance(p) > 45 for p in placed)
     river_sites = np.array(tree_sites + [p.centroid.coords[0] for p in plots])
     in_river = np.count_nonzero(nearest(river, *river_sites.T)[0] < 52)
-    for what, n_ in (('unsupported grid endpoints', loose),
+    for what, n_ in (('metres of the plan\'s streets not built', round(missing)), ('buildings over 45 m from a road', far_off),
                      ('buildings on a road, path or walk', onto), ('buildings in one another', int((a < b).sum())), ('places cut off from the clinic: ' + ', '.join(k for k, v in reach.items() if not v), sum(not v for v in reach.values())), ('places where the land breaks through a road', int((h[inner] > on_road(X[inner], Z[inner])).sum())),
                      ('tree or building centres in the Belle', in_river)):
         if n_: faults.append(f'{n_} {what}')
-    print(year, 'checks:', '; '.join(faults) or 'no faults', '| short links dropped', dropped, 'loose bits of road dropped', lost, 'pieces of road', len(get_parts(roads)), [round(g.area) for g in get_parts(roads)])
+    for g in get_parts(whole_plan - hole - roads.buffer(1) - shore_): print('  street missing', np.round(np.array(g.centroid.coords[0]) / SCALE + MIDDLE, 1), round(g.length / 2))
+    print(year, 'checks:', '; '.join(faults) or 'no faults', '| loose bits of road dropped', lost, 'pieces of road', len(get_parts(roads)), [round(g.area) for g in get_parts(roads)])
 
     colour = np.empty((N, N, 3)); colour[:] = (.37, .41, .28) if then else (.35, .38, .25)
     def tint(k, c): colour[:] = colour * (1 - k[..., None]) + np.array(c) * k[..., None]
-    tint(dev * (.85 if then else .55), (.44, .42, .39)); tint(within(Polygon(drawn(MARSH)[0]), 50) * .8, (.40, .44, .26)); tint(within(basin, 30) * .7, (.27, .32, .20)); tint(ramp(5, 2, off_levee) * (h > 5.5) * .7, (.52, .48, .34)); tint(ramp(2.2, .7, h) * .5, (.42, .38, .28)); tint(ramp(.3, -3, h), (.13, .17, .18))
+    tint(ramp(16, 0, distance_transform_edt(~contains_xy(unary_union(list(blocks.values())), X, Z)) * STEP) * (.85 if then else .55), (.44, .42, .39)); tint(within(Polygon(drawn(MARSH)[0]), 50) * .8, (.40, .44, .26)); tint(within(basin, 30) * .7, (.27, .32, .20)); tint(ramp(5, 2, off_levee) * (h > 5.5) * .7, (.52, .48, .34)); tint(ramp(2.2, .7, h) * .5, (.42, .38, .28)); tint(ramp(.3, -3, h), (.13, .17, .18))
     if not then: d = np.hypot(X - cx, Z - cz); tint(burnt * .9, (.30, .23, .19)); tint(ramp(cr + 20, cr - 40, d) * .6, (.24, .20, .18))
     tint(ramp(MAIN / 2 + 5, MAIN / 2 + 1, paved + 11) * .7, (.36, .34, .30))
     o = f'{out}/bellay_{year}'; os.makedirs(o, exist_ok=True)

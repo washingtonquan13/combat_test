@@ -17,32 +17,32 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
 - One unit of the atlas is 4 m. The map is the middle 2 km square of the atlas. Both years share places, streets and lots.
 - Taken from the atlas's own lines: river, side channels, lakes, canal, levees, marsh, floods, wild ground, basin, park, roads, bridges, railway,
   streetcar, power lines, waterworks, crater and burn scars.
-- **The atlas's district outlines are planning boundaries, not edges of anything.** They only say which part of town a place belongs to. Where
-  building stops comes from the land: it thins out past them, follows the roads, leaves gaps and keeps off low and wet ground.
-- **Streets (Astra's patch, 2026-12-29):** the atlas shows corridors, so junctions are designed, not drawn over one another. Exchange is one crossing,
-  Gardens Bridge has its own turning, and the streetcar shares the Mercy to Exchange road. Side streets end at a kerb, meet it nearly square
-  and are dropped if no main road can reach them. Yellow lines stop at junctions. In the six districts no lot lies over 45 m from a road.
+- **Streets, blocks and damage are Astra's street plan** ("Municipal proposal 01", 2026-12-29), built as drawn from
+  [bellay_plan.json](../../tools/overworld_lab/bellay_plan.json): geometry only. A street, block or break is changed there, not in the script.
+- A street bends softly between junctions and goes straight through them. Widths: bypass 20 m, arterial 16, collector 12, local 8, towpath 6.
+  Crossings are not drawn over: yellow lines stop at every junction.
+- **Buildings stand only in the plan's blocks:** along the block's streets first, at the district's setback, then inside, within about 42 m of a
+  street, until the block has the share of roofs the plan gives it. Heights come from the plan's storeys, 4.2 m each. Land without a block stays open.
+- 2052: a street the plan calls severed is cut only where the damage lies; lost blocks stand empty. The timber walk follows the plan's line from
+  the north landing to the south one. There a path takes over, then a footpath, then a marked crossing at the mill.
+- Courthouse, hospital and stadium are fitted into a block each, and shrink if it is small. The market sheds stand in two blocks behind the clock.
 - Water stops walkers and chasers. The edge is a wall nobody sees, open at bridges, walks and landings.
-- Every build looks for buildings on roads or in one another and for land through a road.
+- Every build looks for buildings on roads, in one another or over 45 m from a road, for plan streets not built and for land through a road.
 
 ## Measured
 
-- The loop is 3.3 km: 71.5 s in 2052 at the avatar's 48 m/s, the 5 s crossing included. Walked by itself: 2052 both ways, 1999 one way.
-- 60 walkers sent at the water in each year: one gets in, the same one both years, below Mercy Rise's bridge (see Open).
-- 4.9 to 5.4 ms a frame at eight stops, 1920 x 1080, RX 5700 XT.
+- The loop is 3.3 km: 71.4 s in 2052 at the avatar's 48 m/s, the 5 s crossing included. Walked by itself: 2052 both ways, 1999 one way.
+- 60 walkers sent at the water in each year: none gets in. Of 107 sent in under the bridges, two do in 2052 and none in 1999 (see Open).
+- 4.3 to 4.8 ms a frame at eight stops, 1920 x 1080, RX 5700 XT.
 
 ## Open
 
 - Chasers steer straight at the party. One across the river comes to the bank and stands there; they need way-finding. A chaser directly under a
   deck has not been tested properly.
 - Levees hardly show from above.
-- **River Gardens is thinner since the street patch:** 105 buildings to 67 in 2052, 114 to 73 in 1999. The 45 m rule accounts for nearly all of it:
-  without the rule 2052 has 106. What went is mostly the east bank, which never had streets (the lost buildings stood 84 m from a road, half of
-  them further). Mercy Rise loses 18 the same way. It wants streets on the east bank, not a longer distance. Left as submitted for comparison.
-- In 2052 the roads of the north-east corner join the rest nowhere: the broken highway cuts the junction itself. Side streets hid this before.
-  It is off the loop.
-- The water's edge is low under bridges, and someone coming down a levee can leap it below Mercy Rise's bridge and the lift bridge. Older than
-  the street patch.
-- Some landmarks stand up to 60 m from their mark on the atlas, to keep off its roads.
+- **Dense districts stay under the plan's share of roofs:** Ferry Ward 62 % of 86, Exchange 59 of 75, East Loom 59 of 67, North Union 63 of 69.
+  Separate box buildings cannot fill odd-shaped blocks further; that takes joined rows shaped to the block. The other districts are within 4 points.
+- 24 m of one street, at the edge of the map, are not built.
+- In 2052 someone coming down the levee can still leap the water's edge under Mercy Rise's bridge.
 - Outside the square and not built: the port, the western and eastern edges, the coast.
 - How long the avatar is hidden behind buildings has not been measured.
