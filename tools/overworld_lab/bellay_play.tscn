@@ -1,0 +1,333 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/overworld_lab/bellay_play.gd" id="play"]
+[ext_resource type="Script" path="res://world/overworld_district.gd" id="district"]
+[ext_resource type="PackedScene" path="res://world/overworld_door.tscn" id="door"]
+[ext_resource type="Script" path="res://tools/overworld_lab/bellay_door.gd" id="lab_door"]
+[ext_resource type="Script" path="res://tools/overworld_lab/bellay_prompt.gd" id="prompt"]
+[ext_resource type="Script" path="res://tools/overworld_lab/bellay_area_label.gd" id="label"]
+
+[sub_resource type="StyleBoxFlat" id="plate"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 18.0
+content_margin_bottom = 4.0
+bg_color = Color(0.05, 0.05, 0.07, 0.72)
+border_width_left = 3
+border_color = Color(0.85, 0.72, 0.45, 1)
+
+[node name="Play" type="Node3D"]
+script = ExtResource("play")
+
+[node name="Districts" type="Node3D" parent="."]
+
+[node name="MercyRise" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+display_name = "Mercy Rise"
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/MercyRise"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-588, -636, -320, -716, -28, -504, -132, -308, -288, -376, -444, -460, -640, -452)
+
+[node name="TheCut" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+display_name = "The Cut"
+danger = 0.0083
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/TheCut"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-600, -340, -200, -340, -60, -100, -60, 300, -200, 440, -600, 440)
+
+[node name="SouthBank" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+display_name = "South Bank"
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/SouthBank"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-584, 600, -400, 500, -310, 455, -150, 455, -60, 400, 10, 400, 90, 460, 130, 640, 60, 760, -304, 824, -612, 800)
+
+[node name="RiverGardens" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+display_name = "River Gardens"
+danger = 0.0100
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/RiverGardens"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(285, 55, 640, 20, 660, 200, 690, 300, 620, 440, 285, 440, 262, 230)
+
+[node name="FerryWard" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+display_name = "Ferry Ward"
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/FerryWard"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(304, -280, 564, -296, 616, -48, 264, 4)
+
+[node name="BellayExchange" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+display_name = "Bellay Exchange"
+danger = 0.0222
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/BellayExchange"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-28, -504, 248, -484, 304, -280, 264, 4, -12, -164, -132, -308)
+
+[node name="Farmland" type="Area3D" parent="Districts"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+danger = 0.0083
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Districts/Farmland"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(40, 190, 250, 200, 258, 440, 200, 560, 140, 560, 100, 460, 15, 395)
+
+[node name="Grounds" type="Node3D" parent="."]
+
+[node name="TheCut" type="Area3D" parent="Grounds"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Grounds/TheCut"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-600, -340, -200, -340, -60, -100, -60, 300, -200, 440, -600, 440)
+
+[node name="GardensLowGround" type="Area3D" parent="Grounds"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Grounds/GardensLowGround"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(285, 235, 395, 235, 440, 250, 470, 262, 560, 262, 640, 330, 600, 440, 290, 440)
+
+[node name="Farmland" type="Area3D" parent="Grounds"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Grounds/Farmland"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(40, 190, 250, 200, 258, 440, 200, 560, 140, 560, 100, 460, 15, 395)
+
+[node name="CraterSide" type="Area3D" parent="Grounds"]
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+monitorable = false
+script = ExtResource("district")
+
+[node name="Piece0" type="CollisionPolygon3D" parent="Grounds/CraterSide"]
+rotation = Vector3(1.5707964, 0, 0)
+depth = 400.0
+polygon = PackedVector2Array(-28, -504, 248, -484, 300, -285, 175, -200, 85, -250, 20, -285, -110, -360)
+
+[node name="Doors" type="Node3D" parent="."]
+
+[node name="TeachingClinic" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -327, 0, -535)
+script = ExtResource("lab_door")
+place = "Teaching clinic"
+
+[node name="OldHospitalWing" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -354.4, 0, -558)
+script = ExtResource("lab_door")
+place = "Old hospital wing"
+only_2052 = true
+
+[node name="GreenGatehouse" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -350, 0, 326)
+script = ExtResource("lab_door")
+place = "Green gatehouse"
+only_2052 = true
+
+[node name="Sawmill" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -295, 0, -150)
+script = ExtResource("lab_door")
+place = "Half-sunk sawmill"
+only_2052 = true
+
+[node name="RepairMarket" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -207, 0, 556)
+script = ExtResource("lab_door")
+place = "Repair market"
+only_2052 = true
+
+[node name="Mill" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -91, 0, 706)
+script = ExtResource("lab_door")
+place = "The mill"
+
+[node name="Cinema" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -193, 0, 609)
+script = ExtResource("lab_door")
+place = "Cinema"
+
+[node name="BalconyTerraces" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 510, 0, 137)
+script = ExtResource("lab_door")
+place = "Balcony terraces"
+
+[node name="FloodedVilla" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 494, 0, 252)
+script = ExtResource("lab_door")
+place = "Flooded villa"
+only_2052 = true
+
+[node name="MarketHall" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 522, 0, -107)
+script = ExtResource("lab_door")
+place = "Market hall"
+
+[node name="FerryClock" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 446, 0, -97.5)
+script = ExtResource("lab_door")
+place = "Ferry clock"
+
+[node name="Hotel" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 394, 0, -176)
+script = ExtResource("lab_door")
+place = "Hotel"
+spot_1999 = Vector2(394, -167.5)
+
+[node name="CourthouseRecords" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 52, 0, -259)
+script = ExtResource("lab_door")
+place = "Courthouse records desk"
+
+[node name="BankTower" parent="Doors" instance=ExtResource("door")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 9, 0, -279)
+script = ExtResource("lab_door")
+place = "Gutted bank tower"
+only_2052 = true
+
+[node name="Screen" type="CanvasLayer" parent="."]
+
+[node name="InteractPrompt" type="PanelContainer" parent="Screen"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -80.0
+offset_top = -60.0
+offset_right = 80.0
+offset_bottom = -30.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("prompt")
+
+[node name="Label" type="Label" parent="Screen/InteractPrompt"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Enter"
+horizontal_alignment = 1
+
+[node name="AreaLabel" type="Control" parent="Screen"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("label")
+
+[node name="Corner" type="Label" parent="Screen/AreaLabel"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 14.0
+offset_right = 20.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(0.95, 0.92, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("plate")
+
+[node name="Banner" type="PanelContainer" parent="Screen/AreaLabel"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 64.0
+offset_right = 260.0
+offset_bottom = 124.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("plate")
+
+[node name="Label" type="Label" parent="Screen/AreaLabel/Banner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.86, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Line" type="Label" parent="Screen"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -150.0
+offset_bottom = -100.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+
+[node name="Task" type="Label" parent="Screen"]
+offset_left = 20.0
+offset_top = 132.0
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20

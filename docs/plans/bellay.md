@@ -35,6 +35,17 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
 - 60 walkers sent at the water in each year: none gets in. Of 107 sent in under the bridges, two do in 2052 and none in 1999 (see Open).
 - 4.3 to 4.8 ms a frame at eight stops, 1920 x 1080, RX 5700 XT.
 
+## Rough play
+
+Walked by hand, Bellay has district names, doors and, in 2052, chasers; the self-walking runs have none of it. Layout in
+`bellay_play.tscn`, rules in `bellay_play.gd`.
+
+- Names use the live game's label. Fourteen doors (eight in 1999) use its marker and prompt; opening one only names the place.
+- Danger by district: Mercy Rise, South Bank and Ferry Ward are safe and end a chase. The Cut, the low ground of River Gardens and the
+  farmland west of it have up to two chasers, the Exchange's crater side three, and faster. A catch stops the party for two seconds.
+- `newcomer=1` is for somebody who has never seen the map: it hides lettering and test keys, starts at the clinic and asks for the mill
+  chimney and another way back (at most half of it the way out). The walk is logged to `user://bellay_walk_log.txt`.
+
 ## Open
 
 - Chasers steer straight at the party. One across the river comes to the bank and stands there; they need way-finding. A chaser directly under a

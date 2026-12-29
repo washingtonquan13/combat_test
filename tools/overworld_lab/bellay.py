@@ -379,7 +379,7 @@ def build(year, out):
     solid.box(gx, gz, 46, 30, y0 - 1.5, y0, CONCRETE); solid.box(gx + 3, gz - 1, 34, 20, y0, y0 + 17, PUMP); solid.box(gx + 3, gz - 1, 37, 23, y0 + 17, y0 + 19, np.array(PUMP) * .8)
     for s in (-9, 3, 15): solid.box(gx + s, gz + 9.2, 5, .6, y0 + 3, y0 + 11, np.array(PUMP) * .5)
     solid.box(gx - 26, gz - 24, 5, 5, -8, y0 + 15, RUST); solid.box(gx + 4, gz - 24, 5, 5, -8, y0 + 15, RUST); solid.box(gx - 11, gz - 24, 36, 4, y0 + 11, y0 + 15, RUST); solid.box(gx - 11, gz - 24, 26, 2, -4, y0 + 7, np.array(RUST) * .8)
-    link = np.linspace(g + (3, 0), (gx - 17, gz), 5); walks.append(strip(link, 7)); solid.sheet(strip(link, 7), lambda x, z: crown + (y0 - crown) * ramp(g[0] + 3, gx - 20, x), 0, .7, TIMBER)
+    foot = planks[int(np.argmin(np.hypot(*(planks - (gx - 17, gz)).T)))]; way_in = np.array((gx - 17, gz)) - foot; link = np.linspace(foot + way_in / np.hypot(*way_in) * 2, (gx - 17, gz), 5); walks.append(strip(link, 7)); solid.sheet(strip(link, 7), lambda x, z: crown + (y0 - crown) * ramp(g[0] + 3, gx - 24, x), 0, .7, TIMBER)
     walks.append(box(gx - 23, gz - 15, gx + 23, gz + 15))
     if not then:
         solid.box(gx - 14, gz + 7, 16, 13, y0 + 9, y0 + 10, PATCH, 0, lean=(-1, 1)); solid.box(gx + 6, gz - 3, 16, 9, y0 + 20, y0 + 21, (.16, .20, .34), lean=(0, -1)); solid.round(gx + 21, gz + 5, 4, y0, y0 + 10, GREY)
