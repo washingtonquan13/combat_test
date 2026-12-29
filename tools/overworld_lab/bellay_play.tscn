@@ -6,6 +6,17 @@
 [ext_resource type="Script" path="res://tools/overworld_lab/bellay_door.gd" id="lab_door"]
 [ext_resource type="Script" path="res://tools/overworld_lab/bellay_prompt.gd" id="prompt"]
 [ext_resource type="Script" path="res://tools/overworld_lab/bellay_area_label.gd" id="label"]
+[ext_resource type="PackedScene" path="res://tools/overworld_lab/bellay_demon.tscn" id="demon"]
+[ext_resource type="Resource" path="res://data/units/demons/hobgoblin.tres" id="hobgoblin"]
+[ext_resource type="Resource" path="res://data/units/demons/goblin_shaman.tres" id="goblin_shaman"]
+[ext_resource type="Resource" path="res://data/units/demons/lady.tres" id="lady"]
+[ext_resource type="Resource" path="res://data/units/demons/femme.tres" id="femme"]
+[ext_resource type="Resource" path="res://data/units/demons/brute.tres" id="brute"]
+[ext_resource type="Resource" path="res://data/units/demons/night.tres" id="night"]
+[ext_resource type="Resource" path="res://data/units/demons/test_pixie.tres" id="test_pixie"]
+[ext_resource type="Resource" path="res://data/units/demons/test_sprite.tres" id="test_sprite"]
+[ext_resource type="Resource" path="res://data/units/demons/haunt.tres" id="haunt"]
+[ext_resource type="Resource" path="res://data/units/demons/wilder.tres" id="wilder"]
 
 [sub_resource type="StyleBoxFlat" id="plate"]
 content_margin_left = 14.0
@@ -15,6 +26,38 @@ content_margin_bottom = 4.0
 bg_color = Color(0.05, 0.05, 0.07, 0.72)
 border_width_left = 3
 border_color = Color(0.85, 0.72, 0.45, 1)
+
+[sub_resource type="Curve3D" id="AroundTheClock"]
+closed = true
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 412, 0, -135, 0, 0, 0, 0, 0, 0, 468, 0, -135, 0, 0, 0, 0, 0, 0, 468, 0, -89.5, 0, 0, 0, 0, 0, 0, 440, 0, -86, 0, 0, 0, 0, 0, 0, 429, 0, -87.5, 0, 0, 0, 0, 0, 0, 417, 0, -89),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Curve3D" id="AroundTheMarket"]
+closed = true
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 468.5, 0, -135, 0, 0, 0, 0, 0, 0, 538, 0, -135, 0, 0, 0, 0, 0, 0, 541, 0, -125, 0, 0, 0, 0, 0, 0, 536, 0, -103, 0, 0, 0, 0, 0, 0, 522, 0, -93, 0, 0, 0, 0, 0, 0, 468.5, 0, -89),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Curve3D" id="ToTheFerry"]
+closed = true
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 407, 0, -152, 0, 0, 0, 0, 0, 0, 411, 0, -130, 0, 0, 0, 0, 0, 0, 417, 0, -90, 0, 0, 0, 0, 0, 0, 419.5, 0, -82, 0, 0, 0, 0, 0, 0, 423, 0, -57, 0, 0, 0, 0, 0, 0, 425.5, 0, -57, 0, 0, 0, 0, 0, 0, 421.5, 0, -82, 0, 0, 0, 0, 0, 0, 419, 0, -95, 0, 0, 0, 0, 0, 0, 416, 0, -130, 0, 0, 0, 0, 0, 0, 412, 0, -152),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 10
+
+[sub_resource type="Curve3D" id="BehindCourtAvenue"]
+closed = true
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 355, 0, -163, 0, 0, 0, 0, 0, 0, 407, 0, -157, 0, 0, 0, 0, 0, 0, 408, 0, -226, 0, 0, 0, 0, 0, 0, 364, 0, -228, 0, 0, 0, 0, 0, 0, 359, 0, -200, 0, 0, 0, 0, 0, 0, 357, 0, -180),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
 
 [node name="Play" type="Node3D"]
 script = ExtResource("play")
@@ -243,6 +286,84 @@ transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 9, 0, -279)
 script = ExtResource("lab_door")
 place = "Gutted bank tower"
 only_2052 = true
+
+[node name="Demons" type="Node3D" parent="."]
+
+[node name="Standing" type="Node3D" parent="Demons"]
+
+[node name="Hobgoblin" parent="Demons/Standing" instance=ExtResource("demon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 478, 0, -84)
+definition = ExtResource("hobgoblin")
+
+[node name="GoblinShaman" parent="Demons/Standing" instance=ExtResource("demon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 514, 0, -85.5)
+definition = ExtResource("goblin_shaman")
+
+[node name="Lady" parent="Demons/Standing" instance=ExtResource("demon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 526, 0, -118)
+definition = ExtResource("lady")
+
+[node name="Femme" parent="Demons/Standing" instance=ExtResource("demon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 461, 0, -111)
+definition = ExtResource("femme")
+
+[node name="Brute" parent="Demons/Standing" instance=ExtResource("demon")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 410, 0, -70)
+definition = ExtResource("brute")
+
+[node name="Strolling" type="Node3D" parent="Demons"]
+
+[node name="AroundTheClock" type="Path3D" parent="Demons/Strolling"]
+curve = SubResource("AroundTheClock")
+
+[node name="Place1" type="PathFollow3D" parent="Demons/Strolling/AroundTheClock"]
+progress = 0.0
+rotation_mode = 0
+
+[node name="Night" parent="Demons/Strolling/AroundTheClock/Place1" instance=ExtResource("demon")]
+definition = ExtResource("night")
+pace = 9.0
+
+[node name="Place2" type="PathFollow3D" parent="Demons/Strolling/AroundTheClock"]
+progress = 100.0
+rotation_mode = 0
+
+[node name="Pixie" parent="Demons/Strolling/AroundTheClock/Place2" instance=ExtResource("demon")]
+definition = ExtResource("test_pixie")
+pace = 11.0
+
+[node name="AroundTheMarket" type="Path3D" parent="Demons/Strolling"]
+curve = SubResource("AroundTheMarket")
+
+[node name="Place1" type="PathFollow3D" parent="Demons/Strolling/AroundTheMarket"]
+progress = 60.0
+rotation_mode = 0
+
+[node name="Sprite" parent="Demons/Strolling/AroundTheMarket/Place1" instance=ExtResource("demon")]
+definition = ExtResource("test_sprite")
+pace = 11.0
+
+[node name="ToTheFerry" type="Path3D" parent="Demons/Strolling"]
+curve = SubResource("ToTheFerry")
+
+[node name="Place1" type="PathFollow3D" parent="Demons/Strolling/ToTheFerry"]
+progress = 50.0
+rotation_mode = 0
+
+[node name="Haunt" parent="Demons/Strolling/ToTheFerry/Place1" instance=ExtResource("demon")]
+definition = ExtResource("haunt")
+pace = 7.0
+
+[node name="BehindCourtAvenue" type="Path3D" parent="Demons/Strolling"]
+curve = SubResource("BehindCourtAvenue")
+
+[node name="Place1" type="PathFollow3D" parent="Demons/Strolling/BehindCourtAvenue"]
+progress = 30.0
+rotation_mode = 0
+
+[node name="Wilder" parent="Demons/Strolling/BehindCourtAvenue/Place1" instance=ExtResource("demon")]
+definition = ExtResource("wilder")
+pace = 9.0
 
 [node name="Screen" type="CanvasLayer" parent="."]
 
