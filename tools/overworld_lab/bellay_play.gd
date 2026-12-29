@@ -126,10 +126,7 @@ func show_year() -> void:
 	for door: door_script in $Doors.get_children():
 		if then and door.only_2052:
 			continue
-		if not door.has_meta(&"spot"):
-			door.set_meta(&"spot", Vector2(door.position.x, door.position.z))
-		var spot: Vector2 = door.spot_1999 if then and door.spot_1999.is_finite() else door.get_meta(&"spot")
-		door.position = Vector3(spot.x, _floor(spot), spot.y)
+		door.position.y = _floor(Vector2(door.position.x, door.position.z))
 		door.visible = true
 		door.monitoring = true
 	_show_demon(not then)

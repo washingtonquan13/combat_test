@@ -1,11 +1,9 @@
 extends OverworldDoor
-## A rough door in Bellay: the live game's marker and prompt, but it leads nowhere. It only says which place it is.
+## A rough door in Bellay: the live game's marker and prompt, but it leads nowhere. It only says which district it is: each has one.
 
 signal opened(place: String)
 
 @export var place := ""
-## Where it stands in 1999, for a place whose 2052 spot is built over then: x and z.
-@export var spot_1999 := Vector2.INF
 @export var only_2052 := false
 
 

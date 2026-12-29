@@ -40,7 +40,8 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
 Walked by hand, Bellay has district names, doors and, in 2052, chasers and one peaceful demon; the self-walking runs have none of it. Layout in
 `bellay_play.tscn`, rules in `bellay_play.gd`.
 
-- Names use the live game's label. Fourteen doors (eight in 1999) use its marker and prompt; opening one only names the place.
+- Names use the live game's label. Each district has one entrance, at its landmark, with its marker
+  and prompt (The Cut has none in 1999); opening one only names the district.
 - Danger by district: Mercy Rise, South Bank and Ferry Ward are safe and end a chase. The Cut, the low ground of River Gardens and the
   farmland west of it have up to two chasers, the Exchange's crater side three, and faster. A catch stops the party for two seconds.
 - One peaceful demon stands in Ferry Ward in 2052 (`FerryWardDemon`): the live green NPC icon, no collision, no name and no prompt.

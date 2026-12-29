@@ -168,82 +168,36 @@ polygon = PackedVector2Array(-28, -504, 248, -484, 300, -285, 175, -200, 85, -25
 
 [node name="Doors" type="Node3D" parent="."]
 
-[node name="TeachingClinic" parent="Doors" instance=ExtResource("door")]
+[node name="MercyRise" parent="Doors" instance=ExtResource("door")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -327, 0, -535)
 script = ExtResource("lab_door")
-place = "Teaching clinic"
+place = "Mercy Rise"
 
-[node name="OldHospitalWing" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -354.4, 0, -558)
-script = ExtResource("lab_door")
-place = "Old hospital wing"
-only_2052 = true
-
-[node name="GreenGatehouse" parent="Doors" instance=ExtResource("door")]
+[node name="TheCut" parent="Doors" instance=ExtResource("door")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -350, 0, 326)
 script = ExtResource("lab_door")
-place = "Green gatehouse"
+place = "The Cut"
 only_2052 = true
 
-[node name="Sawmill" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -295, 0, -150)
-script = ExtResource("lab_door")
-place = "Half-sunk sawmill"
-only_2052 = true
-
-[node name="RepairMarket" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -207, 0, 556)
-script = ExtResource("lab_door")
-place = "Repair market"
-only_2052 = true
-
-[node name="Mill" parent="Doors" instance=ExtResource("door")]
+[node name="SouthBank" parent="Doors" instance=ExtResource("door")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -91, 0, 706)
 script = ExtResource("lab_door")
-place = "The mill"
+place = "South Bank"
 
-[node name="Cinema" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -193, 0, 609)
-script = ExtResource("lab_door")
-place = "Cinema"
-
-[node name="BalconyTerraces" parent="Doors" instance=ExtResource("door")]
+[node name="RiverGardens" parent="Doors" instance=ExtResource("door")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 510, 0, 137)
 script = ExtResource("lab_door")
-place = "Balcony terraces"
+place = "River Gardens"
 
-[node name="FloodedVilla" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 494, 0, 252)
-script = ExtResource("lab_door")
-place = "Flooded villa"
-only_2052 = true
-
-[node name="MarketHall" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 522, 0, -107)
-script = ExtResource("lab_door")
-place = "Market hall"
-
-[node name="FerryClock" parent="Doors" instance=ExtResource("door")]
+[node name="FerryWard" parent="Doors" instance=ExtResource("door")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 446, 0, -97.5)
 script = ExtResource("lab_door")
-place = "Ferry clock"
+place = "Ferry Ward"
 
-[node name="Hotel" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 394, 0, -176)
-script = ExtResource("lab_door")
-place = "Hotel"
-spot_1999 = Vector2(394, -167.5)
-
-[node name="CourthouseRecords" parent="Doors" instance=ExtResource("door")]
+[node name="BellayExchange" parent="Doors" instance=ExtResource("door")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 52, 0, -259)
 script = ExtResource("lab_door")
-place = "Courthouse records desk"
-
-[node name="BankTower" parent="Doors" instance=ExtResource("door")]
-transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 9, 0, -279)
-script = ExtResource("lab_door")
-place = "Gutted bank tower"
-only_2052 = true
+place = "Bellay Exchange"
 
 [node name="FerryWardDemon" parent="." instance=ExtResource("demon")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 478, 0, -84)
