@@ -3,7 +3,7 @@ extends Node3D
 ## 1, 2, 3, 4 swap between A, B, C and D on the spot, 5 between the trial camera and air and the game's own,
 ## 6 the size of the icons; 7 sends an enemy. The move, turn and zoom keys are the overworld's.
 ## From the command line, after `--`: route=A walks the route by itself and quits; stills=A dir=OUT saves the views;
-## clean=1 leaves the lettering off them. measure=A prints what is hidden from the camera; sizes=A and enemies=A save the pictures that compare those; cost=A times
+## climb=D walks up one ramp, along the interstate and down the other, line=cross instead on and off the roads from the grass. clean=1 leaves the lettering off them. measure=A prints what is hidden from the camera; sizes=A and enemies=A save the pictures that compare those; cost=A times
 ## a frame at every place (window of 1920x1080, nothing else running); view=game uses the game's camera and air.
 
 const BUILT := "res://tools/overworld_lab/built/"
@@ -36,6 +36,7 @@ var _style := ""
 var _route: PackedVector2Array
 var _places: Array
 var _walking := false
+var _seen_last := Vector2.INF
 var _at := 0
 var _label: Label
 var _enemy: OverworldAvatar
@@ -55,7 +56,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.add_child(_label)
 	add_child(layer)
-	var style: String = told.get("route", told.get("stills", told.get("measure", told.get("sizes", told.get("enemies", told.get("cost", "D"))))))
+	var style: String = told.get("route", told.get("stills", told.get("measure", told.get("sizes", told.get("enemies", told.get("cost", told.get("climb", "D")))))))
 	_avatar = preload("res://world/overworld_avatar.tscn").instantiate()
 	_avatar.move_speed *= SPEED_SCALE
 	_avatar.icon_scale = ICON_SCALE
@@ -69,6 +70,13 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	_label.visible = not told.has("clean")
 	if told.has("route"):
+		_put(0.0)
+		_walking = true
+	elif told.has("climb"):
+		_route.clear()
+		for p: Array in JSON.parse_string(FileAccess.get_file_as_string(BUILT + _style + "/route.json"))[told.get("line", "climb")]:
+			_route.append(Vector2(p[0], p[1]))
+		_put(0.0)
 		_walking = true
 	elif told.has("stills"):
 		await _stills(told["dir"])
@@ -155,12 +163,14 @@ func _build(style: String) -> Node3D:
 		land.material.show_colormap = true
 		land.collision.build())
 	world.set_meta(&"high", high)
-	world.add_child(_shapes(from + "solid.bin", true))
-	world.add_child(_shapes(from + "soft.bin", false))
+	world.add_child(_shapes(from + "solid.bin", 1))
+	world.add_child(_shapes(from + "soft.bin", TREES))
+	world.add_child(_shapes(from + "paint.bin", 0))
 	return world
 
 
-func _shapes(path: String, solid: bool) -> MeshInstance3D:
+## A saved mesh; what stands in the way of a walker or a measuring ray by its collision layer, 0 for nothing.
+func _shapes(path: String, layer: int) -> MeshInstance3D:
 	var f := FileAccess.open(path, FileAccess.READ)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -176,9 +186,9 @@ func _shapes(path: String, solid: bool) -> MeshInstance3D:
 	mesh.surface_set_material(0, clay)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.create_trimesh_collision()
-	if not solid:
-		(node.get_child(0) as StaticBody3D).collision_layer = TREES
+	if layer:
+		node.create_trimesh_collision()
+		(node.get_child(0) as StaticBody3D).collision_layer = layer
 	return node
 
 
@@ -208,6 +218,11 @@ func _put(along: float) -> void:
 	var y := high.get_pixel(int((p.x + HALF) / STEP), int((p.y + HALF) / STEP)).r
 	if y < 1.0:
 		y = _ground(p.x, p.y)
+	else:      # a road stands a little over the land
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+				Vector3(p.x, y + 6.0, p.y), Vector3(p.x, y - 2.0, p.y), 1, [_avatar.get_rid()]))
+		if hit:
+			y = hit.position.y
 	_avatar.velocity = Vector3.ZERO
 	_avatar.global_position = Vector3(p.x, y + 0.6, p.y)
 	_camera.frame()
@@ -274,6 +289,14 @@ func _physics_process(delta: float) -> void:
 	if _at == _route.size() - 1 and here.distance_to(_route[_at]) < 7.0:
 		print("WALKED ", _style, " in ", Engine.get_physics_frames() / 60.0, " s")
 		get_tree().quit()
+	if Engine.get_physics_frames() % 180 == 0:
+		if here.distance_to(_seen_last) < 4.0:
+			print("WALKED ", _style, " only as far as ", _avatar.global_position, ", point ", _at, " of ", _route.size())
+			for i in _avatar.get_slide_collision_count():
+				var hit := _avatar.get_slide_collision(i)
+				print("WALKED into ", hit.get_collider(), " at ", hit.get_position(), ", its face turned ", hit.get_normal())
+			get_tree().quit(1)
+		_seen_last = here
 	var way := (_route[_at] - here).normalized()
 	_avatar.walk(Vector3(way.x, 0, way.y), delta)
 
@@ -294,10 +317,11 @@ func _stills(dir: String) -> void:
 		for i: int in [2, 5]:
 			_put(float(_places[i][1]))
 			await _shoot("%s/%s_%d_%s.jpg" % [dir, _style, i, zoom[0]])
-	# Off the route, or turned: name, x, z, which way the camera looks in quarter turns to the left.
+	# Off the route, or turned: name, x, z, which way the camera looks in quarter turns to the left, how far off it is.
 	_camera.reach_to(160.0)
-	for side: Array in [["ship", -250.0, 640.0, 2.0], ["ship_near", -190.0, 760.0, 3.4], ["tunnel", -590.0, -20.0, 0.7], ["ramps", -120.0, 0.0, 0.0], ["plane", -250.0, 90.0, 0.5], ["south", -90.0, -60.0, 2.0]]:
+	for side: Array in [["ship", -250.0, 640.0, 2.0], ["ship_near", -190.0, 760.0, 3.4], ["tunnel", -590.0, -20.0, 0.7], ["ramps", -120.0, 0.0, 0.0], ["plane", -250.0, 90.0, 0.5], ["south", -90.0, -60.0, 2.0], ["merge", -200.0, -30.0, 0.6], ["merge_city", 70.0, -130.0, 3.5], ["streets", 60.0, -330.0, 0.0], ["mouth", -150.0, 20.0, 0.3, 70.0], ["mouth_city", 48.0, -190.0, 3.6, 70.0]]:
 		_camera._yaw = float(side[3]) * PI / 2.0
+		_camera.reach_to(side[4] if side.size() > 4 else 160.0)
 		_avatar.global_position = Vector3(side[1], _ground(side[1], side[2]) + 0.6, side[2])
 		_camera.frame()
 		await _shoot("%s/%s_%s.jpg" % [dir, _style, side[0]])

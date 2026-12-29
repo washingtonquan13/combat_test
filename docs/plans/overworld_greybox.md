@@ -92,7 +92,7 @@ Exile 2's Atlas, in post-apocalyptic America. Not every empty space is to be fil
 - **Between bridge and city:** a deserted checkpoint, the line of cars it stopped, an aeroplane down in the field. The
   slopes round them stay empty, and so does the land south of the river and north of the city.
 - **City edge:** houses thin out, then bare floors, then trees among them, along an edge that wanders.
-- **Interstate:** a ramp down to the main road on either side of it, the eastern one broken; signs; in the west it runs
+- **Interstate:** a ramp down to the main road on either side of it; signs; in the west it runs
   into a tunnel.
 - **Keys:** 6 changes the icon size (5, 6.5, 8), 7 sends an enemy.
 
@@ -111,7 +111,7 @@ against the trial's:
 
 | | Today | Trial |
 |---|---|---|
-| Greybox D, nine places | 2.5 to 3.2 | 2.5 to 3.1 |
+| Greybox D, nine places (with the roads below) | 2.8 to 3.6 | 2.9 to 3.5 |
 | Live overworld: town | 4.86 | 5.42 |
 | city | 3.76 | 4.48 |
 | forest | 7.93 | 8.94 |
@@ -119,3 +119,24 @@ against the trial's:
 
 The live map is the better guide (`live_cost.tscn`), having real buildings and trees: 12 to 20% more. Processor time and
 zooming out were not measured, and a finished D will cost more than its greybox.
+
+## Roads, built anew
+
+The user rejected the roads of the third round: strips laid over one another, which met neither the land nor each other,
+and a main road that looked painted on. It was the method already rejected on 2026-11-29. It is gone from the laboratory.
+
+- **One outline, one surface.** Every road on one level is joined into one shape, its inner corners rounded, and built as
+  one piece (`joined()`, `Shapes.sheet()`). Main road, city streets and the feet of the ramps are one shape; the
+  interstate and the heads of the ramps are the other. A ramp changes from one to the other where its piers give way to a bank.
+- **The land comes to the road** (`earth()`): cut or banked to its edge, with a shoulder that runs on into the ground.
+- **Walls** on ramps follow the kerb, sink over the last 46 m and end in it.
+- **City streets** lie on a 44 m grid, off the districts' own ground and out of the water; one that leads nowhere is taken away.
+- Kerbs and lines are drawn only (`paint.bin`) and stop nobody.
+
+Tested by walking (`climb=D`, `line=cross`, `route=X`): up one ramp, along the interstate and down the other; on and off
+the main road from the grass; the whole route in A, B, C and D. Ramps are at most 14% steep.
+
+With the trial camera, mean of four ways: avatar hidden 6%, chaser 102 m off hidden 8%, no landmark 10%. The rounds before
+put the avatar at the height of the bare land; it now stands on the road.
+
+The live map (`tools/overworld_kit/build_tile_world.py`) still has its old roads.
