@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://tools/overworld_lab/bellay_2052/trees/dead_trunk.res" id="1_uyjkg"]
+
+[node name="DeadTrunk" type="MeshInstance3D"]
+mesh = ExtResource("1_uyjkg")

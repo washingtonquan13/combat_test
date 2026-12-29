@@ -79,7 +79,7 @@ func _ready() -> void:
 		_walking = true
 	elif told.has("climb"):
 		_route.clear()
-		for p: Array in JSON.parse_string(FileAccess.get_file_as_string(BUILT + _style + "/route.json"))[told.get("line", "climb")]:
+		for p: Array in JSON.parse_string(FileAccess.get_file_as_string(_folder(_style) + "route.json"))[told.get("line", "climb")]:
 			_route.append(Vector2(p[0], p[1]))
 		_put(0.0)
 		_walking = true
@@ -142,13 +142,23 @@ func _look(view: StringName) -> void:
 	_show(_style)
 
 
-func _build(style: String) -> Node3D:
-	var from := BUILT + style + "/"
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + "route.json"))
+## Where a map's files are.
+func _folder(style: String) -> String:
+	return BUILT + style + "/"
+
+
+func _read_route(style: String) -> Dictionary:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_folder(style) + "route.json"))
 	_route.clear()
 	for p: Array in data.route:
 		_route.append(Vector2(p[0], p[1]))
 	_places = data.places
+	return data
+
+
+func _build(style: String) -> Node3D:
+	var from := _folder(style)
+	_read_route(style)
 	var world := Node3D.new()
 	var land := Terrain3D.new()
 	land.name = "Land"
@@ -202,6 +212,11 @@ func _ground(x: float, z: float) -> float:
 			Vector3(x, 300, z), Vector3(x, -40, z), SEEN, [_avatar.get_rid()]))
 	if hit:
 		return hit.position.y
+	return _land(x, z)
+
+
+## The land's own height, whatever stands on it.
+func _land(x: float, z: float) -> float:
 	var high: Image = _worlds[_style].get_meta(&"high")
 	return high.get_pixel(clampi(int((x + HALF) / STEP), 0, N - 1), clampi(int((z + HALF) / STEP), 0, N - 1)).r
 
@@ -219,8 +234,7 @@ func _spot(along: float) -> Vector2:
 func _put(along: float) -> void:
 	var p := _spot(along)
 	# From the road itself, never from a deck or a roof overhead.
-	var high: Image = _worlds[_style].get_meta(&"high")
-	var y := high.get_pixel(int((p.x + HALF) / STEP), int((p.y + HALF) / STEP)).r
+	var y := _land(p.x, p.y)
 	if y < 1.0:
 		y = _ground(p.x, p.y)
 	else:      # a road stands a little over the land
@@ -235,12 +249,11 @@ func _put(along: float) -> void:
 
 ## An enemy where the player can see it come: in the picture, on dry open land, with nothing before it.
 func _enemy_spot(away: float) -> Vector3:
-	var high: Image = _worlds[_style].get_meta(&"high")
 	var turns := range(16)
 	turns.shuffle()
 	for k: int in turns:
 		var at := _avatar.global_position + Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 16.0) * away
-		var land := high.get_pixel(clampi(int((at.x + HALF) / STEP), 0, N - 1), clampi(int((at.z + HALF) / STEP), 0, N - 1)).r
+		var land := _land(at.x, at.z)
 		if land > 0.0 and absf(_ground(at.x, at.z) - land) < 1.5 and _shows(Vector3(at.x, land + 6.0, at.z)):
 			return Vector3(at.x, land + 0.6, at.z)
 	return Vector3.INF
@@ -354,8 +367,7 @@ func _shows(at: Vector3, own := 0.0) -> bool:
 ## turned each way the player may turn it: whether the avatar shows, whether a chaser would (eight ways round, as far off as
 ## it appears today and half that; not where it would stand in a building), and which landmarks do.
 func _measure() -> void:
-	var marks: Array = JSON.parse_string(FileAccess.get_file_as_string(BUILT + _style + "/route.json")).marks
-	var high: Image = _worlds[_style].get_meta(&"high")
+	var marks: Array = JSON.parse_string(FileAccess.get_file_as_string(_folder(_style) + "route.json")).marks
 	var length := 0.0
 	for i in _route.size() - 1:
 		length += _route[i].distance_to(_route[i + 1])
@@ -379,7 +391,7 @@ func _measure() -> void:
 			for away: float in chasers:
 				for k in 8:
 					var at := here + Vector3.RIGHT.rotated(Vector3.UP, k * PI / 4.0) * away
-					var land := high.get_pixel(clampi(int((at.x + HALF) / STEP), 0, N - 1), clampi(int((at.z + HALF) / STEP), 0, N - 1)).r
+					var land := _land(at.x, at.z)
 					if land < -0.5 or absf(_ground(at.x, at.z) - land) > 1.5:
 						continue
 					at.y = land + 6.0
@@ -390,7 +402,7 @@ func _measure() -> void:
 						chasers[away][2] += 1
 			var any := false
 			for mark: Array in marks:
-				var foot := maxf(high.get_pixel(int((float(mark[1]) + HALF) / STEP), int((float(mark[2]) + HALF) / STEP)).r, 0.0)
+				var foot := maxf(_land(mark[1], mark[2]), 0.0)
 				var framed := false
 				var shown := 0
 				for y: float in [0.15, 0.5, 0.9]:

@@ -1,11 +1,14 @@
 extends "res://tools/overworld_lab/greybox_walk.gd"
-## Walk Bellay, as bellay.py builds it. 1 is 2052 and 2 is 1999, on the spot you stand. Space takes the ferry at either stage.
+## Walk Bellay. 1 is 2052, the scene edited by hand (bellay_2052.tscn); 2 is 1999 and 3 the 2052 it was made from, both as
+## bellay.py builds them; on the spot you stand. Space takes the ferry at either stage.
 ## 5 swaps the trial camera and the game's own, 6 the size of the icon, 7 sends an enemy, 8 puts the lettering away.
 ## Walked by hand it has district names, doors and, in 2052, chasers and one peaceful demon (bellay_play.gd). newcomer=1 is for somebody who has never seen it:
 ## it starts at the clinic with a task, without lettering or test keys, and logs to user://bellay_walk_log.txt.
 ## After `--`: route=bellay_2052 walks the loop by itself, line=back the other way; stills, measure and cost as in greybox_walk.gd.
 
-const YEARS := {KEY_1: "bellay_2052", KEY_2: "bellay_1999"}
+const BY_HAND := "bellay_2052"
+const GENERATED := "bellay_2052_generated"
+const YEARS := {KEY_1: BY_HAND, KEY_2: "bellay_1999", KEY_3: GENERATED}
 const BOARDS_WITHIN := 22.0
 const CROSSING_TIME := 5.0
 
@@ -18,11 +21,13 @@ var _toward := 1
 var _title: Label
 ## Only when a person walks: district names, doors, chasers and one peaceful demon.
 var _play: Node3D
+## The districts, chasers' grounds, doors and friendly of every year; they are laid out in the scene edited by hand.
+var _layout: Node3D
 var _newcomer := false
 
 
 func _init() -> void:
-	_first = "bellay_2052"
+	_first = BY_HAND
 
 
 func _ready() -> void:
@@ -58,32 +63,60 @@ func _ready() -> void:
 		_play = load("res://tools/overworld_lab/bellay_play.tscn").instantiate()
 		_play.walk = self
 		_play.newcomer = _newcomer
+		_play.add_child(_layout)
 		add_child(_play)
+	elif _layout:
+		_layout.queue_free()
 
 
 func _show(style: String) -> void:
 	super(style)
-	_label.text = style.get_slice("_", 1) + ("" if _view == &"trial" else "   the game's camera")
+	$Sea.visible = not _worlds[style].has_node(^"Sea")
+	_label.text = style.trim_prefix("bellay_").replace("_", " ") + ("" if _view == &"trial" else "   the game's camera")
 	if _play:
 		_play.show_year()
 
 
+func _folder(style: String) -> String:
+	match style:
+		BY_HAND: return "res://tools/overworld_lab/bellay_2052/"
+		GENERATED: return BUILT + "bellay_2052/"
+	return super(style)
+
+
+func _land(x: float, z: float) -> float:
+	if _style != BY_HAND:
+		return super(x, z)
+	var y: float = _worlds[_style].ground.data.get_height(Vector3(x, 0.0, z))
+	return -40.0 if is_nan(y) else y
+
+
 func _build(style: String) -> Node3D:
-	var world := super(style)
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BUILT + style + "/route.json"))
+	var world: Node3D = _by_hand() if style == BY_HAND else super(style)
+	var data := _read_route(style)
 	_ferry_at = int(data.ferry_at)
 	_ferry.clear()
 	_berths.clear()
 	for i in 2:
 		_ferry.append(Vector2(data.ferry[i][0], data.ferry[i][1]))
 		_berths.append(Vector2(data.boat[i][0], data.boat[i][1]))
-	var shore := _shapes(BUILT + style + "/wall.bin", SHORE)
-	shore.mesh = null
-	world.add_child(shore)
+	if style != BY_HAND:
+		var shore := _shapes(_folder(style) + "wall.bin", SHORE)
+		shore.mesh = null
+		world.add_child(shore)
 	_avatar.collision_mask |= SHORE
 	_boats[style] = _boat()
 	world.add_child(_boats[style])
 	_moor(_boats[style], 0)
+	return world
+
+
+func _by_hand() -> Node3D:
+	var world: Node3D = load("res://tools/overworld_lab/bellay_2052.tscn").instantiate()
+	world.get_node(^"Ground").set_camera(_camera)
+	_layout = world.get_node(^"Places")
+	world.remove_child(_layout)
+	_layout.owner = null
 	return world
 
 
@@ -171,7 +204,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_set_off(_stage())
 	elif key.physical_keycode == KEY_8:
 		_label.visible = not _label.visible
-	elif not key.physical_keycode in [KEY_3, KEY_4]:
+	elif key.physical_keycode != KEY_4:
 		super(event)
 
 

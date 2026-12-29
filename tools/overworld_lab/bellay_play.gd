@@ -1,7 +1,7 @@
 extends Node3D
 ## What makes Bellay roughly playable: district names, doors, chasers, one peaceful demon, and the newcomer's task with its log.
 ## bellay_walk.gd adds it only when a person walks; the self-walking runs never have it. Districts, chasers' grounds, doors and
-## the demon's place are laid out in bellay_play.tscn.
+## the demon's place are laid out in bellay_2052.tscn, under Places, for every year.
 ##
 ## Chasers follow the live overworld_encounters.gd where a map without fights can: a roll for every metre walked against the district's
 ## danger, a red icon that grows out of the ground in plain sight, no chase into a district without danger, and some quiet metres after
@@ -85,7 +85,7 @@ func _ready() -> void:
 	rng.randomize()
 	_line.hide()
 	_task.visible = newcomer
-	for door: door_script in $Doors.get_children():
+	for door: door_script in $Places/Doors.get_children():
 		door.opened.connect(_on_opened)
 	if newcomer:
 		_home = _party()
@@ -112,18 +112,18 @@ func show_year() -> void:
 	_year = walk._style
 	_drop_chasers()
 	_prompt.clear()
-	for door: door_script in $Doors.get_children():
+	for door: door_script in $Places/Doors.get_children():
 		door.visible = false
 		door.monitoring = false
 	_show_demon(false)
 	# The new year's ground answers no ray before it has been through the physics a few times.
 	for i in 4:
 		await get_tree().physics_frame
-	for mark: Array in JSON.parse_string(FileAccess.get_file_as_string(greybox.BUILT + _year + "/route.json")).marks:
+	for mark: Array in JSON.parse_string(FileAccess.get_file_as_string(walk._folder(_year) + "route.json")).marks:
 		if mark[0] == "Mill chimney":
 			_goal = Vector2(mark[1], mark[2])
 	var then := _year == "bellay_1999"
-	for door: door_script in $Doors.get_children():
+	for door: door_script in $Places/Doors.get_children():
 		if then and door.only_2052:
 			continue
 		door.position.y = _floor(Vector2(door.position.x, door.position.z))
@@ -175,7 +175,7 @@ func _physics_process(delta: float) -> void:
 		_last = Vector2.INF
 		return
 	_drive(delta)
-	if _year == "bellay_2052":
+	if _year != "bellay_1999":
 		_roll()
 
 
@@ -186,7 +186,7 @@ func _name_district(delta: float) -> void:
 		return
 	var step := _poll
 	_poll = 0.0
-	var here := _holding($Districts, _party())
+	var here := _holding($Places/Districts, _party())
 	if here != null and here.display_name.is_empty():
 		here = null
 	if here == _district:
@@ -230,9 +230,9 @@ func _say(words: String, stays := LINE_STAYS) -> void:
 # ---- the peaceful demon ----
 
 func _show_demon(here: bool) -> void:
-	$FerryWardDemon.visible = here
+	$Places/FerryWardDemon.visible = here
 	if here:
-		$FerryWardDemon.position.y = _drop(Vector2($FerryWardDemon.position.x, $FerryWardDemon.position.z))
+		$Places/FerryWardDemon.position.y = _drop(Vector2($Places/FerryWardDemon.position.x, $Places/FerryWardDemon.position.z))
 
 
 # ---- chasers ----
@@ -251,7 +251,7 @@ func _roll() -> void:
 	if _quiet > 0.0:
 		_quiet -= walked
 		return
-	var district := _holding($Districts, here)
+	var district := _holding($Places/Districts, here)
 	if district == null or district.danger <= 0.0 or rng.randf() >= district.danger * walked:
 		return
 	var worst := district.name == WORST
@@ -262,7 +262,7 @@ func _roll() -> void:
 ## A chaser on one of their grounds, where the player sees it grow.
 func _send(pace: float) -> void:
 	var at: Vector3 = walk._enemy_spot(greybox.ENEMY_APPEARS)
-	if not at.is_finite() or _holding($Grounds, Vector2(at.x, at.z)) == null:
+	if not at.is_finite() or _holding($Places/Grounds, Vector2(at.x, at.z)) == null:
 		return
 	# Never straight ahead: running at one another the two meet in a second, before a player can turn.
 	if walk._avatar.velocity.normalized().dot(walk._avatar.global_position.direction_to(at)) > AHEAD:
@@ -277,7 +277,7 @@ func _send(pace: float) -> void:
 
 
 func _drive(delta: float) -> void:
-	var safe := _is_safe(_holding($Districts, _party()))
+	var safe := _is_safe(_holding($Places/Districts, _party()))
 	for chaser: Chaser in _chasers.duplicate():
 		if chaser.body.is_entering():
 			continue
@@ -298,11 +298,11 @@ func _drive(delta: float) -> void:
 		if not chaser.hunts:
 			if not chaser.aim.is_finite() or at.distance_to(chaser.aim) < 4.0 or fmod(chaser.time, 4.0) < delta:
 				chaser.aim = at + Vector2.from_angle(rng.randf() * TAU) * 40.0
-			if _holding($Grounds, chaser.aim) == null:
+			if _holding($Places/Grounds, chaser.aim) == null:
 				chaser.aim = at
 			way = (chaser.aim - at).normalized() * STROLL
 		# It is not led into a safe district by a party walking along the edge of one.
-		elif _is_safe(_holding($Districts, at + way * 6.0)):
+		elif _is_safe(_holding($Places/Districts, at + way * 6.0)):
 			_let_go(chaser, "a safe district is in the way")
 			continue
 		chaser.body.steer = Vector3(way.x, 0.0, way.y)

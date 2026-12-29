@@ -688,5 +688,6 @@ func setup_live_info_panel() -> void:
 	if not viewport_container:
 		push_error("Terrain3DUI: setup_live_info_panel(): Failed to get editor viewport container")
 		return
-	viewport_container.add_child(live_info_panel, true)
+	# Local fix: the editor indexes this container's children in an array of four, so a fifth child aborts a checked build.
+	viewport_container.get_child(0).add_child(live_info_panel, true)
 	live_info_panel.visible = false

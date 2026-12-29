@@ -1,0 +1,44 @@
+[gd_resource type="Terrain3DAssets" load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://tools/overworld_lab/bellay_2052/trees/tree.tscn" id="1_66csx"]
+[ext_resource type="PackedScene" path="res://tools/overworld_lab/bellay_2052/trees/cypress.tscn" id="2_06ht2"]
+[ext_resource type="PackedScene" path="res://tools/overworld_lab/bellay_2052/trees/brown_cypress.tscn" id="3_6uxat"]
+[ext_resource type="PackedScene" path="res://tools/overworld_lab/bellay_2052/trees/dead_trunk.tscn" id="4_wq7ha"]
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_h1y6b"]
+name = "Tree"
+scene_file = ExtResource("1_66csx")
+density = 4.0
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 6000.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_vbku2"]
+name = "Cypress"
+id = 1
+scene_file = ExtResource("2_06ht2")
+density = 4.0
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 6000.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_xbx74"]
+name = "Brown cypress"
+id = 2
+scene_file = ExtResource("3_6uxat")
+density = 4.0
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 6000.0
+
+[sub_resource type="Terrain3DMeshAsset" id="Terrain3DMeshAsset_tbuvr"]
+name = "Dead trunk"
+id = 3
+scene_file = ExtResource("4_wq7ha")
+density = 4.0
+last_lod = 0
+last_shadow_lod = 0
+lod0_range = 6000.0
+
+[resource]
+mesh_list = Array[Terrain3DMeshAsset]([SubResource("Terrain3DMeshAsset_h1y6b"), SubResource("Terrain3DMeshAsset_vbku2"), SubResource("Terrain3DMeshAsset_xbx74"), SubResource("Terrain3DMeshAsset_tbuvr")])
