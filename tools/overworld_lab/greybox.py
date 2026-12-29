@@ -44,6 +44,11 @@ PATH = [(170, -430), (60, -470), (-90, -430), (-220, -400), (-330, -470), (-370,
 WRECK = (76, -426)
 TOWN = [(170, -430), (98, -426), (98, -470), (54, -470), (54, -426), (-166, -426)]
 RIVER = [(-1030, 120), (-600, 220), (-350, 170), (-150, 230), (60, 250), (250, 330), (500, 330)]
+# D's river swings; a bend it has left lies by itself. Levees follow it from bend to sea, broken where BREACH let it into
+# the low neighbourhood.
+BENDS = [(-1060, 200), (-930, 180), (-800, 330), (-660, 330), (-590, 180), (-470, 130), (-370, 215), (-250, 262), (-150, 232), (-30, 215), (70, 290), (200, 345), (310, 280), (470, 290), (620, 330)]
+OXBOW = [(-715, 455), (-660, 545), (-575, 530), (-535, 450), (-575, 395)]
+BREACH, LEVEE = (72, 372), 82      # LEVEE: metres from the middle of the river to the crest
 FORESTS = [(-540, 560, 250), (-660, -620, 270), (300, -860, 150)]
 SUNKEN = (30, 440, 120)
 CITY = (110, -390, 235, 215)
@@ -255,10 +260,13 @@ def build(name, out, slope=None):
     if S['terrace']:
         k = high / S['terrace']; f = k - np.floor(k)
         high = high * .15 + .85 * S['terrace'] * (np.floor(k) + ramp(.62, 1.0, f))
+    river = curve(BENDS if name == 'D' else RIVER); off_river = nearest(river, X, Z)[0]
     if S.get('worn'):
-        # Ridges with sharp backs where the land is high, a bluff along the river, and rain over it all.
+        # Ridges with sharp backs where the land is high, and rain over it all.
         back = 1 - 2 * abs(noise(11, 21)) + .5 * (1 - 2 * abs(noise(23, 22)))
-        high = high * (.75 + .35 * back) + 16 * ramp(70, 120, nearest(curve(RIVER), X, Z)[0] + 30 * noise(14, 23)) * ramp(260, 150, nearest(curve(RIVER), X, Z)[0]) * ramp(-.1, .4, noise(6, 24))
+        high = high * (.75 + .35 * back)
+        # The river's own plain, wide towards the sea: low, nearly level, its edge wandering.
+        plain = ramp(1.25, .7, off_river / (150 + 130 * ramp(-800, 0, X)) + .3 * noise(12, 41)); high = high * (1 - plain) + (.6 + .9 * noise(20, 42)) * plain
         high = np.maximum(rain(np.maximum(high, 0)), 0)
     h = 3 + high
     wet = np.exp(-(((X + 270) / 240) ** 2 + ((Z + 330) / 180) ** 2) ** 2)
@@ -277,7 +285,13 @@ def build(name, out, slope=None):
     flood = ramp(.18, .42, noise(22, 11) + .35 * noise(50, 12)) * ramp(9, 4, np.maximum(hills, 0)) * (1 - city)
     h = h * (1 - flood) - 1.5 * flood
     h = np.where(coast > 0, h, h) * ramp(-10, 70, coast) - 9 * ramp(40, -70, coast)
-    river = curve(RIVER); rd, _ = nearest(river, X, Z)
+    rd = off_river
+    if name == 'D':
+        # Marsh where the land runs out into the sea: hardly above it, cut by creeks, then only islands.
+        marsh = ramp(230, 150, coast + 50 * noise(16, 43)) * ramp(-230, -130, coast + 40 * noise(16, 43)) * np.maximum(ramp(-30, 60, Z), ramp(-640, -720, Z))
+        wander = noise(22, 44) + .35 * noise(60, 48); creeks = np.maximum(ramp(.24, .02, abs(wander)), .8 * ramp(.2, .02, abs(noise(38, 49))))
+        h = h * (1 - marsh) + marsh * (1.0 - 2.2 * ramp(110, -190, coast) + 1.5 * gaussian_filter(noise(64, 45), 2) - 2.6 * creeks)
+        off_bend = nearest(curve(OXBOW), X, Z)[0]; bend = ramp(30, 12, off_bend + 4 * noise(40, 46)); h = h * (1 - bend) - 2.2 * bend
     if soft_edge:
         # The furrow the aeroplane ploughed, and the berth the ship lies in.
         co, si = np.cos(PLANE_TURN), np.sin(PLANE_TURN); u, v = (X - PLANE[0]) * co + (Z - PLANE[1]) * si, -(X - PLANE[0]) * si + (Z - PLANE[1]) * co
@@ -287,6 +301,13 @@ def build(name, out, slope=None):
         berth = ramp(1.35, .85, np.hypot(u / 118, v / 34) + .2 * noise(20, 34)); h = h * (1 - berth) - 2.0 * berth
     rd = rd + 8 * noise(24, 8)
     h = h * ramp(26, 62, rd) - (3 + 2 * R) * ramp(46, 20, rd)
+    if name == 'D':
+        # The bank between river and levee is dry and whole; then the levees: a crest one can walk, above every flood but the one that broke it. They sink into the land at both ends.
+        h = np.where((off_river > 40) & (off_river < LEVEE), np.maximum(h, 1.6 - 11 * ramp(60, 30, rd) - 60 * ramp(230, 330, X)), h)
+        torn = np.hypot(X - BREACH[0], Z - BREACH[1]) + 5 * noise(60, 47)
+        gone = ramp(44, 24, torn); h = h * (1 - gone) + np.minimum(h, -2.0) * gone
+        crest = 9 - 10 * ramp(-520, -600, X) - 10 * ramp(250, 330, X) - 60 * ramp(330, 400, X) - 13 * ramp(52, 30, torn)
+        levee = crest - np.maximum(abs(off_river - LEVEE) - 5, 0) / 2.2; h = np.maximum(h, levee)
     # Level ground under what stands alone.
     for (x, z), r in ((SETTLE, 75), (HALL, S['hall'][0] * .8), (MAST, 30)):
         i, j = int((z + HALF) / STEP), int((x + HALF) / STEP)
@@ -298,12 +319,13 @@ def build(name, out, slope=None):
         i = np.clip((np.asarray(z) + HALF) / STEP, 0, N - 1.001); j = np.clip((np.asarray(x) + HALF) / STEP, 0, N - 1.001)
         a, b = i.astype(int), j.astype(int); u, v = i - a, j - b
         return (h[a, b] * (1 - v) + h[a, b + 1] * v) * (1 - u) + (h[a + 1, b] * (1 - v) + h[a + 1, b + 1] * v) * u
-    def lay(line, width, least, hump):
+    def lay(line, width, least, hump, lift=None):
         """The road's own height along the line, and the ground made to meet it, save where it bridges the river."""
         nonlocal h
         y = np.convolve(np.pad(np.maximum(ground(*line.T), least), 20, 'edge'), np.ones(41) / 41, 'valid')
         over = nearest(river, *line.T)[0]
         y = y + hump * ramp(120, 45, over)
+        if lift: y = np.maximum(y, lift(over)); y = np.convolve(np.pad(y, 4, 'edge'), np.ones(9) / 9, 'valid')
         at = np.arange(len(line)); fine = np.linspace(0, at[-1], len(line) * 6)
         d, i = nearest(np.c_[np.interp(fine, at, line[:, 0]), np.interp(fine, at, line[:, 1])], X, Z)
         full = np.interp(fine, at, y)
@@ -311,7 +333,8 @@ def build(name, out, slope=None):
         h = h * (1 - k) + (full[i] - .35) * k
         return y, d, over
     path_y, path_d, _ = lay(path, S['path'], .9, 0)
-    main_y, main_d, main_over = lay(main, S['main'], 2.6, S['hump'])
+    if name == 'D': lift = lambda over: 9.8 - np.maximum(over - LEVEE - 8, 0) * .08      # the road goes over the levees, not through them
+    main_y, main_d, main_over = lay(main, S['main'], 2.6, S['hump'], lift if name == 'D' else None)
     block_y, block_d, _ = lay(blocked, S['main'], 2.6, 0)
     main_y = main_y + 1.0; block_y = block_y + 1.0; path_y = path_y + .5      # every road stands on a bed of its own
 
@@ -319,7 +342,7 @@ def build(name, out, slope=None):
     # Roads are outlines first: every road on one level is joined into one shape, with rounded corners, and built as one
     # surface; the land is then cut and filled to meet it. No road is laid over another.
     from shapely import LineString, contains_xy, distance, get_parts, points, unary_union
-    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from scipy.ndimage import distance_transform_edt
     def earth(poly, y, keep=1.0, drop=.3, out=0):
         """Land brought to a paved outline: level with its edge, then a bank down or up to what was there."""
         nonlocal h
@@ -522,6 +545,7 @@ def build(name, out, slope=None):
             for b in np.arange(-radius, radius + .1, g):
                 x, z = cx + a + rng.uniform(-.12, .12) * g, cz + b + rng.uniform(-.12, .12) * g
                 if np.hypot(a, b) > radius or not free(x, z, max(w, d) * .5) or rng.random() < lone: continue
+                if name == 'D' and sink is not None and (stand(x, z) > .8 or np.hypot(x - BREACH[0], z - BREACH[1]) < 62): continue
                 y = stand(x, z) if sink is None else sink
                 solid.house(x, z, w * rng.uniform(.85, 1.15), d, y, low(x, z, d * .5, y, H * rng.uniform(.85, 1.2)), HOME, rng.choice([0, np.pi / 2]) + rng.uniform(-.12, .12)); n += 1
         return n
@@ -684,7 +708,7 @@ def build(name, out, slope=None):
                 x, z = cx + a + rng.uniform(-.3, .3) * g, cz + b + rng.uniform(-.3, .3) * g
                 if not (-HALF < x < HALF and -HALF < z < HALF): continue
                 edge = np.hypot(a, b) / radius + .55 * noise_at(x, z)
-                if edge > 1 or stand(x, z) < 1 or not free(x, z, r * .8): continue
+                if edge > 1 or stand(x, z) < 1 or (name == 'D' and off_bend[int((z + HALF) / STEP), int((x + HALF) / STEP)] < 44) or not free(x, z, r * .8): continue
                 y = stand(x, z); k = rng.uniform(.8, 1.15); Hh = low(x, z, r, y, H * k)
                 c = np.array(LEAF) * rng.uniform(.8, 1.2)
                 if name == 'A': soft.round(x, z, r * k, y - 1, y + Hh, c, 6, .08)
@@ -702,12 +726,12 @@ def build(name, out, slope=None):
     if name == 'D':
         # What must never come back, looked for each time it is built.
         from shapely import STRtree
-        P = np.array(plots); a, b = STRtree(P).query(P, predicate='intersects'); ways = unary_union([roads, track]); faults = []
+        P = np.array(plots); a, b = STRtree(P).query(P, predicate='intersects'); ways = unary_union([roads, track]); faults = []; here = contains_xy(roads.buffer(-.5), X, Z)
         edge = np.concatenate([np.array(q.coords)[:, :2] for p in get_parts(roads.buffer(5)) for q in (p.exterior, *p.interiors)])
         edge = edge[(abs(edge) < HALF - 9).all(1) & (nearest(river, *edge.T)[0] > 58)]
         for what, count in (('buildings on a road or the trail', sum(p.intersects(ways) for p in P)), ('buildings in one another', int((a < b).sum())),
                             ('pieces of road joined to nothing', len(get_parts(roads)) - 1),
-                            ('places where the land breaks through a road', int((h > on_road(X, Z))[contains_xy(roads.buffer(-.5), X, Z)].sum())),
+                            ('places where the land breaks through a road', int((h[here] > on_road(X[here], Z[here])).sum())),
                             ('places where a shoulder hangs over the land', int((on_road(*edge.T) - 4 > ground(*edge.T)).sum()))):
             if count: faults.append(f'{count} {what}')
         town = (path[:, 0] < 140) & (path[:, 0] > -160) & (path[:, 1] > -500); print('  trail in town: %d of %d m on streets' % ((town & contains_xy(roads, *path.T)).sum() * 4, town.sum() * 4))
@@ -719,7 +743,9 @@ def build(name, out, slope=None):
     tint(ramp(10 * R, 34 * R, h), (.50, .46, .38)); tint(wet * .8, (.29, .33, .24)); tint(city if name != 'D' else ramp(.35, .95, city + .35 * noise(40, 35) * (city < .97)) , (.42, .40, .37))
     steep = np.hypot(*np.gradient(gaussian_filter(h, 1), STEP)); tint(ramp(.7, 1.3, steep), (.40, .35, .30))
     tint(ramp(2.0, .6, h) * (1 - wet), (.52, .47, .36)); tint(ramp(0, -4, h), (.13, .17, .18))
-    if soft_edge: tint(scar * .85, (.30, .24, .18))
+    if soft_edge:
+        tint(scar * .85, (.30, .24, .18)); tint(marsh * ramp(-.4, .2, h) * .85, (.33, .39, .23))
+        tint(ramp(7, 3, abs(off_river - LEVEE)) * ramp(6, 8, crest) * (h > 6), (.55, .49, .35))
     tint(ramp(S['path'] / 2 + 5, S['path'] / 2 + 1, path_d) * .7, (.47, .40, .27))
     tint(ramp(S['main'] / 2 + 5, S['main'] / 2 + 2, paved + 2 + S['main'] / 2), (.34, .32, .29))
     d = os.path.join(out, name); os.makedirs(d, exist_ok=True)
@@ -728,7 +754,9 @@ def build(name, out, slope=None):
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(route, axis=0).T))]
     # Up one ramp, along the interstate and down the other, to be walked as a test.
     climb = np.r_[ramps[0][::-1], inter[(inter[:, 0] > -430) & (inter[:, 0] < 240)], ramps[1]] if ramps else route[:0]
-    json.dump(dict(route=route.round(2).tolist(), climb=climb.round(2).tolist(), cross=CROSS, length=s[-1], places=PLACES, marks=([('Freighter', *SHIP, 110, 60)] if name == 'D' else []) + [('Water tower', -330, 455, 2 * S['water'][1], S['water'][0]), ('River bridge', -150, 235, S['main'], S['truss'][0]), ('Great tower', *TOWER, S['tower'][0] * 1.5, S['tower'][1]), ('Domed hall', *HALL, S['hall'][0] * 1.5, S['hall'][1]), ('Radio mast', *MAST, S['mast'][1] * 3, S['mast'][0])]), open(d + '/route.json', 'w'))
+    # The length of the northern levee, over the main road, to be walked as a test.
+    bank = np.array(LineString(river).offset_curve(-LEVEE).simplify(1).coords); bank = bank[(bank[:, 0] > -500) & (bank[:, 0] < 235)] if name == 'D' else bank[:0]
+    json.dump(dict(levee=bank.round(2).tolist(), route=route.round(2).tolist(), climb=climb.round(2).tolist(), cross=CROSS, length=s[-1], places=PLACES, marks=([('Freighter', *SHIP, 110, 60)] if name == 'D' else []) + [('Water tower', -330, 455, 2 * S['water'][1], S['water'][0]), ('River bridge', -150, 235, S['main'], S['truss'][0]), ('Great tower', *TOWER, S['tower'][0] * 1.5, S['tower'][1]), ('Domed hall', *HALL, S['hall'][0] * 1.5, S['hall'][1]), ('Radio mast', *MAST, S['mast'][1] * 3, S['mast'][0])]), open(d + '/route.json', 'w'))
     print(name, 'homes', n_home, 'city masses', n_city, 'trees', n_tree, 'triangles', n, 'route %.0f m' % s[-1], 'highest land %.0f' % h.max())
 
 

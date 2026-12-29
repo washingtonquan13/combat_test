@@ -166,3 +166,19 @@ Mended in D:
 
 The route is now 2,417 m, 50 s, so D no longer compares metre for metre with A, B and C. Trial camera, mean of four
 ways: avatar hidden 4%, chaser 102 m off hidden 7%, no landmark 11%.
+
+### River, levees and marsh (first part of the land, approved 2026-12-28)
+
+In D only; the land of A and C is byte for byte what it was, and B shares their code.
+
+- **River** (`BENDS`): wide swings on a low plain that opens towards the sea; an old bend (`OXBOW`) lies by itself.
+- **Levees:** 9 m, 82 m from the middle of the river, a crest one can walk; the main road goes over them. One break
+  (`BREACH`) is what drowned the neighbourhood. 16 of its houses stood in the break or on dry land and are gone.
+- **Marsh:** along the coast south of the interstate and north of the city: hardly above water, cut by creeks, then islands.
+
+Tested by walking: route, ramps, on and off the road, and the northern levee end to end across the main road
+(`climb=D line=levee`). Trial camera, mean of four ways: avatar hidden 3%, chaser 102 m off hidden 7%, no landmark 9%.
+
+Open: the western hills are still the old rounded ridges; a few square notches in the river's bank; nothing yet stops the
+party walking into the water. Next: canal, drained fields and high ground, then the city's blocks. No supernatural place has been
+chosen.
