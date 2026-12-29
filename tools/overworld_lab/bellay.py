@@ -5,6 +5,7 @@ The lines are the atlas's own (1000 x 740, east right, south down), drawn at SCA
 the same places, streets and lots; only what became of them differs. Metres; x east, z south, water level 0.
 """
 import sys, os, re, json
+from collections import Counter, defaultdict
 import numpy as np
 from scipy.ndimage import gaussian_filter, distance_transform_edt, label
 from shapely import LineString, Point, Polygon, STRtree, box, contains_xy, distance, get_parts, points, prepare, unary_union
@@ -40,12 +41,16 @@ LAKES = 'M183 335C204 273 280 267 304 288S370 284 348 342 315 389 279 376 234 42
 BASIN = 'M341 235Q396 267 488 296L467 380 410 465 292 459 273 386Z'
 FLOODS = 'M329 285Q412 291 424 364T341 449L313 372Z M559 378Q622 368 666 423L621 464 558 436Z'      # 2052
 WILD = 'M376 313L424 267 465 365 376 440 276 453 312 376Z M186 174L235 155 251 216 190 263 117 216Z M442 494L483 460 549 485 601 531 493 518Z M612 399L679 357 741 393 680 445Z M699 142L765 118 826 172 774 221 693 212Z'      # 2052
-HIGH = ['M281 111L476 97 651 137 790 116', 'M282 -5L281 111 332 205 369 175 419 192 472 238 534 272 670 228 844 240', 'M476 97L534 272', 'M501 381L457 474 338 513 190 467']
+# The atlas shows corridors. Resolve the bridgeheads before drawing neighbourhoods.
+# Exchange Bridge lines up with the north road. Gardens gets its own T east of it.
+# The streetcar shares the Mercy–Exchange pavement as far as the ferry.
+SPINE = 'M419 192L472 238 534 272 594 279'
+HIGH = ['M281 111L476 97 651 137 790 116', 'M282 -5L281 111 332 205 369 175 ' + SPINE[1:] + ' 670 228 844 240', 'M476 97L531 226 534 272', 'M501 381L457 474 338 513 190 467']
 # Roads over the Belle: letter, line, height of the deck, whether 2052 still has it. The atlas breaks C and leaves D and E.
-BRIDGES = [('B', 'M419 192L424 249 393 351', 9.0, True), ('C', 'M534 272L501 381', 13.0, False), ('D', 'M534 272L650 359', 13.0, True), ('E', 'M670 228L650 359', 13.0, True)]
-TRAM = 'M419 192L455 223 510 253 594 279 686 242'
-LOCAL = [TRAM, 'M534 272L594 279', 'M606 353L650 359', 'M573 408L606 353', 'M457 474L617 483 744 493', 'M277 188L332 205', 'M281 111L385 151 419 192', 'M457 474L479 570 562 599', 'M534 272L580 166 651 137 707 48',
-         'M651 137L670 228', 'M573 408L501 381', 'M190 467L274 425 338 513 364 585', 'M617 483L583 551 562 599', 'M744 493L730 403 650 359', 'M650 359L744 493']
+BRIDGES = [('B', 'M419 192L424 249 393 351', 9.0, True), ('C', 'M534 272L501 381', 13.0, False), ('D', 'M546 273.4L546 281 650 359', 13.0, True), ('E', 'M670 228L650 359', 13.0, True)]
+TRAM = SPINE + ' 670 228'
+LOCAL = ['M606 353L650 359', 'M573 408L606 353', 'M463 461.32L490 476 617 483 744 493', 'M277 188L332 205', 'M281 111L400 149 400 185.54', 'M457 474L479 570 562 599', 'M531 226L580 166 651 137 707 48',
+         'M651 137L670 228', 'M573 408L501 381', 'M190 467L274 425 338 513 364 585', 'M617 483L583 551 562 599', 'M744 493L730 403 682 396 650 359', 'M682 396L744 493']
 TOWPATH = 'M393 351Q374 366 401 408L431 450 457 474'
 FERRY = ((598.0, 303.4), (602.6, 333.2))      # the two slips, on the atlas's line from Ferry Ward to River Gardens
 CRATER = (566, 166, 52)
@@ -119,6 +124,84 @@ class Masses(Shapes):
 def way(points_, r=12): return curve(corners(points_, r) + [tuple(points_[-1])])
 
 
+def side_streets(links, avenues):
+    """Terminate each district grid at the kerb. Only a grid node or an actual
+    contact with the avenue can support a street end. Trim before pruning."""
+    from shapely.ops import nearest_points
+
+    edges = {}
+    for (p, q), line in links.items():
+        a, b = line[0], line[-1]
+        # An intersection can split a grid edge into two independent approaches.
+        for piece in get_parts(LineString([a, b]) - avenues):
+            if piece.length < 17:
+                continue
+            u, v = np.array(piece.coords)[[0, -1]]
+            entry = None if np.linalg.norm(u - a) > .01 else p
+            exit_ = None if np.linalg.norm(v - b) > .01 else q
+            if entry is None and exit_ is None:
+                continue
+            # A grid ending just shy of the kerb may still make a good T.
+            if entry is not None and exit_ is not None:
+                if avenues.distance(Point(u)) < 12:
+                    entry = None
+                elif avenues.distance(Point(v)) < 12:
+                    exit_ = None
+            if exit_ is None:
+                entry, exit_, u, v = exit_, entry, v, u
+            if entry is None:
+                # Reject glancing approaches. A short perpendicular lead-in
+                # avoids paving the triangular sliver alongside the avenue.
+                if avenues.distance(Point(v)) < 16:
+                    continue
+                foot = np.array(nearest_points(Point(v), avenues)[1].coords[0])
+                if np.linalg.norm(foot - v) < .68 * np.linalg.norm(u - v):
+                    continue
+                u = foot + (foot - v) * (2 / np.linalg.norm(foot - v))
+            elif avenues.distance(LineString([u, v])) < 12:
+                continue
+            # Two clipped edges from one node can snap to the same foot.
+            # Count that approach once so it cannot support its own dead end.
+            edges[entry, exit_] = np.linspace(u, v, 15)
+
+    while True:
+        degree = Counter(n for a, b in edges for n in (a, b) if n is not None)
+        leaves = [k for k in edges if any(degree[n] == 1 for n in k if n is not None)]
+        if not leaves:
+            break
+        for key in leaves:
+            del edges[key]
+    # A closed grid can survive leaf pruning without a single way in.
+    # Flood from the kerbs, keeping only streets reachable from a corridor.
+    neighbours = defaultdict(set)
+    for a, b in edges:
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    seen, todo = {None}, [None]
+    while todo:
+        for n in neighbours[todo.pop()] - seen:
+            seen.add(n)
+            todo.append(n)
+    return [line for (a, b), line in edges.items() if a in seen]
+
+
+def junctions(parts):
+    """Keep yellow paint clear of intersecting corridors, including T junctions."""
+    beds = [strip(line, width) for line, _, width in parts]
+    tree = STRtree(beds)
+    cuts = []
+    for i, bed in enumerate(beds):
+        if parts[i][2] < 13:
+            continue
+        for j in tree.query(bed, predicate='intersects'):
+            if j == i or (j < i and parts[j][2] >= 13):
+                continue
+            # A side street only reaches the kerb. Carry its opening across
+            # the complete carriageway so neither stripe runs past the turn.
+            cuts.append((bed & beds[j]).buffer(parts[i][2] / 2 + 3, quad_segs=4))
+    return unary_union(cuts)
+
+
 def build(year, out):
     then = year == 1999; rng = np.random.default_rng(1999); slope = SLOPE['D']
     solid, soft, lines = Masses(), Masses(), Masses(); solid.walked = True
@@ -186,7 +269,7 @@ def build(year, out):
         if not (then or stands): broken.append(across(line, mid, 44, 60))
     roads = [strip(l, w) for l, _, w in parts]; hole = unary_union([*broken, Point(0, 9e4)])
     if not then: hole = unary_union([hole, Point(cx, cz).buffer(cr + 14), across(way([at(476, 97), at(651, 137), at(790, 116)]), int(np.argmin(np.hypot(*(way([at(476, 97), at(651, 137), at(790, 116)]) - at(650, 138)).T))), 60, 60)])
-    sheet_ = box(6 - HALF, 6 - HALF, HALF - 6, HALF - 6); roads = (joined(roads) - hole) & sheet_
+    sheet_ = box(6 - HALF, 6 - HALF, HALF - 6, HALF - 6); roads = (joined(roads, 5) - hole) & sheet_
     slips = [np.array(at(*p)) for p in FERRY]; inland = [np.array(at(594, 279)), np.array(at(606, 353))]
     quay = [road(way([inland[i], slips[i] + (inland[i] - slips[i]) * .16]), 11.0) for i in (0, 1)]; roads = joined([roads, *(strip(l, 11) for l in quay)], 6)
     towpath = curve(drawn(TOWPATH)[0]); timber = way(drawn(BRIDGES[0][1])[0]); gate = np.array(at(400, 403))
@@ -196,7 +279,8 @@ def build(year, out):
     planks = planked[:dry] if not then else towpath[(towpath[:, 1] > at(0, 414)[1]) & (towpath[:, 1] < at(0, 431)[1])]
 
     # Streets: a grid of its own for each district, kept to its outline and to dry land; what leads nowhere is taken away.
-    big = roads.buffer(3); lots = []; links_all = []; dropped = 0
+    avenues = roads
+    lots = []; links_all = []; dropped = 0
     court, clock = np.array(at(501, 227)), np.array(at(606.5, 291)); stack = np.array(at(470, 487)); clinic = np.array(at(420, 167))
     bowl_at = np.array(at(545, 163))      # the stadium, clear of the road the atlas runs past it
     own = [Point(court).buffer(76), box(clock[0] - 14, clock[1] - 20, clock[0] + 116, clock[1] + 24), box(stack[0] - 16, stack[1] - 16, stack[0] + 112, stack[1] + 68), Point(clinic).buffer(58), Point(gate).buffer(40), Point(at(399, 486)).buffer(24), Point(at(623, 543)).buffer(60), Point(at(557, 244)).buffer(26), Point(at(557, 299)).buffer(20), Point(at(478, 221)).buffer(26), *([Point(bowl_at).buffer(125)] if then else [])]
@@ -207,7 +291,7 @@ def build(year, out):
     away = []
     for k, zone in zones.items(): i = contains_xy(zone, X, Z); away.append((distance_transform_edt(~i) - distance_transform_edt(i)) * STEP + 26 * noise(22, 200 + k))
     kin = np.array(list(zones))[np.argmin(away, 0)]; out_of = np.min(away, 0) + 60 * noise(13, 190) + 24 * noise(44, 191)
-    off_road = np.minimum.reduce([nearest(l, X, Z)[0] for l, _, w in parts if w >= 13]); wetness = ramp(1.6, 3.4, gaussian_filter(base, 4)) if then else ramp(.8, 2.6, gaussian_filter(base, 4))
+    off_road = nearest(np.concatenate([l for l, _, w in parts if w >= 13]), X, Z)[0]; wetness = ramp(1.6, 3.4, gaussian_filter(base, 4)) if then else ramp(.8, 2.6, gaussian_filter(base, 4))
     dev = np.maximum(ramp(110, -50, out_of), .75 * ramp(75, 35, off_road) * ramp(420, 60, out_of)) * wetness * (1 - .8 * ramp(.3, .55, noise(24, 192))) * ramp(8, 30, near_water) * (1 - within(basin, 30)) * (1 - .9 * within(Polygon(drawn(PARK)[0]), 16))
     for k, zone in zones.items():
         a, b, turn, kind, tone = FABRIC[k]; c0 = np.array(zone.centroid.coords[0]); e1, e2 = np.array((np.cos(turn), np.sin(turn))), np.array((-np.sin(turn), np.cos(turn)))
@@ -222,30 +306,31 @@ def build(year, out):
                 if dev[g[:, 1], g[:, 0]].mean() < .42 or (kin[g[:, 1], g[:, 0]] == k).mean() < .6: continue
                 if near_water[g[:, 1], g[:, 0]].min() < 0 or (not then and (np.hypot(*(l - (cx, cz)).T).min() < cr + 45 or base[g[:, 1], g[:, 0]].min() < .6)): dropped += 1; continue
                 links[(i, j), to] = l
-        while True:
-            ends = {}
-            for p, q in links: ends[p] = ends.get(p, 0) + 1; ends[q] = ends.get(q, 0) + 1
-            stubs = [q for q, l in links.items() if min(ends[q[0]], ends[q[1]]) == 1 and not strip(l, STREET).intersects(roads)]
-            if not stubs: break
-            dropped += len(stubs)
-            for q in stubs: del links[q]
-        for l in links.values(): links_all.append(l); parts.append((l, on_level(l), STREET))
+        streets = side_streets(links, roads)
+        dropped += len(links) - len(streets)
+        links_all.extend(streets)
+        parts.extend((l, on_level(l), STREET) for l in streets)
         for i in range(-n, n):
             for j in range(-n, n):
                 m = c0 + e1 * a * (i + .5) + e2 * b * (j + .5)
                 if max(abs(m)) < HALF - 30 and value(kin, *m) == k and value(dev, *m) > .12: lots.append((k, m, e1, e2, turn, (i * 31 + j * 7 + k) % 97))
-    # Houses facing the roads out of town, where no street runs.
+    # Use remaining street frontage at the quay as well as on the outskirts.
     for l, _, w in list(parts):
         if w < 13: continue
         for i in range(8, len(l) - 8, 6):
             d = l[i + 1] - l[i - 1]; d = d / np.hypot(*d); q_ = np.array((-d[1], d[0]))
             for s_ in (-1, 1):
                 m = l[i] + q_ * s_ * (w / 2 + 15)
-                if max(abs(m)) < HALF - 30 and .1 < value(dev, *m) and value(out_of, *m) > 10: lots.append((-int(value(kin, *m)), m, d, q_, float(np.arctan2(d[1], d[0])), (i * 13 + s_) % 97))
+                if max(abs(m)) < HALF - 30 and .1 < value(dev, *m) and (value(out_of, *m) > 10 or value(kin, *m) == 2): lots.append((-int(value(kin, *m)), m, d, q_, float(np.arctan2(d[1], d[0])), (i * 13 + s_) % 97))
     def longer(l): d = (l[1] - l[0]); d = d / np.hypot(*d) * STREET / 2; return np.r_[[l[0] - d], l, [l[-1] + d]]
     roads = joined([roads, *(strip(longer(l), STREET) for l in links_all)], 3) - hole
     pieces = get_parts(roads); start = Point(at(419, 192)); far_side = Point(at(457, 474)); kept = [g for g in pieces if g.area > 2500]
     lost = len(pieces) - len(kept); roads = unary_union([Polygon(g.exterior, [q for q in g.interiors if Polygon(q).area > 160]) for g in kept])
+    # Keep central lots within a short frontage setback, even when the
+    # underlying grid was pruned. Outlying farms use separate placement.
+    frontage = roads.buffer(45)
+    prepare(frontage)
+    lots = [lot for lot in lots if abs(lot[0]) not in NAMES or frontage.contains(Point(lot[1]))]
     on_road = heights(parts); on_road_ = on_road
     wet_edge = ramp(44, 60, off_river + 4) * ramp(18, 28, off_side)      # under a bridge the land keeps its bed
     def earth(poly, y, keep_=1.0, drop=.3, reach=60):
@@ -268,10 +353,11 @@ def build(year, out):
     inner_road = roads.buffer(-1); prepare(inner_road)
     def paint(poly, y, colour): lines.sheet(poly, y, .45, .2, colour)
     paint(roads - roads.buffer(-.9), on_road, (.58, .56, .53))
+    stripe_area = inner_road - junctions(parts)
     worn = ([], [])
     for line, y, w in parts:
         if w < 13: continue
-        for side in ((-.55, .55) if w > 15 else (0,)): paint((LineString(line).offset_curve(side).buffer(.25, cap_style='flat') if side else strip(line, .5)) & inner_road, on_road, (.72, .56, .20))
+        for side in ((-.55, .55) if w > 15 else (0,)): paint((LineString(line).offset_curve(side).buffer(.25, cap_style='flat') if side else strip(line, .5)) & stripe_area, on_road, (.72, .56, .20))
         if not then and w != 11:      # patched and grown over
             for i in range(4, len(line) - 4, 9):
                 q = np.random.default_rng(i * 7 + int(w)); c = line[i] + q.uniform(-w / 3, w / 3, 2); worn[q.integers(2)].append(Point(c).buffer(q.uniform(1.5, 4), 3))
@@ -356,7 +442,7 @@ def build(year, out):
     # ---- what stands apart ----
     marks, plots = [], []; route = np.r_[timber[:int(np.argmin(np.hypot(*(timber - planked[0]).T)))], planked] if not then else np.r_[timber, towpath[1:]]
     route = np.r_[route, way([at(457, 474), at(501, 381), at(573, 408), at(606, 353)])[1:], [stages[1][0] - stages[1][1] * 7]]; ferry_at = len(route)
-    route = np.r_[route, [stages[0][0] - stages[0][1] * 7], quay[0][::-1], way([at(594, 279), at(534, 272), at(472, 238), at(419, 192)])[1:]]
+    route = np.r_[route, [stages[0][0] - stages[0][1] * 7], quay[0][::-1], way(drawn(SPINE)[0])[::-1][1:]]
     def low(x, z, r, y0_, high):
         near = route[(abs(route[:, 0] - x) < r + 7) & (route[:, 1] < z - r)]; return high if not len(near) else min(high, ((z - r - near[:, 1]).min() - 3) * slope)
     def frame(x, z, w, d, y, H, turn, q, colour):
@@ -524,7 +610,7 @@ def build(year, out):
                 a = heading(line, i); x, z = line[i] + np.array((-np.sin(a), np.cos(a))) * s; t = np.array([(.50, .24, .18), (.52, .50, .46), (.26, .32, .38)][q.integers(3)]); a += np.pi / 2 + q.uniform(-.15, .15); solid.box(x, z, 5, 11, y[i] - .4, y[i] + 2.4, t, a); solid.box(x, z, 4.2, 5, y[i] + 2.4, y[i] + 4.2, t * .6, a, .85)
 
     # ---- trees ----
-    taken = unary_union([roads.buffer(6), path_poly.buffer(7), *(w.buffer(8) for w in walks), *[p.buffer(2) for p in plots], keep.buffer(-30)]); prepare(taken); prepare(basin); prepare(grown); n_tree = 0
+    taken = unary_union([roads.buffer(6), path_poly.buffer(7), *(w.buffer(8) for w in walks), *[p.buffer(2) for p in plots], keep.buffer(-30)]); prepare(taken); prepare(basin); prepare(grown); n_tree = 0; tree_sites = []
     built_up = unary_union(list(zones.values())); prepare(built_up); river_side = off_river
     green, fen = Polygon(drawn(PARK)[0]), Polygon(drawn(MARSH)[0]); prepare(green); prepare(fen); bark = (.36, .30, .25); clump = noise(30, 12)
     for a in np.arange(-HALF + 14, HALF - 10, 17):
@@ -547,7 +633,7 @@ def build(year, out):
                 H = low(x, z, 8, y, 11 + 8 * q[4]); r = 6 + 3.5 * q[5]
                 if H < 5: continue
                 soft.dome(x, z, r, y - 1, H, np.array(LEAF) * (.85 + .4 * q[3]), 8, 2)
-            n_tree += 1
+            n_tree += 1; tree_sites.append((x, z))
 
     # ---- the water's edge: nobody walks into it ----
     import cv2
@@ -586,8 +672,13 @@ def build(year, out):
     for p in P:
         if ways.intersects(p) and p.intersection(ways).area > 1: print('  on a road', np.round(np.array(p.centroid.coords[0]) / SCALE + MIDDLE), round(p.area))
     bad = inner & (h > on_road(X, Z)); print('  land through a road at', sorted({(round(x / SCALE + MIDDLE[0]), round(z / SCALE + MIDDLE[1])) for x, z in zip(X[bad], Z[bad])})[:8])
-    for what, n_ in (('buildings on a road, path or walk', onto), ('buildings in one another', int((a < b).sum())), ('places cut off from the clinic: ' + ', '.join(k for k, v in reach.items() if not v), sum(not v for v in reach.values())), ('places where the land breaks through a road', int((h[inner] > on_road(X[inner], Z[inner])).sum())),
-                     ('trees or masses in the river', 0)):
+    ends = Counter(tuple(p) for l in links_all for p in l[[0, -1]])
+    loose = sum(1 for point, degree in ends.items() if degree == 1 and not avenues.covers(Point(point)))
+    river_sites = np.array(tree_sites + [p.centroid.coords[0] for p in plots])
+    in_river = np.count_nonzero(nearest(river, *river_sites.T)[0] < 52)
+    for what, n_ in (('unsupported grid endpoints', loose),
+                     ('buildings on a road, path or walk', onto), ('buildings in one another', int((a < b).sum())), ('places cut off from the clinic: ' + ', '.join(k for k, v in reach.items() if not v), sum(not v for v in reach.values())), ('places where the land breaks through a road', int((h[inner] > on_road(X[inner], Z[inner])).sum())),
+                     ('tree or building centres in the Belle', in_river)):
         if n_: faults.append(f'{n_} {what}')
     print(year, 'checks:', '; '.join(faults) or 'no faults', '| short links dropped', dropped, 'loose bits of road dropped', lost, 'pieces of road', len(get_parts(roads)), [round(g.area) for g in get_parts(roads)])
 

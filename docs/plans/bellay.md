@@ -19,20 +19,30 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
   streetcar, power lines, waterworks, crater and burn scars.
 - **The atlas's district outlines are planning boundaries, not edges of anything.** They only say which part of town a place belongs to. Where
   building stops comes from the land: it thins out past them, follows the roads, leaves gaps and keeps off low and wet ground.
+- **Streets (Astra's patch, 2026-12-29):** the atlas shows corridors, so junctions are designed, not drawn over one another. Exchange is one crossing,
+  Gardens Bridge has its own turning, and the streetcar shares the Mercy to Exchange road. Side streets end at a kerb, meet it nearly square
+  and are dropped if no main road can reach them. Yellow lines stop at junctions. In the six districts no lot lies over 45 m from a road.
 - Water stops walkers and chasers. The edge is a wall nobody sees, open at bridges, walks and landings.
 - Every build looks for buildings on roads or in one another and for land through a road.
 
 ## Measured
 
 - The loop is 3.3 km: 71.5 s in 2052 at the avatar's 48 m/s, the 5 s crossing included. Walked by itself: 2052 both ways, 1999 one way.
-- 60 walkers sent at the water in each year: none got in.
-- 5.4 to 5.9 ms a frame at eight stops, 1920 x 1080, RX 5700 XT.
+- 60 walkers sent at the water in each year: one gets in, the same one both years, below Mercy Rise's bridge (see Open).
+- 4.9 to 5.4 ms a frame at eight stops, 1920 x 1080, RX 5700 XT.
 
 ## Open
 
 - Chasers steer straight at the party. One across the river comes to the bank and stands there; they need way-finding. A chaser directly under a
   deck has not been tested properly.
-- Levees hardly show from above, and Ferry Ward has too few buildings.
+- Levees hardly show from above.
+- **River Gardens is thinner since the street patch:** 105 buildings to 67 in 2052, 114 to 73 in 1999. The 45 m rule accounts for nearly all of it:
+  without the rule 2052 has 106. What went is mostly the east bank, which never had streets (the lost buildings stood 84 m from a road, half of
+  them further). Mercy Rise loses 18 the same way. It wants streets on the east bank, not a longer distance. Left as submitted for comparison.
+- In 2052 the roads of the north-east corner join the rest nowhere: the broken highway cuts the junction itself. Side streets hid this before.
+  It is off the loop.
+- The water's edge is low under bridges, and someone coming down a levee can leap it below Mercy Rise's bridge and the lift bridge. Older than
+  the street patch.
 - Some landmarks stand up to 60 m from their mark on the atlas, to keep off its roads.
 - Outside the square and not built: the port, the western and eastern edges, the coast.
 - How long the avatar is hidden behind buildings has not been measured.
