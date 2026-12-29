@@ -1,7 +1,7 @@
 extends Node3D
-## What makes Bellay roughly playable: district names, doors, chasers, peaceful demons, and the newcomer's task with its log.
+## What makes Bellay roughly playable: district names, doors, chasers, one peaceful demon, and the newcomer's task with its log.
 ## bellay_walk.gd adds it only when a person walks; the self-walking runs never have it. Districts, chasers' grounds, doors and
-## the demons' places and paths are laid out in bellay_play.tscn.
+## the demon's place are laid out in bellay_play.tscn.
 ##
 ## Chasers follow the live overworld_encounters.gd where a map without fights can: a roll for every metre walked against the district's
 ## danger, a red icon that grows out of the ground in plain sight, no chase into a district without danger, and some quiet metres after
@@ -38,7 +38,6 @@ const SAME_WAY := 30.0
 const greybox := preload("res://tools/overworld_lab/greybox_walk.gd")
 const walk_script := preload("res://tools/overworld_lab/bellay_walk.gd")
 const door_script := preload("res://tools/overworld_lab/bellay_door.gd")
-const demon_script := preload("res://tools/overworld_lab/bellay_demon.gd")
 
 
 class Chaser:
@@ -106,7 +105,7 @@ func _keys(actions: Array) -> String:
 	return " ".join(names)
 
 
-## Stands the doors of the year the walk shows on its ground, and in 2052 the demons.
+## Stands the doors of the year the walk shows on its ground, and in 2052 the demon.
 func show_year() -> void:
 	if walk._style == _year:
 		return
@@ -116,7 +115,7 @@ func show_year() -> void:
 	for door: door_script in $Doors.get_children():
 		door.visible = false
 		door.monitoring = false
-	_show_demons(false)
+	_show_demon(false)
 	# The new year's ground answers no ray before it has been through the physics a few times.
 	for i in 4:
 		await get_tree().physics_frame
@@ -133,7 +132,7 @@ func show_year() -> void:
 		door.position = Vector3(spot.x, _floor(spot), spot.y)
 		door.visible = true
 		door.monitoring = true
-	_show_demons(not then)
+	_show_demon(not then)
 
 
 ## The highest ground under a marker, so a slope does not bury its ring; trees and what is a wall's height above do not count.
@@ -167,7 +166,6 @@ func _holding(among: Node, at: Vector2) -> OverworldDistrict:
 
 func _physics_process(delta: float) -> void:
 	_name_district(delta)
-	_walk_demons(delta)
 	if newcomer:
 		_follow_task(delta)
 	if _held > 0.0:
@@ -232,20 +230,13 @@ func _say(words: String, stays := LINE_STAYS) -> void:
 	_line_tween.tween_callback(_line.hide)
 
 
-# ---- peaceful demons ----
+# ---- the peaceful demon ----
 
-func _show_demons(here: bool) -> void:
-	for demon: demon_script in get_tree().get_nodes_in_group(OverworldNpc.GROUP):
-		demon.visible = here
-		demon.monitoring = here
-
-
-## Along their paths, always on the ground, so a path can be moved by hand without minding its height.
-func _walk_demons(delta: float) -> void:
-	for demon: demon_script in get_tree().get_nodes_in_group(OverworldNpc.GROUP):
-		if demon.visible:
-			demon.stroll(delta)
-			demon.global_position.y = _drop(Vector2(demon.global_position.x, demon.global_position.z))
+func _show_demon(here: bool) -> void:
+	$FerryWardDemon.visible = here
+	$FerryWardDemon.monitoring = here
+	if here:
+		$FerryWardDemon.position.y = _drop(Vector2($FerryWardDemon.position.x, $FerryWardDemon.position.z))
 
 
 # ---- chasers ----

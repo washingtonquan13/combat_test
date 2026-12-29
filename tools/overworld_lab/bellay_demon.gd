@@ -1,11 +1,7 @@
 extends OverworldNpc
 ## A peaceful demon in Bellay: the live game's NPC icon, but there is nobody to talk to. It shows its name while the party is near.
-## Under a PathFollow3D it strolls along that path, anywhere else it stands. bellay_play.gd moves it.
+## The map has one for a place, never a crowd: the people of a district belong in the area behind its door.
 
-## Metres a second along its path.
-@export var pace := 9.0
-
-@onready var _way := get_parent() as PathFollow3D
 @onready var _name_label: Label3D = $NameLabel
 
 
@@ -13,11 +9,6 @@ func _ready() -> void:
 	super()
 	_name_label.text = definition.display_name
 	_name_label.hide()
-
-
-func stroll(delta: float) -> void:
-	if _way:
-		_way.progress += pace * delta
 
 
 func _on_body_entered(body: Node3D) -> void:

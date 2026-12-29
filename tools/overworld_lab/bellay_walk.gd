@@ -1,7 +1,7 @@
 extends "res://tools/overworld_lab/greybox_walk.gd"
 ## Walk Bellay, as bellay.py builds it. 1 is 2052 and 2 is 1999, on the spot you stand. Space takes the ferry at either stage.
 ## 5 swaps the trial camera and the game's own, 6 the size of the icon, 7 sends an enemy, 8 puts the lettering away.
-## Walked by hand it has district names, doors and, in 2052, chasers and peaceful demons (bellay_play.gd). newcomer=1 is for somebody who has never seen it:
+## Walked by hand it has district names, doors and, in 2052, chasers and one peaceful demon (bellay_play.gd). newcomer=1 is for somebody who has never seen it:
 ## it starts at the clinic with a task, without lettering or test keys, and logs to user://bellay_walk_log.txt.
 ## After `--`: route=bellay_2052 walks the loop by itself, line=back the other way; stills, measure and cost as in greybox_walk.gd.
 
@@ -16,7 +16,7 @@ var _ferry_at := -1
 var _aboard := -1.0
 var _toward := 1
 var _title: Label
-## Only when a person walks: district names, doors, chasers and peaceful demons.
+## Only when a person walks: district names, doors, chasers and one peaceful demon.
 var _play: Node3D
 var _newcomer := false
 
