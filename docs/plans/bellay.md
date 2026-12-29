@@ -17,7 +17,7 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
 ## Edit 2052 by hand
 
 The Terrain3D plugin does the sculpting and painting; it is switched on in the project. Its 1.1.0 `src/ui.gd` carries one local fix, without which
-our own build of the editor closes as the plugin loads: put it back after updating the plugin.
+our own build of the editor closes as the plugin loads: put it back after updating the plugin (`godot_patches/terrain3d/editor_info_panel.patch`).
 
 Open `bellay_2052.tscn`. Save with Ctrl+S; Ctrl+Z works on all of it.
 
