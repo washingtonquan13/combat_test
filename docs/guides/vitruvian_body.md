@@ -36,7 +36,7 @@ Part of [Making characters](README.md). Paths are from `reports/body_lab/` unles
 - Head, neck and feet never move. Hands only go along with the arm.
 - Shapes that move joints are left out, apart from arm length, which moves skin and joints together.
 
-Settings in use: `bodyshape/settings/{f,m}_{slim,regular,athletic}.json`. `bodyshape/three.py` found their numbers from real tape measurements.
+Settings in use: `bodyshape/settings/{f,m}_{slim,regular,athletic}.json`. `bodyshape/types3.py` finds their numbers. The aim is the proportion of stylised game heroes, not of tape measurements: a woman's shoulder joints stand 27 to 31 cm apart at 168 cm tall, slim to athletic. Average real shoulders looked broad on her. `shoulder_in` moves the shoulder joints inward with the skin; `limbs.py` settles the arm that follows.
 
 `bash bodyshape/trial.sh NAME SETTINGS.json`, from the project root (`SEX=male` for a man), makes the body and cuts shirt, trousers and boots to it. A person can then use the shape by name.
 

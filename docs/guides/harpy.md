@@ -2,7 +2,7 @@
 
 Part of [Making characters](README.md). Paths are from `reports/body_lab/` unless they start with `tools/` or `systems/`. She is the game's harpy since 2026-12-26 (`data/characters/harpy.tres`). Into the game: `tools/body_lab/godot/bake_harpy.gd` (`-- --only=body` or `wings`) bakes her body and wings, `make_harpy_clips.gd` her stand and walk. The baked files stay out of git; without them the game shows the old model.
 
-The one to use is `harpy_body/versions/unfitted`: rust feathers, vampire fangs, long bird legs, clawed hands, long pointed ears, wings. `versions/chosen` is a second body, kept as a fallback.
+The one to use is `harpy_body/versions/slim` (since 2026-12-29; the slim body type, otherwise the same as `versions/unfitted` before it): rust feathers, vampire fangs, long bird legs, clawed hands, long pointed ears, wings. `versions/chosen` is a second body, kept as a fallback.
 
 ## What she is made of
 
@@ -36,6 +36,11 @@ Run from `reports/body_lab/`. A full rebuild has not been run as one script; the
 5. **Wings**, from `wings/sculpt`: `AWAY=.010,.016,0 LIFT=0.10175 BACK=<version>/shape.npz TINT=<version>/tint.npz WOUT=<version>/wings.glb python build.py`. `BACK` is the back they lie on, `LIFT` how much taller than our body she stands.
 
 6. **Soft areas:** `python -I ../../tools/body_lab/rig/soft.py V/shape.npz humans/female_rig.npz - V/coat/model.json V/coat/model.glb V/build/model.glb`, with `V` her version's folder.
+
+7. **Another body type:** `harpy_body/reshape.py FROM TO SHAPE` moves a finished version to a shape from `bodyshape/settings/`, then `bodyshape/neckline.py`, step 6 and step 5 again.
+8. **Hair:** the thin-card styles everybody wears, fitted to her own head and ears. Skin colours work on her too.
+
+Check the wings against her back with the same settings they were built with (step 5). Without them the check reports 13 to 15 mm of overlap that is not there.
 
 If the head is rebuilt, the ears must be drawn out again: `ears/point.py` with `44 .62 .5 .6`.
 

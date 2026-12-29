@@ -79,7 +79,7 @@ The buttons between pages are bottom centre, with a line over them saying what i
 | 7 | The people to pick from are the same ones the shelter's residents and crowds wear, so the player can meet their own face. | data/characters/ (`anyone`, `any_man`, `townsperson`) | OPEN: needs more heads |
 | 8 | The portrait was the face's own picture, whatever was chosen. | creation_stage.gd `_take_portrait` | FIXED 2026-12-28 |
 | 9 | Skin tone multiplied the colour, which tinted lips, redness and pores along with the skin; refused by the user. | skin_colours.gd, skin.gdshader | FIXED 2026-12-28 |
-| 11 | The women's regular and athletic bodies are hard to tell apart (under 2 mm over most of the body; the men 7 mm). | reports/body_lab/bodyshape/settings | OPEN: user's decision |
+| 11 | The women's regular and athletic bodies were hard to tell apart, and all the women too broad. Shoulders narrowed and the three types drawn apart; everyone rebuilt. | reports/body_lab/bodyshape/settings | FIXED 2026-12-29 |
 | 10 | Lips, ears, flush and palms follow the skin colour by one measured average (two dark people, five light), in a straight line between light and dark; nobody can choose them, and soles do not follow at all. Wanted: a mask for each area (lips, flush, ears, palms and soles), each with its own colour rule. Makeup needs the same lip and cheek masks, so do both together. | skin_colours.gd, tone_map.py, skin.gdshader | OPEN, for later |
 
 ### Review 2026-11-15 (HEAD 14cb4ad9)

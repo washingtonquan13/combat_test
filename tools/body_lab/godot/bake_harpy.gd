@@ -7,7 +7,7 @@ extends "res://tools/body_lab/godot/bake_person.gd"
 ## godot --headless --path . -s res://tools/body_lab/godot/bake_harpy.gd [-- --keep] [--only=body|wings]
 ## The two halves can run at the same time, once with each --only.
 
-const VERSION := LAB + "harpy_body/versions/unfitted/"
+const VERSION := LAB + "harpy_body/versions/slim/"
 const STAGE := LAB + "cast/harpy/stage"
 const HAIR := LAB + "cast/hair/h7/stage_v2"
 const FEATHERS := "res://systems/unit_system/feathers.gdshader"
