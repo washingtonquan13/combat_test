@@ -1,2 +1,5 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+# Binary scenes and resources live in Git LFS since 2026-12-29; clones need git-lfs, and "git lfs pull" before Godot opens the project.
+*.scn filter=lfs diff=lfs merge=lfs -text
+*.res filter=lfs diff=lfs merge=lfs -text
