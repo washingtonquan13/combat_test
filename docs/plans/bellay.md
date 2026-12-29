@@ -10,7 +10,7 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
 
 - Build: `python -I tools/overworld_lab/bellay.py tools/overworld_lab/built 2052`, and `1999` (about 65 s each; the output is not in git).
 - Walk: run `tools/overworld_lab/bellay_walk.tscn`. 1 is 2052 and 2 is 1999, where you stand; Space takes the ferry; 5 swaps the
-  camera, 6 the size of the icon, 7 sends an enemy, 8 hides the lettering.
+  camera, 6 the size of the icon, 7 sends an enemy, 8 hides the lettering, 9 changes the camera.
 
 ## How it is made
 
@@ -34,6 +34,19 @@ woods and come back another way, with no markers? Six districts: Mercy Rise, The
 - The loop is 3.3 km: 71.4 s in 2052 at the avatar's 48 m/s, the 5 s crossing included. Walked by itself: 2052 both ways, 1999 one way.
 - 60 walkers sent at the water in each year: none gets in. Of 107 sent in under the bridges, two do in 2052 and none in 1999 (see Open).
 - 4.3 to 4.8 ms a frame at eight stops, 1920 x 1080, RX 5700 XT.
+
+## Three cameras, compared (verdict awaited)
+
+About a third of the loop heads south, where the camera as it is looks back the way one came. Key 9, or `camera=still|turn|ahead`; the live
+overworld keeps its own. Time in the 2052 walk (66.4 s without the ferry) with under three seconds of the way ahead in the picture, 16:9:
+
+| Camera | Seconds | What it costs |
+|---|---|---|
+| still: as now | 25.9 | |
+| turn: comes round to face the way one walks | 4.3 | swings at corners; after letting go of a key, the same key means another direction |
+| ahead: holds its direction, looks up to 120 m past the party | 3.3 | what lies far to the south stays out of the picture |
+
+"In the picture" ignores trees and buildings standing in the way.
 
 ## Open
 

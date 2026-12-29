@@ -1,11 +1,14 @@
 extends "res://tools/overworld_lab/greybox_walk.gd"
 ## Walk Bellay, as bellay.py builds it. 1 is 2052 and 2 is 1999, on the spot you stand. Space takes the ferry at either stage.
-## 5 swaps the trial camera and the game's own, 6 the size of the icon, 7 sends an enemy, 8 puts the lettering away.
-## After `--`: route=bellay_2052 walks the loop by itself, line=back the other way; stills, measure and cost as in greybox_walk.gd.
+## 5 swaps the trial camera and the game's own, 6 the size of the icon, 7 sends an enemy, 8 puts the lettering away,
+## 9 changes what the camera does about the way ahead (greybox_camera.gd).
+## After `--`: route=bellay_2052 walks the loop by itself, line=back the other way, camera=still, turn or ahead; stills, measure and cost as in greybox_walk.gd.
 
 const YEARS := {KEY_1: "bellay_2052", KEY_2: "bellay_1999"}
 const BOARDS_WITHIN := 22.0
 const CROSSING_TIME := 5.0
+const FOLLOWS: Array[String] = ["still", "turn", "ahead"]
+const FOLLOW_NAMES: Array[String] = ["1  camera as now", "2  camera turns with you", "3  camera looks ahead"]
 
 var _ferry: Array[Vector2] = []
 var _berths: Array[Vector2] = []
@@ -14,6 +17,8 @@ var _ferry_at := -1
 var _aboard := -1.0
 var _toward := 1
 var _title: Label
+## For the walk by itself: at each tick, how many metres of the way ahead are in the picture.
+var _in_view := PackedFloat32Array()
 
 
 func _init() -> void:
@@ -40,6 +45,8 @@ func _ready() -> void:
 		_at = 0
 		_put(0.0)
 	for told in OS.get_cmdline_user_args():
+		if told.begins_with("camera="):
+			_follow(FOLLOWS.find(told.trim_prefix("camera=")))
 		if told.begins_with("leg="):      # one stretch of the way, from a point of it to another
 			var ends := told.trim_prefix("leg=").split("-")
 			_route = _route.slice(int(ends[0]), int(ends[1]))
@@ -50,7 +57,30 @@ func _ready() -> void:
 
 func _show(style: String) -> void:
 	super(style)
-	_label.text = style.get_slice("_", 1) + ("" if _view == &"trial" else "   the game's camera")
+	_caption()
+
+
+func _caption() -> void:
+	_label.text = "%s   %s%s" % [_style.get_slice("_", 1), FOLLOW_NAMES[_camera.follow], "" if _view == &"trial" else "   the game's tilt"]
+
+
+func _follow(how: int) -> void:
+	_camera.follow = how
+	_caption()
+
+
+## How far along the way, up to 500 m, everything still lies in the picture; whatever stands before it is not asked.
+func _way_in_view() -> float:
+	var metres := 0.0
+	var from := Vector2(_avatar.global_position.x, _avatar.global_position.z)
+	for i in range(_at, _route.size()):
+		if not _camera.is_position_in_frustum(Vector3(_route[i].x, _avatar.global_position.y, _route[i].y)):
+			break
+		metres += from.distance_to(_route[i])
+		from = _route[i]
+		if metres > 500.0:
+			break
+	return minf(metres, 500.0)
 
 
 func _build(style: String) -> Node3D:
@@ -121,6 +151,13 @@ func _set_off(from: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _walking and _aboard < 0.0:
+		_in_view.append(_way_in_view())
+		if _at == _route.size() - 1 and Vector2(_avatar.global_position.x, _avatar.global_position.z).distance_to(_route[_at]) < 7.0:
+			var short := 0
+			for metres in _in_view:
+				short += int(metres < 144.0)
+			print("IN VIEW camera ", FOLLOWS[_camera.follow], ": under three seconds of the way ahead for ", snappedf(short / 60.0, 0.1), " s of ", snappedf(_in_view.size() / 60.0, 0.1))
 	if _aboard < 0.0:
 		var stage := _stage()
 		_title.text = "" if stage < 0 else "Space   Take the ferry to " + ["Ferry Ward", "River Gardens"][1 - stage]
@@ -154,6 +191,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_SPACE:
 		if _aboard < 0.0 and _stage() >= 0:
 			_set_off(_stage())
+	elif key.physical_keycode == KEY_9:
+		_follow((_camera.follow + 1) % FOLLOWS.size())
 	elif key.physical_keycode == KEY_8:
 		_label.visible = not _label.visible
 	elif not key.physical_keycode in [KEY_3, KEY_4]:
