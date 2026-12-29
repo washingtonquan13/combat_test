@@ -152,6 +152,14 @@ func idle_clip() -> String:
 	return String(_set.idle.clip) if _set.idle else ""
 
 
+func standing_clip() -> String:
+	return String(_standing.idle.clip) if _standing.idle else ""
+
+
+func crouched() -> bool:
+	return _set != _standing
+
+
 func crouch_change(on: bool) -> String:
 	var clip: LocomotionClip = null
 	if _standing.sneak:

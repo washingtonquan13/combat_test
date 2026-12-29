@@ -197,7 +197,7 @@ Static classes: AreaState.mark_removed (unit_death.gd:69), NavigationGrid.find_p
 - tests/combat/test_dodge.gd — 10/10/10 Dodge is 8, hit chance is the exact formula, a Downed defender cannot dodge.
 - tests/combat/test_defenses.gd — Parry chosen over a lower Dodge vs melee only, −4 after a parry, reset on the turn, shield DB raises the Dodge target, Block vs ranged once.
 - tests/world/test_a_kneeling_sneaker_meets_the_slope.gd — on a 20 deg slope, facing up, down and across it, the kneeling knee and both feet stand on the ground.
-- tests/world/test_a_sneaker_settles_on_its_point.gd — down, up, along and down again each by its clip, ending on the point; an order cuts in on the stop.
+- tests/world/test_a_sneaker_settles_on_its_point.gd — down, up, along and down again each by its clip, ending on the point; an order cuts in on the stop; with a sword drawn it goes down the same and gets up into its guard.
 - tests/combat/test_resistance.gd — Sleep is resisted by HT, Basic Speed 10/10 is 5, a hostile's Sleep lands on HT 10 half the time, an ally's status is never resisted.
 - tests/combat/test_downed.gd — thresholds, death depth, timer, pick_up, stabilize-at-fight-end (no heal-while-downed, no out-of-combat case).
 - tests/world/test_persistence.gd — status round-trip checks `has_status` only (:53, :71-72), not stat effect or pose; no inline-status case.

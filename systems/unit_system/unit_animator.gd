@@ -783,12 +783,15 @@ func is_asleep() -> bool:
 
 ## On the ground with a weapon drawn, its stance is the idle: every
 ## one-shot - an attack, a hit, a reload - comes back to the guard, not
-## to standing upright with the weapon hanging.
+## to standing upright with the weapon hanging. Sneaking comes before the
+## guard: a sneaker rests on its knee, the weapon in its hand.
 func _idle() -> String:
 	if _aloft and fly_idle_animation != "":
 		return fly_idle_animation
 	if _activity != "" and not unit.in_combat():
 		return _activity
+	if not _aloft and locomotion and locomotion.crouched():
+		return locomotion.idle_clip()
 	var stance: String = _clip(_stance) if not _aloft else ""
 	if stance != "" and animation_player.has_animation(stance):
 		return stance
@@ -829,7 +832,10 @@ func _on_sneaking_changed(_u: Unit) -> void:
 	var settling: bool = locomotion != null and locomotion.settling(showing)
 	if (showing == was_idle or settling) and was_idle != _idle() and not unit.is_moving() and _active_sequence == null:
 		var change: String = locomotion.crouch_change(unit.is_sneaking()) if locomotion else ""
-		if change == "" or not _play(change, LocomotionDriver.CROUCH_BLEND if settling else LocomotionDriver.CHANGE_BLEND):
+		# The clips begin and end standing straight, which a guard is not: a
+		# short blend would pull the body upright before it goes down.
+		var straight: bool = not settling and was_idle == locomotion.standing_clip() if locomotion else false
+		if change == "" or not _play(change, LocomotionDriver.CHANGE_BLEND if straight else LocomotionDriver.CROUCH_BLEND):
 			_play(_idle(), LocomotionDriver.CROUCH_BLEND)
 
 
@@ -1103,7 +1109,7 @@ func _on_animation_finished(anim_name: StringName) -> void:
 			return
 
 	if locomotion and locomotion.settling(anim_name):
-		blend = LocomotionDriver.CHANGE_BLEND
+		blend = LocomotionDriver.CHANGE_BLEND if _base_animation == locomotion.idle_clip() else LocomotionDriver.CROUCH_BLEND
 	if not unit.is_moving():
 		_rest_on_base_animation(blend)
 

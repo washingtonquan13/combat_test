@@ -55,6 +55,16 @@ func crouch(_on: bool) -> void:
 	pass
 
 
+## The idle of the unit standing, whether or not it is crouched now.
+func standing_clip() -> String:
+	return idle_clip()
+
+
+## Whether the set's crouch is the one shown.
+func crouched() -> bool:
+	return false
+
+
 ## The clip a standing unit crouches with (on), or stands up with; "" for
 ## none, the idles then blend.
 func crouch_change(_on: bool) -> String:

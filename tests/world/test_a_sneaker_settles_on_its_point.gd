@@ -54,6 +54,20 @@ func run() -> void:
 	_u.sneaking = false
 	await _frames(120)
 	check("it stands up", _seen == ["crouch_out", "idle"], str(_seen))
+
+	var sword := ItemInstance.new(load("res://data/items/iron_sword.tres"))
+	_u.equip_item(EquipSlot.hand_slot(_u.active_weapon_set, false), sword)
+	_u.set_weapons_sheathed(false)
+	await _frames(60)
+	check("SETUP: it stands in the sword's guard", _shown() == "Stance_Sword", _shown())
+	_seen.clear()
+	_u.sneaking = true
+	await _frames(90)
+	check("weapon in hand it goes down the same", _seen == ["crouch_in", "crouch_idle"], str(_seen))
+	_seen.clear()
+	_u.sneaking = false
+	await _frames(120)
+	check("and gets up into its guard", _seen == ["crouch_out", "Stance_Sword"], str(_seen))
 	free_spawned()
 
 

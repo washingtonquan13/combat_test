@@ -36,7 +36,7 @@ On AWARE of a hostile, the observer starts combat (`_react_to`). A non-hostile (
 | `subject` (who is noticed) | unit_awareness.gd:31 | no |
 | `last_known_position` | unit_awareness.gd:35 | no |
 | `hidden_from` (sneakers who won this round's contest) | unit_awareness.gd:40 | no; cleared on `RoundClock.round_passed` for that world (detection_manager.gd:426-429) |
-| `Unit.sneaking` | unit.gd (`is_sneaking()`) | no; set by the sneak toggle (`toggle_sneak`, X: `SelectionManager.toggle_selected_sneaking`, commandable units; in a fight it only stands a sneaking unit up); its setter emits `sneaking_changed`, on which UnitAnimator swaps the unit into its set's crouch (`LocomotionSet.sneak`) |
+| `Unit.sneaking` | unit.gd (`is_sneaking()`) | no; set by the sneak toggle (`toggle_sneak`, X: `SelectionManager.toggle_selected_sneaking`, commandable units; in a fight it only stands a sneaking unit up); its setter emits `sneaking_changed`, on which UnitAnimator swaps the unit into its set's crouch (`LocomotionSet.sneak`), by its `enter` and `exit` clips, a weapon in hand or not (the crouch comes before the weapon's guard, `UnitAnimator._idle`). Open: the crouch is made for empty hands, so a drawn blade rests close to the face; a body with no `LocomotionSet` has no crouch |
 | Hidden (status) | `Unit.is_hidden()` (unit.gd:1166), one shared hidden.tres (`hidden_status()`, 254) | no (indefinite, `stopped`; dropped when the fight ends) |
 | Scan timer `_elapsed` | detection_manager.gd:59 | no |
 | `enabled` toggle | detection_manager.gd:62 | no (tests disable it: ai_test_case.gd:85) |
