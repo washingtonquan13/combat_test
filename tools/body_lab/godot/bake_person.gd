@@ -11,6 +11,8 @@ extends SceneTree
 ##   --made=DIR      the clothes' own pictures; default FROM/made, else reports/body_lab/clothes/moulded
 ##   --height=1.70   of the person, metres
 ##   --as=ID         writes to this id instead, for a trial that leaves the finished person alone; delete what it wrote afterwards
+##   --face=ID       this is ID, already baked, in another body type: the pictures of the face stay ID's, no hair is baked in
+##                   (CharacterPreset.hair gives it) and no UnitDefinition is written
 ##   --card          only writes the model scene and the definition again, after a new portrait
 ##   --keep          uses the pictures already baked, except those whose original has changed since
 ##
@@ -80,6 +82,7 @@ var _from: String
 var _stages: Array[String]
 var _out: String
 var _shared := HOME + "shared/"
+var _face_home: String # where the pictures of the face are
 var _read := {} # mesh name -> the mesh as it was read
 var _pictures := {} # path written -> bytes on the graphics card
 
@@ -98,6 +101,7 @@ func _start() -> void:
 	_from = _opt.get("from", ProjectSettings.globalize_path(LAB + "cast/" + whose))
 	_stages = [_opt.get("hair", _from + "/stage"), _from + "/stage"]
 	_out = HOME + _id + "/"
+	_face_home = HOME + _opt.get("face", _id) + "/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_shared))
 	if _opt.has("card"):
@@ -127,6 +131,7 @@ func _bake() -> bool:
 	var place := _json(_staged("body.json"))
 	var back := _placed(place.basis, place.origin).affine_inverse()
 	var person := Person.new()
+	person.face = _opt.get("face", "")
 	_joints(person, data)
 
 	var body := Node3D.new()
@@ -164,6 +169,9 @@ func _bake() -> bool:
 			var part := mesh.mesh.surface_get_material(i).resource_name
 			var arrays := mesh.mesh.surface_get_arrays(i)
 			var hidden := _aside(part, aside.left.get(part, {}))
+			if part == "baby_hair" and _opt.has("face"):
+				known[part] = true
+				continue
 			var triangles := (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 			known[part] = true
 			if part == "skin_0":
@@ -194,9 +202,9 @@ func _bake() -> bool:
 		_hidden(bones, mesh, piece, bones.get_child(-1).mesh.surface_get_material(0), _aside(piece, aside.left.get(piece, {})), true)
 	worn.free()
 	from.free()
-	if not known.has("baby_hair"):
+	if not known.has("baby_hair") and not _opt.has("face"):
 		_hairline(head)
-	var springs := _hair(head)
+	var springs := _hair(head) if not _opt.has("face") else null
 	for layer: MeshInstance3D in head.find_children("*Scalp", "MeshInstance3D", true, false):
 		_bend_with(layer, skull, skull_skin, bones, made["Head"] * head.transform)
 	if springs and FileAccess.file_exists(_staged("hair_shapes.json")):
@@ -227,7 +235,8 @@ func _bake() -> bool:
 		return false
 	body.free()
 	_write_model()
-	_write_definition()
+	if not _opt.has("face"):
+		_write_definition()
 	_report()
 	return true
 
@@ -463,10 +472,10 @@ func _face_material(part: String) -> ShaderMaterial:
 		var rough := _staged("rough%s.png" % n)
 		if n == "0" and not FileAccess.file_exists(rough):
 			rough = ProjectSettings.globalize_path(LAB + "skin/female_0_rough.png")
-		var face := _skin(_picture(_staged("skin%s.png" % n), _out, true), _picture(_staged("norm%s.png" % n), _out, false),
-				_picture(rough, _out, false, Rect2i(), true) if FileAccess.file_exists(rough) else null, PORES[n])
+		var face := _skin(_picture(_staged("skin%s.png" % n), _face_home, true), _picture(_staged("norm%s.png" % n), _face_home, false),
+				_picture(rough, _face_home, false, Rect2i(), true) if FileAccess.file_exists(rough) else null, PORES[n])
 		if FileAccess.file_exists(_staged("thin%s.png" % n)): # the ears, from heads/thin_pass/thin.py
-			face.set_shader_parameter("texture_thin", _picture(_staged("thin%s.png" % n), _out, false, Rect2i(), true))
+			face.set_shader_parameter("texture_thin", _picture(_staged("thin%s.png" % n), _face_home, false, Rect2i(), true))
 		var own := _json(_staged("skin.json"))
 		if n == "0" and own.has("wrinkles"): # from heads/wrinkles/draw.py: one picture for everyone, each face its own strengths
 			face.set_shader_parameter("texture_wrinkles", _picture(ProjectSettings.globalize_path(LAB + "heads/wrinkles/wrinkles.png"),
@@ -1074,7 +1083,7 @@ func _picture(from: String, into: String, colour: bool, cut := Rect2i(), plain :
 	if piece:
 		file = "%s_%s_%s" % [piece, file, FileAccess.get_md5(from).left(8)]
 	var path := into + file + ".res"
-	var baked := ResourceLoader.exists(path) and (into == _shared
+	var baked := ResourceLoader.exists(path) and (into == _shared or into != _out
 			or _opt.has("keep") and FileAccess.get_modified_time(path) >= FileAccess.get_modified_time(from))
 	if _pictures.has(path) or baked:
 		var had: Texture2D = load(path)

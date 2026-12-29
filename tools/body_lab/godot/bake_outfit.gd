@@ -254,27 +254,42 @@ func _sorted(index: PackedInt32Array, at: int) -> PackedInt32Array:
 
 
 ## bake_person.gd cut the person's skin pictures to what shows, and moved the places on them to match. Moves these the same way,
-## worked out from two points that both have.
+## one scale and one shift that fit all the points both have
+## once: on a seam of the picture one place has two points, and the dressed body may have kept only one of them.
 func _as_cropped(arrays: Array, own: MeshInstance3D) -> void:
 	var there := {}
 	var baked := own.mesh.surface_get_arrays(0)
 	for i in (baked[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 		there.get_or_add(baked[Mesh.ARRAY_VERTEX][i], []).append(baked[Mesh.ARRAY_TEX_UV][i])
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	var low := [Vector2.INF, Vector2.ZERO]
-	var high := [-Vector2.INF, Vector2.ZERO]
+	var copies := {}
+	for v in arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		copies[v] = copies.get(v, 0) + 1
+	var from := PackedVector2Array()
+	var to := PackedVector2Array()
 	for i in uvs.size():
 		var same: Array = there.get(arrays[Mesh.ARRAY_VERTEX][i], [])
-		if same.size() != 1:
-			continue
-		if uvs[i].x + uvs[i].y < low[0].x + low[0].y:
-			low = [uvs[i], same[0]]
-		if uvs[i].x + uvs[i].y > high[0].x + high[0].y:
-			high = [uvs[i], same[0]]
-	var times: Vector2 = (high[1] - low[1]) / (high[0] - low[0])
-	assert(absf(times.x - times.y) < 0.01)
+		if same.size() == 1 and copies[arrays[Mesh.ARRAY_VERTEX][i]] == 1:
+			from.append(uvs[i])
+			to.append(same[0])
+	var middle := Vector2.ZERO
+	var middle_to := Vector2.ZERO
+	for i in from.size():
+		middle += from[i] / from.size()
+		middle_to += to[i] / from.size()
+	var along := 0.0
+	var spread := 0.0
+	for i in from.size():
+		along += (from[i] - middle).dot(to[i] - middle_to)
+		spread += (from[i] - middle).length_squared()
+	var times := along / spread
+	var off := 0.0
+	for i in from.size():
+		off = maxf(off, (middle_to + (from[i] - middle) * times).distance_to(to[i]))
+	print("  %s: skin picture %.4f times, %d points, at most %.5f off" % [own.name, times, from.size(), off])
+	assert(off < 0.001) # two points of a 2048 picture
 	for i in uvs.size():
-		uvs[i] = low[1] + (uvs[i] - low[0]) * times
+		uvs[i] = middle_to + (uvs[i] - middle) * times
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 
 

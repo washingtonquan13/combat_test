@@ -87,10 +87,10 @@ def share(J, O, S, twins, first):
 share.lost = 0.0
 
 
-def into(path, soft, tree, P):
-    b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]; g = json.loads(b[20:20 + n]); blob = bytearray(b[28 + n:])
+def undo(g, blob):
+    """a file as it was before this script"""
     old = g.get('extras', {}).pop('soft', None) if 'extras' in g else None
-    if old:                                  # as it was before this script
+    if old:
         for m, p, j, w, *more in old['prims']:
             a = g['meshes'][m]['primitives'][p]['attributes']; a.pop('JOINTS_1', 0); a.pop('WEIGHTS_1', 0)
             a.update(JOINTS_0=j, WEIGHTS_0=w); a.update(zip(('JOINTS_1', 'WEIGHTS_1'), more))
@@ -98,6 +98,22 @@ def into(path, soft, tree, P):
         g['nodes'] = g['nodes'][:old['nodes']]; g['accessors'] = g['accessors'][:old['acc']]; g['bufferViews'] = g['bufferViews'][:old['views']]; del blob[old['bytes']:]
         for x in g['nodes']:
             if 'children' in x: x['children'] = [c for c in x['children'] if c < old['nodes']]
+    return old
+
+
+def write(path, g, blob):
+    g['buffers'][0]['byteLength'] = len(blob); js = json.dumps(g).encode(); js += b' ' * (-len(js) % 4); blob += b'\0' * (-len(blob) % 4)
+    with open(path + '.new', 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(blob)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x4E4942) + blob)
+    os.replace(path + '.new', path)
+
+
+def read(path):
+    b = open(path, 'rb').read(); n = struct.unpack_from('<I', b, 12)[0]; return json.loads(b[20:20 + n]), bytearray(b[28 + n:])
+
+
+def into(path, soft, tree, P):
+    g, blob = read(path); undo(g, blob)
     while len(blob) % 4: blob.append(0)
     was = {'prims': [], 'joints': len(g['skins'][0]['joints']), 'ibm': g['skins'][0]['inverseBindMatrices'], 'nodes': len(g['nodes']), 'acc': len(g['accessors']), 'views': len(g['bufferViews']), 'bytes': len(blob)}
     KIND = {5126: '<f4', 5123: '<u2', 5121: 'u1'}; SIZE = {'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
@@ -129,13 +145,15 @@ def into(path, soft, tree, P):
                     done[key] = [put(x.astype(t), {'type': 'VEC4'}) for x, t in ((J8[:, :4], '<u2'), (W8[:, :4], '<f4'), (J8[:, 4:], '<u2'), (W8[:, 4:], '<f4'))]; touched += (~same).sum(); far = max(far, d[~same, 0].max())
             if done[key]:
                 was['prims'].append([m, k, *key[1:]]); a.update(zip(('JOINTS_0', 'WEIGHTS_0', 'JOINTS_1', 'WEIGHTS_1'), done[key]))
-    g.setdefault('extras', {})['soft'] = was; g['buffers'][0]['byteLength'] = len(blob); js = json.dumps(g).encode(); js += b' ' * (-len(js) % 4); blob += b'\0' * (-len(blob) % 4)
-    with open(path + '.new', 'wb') as f:
-        f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(blob)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x4E4942) + blob)
-    os.replace(path + '.new', path); print('  %s: %d points moved with the soft areas, farthest %.1f cm off the skin' % (os.path.basename(path), touched, far * 100) + (', at most %.3f of a point let go' % share.lost if share.lost else ''))
+    g.setdefault('extras', {})['soft'] = was; write(path, g, blob); print('  %s: %d points moved with the soft areas, farthest %.1f cm off the skin' % (os.path.basename(path), touched, far * 100) + (', at most %.3f of a point let go' % share.lost if share.lost else ''))
 
 
 if __name__ == '__main__':
+    if sys.argv[1] == '--out':               # files without its work, which the outfits are fitted on (docs/guides/outfits.md)
+        for f in sys.argv[2:]:
+            g, blob = read(f)
+            if undo(g, blob): write(f, g, blob)
+        sys.exit()
     body, rig, settings, model = sys.argv[1:5]; V = np.load(body)['V'].astype(float); r = np.load(rig); P = paint()
     own = json.load(open(settings)) if settings != '-' else {}
     n = len(next(iter(P.values()))); soft = measure(V[:n], r['W'][:n], [str(b) for b in r['bones']], P, own)

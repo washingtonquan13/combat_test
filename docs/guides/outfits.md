@@ -56,6 +56,7 @@ Quilted coat, sleeves, vambraces, wool trousers, belt, chest straps, long gauntl
 - **After a body is rebuilt, rebuild its hidden-skin lists** (`hide_split.py`, `wear_c.py`, `hide_s.py`, `wear_s.py`), then bake. They count the body's points: the neckline of 2026-12-25 added some, and the bake then said "Out of bounds get index".
 - `bash padded/sleeve_full/scripts/fit_person.sh ID [FROM]` fits everything but the gauntlets on one person from the finished moulds. `FROM` is `blank`, `gambeson`, `split`, `sleeve` or `boots`.
 - `bash gauntlet_c/scripts/person.sh ID` fits the gauntlets.
+- `bash outfit_type.sh ID ...` does all of it for a new body: takes the soft areas out of the person's files (`rig/soft.py --out`; the fitting cannot read them), fits coat, gauntlets, then sleeves (they are pressed in under the gauntlets, so these come first), and puts the soft areas back.
 - `bake_outfit.gd -- --id=w6,w4` writes `assets/wearables/padded/ID/`. The person must be baked first, and the outfit again after the person is rebuilt, since it is cut from the person's own skin and shirt.
 - The coat's skirt is moved by [`skirt_swing.gd`](../../systems/unit_system/skirt_swing.gd), which works out from the thighs how far each flap must lift. Spring bones with capsules let the legs through.
 

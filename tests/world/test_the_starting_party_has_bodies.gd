@@ -29,6 +29,8 @@ var _snapshot: Dictionary = {}
 
 ## Not the look player_character.tres names.
 const CHOSEN_LOOK := "res://data/characters/vitruvian_m2.tres"
+## Not that face's own, so all that is worn below is worn on another body type.
+const CHOSEN_PHYSIQUE := &"athletic"
 const CHOSEN_BEARD := "res://data/characters/beards/beard_wavy.tres"
 const CHOSEN_HAIR := "res://data/characters/hair/shaved.tres"
 const CHOSEN_TONE := Color8(180, 160, 150)
@@ -99,6 +101,7 @@ func run() -> void:
 		mute.is_empty(), "no clips: %s" % ", ".join(mute))
 
 	_the_companions_kept_who_they_are(party)
+	_every_face_comes_in_every_body_type()
 	await _a_created_character_has_a_body()
 	_restore()
 
@@ -125,6 +128,18 @@ func _the_companions_kept_who_they_are(party: Array[Unit]) -> void:
 		str(PartyManager.inventory.items().size()))
 
 
+func _every_face_comes_in_every_body_type() -> void:
+	var screen: Node = load("res://systems/character_creation_system/character_creation.tscn").instantiate()
+	var faults: Array[String] = []
+	for look: CharacterPreset in screen.male_looks + screen.female_looks:
+		for physique: StringName in [&"slim", &"regular", &"athletic"]:
+			var worn := look.in_physique(physique)
+			if worn.physique != physique or worn.portrait != look.portrait or worn.hair != look.hair or worn.in_physique(look.physique) != look:
+				faults.append("%s %s" % [look.resource_path.get_file(), physique])
+	screen.free()
+	check("every face comes in every body type, and back", faults.is_empty(), ", ".join(faults))
+
+
 ## The character chargen makes, which is nobody's authored content.
 ##
 ## It reported as invisible: character_creation built a PartyMemberData and
@@ -144,7 +159,8 @@ func _a_created_character_has_a_body() -> void:
 	record.display_name = "Created Character"
 	record.faction = Unit.PLAYER_FACTION
 	record.definition = load("res://data/units/companions/player_character.tres")
-	record.look = load(CHOSEN_LOOK)
+	record.look = (load(CHOSEN_LOOK) as CharacterPreset).in_physique(CHOSEN_PHYSIQUE)
+	check("SETUP: the face comes in the body type chosen", record.look.physique == CHOSEN_PHYSIQUE, record.look.resource_path)
 	record.facial_hair = load(CHOSEN_BEARD)
 	record.hair = load(CHOSEN_HAIR)
 	record.skin_tone = CHOSEN_TONE

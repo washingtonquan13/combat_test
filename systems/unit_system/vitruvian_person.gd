@@ -2,6 +2,9 @@ extends Resource
 ## What one body-lab person brings to vitruvian_body.gd: the numbers for the helper bones and correction shapes, and the
 ## look of their eyes. Written by tools/body_lab/godot/bake_person.gd; never changed while the game runs.
 
+## Whose face this is, by their folder's name, for a person made again in another body type: hair, beards and skin colours
+## are kept by face. Empty is this one's own.
+@export var face := ""
 ## How far a limb may point from a correction shape's own direction before the shape fades, in radians.
 @export var width := 1.0
 ## Helper bones, as make_glb.py writes them: bone, parent, source, swing, half, twist, axis, head, push.

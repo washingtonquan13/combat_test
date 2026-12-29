@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterPreset" format=3]
+
+[ext_resource type="Script" path="res://systems/unit_system/character_preset.gd" id="1_preset"]
+[ext_resource type="Resource" path="res://data/characters/hair/box_braids.tres" id="2_hair"]
+
+[resource]
+script = ExtResource("1_preset")
+body_scene = "res://scenes/character_models/vitruvian_w4_athletic_model.tscn"
+portrait = "res://assets/characters/vitruvian/w4/portrait.res"
+hair = ExtResource("2_hair")
+physique = &"athletic"
+other_physiques = Dictionary[StringName, String]({
+&"slim": "res://data/characters/body_types/vitruvian_w4_slim.tres",
+&"regular": "res://data/characters/vitruvian_w4.tres"
+})

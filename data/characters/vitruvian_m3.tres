@@ -8,3 +8,8 @@ script = ExtResource("1_preset")
 body_scene = "res://scenes/character_models/vitruvian_m3_model.tscn"
 portrait = "res://assets/characters/vitruvian/m3/portrait.res"
 hair = ExtResource("2_hair")
+physique = &"regular"
+other_physiques = Dictionary[StringName, String]({
+&"slim": "res://data/characters/body_types/vitruvian_m3_slim.tres",
+&"athletic": "res://data/characters/body_types/vitruvian_m3_athletic.tres"
+})

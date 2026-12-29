@@ -80,6 +80,8 @@ const PORTRAIT_ASPECT_RATIO: Vector2 = Vector2(80, 100)
 const PORTRAIT_GRID_CELL_SCALE: float = 1.0
 const FACE_SCALE: float = 1.6
 const SWATCH_SIZE := Vector2(52, 44)
+## Narrower, for all the skin colours to stand in one row.
+const TONE_SIZE := Vector2(34, 44)
 const PORTRAITS_DIR: String = "res://assets/portraits/"
 const PORTRAIT_EXTENSIONS: Array[String] = ["jpg", "jpeg", "png"]
 
@@ -135,6 +137,7 @@ const DEBUG_START_AREAS: Dictionary = {&"shelter_b7": "START: SHELTER", &"goblin
 @onready var _beard_grid: GridContainer = %BeardGrid
 @onready var _shaven_button: Button = %Shaven
 @onready var _body_buttons: Array[Button] = [%BodyMale, %BodyFemale]
+@onready var _physique_buttons: Dictionary[StringName, Button] = {&"slim": %BodySlim, &"regular": %BodyRegular, &"athletic": %BodyAthletic}
 @onready var _pages: Dictionary[Page, Control] = {
 	Page.ABILITIES: %AbilitiesPage, Page.APPEARANCE: %AppearancePage, Page.NAMING: %NamingPage}
 @onready var _title: Label = %Title
@@ -173,6 +176,8 @@ const PERSON_ASIDE: Dictionary[Page, float] = {
 
 var _page: Page = Page.ABILITIES
 var _look: CharacterPreset = null
+## Slim, regular or athletic. Empty is the face's own, until one is picked.
+var _physique: StringName = &""
 ## Null is shaven. Kept when a woman is looked at in between.
 var _facial_hair: BeardStyle = null
 ## Null is the face's own. One picked stays when another face is picked.
@@ -257,6 +262,7 @@ func _ready() -> void:
 	_build_colours(&"eyes", eye_colours, %EyeColours, %OwnEyeColour)
 	_build_tab_column(_tabs, %TabColumn)
 	_build_tab_column(_looks, %LookColumn)
+	_looks.tab_changed.connect(func(_tab: int) -> void: _show_whole_figure(false))
 	_appearance_button.pressed.connect(go_to.bind(Page.APPEARANCE))
 	_abilities_button.pressed.connect(go_to.bind(Page.ABILITIES))
 	_proceed_button.pressed.connect(go_to.bind(Page.NAMING))
@@ -326,6 +332,7 @@ func _reset_create() -> void:
 
 	_facial_hair = null
 	_hair = null
+	_physique = &""
 	_choose_tone(Color.WHITE)
 	for part in _colour_buttons:
 		_choose_colour(null, part)
@@ -773,11 +780,15 @@ func _refresh_portrait() -> void:
 func _build_faces() -> void:
 	for look in male_looks + female_looks:
 		var button := _picture_button(load(look.portrait) if ResourceLoader.exists(look.portrait) else null, FACE_SCALE)
-		button.pressed.connect(_choose_look.bind(look))
+		button.pressed.connect(func() -> void:
+			_choose_look(look)
+			_show_whole_figure(false))
 		_face_grid.add_child(button)
 		_face_buttons[look] = button
 	_body_buttons[0].pressed.connect(_choose_body.bind(male_looks))
 	_body_buttons[1].pressed.connect(_choose_body.bind(female_looks))
+	for physique in _physique_buttons:
+		_physique_buttons[physique].pressed.connect(_choose_physique.bind(physique))
 
 
 func _build_beards() -> void:
@@ -797,6 +808,7 @@ func _build_tones() -> void:
 	_tone_buttons[Color.WHITE] = %OwnSkinColour
 	for tone in skin_colours.choices:
 		var button := _swatch_button(tone)
+		button.custom_minimum_size = TONE_SIZE
 		button.pressed.connect(_choose_tone.bind(tone))
 		%SkinColours.add_child(button)
 		_tone_buttons[tone] = button
@@ -878,6 +890,24 @@ func _choose_body(looks: Array[CharacterPreset]) -> void:
 		_choose_look(_look)
 	else:
 		_choose_look(looks[0])
+	_show_whole_figure(true)
+
+
+func _choose_physique(physique: StringName) -> void:
+	_physique = physique
+	_choose_look(_look)
+	_show_whole_figure(true)
+
+
+## The appearance page is close on the face, which shows nothing of a body.
+func _show_whole_figure(whole: bool) -> void:
+	if _page == Page.APPEARANCE:
+		_stage.frame(not whole, PERSON_ASIDE[_page])
+
+
+## The face picked, in the body type picked.
+func _worn_look() -> CharacterPreset:
+	return _look.in_physique(_physique) if _look and _physique else _look
 
 
 func _choose_look(look: CharacterPreset) -> void:
@@ -888,11 +918,15 @@ func _choose_look(look: CharacterPreset) -> void:
 	for other in _face_buttons:
 		_face_buttons[other].set_pressed_no_signal(other == look)
 		_face_buttons[other].visible = (other in female_looks) == female
+	var worn: CharacterPreset = _worn_look()
+	for physique in _physique_buttons:
+		_physique_buttons[physique].set_pressed_no_signal(worn != null and worn.physique == physique)
+		_physique_buttons[physique].disabled = look == null or not look.has_physique(physique)
 	# A picture picked for one face is not another's.
 	_selected_portrait_path = ""
 	_refresh_portrait()
 	if visible:
-		_stage.show_person(look)
+		_stage.show_person(_worn_look())
 	_choose_hair(_hair)
 	_show_tab(_looks, LOOK_TAB_HAIR, not _hair_buttons.is_empty())
 	_show_tab(_looks, LOOK_TAB_FACIAL_HAIR, not female and not _beard_buttons.is_empty())
@@ -1023,7 +1057,7 @@ func _on_confirm_pressed() -> void:
 	record.definition = load("res://data/units/companions/player_character.tres")
 	record.is_leader = true
 	record.display_name = _name_edit.text.strip_edges()
-	record.look = _look
+	record.look = _worn_look()
 	record.facial_hair = _worn_facial_hair()
 	record.hair = _hair
 	record.skin_tone = _tone

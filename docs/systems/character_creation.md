@@ -9,12 +9,13 @@ Builds the player's character: attributes and skills bought from cost tables, a 
 ## Layout
 As Baldur's Gate 3's creator, read from its own layout files (2026-12-28). The person stands in the middle all the time (`CreationStage`) and three pages pass over them, sliding in from their side in 0.6 s:
 - **Abilities**: tab column and panel on the left, a summary of the build on the right, the whole figure.
-- **Appearance**: panel on the right with its tabs at the edge (General: body type and face; Facial Hair, for men; Portrait), camera close on the face.
+- **Appearance**: panel on the right with its tabs at the edge (General: male or female, body type and face; Facial Hair, for men; Portrait), camera close on the face (picking male or female, or a body type, shows the whole figure; picking a face or another tab goes back to it).
 - **Naming**: the name.
 The buttons between pages are bottom centre, with a line over them saying what is missing: PROCEED waits for every point to be spent, VENTURE FORTH for the name too. The X top right goes back to the title, or cancels a level-up. Level-up shows the abilities page only.
 
 - **A new choice** is a new child of `%Tabs` or `%Looks` in the scene; the tab columns are filled from their children.
 - **Who can be picked**: `male_looks` and `female_looks` on the screen, `CharacterPreset`s. The first male one is who a new character starts as.
+- **Body type** (2026-12-28): slim, regular or athletic, no sliders; any face with any of them, same height, and face and neck never change. Until one is picked a face wears its own; a picked one stays when the face changes. `CharacterPreset.in_physique` gives the face's preset in that type, and that is the `look` that travels, so saves, corpses and armour need nothing more. A button is dim where the body's files are missing.
 - **Beards**: `facial_hairs` on the screen, `BeardStyle`s (unit.md). The colour is the wearer's own. It travels as `PartyMemberData.facial_hair`, saved as `facial_hair_path`.
 - **Hair**: `hairs` on the screen, `HairStyle`s (unit.md), for every face. Until one is picked a face wears its own; a picked one stays when the face changes. It travels as `PartyMemberData.hair`, saved as `hair_path`.
 - **Colours**: `hair_colours` (for hair, brows and beards, each its own choice) and `eye_colours` on the screen, swatches under the Hair, Facial Hair and General tabs. "Their own" goes back to the face's; brows and beard are the same as the hair until they have their own. They stay when the face changes and travel as `PartyMemberData.colours` (unit.md).
@@ -78,6 +79,7 @@ The buttons between pages are bottom centre, with a line over them saying what i
 | 7 | The people to pick from are the same ones the shelter's residents and crowds wear, so the player can meet their own face. | data/characters/ (`anyone`, `any_man`, `townsperson`) | OPEN: needs more heads |
 | 8 | The portrait was the face's own picture, whatever was chosen. | creation_stage.gd `_take_portrait` | FIXED 2026-12-28 |
 | 9 | Skin tone multiplied the colour, which tinted lips, redness and pores along with the skin; refused by the user. | skin_colours.gd, skin.gdshader | FIXED 2026-12-28 |
+| 11 | The women's regular and athletic bodies are hard to tell apart (under 2 mm over most of the body; the men 7 mm). | reports/body_lab/bodyshape/settings | OPEN: user's decision |
 | 10 | Lips, ears, flush and palms follow the skin colour by one measured average (two dark people, five light), in a straight line between light and dark; nobody can choose them, and soles do not follow at all. Wanted: a mask for each area (lips, flush, ears, palms and soles), each with its own colour rule. Makeup needs the same lip and cheek masks, so do both together. | skin_colours.gd, tone_map.py, skin.gdshader | OPEN, for later |
 
 ### Review 2026-11-15 (HEAD 14cb4ad9)
@@ -94,4 +96,4 @@ Progression has no doc of its own yet. It lives in `systems/progression_system/`
 | WLD-13 | same as DLG-26 (character_creation.md) | | | | R7 | | see areas_bootstrap.md |
 
 ## Tests
-`test_a_new_game_is_new` (the form is blank on a second visit), `test_level_up` (level-up mode), `test_the_starting_party_has_bodies` (a chosen look is the body worn, and a save keeps it). Point-buy validity has none.
+`test_a_new_game_is_new` (the form is blank on a second visit), `test_level_up` (level-up mode), `test_the_starting_party_has_bodies` (every face comes in every body type; a chosen look in another type is the body worn, and a save keeps it). Point-buy validity has none.

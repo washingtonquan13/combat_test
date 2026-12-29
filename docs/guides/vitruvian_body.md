@@ -40,6 +40,17 @@ Settings in use: `bodyshape/settings/{f,m}_{slim,regular,athletic}.json`. `bodys
 
 `bash bodyshape/trial.sh NAME SETTINGS.json`, from the project root (`SEX=male` for a man), makes the body and cuts shirt, trousers and boots to it. A person can then use the shape by name.
 
+### The same face in another body type
+A person on another shape is a build of its own, `cast/FACE_TYPE` (`m1_slim`). From the project root:
+
+1. `bash reports/body_lab/cast/scripts/builds.sh [FACE_TYPE ...]` builds them (all 14 in about 15 minutes).
+2. `bake_person.gd -- --id=m1_slim --face=m1` bakes the body. The pictures of the face stay the face's, and no hair is baked in.
+3. Hair: `body.sh`, `fit.py` and `bake_hair.tscn` as for any person (see "Hair of single thin cards"), with `m1_slim` as the wearer.
+4. `bash reports/body_lab/clothes/outfit_type.sh m1_slim` fits the outfit, then `bake_outfit.gd -- --id=m1_slim`.
+5. A `CharacterPreset` in `data/characters/body_types/`, named in the other two's `other_physiques`.
+
+Check that the head is the same: only points of the neck below the collar may move (up to 11 mm, to meet the shoulders).
+
 ### Joint corrections
 `fixes.py` poses the limb in a set of directions, lets the flesh settle round the bones, and keeps the difference as a shape. In between, the shapes mix by how near the limb points to each direction; at rest they add nothing. They belong to one body shape: after a change of shape they are worked out again.
 

@@ -21,6 +21,13 @@ extends Resource
 ## The hair this one wears unless another is chosen. Empty keeps what is
 ## baked with the body.
 @export var hair: HairStyle = null
+## This person's body type: &"slim", &"regular" or &"athletic". Empty for a
+## body that comes in no other.
+@export var physique: StringName = &""
+## The presets of the same person in the other body types, by path. Each is a
+## body of its own, so whoever wears one saves and leaves a corpse like
+## anybody else.
+@export var other_physiques: Dictionary[StringName, String] = {}
 ## Changing this deals everybody a new body. This deal was picked because it
 ## stands no twins together in the quarry's camp and bandit band.
 const DRAW := "323:"
@@ -55,6 +62,21 @@ func is_available() -> bool:
 
 func hair_json() -> String:
 	return hair_scene.get_basename() + ".json"
+
+
+## The same person in body type `wanted`; themselves where they have no such
+## body, or its files are missing.
+func in_physique(wanted: StringName) -> CharacterPreset:
+	if wanted == physique or not has_physique(wanted):
+		return self
+	return load(other_physiques[wanted]) as CharacterPreset
+
+
+func has_physique(wanted: StringName) -> bool:
+	if wanted == physique:
+		return true
+	var path: String = other_physiques.get(wanted, "")
+	return path != "" and ResourceLoader.exists(path) and (load(path) as CharacterPreset).is_available()
 
 
 ## The preset `who` wears: this one, or one of any_of.

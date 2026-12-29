@@ -37,7 +37,8 @@ func _dump(scene: String, to: String, parts: PackedStringArray, pose: String) ->
 	for i in 4:
 		await process_frame
 	assert(_poses)
-	var hair := bones.find_child("HairSwing", true, false).get_parent() as Node3D
+	var swing := bones.find_child("HairSwing", true, false)
+	var hair: Node3D = swing.get_parent() if swing else bones.get_node(^"HeadMount/Head") # a body baked without hair hangs its own there
 	var under := Transform3D.IDENTITY # from the head bone to the hair
 	var n: Node3D = hair
 	while not n is BoneAttachment3D:

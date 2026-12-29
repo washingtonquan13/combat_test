@@ -121,8 +121,25 @@ func can_grow_beard() -> bool:
 	return ResourceLoader.exists(BEARD_FACE % _who())
 
 
+## Whose face this is, by the name of their folder.
 func _who() -> String:
+	return person.face if person.face else _whose_body()
+
+
+## The folder this body itself is in: the same face in another body type has one of its own.
+func _whose_body() -> String:
 	return person.resource_path.get_base_dir().get_file()
+
+
+## Hair lies on the face's head but keeps out of the body, so each body type may have files of its own.
+func _hair_head() -> String:
+	var own := HAIR_HEAD % _whose_body()
+	return own if ResourceLoader.exists(own) else HAIR_HEAD % _who()
+
+
+func _hair_fit(style: HairStyle) -> String:
+	var own := style.fit_path(_whose_body())
+	return own if ResourceLoader.exists(own) else style.fit_path(_who())
 
 
 ## Gives this body a beard or stubble in place of what it had; null shaves it. Best done before the body enters the
@@ -145,7 +162,7 @@ func grow_beard(style: BeardStyle) -> void:
 
 
 func can_wear_hair(style: HairStyle) -> bool:
-	return ResourceLoader.exists(HAIR_HEAD % _who()) and style.fits(_who())
+	return ResourceLoader.exists(_hair_head()) and style.fits(_who())
 
 
 ## Puts a hairstyle on in place of the hair this body has, the one baked with it included, which does not come back.
@@ -163,7 +180,7 @@ func wear_hair(style: HairStyle) -> void:
 	if not style.is_shaved():
 		_hair = Hair.new()
 		mount.add_child(_hair)
-		_hair.setup(load(style.cut_path()), load(style.fit_path(_who())), load(HAIR_HEAD % _who()), get_parent()) # get_skeleton() has none before the body is in the world
+		_hair.setup(load(style.cut_path()), load(_hair_fit(style)), load(_hair_head()), get_parent()) # get_skeleton() has none before the body is in the world
 		if _colours:
 			_hair.wear_colour(_colours.hair)
 
@@ -239,7 +256,7 @@ func _shave_baked(mount: Node) -> void:
 func _dress_skin() -> MeshInstance3D:
 	var style := _beard_style
 	var face: Resource = load(BEARD_FACE % _who()) if style else null
-	var bare_skin: Texture2D = load(HAIR_HEAD % _who()).bare_skin if _bald else null
+	var bare_skin: Texture2D = load(_hair_head()).bare_skin if _bald else null
 	var found: MeshInstance3D
 	for child in get_parent().get_children():
 		var part := child as MeshInstance3D
@@ -278,7 +295,7 @@ func _dress_skin() -> MeshInstance3D:
 ## the ordinary garment. Its files are FOLDER/PERSON/PIECE.scn, and PIECE_with_OTHER.scn for what looks different beside one
 ## other piece, ordinary ones included: coat_with_gauntlets, gauntlets_with_shirt. An item not made for this person shows nothing.
 func dress(items: Array[Wearable]) -> Array[Node]:
-	var who := person.resource_path.get_base_dir().get_file()
+	var who := _whose_body()
 	var filled := ORDINARY.duplicate()
 	_soft.give = 1.0
 	var made: Array[Wearable] = []

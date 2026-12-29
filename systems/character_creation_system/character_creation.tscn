@@ -330,6 +330,33 @@ theme_type_variation = &"ChoiceButton"
 toggle_mode = true
 text = "Female"
 
+[node name="PhysiqueRow" type="HBoxContainer" parent="AppearancePage/Panel/Box/Looks/General"]
+theme_override_constants/separation = 10
+
+[node name="BodySlim" type="Button" parent="AppearancePage/Panel/Box/Looks/General/PhysiqueRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Slim"
+
+[node name="BodyRegular" type="Button" parent="AppearancePage/Panel/Box/Looks/General/PhysiqueRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Regular"
+
+[node name="BodyAthletic" type="Button" parent="AppearancePage/Panel/Box/Looks/General/PhysiqueRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+theme_type_variation = &"ChoiceButton"
+toggle_mode = true
+text = "Athletic"
+
 [node name="FaceLabel" type="Label" parent="AppearancePage/Panel/Box/Looks/General"]
 theme_type_variation = &"AccentLabel"
 text = "FACE"
@@ -360,7 +387,7 @@ text = "Their own"
 
 [node name="SkinColours" type="GridContainer" parent="AppearancePage/Panel/Box/Looks/General"]
 unique_name_in_owner = true
-columns = 8
+columns = 12
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 
