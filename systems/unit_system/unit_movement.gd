@@ -154,6 +154,9 @@ var _preview_ignore: Array = []
 ## The known-trap zones the cached preview went round: finding or disarming
 ## one changes the route.
 var _preview_avoid: Array = []
+## What the route costs, and the frame that was worked out in.
+var _preview_planned: Dictionary = {}
+var _preview_planned_frame: int = -1
 
 ## The ignore list of the journey in flight, so a ladder journey's later
 ## walking legs avoid the same units its first leg did.
@@ -576,8 +579,8 @@ func _plan_waypoints(waypoints: PackedVector3Array, budget: float, flying: bool)
 ## Called every frame while the preview is live, so the A* search is
 ## cached by (start cell, destination cell, flying, occupancy version,
 ## ignore) — the mouse sitting still is the common case, and any unit
-## moving changes the version. RoutePlanner.plan() re-runs every call: a
-## cheap linear walk, and it keeps terrain cost live.
+## moving changes the version. RoutePlanner.plan() re-runs once a frame,
+## which keeps terrain cost live: about 2 ms for a route of 100 m.
 func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 	var crawling: bool = _crawls()
 	if not _owner.is_flying() and not crawling:
@@ -618,7 +621,13 @@ func preview_route(dest: Vector3, ignore: Array = []) -> Dictionary:
 		_preview_ignore = ignore.duplicate()
 		_preview_avoid = avoid
 
-	return _plan_waypoints(_preview_waypoints, INF, flying)
+		_preview_planned_frame = -1
+
+	# The line and the click's check both ask in one frame.
+	if _preview_planned_frame != Engine.get_process_frames():
+		_preview_planned = _plan_waypoints(_preview_waypoints, INF, flying)
+		_preview_planned_frame = Engine.get_process_frames()
+	return _preview_planned
 
 
 ## preview_route()'s ladder branch — see Ladder.find_route for `route`'s

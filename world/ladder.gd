@@ -514,7 +514,11 @@ static func climbable_heights(unit: Unit) -> PackedFloat32Array:
 static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candidates: Array) -> Dictionary:
 	var sampler: Callable = SurfaceManager.cost_sampler(unit)
 	var best_cost: float = INF
-	var direct: Dictionary = {} if Space.of_point(destination, unit) != Space.of(unit) \
+	# Asked once for every leg: a spot nobody can stand near (a cliff face)
+	# is refused here, not by each ladder's own search.
+	var goal := Space.of_point(destination, unit)
+	var standable: bool = Space.as_if(unit, goal, _can_arrive.bind(unit, destination, ignore))
+	var direct: Dictionary = {} if goal != Space.of(unit) or not _worth_asking(unit, unit.global_position, destination, standable) \
 			else _plan_leg(unit, unit.global_position, destination, ignore, sampler)
 	if not direct.is_empty():
 		best_cost = _end_cost(direct)
@@ -534,6 +538,8 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		# declines to engage rather than animate through it (see
 		# climb_waypoints for the reproduced corner-clip).
 		var points: PackedVector3Array = Space.as_if(unit, ladder.base_space, ladder.waypoints.bind(unit, going_up))
+		if not _worth_asking(unit, far if going_up else points[0], destination, standable):
+			continue
 		if not Space.as_if(unit, ladder.base_space, _climb_path_is_clear.bind(unit, points, going_up)):
 			continue
 		# The mount's ends: the walk up comes in to its approach, and the
@@ -541,12 +547,14 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 		var approach: Vector3 = ladder.approach(unit, points) if going_up else near
 		if not going_up:
 			far = points[0]
-		var near_planned: Dictionary = _plan_leg(unit, unit.global_position, approach, ignore, sampler)
-		if near_planned.is_empty():
-			continue
+		# The far side first: what the ladder doesn't lead to is refused
+		# before the long walk to it is worked out for nothing.
 		var tail: Dictionary = Space.as_if(unit, Space.WORLD if going_up else ladder.base_space, \
 				_plan_leg.bind(unit, far, destination, ignore, sampler))
 		if tail.is_empty():
+			continue
+		var near_planned: Dictionary = _plan_leg(unit, unit.global_position, approach, ignore, sampler)
+		if near_planned.is_empty():
 			continue
 		var total: float = _end_cost(near_planned) + ladder.move_cost(unit) + _end_cost(tail)
 		if total >= best_cost:
@@ -562,6 +570,22 @@ static func _best_route(unit: Unit, destination: Vector3, ignore: Array, candida
 			"points": points,
 		}
 	return best
+
+
+## Whether a walk to `to` can end within ARRIVAL of it: there is a spot
+## that close the unit fits. The same spot find_path snaps to, so a no here
+## is a no from every _plan_leg to it. Looks a little past ARRIVAL.
+static func _can_arrive(unit: Unit, to: Vector3, ignore: Array) -> bool:
+	var cells: int = ceili(ARRIVAL / NavigationGrid.CELL_SIZE) + 2
+	var spot: Dictionary = NavigationGrid.nearest_valid_point(unit.get_tree(), to,
+		unit.radius + unit.avoidance_margin, false, unit, cells, unit, ignore)
+	return spot.found and (spot.point as Vector3).distance_to(to) <= ARRIVAL
+
+
+## Whether _plan_leg could be anything but {}: a walk that can arrive, or
+## no walk at all (see its trivial leg).
+static func _worth_asking(unit: Unit, from: Vector3, to: Vector3, standable: bool) -> bool:
+	return standable or from.distance_to(to) <= unit.arrival_tolerance
 
 
 ## A walked leg, planned without a budget: {path, cumulative_cost,

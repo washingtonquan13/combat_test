@@ -155,9 +155,13 @@ func draw(aim: Aim) -> void:
 		_hide_all()
 		return
 
+	# Where the click would send it, not the bare hit: the line ends where
+	# the move does, and the click's own check (ClickRouter._move_answer)
+	# asks for the same route, so it is found once and not twice a frame.
+	var destination: Vector3 = aim.cursor.move_point() if aim.cursor else aim.point
 	# The same ignore list the move order will route with, so a group's
 	# preview doesn't detour around members about to walk off with it.
-	_show_route(aim.caster, aim.caster.preview_route(aim.cursor.foot if aim.cursor and aim.cursor.foot != null else aim.point, FormationPlanner.move_ignore(ClickRouter.move_order_units())), true)
+	_show_route(aim.caster, aim.caster.preview_route(destination, FormationPlanner.move_ignore(ClickRouter.move_order_units())), true)
 
 
 ## Draws planned (preview_route()'s shape) for caster, with the cost

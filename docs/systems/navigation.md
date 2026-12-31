@@ -37,6 +37,8 @@ It does NOT move units (unit_movement.gd), own terrain costs (SurfaceManager sup
   Between those calls the stamped list can lag, but queries re-check live positions (DOC DRIFT, fixed in doc by review 11-15).
 - **The baked grid** is a cache of scene geometry. `invalidate()` resets only the **active** world's latch (navigation_grid.cpp:255-257). It is called by world_manager.gd:363, 523.
 - **The active world** is implicit state. `activate_for(node, world_ref)` switches to the world of the node it is given (navigation_grid.cpp:226-245). Any call without a resolvable node keeps whichever world was active last.
+- **Route preview** (`UnitMovement.preview_route`) remembers one search, by cell, and its cost for one frame; `Ladder.find_route` remembers one answer. Both hold a single destination, so every caller in a frame must ask for the same point: the movement line and the click's check both use `Cursor.move_point()` (12-31; before, on a cliff they asked 0.3 m apart and each wiped the other's answer, 9 ms a frame).
+- **A ladder is priced only for a spot someone can stand near** (12-31): `Ladder._best_route` asks `_can_arrive` once, then each ladder's far side before the walk to it. Same routes as before (630 random moves in the quarry compared), a quarter of the time.
 - **Mouths** (`find_mouths`): the open pits of the active world, read afresh with the occupancy.
 
 ## Public surface
