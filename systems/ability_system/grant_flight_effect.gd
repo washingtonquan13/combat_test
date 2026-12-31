@@ -32,7 +32,8 @@ extends AbilityEffect
 @export var max_ascend_duration: float = 4.0
 ## Seconds on the ground between the cast and the climb: room for a
 ## takeoff clip's crouch to read as the push that lifts the body, rather
-## than as a crouch performed already in the air.
+## than as a crouch performed already in the air. A body whose takeoff clip
+## marks its own "liftoff" goes by that instead (UnitAnimator.liftoff_seconds).
 @export var lift_delay: float = 0.0
 
 
@@ -75,8 +76,10 @@ func apply(attacker: Unit, _target, _ability: Ability, _is_critical: bool) -> Di
 	var tween: Tween = attacker.carry_tween()
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_IN_OUT)
-	if lift_delay > 0.0:
-		tween.tween_interval(lift_delay)
+	var animator: UnitAnimator = attacker.animator()
+	var wait: float = animator.liftoff_seconds(lift_delay) if animator else lift_delay
+	if wait > 0.0:
+		tween.tween_interval(wait)
 	tween.tween_property(attacker, "global_position:y", target_y, duration)
 	tween.finished.connect(attacker.end_busy)
 

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MotionSet" load_steps=26 format=3]
+[gd_resource type="Resource" script_class="MotionSet" load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://systems/unit_system/motion_set.gd" id="1_motion_set"]
 [ext_resource type="Resource" path="res://data/animation_sequences/fireball_cast.tres" id="2_fireball_cast"]
@@ -25,6 +25,8 @@
 [ext_resource type="Resource" path="res://data/animation_sequences/weapon_swing.tres" id="21_weapon_swing"]
 [ext_resource type="Resource" path="res://data/animation_sequences/weapon_throw.tres" id="22_weapon_throw"]
 [ext_resource type="Resource" path="res://data/animation_sequences/weapon_thrust.tres" id="23_weapon_thrust"]
+[ext_resource type="Resource" path="res://data/animation_sequences/weapon_swing_air.tres" id="24_weapon_swing_air"]
+[ext_resource type="Resource" path="res://data/animation_sequences/weapon_thrust_air.tres" id="25_weapon_thrust_air"]
 
 [resource]
 script = ExtResource("1_motion_set")
@@ -40,9 +42,11 @@ sequences = Dictionary[StringName, ExtResource("2_iw2oy")]({
 &"attack.shoot.pistol.off": ExtResource("15_weapon_pistol_off"),
 &"attack.shoot.rifle": ExtResource("20_weapon_rifle_burst"),
 &"attack.swing": ExtResource("21_weapon_swing"),
+&"attack.swing.air": ExtResource("24_weapon_swing_air"),
 &"attack.swing.heavy": ExtResource("13_weapon_heavy_swing"),
 &"attack.throw": ExtResource("22_weapon_throw"),
 &"attack.thrust": ExtResource("23_weapon_thrust"),
+&"attack.thrust.air": ExtResource("25_weapon_thrust_air"),
 &"attack.thrust.heavy": ExtResource("14_weapon_heavy_thrust"),
 &"breath": ExtResource("9_weapon_breath"),
 &"cast": ExtResource("4_spell_cast"),

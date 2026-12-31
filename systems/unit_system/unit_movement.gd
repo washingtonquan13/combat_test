@@ -890,9 +890,14 @@ func _step(delta: float) -> void:
 
 	# A flier takes the path's real 3D direction: its planned altitude is
 	# in the path's Y, and nothing else would carry it there.
-	var direction: Vector3 = (_current_path[_path_index] - _owner.global_position).normalized()
+	var to_point: Vector3 = _current_path[_path_index] - _owner.global_position
+	var direction: Vector3 = to_point.normalized()
 	_owner.face_direction(direction, delta)
 	_owner.velocity = direction * _owner.travel_speed()
+	# A body that leans into its flight says how far instead (FlightDriver).
+	if animator != null and animator.flight != null:
+		var step: float = animator.flight.travel(delta, flight_left())
+		_owner.velocity = direction * minf(step, to_point.length()) / delta
 	_owner.move_and_slide()
 
 
@@ -982,6 +987,16 @@ func first_leg() -> Vector3:
 		return Vector3.ZERO
 	var to: Vector3 = _current_path[_path_index] - _owner.global_position
 	return Vector3(to.x, 0.0, to.z).normalized()
+
+
+## Metres of route left through the air, from where the unit is.
+func flight_left() -> float:
+	var from: Vector3 = _owner.global_position
+	var left: float = 0.0
+	for i in range(_path_index, _current_path.size() if _moving else 0):
+		left += from.distance_to(_current_path[i])
+		from = _current_path[i]
+	return left
 
 
 ## Whether the unit is walking on the ground right now, on a move with no
@@ -1328,6 +1343,7 @@ func land(controlled: bool = false) -> void:
 		if goal != Space.of(_owner) and hole.over_mouth(_owner.global_position, 0.5):
 			Space.enter(_owner, goal), at.y, float(result.position.y), duration)
 	tween.finished.connect(func(): _owner.touched_down.emit(_owner))
+	_owner.coming_down.emit(_owner, duration)
 	tween.finished.connect(_owner.end_busy)
 	SystemLog.print("%s lands." % LogFormat.unit_name(_owner))
 

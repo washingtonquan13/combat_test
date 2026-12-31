@@ -532,6 +532,8 @@ signal movement_finished(unit: Unit)
 ## Whether the unit counts as flying is is_flying(), which changes at
 ## neither: it turns on before the climb and off before the descent.
 signal took_off(unit: Unit)
+## The descent began, and takes this long.
+signal coming_down(unit: Unit, seconds: float)
 signal touched_down(unit: Unit)
 ## A smooth turn stepped, at this many radians a second, positive to the
 ## left. A snap never fires it: that's a change of facing, not a turn.
@@ -1525,6 +1527,11 @@ func climb_mount_seconds() -> float:
 ## Metres of the move under way left to walk (UnitMovement.remaining_distance).
 func remaining_distance() -> float:
 	return _movement.remaining_distance()
+
+
+## The same through the air, climbs and dives counted (UnitMovement.flight_left).
+func flight_left() -> float:
+	return _movement.flight_left()
 
 
 func first_leg() -> Vector3:

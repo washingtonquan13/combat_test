@@ -91,6 +91,16 @@ func walking_clip() -> String:
 @export var fly_move_animation: String = ""
 @export var takeoff_animation: String = ""
 @export var land_animation: String = ""
+## Over into the lean of fly_move_animation, and out of it again, for a body
+## that flies by them (FlightDriver reads its pace off their markers). Empty
+## flies at full speed from the first tick.
+##
+## The takeoff's "liftoff" marker is when the unit starts to climb, the
+## landing's "touchdown" when the feet meet the ground; without them the
+## climb waits as long as the ability says and the landing plays on the
+## ground.
+@export var fly_start_animation: String = ""
+@export var fly_stop_animation: String = ""
 
 @export_group("Ladder Animation")
 ## A climbing loop, in place, with the height a cycle climbs in its

@@ -63,6 +63,12 @@ var playback: BodyAnimationTree = null
 ## LocomotionSet (CharacterModel.locomotion); null for one without.
 var locomotion: LocomotionDriver = null
 var _locomotion_set: LocomotionSet = null
+## The same for flying, for a body with a start and a stop for it
+## (CharacterModel.fly_start_animation); null for one without.
+var flight: FlightDriver = null
+## Closes the hands round a drawn weapon under the flight clips; only with
+## `flight`, whose clips are made empty-handed.
+var _hands: HandGrip = null
 
 @export_group("Clip Names")
 @export var idle_animation: String = "Idle"
@@ -101,6 +107,8 @@ var _locomotion_set: LocomotionSet = null
 @export var fly_move_animation: String = ""
 @export var takeoff_animation: String = ""
 @export var land_animation: String = ""
+@export var fly_start_animation: String = ""
+@export var fly_stop_animation: String = ""
 
 @export_group("Ladder Animation")
 ## See CharacterModel's own Ladder Animation group.
@@ -234,6 +242,8 @@ func adopt_model(model: CharacterModel) -> void:
 	fly_move_animation = model.fly_move_animation
 	takeoff_animation = model.takeoff_animation
 	land_animation = model.land_animation
+	fly_start_animation = model.fly_start_animation
+	fly_stop_animation = model.fly_stop_animation
 	climb_animation = model.climb_animation
 	climb_down_animation = model.climb_down_animation
 	climb_off_animation = model.climb_off_animation
@@ -260,6 +270,11 @@ func _ready() -> void:
 			locomotion = UnitLocomotion.new(unit, playback, _locomotion_set, animation_player.get_parent() as Node3D)
 		locomotion.rest = _rest_in_own
 		locomotion.rests_in_own = _rests_in_own
+	if FlightDriver.fits(animation_player, fly_start_animation, fly_stop_animation):
+		flight = FlightDriver.new(unit, animation_player, fly_idle_animation, fly_start_animation, fly_stop_animation, _play)
+		var bones: Array[Node] = animation_player.get_parent().find_children("*", "Skeleton3D", true, false)
+		if _model and not bones.is_empty():
+			_hands = HandGrip.attach(bones[0] as Skeleton3D, _model)
 	# Hands and feet held on the rungs while a climb clip shows.
 	if climb_animation != "" and animation_player.has_animation(climb_animation):
 		var skeletons: Array[Node] = animation_player.get_parent().find_children("*", "Skeleton3D", true, false)
@@ -275,6 +290,7 @@ func _ready() -> void:
 	unit.status_applied.connect(_on_status_applied)
 	unit.status_removed.connect(_on_status_removed)
 	unit.took_off.connect(_on_took_off)
+	unit.coming_down.connect(_on_coming_down)
 	unit.touched_down.connect(_on_touched_down)
 	unit.facing_swung.connect(_on_facing_swung)
 	unit.sneaking_changed.connect(_on_sneaking_changed)
@@ -321,6 +337,8 @@ func _validate_animation_names() -> void:
 	_check_clip(fly_move_animation, "fly_move_animation")
 	_check_clip(takeoff_animation, "takeoff_animation")
 	_check_clip(land_animation, "land_animation")
+	_check_clip(fly_start_animation, "fly_start_animation")
+	_check_clip(fly_stop_animation, "fly_stop_animation")
 	_check_clip(hit_animation, "hit_animation")
 	_check_clip(death_animation, "death_animation")
 	if _motions:
@@ -369,7 +387,10 @@ func _on_movement_started(_u: Unit) -> void:
 	else:
 		if locomotion:
 			locomotion.abandon()
-		_play(_walk())
+		if _aloft and flight:
+			flight.begin(unit.flight_left(), unit.remaining_distance())
+		else:
+			_play(_walk())
 	_carry_stance()
 
 
@@ -425,6 +446,8 @@ func _on_movement_finished(_u: Unit) -> void:
 	# The stop plays out with the stance carried on the upper body, and
 	# comes to rest in the guard (_rest_in_own).
 	if locomotion and locomotion.finish():
+		return
+	if flight and _aloft and flight.finish():
 		return
 	# Stopping with the stance carried and no stop: the whole body takes
 	# the guard.
@@ -855,6 +878,8 @@ var grip: LadderGrip
 func _physics_process(delta: float) -> void:
 	if unit == null:
 		return
+	if _hands:
+		_hands.hold(_held_fingers())
 	var taken: bool = _cutscene_claimed or unit.posed_status != null or not unit.is_alive()
 	if locomotion:
 		# A body locomotion does not show lets go of the lean, the lead and
@@ -1006,14 +1031,58 @@ func _on_took_off(_u: Unit) -> void:
 		_play(_base_animation)
 
 
+## The climb starts at the takeoff clip's "liftoff" marker, `otherwise`
+## seconds in for a clip with none.
+func liftoff_seconds(otherwise: float) -> float:
+	return _marked(takeoff_animation, &"liftoff", otherwise)
+
+
+## A landing clip marked "touchdown" is started that long before the feet
+## meet the ground; one without plays once they have (_on_touched_down).
+func _on_coming_down(_u: Unit, seconds: float) -> void:
+	if flight:
+		flight.abandon()
+	var lead: float = _marked(land_animation, &"touchdown", 0.0)
+	if lead <= 0.0:
+		return
+	if seconds > lead:
+		await get_tree().create_timer(seconds - lead, false, true).timeout
+	if not is_instance_valid(unit) or not _aloft or _cutscene_claimed or unit.posed_status or not unit.is_alive():
+		return
+	_abandon_sequence()
+	_base_animation = _idle()
+	if _play(land_animation, stance_blend_time) and seconds < lead:
+		playback.seek(lead - seconds, true)
+
+
+func _marked(clip: String, marker: StringName, otherwise: float) -> float:
+	if clip == "" or not animation_player.has_animation(clip):
+		return otherwise
+	var animation: Animation = animation_player.get_animation(clip)
+	return animation.get_marker_time(marker) if animation.has_marker(marker) else otherwise
+
+
 func _on_touched_down(_u: Unit) -> void:
 	_aloft = false
 	if _cutscene_claimed or unit.posed_status or not unit.is_alive():
+		return
+	# Already coming in on its landing: it plays on, into the ground's idle.
+	if String(playback.current_animation) == land_animation and _marked(land_animation, &"touchdown", 0.0) > 0.0:
+		_base_animation = _idle()
 		return
 	_abandon_sequence()
 	_base_animation = _idle()
 	if not _play(land_animation):
 		_play(_base_animation)
+
+
+## The stance whose fingers the flight clip showing should have, or null.
+func _held_fingers() -> Animation:
+	var stance: String = _clip(_stance)
+	var flying: Array[String] = [fly_idle_animation, fly_move_animation, takeoff_animation, land_animation, fly_start_animation, fly_stop_animation]
+	if stance == "" or not animation_player.has_animation(stance) or not String(playback.current_animation) in flying:
+		return null
+	return animation_player.get_animation(stance)
 
 
 ## Already flying with no takeoff to show for it. Swaps the ground idle
@@ -1107,6 +1176,11 @@ func _on_animation_finished(anim_name: StringName) -> void:
 			# start pose every time it naturally finishes. Doing nothing
 			# is the only one of the three that's actually seamless.
 			return
+
+	# Over into the lean: the lean's own loop begins on the pose this ends in.
+	if flight and unit.is_moving() and _aloft and anim_name == fly_start_animation:
+		_play(fly_move_animation)
+		return
 
 	if locomotion and locomotion.settling(anim_name):
 		blend = LocomotionDriver.CHANGE_BLEND if _base_animation == locomotion.idle_clip() else LocomotionDriver.CROUCH_BLEND

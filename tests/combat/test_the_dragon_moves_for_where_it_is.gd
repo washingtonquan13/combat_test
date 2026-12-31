@@ -1,6 +1,6 @@
 extends AiTestCase
 ## The dragon's clips answer to where it is and what it's doing: aloft it
-## plays its air set, a body with no air set plays its usual clips, and it
+## plays its air set, a blow with no air version plays its usual clip, and it
 ## steps round on the spot only for a real turn, not for a snap to a target.
 ##
 ## Reads UnitAnimator's _aloft and _sequence_for deliberately: flying for
@@ -35,9 +35,9 @@ func run() -> void:
 	var man: Unit = spawn_unit(&"player", 12, 12, 20, [melee()], Vector3(20, 0, 0))
 	await get_tree().process_frame
 	var his: Node = man.get_node("UnitAnimator")
-	var grounded: AnimationSequence = his._sequence_for(&"attack.swing")
+	var grounded: AnimationSequence = his._sequence_for(&"attack.bash")
 	his._aloft = true
-	check("a body with no air set plays its usual clip", his._sequence_for(&"attack.swing") == grounded)
+	check("a blow with no air version plays its usual clip", his._sequence_for(&"attack.bash") == grounded)
 
 	await _turning(dragon, player)
 	free_spawned()

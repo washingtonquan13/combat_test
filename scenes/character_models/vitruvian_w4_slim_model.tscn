@@ -6,6 +6,7 @@
 [ext_resource type="AnimationLibrary" path="res://assets/unit_animations.tres" id="3_anims"]
 [ext_resource type="AnimationLibrary" path="res://assets/UAL2_Standard.glb" id="4_ual2"]
 [ext_resource type="AnimationLibrary" path="res://assets/flight_animations.tres" id="5_flight"]
+[ext_resource type="AnimationLibrary" path="res://assets/float_animations.tres" id="31_float"]
 [ext_resource type="AnimationLibrary" path="res://assets/fireball_animations.tres" id="6_fireball"]
 [ext_resource type="AnimationLibrary" path="res://assets/weapon_animations.tres" id="7_weapon"]
 [ext_resource type="AnimationLibrary" path="res://assets/attack_animations.tres" id="30_attack"]
@@ -40,10 +41,12 @@ hit_animation = "Hit_Chest"
 death_animation = "Death01"
 motions = ExtResource("9_motions")
 locomotion = ExtResource("21_loco_set")
-fly_idle_animation = "Flight/Hover"
-fly_move_animation = "Flight/Fly_Fwd"
-takeoff_animation = "Flight/Takeoff"
-land_animation = "Flight/Land"
+fly_idle_animation = "Float/Hover"
+fly_move_animation = "Float/Lean"
+takeoff_animation = "Float/Takeoff"
+land_animation = "Float/Land"
+fly_start_animation = "Float/Lean_Start"
+fly_stop_animation = "Float/Lean_Stop"
 climb_animation = "Ladder/Climb_Up"
 climb_off_animation = "Ladder/Climb_Over_Top"
 climb_on_animation = "Ladder/Climb_On_Top"
@@ -66,6 +69,7 @@ libraries = {
 &"Duel": ExtResource("24_duel"),
 &"Fireball": ExtResource("6_fireball"),
 &"Flight": ExtResource("5_flight"),
+&"Float": ExtResource("31_float"),
 &"GetUp": ExtResource("99_getup"),
 &"Ladder": ExtResource("8_ladder"),
 &"Locomotion": ExtResource("20_loco_lib"),
