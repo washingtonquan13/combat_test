@@ -71,8 +71,8 @@ var ambient_floor: float = 1.0
 const VOXEL := 0.2
 ## Trees and bushes in the map: how much leaf there is in each cell, which thins
 ## the light out on its way through (docs/systems/emberlight.md, "Leaves").
-## Off until the look is agreed. Read when an area's light is made ready.
-static var leaves_in_map: bool = false
+## Read when an area's light is made ready.
+static var leaves_in_map: bool = true
 var _leaf_pieces: Array = [] # [kind, where, colour] of those that are no MultiMesh
 var _scale: float = 1.0
 var map_options: Dictionary = {"shader_dir": "res://addons/emberlight_map/shaders", "voxel_size": VOXEL, "cascades": 4, "stats": false}
