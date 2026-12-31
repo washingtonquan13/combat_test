@@ -250,9 +250,6 @@ const GROUND_NORMAL_Y: float = 0.5
 ## Metres level geometry must sit in front of a unit to count as hiding
 ## it — see xray_silhouette.gdshader for why this cannot be zero.
 @export_range(0.0, 2.0) var xray_occlusion_bias: float = 0.1
-## Resolution of the level-only depth render the silhouettes test against,
-## as a fraction of the screen. Lower is cheaper; edges get coarser.
-@export_range(0.25, 1.0) var xray_depth_scale: float = 0.5
 
 # shared state (kept continuous across both modes so switching never snaps)
 var current_yaw: float = 0.0        # degrees
@@ -375,7 +372,6 @@ func _setup_xray() -> void:
 	_xray.show_enemies = xray_show_enemies
 	_xray.fill_alpha = xray_fill_alpha
 	_xray.occlusion_bias = xray_occlusion_bias
-	_xray.depth_scale = xray_depth_scale
 	_xray.setup(self)
 	add_child(_xray)
 

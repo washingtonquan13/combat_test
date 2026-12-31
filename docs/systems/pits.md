@@ -83,7 +83,7 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 - **The depth copy:** `CutoutEffect` also writes the pit's walls into the engine's copy of the depth inside the mouth, so flames, fog and soft particles measure against them.
 - **Fog of war:** what shows through a mouth is as dark as the floor at the mouth (`sight_darken.gdshader`, `Pit.mouths_in`, up to 8).
 - **Someone in the room below** who stands behind the pit as the camera sees it is not drawn (`_leave_out`).
-- **X-ray:** the silhouettes' depth picture is told where the mouths are, up to 8, so a unit seen through a mouth is in view and one behind its rim shows as a silhouette (camera.md).
+- **X-ray:** the silhouettes are told where the mouths are, up to 8, so a unit seen through a mouth is in view and one behind its rim shows as a silhouette (camera.md).
 
 ## Known issues
 | # | Issue | Status |

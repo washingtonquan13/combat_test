@@ -1,0 +1,139 @@
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+index e450030..4d693e9 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -457,6 +457,7 @@ void RenderForwardClustered::_render_list_template(RenderingDevice::DrawListID p
+ 				}
+ 
+ 				pipeline_key.version = SceneShaderForwardClustered::PIPELINE_VERSION_COLOR_PASS;
++				pipeline_key.stencil_mark = (surf->owner->layer_mask & stencil_marked_layers) && shader->can_stencil_mark((p_color_pass_flags & COLOR_PASS_FLAG_TRANSPARENT) != 0);
+ 			} break;
+ 			case PASS_MODE_SHADOW:
+ 			case PASS_MODE_DEPTH: {
+@@ -850,7 +851,7 @@ void RenderForwardClustered::_fill_instance_data(RenderListType p_render_list, i
+ 
+ 		bool cant_repeat = instance_data.flags & INSTANCE_DATA_FLAG_MULTIMESH || inst->mesh_instance.is_valid();
+ 
+-		if (prev_surface != nullptr && !cant_repeat && prev_surface->sort.sort_key1 == surface->sort.sort_key1 && prev_surface->sort.sort_key2 == surface->sort.sort_key2 && inst->mirror == prev_surface->owner->mirror && repeats < RenderElementInfo::MAX_REPEATS) {
++		if (prev_surface != nullptr && !cant_repeat && prev_surface->sort.sort_key1 == surface->sort.sort_key1 && prev_surface->sort.sort_key2 == surface->sort.sort_key2 && inst->mirror == prev_surface->owner->mirror && !(inst->layer_mask & stencil_marked_layers) == !(prev_surface->owner->layer_mask & stencil_marked_layers) && repeats < RenderElementInfo::MAX_REPEATS) {
+ 			//this element is the same as the previous one, count repeats to draw it using instancing
+ 			repeats++;
+ 		} else {
+@@ -4495,6 +4496,7 @@ void RenderForwardClustered::_mesh_compile_pipelines_for_surface(const SurfacePi
+ 				// Generate all the possible variants used during the color pass.
+ 				pipeline_key.version = SceneShaderForwardClustered::PIPELINE_VERSION_COLOR_PASS;
+ 				pipeline_key.color_pass_flags = 0;
++				pipeline_key.stencil_mark = p_surface.stencil_mark && p_surface.shader->can_stencil_mark(alpha);
+ 
+ 				if (lightmap) {
+ 					pipeline_key.color_pass_flags |= SceneShaderForwardClustered::PIPELINE_COLOR_PASS_FLAG_LIGHTMAP;
+@@ -4552,6 +4554,7 @@ void RenderForwardClustered::_mesh_compile_pipelines_for_surface(const SurfacePi
+ 
+ 	// Generate the depth pipelines if the material supports depth or it must be part of the shadow pass.
+ 	pipeline_key.color_pass_flags = 0;
++	pipeline_key.stencil_mark = false;
+ 
+ 	if (p_global.use_normal_and_roughness) {
+ 		// A lot of different effects rely on normal and roughness being written to during the depth pass.
+@@ -4631,6 +4634,7 @@ void RenderForwardClustered::_mesh_generate_all_pipelines_for_surface_cache(Geom
+ 	surface.uses_transparent = uses_alpha_pass || uses_fade;
+ 	surface.uses_depth = (p_surface_cache->flags & (GeometryInstanceSurfaceDataCache::FLAG_PASS_DEPTH | GeometryInstanceSurfaceDataCache::FLAG_PASS_OPAQUE | GeometryInstanceSurfaceDataCache::FLAG_PASS_SHADOW)) != 0;
+ 	surface.can_use_lightmap = p_surface_cache->owner->lightmap_instance.is_valid() || p_surface_cache->owner->lightmap_sh;
++	surface.stencil_mark = (p_surface_cache->owner->layer_mask & stencil_marked_layers) != 0;
+ 	_mesh_compile_pipelines_for_surface(surface, p_global, RS::PIPELINE_SOURCE_SURFACE);
+ }
+ 
+@@ -4876,6 +4880,7 @@ void RenderForwardClustered::_update_shader_quality_settings() {
+ }
+ 
+ RenderForwardClustered::RenderForwardClustered() {
++	stencil_marked_layers = GLOBAL_GET("rendering/stencil/marked_layers");
+ 	singleton = this;
+ 
+ 	/* SCENE SHADER */
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+index edc8206..217c4f9 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+@@ -549,8 +549,12 @@ private:
+ 		bool uses_transparent = false;
+ 		bool uses_depth = false;
+ 		bool can_use_lightmap = false;
++		bool stencil_mark = false;
+ 	};
+ 
++	// Render layers whose instances mark the stencil (project setting).
++	uint32_t stencil_marked_layers = 0;
++
+ 	struct GlobalPipelineData {
+ 		union {
+ 			uint32_t key;
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+index 4253eab..84cbd5b 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -381,6 +381,18 @@ void SceneShaderForwardClustered::ShaderData::_create_pipeline(PipelineKey p_pip
+ 			op.write_mask = stencil_mask;
+ 		}
+ 
++		depth_stencil_state.front_op = op;
++		depth_stencil_state.back_op = op;
++	} else if (p_pipeline_key.stencil_mark) {
++		RD::PipelineDepthStencilState::StencilOperationState op;
++		op.fail = RD::STENCIL_OP_KEEP;
++		op.pass = RD::STENCIL_OP_REPLACE;
++		op.depth_fail = RD::STENCIL_OP_KEEP;
++		op.compare = RD::COMPARE_OP_ALWAYS;
++		op.compare_mask = 255;
++		op.write_mask = 255;
++		op.reference = 1;
++		depth_stencil_state.enable_stencil = true;
+ 		depth_stencil_state.front_op = op;
+ 		depth_stencil_state.back_op = op;
+ 	}
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h
+index e3b15aa..84eb057 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.h
+@@ -196,6 +196,7 @@ public:
+ 			ShaderSpecialization shader_specialization = {};
+ 			uint32_t wireframe = false;
+ 			uint32_t ubershader = false;
++			uint32_t stencil_mark = false;
+ 
+ 			uint32_t hash() const {
+ 				uint32_t h = hash_murmur3_one_64(vertex_format_id);
+@@ -209,6 +210,7 @@ public:
+ 				h = hash_murmur3_one_32(shader_specialization.packed_2, h);
+ 				h = hash_murmur3_one_32(wireframe, h);
+ 				h = hash_murmur3_one_32(ubershader, h);
++				h = hash_murmur3_one_32(stencil_mark, h);
+ 				return hash_fmix32(h);
+ 			}
+ 		};
+@@ -290,6 +292,12 @@ public:
+ 			return (uses_depth_prepass_alpha || uses_alpha_antialiasing) && !(no_depth_draw || no_depth_test);
+ 		}
+ 
++		// Whether the color pass draws a surface whose depth is already down,
++		// so passing the depth test means being what is seen.
++		_FORCE_INLINE_ bool can_stencil_mark(bool p_transparent_pass) const {
++			return !p_transparent_pass || uses_depth_in_alpha_pass();
++		}
++
+ 		_FORCE_INLINE_ bool uses_shared_shadow_material() const {
+ 			bool backface_culling = cull_mode == RS::CULL_MODE_BACK;
+ 			return !uses_particle_trails && !writes_modelview_or_projection && !uses_vertex && !uses_position && !uses_discard && !uses_depth_prepass_alpha && !uses_alpha_clip && !uses_alpha_antialiasing && backface_culling && !uses_point_size && !uses_world_coordinates && !wireframe && !stencil_enabled;
+diff --git a/servers/rendering_server.cpp b/servers/rendering_server.cpp
+index 1eb02ed..24857b7 100644
+--- a/servers/rendering_server.cpp
++++ b/servers/rendering_server.cpp
+@@ -3645,6 +3645,8 @@ void RenderingServer::init() {
+ 	GLOBAL_DEF("rendering/shading/overrides/force_lambert_over_burley.mobile", true);
+ 
+ 	GLOBAL_DEF_RST("rendering/driver/depth_prepass/enable", true);
++	// What is on these layers leaves 1 in the stencil wherever it is seen.
++	GLOBAL_DEF_RST(PropertyInfo(Variant::INT, "rendering/stencil/marked_layers", PROPERTY_HINT_LAYERS_3D_RENDER), 0);
+ 	GLOBAL_DEF_RST("rendering/driver/depth_prepass/disable_for_vendors", "PowerVR,Mali,Adreno,Apple");
+ 
+ 	GLOBAL_DEF_RST("rendering/textures/default_filters/use_nearest_mipmap_filter", false);

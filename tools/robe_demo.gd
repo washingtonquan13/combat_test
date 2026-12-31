@@ -48,8 +48,8 @@ func _run() -> void:
 	var ahead := -_hero.global_transform.basis.z.normalized()
 	_cam = Camera3D.new()
 	_cam.fov = 40.0
-	# No grass or ground plants (they hide the hem), nor the x-ray depth quad.
-	_cam.cull_mask &= ~(1 << (XRaySilhouettes.SEE_THROUGH_LAYER - 1)) & ~(1 << (XRaySilhouettes.CAPTURE_LAYER - 1))
+	# No grass or ground plants (they hide the hem).
+	_cam.cull_mask &= ~(1 << (XRaySilhouettes.SEE_THROUGH_LAYER - 1))
 	WorldManager.focused_viewport().add_child(_cam)
 	_cam.make_current()
 	# The grass off outright: culled from the camera it still shadows the hem.

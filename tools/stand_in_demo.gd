@@ -163,8 +163,6 @@ func _build_overlay(npc: Unit, ahead: Vector3) -> void:
 	plain.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_overhead.environment = plain
 	_overhead.attributes = CameraAttributesPractical.new()
-	# XRaySilhouettes' full-screen capture quad is on this layer.
-	_overhead.cull_mask &= ~(1 << (XRaySilhouettes.CAPTURE_LAYER - 1))
 	view.add_child(_overhead)
 	var centre: Vector3 = npc.global_position + ahead * 0.7 + Vector3.UP * 0.9
 	var side: Vector3 = ahead.cross(Vector3.UP)
