@@ -30,18 +30,24 @@ func refresh() -> void:
 	if not is_instance_valid(unit) or unit.is_released():
 		return
 	var body := unit.get_node_or_null("CharacterModel") as CharacterModel
-	var items: Array[Wearable] = []
-	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
-		var item: ItemInstance = unit.get_equipped_item(slot)
-		var gear := item.definition as GearItem if item else null
-		if gear and gear.wearable:
-			items.append(gear.wearable)
+	var items: Array[Wearable] = worn_items(unit.character.equipment())
 	var shown: Array = [body, items]
 	if body == null or shown == _shown:
 		return
 	_shown = shown
 	for node in dress(body, items):
 		unit.light_as_body(node)
+
+
+## The Wearable of everything equipped that has one, in slot order.
+static func worn_items(equipment: UnitEquipment) -> Array[Wearable]:
+	var items: Array[Wearable] = []
+	for slot: EquipSlot.Slot in EquipSlot.Slot.values():
+		var item: ItemInstance = equipment.get_item(slot)
+		var gear := item.definition as GearItem if item else null
+		if gear and gear.wearable:
+			items.append(gear.wearable)
+	return items
 
 
 ## Dresses a body in items, in place of the items it wore. Returns the new

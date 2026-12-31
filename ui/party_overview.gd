@@ -5,6 +5,7 @@ extends UIScreen
 ## stats_column.gd) on the left, so a unit's stats read identically in
 ## both places instead of two hand-authored copies drifting apart:
 ##   Inventory (first tab, default) — Stats | Equipment paperdoll | Items
+##     (the member in 3D between the slots: CharacterDoll)
 ##   Character (second tab)         — Stats | Alignment grid | Skills
 ## Spellbook/Encyclopedia/Map are the old GURPS-project version's
 ## remaining tabs, still stubbed, sharing one placeholder. Journal is
@@ -93,7 +94,7 @@ extends UIScreen
 @onready var _inventory_stats: StatsColumn = $ContentArea/InventoryPanel/StatsColumn
 @onready var _character_stats: StatsColumn = $ContentArea/CharacterPanel/StatsColumn
 
-@onready var _portrait: TextureRect = %Portrait
+@onready var _doll: CharacterDoll = %CharacterDoll
 @onready var _encumbrance_bar: EncumbranceBar = %EncumbranceBar
 @onready var _sort_button: Button = %SortButton
 @onready var _inventory: Inventory = %Inventory
@@ -188,6 +189,7 @@ var _journal_quests: Array[Quest] = []
 
 func _ready() -> void:
 	visible = false
+	visibility_changed.connect(_on_visibility_changed)
 	# So a Resource with no scene-tree position of its own (GiveItemEffect)
 	# can still find its way to the party's shared inventory — see that
 	# file's header for why a group, not a direct reference.
@@ -335,6 +337,14 @@ func begin_place(item: Item) -> void:
 	visible = false
 
 
+## The figure goes when the screen closes, whichever way it was closed:
+## on the overworld nothing else needs its files. Hidden for a drag onto the
+## ground is not closed.
+func _on_visibility_changed() -> void:
+	if not visible and not UIStack.is_open(self):
+		_doll.clear()
+
+
 func _end_place() -> void:
 	_placer = null
 	visible = UIStack.is_open(self)
@@ -371,7 +381,7 @@ func show_character(member: Character) -> void:
 	_inventory_stats.refresh(member)
 	_encumbrance_bar.refresh(member)
 	_character_stats.refresh(member)
-	_portrait.texture = member.portrait_texture
+	_doll.show_character(member)
 	_refresh_alignment_grid(member)
 	_refresh_skill_list(member)
 	_refresh_ability_list(member)

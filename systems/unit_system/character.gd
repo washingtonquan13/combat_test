@@ -214,6 +214,39 @@ func worn_look() -> CharacterPreset:
 	return definition.look if definition else null
 
 
+## Everything make_body() loads, for whoever wants it loaded on another
+## thread first.
+func body_files() -> PackedStringArray:
+	var worn: CharacterPreset = worn_look()
+	if worn == null:
+		return [definition.model_scene.resource_path] if definition and definition.model_scene else []
+	worn = worn.chosen_for(_body_seed())
+	var files: PackedStringArray = [worn.body_scene]
+	var cut: HairStyle = hair if hair else worn.hair
+	if cut and not cut.is_shaved():
+		files.append(cut.cut_path())
+	if facial_hair:
+		files.append_array([facial_hair.stubble, facial_hair.hairs])
+	return Array(files).filter(func(file: String) -> bool: return file != "" and ResourceLoader.exists(file))
+
+
+## Another body like the one this character wears in the world, undressed
+## (UnitWearables.dress, BodyWeapons). Null for one whose body is authored
+## in its unit's own scene, and for files that are missing.
+func make_body() -> CharacterModel:
+	var worn: CharacterPreset = worn_look()
+	var made: CharacterModel = worn.make_body(_body_seed(), facial_hair, hair, skin_tone, colours) if worn else null
+	if made == null and definition and definition.model_scene:
+		made = definition.model_scene.instantiate() as CharacterModel
+	return made
+
+
+## What picks one body out of a crowd's look: the living body's own answer,
+## else the id it left behind.
+func _body_seed() -> String:
+	return body.look_seed() if body else String(body_state.get("id", ""))
+
+
 ## The character half of Unit.definition's cascade: everything a
 ## UnitDefinition says about who someone is on paper. Unit's setter calls
 ## this, then writes the body half (AI, senses, movement, colours).
