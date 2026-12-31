@@ -161,7 +161,7 @@ The compiled shaders are in `reflections/shaders/`, their source with our change
 - When the edge of the store's near grid passes over lit things (6 to 7 m from the map's centre), single spots there can still jump, by up to a fifth of the picture's mean light in the test above.
 - Creases in clothes, collars and small contact shadows are softer than they should be.
 - Light on thin sheets has ragged edges; grass near a fire borrows its neighbours' light.
-- The map knows one colour a mesh and no holes in textures.
+- The map knows one colour a mesh and no holes in textures. Leaves can be given to it as haze instead (`map.add_leaves()` before `setup()`, `map.add_static_leaves()`, `core.leaves = true`); mirrors do not see them yet.
 - Hair does not block light in the reference, so hair was not judged.
 
 ## Sources and licences

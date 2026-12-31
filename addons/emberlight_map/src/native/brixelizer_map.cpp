@@ -14,6 +14,8 @@ static const uint32_t TREE_UINTS = FFX_BRIXELIZER_CASCADE_AABB_TREE_SIZE / 4;
 static const uint32_t MAP_UINTS = FFX_BRIXELIZER_CASCADE_BRICK_MAP_SIZE / 4;
 static const int RES = 64; // colour cells per side, the same cells as the map's
 static const uint32_t COLOR_BYTES = RES * RES * RES * 4; // one size level
+static const uint32_t LEAF_BYTES = 64 + COLOR_BYTES; // one size level: a bit for each block of 8 x 8 x 8 cells that has any, then the cells
+static const int64_t LEAF_ID = int64_t(1) << 40; // the numbers of placed leaves start here
 
 BrixelizerMap::~BrixelizerMap() { release(); }
 
@@ -103,6 +105,7 @@ bool BrixelizerMap::setup(const Dictionary &d) {
 	}
 	scratch.scratch = true;
 	colors = be.buffer(COLOR_BYTES * cascades);
+	if (!leaves.empty()) leaf_cells = be.buffer(LEAF_BYTES * cascades);
 	info = rd->uniform_buffer_create(8 * 48);
 	if (be.failed) return false;
 	bx.reset(new FfxBrixelizerContext);
@@ -170,7 +173,87 @@ int64_t BrixelizerMap::add_static(int mesh, const Transform3D &x, const Color &c
 	version++;
 	return id;
 }
+int BrixelizerMap::add_leaves(const PackedVector3Array &v, const PackedInt32Array &idx, const PackedVector2Array &uv, const PackedByteArray &rgba, int w, int h, float threshold) {
+	ERR_FAIL_COND_V_MSG(ready, -1, "Add leaves before setup().");
+	ERR_FAIL_COND_V(v.is_empty() || idx.size() < 3 || uv.size() != v.size() || w < 1 || h < 1 || rgba.size() < int64_t(w) * h * 4, -1);
+	Leaves l;
+	l.aabb = AABB(v[0], Vector3());
+	double all = 0;
+	for (int64_t t = 0; t + 2 < idx.size(); t += 3) {
+		for (int k = 0; k < 3; k++) {
+			ERR_FAIL_COND_V(idx[t + k] < 0 || idx[t + k] >= v.size(), -1);
+			l.aabb.expand_to(v[idx[t + k]]);
+		}
+		all += (v[idx[t + 1]] - v[idx[t]]).cross(v[idx[t + 2]] - v[idx[t]]).length() * 0.5;
+	}
+	ERR_FAIL_COND_V(all <= 0, -1);
+	const float wide = MAX(l.aabb.get_longest_axis_size(), 1e-3f);
+	const int parts[3] = { 24, 12, 6 };
+	std::vector<Vector3> sum[3];
+	std::vector<float> area[3];
+	for (int k = 0; k < 3; k++) {
+		l.apart[k] = wide / parts[k];
+		sum[k].resize(parts[k] * parts[k] * parts[k]);
+		area[k].resize(sum[k].size(), 0.0f);
+	}
+	Vector3 tone;
+	double on = 0;
+	uint32_t s = 0;
+	for (int64_t t = 0; t + 2 < idx.size(); t += 3) {
+		const Vector3 a = v[idx[t]], b = v[idx[t + 1]], c = v[idx[t + 2]];
+		const float one = (b - a).cross(c - a).length() * 0.5f;
+		const int n = CLAMP(int(one / all * 60000.0) + 1, 1, 256);
+		for (int i = 0; i < n; i++, s++) {
+			float x = Math::fposmod(double(s) * 0.7548776662466927, 1.0), y = Math::fposmod(double(s) * 0.5698402909980532, 1.0);
+			if (x + y > 1) {
+				x = 1 - x;
+				y = 1 - y;
+			}
+			const Vector2 q = uv[idx[t]] * (1 - x - y) + uv[idx[t + 1]] * x + uv[idx[t + 2]] * y;
+			const int px = CLAMP(int(Math::fposmod(q.x, real_t(1)) * w), 0, w - 1), py = CLAMP(int(Math::fposmod(q.y, real_t(1)) * h), 0, h - 1);
+			const uint8_t *o = rgba.ptr() + (int64_t(py) * w + px) * 4;
+			if (o[3] < threshold * 255.0f) continue;
+			const float share = one / n;
+			const Color col = Color(o[0] / 255.0f, o[1] / 255.0f, o[2] / 255.0f).srgb_to_linear();
+			tone += Vector3(col.r, col.g, col.b) * share;
+			on += share;
+			const Vector3 p = a * (1 - x - y) + b * x + c * y;
+			for (int k = 0; k < 3; k++) {
+				const Vector3 g = (p - l.aabb.position) / l.apart[k];
+				const int m = parts[k], at = CLAMP(int(g.x), 0, m - 1) + m * (CLAMP(int(g.y), 0, m - 1) + m * CLAMP(int(g.z), 0, m - 1));
+				sum[k][at] += p * share;
+				area[k][at] += share;
+			}
+		}
+	}
+	if (on <= 0) return -1;
+	l.color = Color(tone.x / on, tone.y / on, tone.z / on);
+	for (int k = 0; k < 3; k++)
+		for (size_t i = 0; i < area[k].size(); i++)
+			if (area[k][i] > 0) l.points[k].push_back({ sum[k][i] / area[k][i], area[k][i] });
+	leaves.push_back(std::move(l));
+	return int(leaves.size()) - 1;
+}
+Color BrixelizerMap::get_leaves_color(int kind) const {
+	ERR_FAIL_COND_V(kind < 0 || kind >= int(leaves.size()), Color());
+	return leaves[kind].color;
+}
+int64_t BrixelizerMap::add_static_leaves(int kind, const Transform3D &x, const Color &c) {
+	ERR_FAIL_COND_V(kind < 0 || kind >= int(leaves.size()), -1);
+	const int64_t id = LEAF_ID + (leaves_next++ & 0x7fffffff);
+	leaves_placed.push_back({ uint32_t(id - LEAF_ID), kind, x, c });
+	leaves_now.reset();
+	version++;
+	return id;
+}
 void BrixelizerMap::remove_static(int64_t id) {
+	if (id >= LEAF_ID) {
+		const uint32_t which = uint32_t(id - LEAF_ID);
+		leaves_placed.erase(std::remove_if(leaves_placed.begin(), leaves_placed.end(), [&](const Placed &p) { return p.id == which; }), leaves_placed.end());
+		leaves_now.reset();
+		version++;
+		return;
+	}
 	FfxBrixelizerInstanceID i = id;
 	if (ready) ffxBrixelizerDeleteInstances(bx.get(), &i, 1);
 	placed.erase(std::remove_if(placed.begin(), placed.end(), [&](const Placed &p) { return p.id == i; }), placed.end());
@@ -252,7 +335,62 @@ void BrixelizerMap::paint(ColorJob &j) const {
 	uint8_t *o = j.out.ptrw();
 	for (size_t i = 0; i < sum.size(); i++) // square root: finer steps for dark colours
 		for (int k = 0; k < 4; k++) o[i * 4 + k] = weight[i] <= 0 ? 0 : k == 3 ? 255 : uint8_t(CLAMP(Math::sqrt(sum[i][k] / weight[i]) * 255.0f + 0.5f, 0.0f, 255.0f));
+	if (leaf_cells.is_valid()) paint_leaves(j);
 	j.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+// How much light the leaves of a cell take from a ray that crosses it, and their colour. Leaves are taken to face every way,
+// so a ray meets half of their area. Runs on the painter thread, as paint() does.
+void BrixelizerMap::paint_leaves(ColorJob &j) const {
+	j.leaf_out.resize(int64_t(LEAF_BYTES));
+	uint8_t *o = j.leaf_out.ptrw();
+	memset(o, 0, LEAF_BYTES);
+	if (!j.leaves || j.leaves->empty()) return;
+	std::vector<Vector3> sum(RES * RES * RES);
+	std::vector<float> area(RES * RES * RES, 0.0f);
+	const float v = voxel * float(1 << j.level);
+	const AABB here(j.min, Vector3(1, 1, 1) * (v * RES));
+	for (const Placed &p : *j.leaves) {
+		const Leaves &l = leaves[p.mesh];
+		if (!p.x.xform(l.aabb).grow(v).intersects(here)) continue;
+		const float size = Math::pow(Math::abs(p.x.basis.determinant()), real_t(1.0 / 3.0));
+		int k = 2; // the fewest points that still lie closer than the cells
+		while (k > 0 && l.apart[k] * size > v) k--;
+		const float r = 0.5f * MAX(1.0f, l.apart[k] * size / v); // a point's share is spread over a cube this wide, in cells
+		const Vector3 tone(p.color.r, p.color.g, p.color.b);
+		for (const LeafPoint &q : l.points[k]) {
+			const Vector3 g = (p.x.xform(q.p) - j.min) / v;
+			int a[3], b[3];
+			for (int i = 0; i < 3; i++) {
+				a[i] = MAX(0, int(Math::floor(g[i] - r)));
+				b[i] = MIN(RES - 1, int(Math::floor(g[i] + r)));
+			}
+			const float dense = q.area * size * size / (8.0f * r * r * r);
+			for (int z = a[2]; z <= b[2]; z++) {
+				const float wz = MIN(g.z + r, z + 1.0f) - MAX(g.z - r, float(z));
+				for (int y = a[1]; y <= b[1]; y++) {
+					const float wy = wz * (MIN(g.y + r, y + 1.0f) - MAX(g.y - r, float(y)));
+					for (int x = a[0]; x <= b[0]; x++) {
+						const float part = dense * wy * (MIN(g.x + r, x + 1.0f) - MAX(g.x - r, float(x)));
+						if (part <= 0) continue;
+						const int i = x + RES * (y + RES * z);
+						area[i] += part;
+						sum[i] += tone * part;
+					}
+				}
+			}
+		}
+	}
+	uint32_t *block = (uint32_t *)o;
+	for (int i = 0; i < RES * RES * RES; i++) {
+		if (area[i] <= 0) continue;
+		const int a = int(Math::sqrt(1.0f - Math::exp(-0.5f * area[i] / (v * v))) * 255.0f + 0.5f); // square root: finer steps for thin foliage
+		if (a < 1) continue;
+		uint8_t *c = o + 64 + i * 4;
+		for (int k = 0; k < 3; k++) c[k] = uint8_t(CLAMP(Math::sqrt(sum[i][k] / area[i]) * 255.0f + 0.5f, 0.0f, 255.0f));
+		c[3] = uint8_t(MIN(a, 255));
+		const int n = ((i % RES) >> 3) + 8 * (((i / RES) % RES) >> 3) + 64 * ((i / (RES * RES)) >> 3);
+		block[n >> 5] |= 1u << (n & 31);
+	}
 }
 void BrixelizerMap::paint_loop() {
 	std::unique_lock<std::mutex> l(lock);
@@ -267,12 +405,14 @@ void BrixelizerMap::paint_loop() {
 }
 void BrixelizerMap::use_colors(const ColorJob &j) { // the new colours and their place come into use together
 	be.rd->buffer_update(colors, uint32_t(j.level) * COLOR_BYTES, COLOR_BYTES, j.out);
+	if (leaf_cells.is_valid()) be.rd->buffer_update(leaf_cells, uint32_t(j.level) * LEAF_BYTES, LEAF_BYTES, j.leaf_out);
 	color_min[j.level] = j.min;
 	color_version[j.level] = j.version;
 	color_ms = j.ms;
 }
 void BrixelizerMap::update_colors(const Vector3 &center) {
 	if (!placed_now) placed_now = std::make_shared<const std::vector<Placed>>(placed);
+	if (!leaves_now) leaves_now = std::make_shared<const std::vector<Placed>>(leaves_placed);
 	if (!painter.joinable()) { // the first time, all at once: there is nothing older to show
 		for (int c = 0; c < cascades; c++) {
 			ColorJob j;
@@ -280,6 +420,7 @@ void BrixelizerMap::update_colors(const Vector3 &center) {
 			j.min = color_corner(center, c);
 			j.version = version;
 			j.placed = placed_now;
+			j.leaves = leaves_now;
 			paint(j);
 			use_colors(j);
 		}
@@ -304,6 +445,7 @@ void BrixelizerMap::update_colors(const Vector3 &center) {
 			job.min = m;
 			job.version = version;
 			job.placed = placed_now;
+			job.leaves = leaves_now;
 			job.done = false;
 			job.level = c;
 		}
@@ -392,6 +534,7 @@ Dictionary BrixelizerMap::get_map() {
 	d["trees"] = trees[0].rid;
 	d["colors"] = colors;
 	d["info"] = info;
+	if (leaf_cells.is_valid()) d["leaves"] = leaf_cells;
 	d["cascades"] = cascades;
 	d["voxel"] = voxel;
 	return d;
@@ -432,7 +575,7 @@ void BrixelizerMap::release() {
 	RenderingDevice *rd = be.rd;
 	RID map = maps[0].rid, tree = trees[0].rid;
 	be.release(); // Frees uniform sets first.
-	for (RID r : { atlas.rid, aabbs.rid, map, tree, colors, info })
+	for (RID r : { atlas.rid, aabbs.rid, map, tree, colors, info, leaf_cells })
 		if (r.is_valid()) rd->free_rid(r);
 	ready = false;
 }
@@ -443,6 +586,9 @@ void BrixelizerMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "options"), &BrixelizerMap::setup);
 	ClassDB::bind_method(D_METHOD("add_static", "mesh", "transform", "linear_color"), &BrixelizerMap::add_static);
 	ClassDB::bind_method(D_METHOD("remove_static", "id"), &BrixelizerMap::remove_static);
+	ClassDB::bind_method(D_METHOD("add_leaves", "vertices", "indices", "uvs", "rgba", "width", "height", "threshold"), &BrixelizerMap::add_leaves);
+	ClassDB::bind_method(D_METHOD("get_leaves_color", "leaves"), &BrixelizerMap::get_leaves_color);
+	ClassDB::bind_method(D_METHOD("add_static_leaves", "leaves", "transform", "linear_color"), &BrixelizerMap::add_static_leaves);
 	ClassDB::bind_method(D_METHOD("set_dynamic", "mesh_transform_pairs"), &BrixelizerMap::set_dynamic);
 	ClassDB::bind_method(D_METHOD("update", "center"), &BrixelizerMap::update);
 	ClassDB::bind_method(D_METHOD("get_map"), &BrixelizerMap::get_map);

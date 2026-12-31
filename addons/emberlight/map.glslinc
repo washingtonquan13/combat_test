@@ -22,6 +22,9 @@ layout(set = 2, binding = 12, std430) readonly buffer CS { uvec2 c_sh[]; };
 layout(set = 2, binding = 13, std140) uniform CI { vec4 grid[8]; uvec4 clip[8]; } C;
 #endif
 layout(set = 2, binding = 14, std430) buffer MV { uint m_seen[]; }; // which store points a spot on a surface sees, remembered: 16 bits of key, 8 of the frame, 8 answers
+#ifdef LEAVES
+layout(set = 2, binding = 15, std430) readonly buffer ML { uint m_leaf[]; }; // how much leaf is in each cell of the colours' grid: a bit for each 8 x 8 x 8 cells with any, then colour and share taken
+#endif
 const ivec3 STORE_N = ivec3(16, 8, 16);
 
 vec3 g_ray = vec3(0.0); // the ray that got here: the side it came from is open space, whatever the normal says at an edge
@@ -95,6 +98,38 @@ bool map_march(vec3 o, vec3 d, float t_min, float t_max, bool want_normal, out f
 }
 float map_push() { return 0.25 * I.grid[0].w; } // starts clear of the surface itself
 bool map_free(vec3 p, vec3 d, float dist) { float t; vec3 n; return !map_march(p, d, 0.0, dist, false, t, n); }
+
+// Leaves and other cut-outs are no surfaces in the map (their cards would be walls, their holes too). A ray grows thinner on its way
+// through them, as in haze. Returns the share that gets through; how far off, on the mean, the rest was stopped, and by which colour.
+#ifndef LEAF_STEPS
+#define LEAF_STEPS 8 // cells a ray crosses in one size level before it goes on in the next
+#endif
+float leaf_march(vec3 o, vec3 d, float t0, float t1, out float at, out vec3 colour) {
+	float left = 1.0; at = 0.0; colour = vec3(0.0);
+#ifdef LEAVES
+	d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6))); vec3 inv = 1.0 / d, sgn = step(vec3(0.0), d); float t = t0;
+	for (int k = 0; k < S.count.x && t < t1; k++) {
+		float cell = I.grid[k].w; vec3 lo = I.color_min[k].xyz; if (cell <= 0.0) continue;
+		vec3 g0 = (o + d * t - lo) / cell; if (any(lessThan(g0, vec3(0.0))) || any(greaterThanEqual(g0, vec3(64.0)))) continue;
+		vec3 ends = (lo + sgn * 64.0 * cell - o) * inv; float b = min(min(ends.x, min(ends.y, ends.z)), t1); uint base = uint(k) * 262160u;
+		for (int i = 0; i < (k + 1 < S.count.x ? LEAF_STEPS : 128) && t < b; i++) { // the farther along, the coarser the cells: bounced light needs no more
+			float len = min(cell, b - t); vec3 g = (o + d * (t + 0.5 * len) - lo) / cell; uvec3 q = uvec3(clamp(g, vec3(0.0), vec3(63.0))), h = q >> 3; uint n = h.x + 8u * h.y + 64u * h.z;
+			if ((m_leaf[base + (n >> 5)] & (1u << (n & 31u))) == 0u) { // nothing in this block: on to its far side
+				vec3 e = ((vec3(h) + sgn) * 8.0 * cell + lo - o) * inv; t = max(min(e.x, min(e.y, e.z)), t) + 0.01 * cell; continue;
+			}
+			vec4 c = unpackUnorm4x8(m_leaf[base + 16u + q.x + 64u * (q.y + 64u * q.z)]);
+			if (c.a > 0.0) {
+				float got = left * (1.0 - pow(max(1.0 - c.a * c.a, 1e-4), len / cell)); at += got * (t + 0.5 * len); colour += got * c.rgb * c.rgb; left -= got;
+				if (left < 0.02) { at /= 1.0 - left; colour /= 1.0 - left; return 0.0; }
+			}
+			t += len;
+		}
+	}
+	if (left < 1.0) { at /= 1.0 - left; colour /= 1.0 - left; }
+#endif
+	return left;
+}
+float leaf_through(vec3 o, vec3 d, float t1) { float at; vec3 c; return leaf_march(o, d, 0.0, t1, at, c); }
 
 int map_moving(vec3 p) { // the moving thing at this place, or -1
 	for (int i = 0; i < S.count.z; i++) { vec4 q = vec4(p, 1.0); vec3 l = abs(vec3(dot(S.moving[i].r0, q), dot(S.moving[i].r1, q), dot(S.moving[i].r2, q))); if (all(lessThan(l, S.moving[i].extent.xyz + 0.05))) return i; }
@@ -177,17 +212,61 @@ vec3 store_light(vec3 p, vec3 n) {
 	}
 	return vec3(0.0);
 }
+// The store's light at a leaf, from the points round it. Leaves are too fuzzy for the test rays store_light sends to each point:
+// what the points know about how far they see keeps light from behind walls out.
+#ifdef LEAVES
+vec3 store_leaf(vec3 p, vec3 n) {
+	if (S.sun_dir.w < 0.5) return vec3(0.0);
+	for (int l = 0; l < 2; l++) {
+		float sp = S.store[l].w; vec3 g = (p - S.store[l].xyz) / sp; if (any(lessThan(g, vec3(0.0))) || any(greaterThan(g, vec3(STORE_N - 1)))) continue;
+		ivec3 b = min(ivec3(g), STORE_N - 2); vec3 f = g - vec3(b); vec3 sum = vec3(0); float ws = 0.0;
+#ifdef LEAF_ONE
+		{ ivec3 o = ivec3(step(0.5, f));
+#else
+		for (int i = 0; i < 8; i++) { ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2);
+#endif
+#ifdef STORE_PASS
+			if (!store_old(l, b + o)) continue;
+#endif
+			vec3 v = p - (S.store[l].xyz + vec3(b + o) * sp); float len = max(length(v), 1e-4); v /= len; vec3 tri = mix(1.0 - f, f, vec3(o)); float w = tri.x * tri.y * tri.z + 1e-3;
+			vec2 m = textureLod(sampler2D(m_store_dist, m_lin), store_uv(l, b + o, v), 0.0).rg;
+			if (len > m.x) { float var = max(abs(m.y - m.x * m.x), 1e-4 * sp * sp); float c = var / (var + (len - m.x) * (len - m.x)); w *= max(c * c * c, 1e-4); }
+			{ ivec3 a = store_slot(l, b + o); uint u = (1u << 20) + uint(l * 2048 + a.x + STORE_N.x * (a.y + STORE_N.y * a.z)); if (m_seen[u] != uint(S.count.w)) m_seen[u] = uint(S.count.w); }
+			sum += w * textureLod(sampler2D(m_store, m_lin), store_uv(l, b + o, n), 0.0).rgb; ws += w;
+		}
+		if (ws > 0.0) return sum / ws;
+	}
+	return vec3(0.0);
+}
+#endif
 vec3 map_direct(vec3 p, vec3 n) {
 	vec3 c = vec3(0); vec3 s = p + n * map_push();
 	for (int i = 0; i < S.count.y; i++) {
 		vec3 l = S.lamp[i].pos_range.xyz - s; float d = length(l); l /= max(d, 1e-4); float nl = dot(n, l), x = d / S.lamp[i].pos_range.w; if (nl <= 0.0 || x >= 1.0) continue;
 		x *= x; x *= x; x = 1.0 - x; float a = nl * x * x * pow(max(d, 1e-2), -S.lamp[i].color_decay.w);
-		if (a * dot(S.lamp[i].color_decay.rgb, vec3(1)) > 1e-4 && map_free(s, l, d)) c += S.lamp[i].color_decay.rgb * a;
+		if (a * dot(S.lamp[i].color_decay.rgb, vec3(1)) > 1e-4 && map_free(s, l, d)) c += S.lamp[i].color_decay.rgb * (a * leaf_through(s, l, d));
 	}
-	float nl = dot(n, S.sun_dir.xyz); if (nl > 0.0 && S.sun_color.x > 0.0 && map_free(s, S.sun_dir.xyz, 1e4)) c += S.sun_color.rgb * nl;
+	float nl = dot(n, S.sun_dir.xyz); if (nl > 0.0 && S.sun_color.x > 0.0 && map_free(s, S.sun_dir.xyz, 1e4)) c += S.sun_color.rgb * (nl * leaf_through(s, S.sun_dir.xyz, 1e4));
 	return c;
 }
 vec3 map_shade(vec3 p, vec3 n) {
  vec3 s = store_light(p, n); return map_albedo(p) * (map_direct(p, n) + s); } // the store first: map_direct sends rays of its own
+// What a ray sees behind leaves, with the leaves in front of it. "from" to "to" is the piece of the ray they are counted on.
+float leaf_facing(float c) { c = clamp(c, -1.0, 1.0); float a = acos(c); return 0.2122066 * (sin(a) + (3.14159265 - a) * c); } // leaves facing every way, seen and lit from two sides c apart (as a Lambert sphere)
+vec4 leaf_over(vec4 behind, vec3 o, vec3 d, float from, float to) {
+#ifdef LEAVES
+	float at; vec3 colour; float left = leaf_march(o, d, from, to, at, colour); if (left > 0.995) return behind;
+	vec3 p = o + d * at; g_ray = d; vec3 c = store_leaf(p, -d);
+	if (S.sun_color.x > 0.0) { float f = leaf_facing(dot(-d, S.sun_dir.xyz)); if (f > 0.01 && map_free(p, S.sun_dir.xyz, 1e4)) c += S.sun_color.rgb * (f * leaf_through(p, S.sun_dir.xyz, 1e4)); }
+	for (int i = 0; i < S.count.y; i++) {
+		vec3 l = S.lamp[i].pos_range.xyz - p; float len = length(l); l /= max(len, 1e-4); float x = len / S.lamp[i].pos_range.w; if (x >= 1.0) continue;
+		x *= x; x *= x; x = 1.0 - x; float a = leaf_facing(dot(-d, l)) * x * x * pow(max(len, 0.1), -S.lamp[i].color_decay.w);
+		if (a * dot(S.lamp[i].color_decay.rgb, vec3(1)) > 1e-3 && map_free(p, l, len)) c += S.lamp[i].color_decay.rgb * (a * leaf_through(p, l, len));
+	}
+	return vec4(behind.rgb * left + colour * c * (1.0 - left), behind.a * left);
+#else
+	return behind;
+#endif
+}
 vec3 map_sky(vec3 d) {
 	return textureLod(samplerCube(m_sky, m_lin), d, 0.0).rgb; }

@@ -15,6 +15,7 @@ void main() {
 	barrier(); if (!s_go) return;
 	float sp = S.store[pc.level].w; vec3 o = S.store[pc.level].xyz + vec3(q) * sp; s_dir[i] = dir_of(i); vec3 d = s_dir[i].xyz; float t; vec3 n; vec3 c;
 	if (map_march(o, d, 0.0, 1e4, true, t, n)) c = map_shade(o + d * t, n); else { c = map_sky(d); t = 1e4; }
+	c = leaf_over(vec4(c, 0.0), o, d, 0.0, t).rgb;
 	s_light[i] = c; s_dist[i] = min(t, sp * 2.0);
 	barrier();
 	vec4 e = vec4(0); vec3 m = vec3(0);

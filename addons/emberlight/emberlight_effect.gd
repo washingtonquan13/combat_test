@@ -33,6 +33,7 @@ class Core extends RefCounted:
 	var store_was: Array[Vector4] = [] # where the two grids lay last frame
 	var store_spacing := 1.0          # metres between the store's points; a second grid is 4 times as wide
 	var feedback := true              # later bounces for what the camera does not see; false: one bounce there
+	var leaves := false               # the map has leaves (add_leaves): they thin out the light that passes through them
 	var gi_cache: Object              # test: BrixelizerGI whose radiance cache gives the later bounces instead of the store
 	var fan_below := 2                # from this cascade on, probes without neighbours follow one ray a direction instead of four
 	var reflections: RefCounted       # null: no reflections. EmberlightReflections.new(core) switches them on (needs the map for what is off the picture)
@@ -53,7 +54,7 @@ class Core extends RefCounted:
 		if uses_frame:
 			text += FileAccess.get_file_as_string(DIR + "common.glslinc")
 			if name == "cascade" and test.has("glsl"): text += "#define EXACT\n" + test.glsl
-			if name in ["cascade", "own", "far", "store", "reflect"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + ("#define STORE_PASS\n" if name == "store" else "") + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
+			if name in ["cascade", "own", "far", "store", "reflect"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + ("#define LEAVES\n" if leaves else "") + ("#define STORE_PASS\n" if name == "store" else "") + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
 			if name in ["cascade", "own", "far", "reflect"]: text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
 		var src := RDShaderSource.new(); src.source_compute = text + FileAccess.get_file_as_string(DIR + file)
 		var spirv := rd.shader_compile_spirv_from_source(src)
@@ -188,6 +189,7 @@ class Core extends RefCounted:
 		var r := frames & 1
 		map_set = [_u(0, T, [m.atlas]), _u(1, RenderingDevice.UNIFORM_TYPE_SAMPLER, [sampler]), _u(2, B, [m.aabbs]), _u(3, B, [m.maps]), _u(4, B, [m.trees]), _u(5, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [m.info]), _u(6, B, [m.colors]),
 			_u(7, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [scene_ubo]), _u(8, T, [sky]), _u(9, T, [store[r]]), _u(10, T, [store_dist[r]]), _u(14, B, [seen_buf])]
+		if leaves: map_set.append(_u(15, B, [m.leaves]))
 		if gi_cache:
 			var g: Dictionary = gi_cache.get_cache(); map_set.append_array([_u(11, B, [g.maps]), _u(12, B, [g.sh]), _u(13, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [g.info])]); return
 		var dst: Array[RDUniform] = [_u(0, RenderingDevice.UNIFORM_TYPE_IMAGE, [store[1 - r]]), _u(1, RenderingDevice.UNIFORM_TYPE_IMAGE, [store_dist[1 - r]])]

@@ -69,6 +69,11 @@ var reflections: bool = true
 var ambient_floor: float = 1.0
 ## Given to the map's setup().
 const VOXEL := 0.2
+## Trees and bushes in the map: how much leaf there is in each cell, which thins
+## the light out on its way through (docs/systems/emberlight.md, "Leaves").
+## Off until the look is agreed. Read when an area's light is made ready.
+static var leaves_in_map: bool = false
+var _leaf_pieces: Array = [] # [kind, where, colour] of those that are no MultiMesh
 var _scale: float = 1.0
 var map_options: Dictionary = {"shader_dir": "res://addons/emberlight_map/shaders", "voxel_size": VOXEL, "cascades": 4, "stats": false}
 
@@ -162,6 +167,8 @@ func _attach(world: Node) -> void:
 	_map.update(map_options.center)
 	for piece in _pieces:
 		piece.id = _map.add_static(piece.mesh, piece.at, piece.color)
+	for piece in _leaf_pieces:
+		_map.add_static_leaves(piece[0], piece[1], piece[2])
 	for tile in _ground:
 		_map.add_static(tile[0], Transform3D(), tile[1])
 	_ground.clear()
@@ -297,6 +304,7 @@ func _detach() -> void:
 	_shaders.clear()
 	left_out.clear()
 	_pieces.clear()
+	_leaf_pieces.clear()
 	_loose.clear()
 	_seen_to.clear()
 	_scatter.clear()
@@ -648,13 +656,17 @@ func _place_geometry(turn: int) -> bool:
 		var kinds: Array[Material] = []
 		for s in many.mesh.get_surface_count():
 			kinds.append(node.material_override if node.material_override else many.mesh.surface_get_material(s))
-		var looks: Array = [] # [mesh in the map, colour] of each surface that counts
+		var looks: Array = [] # [mesh or leaves in the map, colour, whether it is leaves] of each surface that counts
 		for s in kinds.size():
+			var leaves := _leaves(node, many.mesh, s, kinds[s], known)
+			if leaves >= 0:
+				looks.append([leaves, _map.get_leaves_color(leaves), true])
+				continue
 			var color := _colour_in_map(kinds[s], known)
 			if color.a > 0.0:
 				var shape := _shape(many.mesh, s, known)
 				if shape >= 0:
-					looks.append([shape, color])
+					looks.append([shape, color, false])
 		if looks.is_empty():
 			continue
 		var source := _scatter.size()
@@ -700,6 +712,10 @@ func _into_patch(place: Vector3, source: int, i: int) -> void:
 
 ## One surface of a mesh.
 func _place(node: GeometryInstance3D, mesh: Mesh, s: int, material: Material, known: Dictionary) -> void:
+	var leaves := _leaves(node, mesh, s, material, known)
+	if leaves >= 0:
+		_leaf_pieces.append([leaves, node.global_transform, _map.get_leaves_color(leaves)])
+		return
 	var color := _colour_in_map(material, known)
 	if color.a <= 0.0:
 		return
@@ -707,6 +723,61 @@ func _place(node: GeometryInstance3D, mesh: Mesh, s: int, material: Material, kn
 	if shape >= 0:
 		_pieces.append({"node": node, "mesh": shape, "box": mesh.get_aabb(), "color": color,
 				"at": node.global_transform, "id": -1, "still": 0.0})
+
+
+## A cut-out surface as the map's own leaves, or -1. Of a plant drawn as
+## several versions, one for each distance, only the nearest counts, or its
+## leaves would be there twice.
+func _leaves(node: GeometryInstance3D, mesh: Mesh, s: int, material: Material, known: Dictionary) -> int:
+	if not leaves_in_map or material == null or not _has_holes(material) or not _map.has_method(&"add_leaves"):
+		return -1
+	if node.visibility_range_begin > 0.0 or node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+		return -1
+	var size := mesh.get_aabb().size
+	if size[size.max_axis_index()] < SCATTER_SIZE * 0.25:
+		return -1
+	var key := [mesh.get_rid(), s, material]
+	if not known.has(key):
+		known[key] = -1
+		var picture := _cut_out(material, known)
+		if not picture.is_empty() and mesh is ArrayMesh and mesh.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
+			var arrays := mesh.surface_get_arrays(s)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			if index == null or index.is_empty():
+				index = PackedInt32Array(range(points.size()))
+			if arrays[Mesh.ARRAY_TEX_UV] != null:
+				known[key] = _map.add_leaves(points, index, arrays[Mesh.ARRAY_TEX_UV], picture[0], picture[1], picture[2], 0.5)
+				_core.leaves = _core.leaves or known[key] >= 0
+	return known[key]
+
+
+## The picture that cuts a material's holes, [RGBA8 bytes, width, height], or
+## nothing: its first one with see-through places.
+func _cut_out(material: Material, known: Dictionary) -> Array:
+	var pictures: Array = []
+	if material is BaseMaterial3D:
+		pictures.append(material.albedo_texture)
+	elif material is ShaderMaterial and material.shader:
+		for uniform in material.shader.get_shader_uniform_list():
+			pictures.append(material.get_shader_parameter(uniform.name))
+	for picture: Variant in pictures:
+		if not picture is Texture2D:
+			continue
+		var key := [picture]
+		if not known.has(key):
+			known[key] = []
+			var image: Image = picture.get_image()
+			if image:
+				if image.is_compressed():
+					image.decompress()
+				image.clear_mipmaps()
+				if image.detect_alpha() != Image.ALPHA_NONE:
+					image.convert(Image.FORMAT_RGBA8)
+					known[key] = [image.get_data(), image.get_width(), image.get_height()]
+		if not known[key].is_empty():
+			return known[key]
+	return []
 
 
 ## A surface as the map's own mesh, or -1.
@@ -834,7 +905,7 @@ func _feed_scatter(centre: Vector3) -> void:
 				elif i >= 0 and i < source[0].multimesh.instance_count:
 					var at: Transform3D = source[0].global_transform * source[0].multimesh.get_instance_transform(i)
 					for look: Array in source[1]:
-						state[1].append(_map.add_static(look[0], at, look[1]))
+						state[1].append(_map.add_static_leaves(look[0], at, look[1]) if look[2] else _map.add_static(look[0], at, look[1]))
 				state[0] += 2
 
 

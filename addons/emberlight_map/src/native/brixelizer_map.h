@@ -20,6 +20,21 @@ class BrixelizerMap : public godot::RefCounted {
 		godot::Transform3D x;
 		godot::Color color; // linear
 	};
+	// Leaves are no surfaces in the map: how much leaf there is in every cell, which thins a ray out as haze does.
+	struct LeafPoint {
+		godot::Vector3 p;
+		float area; // of leaf, one side, holes left out
+	};
+	struct Leaves {
+		std::vector<LeafPoint> points[3]; // finer to coarser
+		float apart[3];
+		godot::AABB aabb;
+		godot::Color color; // linear, the mean where there is leaf
+	};
+	std::vector<Leaves> leaves;
+	std::vector<Placed> leaves_placed; // mesh: which of leaves
+	int64_t leaves_next = 0;
+	godot::RID leaf_cells;
 	RDBackend be;
 	std::vector<uint8_t> geo;
 	std::vector<Mesh> meshes;
@@ -43,8 +58,8 @@ class BrixelizerMap : public godot::RefCounted {
 		int level = -1; // -1: nothing to do
 		godot::Vector3 min;
 		uint64_t version = 0;
-		std::shared_ptr<const std::vector<Placed>> placed;
-		godot::PackedByteArray out;
+		std::shared_ptr<const std::vector<Placed>> placed, leaves;
+		godot::PackedByteArray out, leaf_out;
 		double ms = 0;
 		bool done = false;
 	} job;
@@ -52,7 +67,7 @@ class BrixelizerMap : public godot::RefCounted {
 	std::mutex lock;
 	std::condition_variable wake;
 	bool quit = false, busy = false;
-	std::shared_ptr<const std::vector<Placed>> placed_now; // what the jobs read; made anew after a change
+	std::shared_ptr<const std::vector<Placed>> placed_now, leaves_now; // what the jobs read; made anew after a change
 	uint64_t version = 1, color_version[8] = {};
 
 	FfxResource wrap(ExtRes &e, FfxSurfaceFormat f, uint32_t rw, uint32_t rh, uint32_t rd_, FfxResourceType t);
@@ -60,6 +75,7 @@ class BrixelizerMap : public godot::RefCounted {
 	uint32_t add_instance(int mesh, const godot::Transform3D &x, bool dyn);
 	godot::Vector3 color_corner(const godot::Vector3 &center, int level) const;
 	void paint(ColorJob &j) const;
+	void paint_leaves(ColorJob &j) const;
 	void paint_loop();
 	void use_colors(const ColorJob &j);
 	void update_colors(const godot::Vector3 &center);
@@ -74,6 +90,9 @@ public:
 	bool setup(const godot::Dictionary &d);
 	int64_t add_static(int mesh, const godot::Transform3D &x, const godot::Color &linear_color);
 	void remove_static(int64_t id);
+	int add_leaves(const godot::PackedVector3Array &v, const godot::PackedInt32Array &idx, const godot::PackedVector2Array &uv, const godot::PackedByteArray &rgba, int w, int h, float threshold);
+	godot::Color get_leaves_color(int kind) const;
+	int64_t add_static_leaves(int kind, const godot::Transform3D &x, const godot::Color &linear_color); // remove_static takes it out
 	void set_dynamic(const godot::Array &triples);
 	bool update(const godot::Vector3 &center);
 	godot::Dictionary get_map();
