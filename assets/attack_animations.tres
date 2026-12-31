@@ -406,6 +406,23 @@ tracks/55/keys = {
 [sub_resource type="Animation" id="Animation_2iytk"]
 length = 2.85
 step = 0.0166667
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"back",
+"time": 1.5
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"home",
+"time": 2.6
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"lunge",
+"time": 0.98
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"reach",
+"time": 1.316
+}]
 tracks/0/type = "rotation_3d"
 tracks/0/imported = false
 tracks/0/enabled = true
@@ -1212,6 +1229,23 @@ tracks/55/keys = {
 [sub_resource type="Animation" id="Animation_obca0"]
 length = 2.65
 step = 0.0166667
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"back",
+"time": 1.5
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"home",
+"time": 2.45
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"lunge",
+"time": 0.8
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"reach",
+"time": 1.047
+}]
 tracks/0/type = "rotation_3d"
 tracks/0/imported = false
 tracks/0/enabled = true

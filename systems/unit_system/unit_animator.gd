@@ -69,6 +69,8 @@ var flight: FlightDriver = null
 ## Closes the hands round a drawn weapon under the flight clips; only with
 ## `flight`, whose clips are made empty-handed.
 var _hands: HandGrip = null
+## Stretches an air blow's lunge to its target; only with `flight`.
+var _air_lunge: AirLunge = null
 
 @export_group("Clip Names")
 @export var idle_animation: String = "Idle"
@@ -275,6 +277,7 @@ func _ready() -> void:
 		var bones: Array[Node] = animation_player.get_parent().find_children("*", "Skeleton3D", true, false)
 		if _model and not bones.is_empty():
 			_hands = HandGrip.attach(bones[0] as Skeleton3D, _model)
+			_air_lunge = AirLunge.attach(bones[0] as Skeleton3D, unit, playback)
 	# Hands and feet held on the rungs while a climb clip shows.
 	if climb_animation != "" and animation_player.has_animation(climb_animation):
 		var skeletons: Array[Node] = animation_player.get_parent().find_children("*", "Skeleton3D", true, false)
@@ -558,6 +561,10 @@ func _on_ability_use_started(_attacker: Unit, _target, ability: Ability) -> void
 	# Launched out of the stance: blend from wherever the hold loop is.
 	var from_stance: bool = String(playback.current_animation) in _armed_stance_clips
 	_play_sequence(sequence, stance_blend_time if from_stance else phase_blend_time, action)
+	if _air_lunge and _aloft and _target is Unit and _target != unit:
+		var clip: StringName = playback.current_animation
+		if animation_player.has_animation(clip) and AirLunge.fits(animation_player.get_animation(clip)):
+			_air_lunge.toward(_target, clip, animation_player.get_animation(clip))
 	if ability.uses_attack_action and _active_sequence:
 		_hold_busy()
 
