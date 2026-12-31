@@ -71,4 +71,4 @@ Check these in numbers first, then look from the side **and** from the game came
 ## Known limits
 
 - Closer than about 1.2 m the front leg of both attacks overlaps the target's. The clips do not know how far away the target is.
-- The air attacks (`Attack/Slash_Air`, hit 1.32 s; `Attack/Thrust_Air`, hit 1.05 s) are made for a target about level with the flier. `AirLunge` dives the body to one below, above or further off, by the markers "coil", "lunge", "reach", "back" and "home". An air attack without all five stays where it was made.
+- The air attacks (`Attack/Slash_Air`, hit 1.32 s; `Attack/Thrust_Air`, hit 1.05 s) are made for a target about level with the flier. `AirLunge` turns the body to point at one below, above or further off and lengthens the lunge to reach them, by the markers "lunge", "reach", "back" and "home". An air attack without all four is not aimed.

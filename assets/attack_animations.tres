@@ -412,10 +412,6 @@ markers = [{
 "time": 1.5
 }, {
 "color": Color(1, 1, 1, 1),
-"name": &"coil",
-"time": 0.8
-}, {
-"color": Color(1, 1, 1, 1),
 "name": &"home",
 "time": 2.6
 }, {
@@ -1237,10 +1233,6 @@ markers = [{
 "color": Color(1, 1, 1, 1),
 "name": &"back",
 "time": 1.5
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"coil",
-"time": 0.58
 }, {
 "color": Color(1, 1, 1, 1),
 "name": &"home",

@@ -80,40 +80,33 @@ func run() -> void:
 	unit.queue_free()
 
 
-## Three metres up, a blow's body comes down to somebody on the ground, is
-## there at the impact, and goes home; the unit itself never moves.
+## The sword hand ends as far from the target's chest from three metres up,
+## from right overhead and from further off as it does on the level, and the
+## body goes home; the unit itself never moves.
 func _a_blow_from_above(unit: Unit, animator: UnitAnimator, skeleton: Skeleton3D) -> void:
 	var foe: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
 	foe.definition = load("res://data/units/npcs/vitruvian_m2.tres")
 	_spawn_parent().add_child(foe)
 	var up: Vector3 = unit.global_position
-	foe.global_position = Vector3(up.x, 0.0, up.z) + unit.visual_forward() * 0.9
-	var hips: int = skeleton.find_bone("Hips")
+	var hand: int = skeleton.find_bone("RightHand")
 	for clip: String in ["Attack/Slash_Air", "Attack/Thrust_Air"]:
 		var animation: Animation = animator.animation_player.get_animation(clip)
 		check("%s says when it lunges" % clip, AirLunge.fits(animation))
-		animator._play(clip, 0.1)
-		animator._air_lunge.toward(foe, StringName(clip), animation)
-		var reach: float = animation.get_marker_time(AirLunge.REACH)
-		var fastest: float = 0.0
-		var was: Vector3 = Vector3.ZERO
-		for i in 240:
+		var level: float = -1.0
+		for spot: Vector2 in [Vector2(1.5, 0.0), Vector2(0.9, -2.4), Vector2(0.1, -2.6), Vector2(2.0, -0.8)]:
+			foe.global_position = up + unit.visual_forward() * spot.x + Vector3.UP * spot.y
+			animator._play(clip, 0.1)
+			animator._air_lunge.toward(foe, StringName(clip), animation)
+			await _ticks(roundi(animation.get_marker_time(AirLunge.REACH) * Engine.physics_ticks_per_second) + 2)
+			await skeleton.skeleton_updated
+			var away: float = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin.distance_to(foe.body_shape().strike_point())
 			await get_tree().physics_frame
-			var now: Vector3 = animator._air_lunge.offset
-			fastest = maxf(fastest, was.distance_to(now) * Engine.physics_ticks_per_second)
-			was = now
-			if animator.playback.current_animation_position >= reach + 0.05:
-				break
-		check("%s: it falls there, it does not jump" % clip, fastest < 9.0, "%.1f m/s" % fastest)
-		await skeleton.skeleton_updated
-		var low: float = (skeleton.global_transform * skeleton.get_bone_global_pose(hips)).origin.y
-		await get_tree().physics_frame
-		check("%s: the body is down beside them at the impact" % clip, low > 0.7 and low < 1.8, "hips at %.2f" % low)
-		var level := Vector3(animator._air_lunge.offset.x, 0.0, animator._air_lunge.offset.z)
-		check("and has made itself room", level.dot(unit.visual_forward()) < -0.2, "%.2f" % level.dot(unit.visual_forward()))
-		check("the unit has not moved", unit.global_position.is_equal_approx(up))
-		await _ticks(ceili((animation.length - reach) * Engine.physics_ticks_per_second))
-		check("then it is home", animator._air_lunge.offset.length() < 0.01, "%.2f m off" % animator._air_lunge.offset.length())
+			if level < 0.0:
+				level = away
+			check("%s at %s: as near the chest as on the level" % [clip, spot], absf(away - level) < 0.2, "%.2f m, level %.2f" % [away, level])
+			await _ticks(ceili((animation.length - animation.get_marker_time(AirLunge.REACH)) * Engine.physics_ticks_per_second))
+			check("then it is home", animator._air_lunge.turn == 0.0 and animator._air_lunge.stretch == 0.0)
+	check("the unit has not moved", unit.global_position.is_equal_approx(up))
 	foe.queue_free()
 	await get_tree().process_frame
 
