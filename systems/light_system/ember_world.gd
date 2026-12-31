@@ -882,12 +882,25 @@ func _place_ground(terrain: Node, turn: int) -> bool:
 			tiles.append([region * side + Vector2i(i % across, i / across) * cells, Vector2i(mini(cells, side - i % across * cells) + 1, mini(cells, side - i / across * cells) + 1), region * side, offsets.get(region)])
 	var made: Array = []
 	made.resize(tiles.size())
-	var work := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _ground_tile(data, step, tiles[i]), tiles.size())
-	while not WorkerThreadPool.is_group_task_completed(work):
-		if not await _frames(1, turn):
+	# The heights are the terrain's own: a world left while the threads still read
+	# them must not be freed under them, so its going stops them and waits.
+	var over := [false]
+	var work := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		if not over[0]:
+			made[i] = _ground_tile(data, step, tiles[i]), tiles.size())
+	var finish := func() -> void:
+		if not over[0]:
+			over[0] = true
 			WorkerThreadPool.wait_for_group_task_completion(work)
+	terrain.tree_exiting.connect(finish)
+	while not over[0] and not WorkerThreadPool.is_group_task_completed(work):
+		if not await _frames(1, turn):
+			finish.call()
 			return false
-	WorkerThreadPool.wait_for_group_task_completion(work)
+	if over[0]:
+		return false
+	finish.call()
+	terrain.tree_exiting.disconnect(finish)
 	var paints: Dictionary = {}
 	for tile: Array in made:
 		if tile[1].is_empty():
