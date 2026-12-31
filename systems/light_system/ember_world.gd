@@ -312,6 +312,7 @@ func _detach() -> void:
 	_patches_in.clear()
 	_scatter_settled = true
 	_scatter_at = Vector3.INF
+	_places_due = 0
 	_ground.clear()
 	_people.clear()
 	for env: Environment in _hushed:
@@ -637,6 +638,7 @@ func _place_geometry(turn: int) -> bool:
 	var limb := _limb_mesh()
 	_limb = _map.add_mesh(limb[0], limb[1])
 	var known: Dictionary = {}
+	var wide: Array[int] = [] # the sources spread over many squares
 	for node: Variant in _world.find_children("*", "MeshInstance3D", true, false):
 		if not is_instance_valid(node) or not node.is_inside_tree() or node.mesh == null or not node.is_visible_in_tree() or _belongs_to_a_unit(node) or _in_a_pit(node):
 			continue
@@ -670,20 +672,28 @@ func _place_geometry(turn: int) -> bool:
 		if looks.is_empty():
 			continue
 		var source := _scatter.size()
-		_scatter.append([node, looks])
+		_scatter.append([node, looks, PackedFloat32Array()])
 		# A small group is one entry in its square, read when the map gets there:
-		# that asks the card for its places, and the overworld has 58,000.
+		# its places have to come from the card, and the overworld has 58,000.
 		var around: AABB = node.global_transform * node.get_aabb()
 		if maxf(around.size.x, around.size.z) < PATCH * 2.0:
 			_into_patch(around.get_center(), source, -1)
 		else:
-			for i in _count(many):
-				if i % 256 == 255 and not await _breathe(turn):
-					return false
-				if not is_instance_valid(node):
-					break
-				if _is_big(node, i):
-					_into_patch(node.global_transform * many.get_instance_transform(i).origin, source, i)
+			wide.append(source)
+			_ask_places(source)
+		if not await _breathe(turn):
+			return false
+	while _places_due > 0:
+		if not await _frames(1, turn):
+			return false
+	for source in wide:
+		for i in _places_in(source):
+			if i % 256 == 255 and not await _breathe(turn):
+				return false
+			if not is_instance_valid(_scatter[source][0]):
+				break
+			if _is_big(source, i):
+				_into_patch((_scatter[source][0].global_transform * _place_of(source, i)).origin, source, i)
 		if not await _breathe(turn):
 			return false
 	for terrain: Variant in _world.find_children("*", "Terrain3D", true, false):
@@ -696,8 +706,63 @@ func _count(many: MultiMesh) -> int:
 	return many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count
 
 
-func _is_big(node: MultiMeshInstance3D, i: int) -> bool:
-	var at := node.multimesh.get_instance_transform(i)
+## Asks the card where the things of a source stand. MultiMesh's own
+## get_instance_transform() does too, the first time, but holds the game up
+## until the card has finished all it has to do: 10 to 30 ms each in a fight.
+## The answer to this comes some frames later. `patch` is the square whose
+## entry it is for, if any.
+var _places_due: int = 0
+func _ask_places(source: int, patch: Variant = null) -> void:
+	var many: MultiMesh = _scatter[source][0].multimesh
+	var bytes := _count(many) * _stride(many) * 4
+	var buffer := RenderingServer.multimesh_get_buffer_rd_rid(many.get_rid())
+	if bytes == 0 or not buffer.is_valid():
+		return
+	_places_due += 1
+	RenderingServer.call_on_render_thread(_ask_card.bind(buffer, bytes, _take_places.bind(source, patch, _turn)))
+
+
+static func _ask_card(buffer: RID, bytes: int, then: Callable) -> void:
+	var answer := func(data: PackedByteArray) -> void: then.call_deferred(data)
+	if RenderingServer.get_rendering_device().buffer_get_data_async(buffer, answer, 0, bytes) != OK:
+		then.call_deferred(PackedByteArray())
+
+
+func _take_places(data: PackedByteArray, source: int, patch: Variant, turn: int) -> void:
+	if turn != _turn:
+		return
+	_places_due -= 1
+	_scatter[source][2] = data.to_float32_array()
+	if patch == null or not is_instance_valid(_scatter[source][0]) or _scatter[source][0].multimesh == null:
+		return
+	for i in _places_in(source):
+		if _is_big(source, i):
+			_patches[patch].append(source)
+			_patches[patch].append(i)
+	_scatter_settled = false
+
+
+## Numbers the card keeps for each thing of a MultiMesh; its place is the first 12.
+static func _stride(many: MultiMesh) -> int:
+	return 12 + (4 if many.use_colors else 0) + (4 if many.use_custom_data else 0)
+
+
+func _places_in(source: int) -> int:
+	if not is_instance_valid(_scatter[source][0]) or _scatter[source][0].multimesh == null:
+		return 0
+	return _scatter[source][2].size() / _stride(_scatter[source][0].multimesh)
+
+
+func _place_of(source: int, i: int) -> Transform3D:
+	var f: PackedFloat32Array = _scatter[source][2]
+	var k := i * _stride(_scatter[source][0].multimesh)
+	return Transform3D(Vector3(f[k], f[k + 4], f[k + 8]), Vector3(f[k + 1], f[k + 5], f[k + 9]),
+			Vector3(f[k + 2], f[k + 6], f[k + 10]), Vector3(f[k + 3], f[k + 7], f[k + 11]))
+
+
+func _is_big(source: int, i: int) -> bool:
+	var node: MultiMeshInstance3D = _scatter[source][0]
+	var at := _place_of(source, i)
 	var real := node.multimesh.mesh.get_aabb().size * at.basis.get_scale().abs() * node.global_basis.get_scale().abs()
 	return real[real.max_axis_index()] >= SCATTER_SIZE
 
@@ -846,9 +911,10 @@ static func _first(up: PackedInt32Array, i: int) -> int:
 
 
 ## Scattered things (MultiMeshes) stand still and can be a hundred thousand,
-## so only those the map reaches are in it. Their sources, [node, looks]; the
-## squares they stand in, [source, instance, source, ...] each, where instance
-## -1 is a whole group not read yet and -2 one that was; and for the
+## so only those the map reaches are in it. Their sources, [node, looks, their
+## places as the card has them]; the squares they stand in, [source, instance,
+## source, ...] each, where instance -1 is a whole group not asked for yet and
+## -2 one that was (its things follow at the end of the list); and for the
 ## squares in the map [how far it is taken up, the ids, whether it is leaving].
 var _scatter: Array = []
 var _patches: Dictionary = {}
@@ -858,7 +924,7 @@ var _scatter_at := Vector3.INF
 func _feed_scatter(centre: Vector3) -> void:
 	if _patches.is_empty() or (_scatter_settled and centre.distance_squared_to(_scatter_at) < 4.0):
 		return
-	_scatter_settled = true
+	_scatter_settled = _places_due == 0
 	_scatter_at = centre
 	var reach := VOXEL * _scale * 256.0 # the widest of its size levels
 	var here := Vector2(centre.x, centre.z) / PATCH - Vector2(0.5, 0.5)
@@ -897,13 +963,11 @@ func _feed_scatter(centre: Vector3) -> void:
 					pass
 				elif i == -1:
 					things[state[0] + 1] = -2
-					for k in _count(source[0].multimesh):
-						if _is_big(source[0], k):
-							things.append(things[state[0]])
-							things.append(k)
 					_patches[patch] = things
-				elif i >= 0 and i < source[0].multimesh.instance_count:
-					var at: Transform3D = source[0].global_transform * source[0].multimesh.get_instance_transform(i)
+					_ask_places(things[state[0]], patch)
+					_scatter_settled = false
+				elif i >= 0:
+					var at: Transform3D = source[0].global_transform * _place_of(things[state[0]], i)
 					for look: Array in source[1]:
 						state[1].append(_map.add_static_leaves(look[0], at, look[1]) if look[2] else _map.add_static(look[0], at, look[1]))
 				state[0] += 2
