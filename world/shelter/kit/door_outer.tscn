@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/interaction_system/sliding_door.gd" id="1_r"]
+[ext_resource type="Script" path="res://systems/interaction_system/interactable_prop.gd" id="2_r"]
+[ext_resource type="Script" path="res://systems/interaction_system/interaction_option.gd" id="3_r"]
+[ext_resource type="Resource" path="res://data/interactions/open_door.tres" id="4_r"]
+[ext_resource type="Resource" path="res://data/interactions/close_door.tres" id="5_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/leaf_outer.res" id="6_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/leaf_outer_left.res" id="7_r"]
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/control.res" id="8_r"]
+
+[sub_resource type="BoxShape3D" id="b0"]
+size = Vector3(1.5, 3.25, 0.36)
+
+[sub_resource type="BoxShape3D" id="b1"]
+size = Vector3(1.5, 3.25, 0.36)
+
+[sub_resource type="BoxMesh" id="light"]
+size = Vector3(0.05, 0.05, 0.01)
+
+[sub_resource type="BoxShape3D" id="b3"]
+size = Vector3(0.11, 0.24, 0.03)
+
+[sub_resource type="BoxShape3D" id="b4"]
+size = Vector3(0.11, 0.24, 0.03)
+
+[node name="DoorOuter" type="Node3D"]
+script = ExtResource("1_r")
+seconds = 2.2
+opening = Vector2(2.7, 3.1)
+lower_travel = Vector3(1.38, 0, 0)
+upper_travel = Vector3(-1.38, 0, 0)
+
+[node name="LowerLeaf" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
+
+[node name="Mesh" type="MeshInstance3D" parent="LowerLeaf"]
+mesh = ExtResource("6_r")
+
+[node name="Shape" type="CollisionShape3D" parent="LowerLeaf"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.75, 1.625, -0.12)
+shape = SubResource("b0")
+
+[node name="UpperLeaf" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
+
+[node name="Mesh" type="MeshInstance3D" parent="UpperLeaf"]
+mesh = ExtResource("7_r")
+
+[node name="Shape" type="CollisionShape3D" parent="UpperLeaf"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, -0.75, 1.625, -0.12)
+shape = SubResource("b1")
+
+[node name="PanelFront" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.25, 1.25, 0.4)
+script = ExtResource("2_r")
+interactions = Array[ExtResource("3_r")]([ExtResource("4_r"), ExtResource("5_r")])
+
+[node name="Mesh" type="MeshInstance3D" parent="PanelFront"]
+mesh = ExtResource("8_r")
+
+[node name="Light" type="MeshInstance3D" parent="PanelFront"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.05, 0.032)
+mesh = SubResource("light")
+
+[node name="Shape" type="CollisionShape3D" parent="PanelFront"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0.015)
+shape = SubResource("b3")
+
+[node name="PanelBack" type="StaticBody3D" parent="." groups=["camera_cutaway"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -1.45, 1.25, -0.46)
+script = ExtResource("2_r")
+interactions = Array[ExtResource("3_r")]([ExtResource("4_r"), ExtResource("5_r")])
+
+[node name="Mesh" type="MeshInstance3D" parent="PanelBack"]
+mesh = ExtResource("8_r")
+
+[node name="Light" type="MeshInstance3D" parent="PanelBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.05, 0.032)
+mesh = SubResource("light")
+
+[node name="Shape" type="CollisionShape3D" parent="PanelBack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, 0.015)
+shape = SubResource("b4")

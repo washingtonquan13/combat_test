@@ -1,9 +1,9 @@
 # Shelter kit
 
-**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`, `test_the_shared_floors_hold_together.gd` (B5, B6), `test_an_underground_floor_ends_in_black.gd`. `world/shelter/b7.tscn` was the first floor built from it, then `b6.tscn` and `b5.tscn`.
+**Files:** `world/shelter/kit/` (shelter_wall.gd, doors, column, furniture, kit_test.tscn), `assets/level/shelter_kit/` (meshes, materials), `tools/kits/shelter_kit.py` and `make_shelter_kit.gd` (build them), `tests/world/test_the_shelter_kit_joins_up.gd`, `test_b7_holds_together.gd`, `test_the_shared_floors_hold_together.gd` (Floor 1, B5, B6), `test_an_underground_floor_ends_in_black.gd`. `world/shelter/b7.tscn` was the first floor built from it, then `b6.tscn`, `b5.tscn` and `f1.tscn`.
 
 ## Purpose
-Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and, since 2026-12-27, by B7, where the game starts, and since 2026-12-28 by B6 and B5. The other floors are still greybox. A save made on a floor before it was built from the kit keeps its old positions, which do not fit the new one.
+Reusable pieces the shelter's floors are to be built from. Used by the test level `shelter_kit_test` (character creation, DEBUG box, START: SHELTER KIT) and, since 2026-12-27, by B7, where the game starts, since 2026-12-28 by B6 and B5, and since 2026-12-30 by Floor 1. The other floors are still greybox. A save made on a floor before it was built from the kit keeps its old positions, which do not fit the new one.
 
 ## How a room is made
 - A `ShelterWall` is a straight run: `style`, number of `bays`, and which bays hold a doorway. Its origin is the corner it starts from, it runs along +x and faces +z, into its room. Each run places the post of the corner it starts at, so go round a room with north at 0, east at -90, south at 180, west at 90 degrees.
@@ -31,6 +31,14 @@ The shared floor. The arrival room stands where B7's does, so the elevator and b
 School and clinic. The arrival room stands where B6's does. South of it a 12 x 16 m hall with benches along its walls, and every room opens off that: two classrooms west (12 x 8 m, one with computers, one with plain tables), the ward north-east (12 x 8 m), the examination room south-east (6 x 6 m, 3 m high) with the medicines behind it, and the library at the south end (12 x 8 m). The classroom computers are the kit desk's own model and cannot be used. Nobody is there yet, and the shelves are empty.
 - `desk.tscn` has a computer on it; use `table.tscn` for a plain one. Leave 1 m between rows of furniture, or a unit cannot walk through.
 
+## Floor 1
+The way in and out; every way passes through its middle. The arrival room (elevator, stairs down) stands where the other floors' do. South of it the guard hall (12 x 12 m), the lock (12 x 8 m) and the outer room (12 x 12 m), whose outer door leads to the stairs up to the surface. Off the guard hall: the ready room west with the rifles behind it, the air room east (the gauge between two air machines) with the store behind it. Off the lock: the wash room west, the suits east. The way in is cast metal, the rooms people use are flat panels, and it mirrors about x = 22 but for the lock's two doors, which are offset so that nobody outside sees through to the elevator. Nobody is there yet; the rifles in the racks and the crates are scenery.
+- The lock's two doors name each other as `lock_partner` (`SlidingDoor`): opening one shuts the other first.
+- The outer door is `door_outer.tscn` in an `outer_door` doorway (cast metal only): two thick leaves, 2.7 x 3.1 m. The stairs stand 0.6 m behind it, with `outer_sill` between, and are its `shuts_off`: they can't be clicked while it is shut.
+- A section door in the bay beside a corner has one panel half inside the corner post. The level moves that panel to the door's other side (`LockInnerDoor/PanelBack`, `LockOuterDoor/PanelFront`).
+- Coming in from the surface lands inside the outer door.
+- Its own pieces: `air_machine` (its duct reaches a 6 m ceiling), `gauge`, `rifle_rack`, `crate`, `crate_small`, `shower`.
+
 ## The edge of a floor
 An underground floor ends in black, with nothing to see past it, as BG3's interiors do.
 - `world/shelter/shelter_environment.tres`: `combat_environment.tres` with a black background. Its old background colour is kept as the ambient light, so the rooms are lit as before.
@@ -38,7 +46,7 @@ An underground floor ends in black, with nothing to see past it, as BG3's interi
 - The camera's `keep_to` is set to it: panning keeps what the camera looks at inside a room (camera.md). Shafts don't count as rooms.
 - The tops are lit by what would spill over from the rooms' lamps if they hung 1.2 m over the walls, as BG3's do (`BuriedEdge._light_tops`, worked out in the shader; no extra lights). At most 48 lamps, read once when the level loads: a lamp switched off later still lights the tops. A level without a `BuriedEdge` shows them at their dimmest.
 - `shafts` (stairs) are for looking into through their doorway only. From above the wall's thickness runs on over them, and in the game each is moved under the wall it stands behind, to fade with it. A shaft must stay lower than that wall: `shaft_up`'s roof is at 5.99 m. The flights' meshes are in the list too, so they fade with it. Where a tall wall's thickness meets a low one's, a black face closes the drop.
-- B5, B6 and B7 have it.
+- Floor 1, B5, B6 and B7 have it.
 
 ## Rules
 - `home` pillars and collision stand 0.33 m out, not 0.4: a doorway in the bay beside a corner is 0.35 m from it.

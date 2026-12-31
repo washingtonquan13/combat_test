@@ -32,7 +32,9 @@ const STYLES := {
 	&"cast": {"bay": 4.0, "high": 6.0, "pillar": 0.02, "corner": 0.4, "deep": 0.4, "face": 0.4},
 }
 ## What each kind of doorway leaves free (width, height).
-const DOORWAYS := {&"home_door": Vector2(1.3, 2.3), &"section_door": Vector2(2.4, 3.0)}
+const DOORWAYS := {&"home_door": Vector2(1.3, 2.3), &"section_door": Vector2(2.4, 3.0), &"outer_door": Vector2(2.7, 3.1)}
+## How wide each one's frame is.
+const JAMBS := {&"home_door": 1.78, &"section_door": 3.3, &"outer_door": 3.7}
 ## How far a doorway's frame stands out from the grid line.
 const FRAME := 0.48
 const CUT := preload("res://assets/level/shelter_kit/cut.tres")
@@ -48,8 +50,9 @@ const TOP := preload("res://world/shelter/kit/wall_top.tres")
 	set(value):
 		bays = value
 		_build()
-## Bay number (from 0) -> "home_door" or "section_door". The door itself is
-## a scene of its own (door_home.tscn, door_section.tscn) at the bay's middle.
+## Bay number (from 0) -> "home_door", "section_door" or, in cast metal only,
+## "outer_door". The door itself is a scene of its own (door_home.tscn,
+## door_section.tscn, door_outer.tscn) at the bay's middle.
 @export var doorways: Dictionary[int, StringName] = {}:
 	set(value):
 		doorways = value
@@ -150,7 +153,7 @@ func _build() -> void:
 			_solid(solid_from, middle - free.x * 0.5, 0.0, high)
 			_solid(middle - free.x * 0.5, middle + free.x * 0.5, free.y, high)
 			_foot(solid_from, middle - free.x * 0.5, deep)
-			var jamb := (minf(1.78, bay) if doorways[i] == &"home_door" else 3.3) * 0.5
+			var jamb := minf(JAMBS[doorways[i]], bay) * 0.5
 			_foot(middle - jamb, middle - free.x * 0.5, FRAME)
 			_foot(middle + free.x * 0.5, middle + jamb, FRAME)
 			solid_from = middle + free.x * 0.5

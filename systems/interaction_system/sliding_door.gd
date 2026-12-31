@@ -20,6 +20,11 @@ extends Node3D
 ## each leaf goes to open, and a door of one leaf has no UpperLeaf (the
 ## shelter kit's doors go sideways into their wall, world/shelter/kit/).
 ##
+## Two doors of a lock name each other as lock_partner, and only one of them
+## stands open at a time: opening one shuts the other first, and opens once
+## that has stopped. If the other can't shut, or goes back up for someone in
+## it, this one stays shut.
+##
 ## Placed with its origin on the floor at the middle of the opening, -Z/+Z
 ## the two sides of the wall. persistent_id saves it open or shut.
 
@@ -38,6 +43,11 @@ signal closed
 ## Where each leaf goes from shut to open.
 @export var lower_travel := Vector3(0, 2.2, 0)
 @export var upper_travel := Vector3(0, 1.1, 0)
+## The other door of a lock.
+@export var lock_partner: SlidingDoor
+## What stands behind the door and can be used only while it is open (the
+## stairs behind the outer door).
+@export var shuts_off: CollisionObject3D
 const LIT_OPEN := Color(0.25, 1.0, 0.45)
 const LIT_SHUT := Color(1.0, 0.3, 0.2)
 
@@ -47,6 +57,9 @@ var _lower_shut: Vector3
 var _upper_shut: Vector3
 var _lights: Array[StandardMaterial3D] = []
 var _tween: Tween
+## Waiting for lock_partner to shut before opening.
+var _waiting := false
+var _shut_off_layer := 0
 
 
 func _ready() -> void:
@@ -61,6 +74,11 @@ func _ready() -> void:
 		material.emission_energy_multiplier = 2.0
 		light.material_override = material
 		_lights.append(material)
+	if shuts_off:
+		_shut_off_layer = shuts_off.collision_layer
+	if lock_partner:
+		lock_partner.closed.connect(_partner_shut)
+		lock_partner.opened.connect(func() -> void: _waiting = false)
 	_snap()
 
 
@@ -76,6 +94,10 @@ func set_open(value: bool) -> bool:
 	if not value and _someone_in_the_way():
 		SystemLog.print("Something is in the doorway.")
 		return false
+	if value and lock_partner and (lock_partner.is_open or lock_partner.is_moving()):
+		_waiting = lock_partner.set_open(false) or (lock_partner.is_moving() and not lock_partner.is_open)
+		return _waiting
+	_waiting = false
 	is_open = value
 	_show_lights()
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -90,6 +112,11 @@ func set_open(value: bool) -> bool:
 	return true
 
 
+func _partner_shut() -> void:
+	if _waiting:
+		set_open(true)
+
+
 func _physics_process(_delta: float) -> void:
 	if is_open or not is_moving():
 		set_physics_process(false)
@@ -102,6 +129,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _stopped() -> void:
+	# This runs inside the tween: let go of it, so whoever hears `closed` finds the door still.
+	_tween = null
 	set_physics_process(false)
 	_rebake()
 	if is_open:
@@ -148,6 +177,8 @@ func _show_lights() -> void:
 		var colour := LIT_OPEN if is_open else LIT_SHUT
 		material.albedo_color = colour
 		material.emission = colour
+	if shuts_off:
+		shuts_off.collision_layer = _shut_off_layer if is_open else 0
 
 
 ## A unit or a movable prop standing where the leaves come down.

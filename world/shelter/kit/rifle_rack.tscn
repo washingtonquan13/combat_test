@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/shelter_kit/meshes/rifle_rack.res" id="1_r"]
+[ext_resource type="PackedScene" path="res://assets/weapons/rifle.glb" id="2_r"]
+
+[sub_resource type="BoxShape3D" id="b0"]
+size = Vector3(1.7, 1.35, 0.42)
+
+[node name="RifleRack" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_r")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0.675, 0.21)
+shape = SubResource("b0")
+
+[node name="Rifle1" parent="." instance=ExtResource("2_r")]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, -0.58, 0.39, 0.23)
+
+[node name="Rifle2" parent="." instance=ExtResource("2_r")]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, -0.29, 0.39, 0.23)
+
+[node name="Rifle3" parent="." instance=ExtResource("2_r")]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0.39, 0.23)
+
+[node name="Rifle4" parent="." instance=ExtResource("2_r")]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, 0.29, 0.39, 0.23)
+
+[node name="Rifle5" parent="." instance=ExtResource("2_r")]
+transform = Transform3D(0, 1, 0, 0, 0, 1, 1, 0, 0, 0.58, 0.39, 0.23)

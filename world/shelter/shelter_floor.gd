@@ -13,7 +13,7 @@ extends GameArea
 ## the back-link before the area enters the tree. The elevator offers every
 ## other floor (ElevatorInteraction) and lands at its ElevatorArrival.
 ##
-## B7 (homes), B6 (dining hall) and B5 (school, clinic) are not among these:
+## Floor 1 (the way out), B5 (school, clinic), B6 (dining hall) and B7 (homes) are not among these:
 ## they are built from the shelter kit (world/shelter/kit/,
 ## docs/systems/shelter_kit.md) and share only this script and the node
 ## names above. Walls and ceilings are in

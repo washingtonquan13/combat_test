@@ -219,5 +219,99 @@ for name, way in (("stairs_up", 1), ("stairs_down", -1)):
         solid([(x, h, z) for x in (-1.6, 1.6) for h, z in pts],
               [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)], "cast", 0)
     piece(name.replace("stairs", "shaft"))
+# --- Floor 1: the way in and out
+# The outer door: a bay whose doorway steps in, ring by ring, to two thick leaves.
+bay, high, rim, _, belt = CAST
+backing(-bay / 2, bay / 2, 3.8, high)
+portal(bay - 2 * JOINT, belt - JOINT, 3.7, 3.8, 0, PANEL[0], FACE, "cast", 0.02); casting(bay, belt, high, rim)
+for w, h, cut, z in ((2.7, 3.1, 0.62, 0.26), (3.02, 3.28, 0.70, 0.42), (3.34, 3.46, 0.78, 0.58)):
+    portal(3.7, 3.8, w, h, cut, 0.09, z, "frame", 0.02)
+cap(bay, high); piece("cast_outer_door")
+for name, s in (("leaf_outer", 1), ("leaf_outer_left", -1)):
+    a, b, lo, hi = 0.012, 1.50, 0, 3.25
+    rings = [[(a, lo), (b, lo), (b, hi), (a, hi)]] * 2 + [[(a + 0.2, 0.25), (1.18, 0.25), (1.18, 2.35), (a + 0.2, 2.85)], [(a + 0.32, 0.37), (1.06, 0.37), (1.06, 2.28), (a + 0.32, 2.68)]]
+    solid([(s * x, h, z) for ring, z in zip(rings, (-0.30, 0.05, 0.05, -0.06)) for x, h in ring],
+          [(0, 1, 2, 3), (12, 13, 14, 15)] + [(k + i, k + (i + 1) % 4, k + 4 + (i + 1) % 4, k + 4 + i) for k in (0, 4, 8) for i in range(4)], "leaf", 0.014)
+    box(*sorted((0, s * 0.03)), 0, 3.24, -0.29, 0.03, "cut")
+    for h in (0.95, 1.75): box(*sorted((s * 0.10, s * 1.32)), h, h + 0.16, -0.07, 0.064, "trim", 0.02)
+    piece(name)
+# between that door and the stairs behind it, clear of where the leaves slide
+box(-1.45, 1.45, -0.2, 0, -0.6, 0, "floor"); box(-1.75, 1.75, 3.4, 3.5, -0.6, 0, "cast")
+for s in (-1, 1): box(*sorted((s * 1.45, s * 1.75)), 0, 3.4, -0.6, -0.33, "cast")
+piece("outer_sill")
+
+
+def drum(cx, cy, r, z0, z1, mat, bevel=0.0, inner=0.0, n=32):
+    """A round part facing the room; with inner, a ring."""
+    from math import cos, sin, pi
+    turn = [(cos(2 * pi * i / n), sin(2 * pi * i / n)) for i in range(n)]
+    v = [(cx + r * x, cy + r * y, z) for z in (z0, z1) for x, y in turn]
+    side = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+    if not inner:
+        solid(v, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + side, mat, bevel); return
+    v += [(cx + inner * x, cy + inner * y, z) for z in (z0, z1) for x, y in turn]
+    k = 2 * n
+    solid(v, side + [(a + k, b + k, c + k, d + k) for a, b, c, d in side]
+          + [(i + o, (i + 1) % n + o, (i + 1) % n + o + k, i + o + k) for o in (0, n) for i in range(n)], mat, bevel)
+
+
+def block(x0, x1, h0, h1, z0, z1, chamfer, mat, bevel=0.012):
+    """A moulded case: its upper front edge is cut."""
+    side = [(h0, z0), (h0, z1), (h1 - chamfer, z1), (h1, z1 - chamfer), (h1, z0)]; n = len(side)
+    solid([(x, h, z) for x in (x0, x1) for h, z in side],
+          [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)], mat, bevel)
+
+
+# Cleans the air: a case with two round intakes, and a duct to a 6 m ceiling.
+box(-1.45, 1.45, 0, 0.12, 0.04, 1.30, "cut"); block(-1.5, 1.5, 0.12, 2.3, 0, 1.40, 0.35, "metal", 0.03)
+for x in (-0.72, 0.72):
+    drum(x, 1.05, 0.52, 1.38, 1.402, "cut"); drum(x, 1.05, 0.62, 1.38, 1.50, "trim", 0.015, inner=0.50)
+    for i in range(-3, 4):
+        half = (0.50 ** 2 - (i * 0.14) ** 2) ** 0.5
+        box(x - half, x + half, 1.05 + i * 0.14 - 0.02, 1.05 + i * 0.14 + 0.02, 1.40, 1.45, "frame")
+box(-0.012, 0.012, 0.14, 1.93, 1.39, 1.404, "cut")
+box(-0.62, 0.62, 2.28, 2.42, 0.10, 0.95, "trim", 0.02); box(-0.5, 0.5, 2.40, 5.98, 0.18, 0.86, "frame", 0.03)
+for h in (3.6, 4.8): box(-0.53, 0.53, h, h + 0.10, 0.15, 0.89, "trim", 0.015)
+piece("air_machine")
+
+# The gauge: a dial at eye height on a console, and nothing written on it.
+box(-0.52, 0.52, 0, 0.08, 0.04, 0.50, "cut"); block(-0.55, 0.55, 0.08, 1.02, 0, 0.55, 0.18, "metal", 0.02)
+box(-0.62, 0.62, 1.00, 2.24, 0.04, 0.26, "frame", 0.03)
+drum(0, 1.62, 0.50, 0.24, 0.272, "sheet", n=48); drum(0, 1.62, 0.56, 0.24, 0.33, "trim", 0.015, inner=0.49, n=48)
+from math import cos, sin, radians
+def hand(deg, r0, r1, wide, z, mat):
+    c, s = cos(radians(deg)), sin(radians(deg)); v = []
+    for zz in (0.27, z):
+        for r, w in ((r0, wide), (r1, wide * (0.35 if mat == "cut" else 1)), (r1, -wide * (0.35 if mat == "cut" else 1)), (r0, -wide)):
+            v.append((r * c - w * s, 1.62 + r * s + w * c, zz))
+    solid(v, [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], mat, 0)
+for i in range(13): hand(225 - i * 22.5, 0.38 if i % 3 else 0.33, 0.45, 0.008 if i % 3 else 0.014, 0.276, "trim")
+hand(62, -0.10, 0.40, 0.020, 0.290, "cut"); drum(0, 1.62, 0.045, 0.27, 0.30, "trim")
+piece("gauge")
+
+
+def crate(name, w, h, d):
+    a = w / 2
+    box(-a + 0.05, a - 0.05, 0, 0.07, 0.05, d - 0.05, "cut"); box(-a, a, 0.06, h * 0.70, 0, d, "metal", 0.03)
+    box(-a + 0.015, a - 0.015, h * 0.69, h * 0.72, 0.015, d - 0.015, "cut"); box(-a, a, h * 0.715, h, 0, d, "metal", 0.03)
+    for x in (-a * 0.55, a * 0.55): box(x - 0.05, x + 0.05, h * 0.60, h * 0.82, d - 0.01, d + 0.018, "trim", 0.006)
+    piece(name)
+
+
+crate("crate", 1.2, 0.75, 0.8); crate("crate_small", 0.7, 0.5, 0.5)
+
+# A rack for five rifles stood on their butts; the level hangs none in it itself.
+box(-0.85, 0.85, 0, 0.12, 0, 0.42, "metal", 0.012); box(-0.85, 0.85, 0.12, 1.35, 0, 0.05, "frame", 0.01)
+for x in (-0.85, 0.79): box(x, x + 0.06, 0.12, 1.35, 0.04, 0.34, "metal", 0.01)
+box(-0.79, 0.79, 0.80, 0.86, 0.04, 0.16, "trim", 0.008)
+for i in range(6): box(-0.755 + i * 0.29, -0.695 + i * 0.29, 0.78, 0.88, 0.04, 0.30, "trim", 0.008)
+piece("rifle_rack")
+
+# One place to wash: a back panel, a side screen, a round head and a drained tray.
+box(-0.6, 0.6, 0, 0.06, 0, 1.1, "trim", 0.01); box(-0.5, 0.5, 0.055, 0.066, 0.1, 1.0, "cut")
+for i in range(9): box(-0.5, 0.5, 0.06, 0.072, 0.14 + i * 0.1, 0.19 + i * 0.1, "metal")
+box(-0.6, 0.6, 0.06, 2.3, 0, 0.04, "leaf", 0.01); box(0.57, 0.6, 0.06, 2.0, 0.03, 1.1, "leaf", 0.008)
+box(-0.025, 0.025, 1.0, 2.14, 0.04, 0.09, "metal", 0.01); box(-0.025, 0.025, 2.10, 2.15, 0.06, 0.42, "metal", 0.01); box(-0.11, 0.11, 2.06, 2.11, 0.31, 0.53, "metal", 0.015)
+box(-0.08, 0.08, 1.02, 1.12, 0.05, 0.12, "trim", 0.012); piece("shower")
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=True, export_texcoords=False)
 print("KIT", sorted(o.name for o in bpy.data.objects))
