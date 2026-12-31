@@ -89,13 +89,22 @@ func _process(delta: float) -> void:
 func _aim() -> void:
 	if not is_instance_valid(_target) or not is_instance_valid(_unit):
 		return
-	var to: Vector3 = _target.body_shape().strike_point() - _pivot()
+	var to: Vector3 = aim_point(_target) - _pivot()
 	var level := Vector3(to.x, 0.0, to.z)
 	# Straight above it, the way it faces is as good as any.
 	_ahead = level.normalized() if level.length() > 0.05 else _unit.visual_forward()
 	_line = to.normalized()
 	_full_turn = STAGED.angle() - Vector2(level.length(), to.y).angle()
 	_full_stretch = to.length() - STAGED.length() - maxf(_target.radius - _unit.radius, 0.0)
+
+
+## The chest as it is posed now: a hovering body hangs higher over its feet
+## than a standing one. A body with no such bone is struck where any blow is.
+static func aim_point(target: Unit) -> Vector3:
+	var model := target.get_node_or_null("CharacterModel") as CharacterModel
+	var skeleton: Skeleton3D = model._find_skeleton(model) if model else null
+	var chest: int = skeleton.find_bone(&"Chest") if skeleton else -1
+	return skeleton.global_transform * skeleton.get_bone_global_pose(chest).origin if chest != -1 else target.body_shape().strike_point()
 
 
 func _pivot() -> Vector3:

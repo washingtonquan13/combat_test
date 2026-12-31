@@ -80,26 +80,30 @@ func run() -> void:
 	unit.queue_free()
 
 
-## The sword hand ends as far from the target's chest from three metres up,
-## from right overhead and from further off as it does on the level, and the
+## The sword hand ends as far from the target's chest from above, from right
+## overhead, from further off and from below as it does on the level, and the
 ## body goes home; the unit itself never moves.
 func _a_blow_from_above(unit: Unit, animator: UnitAnimator, skeleton: Skeleton3D) -> void:
 	var foe: Unit = load("res://systems/unit_system/unit.tscn").instantiate()
 	foe.definition = load("res://data/units/npcs/vitruvian_m2.tres")
 	_spawn_parent().add_child(foe)
+	await _ticks(20)
+	foe.process_mode = Node.PROCESS_MODE_DISABLED  # or it falls: it does not fly
 	var up: Vector3 = unit.global_position
 	var hand: int = skeleton.find_bone("RightHand")
 	for clip: String in ["Attack/Slash_Air", "Attack/Thrust_Air"]:
 		var animation: Animation = animator.animation_player.get_animation(clip)
 		check("%s says when it lunges" % clip, AirLunge.fits(animation))
 		var level: float = -1.0
-		for spot: Vector2 in [Vector2(1.5, 0.0), Vector2(0.9, -2.4), Vector2(0.1, -2.6), Vector2(2.0, -0.8)]:
+		for spot: Vector2 in [Vector2(1.5, 0.0), Vector2(0.9, -2.4), Vector2(0.1, -2.6), Vector2(2.0, -0.8), Vector2(0.95, 1.9)]:
 			foe.global_position = up + unit.visual_forward() * spot.x + Vector3.UP * spot.y
+			var place: Vector3 = foe.global_position
 			animator._play(clip, 0.1)
 			animator._air_lunge.toward(foe, StringName(clip), animation)
 			await _ticks(roundi(animation.get_marker_time(AirLunge.REACH) * Engine.physics_ticks_per_second) + 2)
+			check("SETUP: they are where they should be", foe.global_position.distance_to(place) < 0.1, str(foe.global_position - place))
 			await skeleton.skeleton_updated
-			var away: float = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin.distance_to(foe.body_shape().strike_point())
+			var away: float = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin.distance_to(AirLunge.aim_point(foe))
 			await get_tree().physics_frame
 			if level < 0.0:
 				level = away
