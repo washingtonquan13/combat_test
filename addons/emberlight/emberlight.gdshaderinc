@@ -10,12 +10,12 @@ uniform float ember_mirror_all = 0.0; // 0: there is no ember_mirror, see ember_
 uniform vec3 ember_floor = vec3(0.0); // flat light, linear, that is left where hardly any light arrives, so that a dark room can still be read; gives way to real light
 void ember_light_and_mirror(vec2 uv, mat4 proj, vec2 viewport, out vec4 irradiance, out vec4 radiance) {
 	// Off in shadow passes and in any other view (portraits, mirrors) unless it happens to be exactly the same size.
-	float own = ember_on * float(proj[3][3] == 0.0 && ivec2(viewport + 0.5) == textureSize(ember_light, 0));
+	float ember_own = ember_on * float(proj[3][3] == 0.0 && ivec2(viewport + 0.5) == textureSize(ember_light, 0));
 	vec4 l = texture(ember_light, uv), m = texture(ember_mirror, uv);
 	float dark = dot(l.rgb, vec3(1.0)) / max(dot(ember_floor, vec3(1.0)), 1e-6);
-	irradiance = vec4(l.rgb + ember_floor / (1.0 + dark * dark), own);
+	irradiance = vec4(l.rgb + ember_floor / (1.0 + dark * dark), ember_own);
 	// Too rough for rays: a rough surface mirrors a wide part of the room, which is what the bounced light already is. m.a hands over softly.
-	radiance = vec4(mix(l.rgb, m.rgb, m.a), own * ember_mirror_on);
+	radiance = vec4(mix(l.rgb, m.rgb, m.a), ember_own * ember_mirror_on);
 }
 // Bounced light without reflections: RADIANCE.a *= ember_rough_only(ROUGHNESS) after the call, with ember_mirror_on at 1. Rough surfaces mirror the
 // bounced light instead of an open sky that they may not see; smooth ones keep Godot's sky.
