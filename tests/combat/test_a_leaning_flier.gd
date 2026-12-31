@@ -95,7 +95,16 @@ func _a_blow_from_above(unit: Unit, animator: UnitAnimator, skeleton: Skeleton3D
 		animator._play(clip, 0.1)
 		animator._air_lunge.toward(foe, StringName(clip), animation)
 		var reach: float = animation.get_marker_time(AirLunge.REACH)
-		await _ticks(ceili((reach + 0.05) * Engine.physics_ticks_per_second))
+		var fastest: float = 0.0
+		var was: Vector3 = Vector3.ZERO
+		for i in 240:
+			await get_tree().physics_frame
+			var now: Vector3 = animator._air_lunge.offset
+			fastest = maxf(fastest, was.distance_to(now) * Engine.physics_ticks_per_second)
+			was = now
+			if animator.playback.current_animation_position >= reach + 0.05:
+				break
+		check("%s: it falls there, it does not jump" % clip, fastest < 9.0, "%.1f m/s" % fastest)
 		await skeleton.skeleton_updated
 		var low: float = (skeleton.global_transform * skeleton.get_bone_global_pose(hips)).origin.y
 		await get_tree().physics_frame
