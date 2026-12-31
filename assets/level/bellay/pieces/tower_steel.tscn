@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/tower_steel.res" id="1_i4ib5"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/tower_steel_far.res" id="2_l8ixs"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_y8cl5"]
+size = Vector3(44.3186, 102.372, 35.5291)
+
+[node name="TowerSteel" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 520.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_i4ib5")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 520.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_l8ixs")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.10561, 47.8861, 1.49997)
+shape = SubResource("BoxShape3D_y8cl5")

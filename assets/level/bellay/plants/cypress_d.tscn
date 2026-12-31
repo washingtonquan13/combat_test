@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/cypress_d_0.res" id="1_0y2vq"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/cypress_d_1.res" id="2_rvx2f"]
+
+[node name="cypress_d" type="Node3D"]
+
+[node name="LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_0y2vq")
+
+[node name="LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_rvx2f")

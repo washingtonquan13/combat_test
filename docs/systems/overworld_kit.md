@@ -2,9 +2,50 @@
 
 **Owner:** the overworld (areas_bootstrap.md). Plan: `docs/plans/overworld_regions.md`.
 
-## The tile world (the live overworld since 11-28)
+## The grown city (the live overworld since 12-31)
 
-`data/areas/overworld.tres` loads `world/tile_overworld.tscn`, hand-owned.
+`data/areas/overworld.tres` loads `world/bellay_overworld.tscn`, hand-owned:
+doors, districts, people, light, camera. The city is not in the scene.
+`world/bellay_overworld.gd` (extends `overworld.gd`) puts it up on opening as
+`City` (`world/bellay_city.gd`, BellayCity) from `assets/level/bellay/`.
+1280 m square to walk, centred on the origin, river at height 0.
+
+- **Where the layout comes from:** a Blender model outside the project, exported
+  to `city_data.res` (BellayData: `plan` = what stands where, `parts` = height,
+  ground, roads, highway, kerbs, wear). Never edit it by hand. The mover is
+  `tools/overworld_lab/bellay_to_game/` (untracked, like the lab it reads).
+- **Paved roads are meshes** on the terrain (`road.gdshader`), never painted;
+  dirt trails are painted ground. Wall, roof and road textures are Poly Haven
+  scans (CC0), packed in `scans/`.
+- **Stops:** `City/Ground` holds what may be stood on (terrain, roads, highway
+  and bridge decks) and is the only place a chaser grows (`ground_node()`),
+  above `water_height()`. `City/Edge` is the water's edge and the map's, on layer
+  22 (`BellayCity.SHORE`); `fit_avatar()` puts it in the mask of the party's
+  avatars and chasers. A map with neither uses its `Ground` and `Edge` nodes.
+- **Chaser distance:** the map has no fog, so `CHASER_AT` (100 m) sets it.
+- **Saves:** `PartyManager` writes `overworld_map` beside `overworld_position`;
+  a place saved on another map is dropped and the party stands at `Start`.
+- **Cost:** about 560 MB more graphics memory than the tile world (3.3 GB with
+  the game's own, 2.75 GB before, 1600x900). A trip holds both areas for a
+  moment.
+
+| Door | Target | Where |
+|---|---|---|
+| Shelter | shelter | The bulkhead (-566, 126) |
+| OldQuarry | goblin_quarry | Round clearing east of it (-384, 141); the placeholder NPC stands beside it |
+| Inn | inn | Town south of the river (-253, 212) |
+| ArenaGate | test_arena | Mill yard (-252, 296) |
+| MarketHall | test_area_2 | Market (77, 319) |
+| OldDocks | test_area_3 | South bank (-4, 164) |
+| CathedralSteps | cathedral_of_shadows | Courthouse square (104, -388) |
+
+All but the first two are stand-ins. Districts, with the tile world's names,
+danger and enemies: The Ruins (north of the river), Ruin Edge (the town south of
+it), The Wilds (the rest). No safe district.
+
+## The tile world (live 11-28 to 12-31, kept)
+
+`world/tile_overworld.tscn`, hand-owned, no longer loaded by the game.
 It instances the pieces `tools/overworld_kit/build_tile_world.py` writes to
 `assets/level/overworld_kit/tile_world/` (one StaticBody3D each, Mesh +
 Collision). A rebuild replaces the pieces, never the scene. The map is

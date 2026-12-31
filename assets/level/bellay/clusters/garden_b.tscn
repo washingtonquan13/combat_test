@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/garden_b.res" id="1_k5h3a"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/garden_b_far.res" id="2_cbf5a"]
+
+[node name="GardenB" type="Node3D"]
+metadata/footprint = PackedVector2Array(-17.5, -13.5, -15.5, 0.5, -12.5, 3.5, -12.5, 11.5, -10.5, 14.5, 12.5, 15.5, 15.5, 13.5, 15.5, -7.5, 17.5, -13.5)
+metadata/size = Vector2(36, 31.1)
+metadata/height = 18.0
+metadata/kind = "lived_in"
+metadata/feel = "garden"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_k5h3a")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_cbf5a")

@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/works_b.res" id="1_rtsnc"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/works_b_far.res" id="2_iy7bw"]
+
+[node name="WorksB" type="Node3D"]
+metadata/footprint = PackedVector2Array(22.5, -19.5, 8.5, -22.5, -9.5, -18.5, -13.5, -7.5, -16.5, -5.5, -18.5, 2.5, -22.5, 5.5, -23.5, 17.5, -16.5, 19.5, -11.5, 12.5, -4.5, 11.5, 0.5, 14.5, 1.5, 20.5, 3.5, 21.5, 20.5, 19.5, 19.5, 2.5, 22.5, -2.5, 13.5, -2.5, 11.5, -7.5, 16.5, -11.5, 20.5, -9.5, 23.5, -10.5)
+metadata/size = Vector2(49.2, 44.2)
+metadata/height = 18.7
+metadata/kind = "works_yard"
+metadata/feel = "low"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_rtsnc")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_iy7bw")

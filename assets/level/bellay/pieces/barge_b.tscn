@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/barge_b.res" id="1_4g4f4"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/barge_b_far.res" id="2_ns7y3"]
+
+[node name="BargeB" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_4g4f4")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_ns7y3")

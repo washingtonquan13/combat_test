@@ -183,6 +183,7 @@ func start(district: OverworldDistrict, avatar: OverworldAvatar) -> bool:
 	_chaser.icon_scale = avatar.icon_scale
 	_chaser.camera = avatar.camera
 	_chaser_district = district
+	overworld.fit_avatar(_chaser)
 	overworld.add_child(_chaser)
 	_chaser.global_position = at
 	_chaser.set_view_scale(overworld._icon_view_scale())
@@ -254,7 +255,7 @@ func _is_safe(district: OverworldDistrict) -> bool:
 ## ground it stands on and the map's edge.
 func _obstacles() -> Array[PhysicsBody3D]:
 	var out: Array[PhysicsBody3D] = []
-	var keep: Array[Node] = [overworld.get_node_or_null(^"Ground"), overworld.get_node_or_null(^"Edge")]
+	var keep: Array[Node] = [overworld.ground_node(), overworld.edge_node()]
 	var stack: Array[Node] = [overworld]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
@@ -270,7 +271,7 @@ func _obstacles() -> Array[PhysicsBody3D]:
 ## ring of directions, starting somewhere random, whose drop ray lands on
 ## the floor rather than on a roof, a tree or a rock.
 func _spawn_spot(from: Vector3, distance: float) -> Vector3:
-	var ground: Node = overworld.get_node_or_null(^"Ground")
+	var ground: Node = overworld.ground_node()
 	if ground == null:
 		return Vector3.INF
 	var space := (overworld as Node3D).get_world_3d().direct_space_state
@@ -280,7 +281,7 @@ func _spawn_spot(from: Vector3, distance: float) -> Vector3:
 		var p := from + Vector3(cos(angle), 0.0, sin(angle)) * distance
 		var query := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 300.0, p + Vector3.DOWN * 50.0)
 		var hit := space.intersect_ray(query)
-		if not hit.is_empty() and (hit.collider == ground or ground.is_ancestor_of(hit.collider)):
+		if not hit.is_empty() and hit.position.y > overworld.water_height() and (hit.collider == ground or ground.is_ancestor_of(hit.collider)):
 			return hit.position
 	return Vector3.INF
 

@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/ground/first_plants/reeds_lod0.res" id="1_3iw41"]
+
+[node name="Reeds" type="Node3D"]
+
+[node name="ReedsLOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_3iw41")

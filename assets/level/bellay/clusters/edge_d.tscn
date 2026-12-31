@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/edge_d.res" id="1_tudx5"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/edge_d_far.res" id="2_ldicp"]
+
+[node name="EdgeD" type="Node3D"]
+metadata/footprint = PackedVector2Array(-12.5, -3.5, -11.5, 7.5, -9.5, 8.5, 12.5, 2.5, 12.5, -3.5, 10.5, -4.5)
+metadata/size = Vector2(28.8, 13.6)
+metadata/height = 6.8
+metadata/kind = "street_edge"
+metadata/feel = "low"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_tudx5")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_ldicp")

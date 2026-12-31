@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/snag_b_0.res" id="1_akkul"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/snag_b_1.res" id="2_2dkf3"]
+
+[node name="snag_b" type="Node3D"]
+
+[node name="LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_akkul")
+
+[node name="LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_2dkf3")

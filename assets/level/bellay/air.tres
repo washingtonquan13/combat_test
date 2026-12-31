@@ -1,0 +1,27 @@
+[gd_resource type="Environment" load_steps=3 format=3]
+
+[ext_resource type="Material" path="res://world/sky/quarry_day_sky.tres" id="1_m7om4"]
+
+[sub_resource type="Sky" id="Sky_city"]
+sky_material = ExtResource("1_m7om4")
+process_mode = 2
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_city")
+ambient_light_source = 3
+ambient_light_energy = 0.75
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 4.0
+ssao_intensity = 1.8
+ssao_power = 1.4
+ssao_light_affect = 0.2
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.03
+glow_hdr_threshold = 1.1
+adjustment_enabled = true
+adjustment_contrast = 1.04

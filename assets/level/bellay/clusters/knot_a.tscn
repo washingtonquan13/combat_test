@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/knot_a.res" id="1_mvchn"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/knot_a_far.res" id="2_vhk5k"]
+
+[node name="KnotA" type="Node3D"]
+metadata/footprint = PackedVector2Array(-10.5, -5.5, -10.5, 5.5, 10.5, 5.5, 10.5, -3.5, 5.5, -3.5, -0.5, -6.5)
+metadata/size = Vector2(21.8, 13.8)
+metadata/height = 16.5
+metadata/kind = "knot"
+metadata/feel = "any"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_mvchn")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_vhk5k")

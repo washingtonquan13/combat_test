@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/ground/first_plants/wet_knees_a_lod0.res" id="1_c5otb"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/ground/first_plants/wet_knees_a_lod1.res" id="2_wcc3l"]
+
+[node name="knees_a" type="Node3D"]
+
+[node name="LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_c5otb")
+
+[node name="LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_wcc3l")

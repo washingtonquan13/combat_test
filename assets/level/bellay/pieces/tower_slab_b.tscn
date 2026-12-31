@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/tower_slab_b.res" id="1_uprk8"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/tower_slab_b_far.res" id="2_6o8pr"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_7usse"]
+size = Vector3(40.7368, 64.63, 33.9192)
+
+[node name="TowerSlabB" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 520.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_uprk8")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 520.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_6o8pr")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.46424, 29.015, 1.42792)
+shape = SubResource("BoxShape3D_7usse")

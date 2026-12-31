@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/mixed_d.res" id="1_vnm6x"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/mixed_d_far.res" id="2_bilfb"]
+
+[node name="MixedD" type="Node3D"]
+metadata/footprint = PackedVector2Array(16.5, -18.5, 6.5, -19.5, -0.5, -15.5, -4.5, -17.5, -13.5, -16.5, -17.5, -13.5, -17.5, -4.5, -19.5, -1.5, -17.5, 17.5, 4.5, 17.5, 18.5, 13.5, 19.5, 0.5, 16.5, -6.5)
+metadata/size = Vector2(39, 38.7)
+metadata/height = 14.8
+metadata/kind = "mixed_block"
+metadata/feel = "low"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_vnm6x")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_bilfb")

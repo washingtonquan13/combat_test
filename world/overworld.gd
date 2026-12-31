@@ -289,6 +289,27 @@ func sync_avatars() -> void:
 		_camera.snap_to_target()
 
 
+## What else an avatar on this map needs, the party's or a chaser's: a map
+## with water adds the layer that stops them at it.
+func fit_avatar(_avatar: OverworldAvatar) -> void:
+	pass
+
+
+## What a chaser may be put down on, and the map's edge: the two a chaser
+## is not let through (OverworldEncounters).
+func ground_node() -> Node:
+	return get_node_or_null(^"Ground")
+
+
+func edge_node() -> Node:
+	return get_node_or_null(^"Edge")
+
+
+## Ground lower than this is under water: no chaser grows out of it.
+func water_height() -> float:
+	return -INF
+
+
 ## Null when no group here is the active one — which happens the
 ## instant before sync_avatars runs, and while the player is commanding
 ## a group in some other world entirely.
@@ -307,6 +328,7 @@ func _make_avatar(group: PartyGroup) -> OverworldAvatar:
 	avatar.group = group
 	avatar.move_speed *= avatar_speed_scale
 	avatar.icon_scale = avatar_icon_scale
+	fit_avatar(avatar)
 	add_child(avatar)
 	avatar.set_view_scale(_icon_view_scale())
 	avatar.camera = _camera

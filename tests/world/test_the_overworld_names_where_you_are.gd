@@ -10,25 +10,24 @@ extends AiTestCase
 ## picked a district. The label lives in MainRoot, which tests do not
 ## load, so the same nodes are built here with its script.
 ##
-## The districts are the Districts node of world/tile_overworld.tscn, set
-## by hand: nested squares, smallest wins.
+## The districts are the Districts node of world/bellay_overworld.tscn,
+## drawn by hand; where two overlap the smaller wins.
 
 const HOME := &"test_arena"
 const OVERWORLD := &"overworld"
 ## Arriving through the overworld's door back to the arena, the Arena Gate
-## at the power station, out in the wilds.
-const ARRIVAL_NAME := "The Wilds"
-## In the middle of the ruined city.
-const ELSEWHERE := Vector3(200.0, 6.0, -200.0)
+## in the town south of the river.
+const ARRIVAL_NAME := "Ruin Edge"
+## In the city north of the river.
+const ELSEWHERE := Vector3(104.0, 6.0, -388.0)
 const ELSEWHERE_NAME := "The Ruins"
 
 ## A point well inside each district. If the district squares move in the
 ## scene, these move with them.
 const INTERIOR := {
-	"Walled Town": Vector3(-1000.0, 5.0, 1000.0),
-	"The Ruins": Vector3(200.0, 6.0, -200.0),
-	"Ruin Edge": Vector3(-600.0, 6.0, -1000.0),
-	"The Wilds": Vector3(-1400.0, 6.0, 0.0),
+	"The Ruins": Vector3(104.0, 6.0, -388.0),
+	"Ruin Edge": Vector3(77.0, 6.0, 319.0),
+	"The Wilds": Vector3(-566.0, 6.0, 138.0),
 }
 
 var _host: Control
@@ -72,6 +71,8 @@ func run() -> void:
 		"visible %s, showing '%s'" % [_label.is_visible_in_tree(), _corner().text])
 	check("but without a banner: arriving is not crossing a border", not _banner().visible)
 
+	_every_area_that_leads_here_has_a_door(world)
+
 	var avatar: Node3D = world._active_avatar()
 	if avatar == null:
 		check("SETUP: an avatar to walk", false)
@@ -91,7 +92,36 @@ func run() -> void:
 	await get_tree().process_frame
 	check("leaving the overworld takes the name away", not _label.is_visible_in_tree(),
 		"showing '%s'" % _corner().text)
+	_a_place_on_another_map_is_forgotten()
 	_restore()
+
+
+## Without its door an area can't be entered, and whoever leaves it comes
+## out at the map's start.
+func _every_area_that_leads_here_has_a_door(world: Node) -> void:
+	var led := {}
+	for door in world.get_node(^"SpawnPoints").get_children():
+		var exit: AreaExit = AreaExit.find_on(door)
+		if exit:
+			led[exit.target_area] = true
+	for id: StringName in [&"shelter", &"goblin_quarry", &"inn", &"test_area_2", &"test_arena", &"cathedral_of_shadows", &"test_area_3"]:
+		check("the map has a door to %s" % id, led.has(id))
+
+
+## A save made on another map holds a place that means nothing on this one.
+func _a_place_on_another_map_is_forgotten() -> void:
+	var state: Dictionary = PartyManager.save_state()
+	if state.groups.is_empty():
+		check("SETUP: a group to save", false)
+		return
+	state.groups[0].overworld_position = Vector3(900.0, 5.0, 900.0)
+	var before: Dictionary = PartyManager.save_state()
+	PartyManager.load_state(state)
+	check("a place on this map is kept", PartyManager.groups[0].overworld_position == Vector3(900.0, 5.0, 900.0))
+	state.groups[0].erase("overworld_map")
+	PartyManager.load_state(state)
+	check("a place on another map is forgotten", PartyManager.groups[0].overworld_position == Vector3.ZERO)
+	PartyManager.load_state(before)
 
 
 func _wait(seconds: float) -> void:

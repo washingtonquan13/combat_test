@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/row_town_c.res" id="1_dkpfb"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/row_town_c_far.res" id="2_bo1hv"]
+
+[node name="RowTownC" type="Node3D"]
+metadata/footprint = PackedVector2Array(-15.5, -10.5, -15.5, 10.5, 15.5, 10.5, 15.5, -9.5, 5.5, -11.5)
+metadata/size = Vector2(30.9, 22.9)
+metadata/height = 22.5
+metadata/kind = "row"
+metadata/feel = "town"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_dkpfb")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_bo1hv")

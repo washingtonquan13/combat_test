@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/shotguns_a.res" id="1_bdrls"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/shotguns_a_far.res" id="2_rqgps"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_xxog8"]
+size = Vector3(71.6308, 18.478, 22.4952)
+
+[node name="ShotgunsA" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_bdrls")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_rqgps")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.776882, 6.559, 1.81571)
+shape = SubResource("BoxShape3D_xxog8")

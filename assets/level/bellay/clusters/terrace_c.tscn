@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/terrace_c.res" id="1_tlxqf"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/terrace_c_far.res" id="2_kefej"]
+
+[node name="TerraceC" type="Node3D"]
+metadata/footprint = PackedVector2Array(-25.5, 5.5, -16.5, 9.5, -5.5, 11.5, 1.5, 8.5, 5.5, 10.5, 24.5, 9.5, 23.5, -5.5, 18.5, -13.5, 7.5, -12.5, -2.5, -14.5, -12.5, -12.5, -17.5, -14.5, -22.5, -7.5)
+metadata/size = Vector2(51, 28.6)
+metadata/height = 14.1
+metadata/kind = "terrace_row"
+metadata/feel = "low"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_tlxqf")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_kefej")

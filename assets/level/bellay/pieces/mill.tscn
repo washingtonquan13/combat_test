@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/mill.res" id="1_4bs2n"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/mill_far.res" id="2_g7ftb"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wqycb"]
+size = Vector3(86.8204, 36.8, 36.0948)
+
+[node name="Mill" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_4bs2n")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_g7ftb")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.185, 14.8, 1.615)
+shape = SubResource("BoxShape3D_wqycb")

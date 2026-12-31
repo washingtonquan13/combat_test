@@ -676,6 +676,7 @@ func save_state() -> Dictionary:
 			"area_id": String(group.current_area_id()),
 			"embodied": group.embodied,
 			"overworld_position": group.overworld_position,
+			"overworld_map": _overworld_map(),
 			"members": records,
 		})
 
@@ -685,6 +686,12 @@ func save_state() -> Dictionary:
 		"members": flat,
 		"fallen": fallen.map(_save_one),
 	}
+
+
+## The map the overworld is now, which overworld_position is a place on.
+func _overworld_map() -> String:
+	var area: AreaDefinition = AreaDatabase.find(&"overworld")
+	return area.scene_path if area else ""
 
 
 func _save_one(record: PartyMemberData) -> Dictionary:
@@ -792,7 +799,10 @@ func load_state(state: Dictionary) -> void:
 		# them, and a group claiming to be embodied with no Units would be
 		# rebuilt from a snapshot it thinks it does not need.
 		group.embodied = false
-		group.overworld_position = entry.get("overworld_position", Vector3.ZERO)
+		# A place on another map means nothing on this one: they walk in at
+		# its start instead (Overworld._make_avatar).
+		if entry.get("overworld_map", "") == _overworld_map():
+			group.overworld_position = entry.get("overworld_position", Vector3.ZERO)
 		for member in entry.get("members", []):
 			group.add_record(_load_one(member))
 		groups.append(group)

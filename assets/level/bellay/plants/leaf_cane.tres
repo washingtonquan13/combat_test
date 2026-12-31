@@ -1,0 +1,25 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://world/goblin_quarry/tree_leaf.gdshader" id="1_vfvsu"]
+[ext_resource type="Texture2D" path="res://assets/level/bellay/plants/plant_cards.res" id="2_kytod"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_vfvsu")
+shader_parameter/wind_direction = Vector2(0.8, 0.6)
+shader_parameter/wind_strength = 0.5
+shader_parameter/wind_sway = 0.012
+shader_parameter/wind_bob = 0.03
+shader_parameter/wind_speed = 0.15
+shader_parameter/wind_flutter = 0.0
+shader_parameter/wind_small_height = 4.0
+shader_parameter/atlas = ExtResource("2_kytod")
+shader_parameter/tint_a = Vector3(0.84, 0.84, 0.62)
+shader_parameter/tint_b = Vector3(1.08, 0.98, 0.7)
+shader_parameter/young = Vector3(1.16, 1.08, 0.88)
+shader_parameter/old = Vector3(0.78, 0.86, 0.86)
+shader_parameter/litter = Vector3(1.32, 1.28, 1.12)
+shader_parameter/translucency = 0.4
+shader_parameter/transmit = Vector3(1.05, 1.08, 0.6)
+shader_parameter/wrap = 0.5
+shader_parameter/surface_relief = 0.0

@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/cane_b_0.res" id="1_ckt1e"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/cane_b_1.res" id="2_ofmop"]
+
+[node name="cane_b" type="Node3D"]
+
+[node name="LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_ckt1e")
+
+[node name="LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_ofmop")

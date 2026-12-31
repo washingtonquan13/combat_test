@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/lowworks_b.res" id="1_624sy"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/lowworks_b_far.res" id="2_sw0ar"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_vk3mw"]
+size = Vector3(42.9097, 19.18, 27.731)
+
+[node name="LowworksB" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_624sy")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_sw0ar")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.92049, 6.11, 1.09347)
+shape = SubResource("BoxShape3D_vk3mw")

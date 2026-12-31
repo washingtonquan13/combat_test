@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/garden_c.res" id="1_lfydg"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/garden_c_far.res" id="2_dapqy"]
+
+[node name="GardenC" type="Node3D"]
+metadata/footprint = PackedVector2Array(-14.5, -10.5, -13.5, 8.5, -11.5, 11.5, -1.5, 12.5, 12.5, 8.5, 13.5, -10.5, -7.5, -12.5)
+metadata/size = Vector2(28.7, 25.6)
+metadata/height = 12.3
+metadata/kind = "lived_in"
+metadata/feel = "garden"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_lfydg")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_dapqy")

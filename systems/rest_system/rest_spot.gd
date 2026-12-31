@@ -2,8 +2,8 @@ class_name RestSpot
 extends Area3D
 ## An inn's door on the old generated overworld (morrow_generated.tscn):
 ## stand in it, press interact, and the party goes into the inn area,
-## where a night is bought at a bed (world/inn.tscn). tile_overworld's
-## inn is an ordinary OverworldDoor. Marked by a corona in the
+## where a night is bought at a bed (world/inn.tscn). The live
+## map's inn is an ordinary OverworldDoor. Marked by a corona in the
 ## doors' shader, blue rather than amber (world/inn_rest_spot.tscn), which
 ## brightens while the avatar stands in it. Offers itself to the interact
 ## prompt the way an OverworldDoor does. Part of the rest system; see

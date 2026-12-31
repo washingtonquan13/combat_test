@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/infill_c.res" id="1_u68iu"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/infill_c_far.res" id="2_hsjyv"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_j5ttw"]
+size = Vector3(19.32, 18.48, 15.8901)
+
+[node name="InfillC" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_u68iu")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_hsjyv")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 5.76, -0.478443)
+shape = SubResource("BoxShape3D_j5ttw")

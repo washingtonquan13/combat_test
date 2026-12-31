@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/mixed_b.res" id="1_4c1o5"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/mixed_b_far.res" id="2_3se55"]
+
+[node name="MixedB" type="Node3D"]
+metadata/footprint = PackedVector2Array(18.5, -21.5, 6.5, -23.5, 0.5, -20.5, -17.5, -20.5, -19.5, -2.5, -18.5, 19.5, -8.5, 21.5, 17.5, 19.5, 18.5, 7.5, 16.5, -1.5)
+metadata/size = Vector2(39.3, 44.7)
+metadata/height = 17.8
+metadata/kind = "mixed_block"
+metadata/feel = "town"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_4c1o5")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_3se55")

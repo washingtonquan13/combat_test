@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/corner_a.res" id="1_75hcq"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/corner_a_far.res" id="2_j626t"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_rhyyi"]
+size = Vector3(50.416, 28.28, 46.1604)
+
+[node name="CornerA" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_75hcq")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_j626t")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0300007, 10.66, -1.87645)
+shape = SubResource("BoxShape3D_rhyyi")

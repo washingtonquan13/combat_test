@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/tupelo_a_0.res" id="1_htabt"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/tupelo_a_1.res" id="2_q1hdv"]
+
+[node name="tupelo_a" type="Node3D"]
+
+[node name="LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_htabt")
+
+[node name="LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_q1hdv")

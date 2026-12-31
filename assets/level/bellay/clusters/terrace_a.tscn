@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/terrace_a.res" id="1_ucqy3"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/terrace_a_far.res" id="2_mba7b"]
+
+[node name="TerraceA" type="Node3D"]
+metadata/footprint = PackedVector2Array(-22.5, -14.5, -25.5, -1.5, -25.5, 5.5, -8.5, 9.5, 25.5, 6.5, 24.5, -7.5, 20.5, -14.5, 8.5, -11.5, 1.5, -14.5, -8.5, -12.5, -18.5, -15.5)
+metadata/size = Vector2(52.7, 27)
+metadata/height = 21.1
+metadata/kind = "terrace_row"
+metadata/feel = "town"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_ucqy3")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_mba7b")

@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/live_oak_c_0.res" id="1_582jm"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/plants/mesh/live_oak_c_1.res" id="2_7rbfj"]
+
+[node name="live_oak_c" type="Node3D"]
+
+[node name="LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_582jm")
+
+[node name="LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_7rbfj")

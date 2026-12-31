@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://assets/level/bellay/pieces/city.gdshader" id="1_oxq4x"]
+[ext_resource type="Texture2DArray" path="res://assets/level/bellay/scans/city_albedo.res" id="2_5a5be"]
+[ext_resource type="Texture2DArray" path="res://assets/level/bellay/scans/city_normal.res" id="3_mroir"]
+[ext_resource type="Texture2D" path="res://assets/level/bellay/pieces/city_stain.res" id="4_olh1x"]
+
+[resource]
+resource_name = "city"
+render_priority = 0
+shader = ExtResource("1_oxq4x")
+shader_parameter/albedo_maps = ExtResource("2_5a5be")
+shader_parameter/normal_maps = ExtResource("3_mroir")
+shader_parameter/stain = ExtResource("4_olh1x")
+shader_parameter/brightness = 0.86
+shader_parameter/normal_strength = 1.2
+shader_parameter/moss_amount = 0.55
+shader_parameter/moss_tint = Color(0.52, 0.52, 0.36, 1)
+shader_parameter/stain_amount = 0.35
+shader_parameter/piece_variation = 0.16
+shader_parameter/lamp_colour = Color(1, 0.58, 0.2, 1)
+shader_parameter/lamp_strength = 1.7

@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/mended_a.res" id="1_dw1sa"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/mended_a_far.res" id="2_spbm6"]
+
+[node name="MendedA" type="Node3D"]
+metadata/footprint = PackedVector2Array(-14.5, -12.5, -16.5, -4.5, -15.5, 11.5, 18.5, 11.5, 19.5, -2.5, 15.5, -4.5, 13.5, -8.5, 3.5, -8.5, -3.5, -13.5)
+metadata/size = Vector2(35.8, 26.3)
+metadata/height = 22.1
+metadata/kind = "lived_in"
+metadata/feel = "town"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_dw1sa")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_spbm6")

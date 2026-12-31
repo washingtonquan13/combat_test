@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/block_low_a.res" id="1_pe3c7"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/block_low_a_far.res" id="2_paiks"]
+
+[node name="BlockLowA" type="Node3D"]
+metadata/footprint = PackedVector2Array(-31.5, -21.5, -31.5, 21.5, 31.5, 22.5, 31.5, -22.5, -24.5, -23.5)
+metadata/size = Vector2(63.9, 46.3)
+metadata/height = 17.1
+metadata/kind = "block"
+metadata/feel = "low"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_pe3c7")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_paiks")

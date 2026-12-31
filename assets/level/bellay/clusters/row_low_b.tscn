@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/row_low_b.res" id="1_ts0ed"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/clusters/row_low_b_far.res" id="2_w66np"]
+
+[node name="RowLowB" type="Node3D"]
+metadata/footprint = PackedVector2Array(-24.5, -10.5, -25.5, 11.5, -23.5, 12.5, 25.5, 12.5, 24.5, -9.5, 22.5, -10.5)
+metadata/size = Vector2(50.8, 25.4)
+metadata/height = 17.5
+metadata/kind = "row"
+metadata/feel = "low"
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_ts0ed")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_w66np")

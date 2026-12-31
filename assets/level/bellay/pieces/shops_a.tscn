@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/shops_a.res" id="1_qqwtf"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/pieces/shops_a_far.res" id="2_aoox4"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sheip"]
+size = Vector3(70.2604, 22.88, 23.4418)
+
+[node name="ShopsA" type="StaticBody3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+visibility_range_end = 330.0
+visibility_range_end_margin = 15.0
+mesh = ExtResource("1_qqwtf")
+
+[node name="Far" type="MeshInstance3D" parent="."]
+visibility_range_begin = 330.0
+visibility_range_begin_margin = 15.0
+mesh = ExtResource("2_aoox4")
+
+[node name="Solid" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.185001, 7.96, -1.85345)
+shape = SubResource("BoxShape3D_sheip")

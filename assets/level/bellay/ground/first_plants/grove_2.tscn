@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/ground/first_plants/grove_2_lod0.res" id="1_jok3o"]
+[ext_resource type="ArrayMesh" path="res://assets/level/bellay/ground/first_plants/grove_2_lod1.res" id="2_rx7mn"]
+
+[node name="Grove2" type="Node3D"]
+
+[node name="Grove2LOD0" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_jok3o")
+
+[node name="Grove2LOD1" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_rx7mn")
