@@ -87,7 +87,7 @@ Emberlight itself, all passes added up, map included:
 | 4 | | 5.1 | 5.7 |
 | 10 | 24.9 | 6.5 | 7.3 |
 
-**Default: one ray.** `fan_below = 2`: where cascade 2 finds no neighbours, one ray is followed instead of four. `fan_below = 4` switches back to four. (The last column was measured before the mending of the armpits, which adds 0.1 ms with four people and 0.3 with ten.) The price at 1080p: error 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
+**Default since 2026-12-31: `fan_below = 0`, one ray in every cascade.** Room, yard, leaves, people, pan and wind score the same as with 2 (within 1 to 2 points), and the quarry at 1080p costs 3 ms less. Before that: `fan_below = 2`: where cascade 2 finds no neighbours, one ray is followed instead of four. `fan_below = 4` switches back to four. (The last column was measured before the mending of the armpits, which adds 0.1 ms with four people and 0.3 with ten.) The price at 1080p: error 6.15 instead of 6.01 %, slow pan .109 instead of .106; see `out/choice_one_ray.png`.
 
 People also cost the processor about 0.12 to 0.2 ms each, depending on how busy the machine is. Whole-frame times vary more from run to run than these sums, because the drawing itself does. Video memory: about 365 MB more than without.
 

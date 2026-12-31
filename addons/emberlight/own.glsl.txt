@@ -1,6 +1,6 @@
 // Probes without good coarser neighbours on their own surface (narrow or slanted faces, people) follow their rays to the end themselves.
-// cascade.glsl.txt lists those rays; here they are traced packed together. The near cascades have few directions: there each ray fans out into the
-// four finer ones the coarser probes would have used (fan 4). Cascade 2 has 256 directions, and one ray each is enough (fan 1).
+// cascade.glsl.txt lists those rays; here they are traced packed together. One ray a direction (fan 1). With fan 4
+// (fan_below) each fans out into the four finer ones the coarser probes would have used: dearer, and no nearer to the reference.
 layout(local_size_x = 64) in;
 layout(set = 0, binding = 0, rgba16f) uniform image2D dst;
 layout(set = 0, binding = 2, std430) readonly buffer L { uint l_args[3]; uint l_count; uvec2 l_ray[]; };

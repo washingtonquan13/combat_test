@@ -51,7 +51,7 @@ Getting ready is spread over many frames, in the light the area had: at most `BU
 ## Cost
 RX 5700 XT, 1280 x 720, 12-26, on the card: quarry 5.5 ms more than with SDFGI (about 17 to 22), overworld 4.2 ms (2.5 to 6.7). Video memory: about 320 MB more; in the quarry none, since SDFGI's goes.
 
-At 1920 x 1080 in the quarry, standing, 12-31: about 14.7 ms for all passes: rays that go on alone (`own`) 6.4, rays through the map (`far`) 2.9, the store 2.5, the map 1.2. Leaves are about 4 of it (5.5 before `leaf_sun`).
+At 1920 x 1080 in the quarry, standing, 12-31: about 11.6 ms for all passes: rays that go on alone (`own`) 3.5 (6.3 before they stopped fanning out into four, `fan_below`), rays through the map (`far`) 2.9, the store 2.5, the map 1.2. Leaves are about 4 of it (5.5 before `leaf_sun`).
 
 ## Known issues
 | # | Issue | Evidence | Status |

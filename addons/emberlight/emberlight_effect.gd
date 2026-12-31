@@ -35,7 +35,7 @@ class Core extends RefCounted:
 	var feedback := true              # later bounces for what the camera does not see; false: one bounce there
 	var leaves := false               # the map has leaves (add_leaves): they thin out the light that passes through them
 	var gi_cache: Object              # test: BrixelizerGI whose radiance cache gives the later bounces instead of the store
-	var fan_below := 2                # from this cascade on, probes without neighbours follow one ray a direction instead of four
+	var fan_below := 0                # from this cascade on, probes without neighbours follow one ray a direction instead of four
 	var reflections: RefCounted       # null: no reflections. EmberlightReflections.new(core) switches them on (needs the map for what is off the picture)
 	var test := {}         # only for the test room: exact shapes instead of the unknown share
 	# State
