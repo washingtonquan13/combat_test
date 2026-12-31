@@ -44,6 +44,12 @@ var _full_turn: float = 0.0
 var _full_stretch: float = 0.0
 
 
+## Godot starts _process on ready, after attach() put this to rest on a body
+## that was not in the tree yet.
+func _ready() -> void:
+	_rest()
+
+
 static func attach(skeleton: Skeleton3D, unit: Unit, playback: BodyAnimationTree) -> AirLunge:
 	var there := skeleton.get_node_or_null(NodePath(NODE_NAME)) as AirLunge
 	if there == null:
