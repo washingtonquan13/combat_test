@@ -11,10 +11,12 @@ extends Node
 ## camera's World3D, whose camera copies the player's camera just before
 ## every frame is drawn (RenderingServer.frame_pre_draw) and leaves
 ## Unit.RENDER_LAYER, which every body and held item wears, out of its
-## cull_mask. A full-screen quad on CAPTURE_LAYER turns that viewport's
+## cull_mask. It draws only what could be in the way: cropped round the units
+## on screen that wear an overlay and no deeper than the farthest of them
+## (_fit), since nothing beside or behind them can hide them. A full-screen quad on CAPTURE_LAYER turns that viewport's
 ## depth into linear metres (level_depth_capture.gdshader). The viewport is
-## drawn unshaded, at depth_scale of the screen, and only while some unit
-## wears an overlay; the rest of the time it costs nothing.
+## drawn unshaded, at depth_scale of the screen's size whatever the crop, and
+## only while such a unit is on screen; the rest of the time it costs nothing.
 ##
 ## Owned by CRPGCamera, which creates one as its child and pushes its own
 ## X-Ray export group into it (see CRPGCamera._setup_xray). It lives with
@@ -58,6 +60,10 @@ const SEE_THROUGH_LAYER: int = 19
 ## the same frame rather than at the next refresh.
 const UNDER_GROUND: StringName = &"under_ground"
 const GROUP: StringName = &"xray_silhouettes"
+## Room round a unit's meshes at rest, for a swing or a lunge (m).
+const REACH: float = 1.0
+## Edge left round the crop, as a share of the screen.
+const CROP_EDGE: float = 0.01
 
 var enabled: bool = true
 var show_enemies: bool = true
@@ -74,6 +80,8 @@ var _enemy_material: ShaderMaterial
 ## Keyed by id, not by node, so a freed mesh can still be looked up and
 ## dropped (is_instance_valid on the stored value).
 var _painted: Dictionary = {}
+## [body, centre in the body's space, radius] of every unit wearing one.
+var _spheres: Array = []
 var _since_refresh: float = INF
 var _depth_viewport: SubViewport
 var _depth_camera: Camera3D
@@ -154,14 +162,18 @@ func _enter_tree() -> void:
 ## Runs after every node has moved this frame and before anything is
 ## drawn, so the depth render and the screen it is read on share one view.
 func _sync_depth_camera() -> void:
-	var active: bool = not _painted.is_empty() and is_instance_valid(_camera) 		and _camera.is_inside_tree() and _camera.current
-	_depth_viewport.render_target_update_mode = 		SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
+	var active: bool = not _painted.is_empty() and is_instance_valid(_camera) \
+		and _camera.is_inside_tree() and _camera.current
+	var screen: Vector2 = _camera.get_viewport().get_visible_rect().size if active else Vector2.ONE
+	var fit: Array = _fit(screen.aspect()) if active else []
+	active = not fit.is_empty()
+	_depth_viewport.render_target_update_mode = \
+		SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
 	# A camera in another viewport of this world sees CAPTURE_LAYER too;
 	# shown only while the capture runs, it is only there while ours is.
 	_capture_quad.visible = active
 	if not active:
 		return
-	var screen: Vector2 = _camera.get_viewport().get_visible_rect().size
 	var wanted := Vector2i(maxi(1, roundi(screen.x * depth_scale)), maxi(1, roundi(screen.y * depth_scale)))
 	if _depth_viewport.size != wanted:
 		_depth_viewport.size = wanted
@@ -174,8 +186,70 @@ func _sync_depth_camera() -> void:
 	_depth_camera.h_offset = _camera.h_offset
 	_depth_camera.v_offset = _camera.v_offset
 	_depth_camera.near = _camera.near
-	_depth_camera.far = _camera.far
+	_depth_camera.far = fit[1]
+	var rect: Rect2 = fit[0]
+	if _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		# The same view through a smaller window: an off-centre frustum.
+		var half: Vector2 = _half_view(screen.aspect()) * _camera.near
+		_depth_camera.projection = Camera3D.PROJECTION_FRUSTUM
+		_depth_camera.size = rect.size.x * 2.0 * (half.x if _camera.keep_aspect == Camera3D.KEEP_WIDTH else half.y)
+		var middle: Vector2 = rect.get_center() * 2.0 - Vector2.ONE
+		_depth_camera.frustum_offset = Vector2(middle.x * half.x, -middle.y * half.y)
+	# A crop is a zoom, which would pick finer meshes than the screen shows.
+	_depth_viewport.mesh_lod_threshold = _camera.get_viewport().mesh_lod_threshold / rect.size.x
+	var shown := Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)
+	_party_material.set_shader_parameter("level_rect", shown)
+	_enemy_material.set_shader_parameter("level_rect", shown)
 	_tell_mouths()
+
+
+## Half the width and height of the camera's view, one metre in front of it.
+func _half_view(aspect: float) -> Vector2:
+	var side: float = tan(deg_to_rad(_camera.fov) * 0.5)
+	return Vector2(side, side / aspect) if _camera.keep_aspect == Camera3D.KEEP_WIDTH else Vector2(side * aspect, side)
+
+
+## What the depth render has to cover: [the part of the screen the units
+## wearing an overlay are on, in the screen's own shape; how deep the
+## farthest of them is]. Empty when none is on screen.
+func _fit(aspect: float) -> Array:
+	var perspective: bool = _camera.projection == Camera3D.PROJECTION_PERSPECTIVE
+	var half: Vector2 = _half_view(aspect)
+	var into_view: Transform3D = _camera.get_camera_transform().affine_inverse()
+	var low := Vector2.ONE
+	var high := Vector2.ZERO
+	var deepest: float = 0.0
+	for sphere: Array in _spheres:
+		if not is_instance_valid(sphere[0]):
+			continue
+		var at: Vector3 = into_view * ((sphere[0] as Node3D).global_transform * (sphere[1] as Vector3))
+		var radius: float = sphere[2]
+		var front: float = -at.z - radius
+		var back: float = -at.z + radius
+		if back <= _camera.near:
+			continue
+		var from := Vector2.ZERO
+		var to := Vector2.ONE
+		# Any other lens, or a unit up against this one: the whole screen.
+		if perspective and front > _camera.near:
+			var left: float = at.x - radius
+			var right: float = at.x + radius
+			var top: float = at.y + radius
+			var bottom: float = at.y - radius
+			from = Vector2(minf(left / front, left / back) / half.x, -maxf(top / front, top / back) / half.y) * 0.5 + Vector2(0.5, 0.5)
+			to = Vector2(maxf(right / front, right / back) / half.x, -minf(bottom / front, bottom / back) / half.y) * 0.5 + Vector2(0.5, 0.5)
+			if from.x >= 1.0 or from.y >= 1.0 or to.x <= 0.0 or to.y <= 0.0:
+				continue
+		low = low.min(from)
+		high = high.max(to)
+		deepest = maxf(deepest, back)
+	if deepest == 0.0:
+		return []
+	low = (low - Vector2.ONE * CROP_EDGE).clamp(Vector2.ZERO, Vector2.ONE)
+	high = (high + Vector2.ONE * CROP_EDGE).clamp(Vector2.ZERO, Vector2.ONE)
+	var side: float = maxf(high.x - low.x, high.y - low.y)
+	var corner: Vector2 = ((low + high - Vector2.ONE * side) * 0.5).clamp(Vector2.ZERO, Vector2.ONE * (1.0 - side))
+	return [Rect2(corner, Vector2.ONE * side), minf(deepest, _camera.far)]
 
 
 ## The level is still drawn whole where a pit is open, so the capture is told
@@ -244,6 +318,7 @@ static func refresh_all(tree: SceneTree) -> void:
 
 func _refresh() -> void:
 	var wanted: Dictionary = {}
+	_spheres.clear()
 	# Only while this camera is the one being looked through: a cinematic
 	# camera has its own ideas about what should glow.
 	if enabled and is_instance_valid(_camera) and _camera.is_inside_tree() and _camera.current:
@@ -288,12 +363,16 @@ func _collect(wanted: Dictionary) -> void:
 		var body := unit.get_node_or_null("CharacterModel") as Node3D
 		if body == null or not body.is_visible_in_tree():
 			continue
+		var box := AABB(unit.global_position, Vector3.UP * unit.height)
 		for node in body.find_children("*", "MeshInstance3D", true, false):
 			var mesh := node as MeshInstance3D
 			# The foot ring is an indicator, not body.
 			if mesh == unit.highlight_mesh:
 				continue
 			wanted[mesh.get_instance_id()] = [mesh, material]
+			if mesh.is_visible_in_tree():
+				box = box.merge(mesh.global_transform * mesh.get_aabb())
+		_spheres.append([body, body.to_local(box.get_center()), box.size.length() * 0.5 + REACH])
 
 
 func _material_for(unit: Unit, party_encounters: Array) -> ShaderMaterial:

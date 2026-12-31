@@ -42,10 +42,12 @@ uniform float occlusion_bias : hint_range(0.0, 2.0) = 0.1;
 
 // Linear metres to the nearest level surface, in R. Set by XRaySilhouettes.
 uniform sampler2D level_depth : filter_nearest, repeat_disable;
+// The part of the screen level_depth covers: corner, size (0 to 1).
+uniform vec4 level_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform sampler2D screen_texture : hint_screen_texture, filter_nearest, repeat_disable;
 
 void fragment() {
-	float scene_distance = textureLod(level_depth, SCREEN_UV, 0.0).r;
+	float scene_distance = textureLod(level_depth, (SCREEN_UV - level_rect.xy) / level_rect.zw, 0.0).r;
 	float own_distance = -VERTEX.z;
 	if (own_distance <= scene_distance + occlusion_bias) {
 		discard;
