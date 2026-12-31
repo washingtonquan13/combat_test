@@ -31,7 +31,7 @@ func run() -> void:
 		camera.position = Vector3(0, 1.6, 2)
 		add_child(camera)
 		camera.make_current()
-		var springs: SpringBoneSimulator3D = body.find_children("*", "SpringBoneSimulator3D", true, false)[0]
+		var springs: HairSprings = body.find_children("*", "HairSprings", true, false)[0]
 		var before := await _tips(springs)
 		zone.speed = 10.0
 		zone.gusts = 0.0
@@ -49,12 +49,12 @@ func run() -> void:
 
 ## Where the hair's tips are on average, once it has settled. The swung pose
 ## is only on the skeleton while its modifiers run.
-func _tips(springs: SpringBoneSimulator3D) -> Vector3:
+func _tips(springs: HairSprings) -> Vector3:
 	for i in 150:
 		await get_tree().physics_frame
 	await springs.modification_processed
 	var skeleton := springs.get_skeleton()
 	var all := Vector3.ZERO
-	for i in springs.setting_count:
-		all += skeleton.global_basis * skeleton.get_bone_global_pose(springs.get_end_bone(i)).origin
-	return all / springs.setting_count
+	for i in springs.get_lock_count():
+		all += skeleton.global_basis * skeleton.get_bone_global_pose(springs.get_lock(i)[-1]).origin
+	return all / springs.get_lock_count()

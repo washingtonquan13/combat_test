@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "hair_springs_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+
+windows.debug.x86_64 = "res://addons/hair_springs/bin/hair_springs.dll"
+windows.release.x86_64 = "res://addons/hair_springs/bin/hair_springs.dll"

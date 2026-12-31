@@ -58,7 +58,7 @@ EACH uniform vec3 right_arm_at = vec3(0.0);
 uniform vec3 skull = vec3(0.0, 0.0437, -0.0450); // an egg laid through her cheeks and forehead: blown hair is kept out of it
 uniform vec3 skull_size = vec3(0.0826, 0.1700, 0.1315);
 
-// Air goes round a head, not through it: as round_head in hair_strands_wind.gd. home: where the lock grows, at: where it is now.
+// Air goes round a head, not through it: as round_head in addons/hair_springs/src/hair_springs.cpp. home: where the lock grows, at: where it is now.
 vec3 round_head(vec3 push, vec3 home, vec3 at) {
 	float hard = length(push.xz);
 	if (hard < 0.001) {

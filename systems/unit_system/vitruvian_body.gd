@@ -14,6 +14,7 @@ extends SkeletonModifier3D
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const SoftBody := preload("res://systems/unit_system/soft_body.gd")
+const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const Beard := preload("res://systems/unit_system/beard.gd")
 const Hair := preload("res://systems/unit_system/hair.gd")
@@ -39,7 +40,7 @@ const STEP := 0.002
 @export var person: Person
 @export var eye_left: MeshInstance3D
 @export var eye_right: MeshInstance3D
-## The hair's own springs, if the hair moves.
+## How the hair's own springs were baked, if the hair moves; HairSprings swings it.
 @export var hair_swing: SpringBoneSimulator3D
 ## How well the wind moves the hair: 1 for loose hair, less for heavy twists.
 @export var hair_catches := 1.0
@@ -74,37 +75,22 @@ func _ready() -> void:
 	if person.eye_glow and ResourceLoader.exists(ROUND_EYE): # the HumanShaders eye gives off no light
 		_light_eyes()
 	if hair_swing:
+		var groomed: bool = hair_swing.get_meta(&"groomed", false)
+		var springs := HairBody.take_over(hair_swing, get_skeleton())
+		springs.set_groomed(groomed)
 		# The springs add their gravity once a tick, so it is metres a second for one tick.
-		for i in hair_swing.setting_count:
-			hair_swing.set_gravity(i, 0.0 if hair_swing.get_meta(&"groomed", false) else 9.8 / Engine.physics_ticks_per_second)
-			# Measured against the body, so hair swings with steps and nods. Measured against the world, the springs' drag,
-			# far stronger than air, blows it straight back at a walk. "From a bone" with no bone named is the skeleton itself,
-			# and unlike naming the node it asks for no place in the world, which a body still being copied does not have.
-			hair_swing.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+		springs.hang(0.0 if groomed else 9.8 / Engine.physics_ticks_per_second)
 		# By path at run time: the baker loads this script without the game's autoloads, which the wind reads.
 		var wind: Node = load(HAIR_WIND).new()
-		wind.springs = hair_swing
+		wind.springs = springs
 		wind.body = get_skeleton()
 		wind.catches = hair_catches
-		wind.groomed = hair_swing.get_meta(&"groomed", false)
 		add_child(wind)
 		_hair_wind = wind
 	for slot: String in slots:
 		worn |= int(slots[slot])
 	get_skeleton().child_entered_tree.connect(_stay_last)
 	_stay_last(null)
-
-
-## A unit held out of the world (the quarry's raiders) is still posed once more after it leaves, and the springs then ask
-## for a place in a world they are not in, once per joint and collider.
-func _enter_tree() -> void:
-	if hair_swing:
-		hair_swing.active = true
-
-
-func _exit_tree() -> void:
-	if hair_swing:
-		hair_swing.active = false
 
 
 ## Puts the garment in a slot on, or takes it off.

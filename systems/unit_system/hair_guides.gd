@@ -7,21 +7,18 @@ const SEEN := 18.0
 const SHADER := "res://tools/body_lab/hair/hair_guides.gdshader"
 
 var material := ShaderMaterial.new()
+var _springs: HairSprings
 var _hair: Skeleton3D
-var _back: Array[Transform3D] = []
-var _rows := PackedFloat32Array()
+var _steps := -1
 var _image: Image
 var _picture: ImageTexture
 
 
-## The skeleton the springs swing; the guides' three pictures, rest, which, weight; every material that draws the hair.
-func setup(hair: Skeleton3D, pictures: Dictionary, drawn: Array[ShaderMaterial]) -> void:
-	_hair = hair
-	for bone in hair.get_bone_count():
-		_back.append(hair.get_bone_global_rest(bone).affine_inverse())
-	_rows.resize(_back.size() * 12)
-	_write()
-	_image = Image.create_from_data(3, _back.size(), false, Image.FORMAT_RGBAF, _rows.to_byte_array())
+## The springs that swing the hair's bones; the guides' three pictures, rest, which, weight; every material that draws the hair.
+func setup(springs: HairSprings, pictures: Dictionary, drawn: Array[ShaderMaterial]) -> void:
+	_springs = springs
+	_hair = springs.get_parent()
+	_image = Image.create_from_data(3, _hair.get_bone_count(), false, Image.FORMAT_RGBAF, springs.rows())
 	_picture = ImageTexture.create_from_image(_image)
 	material.shader = load(SHADER)
 	material.set_shader_parameter("bones", _picture)
@@ -39,11 +36,10 @@ func setup(hair: Skeleton3D, pictures: Dictionary, drawn: Array[ShaderMaterial])
 	for one in drawn:
 		one.set_shader_parameter("guides", get_texture())
 		one.set_shader_parameter("guides_on", 1.0)
-	hair.skeleton_updated.connect(_tell)
 
 
-func _tell() -> void:
-	if not (_hair.is_inside_tree() and _hair.is_visible_in_tree()):
+func _process(_delta: float) -> void:
+	if not _springs or _springs.get_steps() == _steps or not _hair.is_visible_in_tree():
 		return
 	var camera := _hair.get_viewport().get_camera_3d()
 	var near := not camera or camera.global_position.distance_squared_to(_hair.global_position) < SEEN * SEEN
@@ -54,18 +50,6 @@ func _tell() -> void:
 		if render_target_update_mode == SubViewport.UPDATE_ALWAYS:
 			render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
-	_write()
-	_image.set_data(3, _back.size(), false, Image.FORMAT_RGBAF, _rows.to_byte_array())
+	_steps = _springs.get_steps()
+	_image.set_data(3, _image.get_height(), false, Image.FORMAT_RGBAF, _springs.rows())
 	_picture.update(_image)
-
-
-func _write() -> void:
-	var k := 0
-	for bone in _back.size():
-		var goes := _hair.get_bone_global_pose(bone) * _back[bone]
-		for row in 3:
-			_rows[k] = goes.basis.x[row]
-			_rows[k + 1] = goes.basis.y[row]
-			_rows[k + 2] = goes.basis.z[row]
-			_rows[k + 3] = goes.origin[row]
-			k += 4

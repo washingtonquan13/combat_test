@@ -17,10 +17,9 @@ const LOOSE := {pressed = 0.85, most_a_metre = 13.0, lock_swing = 0.28, lock_bod
 const CORDS := {pressed = 0.0, most_a_metre = 0.0, lock_swing = 0.3, lock_open = 0.45, lock_body = 0.0, crown_lift = 0.0,
 		round_it = 0.0, body_soft = 0.002, body_layers = 0.0}
 
-var springs: SpringBoneSimulator3D
+var springs: HairSprings
 var _guides: SubViewport
 var _wind: Node
-var _mounts: Array[Node] = []
 var _drawn: Array[ShaderMaterial] = []
 var _cut: Resource
 var _head: Resource
@@ -85,21 +84,17 @@ func _move(cut: Resource, fit: Resource, head: Resource, body: Skeleton3D, drawn
 		bones.set_bone_rest(i, Transform3D(Basis.IDENTITY, fit.joints[i] - (fit.joints[parent] if parent >= 0 else Vector3.ZERO)))
 	bones.reset_bone_poses()
 	add_child(bones)
-	var had := body.get_children()
-	springs = HairBody.springs(bones, cut.swing, {room = fit.room})
-	HairBody.capsules(springs, {capsules = head.capsules, stands = head.stands}, body)
-	for child in body.get_children():
-		if child not in had:
-			_mounts.append(child)
+	var plan := HairBody.springs(bones, cut.swing, {room = fit.room})
+	HairBody.capsules(plan, {capsules = head.capsules, stands = head.stands}, body)
+	springs = HairBody.take_over(plan, body)
+	plan.free()
 	springs.set_meta(&"momentum", cut.swing.get("momentum", 0.0))
-	for i in springs.setting_count:
-		springs.set_gravity(i, 9.8 / Engine.physics_ticks_per_second)
-		springs.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_BONE)
+	springs.hang(9.8 / Engine.physics_ticks_per_second)
 	var ways: Dictionary = CORDS if cut.cords else LOOSE
 	_guides = Guides.new()
 	_guides.name = "Guides"
 	add_child(_guides)
-	_guides.setup(bones, {rest = fit.guides_rest, which = cut.guides_which, weight = cut.guides_weight}, drawn)
+	_guides.setup(springs, {rest = fit.guides_rest, which = cut.guides_which, weight = cut.guides_weight}, drawn)
 	var settings := ways.duplicate()
 	settings.merge({body_shape = head.body_shape, body_goes = head.body_goes, body_low = head.body_low, body_high = head.body_high,
 			body_range = head.body_range, body_on = 1.0, skull = head.skull, skull_size = head.skull_size})
@@ -116,22 +111,6 @@ func _move(cut: Resource, fit: Resource, head: Resource, body: Skeleton3D, drawn
 	add_child(_wind)
 
 
-## A unit held out of the world is still posed once more after it leaves, and the springs would then ask for a place in it.
-func _enter_tree() -> void:
-	if springs:
-		springs.active = true
-
-
-func _exit_tree() -> void:
-	if springs:
-		springs.active = false
-
-
-## Takes everything off the body again. The mounts go first: they still place the capsules, which must be in the world for it.
 func shave() -> void:
-	springs.active = false
-	for mount in _mounts:
-		mount.get_parent().remove_child(mount)
-		mount.queue_free()
 	get_parent().remove_child(self)
 	queue_free()

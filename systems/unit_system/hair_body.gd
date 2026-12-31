@@ -79,6 +79,64 @@ static func capsules(on: SpringBoneSimulator3D, shapes: Dictionary, body: Skelet
 		carry.remote_path = carry.get_path_to(shape)
 
 
+## Hands the locks and capsules of `from` to a HairSprings (addons/hair_springs), which swings them the same way for a small part of the
+## cost, and puts `from` to rest. It stays as the record of how the hair was baked: a copy of the body is made from it again.
+static func take_over(from: SpringBoneSimulator3D, body: Skeleton3D) -> HairSprings:
+	from.active = false
+	var springs := HairSprings.new()
+	springs.name = "Springs"
+	var hair := from.get_parent() as Skeleton3D
+	hair.add_child(springs)
+	for named in from.get_meta_list():
+		springs.set_meta(named, from.get_meta(named))
+	for i in from.setting_count:
+		var bones := PackedInt32Array()
+		var bone := from.get_end_bone(i) # it has no joints of its own before it is in the world
+		while bone != from.get_root_bone(i):
+			bones.append(bone)
+			bone = hair.get_bone_parent(bone)
+		bones.append(bone)
+		bones.reverse()
+		springs.add_lock(bones, _along(from.get_radius(i), from.get_radius_damping_curve(i), bones.size()),
+				_along(from.get_stiffness(i), from.get_stiffness_damping_curve(i), bones.size()),
+				_along(from.get_drag(i), from.get_drag_damping_curve(i), bones.size()), from.get_stiffness(i))
+	var carried := _carried(from, body)
+	for shape in from.get_children():
+		if shape is SpringBoneCollisionSphere3D or shape is SpringBoneCollisionCapsule3D:
+			var on: Array = carried.get(shape.name, ["", shape.transform])
+			springs.add_capsule(body.find_bone(on[0]) if on[0] else -1, on[1], shape.radius,
+					shape.height if shape is SpringBoneCollisionCapsule3D else 0.0)
+	springs.set_body(body)
+	return springs
+
+
+static func _along(value: float, curve: Curve, joints: int) -> PackedFloat32Array:
+	var all := PackedFloat32Array()
+	for joint in joints:
+		all.append(value * curve.sample_baked(float(joint) / (joints - 1)) if curve else value)
+	return all
+
+
+## Which bone of the body carries a shape, and where on it, by the shape's name. The nodes that carried them go.
+static func _carried(from: SpringBoneSimulator3D, body: Skeleton3D) -> Dictionary:
+	if from.has_meta(&"carried"):
+		return from.get_meta(&"carried")
+	var all := {}
+	for mount in body.get_children():
+		if not mount is BoneAttachment3D:
+			continue
+		var carries := false
+		for carry in mount.get_children():
+			var shape := carry.get_node_or_null(carry.remote_path) if carry is RemoteTransform3D else null
+			if shape and shape.get_parent() == from:
+				all[shape.name] = [mount.bone_name, carry.transform]
+				carries = true
+		if carries:
+			mount.queue_free()
+	from.set_meta(&"carried", all)
+	return all
+
+
 ## From the hair's space to a bone's, as the person stood when the shapes were made.
 static func to_bone(n: Array) -> Transform3D:
 	return Transform3D(Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5]), Vector3(n[6], n[7], n[8]), Vector3(n[9], n[10], n[11]))
