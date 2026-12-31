@@ -129,7 +129,8 @@ float leaf_march(vec3 o, vec3 d, float t0, float t1, out float at, out vec3 colo
 #endif
 	return left;
 }
-float leaf_through(vec3 o, vec3 d, float t1) { float at; vec3 c; return leaf_march(o, d, 0.0, t1, at, c); }
+float leaf_through(vec3 o, vec3 d, float t1) {
+	float at; vec3 c; return leaf_march(o, d, 0.0, t1, at, c); }
 
 int map_moving(vec3 p) { // the moving thing at this place, or -1
 	for (int i = 0; i < S.count.z; i++) { vec4 q = vec4(p, 1.0); vec3 l = abs(vec3(dot(S.moving[i].r0, q), dot(S.moving[i].r1, q), dot(S.moving[i].r2, q))); if (all(lessThan(l, S.moving[i].extent.xyz + 0.05))) return i; }
@@ -253,11 +254,25 @@ vec3 map_shade(vec3 p, vec3 n) {
  vec3 s = store_light(p, n); return map_albedo(p) * (map_direct(p, n) + s); } // the store first: map_direct sends rays of its own
 // What a ray sees behind leaves, with the leaves in front of it. "from" to "to" is the piece of the ray they are counted on.
 float leaf_facing(float c) { c = clamp(c, -1.0, 1.0); float a = acos(c); return 0.2122066 * (sin(a) + (3.14159265 - a) * c); } // leaves facing every way, seen and lit from two sides c apart (as a Lambert sphere)
+#ifdef LEAVES
+// How much of the sun gets to the leaves here, past walls and through other leaves. Every ray through the same cell of the map asks the same, so it
+// is worked out once, for the cell's middle, and kept for some frames in the table of store_seen. Far off the cells are wider, as in the map.
+float leaf_sun(vec3 p) {
+	int k = 0; while (k + 1 < S.count.x && (any(lessThan(p, I.color_min[k].xyz)) || any(greaterThan(p, I.color_min[k].xyz + 64.0 * I.grid[k].w)))) k++;
+	float size = I.grid[k].w; ivec3 cell = ivec3(floor(p / size));
+	uint h = m_mix(uint(cell.x) * 0x9e3779b1u + m_mix(uint(cell.y) * 0x85ebca77u + m_mix(uint(cell.z) * 0xc2b2ae3du + 0x1eafu + uint(k))));
+	uint slot = h & 0xfffffu, key = m_mix(h ^ 0x5bd1e995u) & 0xffff0000u, old = m_seen[slot], now = uint(S.count.w) & 255u;
+	if ((old & 0xffff0000u) == key && ((now - ((old >> 8) & 255u)) & 255u) < KEPT + ((h >> 20) & (KEPT - 1u))) return float(old & 255u) / 255.0;
+	vec3 mid = (vec3(cell) + 0.5) * size; float got = map_free(mid, S.sun_dir.xyz, 1e4) ? leaf_through(mid, S.sun_dir.xyz, 1e4) : 0.0;
+	m_seen[slot] = key | (now << 8) | uint(got * 255.0 + 0.5); return got;
+}
+#endif
 vec4 leaf_over(vec4 behind, vec3 o, vec3 d, float from, float to) {
 #ifdef LEAVES
 	float at; vec3 colour; float left = leaf_march(o, d, from, to, at, colour); if (left > 0.995) return behind;
-	vec3 p = o + d * at; g_ray = d; vec3 c = store_leaf(p, -d);
-	if (S.sun_color.x > 0.0) { float f = leaf_facing(dot(-d, S.sun_dir.xyz)); if (f > 0.01 && map_free(p, S.sun_dir.xyz, 1e4)) c += S.sun_color.rgb * (f * leaf_through(p, S.sun_dir.xyz, 1e4)); }
+	vec3 p = o + d * at; g_ray = d;
+	vec3 c = store_leaf(p, -d);
+	if (S.sun_color.x > 0.0) { float f = leaf_facing(dot(-d, S.sun_dir.xyz)); if (f > 0.01) c += S.sun_color.rgb * (f * leaf_sun(p)); }
 	for (int i = 0; i < S.count.y; i++) {
 		vec3 l = S.lamp[i].pos_range.xyz - p; float len = length(l); l /= max(len, 1e-4); float x = len / S.lamp[i].pos_range.w; if (x >= 1.0) continue;
 		x *= x; x *= x; x = 1.0 - x; float a = leaf_facing(dot(-d, l)) * x * x * pow(max(len, 0.1), -S.lamp[i].color_decay.w);
