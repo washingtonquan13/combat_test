@@ -1,4 +1,4 @@
-"""Where the quarry's loose stones, slabs, rubble and twigs lie.
+"""Where the quarry's loose stones, slabs, rubble and bark lie.
 
     python tools/quarry/scatter_native.py <work dir> [seed=n]
 
@@ -21,7 +21,7 @@ CLIFF, PALE, DARK, CUT, EARTH, CLAY, GRAVEL, STONES, SCREE, SOIL, DRY, TURF, MOS
 
 # Local bottom and top of each mesh (native_ground.gd LITTER has the files).
 MESHES = {"chip": (0.0, 0.03), "stone": (0.0, 0.14), "slab_a": (-0.01, 0.51), "slab_b": (-0.03, 0.57), "slab_c": (-0.03, 0.74),
-          "lump_a": (-0.57, 0.64), "lump_b": (-0.41, 0.69), "twig": (-0.06, 0.08), "bark": (-0.02, 0.05),
+          "lump_a": (-0.57, 0.64), "lump_b": (-0.41, 0.69), "bark": (-0.02, 0.05),
           "apron": (-0.03, 0.34), "shoulder": (-0.03, 0.16), "spill": (-0.03, 0.22)}
 MACRO = np.array([0.93, 0.905, 0.86])  # what the ground's macro variation darkens it by, on average
 
@@ -136,9 +136,8 @@ def main():
     # Broken slabs breaking up the steep middle slopes, set into them.
     put(["slab_c", "lump_a", "slab_b"], 0.16 * ss(0.5, 0.7, n3) * (w[CLIFF] + w[PALE] + w[CUT] > 0.5), (0.3, 0.9), squash=(0.5, 0.9), sink=(0.45, 0.7), tip=0.2,
         ground=(slope > 0.85) & (slope < 1.5))
-    # Twigs and bark on soft ground, in drifts.
+    # Bark on soft ground, in drifts.
     soft = w[SOIL] + 0.6 * w[TURF] + w[MOSS]
-    put(["twig"], 0.12 * soft * rare * trodden, (0.35, 0.9), sink=(0.2, 0.4), cap=WALK_OVER)
     put(["bark"], 0.25 * soft * rare * trodden, (0.35, 1.0), sink=(0.2, 0.4))
     # Banks whose edges melt into the ground: scree against the cliffs' feet, gravel
     # pushed up along the paths, stones spilled where two grounds meet.
