@@ -124,6 +124,7 @@ const PlantWind := preload("res://tools/quarry/scanned_plant_wind.gd")
 const Pebbles := preload("res://tools/quarry/make_pebbles.gd")
 const LowNettle := preload("res://tools/quarry/low_nettle.gd")
 const LowClump := preload("res://tools/quarry/low_clump.gd")
+const LowVine := preload("res://tools/quarry/low_vine.gd")
 const SCANNED_ROCKS := ["rock_moss_set_01", "rock_moss_set_02", "rock_face_01", "rock_face_02", "rock_07", "rock_09", "coast_rocks_01", "coast_rocks_02"]
 # Scans whose gloss map says polished stone; see _dry_stone.
 const POLISHED_ROCKS := ["rock_07", "rock_09"]
@@ -2930,7 +2931,7 @@ func _vines(root: Node3D) -> void:
 		if surf.idx.is_empty():
 			continue
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surf.arrays())
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, LowVine.low(surf.arrays()))
 		m.surface_set_material(0, mat)
 		var mi := MeshInstance3D.new()
 		mi.name = "Vines_%d_%d" % [key.x, key.y]
