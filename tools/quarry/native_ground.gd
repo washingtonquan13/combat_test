@@ -63,7 +63,6 @@ const LITTER := [
 	{"name": "slab_c", "low": true, "far": 120.0, "dim": 0.8},
 	{"name": "lump_a", "low": true, "far": 120.0, "dim": 0.8},
 	{"name": "lump_b", "low": true, "far": 120.0, "dim": 0.8},
-	{"name": "twig", "mesh": "dry_branches_medium_01_1", "far": 45.0},
 	{"name": "bark", "low": true, "far": 30.0, "shadow": false},
 	# Banks: low mounds of a ground texture whose edges melt into the ground.
 	{"name": "apron", "bank": "scree", "tone": Color(1.45, 1.36, 1.2), "high": 0.34, "seed": 11, "far": 90.0, "shadow": false},
@@ -228,7 +227,7 @@ func _write_assets() -> bool:
 		if l.has("bank"):
 			mi.mesh = _bank_mesh(l)
 		else:
-			mi.mesh = load("res://world/goblin_quarry/meshes/%s.res" % l.mesh if l.has("mesh") else LITTER_DIR + l.get("shape", l.name) + ".res")
+			mi.mesh = load(LITTER_DIR + l.get("shape", l.name) + ".res")
 		var scene := PackedScene.new()
 		scene.pack(mi)
 		mi.free()
