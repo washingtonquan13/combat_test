@@ -121,6 +121,7 @@ var _hB := 0.0
 ## Poly Haven scans that come cracked and backless; MeshClose seals them.
 const MeshCloser := preload("res://tools/quarry/mesh_close.gd")
 const PlantWind := preload("res://tools/quarry/scanned_plant_wind.gd")
+const LowNettle := preload("res://tools/quarry/low_nettle.gd")
 const SCANNED_ROCKS := ["rock_moss_set_01", "rock_moss_set_02", "rock_face_01", "rock_face_02", "rock_07", "rock_09", "coast_rocks_01", "coast_rocks_02"]
 # Scans whose gloss map says polished stone; see _dry_stone.
 const POLISHED_ROCKS := ["rock_07", "rock_09"]
@@ -1583,6 +1584,8 @@ func _meshes_of(file: String, dir := M) -> Array[Mesh]:
 				mesh = _thinned(mesh, CLUTTER_TRIS[file])
 			_open_cache[mesh] = shut.open_dir
 			_dry_stone(mesh, file)
+		if file == LowNettle.FILE:
+			mesh = LowNettle.low(mesh)  # the scan has 4,000 triangles a plant
 		if PlantWind.is_windy(file):
 			PlantWind.apply(mesh)
 		var path := OUT + "meshes/%s_%d.res" % [file, i]
