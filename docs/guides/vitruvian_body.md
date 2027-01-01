@@ -100,7 +100,7 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 
 ### Eyes
 
-Vitruvian's own eye, in place of the one we bought (2027-01-01; in the game on the hero, the others follow).
+Vitruvian's own eye, in place of the one we bought (2027-01-01; in the game on all seven people and the harpy).
 - The eye itself: `tools/body_lab/eye/README.md`. Its shaders and what runs it in the game: `systems/unit_system/eye/`.
 - Lids, lashes, tear corner, teeth and every face shape are fitted to it per person in `reports/body_lab/heads/eye_unit/ID/`.
 - `bake_person.gd` puts that on whoever has such a folder (`godot/new_eyes.gd`) and leaves the rest as they were. Bake the face's own body first, then its other body types with `--face=ID`.

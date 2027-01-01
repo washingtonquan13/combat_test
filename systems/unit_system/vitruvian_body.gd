@@ -34,6 +34,7 @@ const SKIN := "res://tools/body_lab/godot/skin.gdshader"
 const STUBBLE_SHOWS := 0.65
 const SKIN_COLOURS := "res://data/characters/skin/skin_colours.tres"
 const EYE_GLOW := "res://systems/unit_system/eye_glow.gd"
+const FIGHT_FACE := "res://systems/unit_system/fight_face.gd"
 const ROUND_EYE := "res://addons/brobpy/combined/eye_human.tres"
 ## Turn of the iris and whites pictures, so that the two eyes are not copies.
 const EYE_TURN := {"Left": 0.0, "Right": 0.37}
@@ -85,6 +86,8 @@ func _ready() -> void:
 	_colour_eyes()
 	if person.eye_glow and (_eyes or ResourceLoader.exists(ROUND_EYE)): # the HumanShaders eye gives off no light
 		_light_eyes()
+	if person.fight_expression:
+		_wear_fight_face()
 	var lens := PortraitLens.new()
 	lens.body = get_skeleton()
 	lens.eye_left = eye_left
@@ -489,6 +492,12 @@ func _light_eyes() -> void:
 	var glow: Node = load(EYE_GLOW).new()
 	glow.setup(person.eye_glow, glowing_eyes())
 	add_child(glow)
+
+
+func _wear_fight_face() -> void:
+	var fight: Node = load(FIGHT_FACE).new()
+	fight.expression = person.fight_expression
+	add_child(fight)
 
 
 ## What eye_glow.gd sets its glow on.

@@ -15,6 +15,14 @@ float shines(float facing) {
 	return 0.231 * (grows(0.0285, facing) + 0.25 * grows(0.04, facing));
 }
 
+// A mirror that bends much within one pixel shows the lamp as loose specks: there the spread is widened by how much it bends.
+float soft_here(vec3 normal, float rough) {
+	vec3 over = dFdx(normal);
+	vec3 down_by = dFdy(normal);
+	float more = min(0.5 * (dot(over, over) + dot(down_by, down_by)), 0.18);
+	return pow(pow(rough, 4.0) + more, 0.25);
+}
+
 void vertex() {
 	in_socket = (VERTEX - eye_at) / eye_radius;
 	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
@@ -33,6 +41,6 @@ void fragment() {
 }
 
 void light() {
-	float lamp = lamp_soft > 0.0 ? lamp_spread(NORMAL, VIEW, LIGHT, lamp_soft) : lamp_in_mirror(NORMAL, VIEW, LIGHT);
+	float lamp = lamp_soft > 0.0 ? lamp_spread(NORMAL, VIEW, LIGHT, soft_here(NORMAL, lamp_soft)) : lamp_in_mirror(NORMAL, VIEW, LIGHT);
 	SPECULAR_LIGHT += lamp * shines(dot(NORMAL, VIEW)) * open_sky * ATTENUATION * LIGHT_COLOR;
 }

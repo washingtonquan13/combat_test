@@ -1,7 +1,7 @@
 # Vitruvian's own eye, in Godot
 
-A port of the eye that comes with the Vitruvian character (CC0), made to look as it does in Blender's Cycles. The hero wears it in
-the game since 2027-01-01 (`docs/systems/unit.md`, "Vitruvian's own eyes"); brobpy's eye stays for whoever was not fitted to this one yet.
+A port of the eye that comes with the Vitruvian character (CC0), made to look as it does in Blender's Cycles. Everybody made in
+the body lab wears it in the game since 2027-01-01 (`docs/systems/unit.md`, "Vitruvian's own eyes"); brobpy's eye stays for any face not fitted to this one.
 
 The shaders live in `systems/unit_system/eye/`. Here is what makes the eye and what shows it in the lab:
 

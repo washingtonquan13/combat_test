@@ -4,8 +4,9 @@ extends "res://tools/body_lab/godot/bake_person.gd"
 ## Her clips come from make_harpy_clips.gd. Her model scene, scenes/character_models/vitruvian_harpy_model.tscn, is
 ## written by hand and stays as it is.
 ##
-## godot --headless --path . -s res://tools/body_lab/godot/bake_harpy.gd [-- --keep] [--only=body|wings]
+## godot --headless --path . -s res://tools/body_lab/godot/bake_harpy.gd [-- --keep] [--only=body|wings] [--into=FOLDER]
 ## The two halves can run at the same time, once with each --only.
+## --into=res://.../ puts everything there instead, for a trial.
 
 const VERSION := LAB + "harpy_body/versions/slim/"
 const STAGE := LAB + "cast/harpy/stage"
@@ -22,7 +23,7 @@ func _start() -> void:
 	_id = "harpy"
 	_opt["id"] = _id
 	_from = ProjectSettings.globalize_path(VERSION + "build")
-	_out = HOME + _id + "/"
+	_out = _opt.get("into", HOME + _id + "/")
 	_face_home = _out
 	_new_eyes = NewEyes.of(_id)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
@@ -40,6 +41,7 @@ func _bake() -> bool:
 	var coat_data := _json(_from.get_base_dir() + "/coat/model.json")
 	var person := Person.new()
 	_joints(person, coat_data)
+	person.fight_expression = &"snarl"
 
 	var body := Node3D.new()
 	body.name = "Body"

@@ -19,6 +19,8 @@ extends Resource
 @export var eye_settings := {}
 ## How strongly the irises glow, for eyes that do: the settings under "Look" in eye_glow.gd. Empty for ordinary eyes.
 @export var eye_glow := {}
+## What their face rests in while they fight: a name in FaceDriver.EXPRESSIONS, or empty for no change.
+@export var fight_expression := &""
 ## Shading of the lids on each eyeball, Left and Right.
 @export var lid_shade := {}
 ## The eyeball that the HumanShaders eye is drawn on where the paid one is not installed, Left and Right.

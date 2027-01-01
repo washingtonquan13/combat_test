@@ -23,7 +23,7 @@ const SAME := 0.00002
 
 ## What a face's eyes have that the rest of eye.json, written for the eye before this one, does not say: shader settings (eye_look.gdshaderinc).
 const OWN := {
-	"harpy": {iris_boost = 1.35, iris_bend = Vector3.ONE, iris_tint = Vector3.ONE, white_tint = Vector3(0.02, 0.019, 0.021), redness = 0.0,
+	"harpy": {iris_boost = 1.7, iris_bend = Vector3.ONE, iris_tint = Vector3.ONE, white_tint = Vector3(0.02, 0.019, 0.021), redness = 0.0,
 			glow_share = 1.0 / 3.0},
 }
 

@@ -39,6 +39,14 @@ const EXPRESSIONS: Dictionary = {
 	&"wary": {"eyeSquintLeft": 0.5, "eyeSquintRight": 0.5,
 			"browDownLeft": 0.35, "browDownRight": 0.35,
 			"mouthPressLeft": 0.4, "mouthPressRight": 0.4},
+	# Teeth bared, for a fight.
+	&"snarl": {"mouthUpperUpLeft": 1.0, "mouthUpperUpRight": 1.0,
+			"noseSneerLeft": 1.0, "noseSneerRight": 1.0,
+			"mouthLowerDownLeft": 0.5, "mouthLowerDownRight": 0.5,
+			"smileOpenLeft": 0.4, "smileOpenRight": 0.4,
+			"browDownLeft": 1.0, "browDownRight": 1.0,
+			"eyeSquintLeft": 0.3, "eyeSquintRight": 0.3,
+			"jawOpen": 0.3},
 }
 
 ## What a face without one of our own smiles shows for it: ARKit's one smile,
@@ -93,6 +101,9 @@ var _shape_index: Dictionary = {}
 var _current: Dictionary = {}
 ## The meshes whose skin has a wrinkle picture.
 var _creased: Array[MeshInstance3D] = []
+## What "neutral" is for now: how the face looks while nobody asks for an expression (rest_in).
+var _resting: StringName = &"neutral"
+var _asked: StringName = &"neutral"
 var _expression: Dictionary = {}
 var _expression_from: Dictionary = {}
 var _expression_fade: float = 0.0
@@ -191,6 +202,24 @@ func express(expression: StringName, weight: float = 1.0, fade_seconds: float = 
 	if not EXPRESSIONS.has(expression):
 		push_warning("FaceDriver: no expression called '%s'." % expression)
 		return
+	_asked = expression
+	if expression == &"neutral":
+		_ease_to(_resting, 1.0, fade_seconds)
+	else:
+		_ease_to(expression, weight, fade_seconds)
+
+
+## What the face goes back to when it is told to be neutral, from now on. An
+## expression somebody has asked for stays until they let go of it.
+func rest_in(expression: StringName, fade_seconds: float) -> void:
+	if expression == _resting:
+		return
+	_resting = expression
+	if _asked == &"neutral":
+		_ease_to(expression, 1.0, fade_seconds)
+
+
+func _ease_to(expression: StringName, weight: float, fade_seconds: float) -> void:
 	_expression_from = _expression_now()
 	_expression = {}
 	for shape: String in EXPRESSIONS[expression]:

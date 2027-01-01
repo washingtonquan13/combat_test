@@ -10,7 +10,8 @@ extends Node3D
 ##   --look=DIR                no film: each person's face, collar, hands and whole figure in the game's light, then quits
 ##   --cloth=DIR               no film: the clothes lit three ways, plain, plain with Godot's rim, and as they are
 ##   --off=boots               with --look: these garments are taken off first
-##   --portraits               no film: takes each person's portrait into assets/characters/vitruvian/ID/portrait.res
+##   --portraits [--far=1]     no film: takes each person's portrait into assets/characters/vitruvian/ID/portrait.res; the harpy's, from
+##                             1.18 times as far, goes to assets/portraits/harpy.res by hand
 ##   --hair=DIR        no film: each head from the side and front while walking, then while running
 ##   --feet            no film: how far each person's soles go below the floor standing, walking, running and crouching
 ##   --memory                 no film: graphics memory with nobody, then one more person at a time
@@ -18,6 +19,8 @@ extends Node3D
 ## "FILM from A to B" in the output gives the frames to keep; before A the game is still loading.
 
 const MainRootScene: PackedScene = preload("res://MainRoot.tscn")
+## Shelter Floor 1 as it was until it got its rooms (2026-12-30): one open hall, in the light the portraits were taken in.
+const ROOM := "res://tools/body_lab/godot/cast_room.tscn"
 const UNITS := "res://data/units/npcs/vitruvian_%s.tres"
 const HOME := "res://assets/characters/vitruvian/"
 const ORDER := ["m1", "w4", "m2", "w5", "m3", "w6"]
@@ -34,6 +37,7 @@ var _opt := {}
 var _units: Array[Unit] = []
 var _bystanders: Array[Unit] = []
 var _place: Node
+var _area: AreaDefinition # kept: once nobody holds it, it is read from disk again
 var _camera: Camera3D
 var _aim := Callable() # moves the camera every frame of a shot
 var _shot_time := 0.0
@@ -103,6 +107,8 @@ func _enter_shelter() -> void:
 	var creation: Node = get_tree().get_first_node_in_group("character_creation")
 	creation._on_auto_fill_pressed()
 	await _seconds(0.5)
+	_area = AreaDatabase.find(&"shelter")
+	_area.scene_path = ROOM
 	creation.start_area = &"shelter"
 	creation._on_confirm_pressed()
 	await WorldManager.world_focused
@@ -145,7 +151,7 @@ func _lamp(at: Vector3, to: Vector3, colour: Color, energy: float) -> void:
 	lamp.look_at_from_position(at, to)
 	lamp.light_color = colour
 	lamp.light_energy = energy
-	lamp.light_size = 0.12
+	lamp.shadow_blur = 1.5 # not light_size: shadows that soften with distance hang the RX 5700 XT
 	lamp.spot_range = 13.0
 	lamp.spot_angle = 60.0
 	lamp.spot_attenuation = 0.8
@@ -154,10 +160,15 @@ func _lamp(at: Vector3, to: Vector3, colour: Color, energy: float) -> void:
 
 func _bring_in(ids: PackedStringArray) -> void:
 	for id in ids:
-		var who: UnitDefinition = load(UNITS % id if ResourceLoader.exists(UNITS % id) else "res://data/units/npcs/%s.tres" % id)
+		var file := ""
+		for home: String in [UNITS, "res://data/units/npcs/%s.tres", "res://data/units/demons/%s.tres"]:
+			if not file and ResourceLoader.exists(home % id):
+				file = home % id
+		var who: UnitDefinition = load(file)
 		var unit: Unit = who.unit_scene.instantiate()
 		unit.definition = who
 		_place.add_child(unit)
+		unit.faction = (load(UNITS % "m1") as UnitDefinition).faction # a demon would fight the others
 		unit.strolling = true
 		unit.global_position = _row(_units.size(), ids.size())
 		unit.snap_face_direction(Vector3.BACK)
@@ -538,13 +549,14 @@ func _picture(into: String, called: String) -> void:
 
 
 func _portraits() -> void:
+	var far := float(_opt.get("far", "1"))
 	for unit in _units:
 		for other in _units:
 			other.visible = other == unit
 		unit.gaze_at(_camera)
 		_face(unit).blinks = false
 		var at := _eyes(unit)
-		_shot(17.0, func(_t: float) -> void: _see(at + Vector3(0.35, 0.03, 1.6), at + Vector3(0, -0.05, 0)))
+		_shot(17.0, func(_t: float) -> void: _see(at + Vector3(0.35, 0.03, 1.6) * far, at + Vector3(0, -0.05, 0) * far))
 		await _seconds(1.5)
 		await RenderingServer.frame_post_draw
 		var image := _place.get_viewport().get_texture().get_image()
@@ -692,11 +704,11 @@ func _middle(of: Array[Unit]) -> Vector3:
 ## Between the eyes. The body's own gaze point is the joint of the skull, 11 cm lower.
 func _eyes(unit: Unit) -> Vector3:
 	var body := unit.get_node("CharacterModel")
-	var left: MeshInstance3D = body.find_child("LeftEye", true, false)
-	var right: MeshInstance3D = body.find_child("RightEye", true, false)
+	var left: Node3D = body.find_child("LeftEye", true, false)
+	var right: Node3D = body.find_child("RightEye", true, false)
 	if not left or not right:
 		return (body.gaze_point() as Node3D).global_position + Vector3.UP * 0.11
-	return (left.global_transform * left.get_aabb().get_center()).lerp(right.global_transform * right.get_aabb().get_center(), 0.5)
+	return left.global_position.lerp(right.global_position, 0.5)
 
 
 func _face(unit: Unit) -> FaceDriver:

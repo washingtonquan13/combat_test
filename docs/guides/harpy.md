@@ -53,7 +53,7 @@ Head, torso and arms each have their own picture. In `coat_build.py`, colour and
 - **After any change to their movement** run `bash wings/sculpt/dump.sh`. It must report 0 mm into her body in every pose. Attacks and other clips are not covered yet.
 
 ### Eyes
-Settings only, in `cast/harpy/stage/eye.json`: an amber iris on black. Other colours of the white take `sclera_color`, `whites_blend` and `lids`.
+Vitruvian's own eye, as on everybody, with settings: an amber iris on black. The iris colours are in `cast/harpy/stage/eye.json`; her black whites, the strength of the iris and how it takes the glow are `OWN` in `tools/body_lab/godot/new_eyes.gd`. Her fit, with the teeth and fangs, is in `heads/eye_unit/harpy`.
 
 `glow` makes the irises give off light. What each value does stands in [`eye_glow.gd`](../../systems/unit_system/eye_glow.gd):
 
@@ -66,6 +66,9 @@ Settings only, in `cast/harpy/stage/eye.json`: an amber iris on black. Other col
 | down or dead | dark |
 
 This is a tribute to the flickering demon sprites of classic Shin Megami Tensei. The glow swells and is held; it never flashes. It has the colour of the iris. Any Vitruvian person can have it: put `glow` in their `eye.json` and bake them.
+
+### Snarl
+In a fight she bares her teeth: `snarl` in [`face_driver.gd`](../../systems/unit_system/face_driver.gd), worn from `fight_expression`, which `bake_harpy.gd` sets. It comes and goes with the fight, and gives way to talk and to anything a scene asks of her face.
 
 ### Idle
 `cast/harpy/stance.gd`: a crouch with the left foot forward and claws up. The head hangs still in the air, then turns in quick flicks.

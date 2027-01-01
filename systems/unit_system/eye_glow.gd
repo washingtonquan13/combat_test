@@ -59,18 +59,20 @@ func setup(settings: Dictionary, on: Array[ShaderMaterial]) -> void:
 
 ## Runs again when the body changes hands: a dead unit's body goes to its Corpse, and the unit is gone.
 func _enter_tree() -> void:
-	unit = null
-	var above := get_parent()
-	while above:
-		if above is Unit:
-			unit = above
-			return
-		if above is Corpse:
-			state = State.OUT
-			_lit = 0.0
-			_show(_level())
-			return
+	var whose := whose_body(self)
+	unit = whose as Unit
+	if whose is Corpse:
+		state = State.OUT
+		_lit = 0.0
+		_show(_level())
+
+
+## The Unit or Corpse a part of a body belongs to, or null.
+static func whose_body(part: Node) -> Node:
+	var above := part.get_parent()
+	while above and not (above is Unit or above is Corpse):
 		above = above.get_parent()
+	return above
 
 
 func _process(delta: float) -> void:
@@ -79,7 +81,7 @@ func _process(delta: float) -> void:
 
 func advance(delta: float) -> void:
 	if unit:
-		state = _state_of(unit)
+		state = state_of(unit)
 	_at += delta
 	# Stirred while resting: the rest left is no longer than the new state would give.
 	_at = maxf(_at, -_rest().y)
@@ -92,7 +94,7 @@ func advance(delta: float) -> void:
 
 
 ## Talking comes before fighting: a demon is negotiated with in the middle of a fight.
-static func _state_of(whose: Unit) -> State:
+static func state_of(whose: Unit) -> State:
 	if not whose.is_alive() or whose.is_downed():
 		return State.OUT
 	if whose.current_action and not whose.current_action.ability.is_attack():
