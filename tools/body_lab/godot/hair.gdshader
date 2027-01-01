@@ -11,6 +11,8 @@ uniform float cover : hint_range(0.0, 1.0) = 1.0;                     // how sol
 varying float pixels;   // true thickness in pixels
 varying float shade;
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	vec3 middle = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 along = normalize(MODELVIEW_NORMAL_MATRIX * TANGENT);
@@ -19,7 +21,7 @@ void vertex() {
 	shade = UV2.y;
 	vec3 side = cross(along, normalize(-middle));
 	side = length(side) > 0.001 ? normalize(side) : vec3(1.0, 0.0, 0.0);
-	POSITION = PROJECTION_MATRIX * vec4(middle + side * (UV.x - 0.5) * (pixels + 1.0) * pixel, 1.0);
+	POSITION = portrait_clip(middle + side * (UV.x - 0.5) * (pixels + 1.0) * pixel, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 void fragment() {

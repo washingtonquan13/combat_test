@@ -37,6 +37,8 @@ float blocked(vec4 b, vec3 l) {
 	return 1.0 / (1.0 + exp(-(b.x + dot(b.yzw, l))));
 }
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	block = CUSTOM0;
 	hangs = step(CUSTOM1.w, 5.0);
@@ -56,6 +58,7 @@ void vertex() {
 		}
 		VERTEX += middle - was;
 	}
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 void fragment() {

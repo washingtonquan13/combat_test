@@ -6,8 +6,11 @@ render_mode blend_mix, depth_draw_never, diffuse_lambert, specular_disabled;
 uniform sampler2D colour_picture : source_color, filter_linear_mipmap_anisotropic;
 uniform float lift = 0.0003; // metres
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	VERTEX += NORMAL * lift;
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 void fragment() {

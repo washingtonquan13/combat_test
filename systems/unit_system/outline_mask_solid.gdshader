@@ -29,6 +29,8 @@ uniform vec4 palette[8] : source_color;
 
 varying float metres;
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	if (outline_color.a <= 0.0 || CAMERA_VISIBLE_LAYERS != MASK_BIT) {
 		// Every vertex on one point: nothing rasterised.
@@ -40,7 +42,7 @@ void vertex() {
 		float away = length(view);
 		// Along the ray to the camera, so it stays on the same pixel.
 		view *= max(0.0, away - NEARER - NEARER_PER_METRE * away) / max(away, 0.0001);
-		POSITION = PROJECTION_MATRIX * vec4(view, 1.0);
+		POSITION = portrait_clip(view, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 	}
 }
 

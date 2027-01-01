@@ -22,8 +22,11 @@ varying mat3 eye_space;	// view to eye
 varying vec2 landed;	// where the view lands on the iris, in iris radii
 varying float iris_share;
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	tint = COLOR.rgb;
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 vec3 facing(vec2 uv) {

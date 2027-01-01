@@ -25,10 +25,13 @@ instance uniform vec4 outline_color : source_color = vec4(0.0);
 uniform vec4 palette[8] : source_color;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest, repeat_disable;
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	if (outline_color.a <= 0.0 || CAMERA_VISIBLE_LAYERS != MASK_BIT) {
 		VERTEX = vec3(0.0);
 	}
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 void fragment() {

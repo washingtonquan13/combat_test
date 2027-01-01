@@ -12,6 +12,12 @@ uniform vec3 flesh = vec3(1.0);	// tints the rim and the inner corner
 const vec3 PAINT_WHITE = vec3(0.50, 0.47, 0.45);
 const vec3 PAINT_FLESH = vec3(0.33, 0.15, 0.11);
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
+void vertex() {
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
+}
+
 void fragment() {
 	float share = (PAINT_FLESH.r * COLOR.g - PAINT_FLESH.g * COLOR.r)
 			/ (PAINT_FLESH.r * PAINT_WHITE.g - PAINT_FLESH.g * PAINT_WHITE.r);

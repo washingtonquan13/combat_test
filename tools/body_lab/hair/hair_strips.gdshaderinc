@@ -94,6 +94,8 @@ vec3 unfold(ivec2 packed) {
 }
 #endif
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	vec3 place;
 	vec3 out_;
@@ -176,7 +178,7 @@ void vertex() {
 	eye_at += normalize(cross(to_eye, way)) * c1.x * 0.001 * width * wider * drawn * stays;
 	// It also keeps one depth for each pixel, the nearest: beside other hair these would leave a rim of bare skin. So the engine's own test only throws
 	// out what lies far behind, and fragment() looks at the pixels beside it too.
-	POSITION = PROJECTION_MATRIX * vec4(eye_at, 1.0);
+	POSITION = portrait_clip(eye_at, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 	vec4 near = PROJECTION_MATRIX * vec4(eye_at + to_eye * nearer, 1.0);
 	POSITION.z = near.z / near.w * POSITION.w;
 #else
@@ -197,6 +199,9 @@ void vertex() {
 	vec3 c = mix(tint, other, smoothstep(0.35, 1.0, hue.g) * 0.8);
 	c *= hue.b < 0.1 ? under_dark : 1.0;
 	v_colour = clamp(c * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)) * mix(0.9, 1.1, c1.z), 0.002, 0.95);
+#ifndef SOFT
+	POSITION = portrait_clip(VERTEX, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
+#endif
 }
 
 // With MSAA a pixel's middle may lie outside a ribbon this thin, and what is handed over is then guessed beyond its ends: keep it in range.

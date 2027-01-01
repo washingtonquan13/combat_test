@@ -15,6 +15,12 @@ uniform float softness : hint_range(0.0, 0.5) = 0.0;
 uniform float polish : hint_range(0.0, 1.0) = 0.5;
 varying float hide;
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
+void vertex() {
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
+}
+
 void fragment() {
 	hide = texture(leather, UV).r;
 	vec4 cloth_near = texture(weave, UV * weave_repeats);

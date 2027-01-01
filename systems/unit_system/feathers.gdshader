@@ -35,6 +35,8 @@ vec3 body_moves(vec3 at) {
 	return sum / all;
 }
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	float t = floor(UV2.y) / rows;
 	float own = fract(UV2.y);
@@ -62,6 +64,7 @@ void vertex() {
 	VERTEX += l * (out_ * sin(a) + aside * sin(b) - along * (2.0 - cos(a) - cos(b)));
 	NORMAL = normalize(out_ * cos(a) - along * sin(a));
 	BINORMAL = normalize(BINORMAL - NORMAL * dot(BINORMAL, NORMAL));
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 void fragment() {

@@ -92,6 +92,8 @@ float blocked(vec4 b, vec3 l) {
 	return 1.0 / (1.0 + exp(-(b.x + dot(b.yzw, l))));
 }
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	v_block = CUSTOM0;
 #ifdef ROPE
@@ -172,6 +174,7 @@ void vertex() {
 	VERTEX += TANGENT * CUSTOM2.x + NORMAL * CUSTOM2.y + cross(NORMAL, TANGENT) * CUSTOM2.z;
 #endif
 	v_strand = (MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz;
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 #ifdef CASTER

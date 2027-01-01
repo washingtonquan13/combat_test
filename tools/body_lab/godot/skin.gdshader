@@ -126,10 +126,13 @@ varying float smooth_depth;
 varying float sss_tex;
 varying vec2 crease; // the slope the creases add to the normal map
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
 void vertex() {
 	UV = UV * uv1_scale.xy + uv1_offset.xy;
 	// Detail UV Layer: UV2
 	UV2 = UV2 * uv2_scale.xy + uv2_offset.xy;
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 }
 
 vec3 normal_blending(vec3 b, vec3 d) {

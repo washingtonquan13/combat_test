@@ -11,6 +11,12 @@ uniform float fuzz : hint_range(0.0, 1.0) = 0.0; // how strong the glow is
 uniform float fuzz_spread : hint_range(0.1, 1.0) = 0.5; // small: only at the very edge
 uniform float softness : hint_range(0.0, 0.5) = 0.0; // how far light creeps round into the shade
 
+#include "res://systems/unit_system/portrait.gdshaderinc"
+
+void vertex() {
+	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
+}
+
 void fragment() {
 	vec4 near = texture(weave, UV * weave_repeats);
 	ALBEDO = texture(colour, UV).rgb * (FRONT_FACING ? 1.0 : 0.5);

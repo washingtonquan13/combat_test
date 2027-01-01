@@ -14,6 +14,7 @@ extends SkeletonModifier3D
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const SoftBody := preload("res://systems/unit_system/soft_body.gd")
+const PortraitLens := preload("res://systems/unit_system/portrait_lens.gd")
 const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const Beard := preload("res://systems/unit_system/beard.gd")
@@ -74,6 +75,11 @@ func _ready() -> void:
 	_put_in_eye(eye_right, "Right")
 	if person.eye_glow and ResourceLoader.exists(ROUND_EYE): # the HumanShaders eye gives off no light
 		_light_eyes()
+	var lens := PortraitLens.new()
+	lens.body = get_skeleton()
+	lens.eye_left = eye_left
+	lens.eye_right = eye_right
+	add_child(lens)
 	if hair_swing:
 		var groomed: bool = hair_swing.get_meta(&"groomed", false)
 		var springs := HairBody.take_over(hair_swing, get_skeleton())
