@@ -67,13 +67,14 @@ func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, 
 			roughness = cut.roughness, scatter = cut.scatter, shadow_strength = cut.shadow_strength}
 	if group.has("pictures"):
 		material.shader = TIPS if group.get("tips", false) else PICTURED_SOFT if group.soft else LOCKS if group.get("locks", false) else PICTURED
-		settings.merge({way_picture = cut.pictures[group.pictures], look_picture = cut.pictures[group.pictures + 1], fades = group.fades, spread = group.get("spread", 0.11)})
+		settings.merge({way_picture = cut.pictures[group.pictures], look_picture = cut.pictures[group.pictures + 1], fades = group.fades, spread = group.get("spread", 0.11),
+				shadow_round = group.get("shadow_round", 0.0), shadow_out = group.get("shadow_out", 0.02)})
 	else:
 		material.shader = SOFT if group.soft else HARD
 		settings.merge({cards = cut.cards, low = cut.low, high = cut.high, rows = group.rows, hairs_at = group.hairs_at,
 				points_at = group.points_at})
 	if group.soft:
-		settings.lone = cut.lone
+		settings.lone = group.get("lone", cut.lone)
 		material.render_priority = 2 # over the brows and lashes, which are see-through as well
 	if casts:
 		settings.merge({least_pixels = 0.0, width = SHADOW_WIDTH}, true)

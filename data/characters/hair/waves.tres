@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 display_name = "Waves"
-folder = "res://assets/characters/hair/waves"
+folder = "res://assets/characters/hair/waves_cards"
 picture = "res://assets/characters/hair/picture_waves.res"

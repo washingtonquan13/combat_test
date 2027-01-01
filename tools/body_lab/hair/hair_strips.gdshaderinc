@@ -61,9 +61,11 @@ uniform float spread = 0.11; // curly neighbours shine each at another place; a 
 uniform float solid = 0.4; // of a place, how much must be hair
 uniform float solid_end = 0.9; // and at the ends of a lock, where the rest is drawn see-through (SOFT)
 #endif
+uniform float shadow_round = 0.0; // how much of shadow_out goes straight out of the head: a flat card's own outside may point into the hair, where all is black; nor does any then face into the head
 uniform float fades = 0.0; // a flat card seen from its edge
 varying vec3 p_along;
 varying vec3 p_out;
+varying vec3 p_round;
 varying vec4 p_block;
 #ifdef LOCKS
 varying float p_tone;
@@ -225,6 +227,8 @@ void vertex() {
 	p_out = (MODELVIEW_MATRIX * vec4(outward, 0.0)).xyz;
 	NORMAL = normalize(p_out);
 	p_block = block;
+	vec3 round_ = at - vec3(0.0, 0.06, -0.008);
+	p_round = (MODELVIEW_MATRIX * vec4(normalize(vec3(round_.x, max(round_.y, 0.0), round_.z)), 0.0)).xyz; // never down: there are the shoulders
 #ifdef LOCKS
 	p_tone = COLOR.r - 0.5;
 	p_down = c1.w;
@@ -315,6 +319,7 @@ void fragment() {
 	v_far = smoothstep(far_from, far_to, max(1.0, least_pixels * pixel / (hair_width * 0.5)));
 	v_way = normalize(round_ * runs.z + outward * runs.w + along * sqrt(max(1.0 - dot(runs.zw, runs.zw), 0.01)));
 	v_out = normalize(round_ * runs.x + outward * runs.y + along * 0.001);
+	v_out = normalize(v_out - p_round * min(dot(v_out, p_round), 0.0) * 1.3 * shadow_round);
 	v_across = 0.0; // is in the picture
 	v_block = p_block + vec4((look.b - 0.5) * 8.0, 0.0, 0.0, 0.0);
 	v_open = open_at(v_block);
@@ -340,7 +345,11 @@ void fragment() {
 	SPECULAR = 0.0;
 	AO = mix(0.12, 1.0, clamp(v_open * 1.4, 0.0, 1.0));
 	AO_LIGHT_AFFECT = 0.0;
+#ifdef PICTURED
+	LIGHT_VERTEX = VERTEX + mix(v_out, p_round, shadow_round) * shadow_out;
+#else
 	LIGHT_VERTEX = VERTEX + v_out * shadow_out;
+#endif
 }
 
 float bell(float x, float w) {

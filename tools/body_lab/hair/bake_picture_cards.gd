@@ -67,6 +67,11 @@ func _bake(cards: String, style: String, folder: String) -> void:
 		arrays[Mesh.ARRAY_INDEX] = raw.slice(at, at + int(part.triangles) * 12).to_int32_array()
 		at += int(part.triangles) * 12
 		var group := {soft = part.soft, pictures = atlases.find(part.atlas) * 2, fades = 1.0 if part.name == "fins" else 0.0, spread = info.get("spread", 0.11), locks = info.get("loose", false), tips = part.name == "tips"}
+		if part.name == "tips" and info.has("ends_lone"):
+			group.lone = info.ends_lone
+		if info.has("shadow_round"):
+			group.shadow_round = info.shadow_round
+			group.shadow_out = info.shadow_out
 		cut.hairs.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, CUSTOMS)
 		cut.groups.append(group)
 		if part.shadow:
