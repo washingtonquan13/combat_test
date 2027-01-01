@@ -10,7 +10,8 @@
 // With PICTURED, for hair of few triangles (picture_cards.py): the corners are real ones, and which way each hair runs and looks, its tone and how deep it
 // lies come from two pictures drawn from these same hairs. TANGENT then runs along the cord, CUSTOM0 is the light round each corner and CUSTOM1 how
 // far the corner is from the cord's middle, metres, and, for hair in no cord, how far down its lock it is.
-// With LOCKS, for loose hair on flat cards (locks.py): only where the picture has hair is anything drawn.
+// With LOCKS, for loose hair on flat cards (locks.py): only where the picture has hair is anything drawn. COLOR: r how much lighter
+// or darker a lock is than the one whose picture it wears, 0.5: as it; g its chance, for how it parts from the others when it swings.
 #ifdef SOFT
 render_mode cull_disabled, skip_vertex_transform, blend_mix, depth_draw_never;
 #else
@@ -58,11 +59,16 @@ uniform float sharper = -1.0; // steps of the pictures' smaller copies
 uniform float spread = 0.11; // curly neighbours shine each at another place; a picture has only their middle way, and would draw one bright line down a twist. 0: hair straight along its strand, as in braids
 #ifdef LOCKS
 uniform float solid = 0.4; // of a place, how much must be hair
+uniform float solid_end = 0.9; // and at the ends of a lock, where the rest is drawn see-through (SOFT)
 #endif
 uniform float fades = 0.0; // a flat card seen from its edge
 varying vec3 p_along;
 varying vec3 p_out;
 varying vec4 p_block;
+#ifdef LOCKS
+varying float p_tone;
+varying float p_down;
+#endif
 // light() reads the rest; here each pixel has its own.
 varying float v_differs;
 varying float v_far;
@@ -187,7 +193,6 @@ void vertex() {
 		bool twist = mine.z > 1.5;
 #ifdef PICTURED
 		tip = c1.w;
-		hue.g = fract(mine.x * 0.618 + mine.w * 91.7);
 #endif
 		if (twist) {
 			tip = mine.y;
@@ -220,6 +225,10 @@ void vertex() {
 	p_out = (MODELVIEW_MATRIX * vec4(outward, 0.0)).xyz;
 	NORMAL = normalize(p_out);
 	p_block = block;
+#ifdef LOCKS
+	p_tone = COLOR.r - 0.5;
+	p_down = c1.w;
+#endif
 #ifdef SOFT
 	POSITION = portrait_clip(eye_at, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 	vec4 nearer_ = PROJECTION_MATRIX * vec4(eye_at - normalize(eye_at) * nearer, 1.0);
@@ -291,9 +300,13 @@ void fragment() {
 	vec4 look = texture(look_picture, UV, sharper);
 #ifdef LOCKS
 	// The pictures' smaller copies even the hairs out, and a lock would thin away with distance.
-	if (look.a * (1.0 + max(textureQueryLod(look_picture, UV).x + sharper, 0.0) * 0.25) < solid) {
+	float hairy = look.a * (1.0 + max(textureQueryLod(look_picture, UV).x + sharper, 0.0) * 0.25);
+	float enough = mix(solid, solid_end, smoothstep(0.5, 0.9, p_down));
+#ifndef SOFT
+	if (hairy < enough) {
 		discard;
 	}
+#endif
 #endif
 	vec3 along = normalize(p_along);
 	vec3 outward = normalize(p_out - along * dot(p_out, along));
@@ -306,6 +319,9 @@ void fragment() {
 	v_block = p_block + vec4((look.b - 0.5) * 8.0, 0.0, 0.0, 0.0);
 	v_open = open_at(v_block);
 	v_differs = (look.r - 0.5) * 2.0 * (1.0 + 0.3 * v_far); // what the pictures' smaller copies have evened out
+#ifdef LOCKS
+	v_differs += p_tone * 2.0;
+#endif
 	v_shift = (look.g - 0.5) * 0.6 + v_differs * 0.7;
 	v_colour = clamp(mix(tint, other, smoothstep(0.35, 1.0, look.g) * 0.8) * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)), 0.002, 0.95);
 #endif
@@ -313,7 +329,9 @@ void fragment() {
 	vec3 n = normalize(v_out - t * dot(v_out, t) * 0.7);
 	NORMAL = normalize(n + cross(t, n) * clamp(v_across, -1.0, 1.0) * 0.35);
 	ALBEDO = min(colour_of(v_colour) * room, vec3(0.9));
-#if defined(SOFT) && defined(PICTURED)
+#if defined(SOFT) && defined(LOCKS)
+	ALPHA = clamp(hairy / enough, 0.0, 1.0) * smoothstep(0.5, 0.6, p_down);
+#elif defined(SOFT) && defined(PICTURED)
 	ALPHA = look.a * mix(1.0, smoothstep(0.45, 0.8, abs(dot(normalize(p_out), VIEW))), fades);
 #elif defined(SOFT)
 	ALPHA = clamp(min(v_beside + 0.5, v_pixels * 0.5) - max(v_beside - 0.5, -v_pixels * 0.5), 0.0, 1.0); // of the pixel, what it covers
@@ -369,7 +387,7 @@ void light() {
 	float dark = pow(min(lum / 0.03, 1.0), 0.48);
 	vec3 many = dark * 1.3 * pow(lum, 0.64) * (wrap / PI) * pow(c / lum, vec3(mix(1.34, 0.95, shadow))) * bounce;
 	// light is handed on only where there are other hairs, and short hair on skin has few
-#ifdef SOFT
+#if defined(SOFT) && !defined(LOCKS)
 	many *= lone * 0.5;
 #else
 	many *= mix(1.0, lone, smoothstep(0.45, 0.9, v_open));

@@ -57,9 +57,16 @@ func _bake(cards: String, style: String, folder: String) -> void:
 			var bytes := raw.slice(at, at + n * what[1] * 4)
 			at += bytes.size()
 			arrays[what[0]] = _vectors(bytes, TYPE_PACKED_VECTOR3_ARRAY if what[1] == 3 else TYPE_PACKED_VECTOR2_ARRAY, n) if what[1] < 4 else bytes.to_float32_array()
+		if part.get("toned", false): # how much lighter or darker this lock is than the one whose picture it wears
+			var tones := raw.slice(at, at + n * 4).to_float32_array()
+			at += n * 4
+			var colours := PackedColorArray()
+			for tone in tones:
+				colours.append(Color(tone, fposmod(tone * 7919.0, 1.0), 0.0))
+			arrays[Mesh.ARRAY_COLOR] = colours
 		arrays[Mesh.ARRAY_INDEX] = raw.slice(at, at + int(part.triangles) * 12).to_int32_array()
 		at += int(part.triangles) * 12
-		var group := {soft = part.soft, pictures = atlases.find(part.atlas) * 2, fades = 1.0 if part.name == "fins" else 0.0, spread = info.get("spread", 0.11), locks = info.get("loose", false)}
+		var group := {soft = part.soft, pictures = atlases.find(part.atlas) * 2, fades = 1.0 if part.name == "fins" else 0.0, spread = info.get("spread", 0.11), locks = info.get("loose", false), tips = part.name == "tips"}
 		cut.hairs.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, CUSTOMS)
 		cut.groups.append(group)
 		if part.shadow:

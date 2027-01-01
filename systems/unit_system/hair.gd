@@ -8,6 +8,7 @@ const HARD := preload("res://tools/body_lab/hair/hair_cards.gdshader")
 const SOFT := preload("res://tools/body_lab/hair/hair_cards_soft.gdshader")
 const PICTURED := preload("res://tools/body_lab/hair/hair_pictured.gdshader")
 const LOCKS := preload("res://tools/body_lab/hair/hair_locks.gdshader")
+const TIPS := preload("res://tools/body_lab/hair/hair_locks_tips.gdshader")
 const PICTURED_SOFT := preload("res://tools/body_lab/hair/hair_pictured_soft.gdshader")
 const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const Guides := preload("res://systems/unit_system/hair_guides.gd")
@@ -65,7 +66,7 @@ func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, 
 	var settings := {fit = fit.goes, fit_low = fit.low, fit_high = fit.high, fit_on = 1.0,
 			roughness = cut.roughness, scatter = cut.scatter, shadow_strength = cut.shadow_strength}
 	if group.has("pictures"):
-		material.shader = PICTURED_SOFT if group.soft else LOCKS if group.get("locks", false) else PICTURED
+		material.shader = TIPS if group.get("tips", false) else PICTURED_SOFT if group.soft else LOCKS if group.get("locks", false) else PICTURED
 		settings.merge({way_picture = cut.pictures[group.pictures], look_picture = cut.pictures[group.pictures + 1], fades = group.fades, spread = group.get("spread", 0.11)})
 	else:
 		material.shader = SOFT if group.soft else HARD

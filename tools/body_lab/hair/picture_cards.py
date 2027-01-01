@@ -18,9 +18,9 @@ SRC, STAGE, OUT = sys.argv[1:4]; os.makedirs(OUT, exist_ok=True)
 # ring: mm between the corners along a tube; weave: how much deeper its grooves are than measured, for what so few corners cut off; thick: of the hairs in
 # a tube's picture (fuller: how much thicker a tube is than its strands' outline, for its flat sides and the hairs beyond it), since hair drawn one by one is never thinner than .6 pixels and a picture of true hairs would look smooth beside it
 K = dict(drawn=8, window=120., beyond=8., ring=1.9, sides=8, weave=1.35, fuller=1.15, thick=1.8, fin_step=5., fin_half=12., size=2048, scalp_size=2048, scalp_grid=60, scalp_angle=128., lift=.5, few=.85, seed=3, loose=0, braids='', corners=12, corners_under=10, lobes=16, braid_fin=18., bend=34., deeper=.95, spread=.11)
-# loose: 1 for hair that is in no cords (locks.py): locks, inner, stray: how many cards the hairs, those beneath them and the loose ones on top get; drawn: how many of them have a picture of their own; tilt: degrees they lie askew;
+# loose: 1 for hair that is in no cords (locks.py): locks, inner: how many cards the hairs and those beneath them get, stray: how many of the loose ones on top lie on one card; drawn: how many of them have a picture of their own; tilt: degrees they lie askew;
 # turn, gap: a card gets another pair of corners for so many degrees of bend, for so many mm; layer: how much more a mm off the skin counts than one along it when hairs are grouped
-if any(a == 'loose=1' for a in sys.argv[4:]): K.update(locks=2000, inner=360, stray=90, drawn=56, drawn_inner=8, drawn_stray=90, tilt=14., turn=16., gap=45., layer=1.5, thick=2., thick_inner=2.2, sheet=[2048, 2048], stray_sheet=[1024, 1024], dark=.11, spread=0., few=.7, depth=.55, near_skin=3.5, cap=32., scalp_grid=54)
+if any(a == 'loose=1' for a in sys.argv[4:]): K.update(locks=1750, inner=420, stray=14, drawn=56, drawn_inner=8, drawn_stray=14, tilt=10., turn=13., gap=55., layer=1.5, thick=2., thick_inner=3., sheet=[2048, 2048], stray_sheet=[2048, 1024], dark=.07, spread=0., few=.7, depth=.45, wide=1.5, light=2.5, lone=11., near_skin=3.5, cap=32., scalp_grid=54)
 # spread: of the shine, for curly hair (hair_strips.gdshaderinc); 0 where hair lies straight along its strand
 # braids: for three-strand braids, the file woven.py writes; corners: of the tube, for each lobe of the weave (_under: of the thinner braids beneath the others); bend: degrees within one triangle beyond which it is cut in four; lobes: how many of them a picture shows, which
 # then repeat; braid_fin: mm between the corners of its fins
@@ -89,10 +89,10 @@ def keep(name, F):
 J, G, REST = read(); cords = [Cord(r) for r in REST]; WOVEN = np.load(K['braids']) if K['braids'] else None
 if WOVEN is not None: cords = [woven.Braid(WOVEN, i, c) for i, c in enumerate(cords)]; print('braids lie off their bones by', np.percentile(np.concatenate([c.guide_off for c in cords]), [50, 99]).round(1), 'mm')
 surfaces = []; L = np.array([c.long for c in cords])
-def surface(name, atlas, soft, shadow, P, N, T, UV, block, follow, off, tris):
-    surfaces.append((dict(name=name, atlas=atlas, soft=soft, shadow=shadow, points=len(P), triangles=len(tris)), [np.asarray(x, '<f4') for x in (P / 1000, N, T, UV, block, follow, off)], np.asarray(tris, '<i4')))
+def surface(name, atlas, soft, shadow, P, N, T, UV, block, follow, off, tris, tone=None):
+    surfaces.append((dict(name=name, atlas=atlas, soft=soft, shadow=shadow, points=len(P), triangles=len(tris), toned=tone is not None), [np.asarray(x, '<f4') for x in (P / 1000, N, T, UV, block, follow, off) + (() if tone is None else (tone,))], np.asarray(tris, '<i4')))
     print(f'{name}: {len(tris)} triangles, {len(P)} points')
-def join(parts): o = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[k] for p in parts]) for k in range(7)] + [np.concatenate([p[7] + a for p, a in zip(parts, o)])]
+def join(parts): o = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[k] for p in parts]) for k in range(7)] + [np.concatenate([p[7] + a for p, a in zip(parts, o)])] + ([np.concatenate([p[8] for p in parts])] if len(parts[0]) > 8 else [])
 def strip(rows, cols, flip=None):
     a = (np.arange(rows - 1)[:, None] * cols + np.arange(cols - 1)[None]); b, c, d = a + 1, a + cols, a + cols + 1; one = np.stack([a, c, b, b, c, d], -1); two = np.stack([a, c, d, a, d, b], -1); return (one if flip is None else np.where(flip[..., None], two, one)).reshape(-1, 3)
 
@@ -207,19 +207,24 @@ def braids():
 A = Head(STAGE)
 def hanging():
     "loose hair: the locks, what lies beneath them, the strays; and what is left for the skin's own picture"
-    import types; lib = types.SimpleNamespace(draw=draw, paint=paint, deeper=lambda F, t: deeper(F, t, K['depth']), keep=keep, strip=strip, SS=SS); R = 22
-    off = lambda g: A.at(g['P'].reshape(-1, 3))[1].reshape(g['P'].shape[:2]); every = [locks.rows(g, R) for g in G]; hard = locks.pile([g for g in every if not g['soft']]); soft = locks.pile([g for g in every if g['soft']]); h = off(soft); near = ((np.percentile(h, 85, axis=1) < K['near_skin']) | (soft['kind'] == 3)) & (soft['long'] < .045); print('soft hairs', len(near), 'near the skin', int(near.sum()))
+    import types; lib = types.SimpleNamespace(draw=draw, paint=paint, deeper=lambda F, t: deeper(F, t, K['depth']), keep=keep, strip=strip, SS=SS, light=K['light'], over=lambda p: A.at(p.reshape(-1, 3))[1].reshape(p.shape[:-1])); R = 22
+    off = lambda g: A.at(g['P'].reshape(-1, 3))[1].reshape(g['P'].shape[:2]); every = [locks.rows(g, R) for g in G]; hard = locks.pile([g for g in every if not g['soft']]); soft = locks.pile([g for g in every if g['soft']])
+    # where hairs are so few that one sees between them, a picture that is there or not would be a solid ribbon: they go with the strays, which are blended
+    r = np.stack([cKDTree(np.concatenate([hard['P'][:, q], soft['P'][:, q]])).query(hard['P'][:, q], k=151, workers=6)[0][:, -1] for q in (R * 2 // 3, R * 5 // 6)]).min(0); low = (np.percentile(off(hard), 85, axis=1) < K['near_skin']) & (hard['long'] < .045); lone = ((r > K['lone']) | (r > K['lone'] * .6) & low) & (hard['kind'] != 0); print('hairs with few others by them', int(lone.sum()), 'of', len(lone), 'how near the 150th is', np.percentile(r, [10, 50, 90, 98]).round(1), flush=True)
+    moved = {k: v.copy() for k, v in locks.part(hard, lone).items()}; moved['kind'][:] = 2; soft = locks.pile([soft, moved]); hard = locks.part(hard, ~lone); h = off(soft); near = ((np.percentile(h, 85, axis=1) < K['near_skin']) | (soft['kind'] == 3)) & (soft['long'] < .045); print('soft hairs', len(near), 'near the skin', int(near.sum()))
     near_by = cKDTree(hard['P'][:, 1::2].reshape(-1, 3)); every_ = hard['block'][:, 1::2].reshape(-1, 4)
     def shade(p): r, i = near_by.query(p, k=10, workers=6); w = 1 / (r + .3)[..., None]; return (every_[i] * w).sum(1) / w.sum(1)
-    h_ = off(hard); under = hard['kind'] == 0; hard['tone'] = np.clip(hard['tone'] - K['dark'] * under, 0, 1); out = []
-    for name, g, hi, n, drawn, size, thick, few, least, most, tilt, sunk in (('locks', locks.part(hard, ~under), h_[~under], K['locks'], K['drawn'], K['sheet'], K['thick'], K['few'], 2., 9., K['tilt'], 0.), ('inner', locks.part(hard, under), h_[under], K['inner'], K['drawn_inner'], [1024, 1024], K['thick_inner'], 1., 2.5, 14., 0., 1.), ('stray', locks.part(soft, ~near), h[~near], K['stray'], K['drawn_stray'], K['stray_sheet'], 1., 1., 2., 14., K['tilt'], 0.)):
-        if n and len(g['P']): out.append((name, join(locks.cards(name, g, hi, shade, rng, lib, min(n, len(g['P']) // 3), drawn, size, thick, few, least, most, tilt, sunk, K['turn'], K['gap'], K['layer']))))
+    h_ = off(hard); under = hard['kind'] == 0; hard['tone'] = np.clip(hard['tone'] - K['dark'] * under, 0, 1); out = []; ends = []
+    for name, g, hi, n, drawn, size, thick, few, least, most, tilt, sunk in (('locks', locks.part(hard, ~under), h_[~under], K['locks'], K['drawn'], K['sheet'], K['thick'], K['few'], 2., 9., K['tilt'], 0.), ('inner', locks.part(hard, under), h_[under], K['inner'], K['drawn_inner'], [1024, 1024], K['thick_inner'], 1., 3., 16., 0., 1.8), ('stray', locks.part(soft, ~near), h[~near], int(np.clip((~near).sum() / K['stray'], 120, 500)), K['drawn_stray'], K['stray_sheet'], 1.5, 1., 2., 9., K['tilt'], 0.)):
+        if n and len(g['P']):
+            made, tips = locks.cards(name, g, hi, shade, rng, lib, min(n, len(g['P']) // 3), drawn, size, thick, few, least, most, tilt, sunk, K['turn'], K['gap'], K['layer'], crossed=name == 'stray', wide=K['wide'] if name == 'inner' else 1.); out.append((name, join(made)))
+            if name != 'stray': ends.append((name, join(tips)))
     # the skin's picture also takes the roots of all hair, as the published ones do: no bald skin shows between two locks
-    return out, locks.rows(locks.part(soft, near), 9), locks.roots(hard, K['cap'], 9)
+    return out, ends, locks.rows(locks.part(soft, near), 9), locks.roots(hard, K['cap'], 9)
 
 
 if K['loose']:
-    tufts, short, cap = hanging(); fine = len(short['P']); short = locks.pile([short, cap]); sparse = np.ones(len(short['P']), bool)
+    tufts, ends, short, cap = hanging(); sparse = np.ones(len(short['P']), bool)
     for name, part_ in tufts[:-1]: surface(name, name, False, True, *part_)
 else: tubes, fins = twists() if WOVEN is None else braids(); surface('tubes', 'cords', False, True, *join(tubes))
 
@@ -231,24 +236,29 @@ if combed:                                                                      
 C, AX = np.array([0, 60., -8]), nz(np.array([0, .94, -.35])); E1 = np.array([1., 0, 0]); E2 = np.cross(AX, E1); WIDE = np.radians(K['scalp_angle']); Q = K['scalp_size']
 def flat(p): d = nz(p - C); r = np.arccos(np.clip(d @ AX, -1, 1)) / WIDE; x, y = d @ E1, d @ E2; h = np.maximum(np.hypot(x, y), 1e-9); return np.stack([.5 + .5 * r * x / h, .5 + .5 * r * y / h], -1)
 def up(uv): q = (uv - .5) * 2; r = np.linalg.norm(q, axis=-1, keepdims=True); d = q / np.maximum(r, 1e-9); r = r * WIDE; return AX * np.cos(r) + (E1 * d[..., :1] + E2 * d[..., 1:]) * np.sin(r)
-P = short['P']; mid = P[:, P.shape[1] // 2]; few_ = max(1, min(9, len(mid) // 3000)); grown = cKDTree(mid[::few_]); skin = np.flatnonzero((grown.query(A.P, workers=6)[0] < 2.5)); D = cKDTree(nz(A.P[skin] - C)); M = K['scalp_grid']; lin = np.linspace(0, 1, M + 1); uv = np.stack(np.meshgrid(lin, lin), -1); way = up(uv)
-r, k = D.query(way.reshape(-1, 3), k=12, workers=6); w = 1 / (r + .004)[..., None] ** 2; w /= w.sum(1, keepdims=True); S, N = (A.P[skin][k] * w).sum(1), nz((A.PN[skin][k] * w).sum(1)); far = r[:, 0] * 90
-bare = S; nn, off, _ = A.at(mid[::few_]); r, k = grown.query(S, k=60, workers=6); high = np.clip(np.median(off[k], 1), 0, 1.6) * .6 + K['lift']; S = S + N * high[:, None]; eps = 1e-3; T = (up(uv + [eps, 0]) - up(uv - [eps, 0])).reshape(-1, 3); T = nz(T - N * (T * N).sum(1, keepdims=True))
-off = A.at(mid)[1]; side = np.cross(short['way'], short['out']); F0 = flat(P) * Q * SS; F1 = flat(P + side * short['half'][..., None]) * Q * SS - F0
-if combed or K['loose']: short['cover'] = np.clip(short['half'].mean(1) * (3 if K['loose'] else 5) / (2 * WIDE * 90 / Q / SS), .3 if K['loose'] else .5, 1)
-if K['loose']: short['cover'][fine:] = 1
-who, down, sd = draw((Q * SS, Q * SS), np.arange(len(P)), F0[..., 0], F0[..., 1], F1[..., 0], F1[..., 1], (lambda o: o[sparse[o]])(np.argsort(off)))
-N_, T_ = N.reshape(M + 1, M + 1, 3), T.reshape(M + 1, M + 1, 3)
-def frame(i, j):
-    y, x = i / SS / Q * M, j / SS / Q * M; a, b = y.astype(int).clip(0, M - 1), x.astype(int).clip(0, M - 1); f, g = (y - a)[:, None], (x - b)[:, None]; mix = lambda X: (X[a, b] * (1 - g) + X[a, b + 1] * g) * (1 - f) + (X[a + 1, b] * (1 - g) + X[a + 1, b + 1] * g) * f
-    n = nz(mix(N_)); t = nz(mix(T_)); return t, np.cross(t, n), n
-F = paint(who, down, sd, short, frame); texel = 2 * WIDE * 90 / Q; keep('scalp', deeper(F, texel)); print('scalp picture: %.3f mm a texel,' % texel, 'hair on %.2f of it' % (F[..., 7] > 0).mean())
-cell = np.add.reduceat(np.add.reduceat(F[..., 7], (np.arange(M) * Q // M), 0), (np.arange(M) * Q // M), 1); tris = strip(M + 1, M + 1).reshape(M, M, 2, 3)[cell > 2].reshape(-1, 3); q = bare[tris]; q = np.concatenate([q, (q + q[:, [1, 2, 0]]) / 2, q.mean(1, keepdims=True)], 1); tris = tris[np.abs(A.at(q.reshape(-1, 3))[1]).reshape(-1, 7).max(1) < 1.8];    # none across the gap behind an ear
-print('the shell lies off the hair by', np.percentile(far[np.unique(tris)], [50, 99]).round(1))
-on_top = (off >= np.median(off[cKDTree(mid[::2]).query(mid, k=24, workers=6)[1] * 2], 1)) & ~fills if combed else np.ones(len(P), bool)     # what is seen of combed hair is the upper half
-bt = cKDTree(mid[on_top]); r, k = bt.query(S, k=80, workers=6); w = 1 / (r + .8)[..., None]; block = (short['block'][on_top, P.shape[1] // 2][k] * w).sum(1) / w.sum(1); used, tris = np.unique(tris, return_inverse=True); tris = tris.reshape(-1, 3); z = np.zeros((len(used), 4))
-surface('scalp', 'scalp', True, False, S[used], N[used], np.c_[T[used], np.ones(len(used))], uv.reshape(-1, 2)[used], block[used], z, z, tris)
-if K['loose']: surface('fins', tufts[-1][0], True, False, *tufts[-1][1])
+def on_skin(name, short, soft, Q, grid, lift, least):
+    "hair that lies on the skin, as one shell of grid x grid places; least: as how much of a place a hair counts that covers less of it (0: each as all)"
+    P = short['P']; mid = P[:, P.shape[1] // 2]; few_ = max(1, min(9, len(mid) // 3000)); grown = cKDTree(mid[::few_]); skin = np.flatnonzero((grown.query(A.P, workers=6)[0] < 2.5)); D = cKDTree(nz(A.P[skin] - C)); M = grid; lin = np.linspace(0, 1, M + 1); uv = np.stack(np.meshgrid(lin, lin), -1); way = up(uv)
+    r, k = D.query(way.reshape(-1, 3), k=12, workers=6); w = 1 / (r + .004)[..., None] ** 2; w /= w.sum(1, keepdims=True); S, N = (A.P[skin][k] * w).sum(1), nz((A.PN[skin][k] * w).sum(1)); far = r[:, 0] * 90
+    bare = S; nn, off, _ = A.at(mid[::few_]); r, k = grown.query(S, k=60, workers=6); high = np.clip(np.median(off[k], 1), 0, 1.6) * .6 + lift; S = S + N * high[:, None]; eps = 1e-3; T = (up(uv + [eps, 0]) - up(uv - [eps, 0])).reshape(-1, 3); T = nz(T - N * (T * N).sum(1, keepdims=True))
+    off = A.at(mid)[1]; side = np.cross(short['way'], short['out']); F0 = flat(P) * Q * SS; F1 = flat(P + side * short['half'][..., None]) * Q * SS - F0
+    if least: short['cover'] = np.clip(short['half'].mean(1) * least * 10 / (2 * WIDE * 90 / Q / SS), least, 1)
+    who, down, sd = draw((Q * SS, Q * SS), np.arange(len(P)), F0[..., 0], F0[..., 1], F1[..., 0], F1[..., 1], (lambda o: o[sparse[o]] if soft else o)(np.argsort(off)))
+    N_, T_ = N.reshape(M + 1, M + 1, 3), T.reshape(M + 1, M + 1, 3)
+    def frame(i, j):
+        y, x = i / SS / Q * M, j / SS / Q * M; a, b = y.astype(int).clip(0, M - 1), x.astype(int).clip(0, M - 1); f, g = (y - a)[:, None], (x - b)[:, None]; mix = lambda X: (X[a, b] * (1 - g) + X[a, b + 1] * g) * (1 - f) + (X[a + 1, b] * (1 - g) + X[a + 1, b + 1] * g) * f
+        n = nz(mix(N_)); t = nz(mix(T_)); return t, np.cross(t, n), n
+    F = paint(who, down, sd, short, frame); texel = 2 * WIDE * 90 / Q; keep(name, deeper(F, texel)); print(name, 'picture: %.3f mm a texel,' % texel, 'hair on %.2f of it' % (F[..., 7] > 0).mean())
+    cell = np.add.reduceat(np.add.reduceat(F[..., 7], (np.arange(M) * Q // M), 0), (np.arange(M) * Q // M), 1); tris = strip(M + 1, M + 1).reshape(M, M, 2, 3)[cell > 2].reshape(-1, 3); q = bare[tris]; q = np.concatenate([q, (q + q[:, [1, 2, 0]]) / 2, q.mean(1, keepdims=True)], 1); tris = tris[np.abs(A.at(q.reshape(-1, 3))[1]).reshape(-1, 7).max(1) < 1.8];    # none across the gap behind an ear
+    print('the shell lies off the hair by', np.percentile(far[np.unique(tris)], [50, 99]).round(1))
+    on_top = (off >= np.median(off[cKDTree(mid[::2]).query(mid, k=24, workers=6)[1] * 2], 1)) & ~fills if combed else np.ones(len(P), bool)     # what is seen of combed hair is the upper half
+    bt = cKDTree(mid[on_top]); r, k = bt.query(S, k=80, workers=6); w = 1 / (r + .8)[..., None]; block = (short['block'][on_top, P.shape[1] // 2][k] * w).sum(1) / w.sum(1); used, tris = np.unique(tris, return_inverse=True); tris = tris.reshape(-1, 3); z = np.zeros((len(used), 4))
+    surface(name, name, soft, False, S[used], N[used], np.c_[T[used], np.ones(len(used))], uv.reshape(-1, 2)[used], block[used], z, z, tris, None if soft else np.full(len(used), .5 - K['dark'] * .5 if K['loose'] else .5))
+on_skin('scalp', short, True, Q, K['scalp_grid'], K['lift'], .3 if K['loose'] else .5 if combed else 0)
+if K['loose']: on_skin('cap', cap, False, 1024, 44, .1, 0)
+if K['loose']:
+    for name, part_ in ends: surface('tips', name, True, False, *part_)     # the last of every lock once more, see-through: hair thins out towards its end, a cut-out picture only stops
+    surface('fins', tufts[-1][0], True, False, *tufts[-1][1])
 else: surface('fins', 'cords', True, False, *join(fins))
 with open(OUT + '/cards.bin', 'wb') as f:
     for _, a, t in surfaces: [f.write(x.tobytes()) for x in a]; f.write(t.tobytes())
