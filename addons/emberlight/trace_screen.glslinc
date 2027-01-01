@@ -1,58 +1,38 @@
-// The one place that knows how the scene is traced. A second source (a distance field, say) needs only this:
-//   map_interval(origin, normal, dir, t0, t1, last, back) -> rgb: light picked up between t0 and t1, a: 1 if the ray is still free
-// screen_interval: "lost" becomes 1 if the picture cannot say what the ray meets. "last" means nothing follows, so the ray must end somewhere.
-bool was_at(vec4 p, out vec2 uv) { // where the last frame showed a place; p.w = 0: a direction, for the sky
-	vec4 c = F.prev_vp * p; uv = c.xy / c.w * 0.5 + 0.5;
-	bool ok = F.lit_valid > 0.0 && c.w > 0.0 && all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)));
+// How a ray is followed on the picture of the last frame.
+bool was_at(vec3 p, out vec2 uv) { // where the last frame showed a place
+	vec4 c = F.prev_vp * vec4(p, 1.0); uv = c.xy / c.w * 0.5 + 0.5;
+	if (F.lit_valid == 0.0 || c.w <= 0.0 || any(lessThanEqual(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) return false;
 	// Something else was there a moment ago (a body moved): its light says nothing about this place.
-	if (ok && p.w > 0.0) { float was = texelFetch(was_z_tex, ivec2(uv * vec2(F.size)), 0).r; ok = was > 0.0 && abs(was - c.w) < 0.08 + 0.01 * c.w; }
-	return ok;
+	float was = texelFetch(was_z_tex, ivec2(uv * vec2(F.size)), 0).r; return was > 0.0 && abs(was - c.w) < 0.08 + 0.01 * c.w;
 }
-vec3 lit_at(vec4 p, float lod, out bool ok) { vec2 uv; ok = was_at(p, uv); return textureLod(sampler2D(lit_tex, lin), uv, lod).rgb; }
-// Set by screen_interval for the second source: how the picture failed.
-bool g_hidden;  // the ray passed behind something the picture shows
-bool g_back;    // it met something from behind, at g_back_p
-vec3 g_back_p;
-#ifdef FILL
-// Without a second source, what the ray met out of sight is a surface all the same, not open sky: it gives back 0.3 of the light at the probe.
-vec3 g_unseen;
-#define UNSEEN { lost_share = 0.0; return vec4(g_unseen, 0.0); }
-#else
-#define UNSEEN { lost_share = 1.0; return LOST; }
-#endif
-vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float footprint_px, out float lost_share) {
-	g_hidden = false; g_back = false;
-	lost_share = 0.0; const vec4 LOST = vec4(0.0);
-	vec3 o = to_view(origin); vec3 d = mat3(F.view) * dir;
-	float near = F.proj_z.z; bool lost = false;
-	if (-(o.z + d.z * t0) < near) { lost_share = 1.0; return LOST; }
-	if (-(o.z + d.z * t1) < near) { t1 = (-near - o.z) / d.z; lost = true; }
+// rgb: light picked up between t0 and t1, a: 1 if the ray is still free. "last" means nothing follows, so the ray must end somewhere.
+// "off" becomes 1 if it left the picture, or came to its end without meeting anything. "hidden": the light of a surface out of sight.
+vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float footprint_px, vec3 hidden, out float off) {
+	off = 0.0; const vec4 NOTHING = vec4(0.0); vec4 behind = vec4(hidden, 0.0);
+	vec3 o = to_view(origin); vec3 d = mat3(F.view) * dir; bool cut = false;
+	if (-(o.z + d.z * t0) < F.near) { off = 1.0; return NOTHING; }
+	if (-(o.z + d.z * t1) < F.near) { t1 = (-F.near - o.z) / d.z; cut = true; }
 	vec3 a = project_uvz(o + d * t0), b = project_uvz(o + d * t1);
 	vec2 duv = b.xy - a.xy;
-	if (any(lessThan(a.xy, vec2(0.0))) || any(greaterThan(a.xy, vec2(1.0)))) { lost_share = 1.0; return LOST; }
+	if (any(lessThan(a.xy, vec2(0.0))) || any(greaterThan(a.xy, vec2(1.0)))) { off = 1.0; return NOTHING; }
 	// Cut at the edge of the screen
 	vec2 edge = mix(a.xy, 1.0 - a.xy, greaterThan(duv, vec2(0.0))) / max(abs(duv), vec2(1e-9));
-	float s_end = min(edge.x, edge.y); if (s_end < 1.0) lost = true; else s_end = 1.0;
+	float s_end = min(edge.x, edge.y); if (s_end < 1.0) cut = true; else s_end = 1.0;
 	vec2 dpx = abs(duv) * s_end * vec2(F.size); float len = max(dpx.x, dpx.y);
 	float n = clamp(ceil(len / max(footprint_px * F.stride_scale, 1.0)), 1.0, F.max_steps * (last ? 2.0 : 1.0));
 	int mip = clamp(int(log2(max(len / n, 1.0))) - 1, 0, 4); ivec2 msize = max(F.size >> mip, ivec2(1));
 	float lod = max(log2(max(footprint_px, 1.0)) - 1.0, 0.0);
-	float iza = 1.0 / a.z, izb = 1.0 / b.z; float prev_diff = -1.0, prev_s = 0.0; bool at_sky = false;
-#ifdef FILL
+	float iza = 1.0 / a.z, izb = 1.0 / b.z; float prev_diff = -1.0, prev_s = 0.0;
 	vec2 went_uv = vec2(-1.0); float gap = 0.0; // where the ray went behind something, and how close behind it came
-#endif
 	for (float i = 0.0; i <= n; i += 1.0) {
 		float s = s_end * i / n; vec2 uv = a.xy + duv * s; float z = 1.0 / mix(iza, izb, s);
 		float zs = texelFetch(z_tex, clamp(ivec2(uv * vec2(msize)), ivec2(0), msize - 1), mip).r;
-		at_sky = zs == 0.0;
-		float diff = at_sky ? -1e3 : z - zs;
-#ifdef FILL
+		float diff = zs == 0.0 ? -1e3 : z - zs;
 		// Behind something. How deep that is the picture does not tell: it is taken to be as deep as it is wide along the ray.
-		if (!at_sky && diff >= F.thickness) {
+		if (diff >= F.thickness) {
 			if (went_uv.x < 0.0) { went_uv = a.xy + duv * prev_s; gap = diff; }
-			gap = min(gap, diff); if (length((uv - went_uv) * vec2(F.size)) * F.px * zs > gap) UNSEEN
+			gap = min(gap, diff); if (length((uv - went_uv) * vec2(F.size)) * F.px * zs > gap) return behind;
 		} else went_uv = vec2(-1.0);
-#endif
 		float bias = 0.002 * z; bool crossed = i > 0.0 && prev_diff <= bias && diff > bias;
 		if (crossed || (diff > bias && diff < F.thickness)) {
 			// Between the last step and this one the ray went from in front of the picture to behind it: find the place.
@@ -70,58 +50,15 @@ vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float
 				// pixel to the next, and the ray may come through between two of them: that is no gap.
 				vec3 sn = mat3(F.view) * texelFetch(normal_tex, clamp(ivec2(huv * vec2(F.size)), ivec2(0), F.size - 1), 0).xyz;
 				float slant = F.px * hz * length(sn.xy) / max(abs(dot(sn, unproject_v(huv, 1.0))), 0.02);
-				if (hz == 0.0 || rz - hz > F.thickness + abs(rz - ry) + slant) { g_hidden = true; prev_diff = diff; prev_s = s; continue; }
+				if (hz == 0.0 || rz - hz > F.thickness + abs(rz - ry) + slant) { prev_diff = diff; prev_s = s; continue; }
 			}
-			ivec2 hp = clamp(ivec2(huv * vec2(F.size)), ivec2(0), F.size - 1);
-			vec3 hn = texelFetch(normal_tex, hp, 0).xyz;
-			if (dot(hn, dir) > 0.05) { g_back = true; g_back_p = to_world(unproject_v(huv, hz)); UNSEEN } // reached from behind: that side was not on the picture
-			bool ok; vec3 hw = to_world(unproject_v(huv, hz));
-			vec3 c = lit_at(vec4(hw, 1.0), lod, ok);
-			if (!ok) UNSEEN
-			return vec4(c, 0.0);
+			vec3 hn = texelFetch(normal_tex, clamp(ivec2(huv * vec2(F.size)), ivec2(0), F.size - 1), 0).xyz; vec2 was;
+			// Reached from behind, or not there a frame ago: that side was not on the picture.
+			if (dot(hn, dir) > 0.05 || !was_at(to_world(unproject_v(huv, hz)), was)) return behind;
+			return vec4(textureLod(sampler2D(lit_tex, lin), was, lod).rgb, 0.0);
 		}
-		if (diff >= F.thickness) g_hidden = true;
 		prev_diff = diff; prev_s = s;
 	}
-#ifdef MAP // the sky as the map has it: the picture's has the sun's disc in it, which the lamps' side already counts
-	if (last && !lost && at_sky) return vec4(map_sky(dir), 0.0);
-#elif !defined(FILL) // its light is the fill's, for the same reason
-	if (last && !lost && at_sky) { bool ok; vec3 c = lit_at(vec4(dir, 0.0), lod, ok); if (ok) return vec4(c, 0.0); }
-#endif
-	if (lost || last) { lost_share = 1.0; return LOST; }
+	if (cut || last) { off = 1.0; return NOTHING; }
 	return vec4(0.0, 0.0, 0.0, 1.0);
 }
-
-#ifdef MAP
-#define MAP_EARLY 0.5 // neighbouring probes measure their ray pieces differently: start early enough to leave no gap
-// Second source: where the picture has no answer, the same piece of the ray goes through the map instead.
-#ifndef HIT_LOD
-#define HIT_LOD 2.0 // which of the averaged pictures bounced light reads
-#endif
-vec3 map_hit_light(vec3 p, vec3 n) {
-	// On the picture after all? Then its finished light is known, with textures and every bounce.
-	vec3 v = to_view(p); if (-v.z > F.proj_z.z) {
-		vec3 s = project_uvz(v); if (all(greaterThan(s.xy, vec2(0.0))) && all(lessThan(s.xy, vec2(1.0)))) {
-			ivec2 px = ivec2(s.xy * vec2(F.size)); float z = texelFetch(z_tex, px, 0).r;
-			if (z > 0.0 && abs(z - s.z) < 0.03 + 0.01 * s.z && dot(texelFetch(normal_tex, px, 0).xyz, n) > 0.5) { bool ok; float lod = HIT_LOD;
-				vec3 c = lit_at(vec4(p, 1.0), lod, ok); if (ok) return c; }
-		}
-	}
-	return map_shade(p, n);
-}
-float g_leaf_to = 1e4; // where this piece of the ray ends for the leaves: unlike walls they must not be met twice, by two pieces that overlap
-// The same piece of a ray through the map. back: how far off the picture met something from behind (0: it did not). a: 1 if the ray is still free,
-// less if leaves took a part of it.
-vec4 map_interval(vec3 origin, vec3 normal, vec3 dir, float t0, float t1, bool last, float back) {
-	// The picture shows only the front of an arm; the ray may well pass through the gap behind it. The map knows where bodies end, so it decides alone.
-	if (back > 0.0 && map_moving(origin + dir * back) >= 0) back = 0.0;
-	float t; vec3 n; vec3 o = origin + normal * map_push(); float reach = last ? 1e4 : t1; if (back > 0.0) reach = min(reach, back + 0.15);
-	bool hit = map_march(o, dir, MAP_EARLY * t0, reach, true, t, n);
-	// From one part of a body straight into another: in a narrow gap, between arm and side, the start lies inside the map's coarse body. Go through, once.
-	if (hit && t - MAP_EARLY * t0 < 0.06 && map_moving(o + dir * t) >= 0 && map_moving(origin) >= 0) hit = map_march(o, dir, t + 0.15, reach, true, t, n);
-	if (hit) return leaf_over(vec4(map_hit_light(o + dir * t, n), 0.0), origin, dir, t0, min(t, g_leaf_to));
-	// Met from behind, but not in the map: a leaf, say. It blocks the ray; its unseen side is taken to give back 0.3 of the light there.
-	if (back > 0.0) return vec4(0.3 * store_light(origin + dir * back, -dir), 0.0);
-	return leaf_over(last ? vec4(map_sky(dir), 0.0) : vec4(0.0, 0.0, 0.0, 1.0), origin, dir, t0, last ? 1e4 : min(t1, g_leaf_to));
-}
-#endif

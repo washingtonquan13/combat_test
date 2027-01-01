@@ -37,46 +37,11 @@ edit("sssr/ffx_sssr_classify_tiles.h",("needs_ray = needs_ray && (!needs_denoise
         // a pixel whose group leader does not trace has to trace for itself
         is_base_ray = is_base_ray || !(IsReflectiveSurface(base_pixel, base_roughness) && IsGlossyReflection(base_roughness));
     #endif
-    needs_ray = needs_ray && (!needs_denoiser || is_base_ray); // Make""",1),
- ("FFX_GROUPSHARED FfxUInt32 g_TileCount;","""#ifdef MAP_LIST
-layout(set = 0, binding = 41) uniform texture2D r_bounced;
-#endif
-FFX_GROUPSHARED FfxUInt32 g_TileCount;""",1),
- ("        intersection_output.xyz = FFX_SSSR_SampleEnvironmentMap(world_space_reflected_direction, sqrt(roughness));","""        #ifdef MAP_LIST
-            intersection_output.xyz = texelFetch(r_bounced, FfxInt32x2(dispatch_thread_id), 0).rgb; // the denoiser carries this over the edge between wet and dry: the sky would leave a pale line there
-        #else
-            intersection_output.xyz = FFX_SSSR_SampleEnvironmentMap(world_space_reflected_direction, sqrt(roughness));
-        #endif""",1))
+    needs_ray = needs_ray && (!needs_denoiser || is_base_ray); // Make""",1))
 edit("sssr/ffx_sssr_intersect.h",("LoadDepth(texel_coords / 2, 1);","""LoadDepth(texel_coords / 2, 1);
     #ifdef EXACT_HITS
         surface_z = FFX_SSSR_LoadDepth(texel_coords, 0);
     #endif""",1))
-# Ours: what the picture cannot answer goes on a list for the map (reflect.glsl.txt), with the stretch the picture has already shown to be free.
-edit("sssr/ffx_sssr_intersect.h",("void Intersect(FfxUInt32 group_index","""#ifdef MAP_LIST
-layout(set = 0, binding = 40, std430) buffer rw_map_rays { FfxUInt32 map_args[3]; FfxUInt32 map_count; FfxUInt32 map_ray[]; };
-FfxUInt32 PackDirection(FfxFloat32x3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); if (d.z < 0.0) d.xy = (1.0 - abs(d.yx)) * FfxFloat32x2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0); return packUnorm2x16(d.xy * 0.5 + 0.5); }
-#endif
-void Intersect(FfxUInt32 group_index""",1),
-("        ++i;\n","""        ++i;
-        #ifdef MAP_LIST
-            if (any(lessThan(position, FfxFloat32x3(0.0))) || any(greaterThan(position, FfxFloat32x3(1.0)))) break; // out of the picture: nothing more to find
-        #endif
-""",1),
-("    // Sample environment map.\n","""    #ifdef MAP_LIST
-    if (confidence < 0.996) {
-        FfxFloat32x3 to_edge = ffxLerp(screen_uv_space_ray_origin, 1.0 - screen_uv_space_ray_origin, FfxFloat32x3(greaterThan(screen_space_ray_direction, FfxFloat32x3(0.0)))) / max(abs(screen_space_ray_direction), FfxFloat32x3(1e-12));
-        FfxFloat32 t_hit = length(hit - screen_uv_space_ray_origin) / max(length(screen_space_ray_direction), 1e-12), t_out = min(min(to_edge.x, to_edge.y), to_edge.z);
-        FfxFloat32 free_length = t_hit <= t_out ? world_ray_length : length(ScreenSpaceToWorldSpace(screen_uv_space_ray_origin + screen_space_ray_direction * (t_out * 0.999)) - world_space_origin);
-        FfxBoolean from_behind = t_hit <= t_out && FFX_SSSR_LoadDepth(FfxInt32x2(screen_size * hit.xy), 0) > 0.0 && dot(FFX_SSSR_LoadWorldSpaceNormal(FfxInt32x2(screen_size * hit.xy)), world_space_ray) > 0.0;
-        FfxUInt32 at = atomicAdd(map_count, 1u); if ((at & 63u) == 0u) atomicAdd(map_args[0], 1u);
-        map_ray[at * 3u] = packed_coords; map_ray[at * 3u + 1u] = PackDirection(FFX_MATRIX_MULTIPLY(InvView(), FfxFloat32x4(view_space_reflected_direction, 0)).xyz);
-        map_ray[at * 3u + 2u] = packHalf2x16(FfxFloat32x2(min(free_length, 6e4), from_behind ? -1.0 - confidence : confidence));
-        FFX_SSSR_StoreRadiance(coords, FfxFloat32x4(reflection_radiance * confidence, world_ray_length));
-        return;
-    }
-    #endif
-    // Sample environment map.
-""",1))
 D="denoiser/ffx_denoiser_reflections_callbacks_glsl.h"
 edit(D,("binding = 1000)","binding = 60)",1),("r11f_g11f_b10f","rgba16f",1),("        FfxFloat32      roughnessThreshold;\n","        FfxFloat32      roughnessThreshold;\n        FfxFloat32      maxHistory;\n",1))
 edit("denoiser/ffx_denoiser_reflections_reproject.h",("struct FFX_DNSR_Reflections_Moments {","bool moves = false; // ours: this surface goes its own way\nstruct FFX_DNSR_Reflections_Moments {",2),
@@ -106,8 +71,8 @@ for d in ("sssr","denoiser"):
         jobs.append((q,n,[]))
         if n=="intersect": pass
         if n=="dn_prefilter": jobs.append((q,"dn_prefilter_even",["-DEVEN_BLUR"]))
-        if n=="intersect": jobs.append((q,"intersect_exact",["-DEXACT_HITS"])); jobs.append((q,"intersect_map",["-DEXACT_HITS","-DMAP_LIST"]))
-        if n=="classify_tiles": jobs.append((q,"classify_fixed",["-DFIX_EDGES"])); jobs.append((q,"classify_map",["-DFIX_EDGES","-DMAP_LIST"]))
+        if n=="intersect": jobs.append((q,"intersect_exact",["-DEXACT_HITS"]))
+        if n=="classify_tiles": jobs.append((q,"classify_fixed",["-DFIX_EDGES"]))
         if n=="prepare_blue_noise_texture": jobs.append((q,"noise_r2",["-DR2_NOISE"]))
 for f in sorted(os.listdir(B+"/shaders")):
     if f.endswith(".comp"): jobs.append((B+"/shaders/"+f,f[:-5],[]))

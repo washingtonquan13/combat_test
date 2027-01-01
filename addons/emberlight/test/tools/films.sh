@@ -7,7 +7,6 @@ while read n o; do
 done <<L
 sdf mode=sdfgi cell=0.1
 now mode=emberlight cell=0.1
-map mode=emberlight fall=map
 bs4 mode=brix sh=_s4 look=3
 amd mode=brix sh=_amd look=3
 L

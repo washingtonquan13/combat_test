@@ -36,8 +36,8 @@ func _ready() -> void:
 	visible = false
 	_close_button.pressed.connect(close)
 	_reset_button.pressed.connect(GameSettings.reset_bindings)
-	_illumination = _add_display_choice("Global illumination", ["Off", "Low", "High", "Low, on screen", "High, on screen"],
-			"Low: light that comes back from walls. High: reflections too. On screen: worked out from what the picture shows alone, much faster.")
+	_illumination = _add_display_choice("Global illumination", ["Off", "Low", "High"],
+			"Low: light that comes back from walls. High: reflections too.")
 	for button: Button in [_close_button, _reset_button, _fullscreen_check, _vsync_check, _illumination]:
 		_style_button(button)
 	_build_rows()

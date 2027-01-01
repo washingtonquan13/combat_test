@@ -3,11 +3,10 @@
 extends Node3D
 
 const THIN := 0.05
-var o := {"mode": "brix", "cams": "main", "cell": "0.2", "frames": "240", "out": "", "lamp": "1", "sun": "1", "only": "0", "debug": "-1", "res": "2", "bench": "0", "movie": "0", "furnace": "0", "trace": "0", "gain": "1", "spec": "0", "cascades": "4", "stats": "0", "mover": "0", "conv": "", "lampseq": "0", "gi": "1", "dump": "0", "fill": "1", "thick": "0.15", "levels": "4", "interval": "16", "spacing": "0", "steps": "8", "stride": "0.5", "albedo": "0.5", "series": "", "from": "0", "to": "480", "spp": "48", "turn": "0", "event": "off", "time": "-1", "seen": "0", "foliage": "0", "overlap": "1", "fall": "sdfgi", "sh": "", "look": "0", "mcell": "0.2", "feed": "1", "bounce": "0.5", "scene": "room", "occ": "1", "ys": "2", "bounces": "8", "fx": "", "def": "", "fresh": "0.1", "slack": "0.02", "segs": "", "rest": "1500", "people": "0", "pmap": "mesh", "mask": "0", "raw": "0", "hold": "0", "updates": "2", "door": "0", "follow": "0", "shift": "0", "fan": "2"}
+var o := {"mode": "brix", "cams": "main", "cell": "0.2", "frames": "240", "out": "", "lamp": "1", "sun": "1", "only": "0", "debug": "-1", "res": "2", "bench": "0", "movie": "0", "furnace": "0", "trace": "0", "gain": "1", "spec": "0", "cascades": "4", "stats": "0", "mover": "0", "conv": "", "lampseq": "0", "gi": "1", "dump": "0", "fill": "1", "thick": "0.15", "levels": "4", "interval": "16", "spacing": "0", "steps": "8", "stride": "0.5", "albedo": "0.5", "series": "", "from": "0", "to": "480", "spp": "48", "turn": "0", "event": "off", "time": "-1", "seen": "0", "foliage": "0", "overlap": "1", "sh": "", "look": "0", "bounce": "0.5", "scene": "room", "occ": "1", "ys": "2", "fx": "", "fresh": "0.1", "slack": "0.02", "segs": "", "rest": "1500", "raw": "0", "hold": "0", "door": "0"}
 var cams := {
 	"main": [Vector3(3.1, 1.75, 2.75), Vector3(-1.6, 0.75, -1.6), 68.0],
 	"tent": [Vector3(-0.9, 1.5, 0.9), Vector3(-2.6, 0.35, -1.6), 60.0],
-	"beside": [Vector3(-2.3, 1.2, 0.5), Vector3(-4.0, 0.9, 0.5), 52.0],
 	"corridor": [Vector3(3.4, 1.6, -3.9), Vector3(-2.5, 1.0, -3.5), 70.0],
 	"leaves": [Vector3(0.9, 1.35, -0.7), Vector3(-1.1, 0.45, 1.8), 58.0],
 	"yard": [Vector3(5.6, 2.3, 5.8), Vector3(-0.4, 0.5, -0.6), 58.0],
@@ -77,7 +76,7 @@ func build() -> void:
 	add(0, Vector3(0.35, 0.35, 0.35), Vector3(-3.2, 0.35, 1.0), Color(0.55, 0.36, 0.2), Vector3(0, 35, 0))
 	add(1, Vector3.ONE * 0.45, Vector3(1.7, 0.45, -1.5), Color(0.5, 0.5, 0.5))
 	add(2, Vector3(0.24, 0.65, 0.24), Vector3(-1.0, 0.89, -0.6), Color(0.5, 0.5, 0.5))
-	if o.mover == "1" or o.movie == "1" or (o.time != "-1" and o.people == "0"):
+	if o.mover == "1" or o.movie == "1" or o.time != "-1":
 		mover = add(0, Vector3(0.4, 0.7, 0.4), mover_at(0.0), Color(0.85, 0.75, 0.1))
 		mover.node.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 
@@ -99,7 +98,7 @@ func build_yard() -> void:
 		add(0, Vector3(s, 0.005, 1.1), Vector3(-2.5 + side * s * cos(deg_to_rad(t)), s * sin(deg_to_rad(t)), -1.0), Color(0.72, 0.62, 0.42), Vector3(0, 0, -side * t))
 	for q: Vector3 in [Vector3(-5.2, 1.7, -2.6), Vector3(5.6, 1.7, -3.6), Vector3(6.2, 1.7, 3.0), Vector3(-3.4, 1.7, 5.2)]: add(2, Vector3(0.17, 1.7, 0.17), q, Color(0.32, 0.23, 0.16)) # trunks
 	add(0, Vector3(0.75, 0.14, 0.16), Vector3(0.3, 0.14, 1.75), Color(0.4, 0.27, 0.16), Vector3(0, 12, 0)) # log to sit on
-	if o.mover == "1" or (o.movie != "0" and o.people == "0"): mover = add(2, Vector3(0.24, 0.62, 0.24), walk_at(0.0), Color(0.6, 0.25, 0.2)); mover.node.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+	if o.mover == "1" or o.movie != "0": mover = add(2, Vector3(0.24, 0.62, 0.24), walk_at(0.0), Color(0.6, 0.25, 0.2)); mover.node.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 func walk_at(t: float) -> Vector3:
 	return Vector3(-1.6 + 0.65 * t, 0.86, 1.1 + 0.9 * sin(t * 0.7))
 
@@ -129,7 +128,7 @@ func card(st: SurfaceTool, x: Transform3D, half: Vector2, grass: bool, colour: C
 		st.set_normal(-x.basis.z); st.set_uv(Vector2((c.x * 0.5 + 0.5) * 0.5 + (0.5 if grass else 0.0), 0.5 - c.y * 0.5))
 		var v := x * Vector3(c.x * half.x, c.y * half.y, 0.0)
 		st.set_uv2(Vector2(clampf(v.y, 0.0, 1.0), 0.0)); st.add_vertex(v)
-	if o.mode == "ref" or o.fall == "exact": prims.append({"half": Vector3(half.x, half.y, float(grass)), "type": 4, "albedo": colour, "xform": x})
+	if o.mode == "ref": prims.append({"half": Vector3(half.x, half.y, float(grass)), "type": 4, "albedo": colour, "xform": x})
 
 func plant() -> void:
 	var img := leaf_image(); var rng := RandomNumberGenerator.new(); rng.seed = 11
@@ -154,7 +153,6 @@ func plant() -> void:
 		m.set_shader_parameter("albedo", colour); m.set_shader_parameter("leaves", leaf_tex); materials.append(m); foliage.append(m)
 		st.index()
 		var n := MeshInstance3D.new(); n.mesh = st.commit(); n.material_override = m; n.gi_mode = GeometryInstance3D.GI_MODE_STATIC; add_child(n)
-		if o.mode != "ref" and o.fall != "exact": prims.append({"node": n, "half": Vector3.ONE, "type": 9, "albedo": colour, "xform": Transform3D()})
 
 func wind(t: float) -> void:
 	for m in foliage: m.set_shader_parameter("wind_t", t)
@@ -225,7 +223,6 @@ func _ready() -> void:
 	else:
 		build()
 		if o.foliage == "1": plant()
-	if o.people != "0": add_people()
 	var sky := Sky.new(); var sm := ShaderMaterial.new()
 	sm.shader = preload("res://room/sky.gdshader"); sm.set_shader_parameter("scale", sky_scale())
 	sky.sky_material = sm; sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -260,7 +257,7 @@ func _ready() -> void:
 	for m in materials: m.set_shader_parameter("gi_gain", float(o.gain))
 	if o.spec == "1": materials[0].set_shader_parameter("spec", 0.5); materials[0].set_shader_parameter("rough", 0.25)
 	add_child(cam); cam.near = 0.05; cam.far = 60.0; cam.current = true
-	if o.mode == "sdfgi" or (o.mode == "emberlight" and o.fall == "sdfgi"):
+	if o.mode == "sdfgi":
 		env.sdfgi_enabled = true; env.sdfgi_min_cell_size = float(o.cell); env.sdfgi_use_occlusion = o.occ == "1"; env.sdfgi_y_scale = int(o.ys)
 		env.sdfgi_read_sky_light = true; env.sdfgi_bounce_feedback = float(o.bounce)
 		if o.conv != "": RenderingServer.environment_set_sdfgi_frames_to_converge(int(o.conv))
@@ -273,55 +270,6 @@ func _ready() -> void:
 		var c := Compositor.new(); c.compositor_effects = [GIEffect.new(GIEffect.Job.KEEP_PICTURE, shared)]
 		cam.compositor = c
 	run()
-
-# People: option people=N, pmap=none|caps|mesh (how the map knows them)
-var people: Array[Person] = []; var helper: Object
-const FACE := 0.0
-func add_people() -> void:
-	helper = ClassDB.instantiate("PeopleMesh")
-	for i in int(o.people):
-		var p := Person.new("m2" if i % 2 == 0 else "w5"); add_child(p); people.append(p); materials.append_array(p.mats)
-	people_at(0.0)
-func stand(p: Person, clip: String, t: float, at: Vector3, dir: Vector3) -> void:
-	p.pose(clip, t, Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z) + FACE), at))
-func people_at(t: float) -> void:
-	if people.is_empty(): return
-	var seg: String = o.segs.split(",")[0] if seg_now == "" else seg_now
-	for i in people.size():
-		var p := people[i]
-		if o.scene == "yard" or seg == "crowd": # round the fire, or round the middle of the room
-			var c := Vector3(FIRE.x, 0, FIRE.z) if o.scene == "yard" else Vector3(0.6, 0, 0.6); var r := 1.45 + 0.45 * (i % 3); var a := t * 1.64 / r + i * TAU / people.size() + (0.6 if o.scene == "yard" else 0.0)
-			stand(p, "walk", t + i * 0.31, c + Vector3(sin(a), 0, cos(a)) * r, Vector3(cos(a), 0, -sin(a)))
-		elif seg == "dusk": # the lamp goes off while one walks back and the other stands at the red wall
-			if i == 0: stand(p, "walk", t, Vector3(2.9 - 1.64 * t, 0, 0.35), Vector3.LEFT)
-			else: stand(p, "idle", t, Vector3(-2.2, 0, 0.6), Vector3(1, 0, 0.5))
-		elif seg == "wallrun": # one runs through between the lamp and the red wall
-			if bulb: lamp.position = Vector3(-2.3, 1.5, -0.4); bulb.position = lamp.position
-			if i == 0: stand(p, "run", t, Vector3(-3.3, 0, -2.3 + 4.31 * t), Vector3(0, 0, 1))
-			else: stand(p, "idle", t, Vector3(0.6, 0, 0.4), Vector3(-1, 0, 0))
-		elif seg == "beside": # both close to the red wall, just outside the picture on either side
-			stand(p, "idle", t, Vector3(-3.55, 0, 1.62 if i == 0 else -0.62), Vector3(0, 0, 1) if i == 0 else Vector3(0.3, 0, -1))
-		elif seg == "off_screen": # one walks behind the camera's edge, the other stands in view
-			if i == 0: stand(p, "walk", t, Vector3(-3.2 + 1.64 * t, 0, 2.6), Vector3.RIGHT)
-			else: stand(p, "idle", t, Vector3(-0.2, 0, 0.8), Vector3(1, 0, 1))
-		else:
-			if i == 0: stand(p, "walk", t, Vector3(-3.4 + 1.64 * t, 0, 0.1), Vector3.RIGHT)
-			else: stand(p, "run", t, Vector3(3.3 - 4.31 * (t - 1.2), 0, 1.15), Vector3.LEFT)
-	if ref:
-		var v := PackedVector3Array(); var idx := PackedInt32Array(); var c := PackedVector3Array()
-		for p in people:
-			var at := v.size(); v.append_array(p.triangles(helper)); c.append_array(p.data.c)
-			for k: int in p.data.i: idx.append(k + at)
-		ref.people(helper.tree(v, idx, c))
-var seg_now := ""
-func map_people() -> Array: # for the map: [mesh, transform, ...]; fills ember.moving with their colours
-	var dyn := []
-	for p in people:
-		for c in p.capsules:
-			var x: Transform3D = p.rel(c.bone) * c.x; ember.moving.append([x, c.half * (1.0 if o.pmap == "caps" else 1.15), c.colour])
-			if o.pmap == "caps": dyn.append_array([c.id, x])
-		if o.pmap == "mesh": ember.map.update_mesh(p.placed_low, p.triangles_low(helper)); dyn.append_array([p.placed_low, Transform3D()])
-	return dyn
 
 func use_effects() -> void:
 	var c := Compositor.new()
@@ -355,83 +303,12 @@ func setup_emberlight() -> void:
 	ember = EmberlightEffect.Core.new()
 	ember.levels = int(o.levels); ember.interval = float(o.interval); ember.probe_spacing = float(o.spacing); ember.thickness = float(o.thick)
 	ember.max_steps = float(o.steps); ember.stride = float(o.stride); ember.overlap = float(o.overlap); ember.fresh = float(o.fresh); ember.slack = float(o.slack)
-	for d in o.def.split(",", false): ember.test["defs"] = ember.test.get("defs", "") + "#define " + d.replace(":", " ") + ("" if ":" in d else " 1") + "\n" # try-outs
-	if o.fall == "exact": exact_test()
-	ember.test["updates"] = int(o.updates)
-	ember.fan_below = int(o.fan)
-	ember.test["count"] = o.stats != "0"
-	if o.fall == "map": setup_map()
+	ember.sky = make_cube()
 	for m in materials: m.set_shader_parameter("gi_diffuse", ember.output); m.set_shader_parameter("ember", 1.0)
 	shared.active = true
 	var c := Compositor.new(); c.compositor_effects = EmberlightEffect.pair(ember)
-	if ember.gi_cache: c.compositor_effects = ([GIEffect.new(GIEffect.Job.BEFORE_LIGHTING, shared)] as Array[CompositorEffect]) + c.compositor_effects
 	c.compositor_effects = c.compositor_effects + ([GIEffect.new(GIEffect.Job.KEEP_PICTURE, shared)] as Array[CompositorEffect])
 	cam.compositor = c
-
-func linear(c: Color) -> Color: return c.srgb_to_linear()
-func setup_map() -> void:
-	var map: Object = ClassDB.instantiate("BrixelizerMap"); var solid := prims.filter(func(p): return p.type != 9) # no leaves
-	for p in solid:
-		var a: Array = p.node.mesh.surface_get_arrays(0); p.id = map.add_mesh(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX])
-	if o.pmap == "mesh": for p in people: p.placed_low = map.add_mesh(p.data.low_v, p.data.low_i)
-	if o.pmap == "caps":
-		for p in people:
-			for c in p.capsules: if not c.has("id"): var m := Person.capsule_mesh(c.half * 0.92); c.id = map.add_mesh(m[0], m[1])
-	ember.map_center = Vector3(0, 1.4, -0.6)
-	if not map.setup({"shader_dir": "res://addons/emberlight_map/shaders", "voxel_size": float(o.mcell), "cascades": 4, "center": ember.map_center, "stats": o.stats == "1"}): get_tree().quit(1); return
-	for p in solid:
-		if p != mover: map.add_static(p.id, p.node.transform, linear(p.albedo))
-	ember.map = map; ember.off_screen = EmberlightEffect.OffScreen.BRIXELIZER_MAP; ember.sky = make_cube(); ember.feedback = o.feed != "0"; map_scene()
-	if o.feed == "cache": setup_cache()
-func setup_cache() -> void: # Brixelizer GI runs beside Emberlight only to fill its radiance cache; its picture is not used
-	bx = ClassDB.instantiate("BrixelizerGI"); var ids := {}
-	for i in prims.size():
-		if prims[i].type == 9: continue
-		var a: Array = prims[i].node.mesh.surface_get_arrays(0); ids[i] = bx.add_mesh(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX])
-	bx.setup({"shader_dir": "res://addons/brixelizer/shaders" + o.sh, "width": size.x, "height": size.y, "voxel_size": float(o.mcell), "cascades": 4, "resolution": int(o.res), "stats": false, "gi": true, "specular": false})
-	for i in ids:
-		if prims[i] != mover: bx.add_static(ids[i], prims[i].node.transform)
-	if mover: bx.set_dynamic([mover.id, mover.node.transform]) # the same numbers as in the map
-	bx.set_params({"debug": -1, "center": Vector3(0, 1.4, -0.6), "gi_from_frame": 24})
-	shared.bx = bx; shared.env = make_cube(); shared.noise = make_noise(); ember.gi_cache = bx
-func map_scene() -> void: # what the game has to tell Emberlight every frame
-	var lc := linear(lamp.light_color) * lamp.light_energy; var sc := linear(sun.light_color) * sun.light_energy
-	ember.lamps = [[lamp.position, lamp.omni_range, Vector3(lc.r, lc.g, lc.b), lamp.omni_attenuation]] if lamp.visible else []
-	ember.sun_dir = sun.global_basis.z; ember.sun_color = Vector3(sc.r, sc.g, sc.b) * float(sun.visible)
-	ember.moving = []; var dyn := []
-	if mover and mover.has("id"):
-		var c := linear(mover.albedo); ember.moving = [[mover.node.transform, Vector3(mover.half.x, mover.half.y + (mover.half.x if mover.type == 2 else 0.0), mover.half.z), Vector3(c.r, c.g, c.b)]]
-		dyn = [mover.id, mover.node.transform]
-	if o.pmap != "none": dyn.append_array(map_people())
-	ember.map.set_dynamic(dyn)
-func _process(_d: float) -> void:
-	if ember and ember.map: var t0 := Time.get_ticks_usec(); map_scene(); cpu_us.append(Time.get_ticks_usec() - t0)
-var cpu_us := []
-
-# Ceiling test: what the picture cannot say is answered by the exact shapes (as good as any distance field could get). bounces= path length
-func exact_test() -> void:
-	var t := FileAccess.get_file_as_string("res://room/reference.glsl.txt")
-	t = t.substr(t.find("struct Prim"), t.find("// on_screen = 1") - t.find("struct Prim"))
-	var lines := []
-	for l in t.split("\n"):
-		if not l.begins_with("layout("): lines.append(l)
-	t = "\n".join(lines).replace("pc.count", "int(E.sun_dir.w)").replace("pc.sun_color", "E.sun_color").replace("u.lamp", "E.lamp").replace("u.sun_dir", "E.sun_dir").replace("PI;", "PI;")
-	var head := "layout(set = 2, binding = 0, std430) readonly buffer P {"
-	t = t.replace("uint seed;", head + " Prim prims[]; };\nlayout(set = 2, binding = 1, std140) uniform EX { vec4 lamp, lamp_color, sun_dir, sun_color; } E;\nlayout(set = 2, binding = 2) uniform texture2D leaf_tex;\nuint seed;")
-	t += "vec3 exact(vec3 p, vec3 d) { vec3 sum = vec3(0), thr = vec3(1), n; for (int b = 0; b < %s; b++) { int id; float t = hit(p, d, 200.0, id, n); if (id < 0) { sum += thr * sky(d); break; } p += d * t + n * 1e-3; thr *= prims[id].albedo.rgb; sum += thr * direct(p, n); d = cosdir(n); } return sum; }\n" % o.bounces
-	var state := {}; var list := prims.duplicate(); var sc := sun.light_color.srgb_to_linear() * sun.light_energy * float(sun.visible)
-	ember.test = {"glsl": t, "uniforms": func(rd: RenderingDevice, f: int) -> Array[RDUniform]:
-		var lc := lamp.light_color.srgb_to_linear() * lamp.light_energy * float(lamp.visible); var z := sun.global_basis.z; var lp := lamp.position
-		var u := PackedFloat32Array([lp.x, lp.y, lp.z, lamp.omni_range, lc.r, lc.g, lc.b, sky_scale(), z.x, z.y, z.z, list.size(), sc.r, sc.g, sc.b, f]).to_byte_array()
-		if state.is_empty():
-			var b := Reference.pack(list).to_byte_array(); state.p = rd.storage_buffer_create(b.size(), b); state.u = rd.uniform_buffer_create(64)
-			state.l = RenderingServer.texture_get_rd_texture(leaf_tex.get_rid()) if leaf_tex else RenderingServer.texture_get_rd_texture(RenderingServer.get_white_texture())
-		rd.buffer_update(state.u, 0, 64, u) if state.get("f", -1) != f else null
-		state.f = f
-		var a: Array[RDUniform] = []
-		for e in [[0, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, state.p], [1, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, state.u], [2, RenderingDevice.UNIFORM_TYPE_TEXTURE, state.l]]:
-			var x := RDUniform.new(); x.binding = e[0]; x.uniform_type = e[1]; x.add_id(e[2]); a.append(x)
-		return a}
 
 func setup_stage1() -> void:
 	old = EmberlightStage1.Core.new(); old.sky = make_cube()
@@ -463,14 +340,7 @@ func shoot(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 
-func mask() -> void: # bodies white, the rest black
-	var flat := func(c: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = c; return m
-	var black: StandardMaterial3D = flat.call(Color.BLACK); var white: StandardMaterial3D = flat.call(Color.WHITE)
-	for q in prims: if q.has("node"): q.node.material_override = black
-	for q in people: for mi in q.skel.get_children(): if mi is MeshInstance3D and mi.material_override.get_shader_parameter("hair") < 0.5: mi.material_override = white
-	env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; bulb.queue_free(); bulb = MeshInstance3D.new()
 func run() -> void:
-	if o.mask == "1": mask()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if bx and o.debug != "-1":
 		var r := TextureRect.new(); r.texture = as_texture(bx.get_texture("debug")); r.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -495,8 +365,7 @@ func run() -> void:
 		if o.movie == "4": await demo(); break
 		if o.movie == "2":
 			await leaf_movie(); break
-		if people.size() > 0 and o.time != "-1": seg_now = o.segs; act(o.segs, float(o.time))
-		elif o.time != "-1": stage(float(o.time)) # one moment of the film
+		if o.time != "-1": stage(float(o.time)) # one moment of the film
 		await frames(int(o.frames))
 		if o.out != "": await shoot("%s_%s.png" % [o.out, c])
 		if o.dump == "2" and (bx or ref or ember): # Raw bounced light, RGBA16F
@@ -524,7 +393,6 @@ func run() -> void:
 			print("RAW gain ", o.gain, line)
 		if bx: print(c, " ", bx.get_stats())
 	if bx: shared.active = false; await frames(2)
-	if ember and ember.map: print(ember.map.get_stats())
 	if ember: cam.compositor = null; await frames(3); RenderingServer.call_on_render_thread(ember.free_all); await frames(2)
 	if old: cam.compositor = null; await frames(3); RenderingServer.call_on_render_thread(old.free_all); await frames(2)
 	print("DONE")
@@ -569,23 +437,19 @@ func yard_stage(t: float) -> void:
 	if ref: ref_lamp()
 
 # The comparison film: short pieces, each begun with every method at rest (look around, then rest= frames standing still).
-const DEMO := {"fly": 3.0, "cross": 4.0, "wallrun": 1.0, "dusk": 4.0, "off_screen": 4.0, "camp": 5.0, "crowd": 4.0, "offglide": 6.0, "glide": 5.0, "off": 4.0, "on": 4.0, "offback": 3.5, "onback": 3.5, "box": 5.0, "corridor": 3.0, "yard": 6.0}
+const DEMO := {"fly": 3.0, "offglide": 6.0, "glide": 5.0, "off": 4.0, "on": 4.0, "offback": 3.5, "onback": 3.5, "box": 5.0, "corridor": 3.0, "yard": 6.0}
 func fly(t: float) -> void: # 12 m/s across the yard and back
 	t = clampf(t, 0.0, 3.0); var k := t / 1.5 if t < 1.5 else 2.0 - t / 1.5
 	cam.fov = 62.0; cam.position = Vector3(-9.0 + 18.0 * k, 2.0, 7.0 if t < 1.5 else 7.0 - (t - 1.5) * 2.0); cam.basis = Basis(Vector3.UP, 0.25 * sin(t * 2.0)) * Basis(Vector3.RIGHT, -0.18)
 	lamp.light_energy = 3.0
-	if ember and o.follow == "1": ember.map_center = cam.position
 func act(seg: String, t: float) -> void:
 	if seg == "fly":
 		fly(t)
 		if ref: ref_lamp()
 		return
-	var m: Array = cams.yard if seg == "yard" else cams[seg] if seg in ["corridor", "beside"] else cams.main
+	var m: Array = cams.yard if seg == "yard" else cams[seg] if seg == "corridor" else cams.main
 	cam.fov = m[2]; cam.look_at_from_position(m[0], m[1])
-	if people.size() > 0:
-		if seg == "dusk": lamp.visible = t < 1.0; bulb.visible = lamp.visible
-		if seg == "camp": lamp.light_energy = 3.0 * flicker(maxf(t, 0.0)); m = cams.yard; cam.fov = 50.0; cam.look_at_from_position(m[0], m[1])
-	elif seg == "yard":
+	if seg == "yard":
 		lamp.light_energy = 3.0 * flicker(maxf(t, 0.0)); var w: Array = cams.yardtent; var k := smoothstep(0.5, 5.5, t)
 		cam.fov = lerpf(m[2], w[2], k); cam.look_at_from_position(m[0].lerp(w[0], k), m[1].lerp(w[1], k)); mover.node.position = walk_at(clampf(t, 0.0, 6.0))
 	else:
@@ -596,11 +460,10 @@ func act(seg: String, t: float) -> void:
 		lamp.visible = not ((seg.begins_with("off") and t >= 0.5) or (seg.begins_with("on") and t < 0.5)); bulb.visible = lamp.visible
 		mover.node.position = mover_at(clampf(t - 0.5, 0.0, 3.0) * 5.0 / 3.0 if seg == "box" else 0.0)
 	if bx and mover: bx.set_dynamic([mover.id, mover.node.transform])
-	people_at(t)
 	if ref: ref_lamp()
 func demo() -> void:
 	for seg in o.segs.split(","):
-		seg_now = seg; act(seg, 0.0); var stand := cam.transform
+		act(seg, 0.0); var stand := cam.transform
 		if not ref:
 			for f in 360: # one turn level, one up, one down
 				cam.basis = Basis(Vector3.UP, TAU * f / 120.0) * Basis(Vector3.RIGHT, deg_to_rad([0.0, 45.0, -45.0][f / 120])); await get_tree().process_frame
@@ -652,7 +515,6 @@ func series() -> void:
 		if o.event == "box" and f == 5:
 			mover.node.position = mover_at(2.0)
 			if bx: bx.set_dynamic([mover.id, mover.node.transform])
-		if o.shift != "0" and ember: ember.map_center = Vector3(0, 1.4, -0.6) + Vector3(sin(f * 0.0667), 0.0, 1.0 - cos(f * 0.0667)) * 3.0 * float(o.shift) # 12 m/s in a circle
 		if o.event == "fire": lamp.light_energy = 2.6 * flicker(f / 60.0)
 		if o.event == "pan": cam.rotate_y(deg_to_rad(0.05))
 		if o.event == "wind": wind(1.0 + f / 60.0)
@@ -661,26 +523,13 @@ func series() -> void:
 		await get_tree().process_frame
 	await frames(3)
 
-func travel() -> void: # processor time a frame while the camera flies: the map's update and the whole frame
-	var log_: Array = []; var whole: Array = []; var parts: Array = []
-	for lap in 3:
-		for f in 180:
-			fly(f / 60.0); var a := Time.get_ticks_usec(); ember.test["cpu"] = 0
-			await get_tree().process_frame
-			if lap > 0: parts.append(ember.map.get_stats().part_ms); log_.append(ember.test.cpu / 1000.0); whole.append((Time.get_ticks_usec() - a) / 1000.0)
-	print("TRAVEL map per frame: ", " ".join(log_.slice(0, 180).map(func(x): return "%.1f" % x)))
-	for k in 4: var v := parts.map(func(x): return x[k]); v.sort(); print("TRAVEL part ", ["plan", "record", "colours", "numbers"][k], " median %.2f worst %.2f" % [v[v.size() / 2], v[-1]])
-	var hit := log_.filter(func(x): return x > 1.0).size(); log_.sort(); whole.sort()
-	print("TRAVEL map update ms: median %.2f p95 %.2f worst %.2f, frames over 1 ms: %d of %d | whole frame ms: median %.2f p99 %.2f worst %.2f" % [log_[180], log_[342], log_[-1], hit, log_.size(), whole[180], whole[356], whole[-1]])
 func bench(c: String) -> void:
-	if o.follow != "0": await travel(); return
 	var vp := get_viewport().get_viewport_rid(); var rd := RenderingServer.get_rendering_device()
 	var total := []; var parts := {}
 	for f in 240:
 		if mover:
 			mover.node.position = mover_at(f / 60.0)
 			if bx: bx.set_dynamic([mover.id, mover.node.transform])
-		if people.size() > 0: seg_now = "crowd"; people_at(f / 60.0)
 		await get_tree().process_frame
 		total.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		var last := ""; var last_t := 0
@@ -695,5 +544,4 @@ func bench(c: String) -> void:
 	for n in parts:
 		var v: Array = parts[n]; v.sort()
 		s += "  %s median %.2f max %.2f" % [n, v[v.size() / 2], v[-1]]
-	cpu_us.sort(); if cpu_us.size() > 0: s += "  cpu telling the map %.2f ms" % (cpu_us[cpu_us.size() / 2] / 1000.0)
 	print(s, "  video memory %.0f MB (textures %.0f, buffers %.0f)" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])

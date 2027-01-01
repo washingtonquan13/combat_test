@@ -4,10 +4,8 @@ layout(set = 1, binding = 0, std140) uniform Frame {
 	mat4 inv_view;   // view -> world
 	mat4 prev_vp;    // world -> last frame's clip space, as Godot renders it
 	vec4 proj;       // P00, P11, P20, P21
-	vec4 proj_z;     // P22, P32, near distance, unused
-	ivec2 size; float px; float thickness;      // px: height of a pixel one metre away
-	float spacing0, interval0, max_steps, stride_scale;
-	float unused, lit_valid, levels, prev_scale;
+	ivec2 size; float px; float near;      // px: height of a pixel one metre away; near: nothing closer to the camera counts
+	float thickness, max_steps, stride_scale, lit_valid;
 } F;
 layout(set = 1, binding = 1) uniform texture2D z_tex;       // distance ahead of the camera, point-sampled mips; 0 = background
 layout(set = 1, binding = 2) uniform texture2D normal_tex;  // world normal

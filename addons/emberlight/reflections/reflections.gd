@@ -1,9 +1,8 @@
-# Reflections: AMD FidelityFX SSSR with its denoiser for what is on the picture, Emberlight's map for the rest.
+# Reflections: AMD FidelityFX SSSR with its denoiser for what is on the picture, a still all-round picture (set_sky) for the rest.
 # Part of Emberlight, runs right after its bounced light: core.reflections = EmberlightReflections.new(core). Materials read "output", see emberlight.gdshaderinc.
 # SSSR and the denoiser: Copyright (C) 2024 Advanced Micro Devices, Inc., MIT licence, see LICENSE_AMD_FidelityFX.txt in this folder.
 class_name EmberlightReflections extends RefCounted
 
-enum OffScreen { PICTURE, MAP } # who answers for what the picture does not show: a still all-round picture (set_sky), or the map
 const DIR := "res://addons/emberlight/reflections/shaders/"
 const T := RenderingDevice.UNIFORM_TYPE_TEXTURE
 const I := RenderingDevice.UNIFORM_TYPE_IMAGE
@@ -22,9 +21,6 @@ var rays_per_quad := 1          # 1, 2 or 4 rays for 4 pixels
 var max_steps := 128
 var min_occupancy := 4          # rays give up when this few of a group are still running
 var sky_factor := 1.0
-var margin := 0.3                # metres: how far before the place where the picture lost a ray the map takes over
-var off_screen := OffScreen.MAP
-var glowing := []               # [point, point, radius, linear colour] of flames, bulbs, tubes: seen in reflections even when off the picture
 var ember: RefCounted            # EmberlightEffect.Core
 # Ours; false = AMD's way
 var denoise := true
@@ -70,7 +66,6 @@ func _start() -> void:
 		shaders[n] = rd.shader_create_from_spirv(sp, n); pipes[n] = rd.compute_pipeline_create(shaders[n])
 		if not pipes[n].is_valid(): push_error("SSSR: pass %s failed" % n); failed = true
 	bufs.ubo = rd.uniform_buffer_create(464); bufs.dn = rd.uniform_buffer_create(240); bufs.prep = rd.uniform_buffer_create(272)
-	bufs.glow = rd.storage_buffer_create(48 * 64)
 	bufs.counter = rd.storage_buffer_create(16, PackedInt32Array([0, 0, 0, 0]).to_byte_array())
 	bufs.args = rd.storage_buffer_create(24, PackedInt32Array([0, 1, 1, 0, 1, 1]).to_byte_array(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT)
 	var ss := RDSamplerState.new()
@@ -104,7 +99,6 @@ func setup(s: Vector2i) -> void:
 	var n := ((s.x + 7) / 8) * ((s.y + 7) / 8) * 64 * 4
 	for b in ["rays", "tiles"]: bufs[b] = rd.storage_buffer_create(n if b == "rays" else n / 64)
 	owned.append_array([bufs.rays, bufs.tiles])
-	if off_screen == OffScreen.MAP: bufs.map_rays = rd.storage_buffer_create(16 + n * 3, PackedByteArray(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT); owned.append(bufs.map_rays)
 	for b in bufs.values(): if not b.is_valid(): failed = true; return
 	output.set_deferred("texture_rd_rid", tex.out)
 
@@ -116,7 +110,7 @@ func free_all() -> void:
 	if empty.is_valid(): RenderingServer.get_rendering_device().free_rid(empty); empty = RID()
 	if rd == null: return
 	output.texture_rd_rid = RID(); _free_textures()
-	bufs.erase("rays"); bufs.erase("tiles"); bufs.erase("map_rays")
+	bufs.erase("rays"); bufs.erase("tiles")
 	for b in bufs.values(): if b.is_valid(): rd.free_rid(b)
 	for s in shaders.values(): if s.is_valid(): rd.free_rid(s)
 	bufs.clear(); shaders.clear(); pipes.clear(); rd = null; size = Vector2i.ZERO
@@ -154,7 +148,7 @@ func reflect_pass(depth: RID, cam: Transform3D, godot_proj: Projection, s: Vecto
 	var view := Projection(cam.affine_inverse()); var inv_view := Projection(cam); var vp := proj * view
 	if frame == 0: prev_vp = vp
 	var inv_vp := inv_view * proj.inverse(); var limit := max_roughness * max_roughness
-	var a := frame & 1; var b := 1 - a; var on_map := off_screen == OffScreen.MAP # a: this frame, b: the one before
+	var a := frame & 1; var b := 1 - a # a: this frame, b: the one before
 	var g8 := Vector2i((s.x + 7) / 8, (s.y + 7) / 8)
 	if frame == 0: was_inv_vp = inv_vp; was_prev_vp = vp
 	var f := _mat(inv_vp); f.append_array(_mat(prev_vp)); f.append_array(_mat(was_inv_vp)); f.append_array(_mat(was_prev_vp)); f.append_array([float(follow_things and moved_known), 0.0, 0.0, 0.0])
@@ -179,14 +173,11 @@ func reflect_pass(depth: RID, cam: Transform3D, godot_proj: Projection, s: Vecto
 		"rw_extracted_roughness": tex["rough%d" % a], "r_extracted_roughness": tex["rough%d" % a], "cbSSSR": bufs.ubo, "s_EnvironmentMapSampler": bufs.around, "r_input_color": tex.color,
 		"r_blue_noise_texture": tex.noise, "rw_blue_noise_texture": tex.noise, "r_sobol_buffer": bufs.sobol, "r_scrambling_tile_buffer": bufs.scramble, "cbDenoiserReflections": bufs.dn, "s_LinearSampler": bufs.clamped}
 	rd.capture_timestamp("sr_classify")
-	m["r_bounced"] = ember.out
-	run("classify_map" if on_map else "classify_fixed" if fix_edges else "classify_tiles", m, g8)
+	run("classify_fixed" if fix_edges else "classify_tiles", m, g8)
 	run("noise_r2" if better_noise else "prepare_blue_noise_texture", m, Vector2i(16, 16))
 	run("prepare_indirect_args", m, Vector2i.ONE)
 	rd.capture_timestamp("sr_trace")
-	if on_map: m["rw_map_rays"] = bufs.map_rays; rd.buffer_update(bufs.map_rays, 0, 16, PackedInt32Array([0, 1, 1, 0]).to_byte_array())
-	run("intersect_map" if on_map else "intersect_exact" if exact_hits else "intersect", m, Vector2i.ZERO, 0)
-	if on_map: rd.capture_timestamp("sr_map"); _through_map(ember.lit.is_valid(), tex["radiance%d" % a])
+	run("intersect_exact" if exact_hits else "intersect", m, Vector2i.ZERO, 0)
 	rd.capture_timestamp("sr_reproject")
 	if denoise:
 		m.merge({"r_input_motion_vectors": tex.motion, "r_radiance": tex["radiance%d" % a], "r_radiance_history": tex["radiance%d" % b], "r_sample_count": tex["count%d" % b],
@@ -213,13 +204,3 @@ func keep_motion(velocity: RID, s: Vector2i) -> void:
 	rd.capture_timestamp("sr_keep_motion")
 	run("keep_motion", {"velocity_in": velocity, "velocity_out": tex.velocity}, Vector2i((s.x + 7) / 8, (s.y + 7) / 8)); moved_known = true
 	rd.capture_timestamp("sr_keep_end")
-
-# Rays the picture had no full answer for, through Emberlight's map.
-func _through_map(_ready: bool, radiance: RID) -> void:
-	var g := PackedFloat32Array()
-	for e in glowing.slice(0, 64): g.append_array([e[0].x, e[0].y, e[0].z, e[2], e[1].x, e[1].y, e[1].z, 0.0, e[3].x, e[3].y, e[3].z, 0.0])
-	if g.size() > 0: rd.buffer_update(bufs.glow, 0, g.size() * 4, g.to_byte_array())
-	ember.reflect_list = bufs.map_rays
-	var sets: Array[RDUniform] = [ember._u(0, I, [radiance]), ember._u(1, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [bufs.map_rays]), ember._u(2, T, [bufs.sky]), ember._u(3, RenderingDevice.UNIFORM_TYPE_SAMPLER, [bufs.around]), ember._u(4, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [bufs.glow])]
-	var pc := PackedInt32Array([mini(glowing.size(), 64)]).to_byte_array(); pc.append_array(PackedFloat32Array([sky_factor, margin, 0.0]).to_byte_array())
-	ember.run("reflect", sets, pc, Vector2i.ZERO)

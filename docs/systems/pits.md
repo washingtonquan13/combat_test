@@ -92,7 +92,7 @@ New code that compares positions, or casts a ray on layer 1, has to ask one of t
 | PIT-2 | Opening rebuilt the whole ground tile in one frame. | FIXED: the ground is not touched |
 | PIT-3 | Surfaces and items on the mouth stayed in the air. | FIXED: items fall in, surfaces go |
 | PIT-4 | Not in a save: who was in it comes back on the ground above (`Pit.out_of`) and the spell is over. Pits close on load. | BY DESIGN |
-| PIT-5 | Emberlight was untried with pits: it hid the hole and lost those who fell in. | FIXED: `ember_world.gd` runs the camera's own passes after its own, its shader copies write depth (so `_keeps_depth` leaves them be), and it leaves out what is in a pit |
+| PIT-5 | Emberlight was untried with pits: it hid the hole and lost those who fell in. | FIXED: `ember_world.gd` runs the camera's own passes after its own, its shader copies write depth (so `_keeps_depth` leaves them be) |
 | PIT-6 | Two pits in one floor cannot touch: the second is refused. The user wants a rule for it later. | LATER |
 | PIT-7 | The gap uses the compositor of the current camera; a camera's own compositor replaces the area's. | OPEN |
 | PIT-8 | The AI never casts Create Pit. It fights into, out of and round pits (ai.md). | OPEN |

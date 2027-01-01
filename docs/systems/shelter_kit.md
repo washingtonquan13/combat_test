@@ -64,4 +64,4 @@ An underground floor ends in black, with nothing to see past it, as BG3's interi
 | KIT-3 | Cast metal walls for entrances and machinery rooms are not made. | kit | FIXED 12-27: style `cast` |
 | KIT-4 | The ceiling of the room next door can cover part of the view. It does not hide the party itself, so it does not fade. Open door leaves stand on their own the same way when the wall round them fades. | `WallCutaway` | FIXED 12-27: ceilings fade together, a wall takes the face and the open leaves behind it |
 | KIT-5 | A side wall of the room next door, end on to the view, still stands and covers a narrow strip of the hall. | `WallCutaway` | NEW |
-| KIT-6 | B7 has 24 lamps; Emberlight bounces the nearest 16. | b7.tscn | NEW |
+| KIT-6 | B7 has 24 lamps; Emberlight bounced the nearest 16. | b7.tscn | MOOT 12-31: it takes what is on the picture, whatever lights it |

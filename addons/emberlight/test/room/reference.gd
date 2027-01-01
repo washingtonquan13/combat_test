@@ -19,7 +19,6 @@ func _init(list: Array, size: Vector2i, leaf_tex: ImageTexture = null) -> void:
 	count = list.size()
 	prims = rd.storage_buffer_create(f.size() * 4, f.to_byte_array())
 	ubo = rd.uniform_buffer_create(160)
-	nodes = rd.storage_buffer_create(32 * 400000); tris = rd.storage_buffer_create(48 * 400000)
 
 static func pack(list: Array) -> PackedFloat32Array:
 	var f := PackedFloat32Array()
@@ -30,8 +29,6 @@ static func pack(list: Array) -> PackedFloat32Array:
 		f.append_array([p.half.x, p.half.y, p.half.z, p.type, a.r, a.g, a.b, 0.0])
 	return f
 
-var nodes: RID; var tris: RID; var tri_count := 0; var new_tree := []
-func people(tree: Array) -> void: new_tree = tree; tri_count = tree[1].size() / 48
 var moved := PackedByteArray()
 func move(list: Array) -> void:
 	moved = pack(list).to_byte_array()
@@ -50,7 +47,6 @@ var lamp := Vector3.ZERO; var lamp_color := Vector3.ZERO; var sun_dir := Vector3
 
 func trace(depth: RID, normals: RID, cam: Transform3D, proj: Projection, size: Vector2i) -> void:
 	if moved.size() > 0: rd.buffer_update(prims, 0, moved.size(), moved); moved = PackedByteArray()
-	if new_tree.size() > 0 and tri_count <= 400000: rd.buffer_update(nodes, 0, new_tree[0].size(), new_tree[0]); rd.buffer_update(tris, 0, new_tree[1].size(), new_tree[1]); new_tree = []
 	var inv := Projection(cam) * proj.inverse()
 	var f := PackedFloat32Array()
 	for c in 4: for r in 4: f.append(inv[c][r])
@@ -59,9 +55,9 @@ func trace(depth: RID, normals: RID, cam: Transform3D, proj: Projection, size: V
 	f.append_array([sun_dir.x, sun_dir.y, sun_dir.z, 0.0])
 	rd.buffer_update(ubo, 0, 160, f.to_byte_array().slice(0, 160))
 	var pc := PackedFloat32Array([sun_color.x, sun_color.y, sun_color.z, 0.0]).to_byte_array()
-	pc.append_array(PackedInt32Array([samples, count, int(on_screen), tri_count]).to_byte_array())
+	pc.append_array(PackedInt32Array([samples, count, int(on_screen), 0]).to_byte_array())
 	var us: Array[RDUniform] = []
-	for e in [[0, RenderingDevice.UNIFORM_TYPE_TEXTURE, depth], [1, RenderingDevice.UNIFORM_TYPE_TEXTURE, normals], [2, RenderingDevice.UNIFORM_TYPE_IMAGE, accum], [3, RenderingDevice.UNIFORM_TYPE_IMAGE, out], [4, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, prims], [5, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, ubo], [6, RenderingDevice.UNIFORM_TYPE_TEXTURE, leaves], [7, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, nodes], [8, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, tris]]:
+	for e in [[0, RenderingDevice.UNIFORM_TYPE_TEXTURE, depth], [1, RenderingDevice.UNIFORM_TYPE_TEXTURE, normals], [2, RenderingDevice.UNIFORM_TYPE_IMAGE, accum], [3, RenderingDevice.UNIFORM_TYPE_IMAGE, out], [4, RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, prims], [5, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, ubo], [6, RenderingDevice.UNIFORM_TYPE_TEXTURE, leaves]]:
 		var u := RDUniform.new()
 		u.binding = e[0]; u.uniform_type = e[1]; u.add_id(e[2]); us.append(u)
 	var set_ := UniformSetCacheRD.get_cache(shader, 0, us)

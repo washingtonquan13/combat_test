@@ -213,9 +213,6 @@ FfxFloat32x3 FFX_SSSR_HierarchicalRaymarch(FfxFloat32x3 origin, FfxFloat32x3 dir
         }
 
         ++i;
-        #ifdef MAP_LIST
-            if (any(lessThan(position, FfxFloat32x3(0.0))) || any(greaterThan(position, FfxFloat32x3(1.0)))) break; // out of the picture: nothing more to find
-        #endif
     }
 
     valid_hit = (i <= max_traversal_intersections);
@@ -272,10 +269,6 @@ FfxFloat32 FFX_SSSR_ValidateHit(FfxFloat32x3 hit, FfxFloat32x2 uv, FfxFloat32x3 
     return vignette * confidence;
 }
 
-#ifdef MAP_LIST
-layout(set = 0, binding = 40, std430) buffer rw_map_rays { FfxUInt32 map_args[3]; FfxUInt32 map_count; FfxUInt32 map_ray[]; };
-FfxUInt32 PackDirection(FfxFloat32x3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); if (d.z < 0.0) d.xy = (1.0 - abs(d.yx)) * FfxFloat32x2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0); return packUnorm2x16(d.xy * 0.5 + 0.5); }
-#endif
 void Intersect(FfxUInt32 group_index, FfxUInt32 group_id)
 {
     FfxUInt32 ray_index = group_id * 64 + group_index;
@@ -329,19 +322,6 @@ void Intersect(FfxUInt32 group_index, FfxUInt32 group_id)
         reflection_radiance = FFX_SSSR_LoadInputColor(FfxInt32x3(screen_size * hit.xy, 0));
     }
 
-    #ifdef MAP_LIST
-    if (confidence < 0.996) {
-        FfxFloat32x3 to_edge = ffxLerp(screen_uv_space_ray_origin, 1.0 - screen_uv_space_ray_origin, FfxFloat32x3(greaterThan(screen_space_ray_direction, FfxFloat32x3(0.0)))) / max(abs(screen_space_ray_direction), FfxFloat32x3(1e-12));
-        FfxFloat32 t_hit = length(hit - screen_uv_space_ray_origin) / max(length(screen_space_ray_direction), 1e-12), t_out = min(min(to_edge.x, to_edge.y), to_edge.z);
-        FfxFloat32 free_length = t_hit <= t_out ? world_ray_length : length(ScreenSpaceToWorldSpace(screen_uv_space_ray_origin + screen_space_ray_direction * (t_out * 0.999)) - world_space_origin);
-        FfxBoolean from_behind = t_hit <= t_out && FFX_SSSR_LoadDepth(FfxInt32x2(screen_size * hit.xy), 0) > 0.0 && dot(FFX_SSSR_LoadWorldSpaceNormal(FfxInt32x2(screen_size * hit.xy)), world_space_ray) > 0.0;
-        FfxUInt32 at = atomicAdd(map_count, 1u); if ((at & 63u) == 0u) atomicAdd(map_args[0], 1u);
-        map_ray[at * 3u] = packed_coords; map_ray[at * 3u + 1u] = PackDirection(FFX_MATRIX_MULTIPLY(InvView(), FfxFloat32x4(view_space_reflected_direction, 0)).xyz);
-        map_ray[at * 3u + 2u] = packHalf2x16(FfxFloat32x2(min(free_length, 6e4), from_behind ? -1.0 - confidence : confidence));
-        FFX_SSSR_StoreRadiance(coords, FfxFloat32x4(reflection_radiance * confidence, world_ray_length));
-        return;
-    }
-    #endif
     // Sample environment map.
     FfxFloat32x3 world_space_reflected_direction = FFX_MATRIX_MULTIPLY(InvView(), FfxFloat32x4(view_space_reflected_direction, 0)).xyz;
     FfxFloat32x3 environment_lookup = FFX_SSSR_SampleEnvironmentMap(world_space_reflected_direction, 0.0f);

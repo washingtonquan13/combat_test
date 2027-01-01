@@ -33,9 +33,6 @@ FfxBoolean IsBaseRay(FfxUInt32x2 dispatch_thread_id, FfxUInt32 samples_per_quad)
     }
 }
 
-#ifdef MAP_LIST
-layout(set = 0, binding = 41) uniform texture2D r_bounced;
-#endif
 FFX_GROUPSHARED FfxUInt32 g_TileCount;
 
 void ClassifyTiles(FfxUInt32x2 dispatch_thread_id, FfxUInt32x2 group_thread_id, FfxFloat32 roughness)
@@ -112,11 +109,7 @@ void ClassifyTiles(FfxUInt32x2 dispatch_thread_id, FfxUInt32x2 group_thread_id, 
         FfxFloat32x3 view_space_reflected_direction = reflect(view_space_ray_direction, view_space_surface_normal);
         FfxFloat32x3 world_space_reflected_direction = FFX_MATRIX_MULTIPLY(InvView(), FfxFloat32x4(view_space_reflected_direction, 0)).xyz;
 
-        #ifdef MAP_LIST
-            intersection_output.xyz = texelFetch(r_bounced, FfxInt32x2(dispatch_thread_id), 0).rgb; // the denoiser carries this over the edge between wet and dry: the sky would leave a pale line there
-        #else
-            intersection_output.xyz = FFX_SSSR_SampleEnvironmentMap(world_space_reflected_direction, sqrt(roughness));
-        #endif
+        intersection_output.xyz = FFX_SSSR_SampleEnvironmentMap(world_space_reflected_direction, sqrt(roughness));
     }
 
     FFX_SSSR_StoreRadiance(dispatch_thread_id, intersection_output);
