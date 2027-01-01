@@ -9,7 +9,8 @@
 // drawn whole, as those within the hair are, they would stand on the skin as black specks.
 // With PICTURED, for hair of few triangles (picture_cards.py): the corners are real ones, and which way each hair runs and looks, its tone and how deep it
 // lies come from two pictures drawn from these same hairs. TANGENT then runs along the cord, CUSTOM0 is the light round each corner and CUSTOM1 how
-// far the corner is from the cord's middle, metres.
+// far the corner is from the cord's middle, metres, and, for hair in no cord, how far down its lock it is.
+// With LOCKS, for loose hair on flat cards (locks.py): only where the picture has hair is anything drawn.
 #ifdef SOFT
 render_mode cull_disabled, skip_vertex_transform, blend_mix, depth_draw_never;
 #else
@@ -54,7 +55,10 @@ uniform sampler2D way_picture : repeat_disable, filter_linear_mipmap_anisotropic
 uniform sampler2D look_picture : repeat_disable, filter_linear_mipmap_anisotropic;
 uniform float hair_width = 0.16; // mm, of the hairs in the pictures
 uniform float sharper = -1.0; // steps of the pictures' smaller copies
-uniform float spread = 0.11; // curly neighbours shine each at another place; a picture has only their middle way, and would draw one bright line down a twist
+uniform float spread = 0.11; // curly neighbours shine each at another place; a picture has only their middle way, and would draw one bright line down a twist. 0: hair straight along its strand, as in braids
+#ifdef LOCKS
+uniform float solid = 0.4; // of a place, how much must be hair
+#endif
 uniform float fades = 0.0; // a flat card seen from its edge
 varying vec3 p_along;
 varying vec3 p_out;
@@ -181,6 +185,10 @@ void vertex() {
 		vec4 mine = c2;
 		float tip = c1.z;
 		bool twist = mine.z > 1.5;
+#ifdef PICTURED
+		tip = c1.w;
+		hue.g = fract(mine.x * 0.618 + mine.w * 91.7);
+#endif
 		if (twist) {
 			tip = mine.y;
 			mine.yz = vec2(mine.x, 0.0);
@@ -281,6 +289,12 @@ void fragment() {
 #ifdef PICTURED
 	vec4 runs = texture(way_picture, UV, sharper) * 2.0 - 1.0;
 	vec4 look = texture(look_picture, UV, sharper);
+#ifdef LOCKS
+	// The pictures' smaller copies even the hairs out, and a lock would thin away with distance.
+	if (look.a * (1.0 + max(textureQueryLod(look_picture, UV).x + sharper, 0.0) * 0.25) < solid) {
+		discard;
+	}
+#endif
 	vec3 along = normalize(p_along);
 	vec3 outward = normalize(p_out - along * dot(p_out, along));
 	vec3 round_ = cross(along, outward);
@@ -342,7 +356,7 @@ void light() {
 	lobes += bell(across - a, b * 0.5) * exp(-3.65 * cos_phi - 3.98) * ft * ft * pow(c, vec3(0.5 * sqrt(max(1.0 - h * h * thin * thin, 0.0)) / half_theta)) * glow;
 #ifdef PICTURED
 	// As with spread, round the hair.
-	float handed_back = 0.45 * exp(2.4 * (cos_phi - 1.0));
+	float handed_back = mix(exp(17.0 * cos_phi - 16.78), 0.45 * exp(2.4 * (cos_phi - 1.0)), clamp(spread / 0.11, 0.0, 1.0));
 #else
 	float handed_back = exp(17.0 * cos_phi - 16.78);
 #endif
