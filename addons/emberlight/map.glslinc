@@ -240,14 +240,26 @@ vec3 store_leaf(vec3 p, vec3 n) {
 	return vec3(0.0);
 }
 #endif
+// How much of a light gets to this patch of a surface: past walls and through leaves. Every ray that ends on the patch asks the same, so it is worked
+// out once and kept for some frames. Only the way is remembered, not the light: a lamp that flickers does so at once. "who" tells the lights apart.
+float map_reach(vec3 p, vec3 n, vec3 to, float dist, bool far_off, uint who) {
+	int c = 0; while (c + 1 < S.count.x && (any(lessThan(p, I.color_min[c].xyz)) || any(greaterThan(p, I.color_min[c].xyz + 64.0 * I.grid[c].w)))) c++;
+	float size = I.grid[c].w * 0.5; vec3 an = abs(n); int k = an.x > an.y && an.x > an.z ? 0 : an.y > an.z ? 1 : 2; ivec3 cell = ivec3(floor(p / size));
+	uint h = m_mix(uint(cell.x) * 0x9e3779b1u + m_mix(uint(cell.y) * 0x85ebca77u + m_mix(uint(cell.z) * 0xc2b2ae3du + 0x51ab0000u + uint(k * 2 + (n[k] > 0.0 ? 1 : 0)) + 8u * uint(c) + who * 0x2545f491u)));
+	uint slot = h & 0xfffffu, key = m_mix(h ^ 0x5bd1e995u) & 0xffff0000u, old = m_seen[slot], now = uint(S.count.w) & 255u;
+	if ((old & 0xffff0000u) == key && ((now - ((old >> 8) & 255u)) & 255u) < KEPT + ((h >> 20) & (KEPT - 1u))) return float(old & 255u) / 255.0;
+	vec3 s = p + n * map_push(), mid = (vec3(cell) + 0.5) * size - p; mid[k] = 0.0; mid[k] = -dot(mid, n) / n[k]; float off = length(mid);
+	if (off > 1e-3 && map_free(s, mid / off, off + 0.02)) { s += mid; if (!far_off) { to = to * dist - mid; dist = length(to); to /= max(dist, 1e-4); } }
+	float got = map_free(s, to, dist) ? leaf_through(s, to, dist) : 0.0; m_seen[slot] = key | (now << 8) | uint(got * 255.0 + 0.5); return got;
+}
 vec3 map_direct(vec3 p, vec3 n) {
 	vec3 c = vec3(0); vec3 s = p + n * map_push();
 	for (int i = 0; i < S.count.y; i++) {
 		vec3 l = S.lamp[i].pos_range.xyz - s; float d = length(l); l /= max(d, 1e-4); float nl = dot(n, l), x = d / S.lamp[i].pos_range.w; if (nl <= 0.0 || x >= 1.0) continue;
 		x *= x; x *= x; x = 1.0 - x; float a = nl * x * x * pow(max(d, 1e-2), -S.lamp[i].color_decay.w);
-		if (a * dot(S.lamp[i].color_decay.rgb, vec3(1)) > 1e-4 && map_free(s, l, d)) c += S.lamp[i].color_decay.rgb * (a * leaf_through(s, l, d));
+		if (a * dot(S.lamp[i].color_decay.rgb, vec3(1)) > 1e-4) { ivec3 lp = ivec3(floor(S.lamp[i].pos_range.xyz * 16.0)); c += S.lamp[i].color_decay.rgb * (a * map_reach(p, n, l, d, false, m_mix(uint(lp.x) + m_mix(uint(lp.y) + m_mix(uint(lp.z)))) | 1u)); }
 	}
-	float nl = dot(n, S.sun_dir.xyz); if (nl > 0.0 && S.sun_color.x > 0.0 && map_free(s, S.sun_dir.xyz, 1e4)) c += S.sun_color.rgb * (nl * leaf_through(s, S.sun_dir.xyz, 1e4));
+	float nl = dot(n, S.sun_dir.xyz); if (nl > 0.0 && S.sun_color.x > 0.0) c += S.sun_color.rgb * (nl * map_reach(p, n, S.sun_dir.xyz, 1e4, true, 0u));
 	return c;
 }
 vec3 map_shade(vec3 p, vec3 n) {

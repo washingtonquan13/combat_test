@@ -23,7 +23,7 @@ Films in `out/`: `comparison.mp4` (AMD default, AMD corrected, Emberlight, refer
 4. Four cascades, far to near. A ray looks in the picture first (light of the last frame, only if the same surface was there). Rays the picture cannot answer go on a list and are traced through the map together (`far`). Rays that find no good coarser probe on their own surface go on a second list and are followed to the end (`own`).
 5. Each pixel blends its four nearest probes, or the nine around it where none lies on its own surface (among leaves); in the same pass earlier frames are blended in, only as far as this frame's probes agree, so changing light is not held back.
 
-Which points of the store a spot on a surface can see is remembered for 8 to 15 frames, one answer for each 12 cm of surface. Store points no ray has asked for in 30 frames are renewed only now and then. The nearest probes are 8 pixels apart at 720 lines, 10 at 1080 (`probe_spacing`, 0 = automatic).
+Which points of the store a spot on a surface can see is remembered for 8 to 15 frames, one answer for each 12 cm of surface. So is whether the sun and each lamp reach a spot where a ray ends (`map_reach`), for half a map cell of surface at a time; the light itself is not remembered, so a lamp that flickers does so at once. Store points no ray has asked for in 30 frames are renewed only now and then. The nearest probes are 8 pixels apart at 720 lines, 10 at 1080 (`probe_spacing`, 0 = automatic).
 
 ## What a game material needs
 
@@ -59,7 +59,7 @@ Settings were chosen in the room; the yard ran unchanged. "Corrected" = brightne
 - **Dark corridor behind a 5 cm wall:** no measurable leak (.00048 with Godot's own).
 - **Closed white room (80 %):** .9479 against .9546, steady from 60 to 600 frames, black 40 frames after the lamp goes off.
 - **Slow pan:** same frame-to-frame change as the picture without bounced light. Still camera: none.
-- **Door slammed in one frame**, seen from the dark side: 12.5, 4.0, 1.6, 0.7, 0.3, 0.1 % of the light left in the first six frames, then none. The same without the remembered answers.
+- **Door slammed in one frame**, seen from the dark side: 15.6, 8.1, 5.5, 4.6, 4.0, 3.7 % of the light left in the first six frames, 0.8 % after eleven. Without `map_reach` 12.3, 3.9, 1.6 in the first three.
 - **Leaves and grass:** bush 1.10 / 27 %, grass .91 / 38 %. They are not in the map; the picture alone knows them.
 
 ## People
