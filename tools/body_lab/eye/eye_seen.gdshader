@@ -6,8 +6,6 @@ render_mode blend_add, depth_draw_never, specular_disabled;
 #include "res://systems/unit_system/portrait.gdshaderinc"
 #include "eye_dome.gdshaderinc"
 #include "eye_look.gdshaderinc"
-#include "eye_past_lids.gdshaderinc"
-#include "eye_off_skin.gdshaderinc"
 uniform sampler2D iris_colour : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D iris_relief : hint_normal, filter_linear_mipmap;
 uniform int steps = 24;
@@ -29,8 +27,6 @@ varying vec2 place;
 varying vec2 across;
 varying vec2 down;
 varying vec3 seen_from;
-varying float glass_lets; // of light from all round
-varying vec3 uneven; // the light from all round by colour: Godot takes one number, so the rest goes by ALBEDO and light() takes it out
 
 void vertex() {
 	on_ball = VERTEX;
@@ -56,11 +52,11 @@ vec4 ring_at(float out_by) { // height, place in the picture, lean
 	return vec4(0.0);
 }
 
-// Of even light from all around, the share that gets to this point past the glass and the face; in y, what the glass alone would let by.
-vec2 from_all_round(vec3 at, vec3 normal) {
+// Of even light from all around, the share that gets to this point past the glass.
+float from_all_round(vec3 at, vec3 normal) {
 	vec3 a = normalize(cross(normal, abs(normal.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
 	vec3 b = cross(normal, a);
-	vec2 sum = vec2(0.0);
+	float sum = 0.0;
 	for (int i = 0; i < ways; i++) {
 		float u = (float(i) + 0.5) / float(ways);
 		float turn = float(i) * 2.39996;
@@ -72,8 +68,7 @@ vec2 from_all_round(vec3 at, vec3 normal) {
 		vec3 n = dome_normal(met);
 		vec3 out_way = refract(way, -n, GLASS);
 		if (dot(out_way, out_way) > 0.0) {
-			float much = clear_at(met) * let_through(dot(out_way, n), dot(way, n));
-			sum += much * vec2(past_lids(met, out_way, 0.15), 1.0); // each way stands for a bundle about this wide
+			sum += clear_at(met) * let_through(dot(out_way, n), dot(way, n));
 		}
 	}
 	return sum / float(ways);
@@ -142,17 +137,11 @@ void fragment() {
 	float let_by = clear * (1.0 - 0.025 - 0.975 * pow(1.0 - facing, 5.0));
 	ALBEDO = (colour + shiny) * let_by;
 	EMISSION = colour * glow * let_by * (1.0 - pupil) * (1.0 - wall);
-	vec2 comes = let_by > 0.001 ? from_all_round(found, facing_out) : vec2(0.0);
-	vec3 open = with_skin(comes.x / max(comes.y, 1e-4));
-	uneven = open / max(open.g, 0.001);
-	ALBEDO *= uneven;
-	glass_lets = comes.y;
-	AO = comes.y * open.g;
+	AO = let_by > 0.001 ? from_all_round(found, facing_out) : 0.0;
 	AO_LIGHT_AFFECT = 0.0;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	along_u *= 1.0 - wall; // no relief there
-	LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(MODEL_MATRIX[2].xyz, 0.0)).xyz * 3.0; // out in front of the face: the face's own shadow is light()'s to say
 }
 
 void light() {
@@ -174,7 +163,6 @@ void light() {
 		vec3 off = (a * cos(float(i) * 2.39996) + b * sin(float(i) * 2.39996)) * out_by;
 		vec3 came_in;
 		vec4 come = from_part(found, mid, in_a, in_b, over_a, over_b, off, came_in);
-		come.w *= come.w > 0.0 ? past_lids(came_in, normalize(lamp + off), 0.25 * lamp_wide) : 0.0; // each place a quarter as wide
 		float facing = max(dot(facing_out, come.xyz), 0.0);
 		if (rough) { // Blender reads the relief at its full steepness, and averages the light, not the relief
 			vec3 flat_way = vec3(dot(along_u, come.xyz), dot(along_v, come.xyz), dot(facing_out, come.xyz));
@@ -194,7 +182,5 @@ void light() {
 	vec3 way = normalize(middle);
 	float grow = pow(1.0 - max(dot(way, normalize(way + seen_from)), 0.0), 5.0);
 	float shine = rough ? 0.5 / max(max(dot(facing_out, way), 0.0) + max(dot(facing_out, seen_from), 1e-4), 0.05) * (0.025 + 0.975 * grow) : 0.0;
-	// and what the lids throw in through the glass
-	light += LIGHT_COLOR * ATTENUATION * off_skin(found, lamp) * glass_lets / PI;
-	DIFFUSE_LIGHT += light * (colour + shine) / (colour + (rough ? EVEN_SHINE : 0.0) + 1e-5) / max(uneven, 0.001);
+	DIFFUSE_LIGHT += light * (colour + shine) / (colour + (rough ? EVEN_SHINE : 0.0) + 1e-5);
 }
