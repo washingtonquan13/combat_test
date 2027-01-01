@@ -1,0 +1,348 @@
+// The light bake's passes, one chosen by a #define in front (see bake.gd). World space; light in Godot's units: a lit white wall gives back what
+// its lamp puts on it, so "light arriving" is the mean over directions, cosine included, as Emberlight keeps it.
+layout(local_size_x = 64) in;
+layout(push_constant) uniform PC { ivec4 a; ivec4 b; vec4 c; vec4 d; } pc; // a.x: first leaf, a.y: triangles, a.z: work starts at, a.w: work count
+struct Tri { vec3 v; uint colour; vec3 e; float cover; vec3 f; uint two_sided; };
+struct Box { vec3 lo; uint p0; vec3 hi; uint p1; };
+#define RW(S, B) layout(set = S, binding = B, std430) buffer
+RW(0, 0) Tris { Tri tris[]; };
+RW(0, 1) Boxes { Box boxes[]; }; // a full binary tree: node i has 2i and 2i + 1 below it, the root is 1; a leaf holds LEAF triangles
+#define LEAF 4
+#define FIRST_LEAF uint(pc.a.x)
+const float PI = 3.14159265;
+
+uint seed;
+float rnd() { seed = seed * 747796405u + 2891336453u; uint w = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u; return float((w >> 22u) ^ w) / 4294967296.0; }
+void start(uint a, uint b) { seed = a * 1973u + b * 26699u + 1u; rnd(); seed ^= b * 9277u; rnd(); rnd(); }
+vec3 ball() { float z = rnd() * 2.0 - 1.0, a = rnd() * 2.0 * PI; return vec3(sqrt(max(1.0 - z * z, 0.0)) * vec2(cos(a), sin(a)), z); }
+// n-th of `of` directions spread evenly over the sphere, turned as a whole by `turn`
+vec3 even(uint n, uint of, vec2 turn) { float z = 1.0 - 2.0 * fract((float(n) + turn.x) / float(of)), a = 2.0 * PI * fract(float(n) * 0.61803399 + turn.y); return vec3(sqrt(max(1.0 - z * z, 0.0)) * vec2(cos(a), sin(a)), z); }
+
+float enter(Box b, vec3 o, vec3 inv, float far) {
+	vec3 p = (b.lo - o) * inv, q = (b.hi - o) * inv, mn = min(p, q), mx = max(p, q);
+	float t = max(max(mn.x, mn.y), max(mn.z, 0.0)); return b.lo.x <= b.hi.x && t <= min(min(mx.x, mx.y), min(mx.z, far)) ? t : -1.0; // a box without triangles is inside out
+}
+// Nearest thing met before `far`. first: whatever is found first will do; whole: leaves and grilles do not count.
+int meet(vec3 o, vec3 d, inout float far, bool first_, bool whole) {
+	vec3 inv = 1.0 / mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9))); int got = -1; uint st[32]; int sp = 0; uint n = 1u;
+	for (int guard = 0; guard < 20000; guard++) { // never near it; a shader without end takes the whole card down
+		if (n >= FIRST_LEAF) {
+			uint first = (n - FIRST_LEAF) * LEAF;
+			for (uint i = first; i < min(first + LEAF, uint(pc.a.y)); i++) {
+				Tri t = tris[i]; vec3 h = cross(d, t.f); float det = dot(t.e, h); if (abs(det) < 1e-12) continue;
+				float k = 1.0 / det; vec3 s = o - t.v; float x = dot(s, h) * k; if (x < 0.0 || x > 1.0) continue;
+				vec3 g = cross(s, t.e); float y = dot(d, g) * k; if (y < 0.0 || x + y > 1.0) continue;
+				float at = dot(t.f, g) * k; if (at <= 1e-4 || at >= far) continue;
+				if (t.cover < 1.0 && (whole || rnd() >= t.cover)) continue;
+				far = at; got = int(i); if (first_) return got;
+			}
+		} else {
+			float p = enter(boxes[2u * n], o, inv, far), q = enter(boxes[2u * n + 1u], o, inv, far);
+			if (p >= 0.0 && q >= 0.0) { bool left = p <= q; st[sp++] = 2u * n + uint(left); n = 2u * n + uint(!left); continue; }
+			if (p >= 0.0) { n = 2u * n; continue; }
+			if (q >= 0.0) { n = 2u * n + 1u; continue; }
+		}
+		if (sp == 0) return got;
+		n = st[--sp];
+	}
+	return got;
+}
+bool open_way(vec3 a, vec3 b, bool whole) { vec3 d = b - a; float l = length(d); if (l < 1e-3) return true; float far = l - 1e-3; return meet(a, d / l, far, true, whole) < 0; }
+// The side a triangle shows; turned to the ray where it shows both. back: met from behind.
+vec3 face(Tri t, vec3 d, out bool back) { vec3 n = cross(t.f, t.e); float m = max(abs(n.x), max(abs(n.y), abs(n.z))); n = m > 0.0 ? normalize(n / m) : -d; /* a sliver's is too small to square */ back = dot(n, d) > 0.0; if (back && t.two_sided != 0u) { n = -n; back = false; } return n; }
+// How a place lies: x: share of the directions in which the back of something is met (or, under no sky, nothing), y: how far off the nearest thing is.
+vec2 lie(vec3 p, int rays, bool sky) {
+	vec2 r = vec2(0.0, 1e4); vec2 turn = vec2(rnd(), rnd());
+	for (int i = 0; i < rays; i++) {
+		vec3 d = even(uint(i), uint(rays), turn); float far = 1e4; int t = meet(p, d, far, false, true);
+		if (t < 0) { r.x += sky ? 0.0 : 1.0; continue; }
+		bool back; face(tris[t], d, back); r.x += float(back); r.y = min(r.y, far);
+	}
+	r.x /= float(rays); return r;
+}
+#define FREE 0.25 // more of its directions meet backs: it lies inside something
+ivec3 of_index(int i, ivec3 n) { return ivec3(i % n.x, i / n.x % n.y, i / (n.x * n.y)); }
+int to_index(ivec3 p, ivec3 n) { return p.x + n.x * (p.y + n.y * p.z); }
+
+// --- The scene as a tree of boxes -----------------------------------------
+#ifdef EXPAND // one record: b.w: first triangle here, c.x: first index, c.y: first point (as ints); b: colour, two-sided, turned inside out
+RW(1, 0) Points { float points[]; };
+RW(1, 1) Index { uint index[]; };
+RW(1, 2) Cover { float covers[]; };
+vec3 point(uint i) { return vec3(points[i * 3u], points[i * 3u + 1u], points[i * 3u + 2u]); }
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint f = uint(floatBitsToInt(pc.c.x)) + i * 3u, p = uint(floatBitsToInt(pc.c.y)); Tri t;
+	t.v = point(p + index[f]); t.e = point(p + index[f + 1u]) - t.v; t.f = point(p + index[f + 2u]) - t.v;
+	if (pc.b.z != 0) { vec3 s = t.e; t.e = t.f; t.f = s; }
+	t.colour = uint(pc.b.x); t.cover = covers[f / 3u]; t.two_sided = uint(pc.b.y); tris[uint(pc.b.w) + i] = t;
+}
+#endif
+#ifdef KEYS // a triangle's place along a curve that keeps neighbours together (39 bits), and its number (24)
+RW(1, 0) Keys { uvec2 keys[]; };
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; i += uint(pc.a.z); Tri t = tris[i];
+	uvec3 q = uvec3(clamp((t.v + (t.e + t.f) / 3.0 - pc.c.xyz) / pc.c.w, 0.0, 0.99999) * 8192.0); uvec2 k = uvec2(0);
+	for (uint b = 0u; b < 39u; b++) { uint bit = (q[b % 3u] >> (b / 3u)) & 1u; uint at = b + 24u; if (at < 32u) k.x |= bit << at; else k.y |= bit << (at - 32u); }
+	k.x |= i; keys[i] = k;
+}
+#endif
+#ifdef REORDER
+RW(1, 0) Keys { uvec2 keys[]; };
+RW(1, 1) Sorted { Tri sorted[]; };
+void main() { uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; i += uint(pc.a.z); sorted[i] = tris[keys[i].x & 0xffffffu]; }
+#endif
+#ifdef BOXES // the nodes b.x.. of one level, leaves first
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint n = uint(pc.b.x) + i; Box b; b.lo = vec3(1e9); b.hi = vec3(-1e9);
+	if (n >= FIRST_LEAF) { for (uint k = (n - FIRST_LEAF) * LEAF; k < min((n - FIRST_LEAF + 1u) * LEAF, uint(pc.a.y)); k++) {
+		Tri t = tris[k]; vec3 p = t.v + t.e, q = t.v + t.f; b.lo = min(b.lo, min(t.v, min(p, q)) - 1e-4); b.hi = max(b.hi, max(t.v, max(p, q)) + 1e-4);
+	} } else { b.lo = min(boxes[2u * n].lo, boxes[2u * n + 1u].lo); b.hi = max(boxes[2u * n].hi, boxes[2u * n + 1u].hi); }
+	boxes[n] = b;
+}
+#endif
+#ifdef SOLID // which small cubes anything touches: 4 x 4 x 4 of them to a block, a bit each. b: blocks; c: corner, side of a small cube
+RW(1, 0) Solid { uvec2 solid[]; };
+bool apart(vec3 axis, vec3 a, vec3 b, vec3 c, vec3 h) { float x = dot(a, axis), y = dot(b, axis), z = dot(c, axis), r = dot(h, abs(axis)); return min(x, min(y, z)) > r || max(x, max(y, z)) < -r; }
+bool touches(Tri t, vec3 mid, vec3 h) { // separating axes of a box and a triangle
+	vec3 a = t.v - mid, b = a + t.e, c = a + t.f, e[3] = vec3[3](t.e, t.f - t.e, t.f);
+	for (int i = 0; i < 3; i++) { vec3 u = vec3(0); u[i] = 1.0; if (apart(u, a, b, c, h)) return false; for (int k = 0; k < 3; k++) if (apart(cross(u, e[k]), a, b, c, h)) return false; }
+	return !apart(cross(t.e, t.f), a, b, c, h);
+}
+// Leaves fill a cube only in part: it counts as solid as often as they would stop a way through it.
+bool filled(vec3 mid, float side, bool block) {
+	vec3 h = vec3(side * 0.5), lo = mid - h, hi = mid + h; uint st[40]; int sp = 0; uint n = 1u; float leaf = 0.0;
+	for (int guard = 0; guard < 100000; guard++) {
+		Box x = boxes[n];
+		if (all(lessThanEqual(x.lo, hi)) && all(greaterThanEqual(x.hi, lo))) {
+			if (n < FIRST_LEAF) { st[sp++] = 2u * n + 1u; n = 2u * n; continue; }
+			for (uint k = (n - FIRST_LEAF) * LEAF; k < min((n - FIRST_LEAF + 1u) * LEAF, uint(pc.a.y)); k++) {
+				Tri t = tris[k]; if (!touches(t, mid, h)) continue;
+				if (t.cover >= 1.0 || block) return true;
+				leaf += min(0.5 * length(cross(t.e, t.f)), side * side) * t.cover * 0.5; // seen from all sides half of it on the mean
+			}
+		}
+		if (sp == 0) break; n = st[--sp];
+	}
+	return leaf > 0.0 && rnd() < 1.0 - exp(-leaf / (side * side));
+}
+void main() {
+	int i = pc.a.z + int(gl_GlobalInvocationID.x); if (i >= pc.a.z + pc.a.w) return; start(uint(i), 3u); uvec2 r = uvec2(0); float v = pc.c.w;
+	vec3 lo = pc.c.xyz + vec3(of_index(i, pc.b.xyz)) * v * 4.0;
+	if (filled(lo + v * 2.0, v * 4.0, true)) for (int k = 0; k < 64; k++) if (filled(lo + (vec3(k & 3, (k >> 2) & 3, k >> 4) + 0.5) * v, v, false)) r[k >> 5] |= 1u << (k & 31);
+	solid[i] = r;
+}
+#endif
+
+// --- The points of the grid ----------------------------------------------
+#if defined(PLACE) || defined(SIDES) || defined(SIDES_FILL)
+// b: points of the grid, under a sky; c: its corner, metres between them
+RW(1, 0) Points { vec4 at[]; }; // where each point of the grid really lies, a: 1 if that is in the open
+#endif
+#ifdef PLACE
+// A point inside something moves to the nearest place in the open, at most 0.45 of the way to its neighbours.
+void main() {
+	int i = pc.a.z + int(gl_GlobalInvocationID.x); if (i >= pc.a.z + pc.a.w) return; start(uint(i), 7u);
+	vec3 p = pc.c.xyz + vec3(of_index(i, pc.b.xyz)) * pc.c.w; vec4 r = vec4(p, 0.0);
+	for (int k = 0; k < 40; k++) {
+		vec3 o = k == 0 ? vec3(0) : ball() * 0.45 * pow(float(k) / 39.0, 0.6); vec3 q = p + o * pc.c.w; vec2 l = lie(q, 24, pc.b.w != 0);
+		if (l.x < FREE && l.y > 0.04 * pc.c.w) { r = vec4(q, 1.0); break; }
+		if (l.y > pc.c.w) break; // nothing near: it lies outside of everything
+	}
+	at[i] = r;
+}
+#endif
+#if defined(SIDES) || defined(SIDES_FILL)
+// Every cell of the grid in 4 x 4 x 4 parts; a part's 8 bits say which of the cell's corners can be seen from its middle.
+RW(1, 1) Sides { uint sides[]; };  // one a part while it is worked out: 8 bits, 256: in the open, 512: answer of a neighbour
+RW(1, 2) Needed { uint needed[]; }; // a point that a part near a surface sees
+#endif
+#ifdef SIDES
+RW(1, 3) Solid { uvec2 solid[]; };
+bool touched(ivec3 q) { // whether a surface goes through a part: 2 x 2 x 2 cubes
+	uvec2 b = solid[to_index(q / 2, (pc.b.xyz - 1) * 2)]; ivec3 o = (q % 2) * 2; uint at = uint(o.x + 4 * o.y); return ((o.z == 0 ? b.x : b.y) & (0x00330033u << at)) != 0u;
+}
+void main() {
+	int i = pc.a.z + int(gl_GlobalInvocationID.x); if (i >= pc.a.z + pc.a.w) return; start(uint(i), 11u);
+	ivec3 parts = (pc.b.xyz - 1) * 4, q = of_index(i, parts), cell = q / 4; float part = pc.c.w / 4.0; vec3 mid = pc.c.xyz + (vec3(q) + 0.5) * part, p = mid; uint r = 0u; vec2 l;
+	for (int k = touched(q) ? 0 : 39; k < 40; k++) { // its middle may lie in something although a strip of it does not
+		if (k > 0 && k < 39) p = mid + (vec3(rnd(), rnd(), rnd()) - 0.5) * part * 0.9;
+		if (k > 0 && k < 39 && lie(p, 4, pc.b.w != 0).x > 0.5) continue; // a quick look first
+		l = lie(p, 16, pc.b.w != 0); if (l.x < FREE) { r = 256u; break; } if (l.y > part * 1.2) break; // deep inside, or outside of everything
+	}
+	if (r != 0u) for (int k = 0; k < 8; k++) {
+		int c = to_index(cell + ivec3(k & 1, (k >> 1) & 1, k >> 2), pc.b.xyz);
+		if (at[c].w > 0.0 && open_way(p, at[c].xyz, true)) { r |= 1u << k; if (l.y < pc.c.w) needed[c] = 1u; }
+	}
+	sides[i] = r;
+}
+#endif
+#ifdef SIDES_FILL // a part in the open that sees no corner, or inside something, takes the answer of the nearest part of its cell that it can see
+void main() {
+	int i = pc.a.z + int(gl_GlobalInvocationID.x); if (i >= pc.a.z + pc.a.w) return; uint r = sides[i]; if ((r & 255u) != 0u) return;
+	ivec3 parts = (pc.b.xyz - 1) * 4, q = of_index(i, parts), cell = q / 4; float part = pc.c.w / 4.0, best = 1e9; vec3 p = pc.c.xyz + (vec3(q) + 0.5) * part;
+	for (int k = 0; k < 64; k++) {
+		ivec3 o = cell * 4 + ivec3(k & 3, (k >> 2) & 3, k >> 4); uint s = sides[to_index(o, parts)]; if ((s & 512u) != 0u || (s & 255u) == 0u) continue;
+		vec3 d = vec3(o - q); float w = dot(d, d); if (w >= best) continue;
+		if ((r & 256u) != 0u && !open_way(p, pc.c.xyz + (vec3(o) + 0.5) * part, true)) continue;
+		best = w; r = (r & 256u) | 512u | (s & 255u);
+	}
+	sides[i] = r;
+}
+#endif
+
+// --- The patches they see -------------------------------------------------
+#if defined(MEET) || defined(LISTS)
+layout(set = 1, binding = 0, std430) readonly buffer At { vec4 at[]; }; // the points in use
+layout(set = 1, binding = 1, std430) readonly buffer Colours { vec4 colours[]; };
+RW(1, 2) Table { uint table[]; }; // hashed by key, 13 a slot: key, ways that met it, sums of place (3), normal (3), colour (3), its patch, its size
+RW(1, 3) Sky { float sky[]; };    // 9 of SH a point
+// b.x: rays now, b.y: rays before, b.z: rays in all, b.w: slots; c: corner, smallest patch; d.x: a patch's widest angle, d.yzw: small patches each way
+#define SLOT 13u
+// A wall through a cell leaves light of its two sides in it: what cannot see the cell's middle is a patch of its own, one for each corner.
+uint key_of(vec3 p, vec3 n, out vec3 in_cell) {
+	vec3 q = (p + n * 0.01 - pc.c.xyz) / pc.c.w; uvec3 c = uvec3(max(q, vec3(0))), of = uvec3(pc.d.yzw); in_cell = clamp((p - pc.c.xyz) / pc.c.w - vec3(c), -0.5, 1.5) + 0.5;
+	vec3 a = abs(n); uint side = a.x > a.y && a.x > a.z ? uint(n.x > 0.0) : a.y > a.z ? 2u + uint(n.y > 0.0) : 4u + uint(n.z > 0.0);
+	vec3 from = p + n * 0.05, mid = pc.c.xyz + (vec3(c) + 0.5) * pc.c.w; mid -= n * dot(mid - from, n); uint piece = 0u;
+	if (!open_way(from, mid, true)) { bvec3 up = greaterThan(from, mid); piece = 1u + uint(up.x) + 2u * uint(up.y) + 4u * uint(up.z); }
+	return 1u + piece + 9u * (side + 6u * (c.x + of.x * (c.y + of.y * c.z)));
+}
+uint slot_of(uint key) { uint h = key * 2654435761u; return (h ^ (h >> 15u)) % uint(pc.b.w); }
+bool along(uint w, uint r, out vec3 p, out vec3 d, out vec3 n, out float far, out int t, out bool back) {
+	start(w, r + 1000u); p = at[w].xyz; d = even(r, uint(pc.b.z), vec2(fract(float(w) * 0.754877), fract(float(w) * 0.569840))); far = 1e4; t = meet(p, d, far, false, false);
+	if (t < 0) return false; n = face(tris[t], d, back); p += d * far; return true;
+}
+#endif
+#ifdef MEET
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint w = uint(pc.a.z) + i; float s[9]; for (int k = 0; k < 9; k++) s[k] = 0.0;
+	for (uint r = uint(pc.b.y); r < uint(pc.b.y + pc.b.x); r++) {
+		vec3 p, d, n, c; float far; int t; bool back;
+		if (!along(w, r, p, d, n, far, t, back)) { float y[9] = float[9](1.0, d.x, d.y, d.z, d.x * d.y, d.y * d.z, d.z * d.x, d.x * d.x - d.z * d.z, 3.0 * d.y * d.y - 1.0); for (int k = 0; k < 9; k++) s[k] += y[k]; continue; }
+		if (back) continue;
+		uint key = key_of(p, n, c), slot = slot_of(key);
+		for (int g = 0; g < 64; g++) {
+			uint was = atomicCompSwap(table[slot * SLOT], 0u, key); if (was == 0u || was == key) break; slot = (slot + 1u) % uint(pc.b.w);
+		}
+		uint o = slot * SLOT; if (table[o] != key) continue; atomicAdd(table[o + 1u], 1u); vec3 a = colours[tris[t].colour].rgb;
+		atomicAdd(table[o + 12u], uint(min(far * far / max(-dot(n, d), 0.1), 4000.0) / (pc.c.w * pc.c.w) + rnd())); // the surface one way stands for
+		for (uint k = 0u; k < 3u; k++) { atomicAdd(table[o + 2u + k], uint(c[k] * 500.0)); atomicAdd(table[o + 5u + k], uint((n[k] + 1.0) * 500.0)); atomicAdd(table[o + 8u + k], uint(a[k] * 1000.0)); }
+	}
+	for (int k = 0; k < 9; k++) sky[w * 9u + uint(k)] += s[k];
+}
+#endif
+#ifdef LISTS // what each point sees, as the patch wide enough for its distance: number, share of all directions
+layout(set = 1, binding = 4, std430) readonly buffer Parent { uint parent[]; };
+RW(1, 5) Seen { vec4 seen[]; }; // ROOM a point: sum of directions, and the patch + 1 as bits; how many ways to it in seen_n
+RW(1, 6) SeenN { uint seen_n[]; };
+#define ROOM 512u
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint w = uint(pc.a.z) + i;
+	for (uint r = uint(pc.b.y); r < uint(pc.b.y + pc.b.x); r++) {
+		vec3 p, d, n, c; float far; int t; bool back; if (!along(w, r, p, d, n, far, t, back) || back) continue;
+		uint key = key_of(p, n, c), slot = slot_of(key); for (int g = 0; g < 64 && table[slot * SLOT] != key; g++) slot = (slot + 1u) % uint(pc.b.w);
+		if (table[slot * SLOT] != key) continue; uint id = table[slot * SLOT + 11u];
+		for (float s = pc.c.w * 2.0; s < pc.d.x * far && parent[id] != 0xffffffffu; s *= 2.0) id = parent[id];
+		uint at_ = id * 2654435761u % ROOM;
+		for (uint g = 0u; g < ROOM; g++) { uint q = i * ROOM + (at_ + g) % ROOM, was = floatBitsToUint(seen[q].w); if (was == 0u) { seen[q].w = uintBitsToFloat(id + 1u); was = id + 1u; } if (was == id + 1u) { seen[q].xyz += d; seen_n[q]++; break; } }
+	}
+}
+#endif
+#ifdef LISTS_PACK
+layout(set = 1, binding = 5, std430) readonly buffer Seen { vec4 seen[]; };
+layout(set = 1, binding = 6, std430) readonly buffer SeenN { uint seen_n[]; };
+RW(1, 7) Packed { uvec2 packed_[]; }; // ROOM a point: patch and direction, share
+RW(1, 8) Count { uint count[]; };
+#define ROOM 512u
+void main() { // b.z: rays in all
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint n = 0u;
+	for (uint k = 0u; k < ROOM; k++) {
+		uint q = i * ROOM + k, id = floatBitsToUint(seen[q].w); if (id == 0u) continue; uint share = uint(clamp(-log2(float(seen_n[q]) / float(pc.b.z)) * 255.0 / 11.0 + 0.5, 0.0, 255.0));
+		vec3 d = seen[q].xyz; d /= abs(d.x) + abs(d.y) + abs(d.z); vec2 e = d.y < 0.0 ? (1.0 - abs(d.zx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0) : d.xz; uvec2 o = uvec2((e * 0.5 + 0.5) * 63.0 + 0.5);
+		packed_[i * ROOM + n++] = uvec2((id - 1u) | (o.x << 20u) | (o.y << 26u), share);
+	}
+	count[uint(pc.a.z) + i] = n;
+}
+#endif
+#ifdef PATCH_SKY // how open a patch is to the sky: mean direction of the open ways times their share, cosine included
+RW(1, 0) Patches { vec4 patches[]; }; // place, _; normal, _  ->  open direction sum in patch_sky
+RW(1, 1) PatchSky { vec4 patch_sky[]; };
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint w = uint(pc.a.z) + i; start(w, 17u + uint(pc.b.y)); vec3 n = patches[w * 2u + 1u].xyz, p = patches[w * 2u].xyz + n * 0.02; vec4 s = vec4(0);
+	for (int r = 0; r < pc.b.x; r++) { vec3 d = normalize(n + ball() * 0.9999); float far = 1e4; if (meet(p, d, far, true, false) < 0) s += vec4(d, 1.0); }
+	patch_sky[w] += s;
+}
+#endif
+
+#ifdef BEGIN // where the way from a patch to a lamp starts: the nearest small cube before it that is free and that it sees. b: blocks; c: corner, side of a cube
+RW(1, 0) Patches { vec4 patches[]; };
+RW(1, 1) Solid { uvec2 solid[]; };
+RW(1, 2) Begin { ivec4 begin[]; }; // cubes from the patch's own; w: 1 found
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint w = uint(pc.a.z) + i; vec3 n = patches[w * 2u + 1u].xyz, p = patches[w * 2u].xyz; ivec3 own = ivec3(floor((p - pc.c.xyz) / pc.c.w + 0.123)); float best = 1e9; ivec4 r = ivec4(0);
+	for (int z = -4; z <= 4; z++) for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++) {
+		ivec3 c = own + ivec3(x, y, z), k = c >> 2, in_ = c & 3; if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(k, pc.b.xyz))) continue;
+		vec3 mid = pc.c.xyz + (vec3(c) + 0.5) * pc.c.w, d = mid - p; float l = length(d - n * pc.c.w * 1.5); if (dot(d, n) < 0.3 * pc.c.w || l >= best) continue;
+		int bit = in_.x + 4 * (in_.y + 4 * in_.z); if (((solid[to_index(k, pc.b.xyz)][bit >> 5] >> (bit & 31)) & 1u) != 0u) continue;
+		if (!open_way(p + n * 0.01, mid, true)) continue; best = l; r = ivec4(x, y, z, 1);
+	}
+	begin[w] = r;
+}
+#endif
+#ifdef PAIRS // whether two patches see each other, from c.x before them: over the bumps of rough ground, not over a wall
+RW(1, 0) Patches { vec4 patches[]; };
+RW(1, 1) Pairs { uvec2 pairs[]; }; // in: two patches; out: x: 1 if they do
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; i += uint(pc.a.z); uvec2 q = pairs[i];
+	vec3 a = patches[q.x * 2u].xyz + patches[q.x * 2u + 1u].xyz * pc.c.x, b = patches[q.y * 2u].xyz + patches[q.y * 2u + 1u].xyz * pc.c.x; pairs[i].x = uint(open_way(a, b, true));
+}
+#endif
+
+// --- Exact light, to check against ----------------------------------------
+#ifdef CHECK
+struct Source { vec4 at; vec4 to; vec4 colour; }; // at: place, 1 / range; to: toward the sun, fading; colour: rgb, kind (0 sky, 1 sun, 2 lamp)
+layout(set = 1, binding = 0, std430) readonly buffer At { vec4 at[]; }; // place, normal
+layout(set = 1, binding = 1, std430) readonly buffer Sources { Source sources[]; };
+layout(set = 1, binding = 2, std430) readonly buffer Colours { vec4 colours[]; };
+RW(1, 3) Sum { float sum[]; }; // [place][sources][9 of SH][rgb]; the first source is the sky
+// b: sources, rays now, rays before, over the whole sphere; c: bounces. Without the lamps' direct light, with the sky's.
+#define MOST 24
+vec3 got[MOST];
+float reaches(Source s, vec3 p, vec3 n) {
+	vec3 l; float far, k = 1.0;
+	if (s.colour.w < 1.5) { l = s.to.xyz; far = 1e3; } else { l = s.at.xyz - p; far = length(l); l /= far; float x = far * s.at.w; if (x >= 1.0) return 0.0; x *= x; x *= x; x = 1.0 - x; k = x * x * pow(max(far, 1e-4), -s.to.w); }
+	k *= dot(n, l); if (k <= 0.0) return 0.0;
+	return open_way(p, p + l * far, false) ? k : 0.0;
+}
+void follow(vec3 p, vec3 d) {
+	vec3 left = vec3(1);
+	for (int b = 0; b < int(pc.c.x); b++) {
+		float far = 1e4; int t = meet(p, d, far, false, false); if (t < 0) { got[0] += left; return; }
+		bool back; vec3 n = face(tris[t], d, back); if (back) return;
+		left *= colours[tris[t].colour].rgb; p += d * far + n * 2e-3;
+		for (int s = 1; s < pc.b.x; s++) got[s] += left * reaches(sources[s], p, n);
+		if (b > 2) { float go = min(max(left.r, max(left.g, left.b)), 1.0); if (rnd() >= go) return; left /= go; }
+		d = normalize(n + ball() * 0.9999);
+	}
+}
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; uint w = uint(pc.a.z) + i; int of = pc.b.x; uint o = w * uint(of) * 27u; vec3 n = at[w * 2u + 1u].xyz, p = at[w * 2u].xyz + n * 4e-3;
+	for (int r = 0; r < pc.b.y; r++) {
+		start(w, uint(pc.b.z + r) + 77777u); for (int s = 0; s < of; s++) got[s] = vec3(0);
+		vec3 d = pc.b.w != 0 ? ball() : normalize(n + ball() * 0.9999); follow(p, d);
+		float y[9] = float[9](1.0, d.x, d.y, d.z, d.x * d.y, d.y * d.z, d.z * d.x, d.x * d.x - d.z * d.z, 3.0 * d.y * d.y - 1.0);
+		for (int s = 0; s < of; s++) if (got[s] != vec3(0)) for (int k = 0; k < (pc.b.w != 0 ? 9 : 1); k++) for (int c = 0; c < 3; c++) sum[o + uint((s * 9 + k) * 3 + c)] += got[s][c] * y[k];
+	}
+}
+#endif
+#ifdef SPOTS // places on surfaces to check: what a way from a grid point meets
+layout(set = 1, binding = 0, std430) readonly buffer From { vec4 from[]; };
+RW(1, 1) Found { vec4 found[]; };
+void main() {
+	uint i = gl_GlobalInvocationID.x; if (i >= uint(pc.a.w)) return; start(i, 5u); found[i * 2u] = vec4(0);
+	for (int k = 0; k < 8; k++) {
+		vec3 p = from[i].xyz, d = ball(); float far = 1e4; int t = meet(p, d, far, false, true); if (t < 0) continue;
+		bool back; vec3 n = face(tris[t], d, back); if (back || lie(p + d * far + n * 0.1, 24, pc.b.w != 0).x > FREE) continue; // nobody gets to see it
+		found[i * 2u] = vec4(p + d * far, 1.0); found[i * 2u + 1u] = vec4(n, 0.0); return;
+	}
+}
+#endif

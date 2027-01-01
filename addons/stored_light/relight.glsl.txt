@@ -1,0 +1,112 @@
+// An area's stored light under the lamps, sun and sky of this moment: LIGHT lights the small patches, WIDEN averages them into the
+// wide ones, GATHER adds up for each point of the grid what it sees of them. Light that bounces again comes out of the grid of the frame before.
+#define STORED_SET 1
+#ifdef GATHER
+#define STORED_ACCESS
+#else
+#define STORED_ACCESS readonly
+#endif
+#ifndef WIDEN
+#include "stored_light.glslinc"
+#endif
+layout(local_size_x = 64) in;
+layout(push_constant) uniform PC { int from; int count; int lamps; int again; vec4 sun_dir; vec4 sun; } pc; // again: work out anew which patches the sun reaches
+// sun_dir.w: 0, or how many places something has changed at: then only what is near one of them is done. GATHER then goes over the grid's points in the ball
+// that fills the cube from sun_dir.xyz on, sun.xyz points each way.
+layout(set = 0, binding = 0, std430) buffer Given { uint given[]; }; // what a patch gives back: three numbers of 9 bits and their exponent
+uint pack_light(vec3 c) { c = clamp(c, vec3(0), vec3(65000.0)); float m = max(max(c.r, c.g), max(c.b, 1e-7)); int e = clamp(int(floor(log2(m))) + 1, -15, 16); uvec3 q = uvec3(min(c * exp2(float(9 - e)) + 0.5, vec3(511.0))); return q.r | (q.g << 9) | (q.b << 18) | (uint(e + 15) << 27); }
+vec3 unpack_light(uint v) { return vec3(v & 511u, (v >> 9) & 511u, (v >> 18) & 511u) * exp2(float(int(v >> 27) - 24)); }
+
+vec3 direction(uint x, uint y, float half_) { vec2 e = vec2(x, y) / half_ - 1.0; vec3 d = vec3(e.x, 1.0 - abs(e.x) - abs(e.y), e.y); if (d.y < 0.0) d.xz = (1.0 - abs(e.yx)) * vec2(e.x >= 0.0 ? 1.0 : -1.0, e.y >= 0.0 ? 1.0 : -1.0); return normalize(d); }
+
+#ifdef LIGHT
+vec3 direction(uint v) { return direction(v & 255u, (v >> 8) & 255u, 127.5); }
+layout(set = 0, binding = 1, std430) readonly buffer Places { uvec2 places[]; };
+layout(set = 0, binding = 2, std430) readonly buffer Solid { uvec2 solid[]; };
+layout(set = 0, binding = 3, std430) buffer Sunlit { float sunlit[]; };
+struct Lamp { vec4 at; vec4 colour; vec4 aim; vec4 cone; }; // place, 1 / range; colour * energy, fading; direction, cosine of the edge (-2: all round); 1 / spot_angle_attenuation
+layout(set = 0, binding = 4, std430) readonly buffer Lamps { Lamp lamps[]; };
+layout(set = 0, binding = 5, std140) uniform Area { vec4 box_lo; vec4 box_size; vec4 solid_lo; } area; // solid_lo.w: side of a small cube
+layout(set = 0, binding = 8, std430) readonly buffer Looks { uvec2 looks[]; };
+layout(set = 0, binding = 9, std430) readonly buffer Changed { vec4 changed[]; }; // place, how far its light reaches
+layout(set = 0, binding = 6) uniform textureCube sky_tex;
+layout(set = 0, binding = 7) uniform sampler sky_lin;
+// Whether the way between two places is free. What b itself sits in, a lamp in its housing, may fill the last `let_go` metres, without a gap.
+bool free_way(vec3 a, vec3 b, float let_go) {
+	a = (a - area.solid_lo.xyz) / area.solid_lo.w; b = (b - area.solid_lo.xyz) / area.solid_lo.w; vec3 d = b - a; float l = length(d); if (l < 1e-3) return true;
+	d /= l; let_go = l - let_go / area.solid_lo.w; bool in_b = false; vec3 inv = 1.0 / mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6))), ahead = step(vec3(0), inv); float t = 0.0;
+	for (int i = 0; i < 400 && t < l; i++) {
+		ivec3 c = ivec3(floor(a + d * (t + 1e-3))), k = c >> 3, cells = stored_grid.size.xyz - 1; if (any(lessThan(k, ivec3(0))) || any(greaterThanEqual(k, cells))) return true;
+		int at = stored_cells[k.x + cells.x * (k.y + cells.y * k.z)].y * 8; vec3 to;
+		if (at == 0) { if (in_b) return false; t = max(t + 1e-3, min(min(((float(k.x) + ahead.x) * 8.0 - a.x) * inv.x, ((float(k.y) + ahead.y) * 8.0 - a.y) * inv.y), ((float(k.z) + ahead.z) * 8.0 - a.z) * inv.z)); continue; }
+		k = (c >> 2) & 1; uvec2 bits = solid[at + k.x + 2 * (k.y + 2 * k.z)]; k = c >> 2;
+		if ((bits.x | bits.y) == 0u) { if (in_b) return false; to = ((vec3(k) + ahead) * 4.0 - a) * inv; }
+		else {
+			ivec3 in_ = c & 3; int bit = in_.x + 4 * (in_.y + 4 * in_.z); if (((bits[bit >> 5] >> (bit & 31)) & 1u) != 0u) { if (t < let_go) return false; in_b = true; } else if (in_b) return false;
+			to = (vec3(c) + ahead - a) * inv;
+		}
+		t = max(t + 1e-3, min(to.x, min(to.y, to.z)));
+	}
+	return true;
+}
+vec3 sky_from(vec3 d) { // the sky round d, without what lies under the horizon
+	vec3 s = vec3(0); float ws = 0.0; vec3 x = normalize(abs(d.y) < 0.9 ? cross(d, vec3(0, 1, 0)) : vec3(1, 0, 0)), y = cross(x, d);
+	for (int i = 0; i < 9; i++) { float r = i == 0 ? 0.0 : i < 5 ? 0.5 : 0.85, a = float(i) * 1.5708 + (i > 4 ? 0.7854 : 0.0); vec3 v = d * sqrt(1.0 - r * r) + (x * cos(a) + y * sin(a)) * r; if (v.y < 0.0) continue; s += textureLod(samplerCube(sky_tex, sky_lin), v, 0.0).rgb; ws += 1.0; }
+	return s / max(ws, 1.0);
+}
+void main() {
+	if (gl_GlobalInvocationID.x >= uint(pc.count)) return; int i = pc.from + int(gl_GlobalInvocationID.x); uvec4 v = uvec4(places[i], looks[i]);
+	vec3 p = area.box_lo.xyz + area.box_size.xyz * vec3(v.x & 65535u, v.x >> 16, v.y & 65535u) / 65535.0;
+	if (pc.sun_dir.w > 0.0) { bool near = false; for (int k = 0; k < int(pc.sun_dir.w) && !near; k++) { vec3 d = changed[k].xyz - p; near = dot(d, d) < changed[k].w * changed[k].w; } if (!near) return; }
+	vec3 n = direction(v.y >> 16), colour = vec3(v.z & 255u, (v.z >> 8) & 255u, (v.z >> 16) & 255u) / 255.0; colour *= colour;
+	uint b = v.w >> 16; vec3 e = vec3(0), o = area.solid_lo.xyz + (floor((p - area.solid_lo.xyz) / area.solid_lo.w + 0.123) + vec3(b & 15u, (b >> 4) & 15u, (b >> 8) & 15u) - 7.5) * area.solid_lo.w; bool begins = (b >> 12) != 0u;
+	float ns = dot(n, pc.sun_dir.xyz);
+	if (pc.again != 0) {
+		float open = 0.0;
+		if (ns > 0.0 && begins) { float of = 0.0; vec3 x = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0, 1, 0)) : vec3(1, 0, 0)) * area.solid_lo.w, y = cross(x, n); for (int k = 0; k < 4; k++) { vec3 q = o + x * float((k & 1) * 2 - 1) + y * float((k >> 1) * 2 - 1); if (!free_way(o, q, 0.0)) continue; of += 1.0; open += float(free_way(q, q + pc.sun_dir.xyz * 600.0, 0.0)); } open = of > 0.0 ? open / of : float(free_way(o, o + pc.sun_dir.xyz * 600.0, 0.0)); }
+		sunlit[i] = open;
+	}
+	e += pc.sun.rgb * max(ns, 0.0) * sunlit[i];
+	for (int k = 0; k < pc.lamps && begins; k++) {
+		Lamp s = lamps[k]; vec3 l = s.at.xyz - p; float far = length(l), x = far * s.at.w; if (x >= 1.0) continue; l /= far; float nl = dot(n, l); if (nl <= 0.0) continue;
+		x *= x; x *= x; x = 1.0 - x; x = x * x * pow(max(far, 1e-4), -s.colour.w) * nl;
+		if (s.aim.w > -1.5) { float c = max(dot(-l, s.aim.xyz), s.aim.w); x *= 1.0 - pow(max(1e-4, (1.0 - c) / (1.0 - s.aim.w)), s.cone.x); }
+		if (x * max(s.colour.r, max(s.colour.g, s.colour.b)) < 1e-4) continue;
+		if (free_way(o, s.at.xyz, 0.3)) e += s.colour.rgb * x;
+	}
+	float open = float(v.z >> 24) / 255.0; if (open > 0.0) e += open * sky_from(direction(v.w));
+	Stored s = stored_at(p, n); if (s.found) e += stored_light_on(s, n).rgb;
+	given[i] = pack_light(e * colour);
+}
+#endif
+
+#ifdef WIDEN
+layout(set = 0, binding = 1, std430) readonly buffer Children { uint children[]; }; // of the patches from `again` on
+layout(set = 0, binding = 2, std430) readonly buffer Shares { uint shares[]; }; // bytes
+layout(set = 0, binding = 3, std430) readonly buffer Kids { uint kids[]; };
+void main() {
+	if (gl_GlobalInvocationID.x >= uint(pc.count)) return; int i = pc.from + int(gl_GlobalInvocationID.x); uint c = children[i - pc.again], first = c & 0xffffffu, n = c >> 24; vec4 s = vec4(0);
+	for (uint j = first; j < first + n; j++) { uint k = kids[j]; float w = float((shares[k >> 2] >> ((k & 3u) * 8u)) & 255u); s += w * vec4(unpack_light(given[k]), 1.0); }
+	given[i] = pack_light(s.rgb / s.a);
+}
+#endif
+
+#ifdef GATHER
+layout(set = 0, binding = 1, std430) readonly buffer Starts { int starts[]; };
+layout(set = 0, binding = 2, std430) readonly buffer Lists { uint lists[]; };
+layout(set = 0, binding = 3, std430) readonly buffer Weights { uint weights[]; }; // bytes
+void main() {
+	if (gl_GlobalInvocationID.x >= uint(pc.count)) return; int i = pc.from + int(gl_GlobalInvocationID.x);
+	if (pc.sun_dir.w > 0.0) { ivec3 n = ivec3(pc.sun.xyz), g = ivec3(pc.sun_dir.xyz) + ivec3(i % n.x, i / n.x % n.y, i / (n.x * n.y)); vec3 o = 2.0 * vec3(g - ivec3(pc.sun_dir.xyz)) + 1.0 - pc.sun.xyz; if (dot(o, o) > pc.sun.x * pc.sun.x || any(lessThan(g, ivec3(0))) || any(greaterThanEqual(g, stored_grid.size.xyz))) return; i = stored_index[g.x + stored_grid.size.x * (g.y + stored_grid.size.y * g.z)]; if (i < 0) return; }
+	vec3 s[9]; for (int k = 0; k < 9; k++) s[k] = vec3(0);
+	for (int j = starts[i]; j < starts[i + 1]; j++) {
+		uint e = lists[j]; vec3 l = unpack_light(given[e & 0xfffffu]); if (l == vec3(0)) continue;
+		float w = exp2(float((weights[j >> 2] >> ((j & 3) * 8)) & 255u) * (-11.0 / 255.0)); l *= w;
+		vec3 d = direction((e >> 20) & 63u, e >> 26, 31.5) * (1.0 - w); // all ways to a patch that fills the share w of them are, on the mean, 1 - w long
+		s[0] += l; s[1] += l * d.x; s[2] += l * d.y; s[3] += l * d.z; s[4] += l * d.x * d.y; s[5] += l * d.y * d.z; s[6] += l * d.z * d.x; s[7] += l * (d.x * d.x - d.z * d.z); s[8] += l * (3.0 * d.y * d.y - dot(d, d));
+	}
+	const float SCALE[9] = float[9](1.0, 3.0, 3.0, 3.0, 15.0, 15.0, 15.0, 3.75, 1.25); float h[28]; h[27] = 0.0;
+	for (int k = 0; k < 9; k++) for (int c = 0; c < 3; c++) h[k * 3 + c] = s[k][c] * SCALE[k];
+	for (int j = 0; j < 14; j++) stored_sh[i * 14 + j] = packHalf2x16(vec2(h[j * 2], h[j * 2 + 1]));
+}
+#endif

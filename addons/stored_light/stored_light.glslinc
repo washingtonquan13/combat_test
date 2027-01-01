@@ -1,0 +1,42 @@
+// Looking up an area's stored light. Before the include: #define STORED_SET n, a set of its own; its uniforms come from StoredLight.uniforms().
+//     Stored s = stored_at(position, normal);            // once for a place
+//     if (s.found) { vec4 l = stored_light(s, dir);      // light arriving from dir; rgb: from surfaces, a: how open dir is to the sky
+//         light = l.rgb + l.a * sky(dir); }
+// Not found: outside the grid, or in a corner no point of it sees.
+layout(set = STORED_SET, binding = 0, std140) uniform StoredGrid { vec4 corner; ivec4 size; } stored_grid; // corner, metres between points; points each way
+layout(set = STORED_SET, binding = 5, std430) readonly buffer StoredCells { ivec2 stored_cells[]; };
+layout(set = STORED_SET, binding = 1, std430) readonly buffer StoredIndex { int stored_index[]; };
+layout(set = STORED_SET, binding = 2, std430) readonly buffer StoredSides { uint stored_sides[]; };
+layout(set = STORED_SET, binding = 3, std430) readonly buffer StoredSky { uint stored_sky[]; };  // 5 a point, halves
+layout(set = STORED_SET, binding = 4, std430) STORED_ACCESS buffer StoredSh { uint stored_sh[]; }; // 14 a point, halves
+struct Stored { vec3 c[9]; float open[9]; bool found; };
+Stored stored_at(vec3 p, vec3 n) {
+	Stored s; s.found = false; for (int k = 0; k < 9; k++) { s.c[k] = vec3(0); s.open[k] = 0.0; }
+	// Off the surface by half a part's diagonal: the part it then lies in has its middle on this side of the surface.
+	vec3 q = (p - stored_grid.corner.xyz) / stored_grid.corner.w + n * 0.2165; ivec3 cell = ivec3(floor(q)); vec3 f = q - vec3(cell);
+	if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, stored_grid.size.xyz - 1))) return s;
+	ivec3 part = ivec3(f * 4.0), cells = stored_grid.size.xyz - 1; int at = stored_cells[cell.x + cells.x * (cell.y + cells.y * cell.z)].x * 64 + part.x + 4 * (part.y + 4 * part.z);
+	uint sees = (stored_sides[at >> 2] >> ((at & 3) * 8)) & 255u; float ws = 0.0;
+	for (int k = 0; k < 8; k++) {
+		if ((sees & (1u << k)) == 0u) continue;
+		ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), g = cell + o; int i = stored_index[g.x + stored_grid.size.x * (g.y + stored_grid.size.y * g.z)]; if (i < 0) continue;
+		vec3 w3 = mix(1.0 - f, f, vec3(o)); float w = w3.x * w3.y * w3.z + 1e-4; ws += w; // never nothing: the only corner it sees may be the farthest
+		float h[28]; for (int j = 0; j < 14; j++) { vec2 v = unpackHalf2x16(stored_sh[i * 14 + j]); h[j * 2] = v.x; h[j * 2 + 1] = v.y; }
+		for (int j = 0; j < 9; j++) s.c[j] += w * vec3(h[j * 3], h[j * 3 + 1], h[j * 3 + 2]);
+		for (int j = 0; j < 5; j++) { vec2 v = unpackHalf2x16(stored_sky[i * 5 + j]); s.open[j * 2] += w * v.x; if (j < 4) s.open[j * 2 + 1] += w * v.y; }
+	}
+	if (ws == 0.0) return s;
+	for (int k = 0; k < 9; k++) { s.c[k] /= ws; s.open[k] /= ws; }
+	s.found = true; return s;
+}
+float[9] stored_sh_of(vec3 d) { return float[9](1.0, d.x, d.y, d.z, d.x * d.y, d.y * d.z, d.z * d.x, d.x * d.x - d.z * d.z, 3.0 * d.y * d.y - 1.0); }
+// Openness may come out above 1 straight up under a free sky: three bands cannot draw a sharp horizon, and only the whole of it is right.
+vec4 stored_light(Stored s, vec3 dir) {
+	float y[9] = stored_sh_of(dir); vec4 l = vec4(0); for (int k = 0; k < 9; k++) l += y[k] * vec4(s.c[k], s.open[k]);
+	return max(l, vec4(0));
+}
+// Mean over the half space around n, cosine included: what a matt surface facing n takes.
+vec4 stored_light_on(Stored s, vec3 n) {
+	float y[9] = stored_sh_of(n); vec4 l = vec4(0); for (int k = 0; k < 9; k++) l += y[k] * (k == 0 ? 1.0 : k < 4 ? 2.0 / 3.0 : 0.25) * vec4(s.c[k], s.open[k]);
+	return max(l, vec4(0));
+}

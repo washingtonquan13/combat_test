@@ -6,7 +6,12 @@ bool was_at(vec3 p, out vec2 uv) { // where the last frame showed a place
 	float was = texelFetch(was_z_tex, ivec2(uv * vec2(F.size)), 0).r; return was > 0.0 && abs(was - c.w) < 0.08 + 0.01 * c.w;
 }
 // rgb: light picked up between t0 and t1, a: 1 if the ray is still free. "last" means nothing follows, so the ray must end somewhere.
-// "off" becomes 1 if it left the picture, or came to its end without meeting anything. "hidden": the light of a surface out of sight.
+// "off" becomes 1 if it left the picture, or came to its end without meeting anything. "hidden": the light of a surface out of sight; with stored light such a ray counts as "off".
+#ifdef STORED
+#define HIDDEN { off = 1.0; return NOTHING; }
+#else
+#define HIDDEN return behind
+#endif
 vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float footprint_px, vec3 hidden, out float off) {
 	off = 0.0; const vec4 NOTHING = vec4(0.0); vec4 behind = vec4(hidden, 0.0);
 	vec3 o = to_view(origin); vec3 d = mat3(F.view) * dir; bool cut = false;
@@ -31,7 +36,7 @@ vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float
 		// Behind something. How deep that is the picture does not tell: it is taken to be as deep as it is wide along the ray.
 		if (diff >= F.thickness) {
 			if (went_uv.x < 0.0) { went_uv = a.xy + duv * prev_s; gap = diff; }
-			gap = min(gap, diff); if (length((uv - went_uv) * vec2(F.size)) * F.px * zs > gap) return behind;
+			gap = min(gap, diff); if (length((uv - went_uv) * vec2(F.size)) * F.px * zs > gap) HIDDEN;
 		} else went_uv = vec2(-1.0);
 		float bias = 0.002 * z; bool crossed = i > 0.0 && prev_diff <= bias && diff > bias;
 		if (crossed || (diff > bias && diff < F.thickness)) {
@@ -54,7 +59,7 @@ vec4 screen_interval(vec3 origin, vec3 dir, float t0, float t1, bool last, float
 			}
 			vec3 hn = texelFetch(normal_tex, clamp(ivec2(huv * vec2(F.size)), ivec2(0), F.size - 1), 0).xyz; vec2 was;
 			// Reached from behind, or not there a frame ago: that side was not on the picture.
-			if (dot(hn, dir) > 0.05 || !was_at(to_world(unproject_v(huv, hz)), was)) return behind;
+			if (dot(hn, dir) > 0.05 || !was_at(to_world(unproject_v(huv, hz)), was)) HIDDEN;
 			return vec4(textureLod(sampler2D(lit_tex, lin), was, lod).rgb, 0.0);
 		}
 		prev_diff = diff; prev_s = s;

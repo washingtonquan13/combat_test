@@ -46,11 +46,13 @@ void main() {
 	vec3 start = pos.xyz + nrm * unit * 1.5;
 	ivec2 pr = p / pc.n;
 	vec2 g = (vec2(probe_pixel(pr, pc.spacing)) + 0.5) / (pc.spacing * 2.0) - 0.5; ivec2 b = ivec2(floor(g));
-	// What lies out of sight is a surface all the same, not open sky: it gives back 0.3 of the light at the probe.
+	// What lies out of sight is a surface all the same, not open sky: it gives back 0.3 of the light at the probe. An area's stored light knows better.
 	vec3 hidden = 0.3 * s_here[q];
 	// A little past its end: the coarser probes sit elsewhere, and their rays could begin behind a wall.
 	float off; vec4 r = screen_interval(start, dir, pc.t0 * unit, (pc.t1 + pc.overlap * pc.spacing) * unit, pc.last == 1, pc.spacing, hidden, off);
+#ifndef STORED
 	if (off > 0.0 && dir.y < 0.0) { r = vec4(hidden, 0.0); off = 0.0; } // no sky lies below the horizon
+#endif
 	vec4 total = vec4(r.rgb, off); // rgb: light seen, a: share of the directions the picture says nothing about
 	if (r.a > 0.0 && pc.last == 0) {
 		float sum = 0.0; vec4 next = vec4(0);

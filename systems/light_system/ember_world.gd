@@ -27,6 +27,10 @@ const CALL := "ember_light_and_mirror(SCREEN_UV, PROJECTION_MATRIX, " + VIEW_SIZ
 ## Water and glass, which the light passes never see: they mirror the sky only
 ## as far as the place behind them is open to it.
 const CALL_CLEAR := "ember_clear(SCREEN_UV, PROJECTION_MATRIX, " + VIEW_SIZE + ", ROUGHNESS, IRRADIANCE, RADIANCE);"
+## What tools/light_bake worked out for an area (addons/stored_light): light for what the
+## picture does not show. An area without a file gets the sky or its flat light there.
+const STORED := "res://addons/stored_light/stored_light.gd"
+const STORED_OF := "res://world/stored_light/%s.res"
 const REFLECTIONS := "res://addons/emberlight/reflections/reflections.gd"
 ## Video memory that has to be free, MB: more than it takes, so that the game
 ## keeps some.
@@ -115,17 +119,19 @@ func _attach(world: Node) -> void:
 	_slice = Time.get_ticks_usec()
 	if reflections:
 		_core.reflections = load(REFLECTIONS).new(_core)
+	var stored_data: Resource = load(STORED_OF % area.id) if ResourceLoader.exists(STORED_OF % area.id) else null
 	# Its pictures are made now and handed to the materials as they are taken
 	# up: a texture put in later makes Godot go through everything drawn with
 	# the material again, which in the overworld took most of a second.
 	var view := world.get_viewport()
-	RenderingServer.call_on_render_thread(_make_pictures.bind(_core, Vector2i(view.get_visible_rect().size * view.scaling_3d_scale)))
+	RenderingServer.call_on_render_thread(_make_pictures.bind(_core, stored_data, Vector2i(view.get_visible_rect().size * view.scaling_3d_scale)))
 	if not await _frames(2, turn):
 		return
 	if _core.failed:
 		_give_up()
 		return
 	get_tree().node_added.connect(_on_node_added)
+	_lamps.assign(world.find_children("*", "OmniLight3D", true, false) + world.find_children("*", "SpotLight3D", true, false))
 	_new_nodes.append_array(world.find_children("*", "GeometryInstance3D", true, false))
 	_new_nodes.append_array(world.find_children("*", "Terrain3D", true, false))
 	while not _new_nodes.is_empty():
@@ -144,6 +150,8 @@ func _attach(world: Node) -> void:
 	if reflections:
 		_core.reflections.set_sky(background)
 	_core.sky = _sky
+	if _core.stored:
+		_core.stored.sky = _sky
 	_sky_key = []
 	_sky_from = Vector3.ZERO # nothing to glide from: another area's sky, or an old one
 	_sky_sides = []
@@ -160,7 +168,12 @@ func _attach(world: Node) -> void:
 			_light_up(rid)
 
 
-static func _make_pictures(core: RefCounted, size: Vector2i) -> void:
+static func _make_pictures(core: RefCounted, stored_data: Resource, size: Vector2i) -> void:
+	if stored_data:
+		core.stored = load(STORED).new(stored_data)
+		if core.stored.failed:
+			core.stored.free_all()
+			core.stored = null
 	core.setup(size)
 	if core.reflections and core.active:
 		core.reflections._start()
@@ -292,6 +305,7 @@ func _feed(delta: float) -> void:
 	_feed_sun()
 	_hush()
 	_feed_sky(delta)
+	_feed_stored()
 
 
 ## The sun or the moon: the area's strongest directional light.
@@ -315,6 +329,30 @@ var _sun_dir := Vector3.UP
 var _sun_color := Vector3.ZERO
 var _suns: Array = []
 var _sun_turn: int = -1
+
+
+## Every lamp of the area, for its stored light; new ones come in by _on_node_added.
+var _lamps: Array = []
+func _feed_stored() -> void:
+	if _core.stored == null:
+		return
+	var lit: Array = []
+	for i in range(_lamps.size() - 1, -1, -1):
+		if not is_instance_valid(_lamps[i]):
+			_lamps.remove_at(i)
+			continue
+		var lamp: Light3D = _lamps[i]
+		if lamp.light_energy <= 0.0 or not lamp.is_inside_tree() or not lamp.is_visible_in_tree() \
+				or not lamp.light_cull_mask & 1 or lamp.light_negative or lamp.get(&"light_group"):
+			continue
+		var c := lamp.light_color.srgb_to_linear() * lamp.light_energy
+		if lamp is SpotLight3D:
+			lit.append([lamp.global_position, lamp.spot_range, Vector3(c.r, c.g, c.b), lamp.spot_attenuation, -lamp.global_basis.z.normalized(), lamp.spot_angle, lamp.spot_angle_attenuation])
+		else:
+			lit.append([lamp.global_position, lamp.omni_range, Vector3(c.r, c.g, c.b), lamp.omni_attenuation])
+	_core.stored.lamps = lit
+	_core.stored.sun_dir = _sun_dir
+	_core.stored.sun_color = _sun_color
 
 
 ## Godot's own bounced light would write over ours, or add it twice. Its
@@ -416,6 +454,8 @@ func _glide(delta: float) -> void:
 func _show_sky() -> void:
 	for i in 6:
 		RenderingServer.get_rendering_device().texture_update(_sky, i, _sky_sides[0][i].get_data())
+	if _core.stored:
+		_core.stored.sky_is_new = true
 	for rid: RID in _swapped:
 		if _swapped[rid][2] and _swapped[rid][1].get_ref() != null:
 			RenderingServer.material_set_param(rid, &"ember_open", _open)
@@ -545,6 +585,8 @@ var _taking: bool = false
 func _on_node_added(node: Node) -> void:
 	if node is GeometryInstance3D and _world and _world.is_ancestor_of(node):
 		_new_nodes.append(node)
+	elif (node is OmniLight3D or node is SpotLight3D) and _world and _world.is_ancestor_of(node):
+		_lamps.append(node)
 
 
 func _take_next() -> void:

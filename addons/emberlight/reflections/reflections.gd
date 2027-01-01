@@ -86,6 +86,7 @@ func _sky() -> void:
 	bufs.sky = rd.texture_create(tf, RDTextureView.new(), [sky_img.get_data()])
 
 func setup(s: Vector2i) -> void:
+	if tex.has("out"): ember.let_go(tex.out); owned.erase(tex.out) # the materials hold it
 	_free_textures(); size = s; frame = 0
 	const F16 := RenderingDevice.DATA_FORMAT_R16_SFLOAT; const RGBA := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT; const F32 := RenderingDevice.DATA_FORMAT_R32_SFLOAT; const RG := RenderingDevice.DATA_FORMAT_R16G16_SFLOAT
 	for k in 2:

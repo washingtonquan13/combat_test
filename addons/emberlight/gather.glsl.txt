@@ -6,12 +6,20 @@ layout(set = 0, binding = 2, rgba32f) uniform writeonly image2D dst_at;
 layout(set = 0, binding = 3) uniform textureCube sky_tex;
 layout(push_constant) uniform PC { float spacing; int n; vec2 pad; } pc;
 // The light that comes from a direction the picture says nothing about, to a place on a surface. All three in world space; dir need not have length 1.
+#ifdef STORED
+Stored stored_here; // at this probe
+vec3 unseen(vec3 pos, vec3 nrm, vec3 dir) { vec4 l = stored_here.found ? stored_light(stored_here, normalize(dir)) : vec4(0, 0, 0, 1); return l.rgb + l.a * textureLod(samplerCube(sky_tex, lin), dir, 0.0).rgb; }
+#else
 vec3 unseen(vec3 pos, vec3 nrm, vec3 dir) { return textureLod(samplerCube(sky_tex, lin), dir, 0.0).rgb; }
+#endif
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, imageSize(dst)))) return;
 	ivec2 px = min(ivec2((vec2(p) + 0.5) * pc.spacing), F.size - 1);
 	float z = texelFetch(z_tex, px, 0).r; if (z == 0.0) { imageStore(dst, p, vec4(0)); imageStore(dst_at, p, vec4(0)); return; }
 	vec3 pos = to_world(unproject_v((vec2(px) + 0.5) / vec2(F.size), z)), nrm = texelFetch(normal_tex, px, 0).xyz; imageStore(dst_at, p, vec4(nrm, z));
+#ifdef STORED
+	stored_here = stored_at(pos, nrm);
+#endif
 	vec3 sum = vec3(0); float ws = 0.0;
 	for (int i = 0; i < pc.n * pc.n; i++) {
 		ivec2 di = ivec2(i % pc.n, i / pc.n); float w = 0.0; vec3 mean = vec3(0);

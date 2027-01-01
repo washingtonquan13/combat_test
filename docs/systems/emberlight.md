@@ -8,6 +8,12 @@ On by default (LOW), in every area, indoors and out. Light that comes back from 
 
 Only the picture gives light back: what the camera sees of lit walls, people and leaves. Until 2026-12-31 a map of the area (AMD Brixelizer) answered for what is out of view; it cost about 10 ms more in the quarry and is gone.
 
+## Stored light
+
+`addons/stored_light`, since 2026-12-31: what the picture does not show gets its light from a grid of spherical harmonics (three bands) instead of the sky or a flat colour. Only areas with a file in `world/stored_light/` have it: so far shelter floor 1. The file says what each point sees; the light itself is worked out anew in the same frame whenever a lamp or the sky changes, from whatever lamps there are, so lamps that move or are born in play count too. Floor 1 against path tracing: bounced light 0.92 to 1.04 of the right brightness, mean error 15 to 18 %; without it 0.21 to 0.28 and 75 to 80 %. Up to 0.5 ms in frames where lamps change, nothing otherwise, the lookup 0.01 ms. Baking: `tools/light_bake/README.md`.
+
+Limits: doors (as they stood at the bake) and people neither block nor bounce light in the grid; 64 lamps an area; a lamp nearer than half a metre to a wall bounces up to 20 % too little; reflections do not use it yet. The quarry was tried and left out: 0.83 of the right brightness against 0.97 without, 41 MB, 0.8 ms all the time because campfires flicker.
+
 ## Contact shadows
 
 `contact_shadows.gd`, made by GameSettings, puts AMD's CACAO (`addons/cacao`, see its README) in the place of Godot's SSAO for the camera on screen, with Emberlight on or off. Whether an area has any, how wide and how strong, is its Environment's `ssao_*`. The quarry's radius is 0.4 m: the cascades already darken what is wider, and 1.4 m did it twice. 0.27 ms in the quarry at 1920 x 1080.

@@ -22,6 +22,7 @@ class Core extends RefCounted:
 	var slack := 0.02      # how far beyond the probes around a pixel its earlier light may lie
 	var output := Texture2DRD.new()
 	var sky: RID                   # small cube map, asked for every direction the picture says nothing about
+	var stored: RefCounted         # null: none. An area's stored light (addons/stored_light) for those directions instead; set it before setup()
 	var reflections: RefCounted    # null: none. EmberlightReflections.new(core) switches them on
 	# State
 	var rd: RenderingDevice
@@ -36,6 +37,7 @@ class Core extends RefCounted:
 		var text := "#version 450\n#extension GL_EXT_samplerless_texture_functions : require\n"
 		if uses_frame:
 			text += FileAccess.get_file_as_string(DIR + "common.glslinc")
+			if stored: text += stored.code(2) if name == "gather" else "#define STORED\n"
 			if name == "cascade": text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
 		var src := RDShaderSource.new(); src.source_compute = text + FileAccess.get_file_as_string(DIR + file)
 		var spirv := rd.shader_compile_spirv_from_source(src)
@@ -72,6 +74,7 @@ class Core extends RefCounted:
 			var ss := RDSamplerState.new()
 			ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; ss.mip_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 			sampler = rd.sampler_create(ss)
+		let_go(out); owned.erase(out)
 		_free_textures()
 		size = s; frames = 0
 		z_pair.clear()
@@ -92,6 +95,16 @@ class Core extends RefCounted:
 		for t in owned: if not t.is_valid(): fail()
 		if active: output.set_deferred("texture_rd_rid", out)
 
+	# A picture the materials hold goes only once they have taken up the next one, which happens between two frames: until then
+	# everything drawn with them still points at it.
+	var leaving := [] # [frames left, texture]
+	func let_go(t: RID) -> void: if t.is_valid(): leaving.append([3, t])
+	func _see_off(all := false) -> void:
+		for l: Array in leaving:
+			l[0] -= 1
+			if l[0] <= 0 or all: rd.free_rid(l[1]); l[1] = RID()
+		leaving = leaving.filter(func(l: Array) -> bool: return l[1].is_valid())
+
 	func _free_textures() -> void:
 		for t in owned: if t.is_valid(): rd.free_rid(t) # The mip views go with their textures.
 		owned.clear()
@@ -99,7 +112,8 @@ class Core extends RefCounted:
 	func free_all() -> void:
 		if reflections: reflections.free_all(); reflections.ember = null; reflections = null
 		if rd == null: return
-		output.texture_rd_rid = RID()
+		output.texture_rd_rid = RID(); _see_off(true); out = RID()
+		if stored: stored.free_all(); stored = null
 		_free_textures()
 		for s in shaders.values(): if s.is_valid(): rd.free_rid(s) # The pipelines go with their shaders.
 		for t: RID in [ubo, sampler]: if t.is_valid(): rd.free_rid(t)
@@ -118,6 +132,7 @@ class Core extends RefCounted:
 			var f: Array[RDUniform] = [_u(0, RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, [ubo]), _u(1, RenderingDevice.UNIFORM_TYPE_TEXTURE, [z]), _u(2, RenderingDevice.UNIFORM_TYPE_TEXTURE, [nrm])]
 			f.append_array([_u(3, RenderingDevice.UNIFORM_TYPE_TEXTURE, [lit]), _u(4, RenderingDevice.UNIFORM_TYPE_SAMPLER, [sampler]), _u(5, RenderingDevice.UNIFORM_TYPE_TEXTURE, [hist_z])])
 			rd.compute_list_bind_uniform_set(l, UniformSetCacheRD.get_cache(shaders[name], 1, f), 1)
+		if stored and name == "gather": rd.compute_list_bind_uniform_set(l, UniformSetCacheRD.get_cache(shaders[name], 2, stored.uniforms()), 2)
 		if pc.size() > 0: rd.compute_list_set_push_constant(l, pc, pc.size())
 		rd.compute_list_dispatch(l, ceili(groups_for.x / 8.0), ceili(groups_for.y / 8.0), 1)
 		rd.compute_list_end()
@@ -128,10 +143,12 @@ class Core extends RefCounted:
 		return f
 
 	func light(depth: RID, normals: RID, cam: Transform3D, proj: Projection, s: Vector2i) -> void:
+		if leaving: _see_off()
 		if s != size: setup(s)
 		if not active: return
 		const T := RenderingDevice.UNIFORM_TYPE_TEXTURE; const I := RenderingDevice.UNIFORM_TYPE_IMAGE
 		z = z_pair[frames & 1][0]; z_mips.assign(z_pair[frames & 1][1]); hist_z = z_pair[1 - (frames & 1)][0]; nrm = nrm_pair[frames & 1]; nrm_was = nrm_pair[1 - (frames & 1)]
+		if stored: stored.update()
 		rd.capture_timestamp("el_prepare")
 		var pc := _mat(Projection(cam)); pc.append_array([proj[2][2], proj[3][2], 0.0, 0.0])
 		run("prepare", [_u(0, T, [depth]), _u(1, T, [normals]), _u(2, I, [z_mips[0]]), _u(3, I, [nrm]), _u(4, I, [z_mips[1]]), _u(5, I, [z_mips[2]]), _u(6, I, [z_mips[3]]), _u(7, I, [z_mips[4]])], pc.to_byte_array(), s)
