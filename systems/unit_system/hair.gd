@@ -6,6 +6,8 @@ extends Node3D
 
 const HARD := preload("res://tools/body_lab/hair/hair_cards.gdshader")
 const SOFT := preload("res://tools/body_lab/hair/hair_cards_soft.gdshader")
+const PICTURED := preload("res://tools/body_lab/hair/hair_pictured.gdshader")
+const PICTURED_SOFT := preload("res://tools/body_lab/hair/hair_pictured_soft.gdshader")
 const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const Guides := preload("res://systems/unit_system/hair_guides.gd")
 const Wind := "res://systems/unit_system/hair_wind.gd"
@@ -59,10 +61,15 @@ func wear_colour(colour: HairColour) -> void:
 
 func _material(cut: Resource, fit: Resource, head: Resource, group: Dictionary, casts: bool) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	material.shader = SOFT if group.soft else HARD
-	var settings := {cards = cut.cards, low = cut.low, high = cut.high, rows = group.rows, hairs_at = group.hairs_at,
-			points_at = group.points_at, fit = fit.goes, fit_low = fit.low, fit_high = fit.high, fit_on = 1.0,
+	var settings := {fit = fit.goes, fit_low = fit.low, fit_high = fit.high, fit_on = 1.0,
 			roughness = cut.roughness, scatter = cut.scatter, shadow_strength = cut.shadow_strength}
+	if group.has("pictures"):
+		material.shader = PICTURED_SOFT if group.soft else PICTURED
+		settings.merge({way_picture = cut.pictures[group.pictures], look_picture = cut.pictures[group.pictures + 1], fades = group.fades})
+	else:
+		material.shader = SOFT if group.soft else HARD
+		settings.merge({cards = cut.cards, low = cut.low, high = cut.high, rows = group.rows, hairs_at = group.hairs_at,
+				points_at = group.points_at})
 	if group.soft:
 		settings.lone = cut.lone
 		material.render_priority = 2 # over the brows and lashes, which are see-through as well

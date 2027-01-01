@@ -122,6 +122,11 @@ In the game since 2026-12-28 as `HairStyle` (docs/systems/unit.md), so that any 
 - `fit.py CARDS_DIR STRIPS_DIR FROM_STAGE TO_STAGE BODY_DIR X.bin` makes the small volume that moves a packed style onto another head, about 10 seconds. It is within 0.6 mm of carrying every hair by itself where hair meets skin. BODY_DIR is what `body.sh` wrote for the wearer.
 - `bake_hair.tscn` puts all of it into `assets/characters/hair/` (not in git). `looks.json` has each person's hair colour and each cut's shine and springs.
 
+### The same hair in few triangles (2027-01-01)
+The two-strand twists are worn from `twists_cards`: 37,412 triangles instead of the 3,188,802 in `twists`, which is kept as what it is made from (`folder` in `data/characters/hair/twists.tres` says which): a tube for each twist, three fins through it with its loose hairs, and one shell over the skin with all the short hair. The pictures on them are drawn from the single hairs themselves, and light, colour, fits and movement are the old ones. For hair in cords only (twists, braids); loose hair needs another way to make cards.
+- `bake_picture_cards.gd -- dump STYLE_FOLDER WHO DIR`, `picture_cards.py DIR HEAD_STAGE CARDS_DIR`, `bake_picture_cards.gd -- bake CARDS_DIR STYLE_FOLDER NEW_FOLDER` (both Godot steps `--headless -s`). It starts from the baked `cut.res`; the groom's own files are not needed.
+- `hair_pictured*.gdshader` (`hair_strips.gdshaderinc` with PICTURED) draws it. A picture holds only the middle way of curly neighbours, so the shine is spread there (`spread`), or each twist shows one bright line down its length. Every corner knows how far it is from its twist's middle, so that a bent twist stays round.
+
 ## Open
 - Head size should become a slider applied first, before face shapes, hair and collars. Parked.
 - The men show two short dark slits at the front of the shirt collar, where skin under the shirt is left out too close to its edge.

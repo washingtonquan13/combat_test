@@ -7,6 +7,9 @@
 // at the place on it that the second number says, and as one with all others there. The guides are swung by hair_guides.gdshader.
 // With SOFT, for short and loose hairs on open skin: a hair is drawn only as strong as it covers each pixel. Left out or
 // drawn whole, as those within the hair are, they would stand on the skin as black specks.
+// With PICTURED, for hair of few triangles (picture_cards.py): the corners are real ones, and which way each hair runs and looks, its tone and how deep it
+// lies come from two pictures drawn from these same hairs. TANGENT then runs along the cord, CUSTOM0 is the light round each corner and CUSTOM1 how
+// far the corner is from the cord's middle, metres.
 #ifdef SOFT
 render_mode cull_disabled, skip_vertex_transform, blend_mix, depth_draw_never;
 #else
@@ -46,18 +49,39 @@ uniform float far_to = 3.5;
 uniform float calm = 0.45;
 uniform float shadow_out = 0.02; // others' shadows are looked up this far outside the hair, whose own are baked
 
+#ifdef PICTURED
+uniform sampler2D way_picture : repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D look_picture : repeat_disable, filter_linear_mipmap_anisotropic;
+uniform float hair_width = 0.16; // mm, of the hairs in the pictures
+uniform float sharper = -1.0; // steps of the pictures' smaller copies
+uniform float spread = 0.11; // curly neighbours shine each at another place; a picture has only their middle way, and would draw one bright line down a twist
+uniform float fades = 0.0; // a flat card seen from its edge
+varying vec3 p_along;
+varying vec3 p_out;
+varying vec4 p_block;
+// light() reads the rest; here each pixel has its own.
+varying float v_differs;
+varying float v_far;
+varying float v_shift;
+#else
+varying flat float v_differs;
+varying flat float v_far;
+varying flat float v_shift;
+#endif
 varying vec3 v_way;
 varying vec3 v_out;
 varying vec3 v_colour;
 varying vec4 v_block;
 varying float v_across;
-varying flat float v_differs;
-varying flat float v_far;
 varying float v_open;
-varying flat float v_shift;
 
 float blocked(vec4 b, vec3 l) {
 	return 1.0 / (1.0 + exp(-clamp(b.x + dot(b.yzw, l), -12.0, 12.0)));
+}
+
+float open_at(vec4 b) {
+	return 1.0 - (blocked(b, vec3(0.0, 0.9, 0.0)) + blocked(b, vec3(0.8, 0.3, 0.0)) + blocked(b, vec3(-0.8, 0.3, 0.0))
+			+ blocked(b, vec3(0.0, 0.3, 0.8)) + blocked(b, vec3(0.0, 0.3, -0.8))) / 5.0;
 }
 
 vec4 gone(float place, vec4 mine) {
@@ -74,10 +98,14 @@ uniform vec3 high;
 uniform int rows = 9;
 uniform int hairs_at = 0;
 uniform int points_at = 0;
+#endif
+#if defined(PACKED) || defined(PICTURED)
 uniform sampler3D fit : repeat_disable, filter_linear; // millimetres from the head it was groomed on to this one (fit.py)
 uniform vec3 fit_low;
 uniform vec3 fit_high;
 uniform float fit_on = 0.0;
+#endif
+#ifdef PACKED
 const float side_first = -1.0;
 
 ivec4 texel(int at) {
@@ -137,6 +165,12 @@ void vertex() {
 	c1 = CUSTOM1;
 	c2 = CUSTOM2;
 	hue = COLOR;
+#ifdef PICTURED
+	if (fit_on > 0.5) {
+		vec3 cells = vec3(textureSize(fit, 0));
+		place += textureLod(fit, ((place - fit_low) / (fit_high - fit_low) * (cells - 1.0) + 0.5) / cells, 0.0).xyz * 0.001;
+	}
+#endif
 #endif
 	vec4 block = c0;
 	float lost = 0.0;
@@ -155,13 +189,35 @@ void vertex() {
 		vec4 went = gone(tip, mine);
 		vec3 bent = (went.xyz - gone(other_, mine).xyz) / ((tip - other_) * mine.w);
 		at += went.xyz + (vec3(hue.g, fract(hue.g * 7.3), fract(hue.g * 13.7)) - 0.5) * length(went.xyz) * (twist ? 0.0 : parts) * tip;
+#ifdef PICTURED
+		// A cord turns with its bend, or it would go flat.
+		vec3 now = normalize(along + bent);
+		vec3 axis = cross(along, now);
+		float less = 1.0 / max(1.0 + dot(along, now), 0.1);
+		at += cross(axis, c1.xyz) + cross(axis, cross(axis, c1.xyz)) * less;
+		outward = normalize(outward + cross(axis, outward) + cross(axis, cross(axis, outward)) * less);
+		along = now;
+#else
 		along = normalize(along + bent);
 		outward = normalize(outward - along * dot(outward, along) * 0.6 + vec3(1e-5));
+#endif
 		float free_ = smoothstep(0.3, 1.0, length(bent)) * smoothstep(0.3, 1.0, tip) * smoothstep(0.02, 0.05, length(went.xyz)) * lit_free;
 		block = mix(block, vec4(min(block.x, 0.3), block.yzw * 0.4), free_);
 		lost = went.w;
 	}
 	vec3 eye_at = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
+#ifdef PICTURED
+	VERTEX = eye_at;
+	p_along = (MODELVIEW_MATRIX * vec4(along, 0.0)).xyz;
+	p_out = (MODELVIEW_MATRIX * vec4(outward, 0.0)).xyz;
+	NORMAL = normalize(p_out);
+	p_block = block;
+#ifdef SOFT
+	POSITION = portrait_clip(eye_at, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
+	vec4 nearer_ = PROJECTION_MATRIX * vec4(eye_at - normalize(eye_at) * nearer, 1.0);
+	POSITION.z = nearer_.z / nearer_.w * POSITION.w;
+#endif
+#else
 	vec3 way = normalize((MODELVIEW_MATRIX * vec4(along, 0.0)).xyz);
 	bool flat_view = PROJECTION_MATRIX[3][3] > 0.5;
 	vec3 to_eye = flat_view ? vec3(0.0, 0.0, 1.0) : normalize(-eye_at);
@@ -193,12 +249,11 @@ void vertex() {
 	v_differs = (hue.r - 0.5) * 2.0;
 	v_shift = (hue.g - 0.5) * 0.6 + v_differs * 0.7;
 	v_block = block;
-	float open = 1.0 - (blocked(block, vec3(0.0, 0.9, 0.0)) + blocked(block, vec3(0.8, 0.3, 0.0)) + blocked(block, vec3(-0.8, 0.3, 0.0))
-			+ blocked(block, vec3(0.0, 0.3, 0.8)) + blocked(block, vec3(0.0, 0.3, -0.8))) / 5.0;
-	v_open = open;
+	v_open = open_at(block);
 	vec3 c = mix(tint, other, smoothstep(0.35, 1.0, hue.g) * 0.8);
 	c *= hue.b < 0.1 ? under_dark : 1.0;
 	v_colour = clamp(c * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)) * mix(0.9, 1.1, c1.z), 0.002, 0.95);
+#endif
 #ifndef SOFT
 	POSITION = portrait_clip(VERTEX, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
 #endif
@@ -223,11 +278,30 @@ void fragment() {
 		discard;
 	}
 #endif
+#ifdef PICTURED
+	vec4 runs = texture(way_picture, UV, sharper) * 2.0 - 1.0;
+	vec4 look = texture(look_picture, UV, sharper);
+	vec3 along = normalize(p_along);
+	vec3 outward = normalize(p_out - along * dot(p_out, along));
+	vec3 round_ = cross(along, outward);
+	float pixel = 2000.0 * (PROJECTION_MATRIX[3][3] > 0.5 ? 1.0 : -VERTEX.z) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); // mm
+	v_far = smoothstep(far_from, far_to, max(1.0, least_pixels * pixel / (hair_width * 0.5)));
+	v_way = normalize(round_ * runs.z + outward * runs.w + along * sqrt(max(1.0 - dot(runs.zw, runs.zw), 0.01)));
+	v_out = normalize(round_ * runs.x + outward * runs.y + along * 0.001);
+	v_across = 0.0; // is in the picture
+	v_block = p_block + vec4((look.b - 0.5) * 8.0, 0.0, 0.0, 0.0);
+	v_open = open_at(v_block);
+	v_differs = (look.r - 0.5) * 2.0 * (1.0 + 0.3 * v_far); // what the pictures' smaller copies have evened out
+	v_shift = (look.g - 0.5) * 0.6 + v_differs * 0.7;
+	v_colour = clamp(mix(tint, other, smoothstep(0.35, 1.0, look.g) * 0.8) * exp(v_differs * differs * 1.6 * (1.0 - v_far * calm)), 0.002, 0.95);
+#endif
 	vec3 t = normalize(v_way);
 	vec3 n = normalize(v_out - t * dot(v_out, t) * 0.7);
 	NORMAL = normalize(n + cross(t, n) * clamp(v_across, -1.0, 1.0) * 0.35);
 	ALBEDO = min(colour_of(v_colour) * room, vec3(0.9));
-#ifdef SOFT
+#if defined(SOFT) && defined(PICTURED)
+	ALPHA = look.a * mix(1.0, smoothstep(0.45, 0.8, abs(dot(normalize(p_out), VIEW))), fades);
+#elif defined(SOFT)
 	ALPHA = clamp(min(v_beside + 0.5, v_pixels * 0.5) - max(v_beside - 0.5, -v_pixels * 0.5), 0.0, 1.0); // of the pixel, what it covers
 #endif
 	ROUGHNESS = 1.0;
@@ -255,6 +329,9 @@ void light() {
 	float cos_half = sqrt(clamp(0.5 + 0.5 * cos_phi, 0.0, 1.0));
 	float a = 0.035 + clamp(v_shift, -1.0, 1.0) * scatter * (1.0 - v_far * calm);
 	float b = roughness * roughness + 0.08 * v_far;
+#ifdef PICTURED
+	b += spread;
+#endif
 	float across = tl + tv;
 	vec3 c = colour_of(v_colour);
 	float f = 0.0466 + 0.9534 * pow(1.0 - sqrt(clamp(0.5 + 0.5 * dot(VIEW, LIGHT), 0.0, 1.0)), 5.0);
@@ -263,8 +340,14 @@ void light() {
 	float h = cos_half * (1.0 + thin * (0.6 - 0.8 * cos_phi));
 	float ft = 1.0 - (0.0466 + 0.9534 * pow(1.0 - clamp(half_theta * sqrt(clamp(1.0 - h * h, 0.0, 1.0)), 0.0, 1.0), 5.0));
 	lobes += bell(across - a, b * 0.5) * exp(-3.65 * cos_phi - 3.98) * ft * ft * pow(c, vec3(0.5 * sqrt(max(1.0 - h * h * thin * thin, 0.0)) / half_theta)) * glow;
+#ifdef PICTURED
+	// As with spread, round the hair.
+	float handed_back = 0.45 * exp(2.4 * (cos_phi - 1.0));
+#else
+	float handed_back = exp(17.0 * cos_phi - 16.78);
+#endif
 	float fi = 1.0 - (0.0466 + 0.9534 * pow(1.0 - half_theta * 0.5, 5.0));
-	lobes += bell(across - 4.0 * a, b * 2.0) * exp(17.0 * cos_phi - 16.78) * fi * fi * (1.0 - fi) * pow(c, vec3(0.8 / half_theta)) * shine;
+	lobes += bell(across - 4.0 * a, b * 2.0) * handed_back * fi * fi * (1.0 - fi) * pow(c, vec3(0.8 / half_theta)) * shine;
 	lobes *= smoothstep(0.05, 0.5, clamp(v_open, 0.0, 1.0));
 	vec3 fake = normalize(mix(normalize(VIEW - t * tv), NORMAL, 0.6));
 	float wrap = clamp((dot(fake, LIGHT) + 1.0) * 0.25, 0.0, 1.0);

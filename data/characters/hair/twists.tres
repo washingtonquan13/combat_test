@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 display_name = "Two-strand twists"
-folder = "res://assets/characters/hair/twists"
+folder = "res://assets/characters/hair/twists_cards"
 picture = "res://assets/characters/hair/picture_twists.res"

@@ -12,6 +12,9 @@ extends Resource
 ## rows, hairs_at, points_at, soft
 @export var groups: Array[Dictionary] = []
 @export var shadow_groups: Array[Dictionary] = []
+## For hair of few textured triangles (tools/body_lab/hair/picture_cards.py), which has no `cards`: pairs of pictures, which
+## way the hair runs and how it looks. Its groups hold soft, pictures (the first of its pair) and fades.
+@export var pictures: Array[Texture2D] = []
 @export_group("Movement")
 @export var bone_names: PackedStringArray = []
 @export var bone_parents: PackedInt32Array = []
