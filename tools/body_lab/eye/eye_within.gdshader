@@ -11,22 +11,12 @@ const vec3 DISTANCE = vec3(0.001, 0.002, 0.003); // metres: red, green, blue
 const float OUT[8] = float[](0.1305, 0.4299, 0.7976, 1.2651, 1.8883, 2.7792, 4.2184, 7.4616);
 varying vec3 spread; // those units, as an angle on the ball
 
-// Blender's bssrdf_setup_radius() for skin: the distance that gives this spread in a white of this colour
-vec3 skin_distance(vec3 colour) {
-	float inv = 1.0 / 1.4;
-	float f = inv * (-1.440 * inv + 0.710) + 0.668 + 0.0636 * 1.4;
-	float a = (4.0 / 3.0) * (1.0 + f) / (1.0 - f);
-	vec3 low = vec3(0.0);
-	vec3 high = vec3(1.0);
-	vec3 mid;
-	for (int i = 0; i < 12; i++) {
-		mid = 0.5 * (low + high);
-		vec3 s = sqrt(3.0 * (1.0 - mid));
-		vec3 under = step(0.5 * mid * (1.0 + exp(-a * s)) * exp(-s), colour);
-		low = mix(low, mid, under);
-		high = mix(mid, high, under);
-	}
-	return DISTANCE * sqrt(3.0 * (1.0 - mid));
+// Blender's bssrdf_setup_radius() for skin: the distance that gives this spread in a white of this colour, worked out once for every
+// shade by vitruvian_eye.gd
+uniform sampler2D skin_distance : filter_linear, repeat_disable;
+vec3 distance_for(vec3 colour) {
+	vec3 at = (colour * 1023.0 + 0.5) / 1024.0;
+	return DISTANCE * vec3(textureLod(skin_distance, vec2(at.r, 0.5), 0.0).r, textureLod(skin_distance, vec2(at.g, 0.5), 0.0).r, textureLod(skin_distance, vec2(at.b, 0.5), 0.0).r);
 }
 
 // How much of the light meets the iris instead of coming out of the white: the formula's share over the iris' own disc, as far from
@@ -43,6 +33,10 @@ vec3 lost_to_iris(vec3 at) {
 	float r = length(at.xy);
 	float iris = r < 0.464 ? mix(0.768, 0.798, clamp((r - 0.178) / 0.286, 0.0, 1.0)) : (r < 0.527 ? mix(0.798, 0.823, (r - 0.464) / 0.063) : mix(0.823, 0.779, min((r - 0.527) / 0.063, 1.0)));
 	float deep = at.z - iris;
+	float nearest = length(vec2(max(r - RIM_OUT, 0.0), deep));
+	if (nearest > 24.0 * max(spread.r, max(spread.g, spread.b))) { // less than a thousandth gets there
+		return vec3(0.0);
+	}
 	vec3 lost = vec3(0.0);
 	for (int i = 0; i < 24; i++) {
 		float turn = (float(i) + 0.5) / 24.0 * PI;
@@ -60,8 +54,11 @@ vec3 lost_to_iris(vec3 at) {
 
 void fragment() {
 	vec4 white = eye_white(UV);
+	if (white.a <= 0.0) { // clear glass
+		discard;
+	}
 	vec3 a = clamp(white.rgb, 0.0, 1.0);
-	spread = skin_distance(a) / (1.9 - a + 3.5 * (a - 0.8) * (a - 0.8)) / length(MODEL_MATRIX[0].xyz);
+	spread = distance_for(a) / (1.9 - a + 3.5 * (a - 0.8) * (a - 0.8)) / length(MODEL_MATRIX[0].xyz);
 	vec3 kept = 1.0 - lost_to_iris(on_ball);
 	ALBEDO = pow(a, vec3(0.84)) * kept * white.a; // what Blender's walk gives back in all, within a hundredth
 	NORMAL_MAP = texture(white_relief, UV).xyz;

@@ -10,8 +10,8 @@ void fragment() {
 	NORMAL_MAP = texture(white_relief, UV).xyz;
 	ROUGHNESS = 0.0;
 	SPECULAR = SHINE;
-	mat3 to_own = transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX);
-	open_sky = face_in_way(on_ball, normalize(to_own * reflect(-VIEW, smooth_normal))) ? 0.0 : 1.0;
+	mat3 to_socket = eye_turned * transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX);
+	open_sky = face_in_way(eye_turned * on_ball, normalize(to_socket * reflect(-VIEW, smooth_normal))) ? 0.0 : 1.0;
 	RADIANCE = vec4(0.0, 0.0, 0.0, mix(1.0, too_much(fresnel, SHINE, 0.0, dot(smooth_normal, VIEW)), open_sky));
 }
 

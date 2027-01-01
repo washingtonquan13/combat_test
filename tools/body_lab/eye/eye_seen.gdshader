@@ -82,6 +82,9 @@ bool reached(vec3 at, vec2 middle) {
 void fragment() {
 	mat3 to_own = transpose(mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz))) * mat3(INV_VIEW_MATRIX);
 	float clear = 1.0 - texture(white_colour, UV).a;
+	if (clear <= 0.0) { // the white hides all of it
+		discard;
+	}
 	vec3 look = -normalize(to_own * VIEW);
 	vec3 n = normalize(ball_normal);
 	float facing = clamp(-dot(look, n), 0.0, 1.0);

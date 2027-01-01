@@ -32,6 +32,8 @@ static func make(folder: String, side: String, radius: float) -> Node3D:
 				if more == "seen":
 					also.set_shader_parameter("iris_colour", _picture(folder + "/iris_colour.png"))
 					also.set_shader_parameter("iris_relief", _picture(folder + "/iris_relief.png"))
+				if more == "within":
+					also.set_shader_parameter("skin_distance", _skin_distance())
 				var piece := MeshInstance3D.new()
 				piece.name = more.capitalize()
 				piece.mesh = mesh
@@ -62,3 +64,26 @@ static func _three(flat: Array) -> PackedVector3Array:
 	for i in flat.size() / 3:
 		out.append(Vector3(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]))
 	return out
+
+## For each shade of white, the distance eye_within.gdshader asks for: Blender finds it by halving, as here.
+static var _distance: ImageTexture
+static func _skin_distance() -> Texture2D:
+	if _distance:
+		return _distance
+	var inv := 1.0 / 1.4
+	var f := inv * (-1.440 * inv + 0.710) + 0.668 + 0.0636 * 1.4
+	var a := (4.0 / 3.0) * (1.0 + f) / (1.0 - f)
+	var found := PackedFloat32Array()
+	for i in 1024:
+		var low := 0.0
+		var high := 1.0
+		for k in 24:
+			var mid := 0.5 * (low + high)
+			var s := sqrt(3.0 * (1.0 - mid))
+			if 0.5 * mid * (1.0 + exp(-a * s)) * exp(-s) <= i / 1023.0:
+				low = mid
+			else:
+				high = mid
+		found.append(sqrt(3.0 * (1.0 - low)))
+	_distance = ImageTexture.create_from_image(Image.create_from_data(1024, 1, false, Image.FORMAT_RF, found.to_byte_array()))
+	return _distance

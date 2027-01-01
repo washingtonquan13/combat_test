@@ -17,6 +17,7 @@ yet: people there still have the eye described in `docs/guides/vitruvian_body.md
 
 - What the lids do to the light is left to the renderer, so beside them the white is about three times as light as in Blender. A traced
   lid shadow is in f8200eaa: it took 130 ms each time lids or eyes moved.
-- Telling an eye where the face is takes 0.7 ms of processor time each time it moves, nearly all of it for the face's reflection.
+- For the face's reflection, `eye_shade.gd` keeps the face's triangles in a tree of boxes. Refitting it takes 0.6 ms of processor time per
+  eye each time the face moves, nearly all of it the script's own loop (`_follow()`): compiled code before it goes into the game.
 - The peach ring beside the iris is fainter than in Blender, and the wet strip does not bend what is behind it.
 - Numbers set by hand: `lamp_wide` (Godot does not tell a shader how wide a lamp is), `LOST` in `tear`, `skin`.

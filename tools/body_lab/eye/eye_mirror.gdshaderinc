@@ -1,28 +1,61 @@
 // What a perfect mirror on the eye shows: the sky where the face is not in the way, and each lamp as the disc it is.
-uniform sampler2D faces : filter_nearest, repeat_disable; // the face's triangles as they are now, in the eye's own space: eye_shade.gd
-uniform int count = 0;
+// the face as it is now, in the socket's space, from eye_shade.gd: its points, its triangles by point, and the tree of boxes round them
+uniform sampler2D face_points : filter_nearest, repeat_disable;
+uniform sampler2D face_triangles : filter_nearest, repeat_disable;
+uniform sampler2D face_boxes : filter_nearest, repeat_disable;
+uniform int boxes = 0;
+uniform mat3 eye_turned = mat3(1.0); // from the eye's own space to the socket's
 uniform float lamp_wide = 0.1745; // a lamp's radius as seen from here, in radians: Godot does not tell a shader
 varying float open_sky;
 
+vec4 nth(sampler2D list, int i) {
+	return texelFetch(list, ivec2(i & 63, i >> 6), 0);
+}
+
+bool meets(int triangle, vec3 at, vec3 way) {
+	vec3 corners = nth(face_triangles, triangle).xyz;
+	vec3 p = nth(face_points, int(corners.x)).xyz;
+	vec3 u = nth(face_points, int(corners.y)).xyz - p;
+	vec3 v = nth(face_points, int(corners.z)).xyz - p;
+	vec3 h = cross(way, v);
+	float flat_ = dot(u, h);
+	if (abs(flat_) < 1e-9) {
+		return false;
+	}
+	vec3 from = at - p;
+	float s = dot(from, h) / flat_;
+	vec3 q = cross(from, u);
+	float t = dot(way, q) / flat_;
+	return s >= -0.001 && t >= -0.001 && s + t <= 1.001 && dot(v, q) / flat_ > 0.02;
+}
+
 bool face_in_way(vec3 at, vec3 way) {
-	int wide = textureSize(faces, 0).x / 3;
-	for (int i = 0; i < count; i++) {
-		ivec2 cell = ivec2(i % wide * 3, i / wide);
-		vec3 p = texelFetch(faces, cell, 0).xyz;
-		vec3 u = texelFetch(faces, cell + ivec2(1, 0), 0).xyz - p;
-		vec3 v = texelFetch(faces, cell + ivec2(2, 0), 0).xyz - p;
-		vec3 h = cross(way, v);
-		float flat_ = dot(u, h);
-		if (abs(flat_) < 1e-9) {
+	vec3 by = 1.0 / mix(way, vec3(1e-7), lessThan(abs(way), vec3(1e-7)));
+	int i = 0;
+	for (int tried = 0; tried < boxes; tried++) {
+		if (i >= boxes) {
+			break;
+		}
+		vec4 low = nth(face_boxes, i * 2);
+		vec4 high = nth(face_boxes, i * 2 + 1);
+		vec3 a = (low.xyz - at) * by;
+		vec3 b = (high.xyz - at) * by;
+		vec3 enters = min(a, b);
+		vec3 leaves = max(a, b);
+		if (min(leaves.x, min(leaves.y, leaves.z)) < max(max(enters.x, 0.02), max(enters.y, enters.z))) {
+			i = int(low.w);
 			continue;
 		}
-		vec3 from = at - p;
-		float s = dot(from, h) / flat_;
-		vec3 q = cross(from, u);
-		float t = dot(way, q) / flat_;
-		if (s >= -0.001 && t >= -0.001 && s + t <= 1.001 && dot(v, q) / flat_ > 0.02) {
-			return true;
+		if (high.w >= 0.0) {
+			int first = int(high.w) >> 3;
+			int many = int(high.w) & 7;
+			for (int k = 0; k < many; k++) {
+				if (meets(first + k, at, way)) {
+					return true;
+				}
+			}
 		}
+		i++;
 	}
 	return false;
 }
