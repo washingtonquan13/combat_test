@@ -8,6 +8,10 @@ On by default (LOW), in every area, indoors and out. Light that comes back from 
 
 Only the picture gives light back: what the camera sees of lit walls, people and leaves. Until 2026-12-31 a map of the area (AMD Brixelizer) answered for what is out of view; it cost about 10 ms more in the quarry and is gone.
 
+## Contact shadows
+
+`contact_shadows.gd`, made by GameSettings, puts AMD's CACAO (`addons/cacao`, see its README) in the place of Godot's SSAO for the camera on screen, with Emberlight on or off. Whether an area has any, how wide and how strong, is its Environment's `ssao_*`. The quarry's radius is 0.4 m: the cascades already darken what is wider, and 1.4 m did it twice. 0.27 ms in the quarry at 1920 x 1080.
+
 ## State it owns (source of truth)
 | State | Where | Persisted? (save key) |
 |---|---|---|

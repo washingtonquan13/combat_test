@@ -3023,7 +3023,7 @@ func _save_environment() -> void:
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
 	env.ssao_enabled = true
-	env.ssao_radius = 1.4
+	env.ssao_radius = 0.4
 	env.ssao_intensity = 1.8
 	env.ssao_light_affect = 0.15
 	env.sdfgi_enabled = true

@@ -66,6 +66,7 @@ enum GlobalIllumination { OFF, LOW, HIGH }
 var global_illumination: GlobalIllumination = GlobalIllumination.LOW
 
 const EMBER_WORLD := "res://systems/light_system/ember_world.gd"
+const CONTACT_SHADOWS := "res://systems/light_system/contact_shadows.gd"
 var _ember_world: Node = null
 
 ## Each rebindable action's events as project.godot authors them, kept
@@ -80,6 +81,8 @@ func _ready() -> void:
 	fullscreen = DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 	vsync = DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED
 	load_settings()
+	if RenderingServer.get_rendering_device():
+		add_child(load(CONTACT_SHADOWS).new())
 
 
 ## The keyboard keys bound to action, in order (mouse and pad events are

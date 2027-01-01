@@ -1,6 +1,6 @@
 # CACAO
 
-AMD FidelityFX CACAO (ambient occlusion, MIT, commit 0ddca95) as a Godot 4.4 `CompositorEffect`, Forward+. It takes the place of Godot's own SSAO: same Environment settings, same place in the materials. No engine change, no change to a material. **Not switched on anywhere in the game.**
+AMD FidelityFX CACAO (ambient occlusion, MIT, commit 0ddca95) as a Godot 4.4 `CompositorEffect`, Forward+. It takes the place of Godot's own SSAO: same Environment settings, same place in the materials. No engine change, no change to a material. In the game `systems/light_system/contact_shadows.gd` hands it the camera on screen.
 
 ```gdscript
 var cacao := preload("res://addons/cacao/cacao_effect.gd").new()
@@ -32,7 +32,7 @@ Both darken Emberlight's light, which is already darker in the same places: with
 - Whoever sets an SSAO property on the Environment while this is on gets Godot's SSAO instead for that one frame.
 - One camera at a time. Other views of the same world have no occlusion meanwhile.
 - The second answer goes to the renderer in the middle of a frame. The project renders on the main thread; not tried with a render thread of its own.
-- Not tried: walking from one area to another with it on, cutscene cameras. A new camera needs its own `switch_on`.
+- A new camera needs its own `switch_on`; shaders and textures are kept for it. Tried in the game: another camera and its end, a moving camera, window size, another area and back, with and without Emberlight.
 - Transparent things take no occlusion, as with Godot's SSAO.
 
 ## Shaders

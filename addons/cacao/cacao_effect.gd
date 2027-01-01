@@ -37,7 +37,7 @@ func _init() -> void:
 
 ## Emberlight takes over what hangs on the camera's compositor, so both go together.
 func switch_on(camera: Camera3D) -> void:
-	switch_off()
+	_leave_camera()
 	_camera = camera
 	if camera.compositor == null:
 		camera.compositor = Compositor.new()
@@ -48,6 +48,12 @@ func switch_on(camera: Camera3D) -> void:
 
 
 func switch_off() -> void:
+	_leave_camera()
+	_free_all()
+
+
+# Shaders and textures stay, for the next camera.
+func _leave_camera() -> void:
 	if not RenderingServer.frame_post_draw.is_connected(_hold_back_godots): return
 	RenderingServer.frame_post_draw.disconnect(_hold_back_godots)
 	if is_instance_valid(_camera) and _camera.compositor:
@@ -55,13 +61,12 @@ func switch_off() -> void:
 		all.erase(self); _camera.compositor.compositor_effects = all
 	if _environment: _tell(_environment.ssao_enabled)
 	_camera = null; _environment = null
-	_free_all()
 
 
 # Godot asks twice a frame whether SSAO is on: before PRE_OPAQUE effects run, to know whether to do its own, and after them, to
 # know whether materials shall read the result. So the renderer hears "off" between frames and "on" from _render_callback.
 func _hold_back_godots() -> void:
-	if not is_instance_valid(_camera): switch_off(); return
+	if not is_instance_valid(_camera): _leave_camera(); return
 	if not _camera.is_inside_tree(): return
 	var now := _camera.environment if _camera.environment else _camera.get_world_3d().environment
 	if now != _environment and _environment: _tell(_environment.ssao_enabled)
