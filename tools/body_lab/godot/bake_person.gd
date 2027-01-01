@@ -501,8 +501,12 @@ func _face_material(part: String) -> ShaderMaterial:
 		if n == "0" and not FileAccess.file_exists(rough):
 			rough = ProjectSettings.globalize_path(LAB + "skin/female_0_rough.png")
 		var colour: String = _new_eyes.folder + "skin.png" if _new_eyes and n == "0" else _staged("skin%s.png" % n)
+		var bumps := _staged("norm%s.png" % n)
+		if _new_eyes and n == "0" and FileAccess.file_exists(_new_eyes.folder + "norm0.png"): # Vitruvian's own upper lid, from eye_unit/lid_paint.py
+			bumps = _new_eyes.folder + "norm0.png"
+			rough = _new_eyes.folder + "rough0.png"
 		var size := Image.load_from_file(_staged("skin%s.png" % n)).get_width() # the fitted one was drawn on a larger sheet
-		var face := _skin(_picture(colour, _face_home, true, Rect2i(), false, "", size), _picture(_staged("norm%s.png" % n), _face_home, false),
+		var face := _skin(_picture(colour, _face_home, true, Rect2i(), false, "", size), _picture(bumps, _face_home, false),
 				_picture(rough, _face_home, false, Rect2i(), true) if FileAccess.file_exists(rough) else null, PORES[n])
 		if FileAccess.file_exists(_staged("thin%s.png" % n)): # the ears, from heads/thin_pass/thin.py
 			face.set_shader_parameter("texture_thin", _picture(_staged("thin%s.png" % n), _face_home, false, Rect2i(), true))
