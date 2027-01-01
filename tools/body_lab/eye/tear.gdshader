@@ -3,6 +3,7 @@ render_mode blend_premul_alpha, cull_disabled, depth_draw_never;
 // Vitruvian's material "Tearline": clear water of 1.406, roughness 0, under a quarter of a coat of 1.5, all at 0.231 of its strength.
 // Not here: the bending of what is behind it, and the coat's roughness of 0.03.
 #include "res://systems/unit_system/portrait.gdshaderinc"
+#include "eye_look.gdshaderinc"
 #include "eye_mirror.gdshaderinc"
 uniform vec3 eye_at; // the ball's middle and radius, in the strip's own space
 uniform float eye_radius = 1.0;
@@ -32,5 +33,6 @@ void fragment() {
 }
 
 void light() {
-	SPECULAR_LIGHT += lamp_in_mirror(NORMAL, VIEW, LIGHT) * shines(dot(NORMAL, VIEW)) * open_sky * ATTENUATION * LIGHT_COLOR;
+	float lamp = lamp_soft > 0.0 ? lamp_spread(NORMAL, VIEW, LIGHT, lamp_soft) : lamp_in_mirror(NORMAL, VIEW, LIGHT);
+	SPECULAR_LIGHT += lamp * shines(dot(NORMAL, VIEW)) * open_sky * ATTENUATION * LIGHT_COLOR;
 }

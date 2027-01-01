@@ -61,6 +61,9 @@ void fragment() {
 	spread = distance_for(a) / (1.9 - a + 3.5 * (a - 0.8) * (a - 0.8)) / length(MODEL_MATRIX[0].xyz);
 	vec3 kept = 1.0 - lost_to_iris(on_ball);
 	ALBEDO = pow(a, vec3(0.84)) * kept * white.a; // what Blender's walk gives back in all, within a hundredth
+	if (lid_light > 0.0) { // by the pixel: the corners lie too far apart for it
+		ALBEDO *= lids_leave(normalize(on_ball), lid_light);
+	}
 	NORMAL_MAP = texture(white_relief, UV).xyz;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

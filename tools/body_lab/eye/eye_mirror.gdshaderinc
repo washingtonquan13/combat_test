@@ -73,6 +73,19 @@ float too_much(float wanted, float specular, float roughness, float facing) {
 	return 1.0 - clamp(wanted / (env.x * f0 + env.y * clamp(50.0 * f0, 0.0, 1.0)), 0.0, 1.0);
 }
 
+// The usual highlight of a slightly rough surface, which fades outwards: Trowbridge and Reitz's spread of its slopes (GGX) with Smith's
+// shadowing (Heitz 2014), for each unit of light, before the surface's own share (Fresnel).
+float lamp_spread(vec3 normal, vec3 view, vec3 light, float rough) {
+	float a2 = pow(max(rough, 0.01), 4.0);
+	float n_l = clamp(dot(normal, light), 0.0, 1.0);
+	float n_v = max(dot(normal, view), 1e-4);
+	float n_h = clamp(dot(normal, normalize(view + light)), 0.0, 1.0);
+	float below = n_h * n_h * (a2 - 1.0) + 1.0;
+	float slopes = a2 / (PI * below * below);
+	float hidden = 0.5 / max(n_l * sqrt(n_v * n_v * (1.0 - a2) + a2) + n_v * sqrt(n_l * n_l * (1.0 - a2) + a2), 1e-5);
+	return slopes * hidden * n_l;
+}
+
 // How bright a lamp of this width is where the mirror shows it, for each unit of light it gives.
 float lamp_in_mirror(vec3 normal, vec3 view, vec3 light) {
 	vec3 way = reflect(-view, normal);

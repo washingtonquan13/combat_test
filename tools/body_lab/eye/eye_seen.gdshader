@@ -6,6 +6,7 @@ render_mode blend_add, depth_draw_never, specular_disabled;
 #include "res://systems/unit_system/portrait.gdshaderinc"
 #include "eye_dome.gdshaderinc"
 #include "eye_look.gdshaderinc"
+#include "eye_edge.gdshaderinc"
 uniform sampler2D iris_colour : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D iris_relief : hint_normal, filter_linear_mipmap;
 uniform int steps = 24;
@@ -27,11 +28,14 @@ varying vec2 place;
 varying vec2 across;
 varying vec2 down;
 varying vec3 seen_from;
+varying float open;
 
 void vertex() {
+	open = lid_light > 0.0 ? lids_leave(normalize(VERTEX), lid_light) : 1.0;
 	on_ball = VERTEX;
 	ball_normal = NORMAL;
 	POSITION = portrait_clip((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, PROJECTION_MATRIX, VIEW_MATRIX, INV_VIEW_MATRIX, MAIN_CAM_INV_VIEW_MATRIX);
+	POSITION.z *= 1.00002; // a hundredth of a millimetre nearer than the glass it lies on, which would hide specks of it from a metre away
 }
 
 vec4 ring_at(float out_by) { // height, place in the picture, lean
@@ -138,7 +142,7 @@ void fragment() {
 	colour = mix(colour, vec3(0.002), pupil);
 	shiny *= 1.0 - pupil;
 	float let_by = clear * (1.0 - 0.025 - 0.975 * pow(1.0 - facing, 5.0));
-	ALBEDO = (colour + shiny) * let_by;
+	ALBEDO = (colour + shiny) * let_by * open;
 	EMISSION = colour * glow * let_by * (1.0 - pupil) * (1.0 - wall);
 	AO = let_by > 0.001 ? from_all_round(found, facing_out) : 0.0;
 	AO_LIGHT_AFFECT = 0.0;

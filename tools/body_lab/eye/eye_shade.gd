@@ -35,6 +35,7 @@ func begin(corners: PackedInt32Array, edge: PackedInt32Array, movers: PackedInt3
 func of_eye(eye: Node3D) -> void:
 	mirrors.append(eye.get_node("White").material_override)
 	whites.append(eye.get_node("Within").material_override)
+	whites.append(eye.get_node("Seen").material_override) # for lid_light
 
 ## Where the points are now, and how the eye is turned in its socket.
 func face_is(points: PackedVector3Array, turned := Basis.IDENTITY) -> void:

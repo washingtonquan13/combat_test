@@ -21,3 +21,8 @@ yet: people there still have the eye described in `docs/guides/vitruvian_body.md
   eye each time the face moves, nearly all of it the script's own loop (`_follow()`): compiled code before it goes into the game.
 - The peach ring beside the iris is fainter than in Blender, and the wet strip does not bend what is behind it.
 - Numbers set by hand: `lamp_wide` (Godot does not tell a shader how wide a lamp is), `LOST` in `tear`, `skin`.
+- `eye_edge`: where the lids' edge is and how much a point sees past it; for the white (Vitruvian's own darkening) and for `lid_light`.
+- `lid_light` (eye_look, 0 to 1, default 0) is OURS, not Vitruvian's: light from all round and from lamps reaches the white and the iris
+  only as far as the lids leave room. It stands in for the traced lid shadow. It adds 0.01 ms or less with both eyes 30 cm away.
+
+`lamp_soft`: 0 mirrors a lamp as a sharp disc, as Vitruvian's does; above 0 it is the ordinary soft highlight (GGX) at that roughness. The hero's test uses 0.16.
