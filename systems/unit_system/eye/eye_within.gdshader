@@ -64,6 +64,7 @@ void fragment() {
 	if (lid_light > 0.0) { // by the pixel: the corners lie too far apart for it
 		ALBEDO *= lids_leave(normalize(on_ball), lid_light);
 	}
+	EMISSION = ALBEDO * white_glow;
 	NORMAL_MAP = texture(white_relief, UV).xyz;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

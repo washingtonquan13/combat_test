@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "eye_follow_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+
+windows.debug.x86_64 = "res://addons/eye_follow/bin/eye_follow.dll"
+windows.release.x86_64 = "res://addons/eye_follow/bin/eye_follow.dll"

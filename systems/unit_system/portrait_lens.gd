@@ -9,15 +9,17 @@ const BACK := 0.08
 const DOWN := 0.015
 
 var body: Skeleton3D
-var eye_left: MeshInstance3D
-var eye_right: MeshInstance3D
+var eye_left: Node3D
+var eye_right: Node3D
 var _on := false
 
 
 func _ready() -> void:
-	var eye := eye_left.get_active_material(0) as ShaderMaterial if eye_left and eye_right else null
+	if not eye_left or not eye_right:
+		return
+	var eye := (eye_left as MeshInstance3D).get_active_material(0) as ShaderMaterial if eye_left is MeshInstance3D else null
 	# The HumanShaders eye, where brobpy's is not installed, knows nothing of this and would leave its socket.
-	if eye and eye.shader and eye.shader.code.contains("portrait_clip"):
+	if eye_left is not MeshInstance3D or eye and eye.shader and eye.shader.code.contains("portrait_clip"):
 		# After the skeleton and the camera have moved for this frame.
 		RenderingServer.frame_pre_draw.connect(_tell)
 

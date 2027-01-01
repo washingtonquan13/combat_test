@@ -98,6 +98,13 @@ Head and body are one mesh until they are saved as two files. **Whatever is done
 - `heads/smile_pass/add.sh ID HEADFOLDER` adds them to a finished head and changes nothing else.
 - The hero's and Tomas's rows of teeth sat to one side of the face; `teeth.py` centres them between nose, eyes and chin.
 
+### Eyes
+
+Vitruvian's own eye, in place of the one we bought (2027-01-01; in the game on the hero, the others follow).
+- The eye itself: `tools/body_lab/eye/README.md`. Its shaders and what runs it in the game: `systems/unit_system/eye/`.
+- Lids, lashes, tear corner, teeth and every face shape are fitted to it per person in `reports/body_lab/heads/eye_unit/ID/`.
+- `bake_person.gd` puts that on whoever has such a folder (`godot/new_eyes.gd`) and leaves the rest as they were. Bake the face's own body first, then its other body types with `--face=ID`.
+
 ### Beards
 
 Owner: `tools/body_lab/beard/`. `bake_beards.tscn` puts its results into the game (docs/systems/unit.md, Beards and stubble): run it in a window, not headless. Stubble worn by itself is its own picture (`groom.py ... only_stubble=1`), since the one under a beard is too faint alone.

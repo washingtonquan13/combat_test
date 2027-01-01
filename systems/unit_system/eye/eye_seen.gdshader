@@ -127,6 +127,13 @@ void fragment() {
 	along_u = normalize(picture_u - facing_out * dot(picture_u, facing_out));
 	colour = pow(textureGrad(iris_colour, place, across, down).rgb, vec3(0.9));
 	colour = iris_as(colour, theirs);
+	if (iris_pattern_strength > 0.0) {
+		colour *= mix(vec3(1.0), texture(iris_pattern, 0.5 + 0.5 * vec2(out_way.x, -out_way.y) * theirs / IRIS_RIM).rgb, iris_pattern_strength);
+	}
+	vec3 pupil_own = pupil_colour;
+	if (pupil_pattern_strength > 0.0) {
+		pupil_own *= mix(vec3(1.0), texture(pupil_pattern, 0.5 + 0.5 * vec2(out_way.x, -out_way.y) * min(r / edge, 1.0)).rgb, pupil_pattern_strength);
+	}
 	float shiny = EVEN_SHINE;
 	float soft = max(fwidth(r), 1e-4);
 	float pupil = clamp((edge - r) / soft + 0.5, 0.0, 1.0);
@@ -139,11 +146,13 @@ void fragment() {
 		facing_out = -from_middle;
 		shiny = 0.0;
 	}
-	colour = mix(colour, vec3(0.002), pupil);
+	float gives = mix(glow * glow_share, white_glow, wall) * (1.0 - pupil);
+	vec3 light_given = colour * gives + pupil_own * pupil_glow * pupil;
+	colour = mix(colour, pupil_own, pupil);
 	shiny *= 1.0 - pupil;
 	float let_by = clear * (1.0 - 0.025 - 0.975 * pow(1.0 - facing, 5.0));
 	ALBEDO = (colour + shiny) * let_by * open;
-	EMISSION = colour * glow * let_by * (1.0 - pupil) * (1.0 - wall);
+	EMISSION = light_given * let_by;
 	AO = let_by > 0.001 ? from_all_round(found, facing_out) : 0.0;
 	AO_LIGHT_AFFECT = 0.0;
 	ROUGHNESS = 1.0;

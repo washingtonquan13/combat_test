@@ -16,12 +16,16 @@ extends SceneTree
 ##   --card          only writes the model scene and the definition again, after a new portrait
 ##   --keep          uses the pictures already baked, except those whose original has changed since
 ##
+## A face fitted to Vitruvian's own eyes (reports/body_lab/heads/eye_unit/ID) is put on them and wears them (new_eyes.gd); any other keeps
+## the eye it had.
+##
 ## Clothes are welded, triangle remnants under the clothes are left out, each part of the face is a mesh of its own that
 ## holds only the shapes that move it (FaceDriver finds them by name), and body skin pictures are cut to the part that shows.
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const Behaviour := preload("res://systems/unit_system/vitruvian_body.gd")
+const NewEyes := preload("res://tools/body_lab/godot/new_eyes.gd")
 const HOME := "res://assets/characters/vitruvian/"
 const LAB := "res://reports/body_lab/"
 const TOOLS := "res://tools/body_lab/godot/"
@@ -83,6 +87,7 @@ var _stages: Array[String]
 var _out: String
 var _shared := HOME + "shared/"
 var _face_home: String # where the pictures of the face are
+var _new_eyes: NewEyes # null where the face was not fitted to them
 var _read := {} # mesh name -> the mesh as it was read
 var _pictures := {} # path written -> bytes on the graphics card
 
@@ -102,6 +107,7 @@ func _start() -> void:
 	_stages = [_opt.get("hair", _from + "/stage"), _from + "/stage"]
 	_out = HOME + _id + "/"
 	_face_home = HOME + _opt.get("face", _id) + "/"
+	_new_eyes = NewEyes.of(_opt.get("face", whose))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_shared))
 	if _opt.has("card"):
@@ -178,9 +184,12 @@ func _bake() -> bool:
 				skull = mesh.mesh.surface_get_arrays(i)
 				skull_skin = mesh.skin
 			if part.begins_with("eye_"):
-				var side := "Left" if part.begins_with("eye_L") else "Right"
-				eyes[side] = _eye(person, arrays, back, side)
-				head.add_child(eyes[side])
+				if not _new_eyes:
+					var side := "Left" if part.begins_with("eye_L") else "Right"
+					eyes[side] = _eye(person, arrays, back, side)
+					head.add_child(eyes[side])
+			elif part == "lid_edge" and _new_eyes:
+				pass # the fitted lids have their own
 			else:
 				var body_skin := part.begins_with("body_")
 				var material: Material
@@ -216,6 +225,10 @@ func _bake() -> bool:
 	behaviour.name = "VitruvianBody"
 	bones.add_child(behaviour)
 	_eye_settings(person)
+	if _new_eyes:
+		eyes = _wear_new_eyes(person, bones, head, made["Head"] * head.transform)
+		if eyes.is_empty():
+			return false
 	behaviour.person = _save(person, _out + "person.res")
 	behaviour.eye_left = eyes.Left
 	behaviour.eye_right = eyes.Right
@@ -311,24 +324,39 @@ func _part(from: MeshInstance3D, surface: int, arrays: Array, part: String, mate
 		base[Mesh.ARRAY_TANGENT] = null # cloth.gdshader works its own out
 	var made := ImporterMesh.new()
 	made.set_blend_shape_mode(source.blend_shape_mode)
+	var names := PackedStringArray()
+	var shapes: Array[Array] = []
+	for s in read.get_blend_shape_count():
+		names.append(read.get_blend_shape_name(s))
+		shapes.append(_pick(read.get_surface_blend_shape_arrays(surface, s), keep))
+	var refitted := _new_eyes != null and _new_eyes.has(part) and not source.resource_name.contains("_under_")
+	if refitted and not _new_eyes.refit(part, base, names, shapes):
+		return null
 	var rest: PackedVector3Array = base[Mesh.ARRAY_VERTEX]
 	var kept: Array[Array] = []
 	var least := BABY_HAIR_MOVES if part == "baby_hair" else MOVES
-	for s in read.get_blend_shape_count():
-		var shape := _pick(read.get_surface_blend_shape_arrays(surface, s), keep)
-		var moved: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
+	for s in shapes.size():
+		var moved: PackedVector3Array = shapes[s][Mesh.ARRAY_VERTEX]
 		var far := 0.0
 		for i in rest.size():
 			far = maxf(far, rest[i].distance_squared_to(moved[i]))
 		if far > least * least:
 			if weld:
-				shape[Mesh.ARRAY_TANGENT] = null
-			made.add_blend_shape(read.get_blend_shape_name(s))
-			kept.append(shape)
+				shapes[s][Mesh.ARRAY_TANGENT] = null
+			made.add_blend_shape(names[s])
+			kept.append(shapes[s])
 	var named := String(NAMES.get(part, part))
 	material.resource_name = named
-	made.add_surface(Mesh.PRIMITIVE_TRIANGLES, base, kept, {}, material, named,
-			from.mesh.surface_get_format(surface) & CUSTOMS)
+	if refitted and part == "lids": # a wet strip for each eye, hung from the skull (_wear_new_eyes)
+		for side in NewEyes.SIDES:
+			var one := base.duplicate()
+			one[Mesh.ARRAY_INDEX] = _new_eyes.strip(base, side)
+			one[Mesh.ARRAY_BONES] = null
+			one[Mesh.ARRAY_WEIGHTS] = null
+			made.add_surface(Mesh.PRIMITIVE_TRIANGLES, one, kept, {}, null, named + side)
+	else:
+		made.add_surface(Mesh.PRIMITIVE_TRIANGLES, base, kept, {}, material, named,
+				from.mesh.surface_get_format(surface) & CUSTOMS)
 	if lods:
 		made.generate_lods(25.0, 60.0, [])
 	var out := MeshInstance3D.new()
@@ -472,7 +500,9 @@ func _face_material(part: String) -> ShaderMaterial:
 		var rough := _staged("rough%s.png" % n)
 		if n == "0" and not FileAccess.file_exists(rough):
 			rough = ProjectSettings.globalize_path(LAB + "skin/female_0_rough.png")
-		var face := _skin(_picture(_staged("skin%s.png" % n), _face_home, true), _picture(_staged("norm%s.png" % n), _face_home, false),
+		var colour: String = _new_eyes.folder + "skin.png" if _new_eyes and n == "0" else _staged("skin%s.png" % n)
+		var size := Image.load_from_file(_staged("skin%s.png" % n)).get_width() # the fitted one was drawn on a larger sheet
+		var face := _skin(_picture(colour, _face_home, true, Rect2i(), false, "", size), _picture(_staged("norm%s.png" % n), _face_home, false),
 				_picture(rough, _face_home, false, Rect2i(), true) if FileAccess.file_exists(rough) else null, PORES[n])
 		if FileAccess.file_exists(_staged("thin%s.png" % n)): # the ears, from heads/thin_pass/thin.py
 			face.set_shader_parameter("texture_thin", _picture(_staged("thin%s.png" % n), _face_home, false, Rect2i(), true))
@@ -907,6 +937,64 @@ func _balls(springs: SpringBoneSimulator3D, bones: Skeleton3D, head: BoneAttachm
 
 
 # --- eyes
+
+
+## The eyes of a face that was fitted to them, and the wet strips of its lids, both hung from the skull. `from_head` goes from the head
+## node's space to that of the meshes.
+func _wear_new_eyes(person: Person, bones: Skeleton3D, head: Node3D, from_head: Transform3D) -> Dictionary:
+	var path := _face_home + "eyes.res"
+	if not _opt.has("face"):
+		_save(_new_eyes.unit(from_head.affine_inverse(), person.eye_settings, self), path)
+	person.eyes = load(path)
+	person.eye_settings = {} # those are for the eye from before
+	person.plain_eye_material = null
+	if not person.eyes:
+		return {}
+	var lids: MeshInstance3D = bones.get_node(^"Lids")
+	bones.remove_child(lids)
+	lids.skin = null
+	lids.skeleton = NodePath()
+	lids.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lids.transform = from_head.affine_inverse()
+	head.add_child(lids)
+	var eyes := {}
+	for side in NewEyes.SIDES:
+		eyes[side] = _new_eyes.eye(person.eyes, side, self)
+		head.add_child(eyes[side])
+	if not _opt.has("face"):
+		_new_lids_on_bare_scalp()
+	return eyes
+
+
+## Hair puts a picture of the face without painted hair on it, kept with the hair. With the new lids' insides on it, it goes to
+## bare_skin.res in the face's own folder, which vitruvian_body.gd takes first. (The hair's own file cannot be written here: a renderer that
+## draws nothing gives its volumes back empty.)
+func _new_lids_on_bare_scalp() -> void:
+	var path := "res://assets/characters/hair/heads/%s.res" % _id
+	var hair: Resource = load(path) if ResourceLoader.exists(path) else null
+	if not hair or not hair.bare_skin:
+		return
+	var was := Image.load_from_file(_staged("skin0.png"))
+	var now := Image.load_from_file(_new_eyes.folder + "skin.png")
+	var image: Image = hair.bare_skin.get_image()
+	image.decompress()
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RGB8)
+	was.convert(Image.FORMAT_RGB8)
+	now.convert(Image.FORMAT_RGB8)
+	for from: Image in [was, now]:
+		if from.get_size() != image.get_size():
+			from.resize(image.get_width(), image.get_height(), Image.INTERPOLATE_LANCZOS)
+	var changed := 0
+	for y in now.get_height():
+		for x in now.get_width():
+			if was.get_pixel(x, y) != now.get_pixel(x, y):
+				image.set_pixel(x, y, now.get_pixel(x, y))
+				changed += 1
+	image.generate_mipmaps()
+	image.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB)
+	_save(ImageTexture.create_from_image(image), _face_home + "bare_skin.res")
+	print("  %d of %d x %d pixels of the face without painted hair are the new lids'" % [changed, image.get_width(), image.get_height()])
 
 
 ## The drawn ball takes its size and place from the eye shell in the head file, as head_stage.gd `_round_eye`.

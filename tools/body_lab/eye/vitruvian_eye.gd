@@ -5,7 +5,7 @@ static func make(folder: String, side: String, radius: float) -> Node3D:
 	var own: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/eye.json"))[side]
 	var eye := Node3D.new()
 	eye.scale = Vector3.ONE * radius
-	var here: String = (load("res://tools/body_lab/eye/vitruvian_eye.gd") as Script).resource_path.get_base_dir()
+	var here := "res://systems/unit_system/eye"
 	for part: String in ["white"]:
 		var d: Dictionary = own[part]
 		var arrays := []

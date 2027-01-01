@@ -10,11 +10,13 @@ extends SkeletonModifier3D
 ## garments hide are meshes of their own, tagged with the outfits they show under, so nothing hidden is drawn and no gap is left.
 ## Worn items: dress() puts them on over or in place of the ordinary garments, from files made for this person
 ## (tools/body_lab/godot/bake_outfit.gd), which are loaded only then.
-## Eyes: brobpy's paid eye where it is installed (it is not in git), otherwise the HumanShaders eye.
+## Eyes: Vitruvian's own on a face that was fitted to them (eye/worn_eyes.gd). On any other brobpy's paid eye where it is installed (it
+## is not in git), otherwise the HumanShaders eye.
 
 const Person := preload("res://systems/unit_system/vitruvian_person.gd")
 const SoftBody := preload("res://systems/unit_system/soft_body.gd")
 const PortraitLens := preload("res://systems/unit_system/portrait_lens.gd")
+const WornEyes := preload("res://systems/unit_system/eye/worn_eyes.gd")
 const HairBody := preload("res://systems/unit_system/hair_body.gd")
 const HAIR_WIND := "res://systems/unit_system/hair_wind.gd"
 const Beard := preload("res://systems/unit_system/beard.gd")
@@ -23,6 +25,8 @@ const Hair := preload("res://systems/unit_system/hair.gd")
 const BEARD_FACE := "res://assets/characters/beards/face_%s.res"
 ## A head as hair needs to know it. Who has none keeps the hair baked with the body.
 const HAIR_HEAD := "res://assets/characters/hair/heads/%s.res"
+## The face without painted hair, for one whose lids changed after its hair was made; otherwise it is kept with the head above.
+const BARE_SKIN := "res://assets/characters/vitruvian/%s/bare_skin.res"
 ## The parts of the hair baked with a body.
 const BAKED_HAIR: Array[StringName] = [&"Scalp", &"FarScalp", &"BabyHair"]
 const SKIN := "res://tools/body_lab/godot/skin.gdshader"
@@ -39,8 +43,9 @@ const ORDINARY: Dictionary[StringName, StringName] = {&"shirt": &"shirt", &"trou
 const STEP := 0.002
 
 @export var person: Person
-@export var eye_left: MeshInstance3D
-@export var eye_right: MeshInstance3D
+## A MeshInstance3D, or for Vitruvian's own eye a node with its four pieces.
+@export var eye_left: Node3D
+@export var eye_right: Node3D
 ## How the hair's own springs were baked, if the hair moves; HairSprings swings it.
 @export var hair_swing: SpringBoneSimulator3D
 ## How well the wind moves the hair: 1 for loose hair, less for heavy twists.
@@ -55,6 +60,8 @@ var worn := 0
 var _items := {}
 ## People somebody was already warned about.
 static var _told := {}
+## Null on a face that was not fitted to Vitruvian's eyes.
+var _eyes: WornEyes
 var _beard: Node3D
 var _beard_style: BeardStyle
 var _hair: Node3D
@@ -71,9 +78,12 @@ var _soft := SoftBody.new()
 
 func _ready() -> void:
 	_read_joints()
-	_put_in_eye(eye_left, "Left")
-	_put_in_eye(eye_right, "Right")
-	if person.eye_glow and ResourceLoader.exists(ROUND_EYE): # the HumanShaders eye gives off no light
+	if person.eyes:
+		_eyes = WornEyes.new()
+		_eyes.setup(person.eyes, eye_left, eye_right, get_parent().get_node(^"Skin0"), eye_left.get_parent().get_node(^"Lids"))
+		add_child(_eyes)
+	_colour_eyes()
+	if person.eye_glow and (_eyes or ResourceLoader.exists(ROUND_EYE)): # the HumanShaders eye gives off no light
 		_light_eyes()
 	var lens := PortraitLens.new()
 	lens.body = get_skeleton()
@@ -196,8 +206,7 @@ func wear_colours(colours: LookColours) -> void:
 			brows.set_surface_override_material(0, material)
 	_dress_skin()
 	if is_node_ready() and not person.eye_glow:
-		_put_in_eye(eye_left, "Left")
-		_put_in_eye(eye_right, "Right")
+		_colour_eyes()
 
 
 func _beard_colour() -> HairColour:
@@ -248,7 +257,9 @@ func _shave_baked(mount: Node) -> void:
 func _dress_skin() -> MeshInstance3D:
 	var style := _beard_style
 	var face: Resource = load(BEARD_FACE % _who()) if style else null
-	var bare_skin: Texture2D = load(_hair_head()).bare_skin if _bald else null
+	var bare_skin: Texture2D = null
+	if _bald:
+		bare_skin = load(BARE_SKIN % _who()) if ResourceLoader.exists(BARE_SKIN % _who()) else load(_hair_head()).bare_skin
 	var found: MeshInstance3D
 	for child in get_parent().get_children():
 		var part := child as MeshInstance3D
@@ -476,9 +487,23 @@ static func _twist(turn: Basis, axis: Vector3) -> float:
 
 func _light_eyes() -> void:
 	var glow: Node = load(EYE_GLOW).new()
-	var on: Array[ShaderMaterial] = [eye_left.material_override, eye_right.material_override]
-	glow.setup(person.eye_glow, on)
+	glow.setup(person.eye_glow, glowing_eyes())
 	add_child(glow)
+
+
+## What eye_glow.gd sets its glow on.
+func glowing_eyes() -> Array[ShaderMaterial]:
+	if _eyes:
+		return _eyes.glowing()
+	return [eye_left.material_override, eye_right.material_override]
+
+
+func _colour_eyes() -> void:
+	if _eyes:
+		_eyes.wear_colour(_colours.eyes if _colours and not person.eye_glow else null)
+	else:
+		_put_in_eye(eye_left, "Left")
+		_put_in_eye(eye_right, "Right")
 
 
 func _put_in_eye(eye: MeshInstance3D, side: String) -> void:

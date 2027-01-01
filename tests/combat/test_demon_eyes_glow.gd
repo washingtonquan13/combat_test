@@ -95,10 +95,10 @@ func _a_body_lights_its_own(unit: Unit) -> void:
 	body.person = body.person.duplicate()
 	body.person.eye_glow = LOOK
 	unit.add_child(model)
-	if ResourceLoader.exists(body.ROUND_EYE): # the paid eye is not in git, and the other has no glow
+	if body.person.eyes or ResourceLoader.exists(body.ROUND_EYE): # the paid eye is not in git, and the HumanShaders one has no glow
 		var found := body.get_children().filter(func(n: Node) -> bool: return n is Glow)
 		check("a body lights its own eyes and knows whose they are", found.size() == 1 and found[0].unit == unit)
-		var eye: ShaderMaterial = body.eye_left.material_override
+		var eye: ShaderMaterial = body.glowing_eyes()[0]
 		check("the iris glows, not the pupil or the white", eye.get_shader_parameter("glow") == LOOK.calm
 			and eye.get_shader_parameter("glow_iris") and not eye.get_shader_parameter("glow_pupil")
 			and not eye.get_shader_parameter("glow_sclera"))

@@ -23,6 +23,8 @@ func _start() -> void:
 	_opt["id"] = _id
 	_from = ProjectSettings.globalize_path(VERSION + "build")
 	_out = HOME + _id + "/"
+	_face_home = _out
+	_new_eyes = NewEyes.of(_id)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
 	var only: String = _opt.get("only", "")
 	quit(0 if (only == "wings" or _bake()) and (only == "body" or _wings()) else 1)
@@ -72,6 +74,8 @@ func _bake() -> bool:
 			if part == "skin_0":
 				skull = mesh.mesh.surface_get_arrays(i)
 				skull_skin = mesh.skin
+			if _new_eyes and (part.begins_with("eye_") or part == "lid_edge"):
+				continue
 			if part.begins_with("eye_"):
 				var side := "Left" if part.begins_with("eye_L") else "Right"
 				eyes[side] = _eye(person, arrays, back, side)
@@ -84,6 +88,10 @@ func _bake() -> bool:
 		mesh.free()
 	from.free()
 	_eye_settings(person)
+	if _new_eyes:
+		eyes = _wear_new_eyes(person, bones, head, made["Head"] * head.transform)
+		if eyes.is_empty():
+			return false
 	_coat(bones)
 
 	_stages = [ProjectSettings.globalize_path(HAIR), stage]

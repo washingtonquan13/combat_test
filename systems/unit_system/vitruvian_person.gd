@@ -13,6 +13,8 @@ extends Resource
 @export var fixes: Array[Dictionary] = []
 ## Soft areas that settle after the body (soft_body.gd): area, head, follow (bone -> share), amount. Written by rig/soft.py.
 @export var soft: Array[Dictionary] = []
+## Vitruvian's own eyes, for a face that was fitted to them (eye/eye_unit.gd); null has the eye from before, which the rest below is for.
+@export var eyes: Resource
 ## Settings laid over the paid eye material, where that is installed.
 @export var eye_settings := {}
 ## How strongly the irises glow, for eyes that do: the settings under "Look" in eye_glow.gd. Empty for ordinary eyes.

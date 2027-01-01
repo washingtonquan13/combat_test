@@ -27,7 +27,7 @@ void fragment() {
 	ALPHA = 1.0 - (1.0 - shine) * (1.0 - LOST);
 	ROUGHNESS = 0.0;
 	SPECULAR = SHINE;
-	mat3 to_socket = transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX);
+	mat3 to_socket = transpose(mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz))) * mat3(INV_VIEW_MATRIX);
 	open_sky = face_in_way(in_socket, normalize(to_socket * reflect(-VIEW, NORMAL))) ? 0.0 : 1.0;
 	RADIANCE = vec4(0.0, 0.0, 0.0, mix(1.0, too_much(shine, SHINE, 0.0, facing), open_sky));
 }
