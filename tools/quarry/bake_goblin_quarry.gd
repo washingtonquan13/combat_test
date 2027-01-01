@@ -121,6 +121,7 @@ var _hB := 0.0
 ## Poly Haven scans that come cracked and backless; MeshClose seals them.
 const MeshCloser := preload("res://tools/quarry/mesh_close.gd")
 const PlantWind := preload("res://tools/quarry/scanned_plant_wind.gd")
+const Pebbles := preload("res://tools/quarry/make_pebbles.gd")
 const LowNettle := preload("res://tools/quarry/low_nettle.gd")
 const SCANNED_ROCKS := ["rock_moss_set_01", "rock_moss_set_02", "rock_face_01", "rock_face_02", "rock_07", "rock_09", "coast_rocks_01", "coast_rocks_02"]
 # Scans whose gloss map says polished stone; see _dry_stone.
@@ -1518,53 +1519,6 @@ func _set_rock_ground(mat: ShaderMaterial) -> void:
 		mat.set_shader_parameter(layer[0] + "_albedo", load(T + layer[1] + "_diff_2k.jpg"))
 
 
-# Stones scattered by the hundred, never more than a hand or two across on
-# screen: the scan's three thousand triangles each were two and a half million
-# in the area for pebbles.
-const CLUTTER_TRIS := {"rock_07": 400, "rock_09": 400}
-
-
-func _thinned(mesh: Mesh, tris: int) -> Mesh:
-	var st := SurfaceTool.new()
-	st.create_from(mesh, 0)
-	var index := st.generate_lod(1.0, tris * 3)
-	if index.size() < 12:
-		return mesh
-	var arrays := mesh.surface_get_arrays(0)
-	arrays[Mesh.ARRAY_INDEX] = index
-	# Only the corners still in use.
-	st = SurfaceTool.new()
-	st.create_from_arrays(arrays)
-	st.optimize_indices_for_cache()
-	var out := ArrayMesh.new()
-	var a := st.commit_to_arrays()
-	var remap := {}
-	var keep := PackedInt32Array()
-	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var n_vert: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	for k in idx.size():
-		if not remap.has(idx[k]):
-			remap[idx[k]] = keep.size()
-			keep.append(idx[k])
-		idx[k] = remap[idx[k]]
-	for ch in Mesh.ARRAY_MAX:
-		if ch == Mesh.ARRAY_INDEX or a[ch] == null:
-			continue
-		var stride: int = a[ch].size() / n_vert
-		var src = a[ch]
-		var dst = src.duplicate()
-		dst.resize(keep.size() * stride)
-		for k in keep.size():
-			for j in stride:
-				dst[k * stride + j] = src[keep[k] * stride + j]
-		a[ch] = dst
-	a[Mesh.ARRAY_INDEX] = idx
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	out.surface_set_material(0, mesh.surface_get_material(0))
-	print("  thinned to %d triangles" % (idx.size() / 3))
-	return out
-
-
 func _meshes_of(file: String, dir := M) -> Array[Mesh]:
 	if _saved.has(file):
 		return _saved[file]
@@ -1580,10 +1534,10 @@ func _meshes_of(file: String, dir := M) -> Array[Mesh]:
 			if shut.left > 0:
 				print("  WARNING %s[%d] still has %d open edges" % [file, i, shut.left])
 			mesh = shut.mesh
-			if CLUTTER_TRIS.has(file):
-				mesh = _thinned(mesh, CLUTTER_TRIS[file])
-			_open_cache[mesh] = shut.open_dir
 			_dry_stone(mesh, file)
+			if Pebbles.PIT_STONES.has(file):  # scattered by the hundred: no scans
+				mesh = Pebbles.pit_stone(file, mesh.surface_get_material(0))
+			_open_cache[mesh] = shut.open_dir
 		if file == LowNettle.FILE:
 			mesh = LowNettle.low(mesh)  # the scan has 4,000 triangles a plant
 		if PlantWind.is_windy(file):

@@ -9,7 +9,8 @@ extends SceneTree
 #   godot --path . --headless -s tools/quarry/scatter_native.gd -- --deal --real
 #
 # Loose stones come in several shapes (KINDS): the places of one kind are dealt
-# out among them. --deal does only that, to the pieces already in the regions.
+# out among them. --deal does only that, to the pieces already in the regions;
+# with --keep=0.1 it leaves one in ten of them.
 #
 # It replaces every piece of the meshes it knows, then loads the saved regions
 # again and counts. Run it after repaint_native.gd --write: the heights and the
@@ -60,7 +61,7 @@ func _run() -> void:
 	else:
 		for id in assets.get_mesh_count():
 			want[id] = _count(t3d, id).x
-	_deal(t3d, want)
+	_deal(t3d, want, float(opt.get("keep", "1")))
 	for loc: Vector2i in t3d.data.get_region_locations():
 		t3d.data.get_region(loc).set_modified(true)
 	t3d.data.save_directory(dir.trim_suffix("/"))
@@ -97,7 +98,9 @@ func _open(dir: String, fresh := false) -> Terrain3D:
 
 ## Shares each kind's places out evenly among its shapes, cell by cell, and
 ## notes in want how many each shape should then have.
-func _deal(t3d: Terrain3D, want: Dictionary) -> void:
+func _deal(t3d: Terrain3D, want: Dictionary, keep: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20270101
 	var id_of := {}
 	for id in t3d.assets.get_mesh_count():
 		id_of[t3d.assets.get_mesh_asset(id).name] = id
@@ -122,6 +125,8 @@ func _deal(t3d: Terrain3D, want: Dictionary) -> void:
 					var xforms: Array[Transform3D] = []
 					return [xforms, PackedColorArray(), true])
 				for i in all[cell][0].size():
+					if keep < 1.0 and rng.randf() >= keep:
+						continue
 					var s: int = k % ids.size()
 					k += 1
 					shares[s][0].append(all[cell][0][i])

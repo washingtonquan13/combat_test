@@ -16,6 +16,7 @@ from scipy import ndimage as ndi
 
 XS, ZS, R, S = range(-1, 2), range(-2, 2), 256, 0.25
 WALK_OVER = 0.16
+LOOSE = 0.1  # of the chips and stones the rates below ask for: the ground's own texture has the rest
 CLIFF, PALE, DARK, CUT, EARTH, CLAY, GRAVEL, STONES, SCREE, SOIL, DRY, TURF, MOSS, MUD, BED = range(15)
 
 # Local bottom and top of each mesh (native_ground.gd LITTER has the files).
@@ -88,7 +89,7 @@ def main():
 
     def put(names, per_m2, size, squash=(1, 1), sink=(0.1, 0.3), lean=1.0, tip=0.15, cap=None, ground=lie, painted=False):
         """Pieces at per_m2; size from a lognormal between its two numbers."""
-        rate = np.clip(per_m2, 0, None) * ground * S * S
+        rate = np.clip(per_m2, 0, None) * ground * S * S * (LOOSE if names[0] in ("chip", "stone") else 1)
         count = rng.poisson(rate)
         r, c = np.nonzero(count)
         r, c = np.repeat(r, count[r, c]), np.repeat(c, count[r, c])

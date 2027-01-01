@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://systems/interaction_system/movable_prop.gd" id="1_movable"]
 [ext_resource type="Script" uid="uid://cfvydw47435bo" path="res://systems/interaction_system/interaction_option.gd" id="2_option"]
 [ext_resource type="Resource" path="res://data/interactions/examine.tres" id="3_examine"]
-[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/meshes/rock_07_0.res" id="4_mesh"]
+[ext_resource type="ArrayMesh" path="res://systems/interaction_system/props/boulder_mesh.res" id="4_mesh"]
 [ext_resource type="Shape3D" path="res://systems/interaction_system/props/large_boulder_shape.res" id="5_shape"]
 
 [node name="Large Boulder" type="StaticBody3D"]

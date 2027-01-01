@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ## Run: godot --headless --path . -s tools/quarry/make_boulders.gd
 
-const MESH := "res://world/goblin_quarry/meshes/rock_07_0.res"
+const MESH := "res://systems/interaction_system/props/boulder_mesh.res"
 const OUT := "res://systems/interaction_system/props/"
 
 ## [file, scale]
