@@ -17,7 +17,6 @@ extends SceneTree
 const OUT := "res://world/spider_cave/"
 const GROUND := OUT + "ground/"
 const TEX := "res://world/goblin_quarry/terrain3d/textures_native/"
-const STONES := "res://world/goblin_quarry/meshes/"
 const N := 512 # GROUND_N, GROUND_LO in cave_volume.py
 const LO := -64.0
 const MOUTH_Z := 29.6
@@ -34,15 +33,15 @@ const SLOTS := [
 	{"name": "mud", "tex": "mud", "tile": 3.0, "rough": -0.1, "disp": 0.3, "detile": 0.15, "tint": Color(1.35, 1.36, 1.44)},
 	{"name": "pebbles", "tex": "riverbed", "tile": 2.5, "depth": 1.3, "ao": 0.8, "disp": 0.7, "detile": 0.2, "tint": Color(0.8, 0.86, 0.95)},
 ]
-# The quarry's low pebbles and stones: tools/quarry/make_pebbles.gd.
-const PEBBLES := "res://world/goblin_quarry/terrain3d/litter/"
+# The quarry's low litter: tools/quarry/make_pebbles.gd and low_litter.gd.
+const LOW_STONES := "res://world/goblin_quarry/terrain3d/litter/"
 # Loose stones, drawn with the walls' own rock: cave_volume.py's LITTER.
 const LITTER := [
-	{"name": "chip", "mesh": PEBBLES + "pebble_0", "far": 40.0, "shadow": false},
-	{"name": "stone", "mesh": PEBBLES + "stone_0", "far": 70.0},
-	{"name": "slab_a", "mesh": STONES + "rock_moss_set_02_1", "far": 100.0},
-	{"name": "slab_b", "mesh": STONES + "rock_moss_set_02_2", "far": 100.0},
-	{"name": "lump_a", "mesh": STONES + "rock_moss_set_01_4", "far": 100.0},
+	{"name": "chip", "mesh": LOW_STONES + "pebble_0", "far": 40.0, "shadow": false},
+	{"name": "stone", "mesh": LOW_STONES + "stone_0", "far": 70.0},
+	{"name": "slab_a", "mesh": LOW_STONES + "slab_a", "far": 100.0},
+	{"name": "slab_b", "mesh": LOW_STONES + "slab_b", "far": 100.0},
+	{"name": "lump_a", "mesh": LOW_STONES + "lump_a", "far": 100.0},
 ]
 const MATERIAL := {"auto_shader_enabled": false, "dual_scaling_enabled": false, "macro_variation_enabled": true, "projection_enabled": true}
 const PARAMS := {"blend_sharpness": 0.28, "macro_variation1": Color(1.0, 0.98, 0.95), "macro_variation2": Color(0.86, 0.87, 0.9), "macro_variation_slope": 0.333}

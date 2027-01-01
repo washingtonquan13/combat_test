@@ -53,17 +53,18 @@ const SLOTS := [
 # mesh id. far: metres it's drawn to. Loose stones come in the four shapes of
 # make_pebbles.gd; scatter_native.gd deals a kind's places out among them. Their
 # shapes carry no scan, so they wear the scanned cliff rock alone: tile repeats a metre.
+# low: the piece's own mesh, made from a scan by low_litter.gd; it brings its material.
 const LITTER_DIR := "res://world/goblin_quarry/terrain3d/litter/"
 const LITTER := [
 	{"name": "chip", "shape": "pebble_0", "far": 45.0, "dim": 0.55, "tile": 2.2, "shadow": false},
 	{"name": "stone", "shape": "stone_0", "far": 80.0, "dim": 0.62, "tile": 1.4},
-	{"name": "slab_a", "mesh": "rock_moss_set_02_1", "far": 120.0, "dim": 0.8},
-	{"name": "slab_b", "mesh": "rock_moss_set_02_2", "far": 120.0, "dim": 0.8},
-	{"name": "slab_c", "mesh": "rock_moss_set_02_3", "far": 120.0, "dim": 0.8},
-	{"name": "lump_a", "mesh": "rock_moss_set_01_4", "far": 120.0, "dim": 0.8},
-	{"name": "lump_b", "mesh": "rock_moss_set_01_2", "far": 120.0, "dim": 0.8},
+	{"name": "slab_a", "low": true, "far": 120.0, "dim": 0.8},
+	{"name": "slab_b", "low": true, "far": 120.0, "dim": 0.8},
+	{"name": "slab_c", "low": true, "far": 120.0, "dim": 0.8},
+	{"name": "lump_a", "low": true, "far": 120.0, "dim": 0.8},
+	{"name": "lump_b", "low": true, "far": 120.0, "dim": 0.8},
 	{"name": "twig", "mesh": "dry_branches_medium_01_1", "far": 45.0},
-	{"name": "bark", "mesh": "bark_debris_01_0", "far": 30.0, "shadow": false},
+	{"name": "bark", "low": true, "far": 30.0, "shadow": false},
 	# Banks: low mounds of a ground texture whose edges melt into the ground.
 	{"name": "apron", "bank": "scree", "tone": Color(1.45, 1.36, 1.2), "high": 0.34, "seed": 11, "far": 90.0, "shadow": false},
 	{"name": "shoulder", "bank": "gravel", "tone": Color(1.12, 1.0, 0.76), "high": 0.16, "seed": 23, "far": 60.0, "shadow": false},
@@ -227,7 +228,7 @@ func _write_assets() -> bool:
 		if l.has("bank"):
 			mi.mesh = _bank_mesh(l)
 		else:
-			mi.mesh = load(LITTER_DIR + l.shape + ".res" if l.has("shape") else "res://world/goblin_quarry/meshes/%s.res" % l.mesh)
+			mi.mesh = load("res://world/goblin_quarry/meshes/%s.res" % l.mesh if l.has("mesh") else LITTER_DIR + l.get("shape", l.name) + ".res")
 		var scene := PackedScene.new()
 		scene.pack(mi)
 		mi.free()
@@ -246,8 +247,8 @@ func _write_assets() -> bool:
 		var rock: ShaderMaterial = null
 		if l.has("shape"):
 			rock = _pebble_rock(l)
-		elif l.has("mesh"):
-			rock = (load("res://world/goblin_quarry/meshes/%s.res" % l.mesh) as Mesh).surface_get_material(0) as ShaderMaterial
+		elif l.has("low"):
+			rock = (load(LITTER_DIR + l.name + ".res") as Mesh).surface_get_material(0) as ShaderMaterial
 		if rock and l.has("dim"):
 			rock = rock.duplicate()
 			rock.set_shader_parameter("cliff_tint", Vector3(0.65, 0.86, 1.04) * l.dim)
@@ -305,38 +306,63 @@ func _pebble_rock(l: Dictionary) -> ShaderMaterial:
 	rock.set_shader_parameter("scan_mean", 1.0)
 	rock.set_shader_parameter("stone_mix", 1.0)
 	rock.set_shader_parameter("stone_tile", l.tile)
+	rock.set_shader_parameter("stone_bump", 1.0)
 	rock.set_shader_parameter("rock_height", (load(LITTER_DIR + l.shape + ".res") as Mesh).get_aabb().size.y)
 	return rock
 
 
 ## A mound one metre in radius, uneven, its rim ragged, just under the ground and
-## clear: the vertex alpha is 1 in the middle and 0 at the rim.
+## clear: the vertex alpha is 1 in the middle and 0 at the rim. 144 triangles; the
+## rings wander in and
+## out, so no long straight edge shows where it hangs over a ledge. The normals are the true mound's.
 func _bank_mesh(l: Dictionary) -> ArrayMesh:
-	const RINGS := 12
-	const SPOKES := 30
+	const INNER := 12  # spokes of the first ring; the others have twice as many
+	const RINGS := [0.24, 0.48, 0.74, 1.0]
 	var noise := FastNoiseLite.new()
 	noise.seed = l.seed
 	noise.frequency = 0.9
+	var rng := RandomNumberGenerator.new()
+	rng.seed = l.seed
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring in RINGS + 1:
-		var t := float(ring) / RINGS
-		for spoke in SPOKES:
-			var a := TAU * spoke / SPOKES
-			var dir := Vector2(cos(a), sin(a))
-			var p := dir * t * (0.82 + 0.3 * noise.get_noise_2d(dir.x * 1.4 + 7.0, dir.y * 1.4))
-			var bump := 1.0 + 0.7 * noise.get_noise_2d(p.x * 3.0, p.y * 3.0 + 40.0)
-			var body := 1.0 - smoothstep(0.0, 1.0, t)
-			st.set_color(Color(1, 1, 1, clampf(1.6 * (1.0 - smoothstep(0.25, 1.0, t)) * bump, 0.0, 1.0)))
-			st.add_vertex(Vector3(p.x, float(l.high) * body * bump - 0.03 * t, p.y))
-	for ring in RINGS:
-		for spoke in SPOKES:
-			var a := ring * SPOKES + spoke
-			var b := ring * SPOKES + (spoke + 1) % SPOKES
-			for i: int in [a, a + SPOKES, b, b, a + SPOKES, b + SPOKES]:
+	var put := func(t: float, a: float) -> void:
+		var at := _bank_point(noise, l.high, t, a)
+		var bump := 1.0 + 0.7 * noise.get_noise_2d(at.x * 3.0, at.z * 3.0 + 40.0)
+		st.set_color(Color(1, 1, 1, clampf(1.6 * (1.0 - smoothstep(0.25, 1.0, t)) * bump, 0.0, 1.0)))
+		var n := Vector3.UP
+		if t > 0.0:
+			var out := _bank_point(noise, l.high, minf(t + 0.05, 1.0), a) - _bank_point(noise, l.high, t - 0.05, a)
+			n = (_bank_point(noise, l.high, t, a + 0.1) - _bank_point(noise, l.high, t, a - 0.1)).cross(out).normalized()
+		st.set_normal(n)
+		st.add_vertex(at)
+	put.call(0.0, 0.0)
+	for ring in RINGS.size():
+		var spokes := INNER if ring == 0 else INNER * 2
+		for spoke in spokes:
+			put.call(RINGS[ring] + (rng.randf_range(-0.1, 0.1) if ring < RINGS.size() - 1 else 0.0), TAU * spoke / spokes)
+	for spoke in INNER:
+		var a := 1 + spoke
+		var b := 1 + (spoke + 1) % INNER
+		var far := 1 + INNER + spoke * 2
+		var last := 1 + INNER + (spoke * 2 + 2) % (INNER * 2)
+		for i: int in [0, a, b, a, far, far + 1, a, far + 1, b, b, far + 1, last]:
+			st.add_index(i)
+	for ring in RINGS.size() - 2:
+		var first := 1 + INNER + ring * INNER * 2
+		for spoke in INNER * 2:
+			var a := first + spoke
+			var b := first + (spoke + 1) % (INNER * 2)
+			for i: int in [a, a + INNER * 2, b, b, a + INNER * 2, b + INNER * 2]:
 				st.add_index(i)
-	st.generate_normals()
 	return st.commit()
+
+
+## Where the mound stands a share `t` of the way from its middle to its rim.
+func _bank_point(noise: FastNoiseLite, high: float, t: float, a: float) -> Vector3:
+	var dir := Vector2(cos(a), sin(a))
+	var p := dir * t * (0.82 + 0.3 * noise.get_noise_2d(dir.x * 1.4 + 7.0, dir.y * 1.4))
+	var bump := 1.0 + 0.7 * noise.get_noise_2d(p.x * 3.0, p.y * 3.0 + 40.0)
+	return Vector3(p.x, high * (1.0 - smoothstep(0.0, 1.0, t)) * bump - 0.03 * t, p.y)
 
 
 ## The slot's colour with its height pushed up and clamped as opacity: solid over
