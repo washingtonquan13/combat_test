@@ -50,11 +50,13 @@ const SLOTS := [
 ]
 
 # Loose pieces for Terrain3D's instancer (scatter_native.gd). The order is the
-# mesh id. far: metres it's drawn to.
+# mesh id. far: metres it's drawn to. Loose stones come in the four shapes of
+# make_pebbles.gd; scatter_native.gd deals a kind's places out among them. Their
+# shapes carry no scan, so they wear the scanned cliff rock alone: tile repeats a metre.
 const LITTER_DIR := "res://world/goblin_quarry/terrain3d/litter/"
 const LITTER := [
-	{"name": "chip", "mesh": "rock_09_0", "far": 45.0, "dim": 0.55, "shadow": false},
-	{"name": "stone", "mesh": "rock_07_0", "far": 80.0, "dim": 0.62},
+	{"name": "chip", "shape": "pebble_0", "far": 45.0, "dim": 0.55, "tile": 2.2, "shadow": false},
+	{"name": "stone", "shape": "stone_0", "far": 80.0, "dim": 0.62, "tile": 1.4},
 	{"name": "slab_a", "mesh": "rock_moss_set_02_1", "far": 120.0, "dim": 0.8},
 	{"name": "slab_b", "mesh": "rock_moss_set_02_2", "far": 120.0, "dim": 0.8},
 	{"name": "slab_c", "mesh": "rock_moss_set_02_3", "far": 120.0, "dim": 0.8},
@@ -66,6 +68,12 @@ const LITTER := [
 	{"name": "apron", "bank": "scree", "tone": Color(1.45, 1.36, 1.2), "high": 0.34, "seed": 11, "far": 90.0, "shadow": false},
 	{"name": "shoulder", "bank": "gravel", "tone": Color(1.12, 1.0, 0.76), "high": 0.16, "seed": 23, "far": 60.0, "shadow": false},
 	{"name": "spill", "bank": "loose_stones", "tone": Color(1.12, 1.0, 0.76), "high": 0.22, "seed": 37, "far": 60.0, "shadow": false},
+	{"name": "chip_b", "shape": "pebble_1", "far": 45.0, "dim": 0.55, "tile": 2.2, "shadow": false},
+	{"name": "chip_c", "shape": "pebble_2", "far": 45.0, "dim": 0.55, "tile": 2.2, "shadow": false},
+	{"name": "chip_d", "shape": "pebble_3", "far": 45.0, "dim": 0.55, "tile": 2.2, "shadow": false},
+	{"name": "stone_b", "shape": "stone_1", "far": 80.0, "dim": 0.62, "tile": 1.4},
+	{"name": "stone_c", "shape": "stone_2", "far": 80.0, "dim": 0.62, "tile": 1.4},
+	{"name": "stone_d", "shape": "stone_3", "far": 80.0, "dim": 0.62, "tile": 1.4},
 ]
 # How much the banks' alpha outweighs the stone heights in their texture's alpha:
 # higher, and the edge is a soft line; lower, and it breaks up stone by stone.
@@ -216,7 +224,10 @@ func _write_assets() -> bool:
 		var l: Dictionary = LITTER[i]
 		var mi := MeshInstance3D.new()
 		mi.name = l.name
-		mi.mesh = _bank_mesh(l) if l.has("bank") else load("res://world/goblin_quarry/meshes/%s.res" % l.mesh)
+		if l.has("bank"):
+			mi.mesh = _bank_mesh(l)
+		else:
+			mi.mesh = load(LITTER_DIR + l.shape + ".res" if l.has("shape") else "res://world/goblin_quarry/meshes/%s.res" % l.mesh)
 		var scene := PackedScene.new()
 		scene.pack(mi)
 		mi.free()
@@ -232,11 +243,16 @@ func _write_assets() -> bool:
 		ma.lod0_range = l.far
 		ma.fade_margin = 4.0
 		# Loose stone is dusted with the soil it lies in: darker than the cliff.
-		var rock: ShaderMaterial = null if l.has("bank") else (load("res://world/goblin_quarry/meshes/%s.res" % l.mesh) as Mesh).surface_get_material(0) as ShaderMaterial
+		var rock: ShaderMaterial = null
+		if l.has("shape"):
+			rock = _pebble_rock(l)
+		elif l.has("mesh"):
+			rock = (load("res://world/goblin_quarry/meshes/%s.res" % l.mesh) as Mesh).surface_get_material(0) as ShaderMaterial
 		if rock and l.has("dim"):
 			rock = rock.duplicate()
 			rock.set_shader_parameter("cliff_tint", Vector3(0.65, 0.86, 1.04) * l.dim)
-			var rock_path: String = LITTER_DIR + l.name + "_rock.tres"
+			# One material for all the shapes of a kind.
+			var rock_path: String = LITTER_DIR + (l.name.get_slice("_", 0) if l.has("shape") else l.name) + "_rock.tres"
 			if ResourceSaver.save(rock, rock_path) != OK:
 				push_error("can't save %s" % rock_path)
 				return false
@@ -278,6 +294,19 @@ func _write_assets() -> bool:
 		return false
 	print("material: %s" % MATERIAL_PATH)
 	return true
+
+
+## The scanned stones' material without their scan: the quarry's own rock all over.
+func _pebble_rock(l: Dictionary) -> ShaderMaterial:
+	var rock: ShaderMaterial = (load("res://world/goblin_quarry/meshes/rock_07_0.res") as Mesh).surface_get_material(0).duplicate()
+	for p: String in ["albedo_tex", "normal_tex", "arm_tex"]:
+		rock.set_shader_parameter(p, null)
+	rock.set_shader_parameter("arm_occlusion", false)
+	rock.set_shader_parameter("scan_mean", 1.0)
+	rock.set_shader_parameter("stone_mix", 1.0)
+	rock.set_shader_parameter("stone_tile", l.tile)
+	rock.set_shader_parameter("rock_height", (load(LITTER_DIR + l.shape + ".res") as Mesh).get_aabb().size.y)
+	return rock
 
 
 ## A mound one metre in radius, uneven, its rim ragged, just under the ground and

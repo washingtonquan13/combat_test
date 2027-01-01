@@ -34,13 +34,15 @@ const SLOTS := [
 	{"name": "mud", "tex": "mud", "tile": 3.0, "rough": -0.1, "disp": 0.3, "detile": 0.15, "tint": Color(1.35, 1.36, 1.44)},
 	{"name": "pebbles", "tex": "riverbed", "tile": 2.5, "depth": 1.3, "ao": 0.8, "disp": 0.7, "detile": 0.2, "tint": Color(0.8, 0.86, 0.95)},
 ]
+# The quarry's low pebbles and stones: tools/quarry/make_pebbles.gd.
+const PEBBLES := "res://world/goblin_quarry/terrain3d/litter/"
 # Loose stones, drawn with the walls' own rock: cave_volume.py's LITTER.
 const LITTER := [
-	{"name": "chip", "mesh": "rock_09_0", "far": 40.0, "shadow": false},
-	{"name": "stone", "mesh": "rock_07_0", "far": 70.0},
-	{"name": "slab_a", "mesh": "rock_moss_set_02_1", "far": 100.0},
-	{"name": "slab_b", "mesh": "rock_moss_set_02_2", "far": 100.0},
-	{"name": "lump_a", "mesh": "rock_moss_set_01_4", "far": 100.0},
+	{"name": "chip", "mesh": PEBBLES + "pebble_0", "far": 40.0, "shadow": false},
+	{"name": "stone", "mesh": PEBBLES + "stone_0", "far": 70.0},
+	{"name": "slab_a", "mesh": STONES + "rock_moss_set_02_1", "far": 100.0},
+	{"name": "slab_b", "mesh": STONES + "rock_moss_set_02_2", "far": 100.0},
+	{"name": "lump_a", "mesh": STONES + "rock_moss_set_01_4", "far": 100.0},
 ]
 const MATERIAL := {"auto_shader_enabled": false, "dual_scaling_enabled": false, "macro_variation_enabled": true, "projection_enabled": true}
 const PARAMS := {"blend_sharpness": 0.28, "macro_variation1": Color(1.0, 0.98, 0.95), "macro_variation2": Color(0.86, 0.87, 0.9), "macro_variation_slope": 0.333}
@@ -268,7 +270,7 @@ func _assets() -> Terrain3DAssets:
 		var l: Dictionary = LITTER[i]
 		var mi := MeshInstance3D.new()
 		mi.name = l.name
-		mi.mesh = load(STONES + l.mesh + ".res")
+		mi.mesh = load(l.mesh + ".res")
 		var scene := PackedScene.new()
 		scene.pack(mi)
 		mi.free()

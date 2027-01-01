@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/goblin_quarry/terrain3d/litter/pebble_3.res" id="1_xelyy"]
+
+[node name="chip_d" type="MeshInstance3D"]
+mesh = ExtResource("1_xelyy")
