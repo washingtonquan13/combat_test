@@ -32,6 +32,7 @@ const REFLECTIONS := "res://addons/emberlight/reflections/reflections.gd"
 const MAX_LAMPS := 16
 ## Video memory that has to be free, MB. It takes about 600 with reflections.
 const ROOM_NEEDED := 768
+const ROOM_ON_SCREEN := 512
 const MAX_MOVING := 160
 const MAX_PEOPLE := 10
 ## Seconds a thing must stand still to be part of the room again.
@@ -64,6 +65,10 @@ const WARM_FRAMES := 60
 
 ## Set before it enters the tree: with or without reflections.
 var reflections: bool = true
+## Likewise: bounced light from the picture alone, without a map of the area.
+## What is not on the picture counts as sky, or where the area has none as its
+## flat ambient light.
+var on_screen: bool = false
 ## How much of the area's flat ambient light stays where no other light
 ## comes: 1 leaves an unlit room as dark as without Emberlight, 0 black.
 var ambient_floor: float = 1.0
@@ -118,8 +123,10 @@ func _exit_tree() -> void:
 
 
 func _library_ready() -> bool:
-	if not (ResourceLoader.exists(EFFECT) and ResourceLoader.exists(INCLUDE) and FileAccess.file_exists(LIBRARY)):
+	if not (ResourceLoader.exists(EFFECT) and ResourceLoader.exists(INCLUDE) and (on_screen or FileAccess.file_exists(LIBRARY))):
 		return false
+	if on_screen:
+		return RenderingServer.get_rendering_device() != null
 	if not ClassDB.class_exists(&"BrixelizerMap") and not GDExtensionManager.is_extension_loaded(LIBRARY):
 		GDExtensionManager.load_extension(LIBRARY)
 	return ClassDB.class_exists(&"BrixelizerMap") and RenderingServer.get_rendering_device() != null
@@ -151,31 +158,13 @@ func _attach(world: Node) -> void:
 		return
 	_core = effect.Core.new()
 	_slice = Time.get_ticks_usec()
-	if not await _place_geometry(turn):
+	_core.off_screen = effect.OffScreen.FILL if on_screen else effect.OffScreen.BRIXELIZER_MAP
+	if not on_screen and not await _make_map(turn):
 		return
-	map_options["center"] = _centre()
-	# Seen from high up (the overworld) everything is wider and coarser.
-	var eye := world.get_viewport().get_camera_3d() as Camera3D
-	_scale = clampf(eye.global_position.distance_to(map_options.center) / 20.0, 1.0, 4.0) if eye else 1.0
-	map_options["voxel_size"] = VOXEL * _scale
-	_core.store_spacing = _scale
-	if not _map.setup(map_options) or not _map.get_map().values().all(func(v: Variant) -> bool: return not v is RID or v.is_valid()):
-		_give_up()
-		return
-	# Its first update paints whatever is there in one go, later ones on a
-	# thread: so the first finds it empty.
-	_map.update(map_options.center)
-	for piece in _pieces:
-		piece.id = _map.add_static(piece.mesh, piece.at, piece.color)
-	for piece in _leaf_pieces:
-		_map.add_static_leaves(piece[0], piece[1], piece[2])
-	for tile in _ground:
-		_map.add_static(tile[0], Transform3D(), tile[1])
-	_ground.clear()
-	_core.map = _map
-	_core.off_screen = effect.OffScreen.BRIXELIZER_MAP
 	if reflections:
 		_core.reflections = load(REFLECTIONS).new(_core)
+		if on_screen:
+			_core.reflections.off_screen = _core.reflections.OffScreen.PICTURE
 	# Its pictures are made now and handed to the materials as they are taken
 	# up: a texture put in later makes Godot go through everything drawn with
 	# the material again, which in the overworld took most of a second.
@@ -194,7 +183,7 @@ func _attach(world: Node) -> void:
 		await _take_node(_new_nodes.pop_back(), turn)
 		if turn != _turn or not await _breathe(turn):
 			return
-	while _warm < WARM_FRAMES or not _scatter_settled:
+	while not on_screen and _warm < WARM_FRAMES or not _scatter_settled:
 		if not await _frames(1, turn):
 			return
 	_warm = -1
@@ -224,6 +213,33 @@ func _attach(world: Node) -> void:
 	for rid: RID in _swapped:
 		if _swapped[rid][1].get_ref() != null:
 			_light_up(rid)
+
+
+## The map of the area and all that stands in it, for rays that leave the picture.
+func _make_map(turn: int) -> bool:
+	if not await _place_geometry(turn):
+		return false
+	map_options["center"] = _centre()
+	# Seen from high up (the overworld) everything is wider and coarser.
+	var eye := _world.get_viewport().get_camera_3d() as Camera3D
+	_scale = clampf(eye.global_position.distance_to(map_options.center) / 20.0, 1.0, 4.0) if eye else 1.0
+	map_options["voxel_size"] = VOXEL * _scale
+	_core.store_spacing = _scale
+	if not _map.setup(map_options) or not _map.get_map().values().all(func(v: Variant) -> bool: return not v is RID or v.is_valid()):
+		_give_up()
+		return false
+	# Its first update paints whatever is there in one go, later ones on a
+	# thread: so the first finds it empty.
+	_map.update(map_options.center)
+	for piece in _pieces:
+		piece.id = _map.add_static(piece.mesh, piece.at, piece.color)
+	for piece in _leaf_pieces:
+		_map.add_static_leaves(piece[0], piece[1], piece[2])
+	for tile in _ground:
+		_map.add_static(tile[0], Transform3D(), tile[1])
+	_ground.clear()
+	_core.map = _map
+	return true
 
 
 static func _make_pictures(core: RefCounted, size: Vector2i) -> void:
@@ -270,7 +286,7 @@ func _room_on_the_card() -> bool:
 	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
 	var taken: Array[RID] = []
 	var enough := true
-	for i in ceili(ROOM_NEEDED / 128.0):
+	for i in ceili((ROOM_ON_SCREEN if on_screen else ROOM_NEEDED) / 128.0):
 		var piece := rd.texture_create(format, RDTextureView.new())
 		if not piece.is_valid():
 			enough = false
@@ -339,7 +355,7 @@ var _warm: int = -1
 
 
 func _process(delta: float) -> void:
-	if _warm >= 0 and is_instance_valid(_world) and _world.is_inside_tree():
+	if _map and _warm >= 0 and is_instance_valid(_world) and _world.is_inside_tree():
 		_warm += 1
 		_feed_scatter(_centre())
 		_map.update(_centre())
@@ -378,11 +394,13 @@ func _hang_on(camera: Camera3D) -> void:
 
 ## What changes from frame to frame.
 func _feed(delta: float) -> void:
-	_core.map_center = _centre()
-	_core.lamps = _lamps()
 	_feed_sun()
 	_hush()
 	_feed_sky(delta)
+	if on_screen:
+		return
+	_core.map_center = _centre()
+	_core.lamps = _lamps()
 	var moving: Array = []
 	var shapes: Array = []
 	_feed_pieces(delta, moving, shapes)
@@ -1196,7 +1214,9 @@ func _flat_ambient() -> Vector3:
 
 
 ## What shows where there is nothing, linear, all round: the sky, or the
-## plain background colour.
+## plain background colour. On screen only, most of the directions that meet
+## nothing meet a wall or a ceiling out of sight, so under no sky it is the
+## area's flat ambient light.
 func _background() -> Image:
 	var env := _environment()
 	if env and env.background_mode == Environment.BG_SKY and env.sky:
@@ -1205,7 +1225,10 @@ func _background() -> Image:
 			image.convert(Image.FORMAT_RGBAH)
 			return image
 	var c := Color.BLACK
-	if env and env.background_mode == Environment.BG_COLOR:
+	if on_screen:
+		var flat := _flat_ambient()
+		c = Color(flat.x, flat.y, flat.z)
+	elif env and env.background_mode == Environment.BG_COLOR:
 		c = env.background_color.srgb_to_linear() * env.background_energy_multiplier
 	var plain := Image.create_empty(4, 4, false, Image.FORMAT_RGBAH)
 	plain.fill(Color(c.r, c.g, c.b))

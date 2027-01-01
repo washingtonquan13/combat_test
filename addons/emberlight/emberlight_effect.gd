@@ -3,7 +3,7 @@
 # (light arriving, divided by pi) and write it to IRRADIANCE.
 class_name EmberlightEffect extends CompositorEffect
 
-enum OffScreen { SDFGI, BRIXELIZER_MAP }
+enum OffScreen { SDFGI, BRIXELIZER_MAP, FILL }
 enum Stage { LIGHT, KEEP_PICTURE, KEEP_MOTION }
 const DIR := "res://addons/emberlight/"
 
@@ -22,14 +22,14 @@ class Core extends RefCounted:
 	var fresh := 0.1       # share of this frame in the light while the camera moves; 1: nothing is taken over from the last frames
 	var slack := 0.02      # how far beyond the probes around a pixel its earlier light may lie
 	var output := Texture2DRD.new()
-	var off_screen := OffScreen.SDFGI # who answers for what the picture does not show. SDFGI: Godot does, through the materials' AO.
+	var off_screen := OffScreen.SDFGI # who answers for what the picture does not show. SDFGI: Godot does, through the materials' AO. FILL: nobody, its light is taken from "sky".
 	# Only for BRIXELIZER_MAP
 	var map: Object                   # BrixelizerMap, set up, with its meshes placed
 	var map_center := Vector3.ZERO    # the map and the store lie around this point
 	var lamps := []                   # [position, range, linear colour * energy, attenuation] each
 	var sun_dir := Vector3.UP; var sun_color := Vector3.ZERO
 	var moving := []                  # [Transform3D, half size, linear colour] of things that move
-	var sky: RID                      # small cube map of the sky
+	var sky: RID                      # small cube map of the sky; for FILL of what stands in for all that is not on the picture
 	var store_was: Array[Vector4] = [] # where the two grids lay last frame
 	var store_spacing := 1.0          # metres between the store's points; a second grid is 4 times as wide
 	var feedback := true              # later bounces for what the camera does not see; false: one bounce there
@@ -43,7 +43,7 @@ class Core extends RefCounted:
 	var size := Vector2i.ZERO
 	var shaders := {}; var pipes := {}; var owned: Array[RID] = []
 	var reflect_list: RID              # rays of the reflections part, see reflections/
-	var z: RID; var nrm: RID; var nrm_was: RID; var nrm_pair: Array[RID] = []; var lit: RID; var out: RID; var hist: RID; var hist_z: RID; var probe_light: RID; var probe_at: RID
+	var z: RID; var nrm: RID; var nrm_was: RID; var nrm_pair: Array[RID] = []; var lit: RID; var out: RID; var hist_pair: Array[RID] = []; var hist_z: RID; var probe_light: RID; var probe_at: RID
 	var z_mips: Array[RID] = []; var z_pair := [] # this frame's depth and the last one's take turns
 	var lit_mips: Array[RID] = []; var casc: Array[RID] = []
 	var seen_buf: RID; var list: RID; var far_list: RID; var scene_ubo: RID; var store: Array[RID] = []; var store_dist: Array[RID] = []; var map_set: Array[RDUniform] = []
@@ -55,6 +55,7 @@ class Core extends RefCounted:
 			text += FileAccess.get_file_as_string(DIR + "common.glslinc")
 			if name == "cascade" and test.has("glsl"): text += "#define EXACT\n" + test.glsl
 			if name in ["cascade", "own", "far", "store", "reflect"] and off_screen == OffScreen.BRIXELIZER_MAP: text += "#define MAP\n" + ("#define LEAVES\n" if leaves else "") + ("#define STORE_PASS\n" if name == "store" else "") + test.get("defs", "") + ("#define GI_CACHE\n" if gi_cache else "") + FileAccess.get_file_as_string(DIR + "map.glslinc")
+			if name in ["cascade", "gather"] and off_screen == OffScreen.FILL: text += "#define FILL\n" + test.get("defs", "")
 			if name in ["cascade", "own", "far", "reflect"]: text += FileAccess.get_file_as_string(DIR + "trace_screen.glslinc")
 		var src := RDShaderSource.new(); src.source_compute = text + FileAccess.get_file_as_string(DIR + file)
 		var spirv := rd.shader_compile_spirv_from_source(src)
@@ -84,7 +85,7 @@ class Core extends RefCounted:
 		spacing = probe_spacing if probe_spacing > 0.0 else maxf(8.0, roundf(8.0 * sqrt(s.y / 720.0))) # 8 at 720 lines, 10 at 1080, 14 at 2160
 		if rd == null:
 			rd = RenderingServer.get_rendering_device()
-			_shader("prepare", "prepare.glsl.txt", false); _shader("half_z", "half.glsl.txt", false); _shader("half_lit", "half.glsl.txt", false, "#define COLOR\n")
+			_shader("prepare", "prepare.glsl.txt", false)
 			_shader("keep", "keep.glsl.txt", false); _shader("cascade", "cascade.glsl.txt", true); _shader("gather", "gather.glsl.txt", true); _shader("resolve", "resolve.glsl.txt", true)
 			if off_screen == OffScreen.BRIXELIZER_MAP: _shader("store", "store.glsl.txt", true); _shader("own", "own.glsl.txt", true); _shader("far", "far.glsl.txt", true); _shader("reflect", "reflections/reflect.glsl.txt", true, "#define HIT_LOD g_lod\nfloat g_lod = 0.0;\n"); scene_ubo = rd.uniform_buffer_create(16 * 7 + 32 * 16 + 80 * 160); seen_buf = rd.storage_buffer_create((4 << 20) + 4 * 4096)
 			if not active: return
@@ -100,7 +101,7 @@ class Core extends RefCounted:
 		var lm := 6 # averaged pictures down to 1/32, enough for the widest probe spacing
 		lit = _tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, lm); lit_mips = _views(lit, lm)
 		out = _tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
-		hist = _tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
+		hist_pair.clear(); for i in 2: hist_pair.append(_tex(s, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)) # the last result, written and read in turn
 		layout.clear(); casc.clear()
 		for i in levels:
 			var sp := spacing * pow(2.0, i); var n := 4 << i
@@ -204,12 +205,10 @@ class Core extends RefCounted:
 		if s != size: setup(s)
 		if not active: return
 		const T := RenderingDevice.UNIFORM_TYPE_TEXTURE; const I := RenderingDevice.UNIFORM_TYPE_IMAGE
-		var none := PackedByteArray()
 		z = z_pair[frames & 1][0]; z_mips.assign(z_pair[frames & 1][1]); hist_z = z_pair[1 - (frames & 1)][0]; nrm = nrm_pair[frames & 1]; nrm_was = nrm_pair[1 - (frames & 1)]
 		rd.capture_timestamp("el_prepare")
 		var pc := _mat(Projection(cam)); pc.append_array([proj[2][2], proj[3][2], 0.0, 0.0])
-		run("prepare", [_u(0, T, [depth]), _u(1, T, [normals]), _u(2, I, [z_mips[0]]), _u(3, I, [nrm])], pc.to_byte_array(), s)
-		for m in range(1, 5): run("half_z", [_u(0, T, [z_mips[m - 1]]), _u(1, I, [z_mips[m]])], none, Vector2i(maxi(s.x >> m, 1), maxi(s.y >> m, 1)))
+		run("prepare", [_u(0, T, [depth]), _u(1, T, [normals]), _u(2, I, [z_mips[0]]), _u(3, I, [nrm]), _u(4, I, [z_mips[1]]), _u(5, I, [z_mips[2]]), _u(6, I, [z_mips[3]]), _u(7, I, [z_mips[4]])], pc.to_byte_array(), s)
 		var f := _mat(Projection(cam.affine_inverse())); f.append_array(_mat(Projection(cam))); f.append_array(_mat(prev_vp))
 		f.append_array([proj[0][0], proj[1][1], proj[2][0], proj[2][1], proj[2][2], proj[3][2], 0.05, 0.0])
 		var ub := f.to_byte_array(); ub.append_array(PackedInt32Array([s.x, s.y]).to_byte_array())
@@ -226,16 +225,19 @@ class Core extends RefCounted:
 			var sets: Array[RDUniform] = [_u(0, I, [casc[i]]), _u(1, T, [probe_light if last else casc[i + 1]])]
 			if off_screen == OffScreen.BRIXELIZER_MAP:
 				for l in [list, far_list]: sets.append(_u(sets.size(), RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, [l])); rd.buffer_update(l, 0, 16, PackedInt32Array([0, 1, 1, 0]).to_byte_array())
+			if off_screen == OffScreen.FILL: sets.append(_u(2, T, [hist_pair[frames & 1]]))
 			run("cascade", sets, b, c.probes * c.n)
 			if off_screen == OffScreen.BRIXELIZER_MAP:
 				rd.capture_timestamp("el_far%d" % i); run("far", [sets[0], sets[2], sets[3]], b, Vector2i.ZERO)
 				if not last: rd.capture_timestamp("el_own%d" % i); run("own", [sets[0], sets[2]], b, Vector2i.ZERO)
 				if test.get("count", false) and frames % 60 == 59: print("rays level ", i, " of ", c.probes * c.n, ": map ", rd.buffer_get_data(far_list, 12, 4).to_int32_array(), " own x 4 ", rd.buffer_get_data(list, 12, 4).to_int32_array())
-		rd.capture_timestamp("el_resolve")
+		rd.capture_timestamp("el_gather")
 		var gp := PackedFloat32Array([spacing]).to_byte_array(); gp.append_array(PackedInt32Array([4, 0, 0]).to_byte_array())
-		run("gather", [_u(0, T, [casc[0]]), _u(1, I, [probe_light]), _u(2, I, [probe_at])], gp, layout[0].probes)
-		run("resolve", [_u(0, T, [probe_light]), _u(1, T, [probe_at]), _u(2, T, [hist]), _u(3, I, [out])], PackedFloat32Array([spacing, fresh, slack, 0.0]).to_byte_array(), s)
-		rd.texture_copy(out, hist, Vector3.ZERO, Vector3.ZERO, Vector3(s.x, s.y, 1), 0, 0, 0, 0)
+		var near: Array[RDUniform] = [_u(0, T, [casc[0]]), _u(1, I, [probe_light]), _u(2, I, [probe_at])]
+		if off_screen == OffScreen.FILL: near.append_array([_u(3, T, [sky]), _u(4, RenderingDevice.UNIFORM_TYPE_SAMPLER, [sampler])])
+		run("gather", near, gp, layout[0].probes)
+		rd.capture_timestamp("el_resolve")
+		run("resolve", [_u(0, T, [probe_light]), _u(1, T, [probe_at]), _u(2, T, [hist_pair[frames & 1]]), _u(3, I, [out]), _u(4, I, [hist_pair[1 - (frames & 1)]])], PackedFloat32Array([spacing, fresh, slack, 0.0]).to_byte_array(), s)
 		rd.capture_timestamp("el_end")
 		prev_vp = proj * Projection(cam.affine_inverse())
 
@@ -243,8 +245,8 @@ class Core extends RefCounted:
 		if s != size or not active: return
 		const T := RenderingDevice.UNIFORM_TYPE_TEXTURE; const I := RenderingDevice.UNIFORM_TYPE_IMAGE
 		rd.capture_timestamp("el_keep")
-		run("keep", [_u(0, T, [color]), _u(1, I, [lit_mips[0]])], PackedByteArray(), s)
-		for m in range(1, lit_mips.size()): run("half_lit", [_u(0, T, [lit_mips[m - 1]]), _u(1, I, [lit_mips[m]])], PackedByteArray(), Vector2i(maxi(s.x >> m, 1), maxi(s.y >> m, 1)))
+		var u: Array[RDUniform] = [_u(0, T, [color])]; for m in lit_mips: u.append(_u(u.size(), I, [m]))
+		run("keep", u, PackedInt32Array([int(reflections != null or spacing < 8.0), 0, 0, 0]).to_byte_array(), Vector2i(ceili(s.x / 4.0), ceili(s.y / 4.0))) # a group does 32 x 32 pixels
 		rd.capture_timestamp("el_keep_end")
 		frames += 1
 

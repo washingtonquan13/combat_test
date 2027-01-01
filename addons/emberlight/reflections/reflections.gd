@@ -103,7 +103,8 @@ func setup(s: Vector2i) -> void:
 	for m in 7: mips.append(rd.texture_create_shared_from_slice(RDTextureView.new(), tex.depth, 0, m))
 	var n := ((s.x + 7) / 8) * ((s.y + 7) / 8) * 64 * 4
 	for b in ["rays", "tiles"]: bufs[b] = rd.storage_buffer_create(n if b == "rays" else n / 64)
-	bufs.map_rays = rd.storage_buffer_create(16 + n * 3, PackedByteArray(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT); owned.append(bufs.rays); owned.append(bufs.tiles); owned.append(bufs.map_rays)
+	owned.append_array([bufs.rays, bufs.tiles])
+	if off_screen == OffScreen.MAP: bufs.map_rays = rd.storage_buffer_create(16 + n * 3, PackedByteArray(), RenderingDevice.STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT); owned.append(bufs.map_rays)
 	for b in bufs.values(): if not b.is_valid(): failed = true; return
 	output.set_deferred("texture_rd_rid", tex.out)
 

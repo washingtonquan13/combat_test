@@ -1,9 +1,31 @@
-// Keeps the finished picture: next frame it is the light source.
+// Keeps the finished picture: next frame it is the light source. Averaged pictures from 1/4 to 1/32 of its size in one go, a group for each pixel of
+// the smallest. Bounced light reads nothing finer; the picture itself and its half are only kept when asked for (reflections).
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D src;
-layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D dst;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D m0;
+layout(set = 0, binding = 2, rgba16f) uniform writeonly image2D m1;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D m2;
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D m3;
+layout(set = 0, binding = 5, rgba16f) uniform writeonly image2D m4;
+layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D m5;
+layout(push_constant) uniform PC { int fine; int p0; int p1; int p2; } pc;
+shared vec3 s_c[64];
 void main() {
-	ivec2 p = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(p, imageSize(dst)))) return;
-	vec3 c = texelFetch(src, p, 0).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0);
-	imageStore(dst, p, vec4(clamp(c, vec3(0), vec3(1000.0)), 1.0));
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy), l = ivec2(gl_LocalInvocationID.xy), m = textureSize(src, 0) - 1; int i = l.x + l.y * 8; vec3 sum = vec3(0);
+	for (int q = 0; q < 4; q++) {
+		ivec2 h = p * 2 + ivec2(q & 1, q >> 1); vec3 half_ = vec3(0);
+		for (int k = 0; k < 4; k++) {
+			ivec2 f = h * 2 + ivec2(k & 1, k >> 1); vec3 c = texelFetch(src, min(f, m), 0).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0);
+			c = clamp(c, vec3(0), vec3(1000.0)); half_ += c; if (pc.fine != 0) imageStore(m0, f, vec4(c, 1.0));
+		}
+		half_ *= 0.25; sum += half_; if (pc.fine != 0) imageStore(m1, h, vec4(half_, 1.0));
+	}
+	s_c[i] = sum * 0.25; imageStore(m2, p, vec4(s_c[i], 1.0)); barrier();
+	if (any(notEqual(l & 1, ivec2(0)))) return;
+	vec3 a = 0.25 * (s_c[i] + s_c[i + 1] + s_c[i + 8] + s_c[i + 9]); imageStore(m3, p >> 1, vec4(a, 1.0));
+	// The two smallest are seldom many: each of their pixels adds up what it covers.
+	if (any(notEqual(l & 3, ivec2(0)))) return;
+	a = vec3(0); for (int k = 0; k < 16; k++) a += s_c[i + (k & 3) + (k >> 2) * 8]; imageStore(m4, p >> 2, vec4(a / 16.0, 1.0));
+	if (i != 0) return;
+	a = vec3(0); for (int k = 0; k < 64; k++) a += s_c[k]; imageStore(m5, p >> 3, vec4(a / 64.0, 1.0));
 }

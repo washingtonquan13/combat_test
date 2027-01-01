@@ -2,6 +2,8 @@
 
 > In the game it is on by default in every area: Settings, Display, "Global illumination" (Low: bounced light, High: reflections too). How the game uses it: `docs/systems/emberlight.md`. Needs `addons/emberlight_map`.
 > Copied 2026-12-24 from a separate test project. `test/` holds its room and measuring scripts (their paths still point at that project).
+> Since 2026-12-31 it also runs without the map: `core.off_screen = OffScreen.FILL`, with `core.sky` a small cube of what stands for all that is not on the picture. What it takes behind things and below the horizon: `docs/systems/emberlight.md`, "On screen only". Quarry, 1080 lines: 1.3 ms instead of 10.8.
+> The numbers below were measured with the map.
 > "project/", "ext/", "tools/" and "out/" below mean that project; the pictures and films are not kept here.
 
 A test build of our own bounced light. No engine change. It joins two methods:
@@ -17,7 +19,7 @@ Films in `out/`: `comparison.mp4` (AMD default, AMD corrected, Emberlight, refer
 
 ## How one frame goes
 
-1. Depth and normals are copied, the last frame's lit picture is averaged into smaller sizes.
+1. Depth and normals are copied, with four smaller distance pictures, in one pass; the last frame's lit picture is averaged into smaller sizes in another (the two largest only for reflections).
 2. The map is brought up to date: one of its four size levels a call, twice a frame when something moves, so the finest level is never late.
 3. The store: 16 x 8 x 16 points a metre apart, and a grid four times wider, each with the light arriving from 64 directions. It is worked out anew, never averaged. Every hit adds what the store held a frame earlier, so bounces go on without end. A store point only counts where it can really be seen from the hit.
 4. Four cascades, far to near. A ray looks in the picture first (light of the last frame, only if the same surface was there). Rays the picture cannot answer go on a list and are traced through the map together (`far`). Rays that find no good coarser probe on their own surface go on a second list and are followed to the end (`own`).

@@ -8,8 +8,11 @@ layout(set = 0, binding = 1) uniform texture2D next_tex;
 layout(set = 0, binding = 2, std430) buffer L { uint l_args[3]; uint l_count; uvec2 l_ray[]; }; // for own.glsl.txt, rays the coarser probes cannot answer for: texel, weight
 layout(set = 0, binding = 3, std430) buffer M { uint m_args[3]; uint m_count; uvec2 m_ray[]; }; // for far.glsl.txt, rays the picture cannot answer for: texel, weight and distance of a back side
 #endif
+#ifdef FILL
+layout(set = 0, binding = 2) uniform texture2D was_light; // the light of the last frame
+#endif
 layout(push_constant) uniform PC { ivec2 probes; ivec2 next_probes; int n; int level; int last; int fan; float spacing; float t0; float t1; float overlap; } pc;
-shared vec4 s_pos[4]; shared vec4 s_nrm[4]; shared vec4 s_w[4]; shared vec4 s_npos[16];
+shared vec4 s_pos[4]; shared vec4 s_nrm[4]; shared vec4 s_w[4]; shared vec4 s_npos[16]; shared vec3 s_here[4];
 const float GATE = 0.5;     // how much of the way to a ray piece's start must be open
 const int STRICT_LEVEL = 2; // from this cascade on, only good neighbours are shared with
 ivec2 probe_pixel(ivec2 probe, float spacing) { return min(ivec2((vec2(probe) + 0.5) * spacing), F.size - 1); }
@@ -20,6 +23,9 @@ void main() {
 	if (li < 4) {
 		ivec2 pr = (base + ivec2(li & 1, li >> 1) * 4) / pc.n; ivec2 px = probe_pixel(pr, pc.spacing);
 		s_pos[li] = pixel_pos(px); s_nrm[li] = vec4(texelFetch(normal_tex, px, 0).xyz, 0.0);
+#ifdef FILL
+		vec2 uv; s_here[li] = was_at(vec4(s_pos[li].xyz, 1.0), uv) ? texelFetch(was_light, ivec2(uv * vec2(F.size)), 0).rgb : vec3(0);
+#endif
 	}
 	barrier();
 	if (li < 16 && pc.last == 0) {
@@ -44,7 +50,7 @@ void main() {
 		vec4 d = oct_dir((vec2(dir_i * 2 + ivec2(c & 1, c >> 1)) + 0.5) / float(pc.n) - 1.0);
 		w[c] = d.w * max(dot(d.xyz, nrm), 0.0); mean += d.xyz * w[c];
 	}
-	float ws = dot(w, vec4(1)); if (ws <= 1e-5) { imageStore(dst, p, vec4(0)); return; }
+	float ws = dot(w, vec4(1)); if (ws <= 1e-5) { imageStore(dst, p, vec4(0, 0, 0, -1)); return; } // below the surface: a probe of another surface must not take it for darkness
 	w /= ws; vec3 dir = normalize(mean);
 	float unit = F.px * pos.w; // metres per pixel at this probe
 	vec3 start = pos.xyz + nrm * unit * 1.5;
@@ -56,7 +62,13 @@ void main() {
 	if (pc.t0 > 0.0 && !map_free(pos.xyz + nrm * (unit * 1.5 + map_push()), dir, GATE * pc.t0 * unit)) { imageStore(dst, p, vec4(0, 0, 0, 1)); return; }
 #endif
 	// A little past its end: the coarser probes sit elsewhere, and their rays could begin behind a wall.
+#ifdef FILL
+	g_unseen = 0.3 * s_here[q];
+#endif
 	float lost, share = 1.0; vec4 r = screen_interval(start, dir, pc.t0 * unit, (pc.t1 + pc.overlap * pc.spacing) * unit, pc.last == 1, pc.spacing, lost);
+#ifdef FILL
+	if (lost > 0.0 && dir.y < 0.0) { r = vec4(g_unseen, 0.0); lost = 0.0; } // off the picture, but no sky lies below the horizon
+#endif
 #ifdef MAP
 	bool away = lost > 0.0 || (g_hidden && r.a > 0.0); if (away) r = vec4(0.0, 0.0, 0.0, 1.0); // far.glsl.txt puts in what it meets; until then it counts as free
 #endif
@@ -65,15 +77,14 @@ void main() {
 		float sum = 0.0; vec4 next = vec4(0);
 		for (int k = 0; k < 4; k++) {
 			float pw = s_npos[q * 4 + k].w; if (pw <= 0.0) continue;
-#ifndef MAP
-			sum += pw;
-#endif
 			ivec2 np = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), pc.next_probes - 1); ivec2 t = np * pc.n * 2 + dir_i * 2;
 			for (int c = 0; c < 4; c++) if (w[c] > 0.0) {
 				vec4 l = texelFetch(next_tex, t + ivec2(c & 1, c >> 1), 0);
+				if (l.a < 0.0) continue; // knows nothing of this direction
 #ifdef MAP
-				if (l.a > 0.5) continue; sum += pw * w[c];
+				if (l.a > 0.5) continue;
 #endif
+				sum += pw * w[c];
 				next += pw * w[c] * l;
 			}
 		}

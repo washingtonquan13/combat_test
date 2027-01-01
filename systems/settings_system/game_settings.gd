@@ -61,8 +61,9 @@ var fullscreen: bool = false
 var vsync: bool = false
 ## Global illumination is Emberlight (systems/light_system): LOW is light that
 ## comes back from walls and the sky, in every area; HIGH adds reflections.
-## OFF means it is not even loaded.
-enum GlobalIllumination { OFF, LOW, HIGH }
+## ON_SCREEN and ON_SCREEN_HIGH are the same two worked out from the picture
+## alone, far cheaper. OFF means it is not even loaded.
+enum GlobalIllumination { OFF, LOW, HIGH, ON_SCREEN, ON_SCREEN_HIGH }
 var global_illumination: GlobalIllumination = GlobalIllumination.LOW
 
 const EMBER_WORLD := "res://systems/light_system/ember_world.gd"
@@ -207,7 +208,7 @@ func load_settings() -> void:
 			fullscreen = file.get_value("display", "fullscreen")
 			vsync = file.get_value("display", "vsync", vsync)
 			_apply_display()
-		global_illumination = clampi(file.get_value("display", "global_illumination", global_illumination), 0, GlobalIllumination.HIGH) as GlobalIllumination
+		global_illumination = clampi(file.get_value("display", "global_illumination", global_illumination), 0, GlobalIllumination.ON_SCREEN_HIGH) as GlobalIllumination
 	_apply_global_illumination.call_deferred()
 	_apply_audio()
 	changed.emit()
@@ -232,15 +233,18 @@ func _apply_display() -> void:
 func _apply_global_illumination() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var mirrors := global_illumination == GlobalIllumination.HIGH
+	var mirrors := global_illumination in [GlobalIllumination.HIGH, GlobalIllumination.ON_SCREEN_HIGH]
+	var on_screen := global_illumination >= GlobalIllumination.ON_SCREEN
 	if _ember_world:
-		if global_illumination != GlobalIllumination.OFF and _ember_world.reflections == mirrors:
+		if global_illumination != GlobalIllumination.OFF and _ember_world.reflections == mirrors \
+				and _ember_world.on_screen == on_screen:
 			return
 		_ember_world.queue_free()
 		_ember_world = null
 	if global_illumination != GlobalIllumination.OFF:
 		_ember_world = load(EMBER_WORLD).new()
 		_ember_world.reflections = mirrors
+		_ember_world.on_screen = on_screen
 		add_child(_ember_world)
 
 

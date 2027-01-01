@@ -9,7 +9,7 @@ On by default (LOW), in every area, indoors and out. Light that comes back from 
 ## State it owns (source of truth)
 | State | Where | Persisted? (save key) |
 |---|---|---|
-| OFF, LOW (bounced light) or HIGH (reflections too) | `GameSettings.global_illumination` (settings.md) | `[display] global_illumination` in settings.cfg, default LOW |
+| OFF, LOW (bounced light), HIGH (reflections too), ON_SCREEN or ON_SCREEN_HIGH (the same two without the map, see "On screen only") | `GameSettings.global_illumination` (settings.md) | `[display] global_illumination` in settings.cfg, default LOW |
 | `ambient_floor` (1.0): how much of the flat ambient stays where no other light comes. 1: an unlit room is as dark as without Emberlight. It gives way where light arrives | ember_world.gd | no |
 
 ## Derived / cached state
@@ -23,8 +23,19 @@ On by default (LOW), in every area, indoors and out. Light that comes back from 
 - **Lamps:** read every frame from the area's OmniLight3Ds, so a lamp that dims, moves or goes out is followed. The nearest `MAX_LAMPS`.
 - **Shaders:** a changed copy of each material's shader, kept for the session once made (`_made`), so switching and travelling do not compile them again.
 
+## On screen only
+Settings, Display, Global illumination: "Low, on screen" and "High, on screen" (`EmberWorld.on_screen`, built 2026-12-31). Only the picture gives light back. There is no map, no store, no lamps, bodies, plants or ground handed over, and the library is not needed. The full version stays beside it until the two have been compared indoors.
+
+What a ray meets that the picture does not show (`OffScreen.FILL` in the effect, `FILL` in its shaders):
+- **Off the picture, upwards:** the sky cube. An area without a sky gets its flat ambient light instead (`_flat_ambient`, the colour it has without Emberlight), the same all round: shelter floors and every area on `combat_environment.tres` (0.09, 0.10, 0.13), spider cave (0.32, 0.36, 0.42) x 1.6. Nothing is set up per area.
+- **Off the picture, below the horizon; behind something; on a side the picture does not show:** an unseen surface, which gives back 0.3 of the light the place itself had a frame ago (the share the full version takes for leaves). What a ray passes behind is taken to be as deep as it is wide on the picture along the ray, so a house blocks it and somebody standing far in front does not.
+
+Reflections are AMD's on-screen ones, with the sky or that flat light for what is not on the picture, behind houses too.
+
+Quarry, 1920 x 1080, bounced light against the full version: 1.59 times as bright when every unseen direction was sky, 1.35 now (under eaves 2.55 to 1.44, house wall 2.20 to 1.46, bushes 2.27 to 1.43). Ground in the shadow of something off the picture stays 1.38 times too bright: the picture does not know what stands there. In the shelter bounced light is about 0.4 of the full version's, because lit walls and ceilings out of view give nothing back.
+
 ## Public surface
-- **Calls in:** GameSettings `_apply_global_illumination`; going between LOW and HIGH makes the node anew.
+- **Calls in:** GameSettings `_apply_global_illumination`; going between any two of them makes the node anew, and the old one's memory is given back before the new one takes any.
 - **Signals in:** WorldManager `world_focused` (start), `world_loading` (let go); SceneTree `node_added` (materials of new things, only while on).
 - **Signals out:** none. `left_out` lists the materials that could not take part, and why.
 
@@ -53,6 +64,8 @@ RX 5700 XT, 1280 x 720, 12-26, on the card: quarry 5.5 ms more than with SDFGI (
 
 At 1920 x 1080 in the quarry, standing, 12-31: about 11.0 ms for all passes: rays that go on alone (`own`) 3.3 (6.3 before they stopped fanning out into four, `fan_below`), rays through the map (`far`) 2.7, the store 2.2, the map 1.2. Remembering whether a light reaches a surface (`map_reach`) saved 0.5 of it, and light lingers a few frames longer after a door shuts. Leaves are about 4 of it (5.5 before `leaf_sun`).
 
+On screen only, same place: 1.30 ms (rays 0.57, `resolve` 0.47, `prepare` 0.12, `keep` 0.10) against 10.7 to 10.9; overworld 1.3 against 7.3, shelter 0.9 against 7.1, spider cave 0.6 against 5.5. Its reflections add 3.9 ms in the shelter, 1.6 in the overworld and 1.4 in the cave. Ready 3 to 7 s after switching in the quarry (the full version about 40), and 13 s after the quarry first shows when the game starts with it, against 22 to 32. Video memory: about 280 MB less.
+
 ## Known issues
 | # | Issue | Evidence | Status |
 |---|---|---|---|
@@ -66,6 +79,7 @@ At 1920 x 1080 in the quarry, standing, 12-31: about 11.0 ms for all passes: ray
 
 | EMB-8 | HIGH stops the game for about 3.5 s the first time it starts in a large area. Thought to be Godot compiling the shaders again with motion vectors, which the reflections need. | — | NEW |
 | EMB-9 | Grass and leaves take the light but are not in the map, so they neither block nor colour it off screen. | `_has_holes`, `_leaves` | Trees and bushes: FIXED (`leaves_in_map`). Grass and Terrain3D-painted plants: open |
+| EMB-10 | On screen only: light changes at the picture's edges as lit things come into view or leave it, and a room lit from out of view is darker than in the full version. Inside a building that stands in an area with a sky, directions off the picture still count as sky. | `gather.glsl.txt` | NEW, lies in the method |
 
 ## Tests
 None of its own; every_script_parses covers the scripts. It needs a graphics card, so headless runs never make it.
